@@ -1,0 +1,12 @@
+PASS valid site binding
+PASS foreign site denied
+PASS unknown task denied
+PASS invalid cadence denied
+PASS scheduled tickets
+PASS no duplicate tickets
+PASS source change replaces affected tickets
+PASS unrelated audit ticket preserved
+PASS stale worker cannot acknowledge new generation
+PASS exact ticket acknowledged
+PASS completed ticket cleared
+PASS unknown acknowledgement rejected

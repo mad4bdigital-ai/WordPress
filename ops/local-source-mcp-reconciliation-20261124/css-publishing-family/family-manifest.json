@@ -1,0 +1,27 @@
+{
+  "contract": "mad4b.source-reconciliation.family-evidence.v1",
+  "php_shared": [
+    "429-mad4b-css-wpcron-dispatch-v1.php",
+    "436-mad4b-private-session-critical-css-v1.php",
+    "mad4b-mobile-css-async-inline.php",
+    "mad4b-mobile-external-css-async.php"
+  ],
+  "host_reference_snapshots": [
+    "source-worker.py",
+    "wayfa-worker.py",
+    "bulk-publish.py"
+  ],
+  "sha256": {
+    "429-mad4b-css-wpcron-dispatch-v1.php": "8d13c3fb0439ba621cd8ecc7a7001fca30de1eb108be9b67bd939317ff0f0a32",
+    "436-mad4b-private-session-critical-css-v1.php": "cc435d44fbd22046b8fe32558662f838760b5922e336b43d0b023dfa76c5a123",
+    "mad4b-mobile-css-async-inline.php": "f1e1d3389a65159948f93217d3c65dfb1b493c8cf1bbfe649f290824783a3ff6",
+    "mad4b-mobile-external-css-async.php": "d6902f3bfabf3543357a8f69eaebf339857a5d169be940b37e59cdd84257523c",
+    "source-worker.py": "855878c7452377088e622a78fd4a273e2d4c3c76dc258bf1f52e6a7b8bb47763",
+    "wayfa-worker.py": "7cc31d7fa48b3dc42f5fe4cb484262858fe5155b21d8183858d25e239dd424a6",
+    "bulk-publish.py": "9b7e20b56a6f4af456e190f4e1b424abf61f0fd9e19cd096256b7b0a9e282e0b"
+  },
+  "isolated_tests": 25,
+  "browser_certified": false,
+  "authorizing": false,
+  "host_installable_package": false
+}

@@ -1,0 +1,8 @@
+PASS exact authenticated mobile scope
+PASS exact certified asset
+PASS changed bundle denied
+PASS failed interaction QA denied
+PASS changed CSS denied
+PASS desktop unchanged
+PASS anonymous scope excluded
+PASS foreign host excluded
