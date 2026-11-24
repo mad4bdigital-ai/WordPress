@@ -1,0 +1,12 @@
+# Reconciliation worklist v1
+
+Root finding: the source-selection preflight compares the entire owned live inventory while the candidate package manifest covers the Control Plane shipping files. A live baseline and a forward candidate are different artifacts. Treat every delta as open until exact source, dependency, behavioral and target-scope evidence exists. A historical match is a candidate, not a release approval. Keep the current signed host preflight and original authority chain unchanged.
+
+This offline planner groups the original delta list into shared source recovery, site overlay review, untracked provenance recovery, semantic merge preserving successor, and new component review. It never reduces original conflicts. It binds each worklist to the source commit, target inventory and original plan digest, and includes the peer inventory digest. Stale historical hashes cannot qualify a path. No signing, install, authorization, live writes or changes to the worker are implemented. Re-run with fresh inputs after source changes.
+
+Run: python3 plan.py --receipt <current-preflight.json> --history <ref-scan.json> --peer-inventory <peer-inventory.json> --output <worklist.json>
+Tests: python3 -m unittest test_plan.py -v
+
+Observed on 2026-11-24: all 580 deltas retained; 127 shared recovery, 53 overlay provenance, 165 unmatched live provenance, 216 semantic merges, 19 new components. 6 unit tests pass. Actual worklist conservation passes. Do not infer certification from these results.
+
+Future architecture: recover a complete immutable live baseline first, keep exact target-specific overlays explicitly versioned, and separately review forward-release changes with regression and rollback evidence using the original approved release mechanism. This tool is not that release mechanism.

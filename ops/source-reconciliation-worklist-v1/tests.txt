@@ -1,0 +1,11 @@
+test_all_lanes (test_plan.TestPlanner.test_all_lanes) ... ok
+test_duplicate (test_plan.TestPlanner.test_duplicate) ... ok
+test_incomplete (test_plan.TestPlanner.test_incomplete) ... ok
+test_no_authorization (test_plan.TestPlanner.test_no_authorization) ... ok
+test_stable_peer_digest (test_plan.TestPlanner.test_stable_peer_digest) ... ok
+test_stale_history_not_reused (test_plan.TestPlanner.test_stale_history_not_reused) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.000s
+
+OK
