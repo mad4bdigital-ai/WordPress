@@ -246,3 +246,24 @@
    right: auto !important;
  }
 }
+
+/* MAD4B native WPML language layer v1.1 (source-of-truth for all companies).
+   The Elementor mobile menu toggle owns z-index:1000; its stacking layer
+   must not overpaint an expanded header WPML menu. The original WPML
+   dropdown remains absolute so the header stays its original height. */
+@media (max-width:767px) {
+ .elementor-location-header .elementor-element-e9d5787:has(.elementor-element-798db22 .wpml-ls-legacy-dropdown:is(:hover,:focus-within)) {
+   z-index:2100 !important;
+   overflow:visible !important;
+ }
+ html body .elementor-location-header .elementor-element-798db22.clean-wpml .wpml-ls-legacy-dropdown > ul > li > .wpml-ls-sub-menu {
+   position:absolute !important;
+   right:0 !important;
+   left:auto !important;
+   z-index:500 !important;
+   max-height:min(70dvh,420px);
+   overflow-y:auto !important;
+   overflow-x:hidden !important;
+   overscroll-behavior:contain;
+ }
+}
