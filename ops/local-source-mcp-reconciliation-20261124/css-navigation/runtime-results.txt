@@ -1,0 +1,26 @@
+PASS published password-protected page never receives public CSS
+PASS unpublished page never receives public CSS
+PASS WordPress preview never receives public CSS
+PASS opt-in off preserves complete native CSS
+PASS full verified route rewrites exactly once
+PASS original CSS render blocking at 768px
+PASS critical stylesheet only below 768px
+PASS original complete CSS fallback present
+PASS native stylesheet appears once in active markup
+PASS no duplicate transform
+PASS query-string and price variants cannot reuse certificate
+PASS cart cookies cannot receive a static first-paint certificate
+PASS unmeasured desktop remains native CSS
+PASS stale CSS epoch invalidates route certificate
+PASS source CSS byte drift preserves original stylesheet
+PASS wrong WordPress queried object cannot reuse route
+PASS foreign currency cannot reuse market-specific proof
+PASS missing Elementor 767px performance evidence rejected
+PASS live certificate restored without regeneration
+PASS stale PHP transformer version cannot inherit older browser evidence
+PASS same CSS with modified content invalidates old LCP proof
+PASS global Elementor or CSS event invalidates old certificate
+PASS dynamic JetEngine listing cannot inherit static country certificate
+PASS verified trusted country and currency admit market-dependent listing
+PASS same currency but different country rejects German listing proof
+PASS 24/24 public Critical CSS content-addressed runtime safety tests

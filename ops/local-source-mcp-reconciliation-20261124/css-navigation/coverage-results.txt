@@ -1,0 +1,56 @@
+PASS site enrolled
+PASS tour content eligible
+PASS private order cannot enter
+PASS checkout denied
+PASS WordPress main blog index is not a singular Critical CSS page
+PASS WPML translated posts index likewise not a singular CSS page
+PASS ordinary non-commerce WordPress page remains eligible
+PASS translated checkout denied
+PASS translated checkout denied
+PASS order payment denied
+PASS WordPress JSON denied
+PASS legitimate tour URL allowed
+PASS valid translated page allowed
+PASS doubled-slash denied
+PASS query string denied
+PASS native WP content hooks registered
+PASS unchanged post does not invalidate
+PASS changed tour records targeted dependency
+PASS changed tour does not invalidate unrelated home
+PASS changed tour records exact post revision
+PASS changed tour invalidates only listing cohort
+PASS password protection transition invalidates old public CSS certificate
+PASS unrelated WPML option change ignored
+PASS WPML language changes invalidate home
+PASS cache contract stays event-only
+PASS tour featured image triggers targeted recertification
+PASS WordPress editor lock changes do not invalidate CSS proof
+PASS price/rate field change triggers event generation
+PASS taxonomy featured image invalidates affected listing cohort
+PASS irrelevant taxonomy editor metadata does not recertify
+PASS native activation and menu hooks enrolled
+PASS JetEngine service activation requalifies shared homepage header
+PASS destination activation invalidates first screen only upon change
+PASS product navigation topology update invalidates old browser proof
+PASS brand header look and feel changes invalidate first screen
+PASS unchanged visual settings and private payment fields do not trigger CSS QA
+PASS newly added service activation source triggers first screen requalification
+PASS deleted destination activation source also invalidates old proof
+PASS edited native menu URL invalidates company header
+PASS native menu reordering invalidates first screen
+PASS native WordPress menu save triggers first screen change event
+PASS destination category rename invalidates header and home proof
+PASS navigation taxonomy edit invalidates cached Elementor header
+PASS new WordPress publication and taxonomy membership hooks registered
+PASS first publication invalidates affected listing instead of being missed
+PASS unpublished draft cannot trigger expensive browser QA
+PASS new native header menu item invalidates old first paint
+PASS deleted header menu item also invalidates old certificate
+PASS unchanged destination membership does not invalidate browser proof
+PASS changed published tour destination membership invalidates its source
+PASS changed menu taxonomy membership invalidates shared header
+PASS 51/51 dynamic public coverage route and dependency event invariants
+PASS each acquired advisory lock released
+PASS busy lock forces global invalidation
+PASS failed acquisition never releases foreign lock
+PASS LOCK FIXTURE CONTRACT

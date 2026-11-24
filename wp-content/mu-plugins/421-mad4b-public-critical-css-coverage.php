@@ -8,10 +8,74 @@ defined('ABSPATH') || exit;
 
 final class MAD4B_Public_Critical_CSS_Coverage_V1 {
     private const DIRTY = 'mad4b_ccss_public_dirty_v1';
+    private const EVENT_JOURNAL = 'mad4b_ccss_public_event_journal_v1';
     private const HOME_DIRTY = 'mad4b_critical_css_home_dirty_v1';
     private const TYPES = ['page','post','tours-and-activities','properties'];
     private const TAXONOMIES = ['category','destinations','tour-types','property-types','tour-categories'];
     private const HOSTS = ['tours.dev.mad4b.com','wayfatours.com'];
+    private static bool $navigation_dirty_in_request=false;
+    private static bool $event_lock_held=false;
+    private static array $public_post_dirty_in_request=[];
+    /**
+     * Native Property/tour/article saves can invoke post_updated plus many
+     * Elementor, JetEngine and WPML postmeta handlers in the same PHP
+     * request. The first *real* mutation invalidates its exact object and
+     * listing generation immediately. Later same-object events in this
+     * same request are coalesced, but a final object and listing mark at
+     * shutdown ALWAYS invalidates any concurrent CSS issued midway.
+     *
+     * One-edit saves have exactly their original single generation, so the
+     * existing 422 unrelated-property-only proof is not weakened.
+     * Multiple IDs each get independent first/final object revisions.
+     * There is no clock-based or cross-request invalidation exclusion.
+     */
+    private static function public_post_changed(string $type,int $id): void {
+        if (!self::authorized() || $id<=0 ||
+            !in_array($type,['post','tours-and-activities','properties'],true))return;
+        $key=$type.':'.$id;
+        if (!isset(self::$public_post_dirty_in_request[$key])) {
+            self::$public_post_dirty_in_request[$key]=['type'=>$type,'id'=>$id,'count'=>1];
+            self::mark('post:'.$type,$id);
+            add_action('shutdown',[__CLASS__,'public_post_flushed'],PHP_INT_MAX-2,0);
+            return;
+        }
+        self::$public_post_dirty_in_request[$key]['count']++;
+    }
+    public static function public_post_flushed(): void {
+        if (!self::$public_post_dirty_in_request)return;
+        $items=self::$public_post_dirty_in_request;
+        self::$public_post_dirty_in_request=[];
+        foreach ($items as $item) {
+            if (($item['count']??0)>1)
+                self::mark('post:'.$item['type'],$item['id']);
+        }
+    }
+    /**
+     * Header and menu changes affect all locales and markets. Keep the
+     * *first* global generation bump immediate so an ongoing request
+     * cannot issue an earlier CSS proof against a changed header.
+     *
+     * Elementor/WordPress menu saves can trigger updated_post_meta
+     * for 8-12 fields on each item in one PHP request. Coalesce the
+     * remaining same-request events and mark once at shutdown too:
+     * a CSS certification that races between the first and final menu
+     * mutation is invalidated by the final generation.
+     *
+     * The event itself is never ignored, no timestamp debounce, and
+     * separate PHP requests still get a fresh immediate bump.
+     */
+    private static function navigation_changed(int $id=0): void {
+        if (!self::authorized())return;
+        if (self::$navigation_dirty_in_request)return;
+        self::$navigation_dirty_in_request=true;
+        self::mark('navigation',$id,true);
+        add_action('shutdown',[__CLASS__,'navigation_flushed'],PHP_INT_MAX,0);
+    }
+    public static function navigation_flushed(): void {
+        if (!self::$navigation_dirty_in_request)return;
+        self::$navigation_dirty_in_request=false;
+        self::mark('navigation',0,true);
+    }
 
     public static function authorized(): bool {
         $host = strtolower((string)wp_parse_url((string)get_option('home',''),PHP_URL_HOST));
@@ -69,8 +133,82 @@ final class MAD4B_Public_Critical_CSS_Coverage_V1 {
         if ($path==='') $path='/';
         return self::allowed_path($path) ? $path : null;
     }
+    /**
+     * Ordered, bounded native dirty-event proof. The original 100-key
+     * map keeps only the LAST generation per object, which loses the
+     * intermediate events when a property is saved twice. Preserve every
+     * generation in native 421 order without relaxing any invalidation.
+     *
+     * A concurrent/unknown/corrupt previous journal resets to a single
+     * event, and 422 MUST reject a noncontiguous required history.
+     * No visitor can write this option; it is only updated by mark().
+     */
+    private static function journal_event(int $generation,string $scope,int $id): void {
+        $old=get_option(self::EVENT_JOURNAL,[]);
+        $events=[];
+        if (is_array($old)
+            && ($old['contract']??null)==='mad4b.css.source-ordered-events.v1'
+            && ($old['latest_generation']??null)===$generation-1
+            && is_array($old['events']??null)
+            && count($old['events'])>=1 && count($old['events'])<=512) {
+            $prior=end($old['events']);
+            if (is_array($prior)
+                && ($prior['generation']??null)===$generation-1)
+                $events=$old['events'];
+        }
+        $events[]=['generation'=>$generation,'scope'=>$scope,'id'=>$id];
+        if (count($events)>512)$events=array_slice($events,-512);
+        update_option(self::EVENT_JOURNAL,[
+            'contract'=>'mad4b.css.source-ordered-events.v1',
+            'latest_generation'=>$generation,
+            'events'=>$events],false);
+    }
+
+    /** Serialize event generations across FPM, WP-CLI and WP-Cron writers.
+     * Database advisory locks are connection-scoped and never require a new table.
+     */
+    private static function begin_event_lock(): ?string {
+        // MySQL GET_LOCK is reentrant on the SAME DB connection.
+        if (self::$event_lock_held) return null;
+        global $wpdb;
+        if (!is_object($wpdb) || !method_exists($wpdb,'prepare')
+            || !method_exists($wpdb,'get_var') || !is_string($wpdb->prefix??null))
+            return null;
+        $db=defined('DB_NAME')?(string)DB_NAME:'unknown';
+        $name='mad4b_ccss_'.substr(hash('sha256',$db.'|'.$wpdb->prefix),0,26);
+        $obtained=$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 8)',$name));
+        if ((string)$obtained!=='1')return null;
+        self::$event_lock_held=true;
+        return $name;
+    }
+    /** A missed lock must invalidate EVERY previous route proof, never be ignored. */
+    private static function fail_closed_event_lock(): void {
+        global $wpdb;
+        if (!is_object($wpdb) || !method_exists($wpdb,'query')
+            || !is_string($wpdb->options??null)
+            || !preg_match('/^[A-Za-z0-9_]+$/D',$wpdb->options))
+            throw new \RuntimeException('MAD4B_CCSS_EVENT_LOCK_NO_DATABASE');
+        $table=$wpdb->options;
+        $sql="INSERT INTO `{$table}` (option_name,option_value,autoload) "
+            ."VALUES ('mad4b_ccss_global_generation_v1','1','off') "
+            ."ON DUPLICATE KEY UPDATE option_value=CAST(option_value AS UNSIGNED)+1";
+        if ($wpdb->query($sql)===false)
+            throw new \RuntimeException('MAD4B_CCSS_EVENT_LOCK_INVALIDATION_FAILED');
+        if (function_exists('wp_cache_delete'))
+            wp_cache_delete('mad4b_ccss_global_generation_v1','options');
+        error_log('MAD4B_CCSS_EVENT_LOCK_BUSY_GLOBAL_INVALIDATION');
+    }
     private static function mark(string $scope,int $id=0,bool $global=false): void {
         if (!self::authorized()) return;
+        $lock=self::begin_event_lock();
+        if ($lock===null) {self::fail_closed_event_lock();return;}
+        try {
+            // Bypass stale per-worker option caches AFTER acquiring the lock.
+            if (function_exists('wp_cache_delete')) {
+                wp_cache_delete(self::DIRTY,'options');
+                wp_cache_delete(self::EVENT_JOURNAL,'options');
+                wp_cache_delete(self::HOME_DIRTY,'options');
+            }
         $dirty=get_option(self::DIRTY,[]);
         if (!is_array($dirty)) $dirty=[];
         $generation=max(0,(int)($dirty['generation']??0))+1;
@@ -84,6 +222,7 @@ final class MAD4B_Public_Critical_CSS_Coverage_V1 {
             'types'=>array_values(array_unique(array_merge((array)($dirty['types']??[]),[$scope]))),
             'ids'=>$ids];
         update_option(self::DIRTY,$dirty,false);
+        self::journal_event($generation,$scope,$id);
         // Constant-time per-object invalidation (independent of the size
         // of the bounded event ledger); frontend certificates check it
         // without enumerating all tours or translated pages.
@@ -104,6 +243,14 @@ final class MAD4B_Public_Critical_CSS_Coverage_V1 {
             // job queue already used by the existing home CSS controller.
             update_option(self::HOME_DIRTY,max(0,(int)get_option(self::HOME_DIRTY,0))+1,false);
         }
+        } finally {
+            global $wpdb;
+            try {
+                $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));
+            } finally {
+                self::$event_lock_held=false;
+            }
+        }
     }
     public static function post_updated(int $id,$after,$before): void {
         if (!self::authorized() || !is_object($after) || !is_object($before)) return;
@@ -117,7 +264,10 @@ final class MAD4B_Public_Critical_CSS_Coverage_V1 {
                 $scope=$type==='elementor_library'?'template':
                     ($type==='nav_menu_item'?'navigation':
                      ($type==='tour-rates'?'pricing':'post:'.$type));
-                self::mark($scope,$id,in_array($type,['elementor_library','nav_menu_item'],true));
+                if ($type==='nav_menu_item')self::navigation_changed($id);
+                elseif (in_array($type,['post','tours-and-activities','properties'],true))
+                    self::public_post_changed($type,$id);
+                else self::mark($scope,$id,$type==='elementor_library');
                 if ($type==='page' && (int)get_option('page_on_front')===$id) self::mark('home',$id,true);
                 return;
             }
@@ -128,11 +278,12 @@ final class MAD4B_Public_Critical_CSS_Coverage_V1 {
             || (string)($post->post_status??'')!=='publish') return;
         $type=(string)($post->post_type??'');
         if ($type==='nav_menu_item') {
-            self::mark('navigation',$id,true);
+            self::navigation_changed($id);
         }elseif ($type==='elementor_library') {
             self::mark('template',$id,true);
         }elseif (self::supported_type($type)) {
-            self::mark('post:'.$type,$id);
+            if ($type==='page')self::mark('post:page',$id);
+            else self::public_post_changed($type,$id);
             if ($type==='page' && $id===(int)get_option('page_on_front'))
                 self::mark('home',$id,true);
         }
@@ -141,11 +292,12 @@ final class MAD4B_Public_Critical_CSS_Coverage_V1 {
         if (!self::authorized() || !is_object($post)) return;
         $type=(string)($post->post_type??'');
         if ($type==='nav_menu_item') {
-            self::mark('navigation',$id,true);
+            self::navigation_changed($id);
         }elseif ($type==='elementor_library') {
             self::mark('template',$id,true);
         }elseif (self::supported_type($type)) {
-            self::mark('post:'.$type,$id);
+            if ($type==='page')self::mark('post:page',$id);
+            else self::public_post_changed($type,$id);
             if ($type==='page' && $id===(int)get_option('page_on_front'))
                 self::mark('home',$id,true);
         }
@@ -158,13 +310,15 @@ final class MAD4B_Public_Critical_CSS_Coverage_V1 {
         sort($current);sort($prior);
         if ($current===$prior)return;
         if ($taxonomy==='nav_menu') {
-            self::mark('navigation',$id,true);
+            self::navigation_changed($id);
             return;
         }
         if (!in_array($taxonomy,self::TAXONOMIES,true))return;
         $post=get_post($id);
         if (!is_object($post) || !self::supported_type((string)($post->post_type??'')))return;
-        self::mark('post:'.$post->post_type,$id);
+        if (in_array($post->post_type,['post','tours-and-activities','properties'],true))
+            self::public_post_changed($post->post_type,$id);
+        else self::mark('post:'.$post->post_type,$id);
         if ($post->post_type==='page' && $id===(int)get_option('page_on_front'))
             self::mark('home',$id,true);
     }
@@ -177,7 +331,7 @@ final class MAD4B_Public_Critical_CSS_Coverage_V1 {
             // Native menu links/order/activation are stored in post meta,
             // not the post_content itself. The header is shared by every
             // public page and its first-screen CSS evidence depends on it.
-            if (str_starts_with($key,'_menu_item_'))self::mark('navigation',$post_id,true);
+            if (str_starts_with($key,'_menu_item_'))self::navigation_changed($post_id);
             return;
         }
         if (!self::supported_type($type)
@@ -189,12 +343,14 @@ final class MAD4B_Public_Critical_CSS_Coverage_V1 {
         if (!$isElementor && !$isVisual) return;
         $scope=$type==='elementor_library'?'template':
             ($type==='tour-rates'?'pricing':'post:'.$type);
-        self::mark($scope,$post_id,$type==='elementor_library');
+        if (in_array($type,['post','tours-and-activities','properties'],true))
+            self::public_post_changed($type,$post_id);
+        else self::mark($scope,$post_id,$type==='elementor_library');
         if ($type==='page' && (int)get_option('page_on_front')===$post_id) self::mark('home',$post_id,true);
     }
     public static function term_updated(int $id,int $tt_id=0,string $taxonomy=''): void {
         if ($taxonomy==='nav_menu') {
-            self::mark('navigation',$id,true);
+            self::navigation_changed($id);
             return;
         }
         if (!in_array($taxonomy,self::TAXONOMIES,true)) return;
@@ -213,7 +369,7 @@ final class MAD4B_Public_Critical_CSS_Coverage_V1 {
         self::mark('taxonomy:'.$term->taxonomy,$term_id,true);
     }
     public static function menu_updated(int $menu_id=0): void {
-        self::mark('navigation',max(0,$menu_id),true);
+        self::navigation_changed(max(0,$menu_id));
     }
     public static function option_added(string $key,$value): void {
         self::option_updated($key,null,$value);
