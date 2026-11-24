@@ -1,0 +1,10 @@
+PASS company asset optout
+PASS AJAX assets untouched
+PASS published localized checkout
+PASS draft translation excluded
+PASS published localized privacy page available
+PASS other page not exempted
+PASS missing company provider has no brand authority
+PASS company identity without slogan
+PASS native kit and validated fallback
+PASS company-owned reply and legal copy

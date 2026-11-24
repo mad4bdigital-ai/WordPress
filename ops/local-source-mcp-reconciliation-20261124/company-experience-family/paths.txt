@@ -1,0 +1,6 @@
+mad4b-company-astra-assets-policy.php
+mad4b-company-email-experience-bridge-v1.php
+includes/mad4b-company-email-brand-v1.php
+mad4b-company-legal-documents.php
+mad4b-public-legal-pages.php
+mad4b-localized-commerce-pages.php
