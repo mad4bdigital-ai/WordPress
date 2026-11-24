@@ -5,6 +5,12 @@
  const numeric=v=>/^[1-9][0-9]*$/.test(String(v??''));
  if(!cfg||!numeric(cfg.tourId)||window.SharedPresentationSelectionV1)return;
  const tourId=Number(cfg.tourId),rates=new Map(),extras=new Set(),visual={};
+ // Tour-level intent survives Rate changes. It never certifies price, stock,
+ // compatibility, supplier confirmation or a payable booking.
+ const transportIntent=new Map();
+ const transportAllow=new Map(Object.entries(cfg.allowedTransportGroups||{})
+  .filter(([key,ids])=>/^transport-(vehicles|train|air)$/.test(key)&&Array.isArray(ids))
+  .map(([key,ids])=>[key,new Set(ids.filter(numeric).map(String))]));
  const allowedRates=new Set((Array.isArray(cfg.allowedRateIds)?cfg.allowedRateIds:[]).filter(numeric).map(String));
  const allowedExtras=new Set((Array.isArray(cfg.allowedExtraTourIds)?cfg.allowedExtraTourIds:[]).filter(numeric).map(String));
  const fields=new Set(['property_id','transport_id','extra_tour_id','package_term_id','guide_language_term_id']);
@@ -22,15 +28,27 @@
    const components={};for(const [type,groups]of row.components){components[type]={};for(const [group,set]of groups)if(set.size)components[type][group]=[...set].sort();}
    out.push({rateId:Number(rateId),stages,components});
   }
+  // Legacy selected-Rate projection remains a view of the same intent.
+  // Direct-per-person Tours do not invent a Rate ID.
+  if(selectedRateId!==null){
+   let selected=out.find(row=>row.rateId===selectedRateId);
+   if(!selected){selected={rateId:selectedRateId,stages:{},components:{}};out.push(selected);}
+   const groups={};for(const [key,set]of transportIntent)if(set.size)groups[key]=[...set].sort();
+   if(Object.keys(groups).length)selected.components.transport=groups;
+  }
   out.sort((a,b)=>a.rateId-b.rateId);
-  return {schemaVersion:'1.0.0',tourId,revision,readOnly:true,selectedRateId,extras:[...extras].sort(),visual:{...visual},rates:out};
+  const transport={};
+  for(const [group,set]of transportIntent)if(set.size)transport[group]=[...set].sort();
+  return {schemaVersion:'1.0.0',tourId,revision,readOnly:true,selectedRateId,
+    extras:[...extras].sort(),transportIntent:transport,visual:{...visual},rates:out};
  }
  function notify(kind,source){revision++;document.dispatchEvent(new CustomEvent('shared-presentation-selection-changed',{detail:{schemaVersion:'1.0.0',tourId,revision,kind,source,snapshot:serialize(),readOnly:true,bookingAuthorized:false}}));}
- function clearTransport(){for(const row of rates.values())row.components.delete('transport');}
  function changeRate(next){
   if(next===selectedRateId)return false;
-  selectedRateId=next;clearTransport();
-  for(const key of ['property_id','transport_id','package_term_id'])delete visual[key];
+  selectedRateId=next;
+  // Rate-dependent accommodation/visual values are re-evaluated; retain
+  // transport intent until the traveller explicitly removes it.
+  for(const key of ['property_id','package_term_id'])delete visual[key];
   return true;
  }
  function setExtra(option,selected,source){
@@ -49,30 +67,25 @@
   const d=event.detail||{},option=id(d.optionId);
   if(!owns(d)||!option||typeof d.selected!=='boolean')return;
   if(d.componentType==='extra'){setExtra(option,d.selected,'booking-component-selection-change');return;}
-  const rate=knownRate(d.rateId);
-  if(d.componentType!=='transport'||!rate||Number(rate)!==selectedRateId||!validKey(d.groupKey))return;
-  const row=ensure(rate);if(!row.components.has('transport'))row.components.set('transport',new Map());
-  const groups=row.components.get('transport');if(!groups.has(d.groupKey))groups.set(d.groupKey,new Set());
-  const set=groups.get(d.groupKey),next=new Set(set);
-  if(Array.isArray(d.selections)){
-   if(d.selections.length>200)return;next.clear();
-   for(const x of d.selections){if(!x||!owns(x)||knownRate(x.rateId)!==rate||x.componentType!=='transport'||x.groupKey!==d.groupKey)continue;const value=id(x.optionId);if(value)next.add(value);}
-  }else d.selected?next.add(option):next.delete(option);
+  if(d.componentType!=='transport'||!validKey(d.groupKey))return;
+  const allowed=transportAllow.get(d.groupKey);
+  if(!allowed||!allowed.has(option))return;
+  const set=transportIntent.get(d.groupKey)||new Set(),next=new Set(set);
+  // Explicit user delta only. DOM snapshots may omit filtered items or include
+  // locked services; neither represents a user's consent to add/remove them.
+  d.selected?next.add(option):next.delete(option);
   if(next.size===set.size&&[...next].every(value=>set.has(value)))return;
-  next.size?groups.set(d.groupKey,next):groups.delete(d.groupKey);
+  next.size?transportIntent.set(d.groupKey,next):transportIntent.delete(d.groupKey);
   notify('component.transport','booking-component-selection-change');
  });
  document.addEventListener('booking-component-context-change',event=>{
   const d=event.detail||{};if(!sameTourWhenPresent(d)||!Array.isArray(d.selections)||d.selections.length>200)return;
-  const clearing=d.rateId===0||d.rateId==='0',rate=clearing?null:knownRate(d.rateId);if(!clearing&&!rate)return;
-  const before=JSON.stringify(serialize());changeRate(rate?Number(rate):null);clearTransport();
-  if(rate)for(const x of d.selections){
-   if(!x||!owns(x)||knownRate(x.rateId)!==rate||x.componentType!=='transport'||!validKey(x.groupKey))continue;
-   const option=id(x.optionId);if(!option)continue;
-   const row=ensure(rate);if(!row.components.has('transport'))row.components.set('transport',new Map());
-   const groups=row.components.get('transport');if(!groups.has(x.groupKey))groups.set(x.groupKey,new Set());groups.get(x.groupKey).add(option);
-  }
-  if(before!==JSON.stringify(serialize()))notify('component.context','booking-component-context-change');
+  const clearing=d.rateId===0||d.rateId==='0',rate=clearing?null:knownRate(d.rateId);
+  if(!clearing&&!rate)return;
+  // Context re-evaluates policy, not consent. Do not rebuild the preference
+  // from a DOM snapshot that may exclude an unavailable/hidden transport.
+  if(changeRate(rate?Number(rate):null))
+   notify('component.context','booking-component-context-change');
  });
 
  // Source/date reconciliation is view-only; never grants price, stock or

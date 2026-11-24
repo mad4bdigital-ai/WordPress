@@ -71,14 +71,9 @@
   const allowed=transportAllow.get(d.groupKey);
   if(!allowed||!allowed.has(option))return;
   const set=transportIntent.get(d.groupKey)||new Set(),next=new Set(set);
-  if(Array.isArray(d.selections)){
-   if(d.selections.length>200)return;
-   next.clear();
-   for(const x of d.selections){
-    if(!x||!owns(x)||x.componentType!=='transport'||x.groupKey!==d.groupKey)continue;
-    const value=id(x.optionId);if(value&&allowed.has(value))next.add(value);
-   }
-  }else d.selected?next.add(option):next.delete(option);
+  // Explicit user delta only. DOM snapshots may omit filtered items or include
+  // locked services; neither represents a user's consent to add/remove them.
+  d.selected?next.add(option):next.delete(option);
   if(next.size===set.size&&[...next].every(value=>set.has(value)))return;
   next.size?transportIntent.set(d.groupKey,next):transportIntent.delete(d.groupKey);
   notify('component.transport','booking-component-selection-change');
@@ -92,6 +87,39 @@
   if(changeRate(rate?Number(rate):null))
    notify('component.context','booking-component-context-change');
  });
+
+ // Source/date reconciliation is view-only; never grants price, stock or
+ // payable booking authority. A new applied date invalidates all previously
+ // chosen room/property stages, even when a Rate remains date-eligible.
+ let latestSourceDate='';
+ document.addEventListener('shared-presentation-source-context-changed',event=>{
+  const d=event.detail||{};
+  if(!owns(d)||typeof d.travelDate!=='string'||
+      !/^\d{4}-\d{2}-\d{2}$/.test(d.travelDate)||
+      !['direct','rate','unavailable'].includes(d.source)||
+      !Array.isArray(d.eligibleRateIds)||d.eligibleRateIds.length>100)return;
+  const eligible=new Set();
+  for(const value of d.eligibleRateIds){
+   const rate=knownRate(value);
+   if(!rate)return;
+   eligible.add(rate);
+  }
+  if(d.source!=='rate'&&eligible.size)return;
+  const changedDate=latestSourceDate!==''&&latestSourceDate!==d.travelDate;
+  latestSourceDate=d.travelDate;
+  let changed=false;
+  for(const [rate,row] of [...rates]){
+   if(changedDate||!eligible.has(rate)){
+    rates.delete(rate);
+    changed=true;
+   }
+  }
+  if(selectedRateId!==null&&!eligible.has(String(selectedRateId))){
+   changed=changeRate(null)||changed;
+  }
+  if(changed)notify('source.context','shared-presentation-source-context-changed');
+ });
+
  document.addEventListener('shared-extra-selection-change',event=>{const d=event.detail||{},option=id(d.extraTourId);if(option&&sameTourWhenPresent(d)&&typeof d.selected==='boolean')setExtra(option,d.selected,'shared-extra-selection-change');});
  document.addEventListener('rate-selection-request',event=>{
   const d=event.detail||{},rate=knownRate(d.rateId);if(!sameTourWhenPresent(d)||!rate)return;

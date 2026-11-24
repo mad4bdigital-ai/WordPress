@@ -126,6 +126,13 @@
     reason:'rate_context_re_evaluated',tourId:Number(contexts[0]?.contextTourId||0)}
   }));
  });
+ document.addEventListener('shared-presentation-selection-changed',e=>{
+  const d=e.detail;if(d?.kind!=='source.context'||!d.snapshot)return;
+  const contexts=[...document.querySelectorAll(selector)].map(list=>plan(list)).filter(Boolean);
+  if(!contexts.some(ctx=>String(ctx.contextTourId)===String(d.tourId)))return;
+  const next=d.snapshot.selectedRateId?String(d.snapshot.selectedRateId):'';
+  if(next===currentRate)return;currentRate=next;renderAll();
+ });
  // Observe only the authored component lists, never the whole document.
  // JetEngine's signed native AJAX lifecycle and Elementor hooks discover new
  // grids; a bounded per-list observer handles only actual listing-item inserts.

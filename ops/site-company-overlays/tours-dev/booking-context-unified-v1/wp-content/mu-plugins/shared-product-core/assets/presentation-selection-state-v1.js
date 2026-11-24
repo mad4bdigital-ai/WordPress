@@ -71,14 +71,9 @@
   const allowed=transportAllow.get(d.groupKey);
   if(!allowed||!allowed.has(option))return;
   const set=transportIntent.get(d.groupKey)||new Set(),next=new Set(set);
-  if(Array.isArray(d.selections)){
-   if(d.selections.length>200)return;
-   next.clear();
-   for(const x of d.selections){
-    if(!x||!owns(x)||x.componentType!=='transport'||x.groupKey!==d.groupKey)continue;
-    const value=id(x.optionId);if(value&&allowed.has(value))next.add(value);
-   }
-  }else d.selected?next.add(option):next.delete(option);
+  // Explicit user delta only. DOM snapshots may omit filtered items or include
+  // locked services; neither represents a user's consent to add/remove them.
+  d.selected?next.add(option):next.delete(option);
   if(next.size===set.size&&[...next].every(value=>set.has(value)))return;
   next.size?transportIntent.set(d.groupKey,next):transportIntent.delete(d.groupKey);
   notify('component.transport','booking-component-selection-change');
