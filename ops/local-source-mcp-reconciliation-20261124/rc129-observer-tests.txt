@@ -1,0 +1,6 @@
+PASS bounded HTTP code no payload
+PASS RPC code no message
+PASS tool error no content
+PASS unverified bearer not logged
+PASS execution not observed
+PASS object result observed

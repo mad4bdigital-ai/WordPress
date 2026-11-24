@@ -1,0 +1,568 @@
+{
+  "source_report_sha256": "a511972ec9f5f0ab06c203a980f15702338c7fc8cf699833b64ac9c02c2ddd24",
+  "live_only_plugin_inventory": [
+    {
+      "path": "MAD4B-BUILD-PROVENANCE.json",
+      "sha256": "8f0603408667d838a4c15d732d65c500e1407ac05ceaf6abfacd69f8c4dfd8a9",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": false,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "bootstrap/mad4b-mcp-adapter-mu-bootstrap.php.before-future-adapter-dynamic-profiles-20261106",
+      "sha256": "4514997e25765f55bb46c04d1a2af426f278369d1a87679bfc6088b710c38f32",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "config/central-release-issuer-public.pem",
+      "sha256": "b51577250db192d5087450beee246b257ed687bf909c7eb8de24476ed9f83f3b",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": false,
+      "in_installed_package_manifest": true,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-abilities.php.before-structured-read-discovery-20261106",
+      "sha256": "ba23ad51a5b4cf4ec3c3c1a3be04008f3d6cbee6ed4b78a05143ba52acf08d4e",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-admin-query-performance-ui.php.mad4b-drift-backup",
+      "sha256": "6ae3b8aed37ab7a20e5a580d76649544f482a5496e9ca888549c94c61c86a8a3",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-admin-query-performance-ui.php.mad4b-drift-stage6",
+      "sha256": "ca89591288e6421b42db1d983cbed25bc31def7e58c8b3af64891329639799bf",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-ai-review-worker.php.before-review-inheritance-20261108T160747Z",
+      "sha256": "793cf1dea5b22a23230f83490a92120570c5fb9947b2424d96e37fd6f0b8f466",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-brand-context-builder.php.before-partial-index-20261108T152102Z",
+      "sha256": "c9fd00ba6d3c8279dc47746108907563119a7179a0cd401751113faf29dd8530",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-brand-core-remote-recovery.php.before-enrolled-env-20261108T145451Z",
+      "sha256": "f214ac570e4a2f4c96b5ab6b99d7015e4d39c06725a2d72a26654bbfe99b8d59",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-brand-core-remote-recovery.php.before-folder-check-20261108T145701Z",
+      "sha256": "9209d1ec12a6d1fd85b79f376b37b73dcbe5206fb5ec21a2fb2960708e8ab464",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-brand-core-remote-recovery.php.candidate",
+      "sha256": "ef45519e843962291a07e147603c0e6b82298e18419f324f6a1dc9109d3662a5",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-brand-review-routing.php.before-worker-readiness-20261108T160944Z",
+      "sha256": "5df4dc5bf385aac2f516afb1d2431241cbb2efdc37502dddd78320322a4612cc",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-company-communication.php.before-native-email-single-owner-20261116.bak",
+      "sha256": "7dd747fd30fa91509ad08cc8af91f9f7b724cbca424acdba0d9107e066ef8eea",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-company-email-routing.php.before-f6-scoped-email-routing-20261116.bak",
+      "sha256": "c87b3f4387f938dd96695d9842bcfe4bd1a50515efccc9387bd8a4dde8d946e9",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-company-email-routing.php.before-managed-native-guard-20261116.bak",
+      "sha256": "006b242b75e1de9bff27a8d26b5a673a3e3cb118a3f629f4efa72226484e9f8c",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-company-email-routing.php.before-native-auto-feed-20261116.bak",
+      "sha256": "33ede80e21773ea3ed999ab67390c8e154c145269c13eeedd606205431c425c1",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-company-email-routing.php.before-native-contact-20261116.bak",
+      "sha256": "8d5cef149723742366409f2fa48cc2d1751c7345157dbb9472b4b215d1882779",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-content-readiness-alerts.php.before-6000-capacity-20261119",
+      "sha256": "738073084aa5ac63704e7004a5cb19312b020b491cee047724ee57d5307dbe09",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-content-readiness-alerts.php.before-brand-experience-20261108T144709Z",
+      "sha256": "39e3c8cc1dfe304f0154a55f99892edb8cdb5b0cef62e6315df43526610c8b42",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-content-readiness-alerts.php.before-company-publish-provider-contract-20261109T032641Z",
+      "sha256": "77f39606f11ceec86a8cfeb808a6422ea503a15c4cb9b37ae3ffaee5889363ef",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-content-readiness-alerts.php.before-destination-term-alerts-20261119",
+      "sha256": "48d22fac76c26a36a462d7a84aeb0e10cf00f39901f6eef5fe87fea16be9bb4b",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-content-readiness-alerts.php.before-media-intent-copy-20261108T173429Z",
+      "sha256": "69cd8021bf95b6d1f4f585dbd470c8d5d76e94afe39cb9a4fa313755878c8730",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-content-readiness-alerts.php.before-media-loop-scope-20261108T172622Z",
+      "sha256": "8f223bb38063551ad5fab179a25650b91a822e62309b77690833c92e7828e53b",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-content-readiness-alerts.php.before-media-provider-reconcile-20261108T170615Z",
+      "sha256": "cb9b191a3b9b1b89e0e591dd5995321013625407c58f267f7a29501e56abad4a",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-content-readiness-alerts.php.before-shared-gallery-alert-20261108T172853Z",
+      "sha256": "c5490234eae8104d242b5bfd03e1e8b8aabf02387403ae894c159a96e09bfa78",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-content-readiness-alerts.php.before-shared-visual-fields-20261108T174018Z",
+      "sha256": "9cfbff30e330ca6b5c0f8931df3df0eb0076223f9426bcf13cc222dcc1dcc218",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-content-readiness-alerts.php.before-term-alerts-issue-urls-20261119",
+      "sha256": "da50af21b1a13b94058bd4c611d867d7f8a074d3e00f493f245435569770f3eb",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-content-readiness-alerts.php.before-wpml-media-dedup-20261108T173505Z",
+      "sha256": "0ee39801d59ac525621a5f5b9c54c54faab3fff51ec2335683994fe71b6f275e",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-context-admin-ui.php.before-enrolled-env-20261108T145451Z",
+      "sha256": "72c1f6bfba4657390ded1d6c466cb8923792c0ea858eac1f71620953df70d239",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-context-admin-ui.php.before-folder-check-20261108T145701Z",
+      "sha256": "fb87dc6ad1fdf6ce77e23a3dcb49451d8b913cdc87cdcd91d79d0b5b560a5669",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-context-admin-ui.php.before-partial-index-20261108T152159Z",
+      "sha256": "651eaad6d7c6ca80815794f535976b61433a2a1a48e2b1cdb69cc43a9cdbb3a6",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-context-admin-ui.php.before-progress-20261108T153031Z",
+      "sha256": "14ce3e99f1191a3ba2f85d3969c9a5e69a144a1899b32bdc18b0c20ed11e425d",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-drive-scan-admin.php.before-inherited-review-20261108T160735Z",
+      "sha256": "ef8c9412d393584ad0873adfacb0d1adf96257e89731654b52d51b0787b8aeda",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-drive-scan-admin.php.before-partial-index-20261108T152159Z",
+      "sha256": "007a3a6dde8f8bd85ff4545eb9fea18b2821fbbaaff9d39ccade8617db234389",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-drive-scan-admin.php.before-worker-readiness-20261108T160944Z",
+      "sha256": "9f1ff680c98af9b7eba28b56060c9214f0fa2cc1151a3445f430358cc93c7b85",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-drive-scan-continuation.php.before-binary-cap-20261108T152724Z",
+      "sha256": "c96c73a990d7c53584998177edfa30161b437a36a14dca50dea2864d9d848165",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-drive-scan-continuation.php.before-cron-progress-20261108T155937Z",
+      "sha256": "c11f326d81f859745cdec930ccbd511806a741349f257acf5fe153b8abf8f7a6",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-drive-scan-continuation.php.before-deferred-20261108T151925Z",
+      "sha256": "0d8502f07a37ea9bdb3e56144aebc66d4c16fec5a81f7cfb564b8855e359e08f",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-drive-scan-continuation.php.before-progress-20261108T153031Z",
+      "sha256": "daadbcaa71c5f73c5fbbabd7549f2892ded248fa7d15d062c4b35899f036d6a5",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-drive-scan-continuation.php.pre-idle-ttl-20261108T160240Z",
+      "sha256": "94aba578a7b06079a4b22da47e0583c554aebc59a7360e2666026e088dc3e581",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-drive-scan-cron.php.before-inherited-review-20261108T160735Z",
+      "sha256": "c45c9c8c0f75a53b41eec2f39a5579349f98806c41194087c20941f49e6c6057",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-firecrawl-provider.php.before-source-loop-20261108",
+      "sha256": "8dd3e9689350cf75765a52ee71df42f1af4b909ff6e32061c7eeb651b2630044",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-google-drive-context.php.before-folder-check-20261108T145701Z",
+      "sha256": "338708308ce3669693bc7452c77cd52d4f7089d8dcdd1c0d8f529c1e70a983c4",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-google-drive-context.php.before-grant-anchor-refinement-20261108T154107Z",
+      "sha256": "924f0390217b8fa35b6150e2e56deb4ec1d220b1bb32e32c78fab0d0b555034d",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-google-drive-context.php.before-stable-scan-activation-20261108T153957Z",
+      "sha256": "467f38aa20f3fa3f77b9a655dea8190cda1cee48e3e32d8e7c00c28f79b76d52",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-google-drive-context.php.before-stable-scan-grant-20261108T153837Z",
+      "sha256": "8f44cfffc02f4210a64e8f1d04383df1f7f2f4087f60af936efd0834b48707a4",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-google-drive-context.php.pre-resumable-env-20261108T151342Z",
+      "sha256": "b456556626541255baf8fdc22c689786d4038344d988c32cd614b7823e1ad98b",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-host-agent-bridge.php",
+      "sha256": "19de32ee3c1ced6e47bbfca8e7443e24bb114b662a14cab3c920e293a0b708d2",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": false,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-host-bridge.php.before-cross-mount-node-readback-20261106",
+      "sha256": "7ffd58804f57fb9fa741488cddccf641ef0f32e044fabc4de8e2fc64e0eca1fb",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-host-bridge.php.before-signed-node-readback-20261106",
+      "sha256": "522e89d3445f31027ff45d0c1c7661a57300b58600f863ac3472d2dac4b5acfc",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-mcp-adapter-dynamic-integrity.php.before-unbounded-semver-20261106",
+      "sha256": "7bd880db443e5ab642766d9982f3f2719cf4a6fdf8772419623de21b640e3027",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-mcp-protocol-profile.php.before-forward-compatible-runtime-20261106",
+      "sha256": "f90b6568d92d6843a3001ece8fac6e9937911c19432f6d0a2246a3116d2c82c7",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-mcp-protocol-profile.php.before-scope-aware-canonical-diagnostics-20261106",
+      "sha256": "91b370b84734eddac8515f08ee7b05899a9a074582e64a90144f0ec9c3f6234f",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-mcp-protocol-profile.php.before-transport-compatible-adapter-20261106",
+      "sha256": "e0561dfddce2b1aaf65903be02935ad86fc4d5cb258c657761e88031eccf8f52",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-mcp-runtime-recovery.php.before-canonical-node-readback-fix-20261106",
+      "sha256": "a2796ff133ea5af847a9c8966fbd9f6d39abe3dd1be376750ee678fed3387051",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-mcp-runtime-recovery.php.before-topology-verdict-20261106",
+      "sha256": "dca46f05ddeb9fae08ebb01ed7a432b246190a51aa2df3c0428ddcd90b918b88",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-mcp-runtime-recovery.php.before-trusted-company-host-topology-readback-20261106",
+      "sha256": "d626aa02b4bcadc5445fc4a7f0b34a505481a2b992e96dd65687a8078f5eb1db",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-native-host-source-release-review.php",
+      "sha256": "e6d1900343d9ffd5347d7d51e916ccb918513f835136da97b7547ff6f312378a",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": false,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-operator-runner-profile.php.before-dynamic-signed-runner-binding-20261106",
+      "sha256": "cfd09a148c96ac9db6e081d0888acddb1a459bc81abdc81b2d5dc2c6d38c3347",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-original305-incident-review.php",
+      "sha256": "142c278c4b952f334171d1bbbb81d9e655f5189bc7d87948065b7eda9d7adb6f",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": false,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-provider-field-intelligence.php.before-media-locale-audit-20261108T182414Z",
+      "sha256": "a30cb54e9dbfd5b764456ebaff18ce71eadb19513ecef0afc5ec555b1ce37df9",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-read-consistency.php.before-independent-runtime-read-write-20261106",
+      "sha256": "a30b445866b60c4b46a4d3e944b98226b876e9a0c179879f1da75c9176fbb290",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-read-consistency.php.before-mcp-request-scope-readiness-20261106",
+      "sha256": "e6f955b4def3f7b7b6e6b27e53342717aab57e2e63c32de24d0b41bb58c2d4ba",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-server-core-catalog.php.before-company-mcp-20261108T235708Z",
+      "sha256": "d62eca6d640af4f58020392a5dec474f8dc6ac2465841c3496acb8c0dd6deb37",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-server-write-catalog.php.before-artifact-catalog-fix-20261108T175716Z",
+      "sha256": "0161dc2a1df70701bb5cc9487359f086c64975195b9c40f2b03c7d77ebc78acb",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-server-write-catalog.php.before-company-mcp-20261108T235708Z",
+      "sha256": "3c66f9d3433b75fb9df731698d184a12c53374412b1497cabf33667513036446",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-servers.php.before-native-read-20261106",
+      "sha256": "09726d0fe139b18a920932ba888d7e39576857cbcc3f993f6eddc48d8efe4d08",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "includes/class-mad4b-scp-servers.php.before-read-write-separation-20261106",
+      "sha256": "09726d0fe139b18a920932ba888d7e39576857cbcc3f993f6eddc48d8efe4d08",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "mad4b-site-control-plane.php.before-provider-fields-20261108T182102Z",
+      "sha256": "4d543f797f860f2351fbf57b2cb0bb292ea8651764faf963806eb015c50d0fff",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    },
+    {
+      "path": "mad4b-site-control-plane.php.before-visual-strategy-20261108T202934Z",
+      "sha256": "706073f789c95bf27cf9d06797b95701a750f2bfd78753bb3ed663fb7871217b",
+      "current_bytes_match_report": true,
+      "backup_name_candidate": true,
+      "in_installed_package_manifest": false,
+      "disposition": "REVIEW_PRESERVE"
+    }
+  ],
+  "backup_candidates_not_proof_of_unused": true,
+  "runtime_files_moved": false,
+  "release_authorized": false
+}
