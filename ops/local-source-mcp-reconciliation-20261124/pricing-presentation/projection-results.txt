@@ -1,0 +1,8 @@
+PASS resolved direct requires no fake rate
+PASS preview never authorizes booking
+PASS direct transport intent retained
+PASS pending source requires rate
+PASS rate source requires selection
+PASS selected rate projected
+PASS invalid calendar date rejected
+PASS zero adults rejected

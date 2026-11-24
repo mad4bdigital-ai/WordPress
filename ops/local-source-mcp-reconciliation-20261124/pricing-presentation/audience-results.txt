@@ -1,0 +1,5 @@
+PASS general sale currency
+PASS independent Egyptian source currency
+PASS ineligible period denied
+PASS disabled audience denied
+PASS stop sale honored

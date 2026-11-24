@@ -74,7 +74,9 @@
      components.push({rateId:null,kind:'transport',groupKey,optionIds:[...optionIds]});
   }
   const needs=[];
-  const rateRequired=cfg.pricingEntryEffectiveMode==='existing_rates';
+  const resolved=window.SharedPresentationSourceContextV1?.get?.(form);
+  const rateRequired=resolved?.pending||
+    (resolved?resolved.source==='rate':cfg.pricingEntryEffectiveMode==='existing_rates');
   if(rateRequired&&!selectedRateId)needs.push('select_rate');
   if(!countsValid||!travelers||travelers>100)needs.push('valid_travelers');
   if(!date)needs.push('valid_arrival_date');
@@ -84,7 +86,8 @@
   const transportIds=[...new Set(components.filter(row=>row.kind==='transport').flatMap(row=>row.optionIds))];
   const candidate=!needs.length?{
    tour_id:Number(cfg.tourId),rate_id:selectedRateId||null,
-   pricing_source:selectedRateId?'rate':(cfg.pricingEntryEffectiveMode||'inquiry'),
+   pricing_source:selectedRateId?'rate':
+     (resolved?.source==='direct'?'direct':(cfg.pricingEntryEffectiveMode||'inquiry')),
    stay_stages:stayStages.map(row=>({stage_key:row.stageKey,property_id:row.propertyId})),
    extras:extras.map(value=>({tour_id:Number(value)})),
    transportations:transportIds.map(value=>({id:Number(value)})),booking_intent:'quote'
@@ -155,6 +158,9 @@
  function initialize(){
   if(formSelector)document.querySelectorAll(formSelector).forEach(attach);
  }
+ document.addEventListener('shared-presentation-source-context-changed',()=>{
+  for(const form of forms)if(form.isConnected)render(form);
+ });
  document.addEventListener('shared-presentation-selection-changed',()=>{
   for(const form of forms)if(form.isConnected)render(form);
  });

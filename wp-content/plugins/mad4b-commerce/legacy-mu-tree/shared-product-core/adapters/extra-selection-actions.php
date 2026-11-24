@@ -38,10 +38,12 @@ add_action('wp_footer',static function(){if(!is_singular('tours-and-activities')
 function shared_product_direct_extra_quote($parent_rate_id,$extra_tour_id,$audience,$quantities){
  $allowed=shared_product_allowed_optional_tour_ids($parent_rate_id);if(is_wp_error($allowed))return $allowed;
  if(!in_array((int)$extra_tour_id,$allowed,true))return new WP_Error('optional_tour_not_linked');
- $unit=(string)get_post_meta($extra_tour_id,'tour_price_unit',true);
+ $unit=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+  ?MAD4B_Component_Selling_Basis_V1::unit((int)$extra_tour_id)
+  :(string)get_post_meta($extra_tour_id,'tour_price_unit',true);
  if(!in_array($unit,['per_person','per_trip','per_day','per_room','per_vehicle','per_cabin'],true))return new WP_Error('tour_price_unit_missing');
  if($audience==='egyptians'){$price=get_post_meta($extra_tour_id,'egyptians_start_price',true);$currency=get_post_meta($extra_tour_id,'tour_egyptians_currency',true);}
- elseif($audience==='general'){$price=get_post_meta($extra_tour_id,'start_price',true);$currency=get_post_meta($extra_tour_id,'tour_base_currency',true);}
+ elseif($audience==='general'){$price=get_post_meta($extra_tour_id,'start_price',true);$currency=class_exists('MAD4B_Component_Selling_Basis_V1',false)?MAD4B_Component_Selling_Basis_V1::currency((int)$extra_tour_id):get_post_meta($extra_tour_id,'tour_base_currency',true);}
  else return new WP_Error('invalid_audience');
  if(!is_scalar($price)||!is_numeric($price)||(float)$price<0||!is_string($currency)||!preg_match('/^[A-Z]{3}$/D',$currency))return new WP_Error('extra_direct_price_unavailable');
  $result=shared_product_unit_extended_amount($price,$unit,$quantities);if(is_wp_error($result))return $result;

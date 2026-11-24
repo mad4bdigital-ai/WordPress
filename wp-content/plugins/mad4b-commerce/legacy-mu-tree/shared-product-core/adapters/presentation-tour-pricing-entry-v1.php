@@ -56,8 +56,12 @@ final class Shared_Tour_Pricing_Entry_v1 {
    return ['ok'=>false,'code'=>'invalid_tour'];
   $mode=self::chosen($id);$factors=self::factors($id);
   $amount=get_post_meta($id,'start_price',true);
-  $currency=(string)get_post_meta($id,'tour_base_currency',true);
-  $basis=(string)get_post_meta($id,'tour_price_unit',true);
+  $currency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+   ?MAD4B_Component_Selling_Basis_V1::currency($id)
+   :(string)get_post_meta($id,'tour_base_currency',true);
+  $basis=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+   ?MAD4B_Component_Selling_Basis_V1::unit($id)
+   :(string)get_post_meta($id,'tour_price_unit',true);
   $direct=is_numeric($amount)&&is_finite((float)$amount)&&(float)$amount>0&&
     preg_match('/^[A-Z]{3}$/D',$currency)&&array_key_exists($currency,get_woocommerce_currencies())&&$basis==='per_person';
   $rates=get_posts(['post_type'=>'tour-rates','post_status'=>['publish','draft','private','pending'],
@@ -132,7 +136,7 @@ add_action('add_meta_boxes_tours-and-activities',static function(){
    echo '<option value="'.esc_attr($value).'" '.selected($mode['override'],$value,false).'>'.
        esc_html($label).'</option>';
   echo '</select></p>';
-  echo '<p>For <strong>Direct</strong>, enter your selling price in the existing JetEngine <code>start_price</code>, <code>tour_base_currency</code> and <code>tour_price_unit=per_person</code> fields. No Supplier Cost or Contract needed.</p>';
+  echo '<p>For <strong>Direct</strong>, enter a verified selling price in <code>start_price</code>. Empty currency inherits the WooCommerce store currency; empty unit inherits the Dynamic Pricing Controls policy. Tour or Rate overrides win. A verified amount is still mandatory.</p>';
   echo '<fieldset><legend><strong>Seed Rate simulation — occupancy multipliers</strong></legend>';
   foreach($factors as $key=>$factor) {
     echo '<label>'.esc_html(ucfirst($key)).' <input type="number" name="shared_tour_seed_factors['.
