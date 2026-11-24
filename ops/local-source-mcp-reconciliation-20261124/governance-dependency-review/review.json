@@ -1,0 +1,315 @@
+{
+  "commit": "fb406baec795703c3d390d714ec60ea834b7cedc",
+  "rows": [
+    {
+      "path": "includes/class-mad4b-scp-agent-grant-lifecycle.php",
+      "difference": "different_contents",
+      "live_functions": 15,
+      "candidate_functions": 16,
+      "live_only_functions": [],
+      "candidate_only_functions": [
+        "exact_db_number"
+      ],
+      "possible_trait_moves": {},
+      "live_sha256": "389c858945fd69e3bd9966a0995d53ffbb0d2bb13d94852ecdfc14cd281a3228",
+      "candidate_sha256": "7cb6010dd4e9136dae9ed3525d7a5fd63d4206994a09338508dc4dc6a22e9319",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-authority-auto-reconciliation.php",
+      "difference": "different_contents",
+      "live_functions": 9,
+      "candidate_functions": 10,
+      "live_only_functions": [],
+      "candidate_only_functions": [
+        "uncertain_result"
+      ],
+      "possible_trait_moves": {},
+      "live_sha256": "1465a1e518031aa07e9770dcfa0976eb1492677dc4eafdbb9ab0efb2450cc238",
+      "candidate_sha256": "8e8766a951a2ed1b46669d335424fdc37b99be9faa7354af67f772057cc439b6",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-authorization.php",
+      "difference": "different_contents",
+      "live_functions": 36,
+      "candidate_functions": 32,
+      "live_only_functions": [
+        "execution_attempt_sha256",
+        "execution_attempt_state",
+        "execution_boundary_verified",
+        "local_approval_planner_execution"
+      ],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {
+        "execution_attempt_sha256": [
+          "includes/trait-mad4b-scp-authorization-recovery-state.php"
+        ],
+        "execution_attempt_state": [
+          "includes/trait-mad4b-scp-authorization-recovery-state.php"
+        ],
+        "execution_boundary_verified": [
+          "includes/trait-mad4b-scp-authorization-recovery-state.php"
+        ],
+        "local_approval_planner_execution": [
+          "includes/trait-mad4b-scp-authorization-recovery-state.php"
+        ]
+      },
+      "live_sha256": "5e1b9b3c4b32e1cea8f66bcdffe06247d2bb93a209394cac315a3c837545960f",
+      "candidate_sha256": "b039a5378ab2832f138c222cb325c5866c89cee6cc1be09dd9cc1e971c566bdb",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-context-authority.php",
+      "difference": "different_contents",
+      "live_functions": 113,
+      "candidate_functions": 111,
+      "live_only_functions": [
+        "classification_reconcile_apply",
+        "classification_reconcile_plan",
+        "review_asset_by_host_agent"
+      ],
+      "candidate_only_functions": [
+        "brand_asset_binding_evidence"
+      ],
+      "possible_trait_moves": {},
+      "live_sha256": "f09fce169c4cad6834f7bb871055c4dd2c07b656b4e62f38e01a8e3c659a6d11",
+      "candidate_sha256": "7c0b8507a7bc6d54bb88669797f413a0e3fe2dbe139322d90149bde0a0f1ec50",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-context-preflight.php",
+      "difference": "different_contents",
+      "live_functions": 25,
+      "candidate_functions": 25,
+      "live_only_functions": [],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "a92840334a2f3bc2843634131a75d600bda2c375a91a36ff48b46e66c9ccedf7",
+      "candidate_sha256": "45e8d22a5de33a4a9eee06e9d72776bdd0e32b8646bfbbdc1e11c75eaec07f5d",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-developer-authority-policy-v2.php",
+      "difference": "not_installed_on_target",
+      "live_functions": 0,
+      "candidate_functions": 1,
+      "live_only_functions": [],
+      "candidate_only_functions": [
+        "project"
+      ],
+      "possible_trait_moves": {},
+      "live_sha256": null,
+      "candidate_sha256": "0d360f9dc3a6603e93c93c544cf182f3e530adee2879fa09b5b9816f4336f94e",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-developer-authority.php",
+      "difference": "different_contents",
+      "live_functions": 33,
+      "candidate_functions": 33,
+      "live_only_functions": [],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "f98848537d910d509ea05edc4fd555fa2db1d00517efe9ad9f233820bd3dd5a4",
+      "candidate_sha256": "11529af498df4ff148f49c32078e93cbc3f4414563dbd27bd16337c1fbf875dd",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-execution-authority.php",
+      "difference": "different_contents",
+      "live_functions": 4,
+      "candidate_functions": 3,
+      "live_only_functions": [
+        "host_subject_fingerprint"
+      ],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "5effbdda1dd432b4490d4106a5506de26879eaa1822e20d3514acd57f7048389",
+      "candidate_sha256": "bf4524f6910b75249c17b007ea8707c02fe0d4a77f0f54382cee39a86a1ea4cc",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-execution-commit-guard.php",
+      "difference": "different_contents",
+      "live_functions": 18,
+      "candidate_functions": 19,
+      "live_only_functions": [],
+      "candidate_only_functions": [
+        "actor_mutation_gate_status"
+      ],
+      "possible_trait_moves": {},
+      "live_sha256": "dcc523b112e3c157dcaf9e704b4f49bfab4530631f26c684bc203f0fdab02075",
+      "candidate_sha256": "9653ad884c1e520ebb3b7e13ff2ada616f57dc78c4040970595f34948e362f80",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-impact-policy.php",
+      "difference": "different_contents",
+      "live_functions": 5,
+      "candidate_functions": 4,
+      "live_only_functions": [
+        "content_experience_operation"
+      ],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "2d8999fcdb938ece779574de7d000e68f689565ee1be59373554f1f860e8ffc3",
+      "candidate_sha256": "9cd7edef9bf31ccee693bb71f1c743899bf64a435fbb386e486e728d5213da0a",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-operator-grant-convergence.php",
+      "difference": "different_contents",
+      "live_functions": 6,
+      "candidate_functions": 6,
+      "live_only_functions": [],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "70bd96163aa125f6e317daea7dc06632793e3b60557b373b6399a4a8761f3246",
+      "candidate_sha256": "b400b1ea0afbf7fb6d3e115fd8b8e568bcb89ef308fc5a0bf3b58efb0b0e3405",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-reconnect-hardening.php",
+      "difference": "different_contents",
+      "live_functions": 58,
+      "candidate_functions": 58,
+      "live_only_functions": [],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "d17f55fcb5e384d6f73706392732c66d61281d2736b5c329f13e2529cfa30ad3",
+      "candidate_sha256": "cd15718a2d97ffd3c8cd3293305d02d46a56ed4bd944186bbe930f0394a838df",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-runtime-convergence.php",
+      "difference": "different_contents",
+      "live_functions": 63,
+      "candidate_functions": 63,
+      "live_only_functions": [],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "4278691b927a41849babe623e1ff4a32c9bfdd35a8871f58f364595d69ab65e0",
+      "candidate_sha256": "275d3eb2ddb93bbcfe240764e4c5359566f8559731adf183f4f0bc5e22c743da",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-selected-head-update.php",
+      "difference": "different_contents",
+      "live_functions": 15,
+      "candidate_functions": 15,
+      "live_only_functions": [],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "60bec66e342cf51d797df0c114abb46d761f3ee39e07d4d93900c319b29f7a36",
+      "candidate_sha256": "b1310d397c374b510a40526161ac62227081c453eab36a7b5624c5755a38a70c",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-self-update.php",
+      "difference": "different_contents",
+      "live_functions": 97,
+      "candidate_functions": 97,
+      "live_only_functions": [],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "22a285af135487234d4691d2f7f6f71fcbd32975ed43729af434e0fa17967d38",
+      "candidate_sha256": "fd1649487e12c23fa9bb2ab2d385a60ff4ab384e1592119bc147ce09e9ca96cf",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-staging-source-selector.php",
+      "difference": "different_contents",
+      "live_functions": 4,
+      "candidate_functions": 4,
+      "live_only_functions": [],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "042a03e33363850c7bc4a1b81bfd67b8ed4d9096d07fffd1dfbfae92813db8fd",
+      "candidate_sha256": "5d2e082e9e1564836cc648cc37df46a31e256e4c6eafc4015c1db5950be21ec0",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-staging-write-authority-convergence.php",
+      "difference": "different_contents",
+      "live_functions": 27,
+      "candidate_functions": 27,
+      "live_only_functions": [],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "7518f60768004aae2c1553b929030236ce201c9ca906cc5a8980e92dda65e65b",
+      "candidate_sha256": "f9b4ba3c5a1d52a1d9364717ffa77781fc8ce773aed715ad95b5dbdd4d07c09c",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-staging-write-authority.php",
+      "difference": "different_contents",
+      "live_functions": 63,
+      "candidate_functions": 63,
+      "live_only_functions": [],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "d8a054f3ef8aef7077566ef77efd22027dbf1635d621ba4eed23603c0d5b0812",
+      "candidate_sha256": "51b9debfbd27006311e361341be9563f4277081bc751704e278c7175f2947da0",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-staging-write-candidate-binding.php",
+      "difference": "different_contents",
+      "live_functions": 19,
+      "candidate_functions": 19,
+      "live_only_functions": [],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "c288b5e3a0cc9f447670ea52c4f3a983c94142b48cf732ccef5b2ab5e0347b78",
+      "candidate_sha256": "888b9e01d060e6cba2b71ae35f78ef9686c804e43a73758d45c9d4d24b50bbca",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-staging-write-grant-reconciliation-plan.php",
+      "difference": "different_contents",
+      "live_functions": 9,
+      "candidate_functions": 9,
+      "live_only_functions": [],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "ea7fa0f683fa19e9bd27422e6c716439ae9606fe74e9286ec6a61be69281362e",
+      "candidate_sha256": "80dbd6a13a64738934ddd4955c4ea4c143538929b18ac4dedaf2b3acf6c9d251",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/class-mad4b-scp-staging-write-grant-reconciliation.php",
+      "difference": "different_contents",
+      "live_functions": 27,
+      "candidate_functions": 24,
+      "live_only_functions": [
+        "can_reconcile_production",
+        "reconcile_production",
+        "register_production_alias"
+      ],
+      "candidate_only_functions": [],
+      "possible_trait_moves": {},
+      "live_sha256": "170e6485105869e8aa9d8bdc188fe14cc80d66b7d40fc58f3ef0558619e6ce56",
+      "candidate_sha256": "0d3bcc14e876a307cd18758fabc1911f1c34beecefb9a6655fc11913458d8f93",
+      "classification": "structural_review_only"
+    },
+    {
+      "path": "includes/trait-mad4b-scp-authorization-recovery-state.php",
+      "difference": "not_installed_on_target",
+      "live_functions": 0,
+      "candidate_functions": 4,
+      "live_only_functions": [],
+      "candidate_only_functions": [
+        "execution_attempt_sha256",
+        "execution_attempt_state",
+        "execution_boundary_verified",
+        "local_approval_planner_execution"
+      ],
+      "possible_trait_moves": {},
+      "live_sha256": null,
+      "candidate_sha256": "8f2b7baf7426fcd5ad418ec1455d031ecce8e7b0987832e206656fec0fdf9442",
+      "classification": "structural_review_only"
+    }
+  ],
+  "behavior_certified": false
+}
