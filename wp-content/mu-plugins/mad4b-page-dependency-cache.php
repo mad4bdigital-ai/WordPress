@@ -2,12 +2,12 @@
 /**
  * Plugin Name: MAD4B Page Dependency Cache Graph
  * Description: Local page, fragment and query dependency index, selective epochs, safe fallback and receipts.
- * Version: 0.5.3
+ * Version: 0.5.4
  */
 defined('ABSPATH') || exit;
 
 final class MAD4B_Page_Dependency_Cache {
-    const VERSION = '0.5.3';
+    const VERSION = '0.5.4';
     const OPTION = 'mad4b_page_dependency_cache_v1';
     const RECEIPTS = 'mad4b_page_dependency_receipts_v1';
     const GROUP = 'mad4b-page-dependency-v1';
@@ -441,6 +441,21 @@ final class MAD4B_Page_Dependency_Cache {
         wp_cache_set($key,$v,self::GROUP,90);
         return $v;
     }
+    /** Preserve the same prepared values, unique edges and enclosing
+     * transaction. Bound packet size and verify each affected-row count. */
+    private static function insert_edges(string $table,string $hash,array $deps,string $expiry): bool {
+        global $wpdb;
+        foreach(array_chunk(array_keys($deps),64) as $chunk){
+            $values=[];$args=[];
+            foreach($chunk as $dep){
+                $values[]='(%s,%s,%s,%s)';
+                array_push($args,self::hash($dep),$hash,$dep,$expiry);
+            }
+            $sql="INSERT INTO $table (dep_hash,page_hash,dep_key,expires_at) VALUES ".implode(',',$values);
+            if($wpdb->query($wpdb->prepare($sql,$args))!==count($chunk))return false;
+        }
+        return true;
+    }
     private static function persist_node(string $hash,string $path,string $lang,string $device,
                                          string $kind,array $deps,bool $complete): bool {
         if(!self::ready()||!$deps)return false;
@@ -484,12 +499,8 @@ final class MAD4B_Page_Dependency_Cache {
             if ($saved === false || $wpdb->query($wpdb->prepare("DELETE FROM $edges WHERE page_hash=%s",$hash)) === false) {
                 $wpdb->query('ROLLBACK'); return false;
             }
-            foreach(array_keys($deps) as $dep){
-                if ($wpdb->query($wpdb->prepare(
-                    "INSERT INTO $edges (dep_hash,page_hash,dep_key,expires_at)
-                      VALUES (%s,%s,%s,%s)",self::hash($dep),$hash,$dep,$expiry)) !== 1) {
-                    $wpdb->query('ROLLBACK'); return false;
-                }
+            if(!self::insert_edges($edges,$hash,$deps,$expiry)){
+                $wpdb->query('ROLLBACK');return false;
             }
             if ($wpdb->query('COMMIT') === false) { $wpdb->query('ROLLBACK'); return false; }
             wp_cache_set($throttle,1,self::GROUP,$kind==='query'?1800:120);
