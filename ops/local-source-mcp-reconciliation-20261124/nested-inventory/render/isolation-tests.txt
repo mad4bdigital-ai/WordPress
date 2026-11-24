@@ -1,0 +1,9 @@
+PASS native MISS and Redis HIT have byte-identical scoped markup
+PASS outer class and inline CSS have identical term:listing-document selector
+PASS canonicalization is idempotent
+PASS unlisted template is left untouched
+PASS Mega Menu uses its own CSS namespace
+PASS unknown mismatched CSS identity fails closed
+PASS missing inline CSS never rewritten
+PASS the filter never removes or caches booking markup
+ALL_SCOPED_TERM_CSS_TESTS_PASS

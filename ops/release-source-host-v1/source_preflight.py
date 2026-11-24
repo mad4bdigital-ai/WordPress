@@ -25,6 +25,15 @@ REPO = 'mad4bdigital-ai/WordPress'
 REMOTE = 'https://github.com/' + REPO + '.git'
 PREFIX = 'wp-content/plugins/mad4b-site-control-plane/'
 MU_PREFIX = 'wp-content/mu-plugins/'
+# Explicit release-owned MU source trees; runtime telemetry, currency data,
+# temporary reports, signing files and backup suffixes are not source assets.
+MU_NESTED_ROOTS = frozenset('assets includes listing-option-selection-assets shared-product-core mad4b-adaptive-media mad4b-shared-render mad4b-extra-quick-preview mad4b-navigation-lazy-listings mad4b-tour-gallery-popup-layout mad4b-tour-photo-quality mad4b-mobile-critical-css mad4b-home-first-screen mad4b-configuration-jobs mad4b-extra-cards-carousel mad4b-extra-feature-contract-v1 mad4b-extra-form6 mad4b-page-modes mad4b-rate-program-support mad4b-nile-board-bridge mad4b-nile-program-itinerary mad4b-host-authority-owner-ui mad4b-property-units-preview-assets mad4b-stay-pricing-admin mad4b-stay-readiness mad4b-tour-mobile-popup mad4b-trip-ui-v1 mad4b-uael-gallery-viewport mad4b-uael-home-selective mad4b-composite-media mad4b-destination-cards mad4b-destination-unified templates company-settings-navigator brand-options-tags cart-variations-lab-assets company-patterns header-market-preferences hybrid-native-selection-assets mad4b-admin-design-assets mad4b-company-task-origin-assets mad4b-support-assets portable-modules woo-lab-assets company-start-reconcile mad4b-unified-operation-authority'.split())
+MU_SOURCE_SUFFIXES = frozenset(('.php','.js','.css','.json','.svg','.html','.py'))
+# Only these existing root aliases may resolve into the corresponding
+# first-party plugin tree. Never follow an arbitrary MU symlink.
+MU_LEGACY_ALIASES = {name:'mad4b-platform/legacy-mu-tree/'+name for name in ('assets','company-start-reconcile','header-market-preferences','brand-options-tags','mad4b-company-task-origin-assets','mad4b-unified-operation-authority','mad4b-admin-design-assets','mad4b-support-assets')}
+MU_LEGACY_ALIASES.update({name:'mad4b-commerce/legacy-mu-tree/'+name for name in ('woo-lab-assets','hybrid-native-selection-assets','cart-variations-lab-assets','shared-product-core','listing-option-selection-assets')})
+MU_LEGACY_ALIASES['company-patterns']='mad4b-platform/legacy-mu-assets/company-patterns'
 SHA = re.compile(r'^[a-f0-9]{40}$')
 REV = re.compile(r'^[A-Za-z0-9_][A-Za-z0-9._/-]{0,119}$')
 SOURCE_KINDS = ('local_integration', 'live_toursdev', 'github_master', 'github_candidate')
@@ -64,6 +73,9 @@ def safe_path(raw: str) -> str | None:
     if raw.startswith(MU_PREFIX):
         rel = raw[len(MU_PREFIX):]
         if '/' not in rel and rel.endswith('.php') and 'mad4b' in rel.lower():
+            return 'mu/' + rel
+        parts=PurePosixPath(rel).parts
+        if len(parts)>1 and parts[0] in MU_NESTED_ROOTS and not any(x.startswith('.') for x in parts) and PurePosixPath(rel).suffix.lower() in MU_SOURCE_SUFFIXES:
             return 'mu/' + rel
     return None
 
@@ -109,6 +121,30 @@ def inventory_live(site: Path, policy: dict) -> dict[str, str]:
             if bytes_total > policy['max_bytes'] or len(out) >= policy['max_files']:
                 raise Blocked('live_inventory_limits_exceeded')
             out[name] = digest(data)
+        # Use the same logical names for Git and live paths. Traversal stays
+        # in explicit source roots; a legacy alias must match its exact target.
+        for dirname in sorted(MU_NESTED_ROOTS):
+            base=mu/dirname
+            if base.is_symlink():
+                alias=MU_LEGACY_ALIASES.get(dirname)
+                expected=site/'wp-content/plugins'/alias if alias else None
+                if expected is None or expected.is_symlink() or base.resolve()!=expected.absolute() or not expected.is_dir():
+                    raise Blocked('untrusted_nested_mu_alias:'+dirname)
+                base=expected
+            if not base.exists():continue
+            if not base.is_dir():raise Blocked('nested_mu_root_not_directory:'+dirname)
+            for path in sorted(base.rglob('*')):
+                if path.is_symlink():raise Blocked('untrusted_nested_mu_symlink:'+dirname)
+                if not path.is_file():continue
+                name=safe_path(MU_PREFIX+dirname+'/'+path.relative_to(base).as_posix())
+                if name is None:continue
+                if name in out:raise Blocked('duplicate_nested_mu_path')
+                size=path.stat().st_size
+                if len(out)>=policy['max_files'] or size>policy['max_bytes'] or bytes_total+size>policy['max_bytes']:
+                    raise Blocked('nested_mu_inventory_limits_exceeded')
+                data=path.read_bytes()
+                if len(data)!=size:raise Blocked('nested_mu_changed_during_read')
+                bytes_total+=size;out[name]=digest(data)
     return out
 
 def archive_git(repo: Path, sha: str, policy: dict) -> tuple[dict[str,str], bytes | None]:

@@ -1,0 +1,35 @@
+PASS Baseline enrollment certifies original public root
+PASS Repeated enrollment cannot reset trusted baselines
+PASS No pending roots initially
+PASS Unprivileged writes cannot certify
+PASS Content-changing save recertifies family but requires native witnesses
+PASS New family hash persisted
+PASS Changed root cannot cache before witness
+PASS Related Destinations parent SHA renews when original child reference and child SHA are unchanged
+PASS Bound pending root to new exact SHA
+PASS New root blocked from snapshot route
+PASS Selling price cannot be used as a native witness
+PASS Unsafe candidate still pending
+PASS Shared registry lock protects witness from concurrent save
+PASS First anonymous native rendering recorded
+PASS First rendering is not sufficient
+PASS Second save cannot promote an unchanged pending root
+PASS Pending witness restarted on new family revision
+PASS Old revision witness rejected
+PASS New family revision needs first witness
+PASS Same request cannot count twice
+PASS Second byte-and-assets-identical native result promotes root
+PASS Promotion removes exact pending root
+PASS Approved root can now snapshot
+PASS No spurious recert when identical revision seen twice
+PASS Unsafe sibling stays native without invalidating unchanged public root
+PASS Unrelated unsafe sibling does not queue public widget
+PASS Existing manually certified root stays active after an unrelated Elementor edit
+PASS Existing Related Destinations snapshot keeps parent certificate after unrelated edit
+PASS Unrelated edit updates family hash independently
+PASS Save cannot enter occupied shared registry
+PASS Registry lock released after all operations
+PASS Ordinary request cannot trigger internal retry
+PASS Busy cron retries bounded existing enrolled scope
+PASS Cron recovers trusted enrolled family revision without granting replay
+ALL_AUTOMATIC_FAMILY_RECERT_TESTS_PASS

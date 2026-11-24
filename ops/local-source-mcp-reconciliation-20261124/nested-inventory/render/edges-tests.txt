@@ -1,0 +1,7 @@
+PASS source-bound edge set MAD4B_Compiled_Tour_Family_V1
+PASS repeat does not duplicate edges MAD4B_Compiled_Tour_Family_V1
+PASS edge registration precedes hit path MAD4B_Compiled_Tour_Family_V1
+PASS source-bound edge set MAD4B_Mixed_Family_Public_Islands_V1
+PASS repeat does not duplicate edges MAD4B_Mixed_Family_Public_Islands_V1
+PASS edge registration precedes hit path MAD4B_Mixed_Family_Public_Islands_V1
+PASS 6/6 fragment graph invariants

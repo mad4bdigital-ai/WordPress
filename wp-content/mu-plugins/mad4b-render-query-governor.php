@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Shared Renderer Query Governor
  * Description: Capability-aware, versioned JetEngine data-query caching, independent of tenant IDs and domains.
- * Version: 1.4.3
+ * Version: 1.4.4
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
@@ -573,7 +573,7 @@ add_action( 'mad4b/render_query/invalidate', 'mad4b_render_query_invalidate' );
  */
 final class MAD4B_Render_Query_Public_Fragments {
     private const GROUP = 'mad4b-rq-public-fragments-v1';
-    private const VERSION = '1.2.2';
+    private const VERSION = '1.3.0';
     private static array $templates = [];
     // Validated once by WordPress on the outer route before Elementor/JetEngine
     // swap the global WP_Query while assembling nested listing documents.
@@ -786,8 +786,15 @@ final class MAD4B_Render_Query_Public_Fragments {
         if (!class_exists('MAD4B_Stable_Listing_CSS_Identity', false)
             || !MAD4B_Stable_Listing_CSS_Identity::cache_ready()) return false;
         $base_currency = (string)get_option('woocommerce_currency', '');
+        // WooCommerce tax calculation is commercial runtime. It must NOT
+        // automatically prohibit a separately certified, noncommercial public
+        // destination term fragment. Home and other templates retain the old
+        // strict no-tax admission; only the audited Tour term listing is exempt.
+        $tax_mode = (string)get_option('woocommerce_calc_taxes', '');
+        $tax_public_term = $tax_mode === 'yes'
+            && self::tax_safe_tour_term_policy();
         if (get_option('woocommerce_default_customer_address', '') !== 'base'
-            || get_option('woocommerce_calc_taxes', '') !== 'no'
+            || ($tax_mode !== 'no' && !$tax_public_term)
             || !preg_match('/^[A-Z]{3}$/D', $base_currency)
             || !function_exists('get_woocommerce_currency')) return false;
         $currency=(string)get_woocommerce_currency();
@@ -803,6 +810,45 @@ final class MAD4B_Render_Query_Public_Fragments {
             if (!$market || (string)($market['currency']??'')!==$currency)return false;
         } elseif ($currency!==$base_currency) return false;
         return true;
+    }
+
+    /**
+     * Precisely scoped admission for public term cards when WC tax is ON.
+     * No change to Woo tax, tax-inclusive pricing, live rate data or payment.
+     * The full context() market/WPML/session gates and safe_html() still apply.
+     * OFF by default; exact staging request-header canary is nonpersistent.
+     */
+    private static function tax_safe_tour_term_policy(): bool {
+        $mode=(string)get_option('mad4b_tax_safe_public_terms_v2','off');
+        $permitted=$mode==='on'
+            || ($mode==='canary'
+                && wp_get_environment_type()==='staging'
+                && ($_SERVER['HTTP_X_MAD4B_TAX_SAFE_TERMS_PROOF']??'')==='strict-tax-safe-20261124');
+        if (!$permitted || !self::tour_fragment_route())return false;
+        $policy=self::policy();
+        if (($policy['status']??'')!=='active' || empty($policy['templates'])
+            || !is_array($policy['templates']))return false;
+        foreach ($policy['templates'] as $id=>$template) {
+            if (!is_array($template) || !ctype_digit((string)$id)
+                || empty($template['tour_public_fragment'])
+                || ($template['tour_css_identity']??'')!=='jet_term_fallback'
+                || !in_array('destinations',(array)($template['taxonomies']??[]),true)
+                || !preg_match('/^[a-f0-9]{64}$/D',(string)($template['elementor_sha256']??'')))continue;
+            // An eligible cache target must be a pinned, real JetEngine term
+            // listing. No dynamic tour_rates/booking or generic Elementor page.
+            $post=get_post((int)$id);
+            $raw=get_post_meta((int)$id,'_elementor_data',true);
+            $listing=get_post_meta((int)$id,'_listing_data',true);
+            if ($post instanceof WP_Post && $post->post_status==='publish'
+                && $post->post_type==='jet-engine'
+                && is_string($raw)
+                && hash_equals((string)$template['elementor_sha256'],hash('sha256',$raw))
+                && is_array($listing) && ($listing['source']??'')==='terms'
+                && ($listing['tax']??'')==='destinations'
+                && !preg_match('/(?:tour_rates|booking|payment|quote|checkout|\bprice\b|woocommerce)/i',$raw))
+                return true;
+        }
+        return false;
     }
 
     /**
@@ -1435,3 +1481,6 @@ add_action('mad4b/wpml/term_permalink/invalidate','mad4b_render_query_invalidate
 // A central Content Job / controlled SQL import already emits this action.
 // It only flushes WPML term permalinks when explicitly marked as a taxonomy migration.
 add_action('mad4b/render_query/term_taxonomy_migrated','mad4b_render_query_invalidate_wpml_term_links',50);
+
+// Adaptive cost observations use the original Governor lifecycle ring.
+require_once __DIR__.'/includes/mad4b-adaptive-render-profile-v1.php';
