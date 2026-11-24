@@ -20,12 +20,21 @@
   if(!list||!group||!option||!list.contains(option))return null;
   return {list,group,optionId:option.dataset.postId,stageKey:group.dataset.bookingChoiceStage,contextId:context?.dataset.postId||'',key:[context?.dataset.postId||'page',list.dataset.id||'list',group.dataset.bookingChoiceStage].join(':')};
  }
+ function soleProperty(id){
+  let plan;try{plan=JSON.parse(id?.list?.dataset.bookingChoicePlan||'null');}catch{return false;}
+  const stage=plan?.stages?.find(s=>s.key===id?.stageKey);
+  return Array.isArray(stage?.properties)&&stage.properties.length===1&&
+    String(stage.properties[0])===String(id.optionId);
+ }
  function render(item){
   const id=identity(item);if(!id)return;
   const enabled=activeContext(id);
   const value=selected.get(id.key),active=enabled&&value===id.optionId;
   item.setAttribute('role','radio');item.removeAttribute('aria-pressed');
-  item.setAttribute('aria-disabled',String(!enabled));
+  // A sole server-authorized stay follows Select Rate; no second toggle.
+  const fixed=enabled&&soleProperty(id);
+  item.setAttribute('aria-disabled',String(!enabled||fixed));
+  item.classList.toggle('is-fixed-choice',fixed);
   item.setAttribute('aria-checked',String(active));item.classList.toggle('is-selected',active);
   item.classList.toggle('is-rate-inactive',!enabled);
   const first=id.group.querySelector(itemSelector)===item;
@@ -89,6 +98,8 @@
   root.querySelectorAll?.(listSelector).forEach(initializeList);
   if(root.matches?.(itemSelector))render(root);
   root.querySelectorAll?.(itemSelector).forEach(render);
+  if(window.SharedPresentationSelectionV1?.getSnapshot?.()?.selectedRateId)
+   queueMicrotask(()=>{if(typeof refreshRate==='function')refreshRate();});
  }
  function choose(item,toggle=true){
   const id=identity(item);
@@ -117,11 +128,56 @@
   event.preventDefault();choose(items[index],false);items[index].focus();
  });
  initialize();
- const refreshRate=()=>{if(syncRate())document.querySelectorAll(listSelector).forEach(list=>list.querySelectorAll('[data-booking-choice-stage]').forEach(renderGroup));};
+ // The shared broker is the single source for accommodation picks, including
+ // the deterministic one-property selections made by the primary Rate button.
+ function reconcileFromBroker(){
+  const snap=window.SharedPresentationSelectionV1?.getSnapshot?.();
+  if(!snap)return;
+  const stageMap=(snap.rates||[]).find(r=>r.rateId===snap.selectedRateId)?.stages||{};
+  for(const list of document.querySelectorAll(listSelector)){
+   for(const group of list.querySelectorAll('[data-booking-choice-stage]')){
+    const first=group.querySelector(itemSelector),id=first&&identity(first);
+    if(!id||!activeContext(id))continue;
+    const value=String(stageMap[id.stageKey]||'');
+    if(value)selected.set(id.key,value);else selected.delete(id.key);
+    renderGroup(group);
+   }
+  }
+ }
+ function autoSelectSoleStages(){
+  const snap=window.SharedPresentationSelectionV1?.getSnapshot?.();
+  if(!snap?.selectedRateId)return;
+  const existing=(snap.rates||[]).find(r=>r.rateId===snap.selectedRateId)?.stages||{};
+  for(const list of document.querySelectorAll(listSelector)){
+   if(list.dataset.bookingChoiceStatus!=='ready')continue;
+   for(const group of list.querySelectorAll('[data-booking-choice-stage]')){
+    const items=[...group.querySelectorAll(itemSelector)];
+    if(items.length!==1)continue;
+    const item=items[0],id=identity(item);
+    if(!activeContext(id)||!soleProperty(id)||existing[id.stageKey])continue;
+    selected.set(id.key,id.optionId);
+    renderGroup(group);
+    item.dispatchEvent(new CustomEvent('booking-option-selection-change',{
+     bubbles:true,detail:{contextId:id.contextId,stageKey:id.stageKey,
+      optionId:id.optionId,selected:true,source:'sole_property_rate_selection'}
+    }));
+   }
+  }
+ }
+ const refreshRate=()=>{
+  syncRate();
+  reconcileFromBroker();
+  autoSelectSoleStages();
+  document.querySelectorAll(listSelector).forEach(list=>
+   list.querySelectorAll('[data-booking-choice-stage]').forEach(renderGroup));
+ };
  document.addEventListener('shared-presentation-selection-changed',e=>{
-  if(e.detail?.kind==='rate')refreshRate();
+  if(['rate','source.context','accommodation.stage','component.context'].includes(e.detail?.kind))
+   refreshRate();
  });
  document.addEventListener('rate-selection-request',()=>queueMicrotask(refreshRate));
+ // New JetEngine listing rows can arrive after a Rate was selected.
+ document.addEventListener('jet-filter-content-rendered',()=>queueMicrotask(refreshRate));
  document.addEventListener('booking-component-context-change',()=>queueMicrotask(refreshRate));
  new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1)initialize(node);}).observe(document.body,{childList:true,subtree:true});
 })();

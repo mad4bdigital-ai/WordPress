@@ -59,6 +59,85 @@
   const raw=cfg.ratePricingBasisChoices?.[String(rate)];
   return Array.isArray(raw)?['single','double','triple'].filter(x=>raw.includes(x)):[];
  };
+ // The original Elementor price rows are the primary price-tier control
+ // while expanded. Do not create another tier choice or calculate money here.
+ const tierNames=['single','double','triple'];
+ const rateCardSelector='#tour_rates_accordion, #tour_rates';
+ const tierRows=()=>[...document.querySelectorAll(
+   tierNames.map(tier=>rateCardSelector.split(', ').map(region=>
+     region+' .tour-occupancy-'+tier).join(', ')).join(', ')
+ )];
+ const nativeTierInfo=node=>{
+   const rate=asRateId(node?.closest('.jet-listing-grid__item[data-post-id]')?.dataset.postId);
+   const tier=tierNames.find(k=>node?.classList.contains('tour-occupancy-'+k));
+   return rate&&tier&&pricedTiers(rate).includes(tier)?{rate,tier}:null;
+ };
+ const tierRowVisible=node=>!!node&&node.getBoundingClientRect().width>0&&
+   getComputedStyle(node).visibility==='visible' &&
+   getComputedStyle(node).display!=='none';
+ const nativeTierAvailable=rate=>!!rate&&tierRows().some(node=>{
+   const identity=nativeTierInfo(node);
+   return identity?.rate===rate&&tierRowVisible(node);
+ });
+ const nativeRateButtonAvailable=rate=>!!rate&&
+  [...document.querySelectorAll(
+    '#tour_rates_accordion .mad4b-rate-header-select,'+
+    '#tour_rates .mad4b-rate-header-select'
+  )].some(node=>asRateId(node.dataset.rateId)===rate);
+ function renderOriginalPriceChoices(rate,choice){
+  for(const row of tierRows()){
+   const identity=nativeTierInfo(row);
+   if(!identity){
+    row.classList.remove('mad4b-native-tier-choice','is-price-tier-selected');
+    row.removeAttribute('data-mad4b-rate-tier');row.removeAttribute('data-mad4b-rate-id');
+    row.removeAttribute('role');row.removeAttribute('aria-pressed');
+    row.removeAttribute('tabindex');continue;
+   }
+   const active=identity.rate===rate&&identity.tier===choice;
+   row.classList.add('mad4b-native-tier-choice');
+   row.classList.toggle('is-price-tier-selected',active);
+   row.dataset.mad4bRateTier=identity.tier;
+   row.dataset.mad4bRateId=String(identity.rate);
+   row.setAttribute('role','button');row.setAttribute('tabindex','0');
+   row.setAttribute('aria-pressed',String(active));
+   row.setAttribute('aria-label',
+     (language==='ar'?'اختر فئة سعر ':'Choose ')+
+     (messages[language]?.[identity.tier]||messages.en[identity.tier])+
+     (language==='ar'?' للفرد':' price per person'));
+  }
+ }
+ function chooseOriginalPriceTier(node){
+  const identity=nativeTierInfo(node);
+  if(!identity||!tierRowVisible(node))return;
+  if(!cfg.rateChoices?.some(x=>Number(x.id)===identity.rate))return;
+  const form=[...forms].find(x=>x.isConnected&&states.has(x));
+  const state=form&&states.get(form);
+  if(!state||state.sourcePending||effectivePricingMode(state)==='unavailable')return;
+  const current=asRateId(broker.getSnapshot().selectedRateId);
+  if(current!==identity.rate){
+   document.dispatchEvent(new CustomEvent('rate-selection-request',{
+    detail:{tourId:Number(cfg.tourId),rateId:identity.rate,remove:false}
+   }));
+  }
+  // An explicit click on the existing original price card is the only source
+  // of this tier choice; never silently preselect a retail price on Rate change.
+  state.lastPricingRate=identity.rate;
+  state.occupancy.value=identity.tier;
+  renderOriginalPriceChoices(identity.rate,identity.tier);
+  state.occupancy.dispatchEvent(new Event('change',{bubbles:true}));
+  schedule(form);
+ }
+ document.addEventListener('click',e=>{
+  const row=e.target.closest?.('.mad4b-native-tier-choice');
+  if(!row||e.target.closest('a,button,input,textarea,select,summary'))return;
+  chooseOriginalPriceTier(row);
+ });
+ document.addEventListener('keydown',e=>{
+  if(!['Enter',' '].includes(e.key)||e.repeat)return;
+  const row=e.target.closest?.('.mad4b-native-tier-choice');
+  if(!row||e.target!==row)return;
+  e.preventDefault();chooseOriginalPriceTier(row);
+ });
  // Accommodation comes from MU Presentation source policy, not an
  // unconditional Fluent Form field or the presence of a Tour Rate.
  function hasAccommodation(rate){
@@ -71,7 +150,12 @@
   const hasPricingChoice=!!(rate&&available.length);
   // Price tier comes from the authenticated server's Rate presentation,
   // independently from whether any accommodation stages are configured.
-  state.occupancyLabel.hidden=!hasPricingChoice;
+  renderOriginalPriceChoices(rate,state.occupancy.value);
+  const originalCardOwnsTier=hasPricingChoice&&nativeTierAvailable(rate);
+  state.occupancyLabel.hidden=!hasPricingChoice||originalCardOwnsTier;
+  if(state.occupancyLabel.hidden)
+   state.occupancyLabel.style.setProperty('display','none','important');
+  else state.occupancyLabel.style.removeProperty('display');
   state.occupancy.disabled=!hasPricingChoice;
   for(const option of state.occupancy.options) {
    if(!option.value)continue;
@@ -91,12 +175,18 @@
   state.lastPricingRate=rate;
   state.panel.dataset.accommodation=realStay?'linked':'none';
   state.panel.dataset.pricingBasis=hasPricingChoice?'selectable':'unavailable';
+  state.panel.dataset.tierChoiceSurface=originalCardOwnsTier?'native_rate_card':'form_fallback';
+  renderOriginalPriceChoices(rate,state.occupancy.value);
  }
  function selectedStays(snapshot,rate,state){
    const row=(snapshot.rates||[]).find(x=>x.rateId===rate);
    if(!row||!hasAccommodation(rate))return [];
+   const plans=cfg.accommodationPolicy?.plans_by_rate?.[String(rate)]?.stages||[];
+   const allowed=new Map(plans.map(x=>[String(x.key),
+      new Set((x.options||[]).map(o=>Number(o.id)))]));
    return Object.entries(row.stages||{})
-     .filter(([key,id])=>/^[a-z0-9_-]{2,45}$/.test(key)&&asRateId(id))
+     .filter(([key,id])=>/^[a-z0-9_-]{2,45}$/.test(key)&&asRateId(id)&&
+       allowed.get(key)?.has(Number(id)))
      .sort(([a],[b])=>a.localeCompare(b))
      .map(([stage_key,property_id])=>{
        const obj={stage_key,property_id:Number(property_id)};
@@ -136,6 +226,98 @@
   return intent?.status==='valid'&&intent.mode==='fixed'&&
     Boolean(intent.from)&&iso(form.querySelector('[name="datetime"]')?.value)===intent.from;
  }
+
+ // Server source context is date-scoped and nonfinancial. It does not
+ // replace the original price quote or authorize checkout.
+ function effectivePricingMode(state){
+  const source=state?.sourceContext?.source;
+  if(source==='rate')return 'existing_rates';
+  if(source==='direct')return 'direct_per_person';
+  if(source==='unavailable')return 'unavailable';
+  return cfg.pricingEntryEffectiveMode;
+ }
+ function syncSourceContext(form,state){
+  const date=iso(form.querySelector('[name="datetime"]')?.value);
+  if(!date||!cfg.sourceContextEndpoint){
+   if(state.sourceDate||state.sourcePending){
+    ++state.sourceRequestId;state.sourceController?.abort();
+    state.sourceController=null;state.sourceDate='';
+    state.sourceContext=null;state.sourcePending=false;
+    state.sourceNeedsApply=false;
+   }
+   return;
+  }
+  if(!appliedDateReadyForQuote(form)){
+   ++state.sourceRequestId;state.sourceController?.abort();
+   state.sourceController=null;state.sourceDate='';
+   state.sourceContext=null;state.sourcePending=true;
+   state.sourceNeedsApply=true;
+   return;
+  }
+  state.sourceNeedsApply=false;
+  if(date===state.sourceDate)return;
+  ++state.sourceRequestId;
+  const id=state.sourceRequestId;
+  state.sourceController?.abort();
+  state.sourceDate=date;state.sourceContext=null;state.sourcePending=true;
+  const controller=new AbortController();state.sourceController=controller;
+  const url=new URL(cfg.sourceContextEndpoint,location.href);
+  url.searchParams.set('tour_id',String(cfg.tourId));
+  url.searchParams.set('travel_date',date);
+  fetch(url.toString(),{credentials:'same-origin',cache:'no-store',
+    signal:controller.signal})
+   .then(async response=>{
+     if(!response.ok)throw new Error('source_context_unavailable');
+     return response.json();
+   })
+   .then(data=>{
+     if(id!==state.sourceRequestId||!form.isConnected||state.sourceDate!==date)return;
+     if(data?.contract!=='mad4b.form6.source-date-context.v1'||
+        Number(data.tour_id)!==Number(cfg.tourId)||
+        data.travel_date!==date||
+        !['direct','rate','unavailable'].includes(data.source)||
+        !Array.isArray(data.eligible_rate_ids))
+        throw new Error('source_context_invalid');
+     state.sourcePending=false;state.sourceController=null;
+     state.sourceContext=data;
+     const chosen=asRateId(broker.getSnapshot().selectedRateId);
+     if(chosen&&(data.source!=='rate'||
+       !data.eligible_rate_ids.some(value=>Number(value)===chosen))){
+       // Do not carry an ineligible Rate into Pickup or the next quote.
+       document.dispatchEvent(new CustomEvent('rate-selection-request',{
+        detail:{tourId:Number(cfg.tourId),rateId:chosen,remove:true}
+       }));
+     }
+     document.dispatchEvent(new CustomEvent('shared-presentation-source-context-changed',{
+       detail:{tourId:Number(cfg.tourId),travelDate:date,source:data.source,
+         eligibleRateIds:data.eligible_rate_ids,
+         readOnly:true,checkoutAuthorized:false}
+     }));
+     schedule(form);
+   })
+   .catch(error=>{
+     if(id!==state.sourceRequestId||!form.isConnected||
+        error.name==='AbortError')return;
+     state.sourcePending=false;state.sourceController=null;
+     // Unavailable source means no financial preview. No silent fallback.
+     state.sourceContext={source:'unavailable',eligible_rate_ids:[]};
+     document.dispatchEvent(new CustomEvent('shared-presentation-source-context-changed',{
+      detail:{tourId:Number(cfg.tourId),travelDate:date,source:'unavailable',
+       eligibleRateIds:[],readOnly:true,checkoutAuthorized:false}
+     }));
+     schedule(form);
+   });
+ }
+ window.SharedPresentationSourceContextV1=Object.freeze({
+  get:form=>{
+   const state=states.get(form);
+   if(!state)return null;
+   return state.sourcePending?{pending:true,source:'unavailable'}:
+     (state.sourceContext?{pending:false,source:state.sourceContext.source,
+      travelDate:state.sourceDate}:null);
+  }
+ });
+
  function intentPayload(form){
   if(!appliedDateReadyForQuote(form))return null;
   const n=name=>form.querySelector('[name="'+name+'"]')?.value;
@@ -143,6 +325,10 @@
   const snap=broker.getSnapshot(),rate=asRateId(snap.selectedRateId);
   const st=states.get(form);
   if(!st||!st.occupancy.value)return null;
+  if(st.sourcePending||effectivePricingMode(st)==='unavailable')return null;
+  if(st.sourceContext?.source==='rate'&&
+     (!rate||!st.sourceContext.eligible_rate_ids.some(id=>Number(id)===rate)))return null;
+  if(st.sourceContext?.source==='direct'&&rate)return null;
   if(adults===null||adults<1||adults>100||children===null||infants===null)return null;
   const travelDate=iso(n('datetime'));if(!travelDate)return null;
   const extras=[...snap.extras].map(id=>{
@@ -334,18 +520,146 @@
  }
  function syncStayOptions(form,state,snap,adults){
   const rate=asRateId(snap.selectedRateId);
+  // This is a view of the SAME Presentation Selection broker used by the
+  // original Elementor Rate widgets. Never create a parallel stay store.
+  const plan=rate?cfg.accommodationPolicy?.plans_by_rate?.[String(rate)]:null;
+  const planStages=Array.isArray(plan?.stages)?plan.stages:[];
+  const selectedRow=(snap.rates||[]).find(x=>x.rateId===rate);
+  const selectedMap=selectedRow?.stages||{};
+  const existing=state.stayChoiceWrap;
+  // Set DOM visibility synchronously even when a combined stylesheet is stale.
+  const setVisible=(node,show)=>{
+    node.hidden=!show;
+    if(show)node.style.removeProperty('display');
+    else node.style.setProperty('display','none','important');
+  };
+  const updatePickerVisibility=()=>{
+    setVisible(state.stayPicker,[...state.stayChoiceWrap.children,...state.stayWrap.children]
+      .some(node=>!node.hidden));
+  };
+  const wanted=new Set();
+  for(const stage of planStages){
+    if(!/^[a-z0-9_-]{2,45}$/.test(String(stage.key||'')))continue;
+    const values=(stage.options||[]).filter(o=>asRateId(o.id)&&typeof o.name==='string');
+    if(!values.length)continue;
+    const token=String(rate)+'|'+stage.key;
+    wanted.add(token);
+    let row=existing.querySelector('[data-stay-source-stage="'+token+'"]');
+    if(!row){
+      row=document.createElement('label');
+      row.className='shared-stay-source-selection';
+      row.dataset.staySourceStage=token;
+      const title=document.createElement('span');
+      const hotelLabels={
+        en:'Preferred hotel',ar:'الفندق المفضل',es:'Hotel preferido',
+        fr:'Hôtel préféré',de:'Bevorzugtes Hotel',it:'Hotel preferito'
+      };
+      title.textContent=stage.key==='simple'?
+        (hotelLabels[language]||hotelLabels.en):String(stage.label||stage.key);
+      title.className='shared-stay-source-title';
+      const select=document.createElement('select');
+      select.className='shared-stay-source-hotel';
+      select.setAttribute('aria-label',title.textContent);
+      const prompt=document.createElement('option');
+      const defaultOptions={
+        en:'Let our team arrange the hotel',ar:'اترك اختيار الفندق لفريق الحجز',
+        es:'Que nuestro equipo organice el hotel',
+        fr:'Laisser notre équipe organiser l’hôtel',
+        de:'Unser Team wählt das Hotel',it:'Lascia scegliere l’hotel al team'
+      };
+      prompt.value='';prompt.textContent=defaultOptions[language]||defaultOptions.en;
+      select.append(prompt);
+      for(const value of values){
+        const opt=document.createElement('option');
+        opt.value=String(value.id);opt.textContent=value.name;
+        select.append(opt);
+      }
+      const hint=document.createElement('small');
+      hint.className='shared-stay-source-policy';
+      const stayHints={
+        en:{included:'Included by Rate · hotel subject to confirmation',
+          additional:'Additional stay · approved quote required',
+          inquiry:'Hotel preference for review · no extra charge confirmed'},
+        ar:{included:'ضمن سعر الـRate · الفندق يحتاج تأكيدًا',
+          additional:'إقامة إضافية · التكلفة تحتاج اعتمادًا',
+          inquiry:'تفضيل فندق للمراجعة · لا توجد رسوم إضافية معتمدة'},
+        es:{included:'Incluido en la tarifa · hotel por confirmar',
+          additional:'Alojamiento adicional · precio por aprobar',
+          inquiry:'Preferencia de hotel · precio por confirmar'},
+        fr:{included:'Inclus dans le tarif · hôtel à confirmer',
+          additional:'Hébergement supplémentaire · prix à valider',
+          inquiry:'Préférence d’hôtel · prix à confirmer'},
+        de:{included:'Im Tarif enthalten · Hotel zu bestätigen',
+          additional:'Zusatzunterkunft · Preisfreigabe erforderlich',
+          inquiry:'Hotelwunsch · Preis noch offen'},
+        it:{included:'Incluso nella tariffa · hotel da confermare',
+          additional:'Soggiorno aggiuntivo · prezzo da approvare',
+          inquiry:'Preferenza hotel · prezzo da confermare'}
+      };
+      const labelPolicy=['included','additional'].includes(stage.price_policy)?
+        stage.price_policy:'inquiry';
+      hint.textContent=(stayHints[language]||stayHints.en)[labelPolicy];
+      select.addEventListener('change',()=>{
+        const snapshot=broker.getSnapshot();
+        if(Number(snapshot.selectedRateId)!==rate)return;
+        const selected=(snapshot.rates||[]).find(x=>x.rateId===rate);
+        const previous=asRateId(selected?.stages?.[stage.key]);
+        const next=asRateId(select.value);
+        if(previous===next)return;
+        if(previous)document.dispatchEvent(new CustomEvent('booking-option-selection-change',{
+          detail:{tourId:Number(cfg.tourId),contextId:rate,stageKey:stage.key,
+            optionId:previous,selected:false}}));
+        if(next)document.dispatchEvent(new CustomEvent('booking-option-selection-change',{
+          detail:{tourId:Number(cfg.tourId),contextId:rate,stageKey:stage.key,
+            optionId:next,selected:true}}));
+      });
+      row.append(title,select,hint);
+      existing.append(row);
+    }
+    const control=row.querySelector('select');
+    const current=String(selectedMap[stage.key]||'');
+    if(current&&!values.some(o=>String(o.id)===current)){
+      document.dispatchEvent(new CustomEvent('booking-option-selection-change',{
+        detail:{tourId:Number(cfg.tourId),contextId:rate,stageKey:stage.key,
+          optionId:Number(current),selected:false}
+      }));
+    }
+    if(control && control.value!==current)control.value=current;
+    // A one-property stage is already controlled by the main Select Rate.
+    // Do not ask for the same hotel again in Fluent Form #6.
+    setVisible(row,values.length!==1);
+    if(values.length===1&&!current&&!state.sourcePending){
+      document.dispatchEvent(new CustomEvent('booking-option-selection-change',{
+        detail:{tourId:Number(cfg.tourId),contextId:rate,stageKey:stage.key,
+          optionId:Number(values[0].id),selected:true,
+          source:'sole_property_form_projection'}
+      }));
+    }
+  }
+  for(const row of [...existing.querySelectorAll('[data-stay-source-stage]')])
+    if(!wanted.has(row.dataset.staySourceStage))row.remove();
   const stages=rate?selectedStays(snap,rate,state):[];
-  state.stayPicker.hidden=stages.length===0;
-  const keys=new Set(stages.map(x=>rate+'|'+x.stage_key+'|'+x.property_id));
+  // Server-issued property-vs-room presentation contract; never infer an
+  // extra charge or room editor merely because the Rate links a Property.
+  const needsStayDetail=stage=>{
+    const spec=planStages.find(x=>String(x.key)===stage.stage_key);
+    return spec?.ui_contract?.contract==='shared.form6.stay-ui.v1' &&
+      spec.ui_contract.detail_controls==='verified_catalog_only';
+  };
+  const visibleStages=stages.filter(needsStayDetail);
+  setVisible(state.stayPicker,!!wanted.size||!!visibleStages.length);
+  const keys=new Set(visibleStages.map(x=>rate+'|'+x.stage_key+'|'+x.property_id));
   for(const row of [...state.stayWrap.querySelectorAll('.shared-stay-row')])
    if(!keys.has(row.dataset.stayToken))row.remove();
   const option=(id,name)=>{const x=document.createElement('option');x.value=String(id);x.textContent=name;return x;};
   const fill=(select,items,prompt)=>{select.replaceChildren(option('',prompt));
    for(const x of items)select.append(option(x.id,x.name));};
-  for(const stage of stages){
+  for(const stage of visibleStages){
    const token=rate+'|'+stage.stage_key+'|'+stage.property_id;
    if([...state.stayWrap.children].some(x=>x.dataset.stayToken===token))continue;
    const row=document.createElement('section');row.className='shared-stay-row';row.dataset.stayToken=token;
+   // Do not show empty, unverified room/meal controls during AJAX loading.
+   setVisible(row,false);
    const title=document.createElement('strong');title.className='shared-stay-heading';
    title.textContent=stage.stage_key.replace(/_stay$/,'').replace(/_/g,' ')+' stay';
    const field=(name,tag)=>{
@@ -356,8 +670,9 @@
    const [unitLabel,unit]=field('Room type','select');
    const [boardLabel,board]=field('Meals','select');
    const [roomsLabel,rooms]=field('Rooms','input');
+   setVisible(unitLabel,false);setVisible(boardLabel,false);setVisible(roomsLabel,false);
    const stayCopy={
-     en:{room:'Room type',cabin:'Cabin type',rooms:'Rooms',cabins:'Cabins',request:'Price to confirm'},
+     en:{room:'Room type',cabin:'Cabin type',rooms:'Number of rooms',cabins:'Number of cabins',request:'Price to confirm'},
      ar:{room:'نوع الغرفة',cabin:'نوع الكابينة',rooms:'الغرف',cabins:'الكبائن',request:'السعر يحتاج تأكيدًا'},
      fr:{room:'Type de chambre',cabin:'Type de cabine',rooms:'Chambres',cabins:'Cabines',request:'Prix à confirmer'},
      de:{room:'Zimmertyp',cabin:'Kabinentyp',rooms:'Zimmer',cabins:'Kabinen',request:'Preis zu bestätigen'},
@@ -431,8 +746,12 @@
    };
    const updateBoard=()=>{
     const entry=state.stayCatalog.get(token)?.units?.find(x=>x.id===Number(unit.value));
-    fill(board,(entry?.boards||[]).map(x=>({id:x.id,name:x.name})),'Choose meals');
-    board.disabled=!entry;rooms.disabled=!entry;
+    const boards=Array.isArray(entry?.boards)?entry.boards:[];
+    fill(board,boards.map(x=>({id:x.id,name:x.name})),'Choose meals');
+    setVisible(boardLabel,boards.length>0);
+    board.disabled=!boards.length;
+    setVisible(roomsLabel,!!entry);
+    rooms.disabled=!entry;
     const saved=current();
     if((entry?.boards||[]).some(x=>x.id===saved.board_id))board.value=String(saved.board_id);
     reflectStayBasis(entry);
@@ -470,21 +789,62 @@
      const data=await response.json();
      if(!response.ok||!Array.isArray(data.units)||!row.isConnected)return;
      state.stayCatalog.set(token,data);
-     fill(unit,data.units.map(x=>({id:x.id,
+     const units=data.units.filter(x=>Number.isSafeInteger(Number(x?.id))&&Number(x.id)>0);
+     fill(unit,units.map(x=>({id:x.id,
        name:String(x.name).replace(/^QA ONLY\s*[·:-]\s*/i,'')})),'Choose room type');
-     if(data.units.some(x=>x.id===current().unit_id))unit.value=String(current().unit_id);
-     updateBoard();schedule(form);
-    }catch(e){if(row.isConnected){fill(unit,[],'Room quote required');
-      hint.textContent='Continue for a quote';}}
+     if(!units.length){
+       row.remove();
+       state.stayCatalog.delete(token);
+       updatePickerVisibility();
+       return;
+     }
+     // Only validated room/board options can instantiate a real detail card.
+     setVisible(row,true);
+     setVisible(unitLabel,true);
+     if(units.some(x=>x.id===current().unit_id))unit.value=String(current().unit_id);
+     updateBoard();updatePickerVisibility();schedule(form);
+    }catch(e){if(row.isConnected){setVisible(row,false);
+      setVisible(unitLabel,false);setVisible(boardLabel,false);setVisible(roomsLabel,false);
+      hint.textContent='Continue for a quote';updatePickerVisibility();}}
    };
-   if(cfg.stayOptionsEndpoint)load();else{fill(unit,[],'Room quote required');}
+   if(cfg.stayOptionsEndpoint)load();else{setVisible(row,false);updatePickerVisibility();}
   }
+  updatePickerVisibility();
  }
 
  async function refresh(form){
   const state=states.get(form);if(!state)return;
   const adults=asInt(form.querySelector('[name="no_of_adults"]')?.value);
+  syncSourceContext(form,state);
   const snapshot=broker.getSnapshot();
+  const sourceMode=effectivePricingMode(state);
+  const currentRate=asRateId(snapshot.selectedRateId);
+  if(!state.sourcePending && state.sourceContext && currentRate &&
+     (sourceMode!=='existing_rates'||
+      !(state.sourceContext.eligible_rate_ids||[])
+       .some(id=>Number(id)===currentRate))){
+    document.dispatchEvent(new CustomEvent('rate-selection-request',{
+      detail:{tourId:Number(cfg.tourId),rateId:currentRate,remove:true}
+    }));
+    return;
+  }
+  if(state.rateRow) {
+    // The original Select Rate action owns Rate selection when available.
+    // Keep the form selector as a fallback for lazy/absent native cards.
+    state.rateRow.hidden=state.sourcePending||
+      sourceMode!=='existing_rates'||state.rateSelect.options.length<=1||
+      nativeRateButtonAvailable(currentRate);
+    if(state.rateRow.hidden)state.rateRow.style.setProperty('display','none','important');
+    else state.rateRow.style.removeProperty('display');
+  }
+  if(state.rateSelect && state.sourceContext){
+   const allowed=new Set((state.sourceContext.eligible_rate_ids||[]).map(String));
+   for(const option of state.rateSelect.options){
+    if(!option.value)continue;
+    option.disabled=sourceMode!=='existing_rates'||!allowed.has(option.value);
+    option.hidden=option.disabled;
+   }
+  }
   if(state.rateSelect){
    const selected=asRateId(snapshot.selectedRateId);
    const displayed=selected&&[...state.rateSelect.options].some(o=>o.value===String(selected))
@@ -507,6 +867,11 @@
   const options=[...selectedIds].filter(id=>allowed.has(id)&&
     (cfg.extraDetails?.[id]||cfg.extraNames?.[id])).slice(0,30);
   syncStayOptions(form,state,snapshot,adults);
+  if(state.sourcePending){
+   state.stayPicker.hidden=true;
+   state.occupancyLabel.hidden=true;
+   state.occupancy.disabled=true;
+  }
   renderTransports(state,snapshot);
   state.picker.hidden=options.length===0;
   state.picker.dataset.selectedCount=String(options.length);
@@ -601,7 +966,17 @@
    resetExtraPrices(state);
    return;
   }
-  if(cfg.pricingEntryEffectiveMode==='existing_rates'&&!asRateId(snapshot.selectedRateId)){
+  if(state.sourcePending||sourceMode==='unavailable'){
+   state.seq++;state.controller?.abort();state.controller=null;
+   state.intent.value='';state.paymentRate.value='';state.paymentOccupancy.value='';
+   state.activePriceSignature=null;state.lastSettledPriceSignature=null;
+   state.output.textContent=state.sourcePending?
+      (state.sourceNeedsApply?'Apply your travel date to refresh the price and accommodation':
+        'Checking eligible pricing for this travel date…'):
+      'Price source unavailable for this travel date';
+   return;
+  }
+  if(sourceMode==='existing_rates'&&!asRateId(snapshot.selectedRateId)){
    state.seq++;state.controller?.abort();state.controller=null;
    state.activePriceSignature=null;state.lastSettledPriceSignature=null;
    state.inFlightPriceSignature=null;state.intent.value='';
@@ -843,8 +1218,10 @@
   transportIntent.autocomplete='off';form.append(transportIntent);
   const stayPicker=document.createElement('section');stayPicker.className='shared-stay-picker';
   stayPicker.hidden=true;stayPicker.setAttribute('aria-label','Stay preferences');
+  const stayChoiceWrap=document.createElement('div');
+  stayChoiceWrap.className='shared-stay-source-options';
   const stayWrap=document.createElement('div');stayWrap.className='shared-stay-options';
-  stayPicker.append(stayWrap);
+  stayPicker.append(stayChoiceWrap,stayWrap);
   const output=document.createElement('output');output.setAttribute('aria-live','polite');
   output.style.cssText='display:block;margin-block:10px;font-weight:600';
   const note=document.createElement('small');note.className='shared-price-note';
@@ -874,14 +1251,46 @@
   }else{form.append(picker,transportPicker,stayPicker);}
   const sibling=form.querySelector('[data-presentation-form-projection-v1]');
   if(sibling)sibling.insertAdjacentElement('afterend',panel);else form.append(panel);
-  states.set(form,{occupancy,occupancyLabel:label,rateSelect,roomContext:false,lastPricingRate:null,
+  states.set(form,{occupancy,occupancyLabel:label,rateSelect,rateRow,
+    sourceDate:'',sourceContext:null,sourcePending:false,
+    sourceNeedsApply:false,sourceRequestId:0,sourceController:null,
+    roomContext:false,lastPricingRate:null,
     panel,picker,extraWrap,extras:new Map(),
     transportPicker,transportWrap,transportIntent,transportFingerprint:'',
-    stayPicker,stayWrap,stayChoices:new Map(),stayCatalog:new Map(),
+    stayPicker,stayChoiceWrap,stayWrap,stayChoices:new Map(),stayCatalog:new Map(),
     output,intent,paymentRate,paymentOccupancy,seq:0,controller:null,timer:null,
     inFlightPriceSignature:null,lastSettledPriceSignature:null});
-  form.addEventListener('change',()=>schedule(form));
-  form.addEventListener('input',()=>schedule(form));
+  // Unified Date may consume the bubbled change while committing a draft.
+  // Capture its raw date input at the form boundary to mask stale Rate/stays
+  // immediately, without treating an un-applied draft as a financial date.
+  form.addEventListener('change',()=>schedule(form),true);
+  form.addEventListener('input',()=>schedule(form),true);
+  // The native Unified Date bridge owns draft/applied separation and may
+  // stop browser events. Watch its explicit pending flag, not a guessed date.
+  new MutationObserver(records=>{
+    if(!records.some(record=>record.attributeName==='data-mad4b-date-pending'||
+      record.attributeName==='data-mad4b-date-draft-invalid'))return;
+    const state=states.get(form);
+    if(state&&(form.dataset.mad4bDatePending==='1'||
+      form.dataset.mad4bDateDraftInvalid==='1')){
+      // Synchronous presentation-only draft mask: do not leave the previous
+      // Rate's accommodation and price looking current while AJAX applies.
+      state.sourcePending=true;state.sourceNeedsApply=true;
+      state.sourceContext=null;
+      state.sourceController?.abort();state.sourceController=null;
+      state.rateRow.hidden=true;state.stayPicker.hidden=true;
+      state.occupancyLabel.hidden=true;state.occupancy.disabled=true;
+      state.intent.value='';state.paymentRate.value='';
+      state.paymentOccupancy.value='';
+      state.seq++;state.controller?.abort();state.controller=null;
+      state.output.textContent='Apply your travel date to refresh the price and accommodation';
+    }
+    schedule(form);
+  }).observe(form,{attributes:true,attributeFilter:[
+    'data-mad4b-date-pending','data-mad4b-date-draft-invalid']});
+  document.addEventListener('mad4b-travel-date-changed',()=>{
+    if(form.isConnected)schedule(form);
+  });
   schedule(form);
  }
  function initialize(){
@@ -898,6 +1307,17 @@
  }
  document.addEventListener('shared-presentation-form-projected',e=>{if(e.target?.matches?.('form.fluent_form_6'))schedule(e.target);});
  document.addEventListener('shared-presentation-selection-changed',()=>{for(const form of forms)if(form.isConnected)schedule(form);});
+ // JetTabs visibility and JetEngine's lazy Rate grid determine which tier
+ // surface is available. Only refresh existing form controllers.
+ const refreshTierSurfaces=()=>{for(const form of forms)if(form.isConnected)schedule(form);};
+ document.addEventListener('click',event=>{
+   if(event.target.closest?.('#tour_rates_accordion .jet-toggle__control,'+
+      '#tour_rates .jet-toggle__control'))
+    setTimeout(refreshTierSurfaces,390);
+ });
+ ['jet-filter-content-rendered','jet-engine/listing-grid/after-lazy-load',
+  'shared-presentation-rehydration-requested'].forEach(type=>
+   document.addEventListener(type,refreshTierSurfaces));
  // Market, passport and selected-country preferences are server owned.
  // On a persisted change, invalidate the stable quote signature and re-quote.
  // Never infer market pricing or converted amounts from the browser.
@@ -906,6 +1326,8 @@
    if(!form.isConnected)continue;
    const state=states.get(form);
    if(!state)continue;
+   ++state.sourceRequestId;state.sourceController?.abort();
+   state.sourceDate='';state.sourceContext=null;state.sourcePending=false;
    state.lastSettledPriceSignature=null;
    state.activePriceSignature=null;
    state.controller?.abort();

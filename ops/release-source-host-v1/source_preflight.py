@@ -79,6 +79,20 @@ def safe_path(raw: str) -> str | None:
             return 'mu/' + rel
     return None
 
+def git_source_path(raw: str) -> str | None:
+    # The canonical plugin location and its legacy MU alias have one logical
+    # identity. Both physical files are inspected; differing copies fail closed.
+    mapped=safe_path(raw)
+    if mapped is not None:return mapped
+    for dirname,alias in MU_LEGACY_ALIASES.items():
+        prefix='wp-content/plugins/'+alias+'/'
+        if raw.startswith(prefix):
+            return safe_path(MU_PREFIX+dirname+'/'+raw[len(prefix):])
+    return None
+
+def git_inventory_roots() -> list[str]:
+    return ['wp-content/plugins/mad4b-site-control-plane','wp-content/mu-plugins']+sorted('wp-content/plugins/'+v for v in MU_LEGACY_ALIASES.values())
+
 def inventory_live(site: Path, policy: dict) -> dict[str, str]:
     if not site.is_dir() or site.is_symlink():
         raise Blocked('live_site_root_missing')
@@ -154,8 +168,8 @@ def archive_git(repo: Path, sha: str, policy: dict) -> tuple[dict[str,str], byte
     # Bound the archive *before* materializing it. Git tree entries are parsed as
     # bytes and no code from the candidate tree is ever executed.
     tree_listing=command(['git','-C',str(repo),'ls-tree','-r','-l','-z',sha,
-                          'wp-content/plugins/mad4b-site-control-plane','wp-content/mu-plugins'],timeout=25)
-    listed_files=0;listed_bytes=0
+                          *git_inventory_roots()],timeout=25)
+    listed_files=0;listed_bytes=0;present_roots=set()
     for item in tree_listing.split(b'\0'):
         if not item: continue
         header,separator,encoded_path=item.partition(b'\t')
@@ -163,7 +177,10 @@ def archive_git(repo: Path, sha: str, policy: dict) -> tuple[dict[str,str], byte
         fields=header.split()
         if len(fields)!=4: raise Blocked('git_tree_entry_invalid')
         try:
-            mapped=safe_path(encoded_path.decode('utf-8'))
+            raw_path=encoded_path.decode('utf-8')
+            mapped=git_source_path(raw_path)
+            if mapped:
+                present_roots.update(root for root in git_inventory_roots() if raw_path.startswith(root+'/'))
         except UnicodeDecodeError as e:
             raise Blocked('git_tree_path_encoding_invalid') from e
         if not mapped: continue
@@ -172,8 +189,9 @@ def archive_git(repo: Path, sha: str, policy: dict) -> tuple[dict[str,str], byte
         listed_files+=1;listed_bytes+=int(fields[3])
         if listed_files>policy['max_files'] or listed_bytes>policy['max_bytes']:
             raise Blocked('git_tree_inventory_limits_exceeded')
+    if not present_roots:raise Blocked('git_source_missing_control_plane')
     result = subprocess.run(['git', '-C', str(repo), 'archive', '--format=tar', sha,
-                             'wp-content/plugins/mad4b-site-control-plane', 'wp-content/mu-plugins'],
+                             *sorted(present_roots)],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             timeout=55, check=False)
     if result.returncode:
@@ -185,7 +203,7 @@ def archive_git(repo: Path, sha: str, policy: dict) -> tuple[dict[str,str], byte
     total = 0
     with tarfile.open(fileobj=io.BytesIO(result.stdout), mode='r:') as archive:
         for item in archive:
-            name = safe_path(item.name)
+            name = git_source_path(item.name)
             if not name or item.isdir():
                 continue
             if not item.isfile():
@@ -199,7 +217,13 @@ def archive_git(repo: Path, sha: str, policy: dict) -> tuple[dict[str,str], byte
             if len(data) != item.size:
                 raise Blocked('git_archive_file_truncated')
             if name in out:
-                raise Blocked('git_archive_duplicate_path')
+                if not name.startswith('mu/') or digest(data)!=out[name]:
+                    raise Blocked('git_source_alias_content_conflict:'+name)
+                # Identical aliases are a single logical artifact; physical
+                # sizes were already included in the tree budget.
+                total += len(data)
+                if total > policy['max_bytes']:raise Blocked('git_archive_bytes_exceeded')
+                continue
             if name == 'plugin/MAD4B-BUILD-PROVENANCE.json':
                 manifest_raw = data
             total += len(data)
