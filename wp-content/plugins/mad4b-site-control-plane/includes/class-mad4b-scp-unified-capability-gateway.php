@@ -658,6 +658,11 @@ final class MAD4B_SCP_Unified_Capability_Gateway {
 
 	public static function prepare( array $input, $transport = 'internal' ) {
 		$names = isset( $input['ability_names'] ) && is_array( $input['ability_names'] ) ? array_values( array_unique( array_map( 'strval', $input['ability_names'] ) ) ) : array();
+		// Compatibility: the public gateway also advertises a singular Ability name.
+		// Do not merge a singular target into an explicit batch.
+		if ( ! array_key_exists( 'ability_names', $input ) && isset( $input['ability_name'] ) && is_string( $input['ability_name'] ) && strlen( $input['ability_name'] ) <= 180 ) {
+			$names = array( $input['ability_name'] );
+		}
 		$names = array_values( array_filter( $names, static function ( $name ) { return '' !== trim( (string) $name ); } ) );
 		if ( empty( $names ) ) return new WP_Error( 'mad4b_capability_gateway_abilities_required', 'At least one Ability name is required for preparation.' );
 		if ( count( $names ) > self::MAX_PREPARE ) return new WP_Error( 'mad4b_capability_gateway_prepare_too_large', 'Too many Abilities requested for one preparation batch.' );

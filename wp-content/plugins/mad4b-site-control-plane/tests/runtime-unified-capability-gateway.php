@@ -96,6 +96,16 @@ $prepared = MAD4B_SCP_Unified_Capability_Gateway::dispatch( array(
 ), 'rest' );
 if ( is_wp_error( $prepared ) ) $fail( 'Ability preparation failed.', $prepared->get_error_code() );
 $item = $prepared['abilities'][0] ?? array();
+
+$singular = MAD4B_SCP_Unified_Capability_Gateway::dispatch( array(
+    'action' => 'prepare',
+    'ability_name' => 'mad4b/diagnostics-health',
+), 'rest' );
+if ( is_wp_error( $singular ) || 1 !== ( $singular['count'] ?? 0 )
+    || 'mad4b/diagnostics-health' !== ( $singular['abilities'][0]['ability_name'] ?? '' )
+    || ( $item['input_schema_sha256'] ?? '' ) !== ( $singular['abilities'][0]['input_schema_sha256'] ?? '' )
+    || 'none' !== ( $singular['authority_effect'] ?? '' ) ) $fail( 'Singular preparation did not preserve exact batch identity.' );
+
 if ( 'mad4b/read-execute' !== ( $item['execution']['dispatch_tool'] ?? '' ) ) $fail( 'Read Ability did not map to the governed read dispatcher.', $item );
 if ( empty( $item['input_schema_sha256'] ) || ! hash_equals( (string) $item['input_schema_sha256'], (string) ( $item['execution']['expected_input_schema_sha256'] ?? '' ) ) ) $fail( 'Read dispatcher did not receive the exact prepared input schema pin.', $item );
 if ( empty( $item['schema_sha256'] ) || empty( $item['snapshot'] ) || ! isset( $item['schema']->inputSchema ) ) $fail( 'Lazy schema preparation did not return an inline exact schema.', $item );
