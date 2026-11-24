@@ -1,0 +1,52 @@
+[
+  {
+    "file": "mad4b-taxonomy-faq-readiness.php",
+    "sha256": "a1b191da4a1e171da7c71768bf4459eeea0320058f19117b26b888dc392717e6",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/mad4b-taxonomy-faq-readiness.php"
+    }
+  },
+  {
+    "file": "mad4b-taxonomy-faq-runtime.php",
+    "sha256": "b6aeb178209d0a7869d3f9d6d10fc03d248c9d98b52e3208d0a94b1c956c142f",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/mad4b-taxonomy-faq-runtime.php"
+    }
+  },
+  {
+    "file": "mad4b-taxonomy-faq-settings.php",
+    "sha256": "8d41f0cbfb1b8107c387269cedbfa15832e8c7adc8381a6ad167285190809f31",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/mad4b-taxonomy-faq-settings.php"
+    }
+  },
+  {
+    "file": "mad4b-taxonomy-faq-source.php",
+    "sha256": "8583da7e850753bdfce9698ce79ae9fa03eaddfaffdd04decf6298190bbebd5e",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/mad4b-taxonomy-faq-source.php"
+    }
+  },
+  {
+    "file": "mad4b-home-first-screen.php",
+    "sha256": "dcb8427a64707be9c3131df023d83ed51519218e6ab718c0b76dedc685b708b1",
+    "original": {
+      "ref": "integration/full-wordpress-source-reconcile-20261111",
+      "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+      "path": "wp-content/mu-plugins/mad4b-home-first-screen.php"
+    }
+  },
+  {
+    "file": "mad4b-home-first-screen/elementor-tag.php",
+    "sha256": "b7b032b0461fc3259e29f24e90624f6e2264289e26b18df0428ce958d574c010",
+    "original": null
+  }
+]
