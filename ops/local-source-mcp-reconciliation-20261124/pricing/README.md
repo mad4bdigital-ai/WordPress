@@ -1,0 +1,4 @@
+# Shared pricing candidate reconciliation
+Fourteen exact deployed PHP files, identical across both sites, retained at the canonical source paths. Rate date helper was already reconciled. Rate authoring policy, accommodation assignment and JetEngine season matcher had identical local/live hashes and were not replaced. PHP lint for all 14 and 13 isolated currency, supplier-cost, cost-scope and optional-price admission cases passed. The tests cover boundary methods, not full planner/generator persistence or booking checkout. No change to live runtime, rates, source cost receipts, commercial settings or authorization. Remaining presentation JS and other pricing adapters must still be reconciled; no complete pricing release verdict is implied.
+
+One pre-existing EOF blank line is intentionally retained to preserve the exact deployed SHA. Other whitespace checks pass.

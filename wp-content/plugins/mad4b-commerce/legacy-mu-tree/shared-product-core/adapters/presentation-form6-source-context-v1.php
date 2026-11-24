@@ -53,8 +53,12 @@ function shared_form6_source_context_v1(int $tour,string $date) {
  // Direct quotes must use this language Tour, even if a Rate uses a
  // default-language sibling after a verified WPML fallback.
  $directAmount=get_post_meta($tour,'start_price',true);
- $directCurrency=strtoupper((string)get_post_meta($tour,'tour_base_currency',true));
- $directUnit=(string)get_post_meta($tour,'tour_price_unit',true);
+ $directCurrency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+  ?MAD4B_Component_Selling_Basis_V1::currency($tour)
+  :strtoupper((string)get_post_meta($tour,'tour_base_currency',true));
+ $directUnit=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+  ?MAD4B_Component_Selling_Basis_V1::unit($tour)
+  :(string)get_post_meta($tour,'tour_price_unit',true);
  $directAvailable=is_numeric($directAmount)&&is_finite((float)$directAmount)&&
    (float)$directAmount>0&&preg_match('/^[A-Z]{3}$/D',$directCurrency)&&
    in_array($directUnit,['per_person','per_trip','per_day','per_room',

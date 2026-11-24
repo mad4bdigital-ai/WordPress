@@ -80,9 +80,13 @@ final class Shared_Product_Scheduling_Eligibility {
      $covered?'rate_covers_travel_date':'rate_outside_travel_date','tour_rates');
    }
   }else{
-   $unit=(string)get_post_meta($tour,'tour_price_unit',true);
+   $unit=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+    ?MAD4B_Component_Selling_Basis_V1::unit($tour)
+    :(string)get_post_meta($tour,'tour_price_unit',true);
    $raw=get_post_meta($tour,$audience==='egyptians'?'egyptians_start_price':'start_price',true);
    $currency=get_post_meta($tour,$audience==='egyptians'?'tour_egyptians_currency':'tour_base_currency',true);
+   if($audience==='general' && class_exists('MAD4B_Component_Selling_Basis_V1',false))
+    $currency=MAD4B_Component_Selling_Basis_V1::currency($tour);
    $ok=in_array($unit,['per_person','per_room','per_cabin','per_vehicle','per_day','per_trip','table'],true)
     &&is_numeric($raw)&&is_finite((float)$raw)&&(float)$raw>0
     &&is_string($currency)&&preg_match('/^[A-Z]{3}$/D',$currency);

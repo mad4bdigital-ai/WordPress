@@ -28,7 +28,11 @@ function shared_product_extra_source_quote($parent_tour_id,array $extra,$audienc
  $candidates=[];$details=[];
  $price=get_post_meta($tour,$audience==='egyptians'?'egyptians_start_price':'start_price',true);
  $source=get_post_meta($tour,$audience==='egyptians'?'tour_egyptians_currency':'tour_base_currency',true);
- $unit=(string)get_post_meta($tour,'tour_price_unit',true);
+ if($audience==='general' && class_exists('MAD4B_Component_Selling_Basis_V1',false))
+   $source=MAD4B_Component_Selling_Basis_V1::currency($tour);
+ $unit=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+   ?MAD4B_Component_Selling_Basis_V1::unit($tour)
+   :(string)get_post_meta($tour,'tour_price_unit',true);
  if(is_scalar($price)&&!is_bool($price)&&is_numeric($price)&&is_finite((float)$price)&&(float)$price>=0&&is_string($source)&&preg_match('/^[A-Z]{3}$/D',$source)){
   $extended=shared_product_unit_extended_amount($price,$unit,$quantities);
   if(!is_wp_error($extended)){$candidates['direct']=['amount'=>$extended['amount'],'currency'=>$source];$details['direct']=['rate_id'=>null,'unit'=>$unit,'quantity'=>$extended['quantity']];}

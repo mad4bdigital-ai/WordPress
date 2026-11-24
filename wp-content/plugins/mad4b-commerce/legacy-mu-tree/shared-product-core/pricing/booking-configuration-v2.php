@@ -41,6 +41,14 @@ function shared_product_booking_v2_validate($payload) {
   if(!$rate||get_post_type($rate)!=='tour-rates'||get_post_status($rate)!=='publish'||(int)get_post_meta($rate,'related_tour_id',true)!==$id)return new WP_Error('booking_v2_rate_mismatch');
   $locale=shared_product_rate_locale_decision((int)$rate,(int)$id);
   if(!$locale['allowed'])return new WP_Error('booking_v2_'.$locale['reason']);
+  // The selected Rate itself must be compatible with the Package's
+  // verified destination stages. Do not require an explicit property_id
+  // for this invariant; price-only Form 6 requests need the same guard.
+  if(class_exists('MAD4B_Package_Rate_Component_Contract_V1',false)){
+     $rateScope=MAD4B_Package_Rate_Component_Contract_V1::ratePropertyScope((int)$rate);
+     if(($rateScope['status']??'')==='destination_mismatch')
+        return new WP_Error('booking_v2_rate_property_stage_destination_mismatch');
+  }
  }elseif($rate!==null)return new WP_Error('booking_v2_direct_rate_forbidden');
  $intent=$payload['booking_intent']??'quote';if(!in_array($intent,['inquiry','quote','request','instant'],true))return new WP_Error('booking_v2_intent_invalid');
  $date=$payload['travel_date']??null;
@@ -115,6 +123,45 @@ function shared_product_booking_v2_validate($payload) {
  $selections=$payload['selections']??[];
  if(!is_array($selections)||array_diff(array_keys($selections),['package_term_id','property_id','unit_id','transport_id','season_term_id','guide_language_term_id']))return new WP_Error('booking_v2_selections');
  foreach($selections as $value)if(filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]])===false)return new WP_Error('booking_v2_selection_id');
+ // The group-size tier_id above is not the Package Level. A Package Rate
+ // must never accept a different Silver/Gold/Diamond selection, even when
+ // package_pricing_apply=false (price-only quote, inquiry or Form 6).
+ if(isset($selections['package_term_id'])) {
+   $level=(int)$selections['package_term_id'];
+   if(!term_exists($level,'package_levels'))return new WP_Error('booking_v2_package_level_unknown');
+   $offered=wp_get_object_terms($id,'package_levels',['fields'=>'ids']);
+   if(is_wp_error($offered))return new WP_Error('booking_v2_package_level_terms_unavailable');
+   $normalize=static function(int $term):int{
+      $source=(int)apply_filters('wpml_object_id',$term,'package_levels',false,'en');
+      return $source>0 ? $source : $term;
+   };
+   $wanted=$normalize($level);
+   $available=array_map($normalize,array_map('intval',(array)$offered));
+   if(!in_array($wanted,$available,true))
+     return new WP_Error('booking_v2_package_level_not_offered');
+   if($source==='rate'){
+     $rateLevel=(int)get_post_meta((int)$rate,'related_package_term_id',true);
+     if($rateLevel===0 && count(array_unique($available))===1)
+       $rateLevel=(int)reset($offered);
+     if(!$rateLevel || $normalize($rateLevel)!==$wanted)
+       return new WP_Error('booking_v2_package_rate_level_mismatch');
+   }
+ }
+ if($source==='rate' && isset($selections['property_id'])) {
+    $property=(int)$selections['property_id'];
+    if(function_exists('shared_product_package_accommodation_options')){
+      $allowed=shared_product_package_accommodation_options((int)$rate,
+         isset($selections['package_term_id'])?(int)$selections['package_term_id']:null);
+      if(is_wp_error($allowed)||
+         !in_array($property,array_map('intval',array_column((array)($allowed['options']??[]),'id')),true))
+        return new WP_Error('booking_v2_property_not_in_rate');
+    }
+    if(class_exists('MAD4B_Package_Rate_Component_Contract_V1',false)){
+      $scope=MAD4B_Package_Rate_Component_Contract_V1::ratePropertyScope((int)$rate);
+      if(($scope['status']??'')==='destination_mismatch')
+        return new WP_Error('booking_v2_property_stage_destination_mismatch');
+    }
+ }
  if(isset($selections['unit_id']) &&
     (empty($selections['property_id']) ||
      !Shared_Product_Advance_Notice::linked_unit((int)$selections['unit_id'],(int)$selections['property_id'],(int)($rate??0))))
@@ -216,6 +263,16 @@ function shared_product_booking_v2_extra_rate_preview($parent,$extra,$audience,$
 function shared_product_booking_v2_preview($payload) {
  $c=shared_product_booking_v2_validate($payload);
  if(is_wp_error($c))return $c;
+ // A request-only package activity must never be priced from its retail
+ // listing merely because its Tour CPT has a positive starting amount.
+ if(class_exists('MAD4B_Package_Rate_Component_Contract_V1',false)){
+   foreach((array)($c['extras']??[]) as $extra){
+      $status=MAD4B_Package_Rate_Component_Contract_V1::optionalPriceStatus(
+        (int)$c['tour_id'],(int)($extra['tour_id']??0));
+      if(($status['status']??'')==='request_only')
+         return new WP_Error('booking_v2_extra_request_only_requires_quote');
+   }
+ }
  // Booking intent is independent from Accommodation price policy.
  // Only request/instant require the fulfillment controller; inquiry and
  // quote remain read-only and preserve their existing behavior.
@@ -260,7 +317,9 @@ function shared_product_booking_v2_preview($payload) {
   }
   if($c['selections'])return new WP_Error('booking_v2_direct_selections_not_certified');
 
-  $unit=(string)get_post_meta($c['tour_id'],'tour_price_unit',true);
+  $unit=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+   ?MAD4B_Component_Selling_Basis_V1::unit((int)$c['tour_id'])
+   :(string)get_post_meta($c['tour_id'],'tour_price_unit',true);
   $allowed=['per_person','per_cabin','per_room','per_vehicle','per_day','per_trip','table'];
   if(!in_array($unit,$allowed,true))return new WP_Error('booking_v2_direct_unit_invalid');
   if($c['audience']==='egyptians'){
@@ -268,7 +327,9 @@ function shared_product_booking_v2_preview($payload) {
     $source_currency=get_post_meta($c['tour_id'],'tour_egyptians_currency',true);
   }elseif($c['audience']==='general'){
     $raw=get_post_meta($c['tour_id'],'start_price',true);
-    $source_currency=get_post_meta($c['tour_id'],'tour_base_currency',true);
+    $source_currency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+     ?MAD4B_Component_Selling_Basis_V1::currency((int)$c['tour_id'])
+     :get_post_meta($c['tour_id'],'tour_base_currency',true);
   }else return new WP_Error('booking_v2_direct_audience_invalid');
   if(!is_scalar($raw)||!is_numeric($raw)||!is_finite((float)$raw)||(float)$raw<=0||
      !is_string($source_currency)||!preg_match('/^[A-Z]{3}$/D',$source_currency))return new WP_Error('booking_v2_direct_price_or_currency_missing');

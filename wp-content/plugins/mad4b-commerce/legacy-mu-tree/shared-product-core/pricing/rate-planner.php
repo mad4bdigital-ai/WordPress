@@ -39,13 +39,22 @@ final class MAD4B_Rate_Planner {
   return ['status'=>'resolved','digest'=>$r['policy_digest'],'revision'=>$r['policy_revision'],'effective'=>$r['effective'],'provenance'=>$r['provenance']];
  }
  private static function source(int $tour,array $rates,array $window,int $package):array {
-  $direct=null;$rateChoices=[];$amount=get_post_meta($tour,'start_price',true);$currency=(string)get_post_meta($tour,'tour_base_currency',true);$basis=get_post_meta($tour,'tour_price_unit',true);
+  $direct=null;$rateChoices=[];$amount=get_post_meta($tour,'start_price',true);
+  $currency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+    ?MAD4B_Component_Selling_Basis_V1::currency($tour)
+    :(string)get_post_meta($tour,'tour_base_currency',true);
+  $basis=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+    ?MAD4B_Component_Selling_Basis_V1::unit($tour)
+    :get_post_meta($tour,'tour_price_unit',true);
   if(is_numeric($amount)&&(float)$amount>0&&$basis==='per_person'&&isset(get_woocommerce_currencies()[$currency]))$direct=['kind'=>'tour_initial_retail','id'=>$tour,'amount'=>(string)$amount,'currency'=>$currency,'factors'=>shared_product_tour_seed_factors($tour),'occupancy_cost_verified'=>false];
   foreach($rates as $rid){if((int)get_post_meta($rid,'related_tour_id',true)!==$tour)continue;
    if(in_array(strtolower((string)get_post_meta($rid,'stop_sale',true)),['1','true','yes','on'],true)||(string)get_post_meta($rid,'avilabile_status',true)==='0')continue;
    if(function_exists('shared_product_rate_locale_decision')&&!shared_product_rate_locale_decision((int)$rid,$tour)['allowed'])continue;
    if($package&&self::canonical((int)get_post_meta($rid,'related_package_term_id',true),'package_levels')!==$package)continue;
-   $a=(int)get_post_meta($rid,'tour_rate_start_date',true);$b=(int)get_post_meta($rid,'tour_rate_end_date',true);if(!$window['from']||!$a||!$b||gmdate('Y-m-d',$a)>$window['from']||gmdate('Y-m-d',$b)<$window['to'])continue;
+   // The native calendar helper owns explicit period and Season inheritance.
+   if(!$window['from']||!$window['to']||
+     !function_exists('shared_product_booking_v2_rate_covers_window')||
+     !shared_product_booking_v2_rate_covers_window($rid,$window['from'],$window['to']))continue;
    if(get_post_meta($rid,'unit_type',true)!=='per_person')continue;$money=[];foreach(['single','double','triple'] as $key){$v=get_post_meta($rid,$key.'_price',true);if(is_numeric($v)&&(float)$v>0)$money[$key]=(string)$v;}
    $cc=(string)get_post_meta($rid,'base_currency',true);if(!isset(get_woocommerce_currencies()[$cc])||!$money)continue;$base=$money['double']??reset($money);$f=[];foreach($money as $key=>$v)$f[$key]=number_format((float)$v/(float)$base,4,'.','');
    $rateChoices[]=['kind'=>'existing_rate_retail','id'=>(int)$rid,'amount'=>$base,'currency'=>$cc,'factors'=>$f,'known_prices'=>$money,'occupancy_cost_verified'=>false];
@@ -96,8 +105,12 @@ final class MAD4B_Rate_Planner {
        $prepared=Shared_Product_Rate_Generation::prepare($input);if(is_wp_error($prepared)){self::issue($p,$tour,'native_prepare','Native draft preparation needs review: '.$prepared->get_error_code(),$key,'pricing','high',$key);$c['reasons'][]=$prepared->get_error_code();}else{if($source['kind']==='existing_rate_retail')foreach($source['known_prices'] as $tier=>$expected)if(abs((float)$prepared['meta'][$tier.'_price']-(float)$expected)>0.00001){self::issue($p,$tour,'occupancy_precision','Occupancy ratio precision would change a source price; preserving exact known prices in a proposal.',$key,'pricing','high',$key);$input=null;break;}$c['input']=$input;$c['state']=$input?'priced_draft':'proposal';$c['prepared_fingerprint']=$prepared['fingerprint'];$owned=get_posts(['post_type'=>'tour-rates','post_status'=>'any','fields'=>'ids','posts_per_page'=>1,'suppress_filters'=>true,'meta_key'=>'_mad4b_rate_plan_key','meta_value'=>$key]);$overlap=Shared_Product_Rate_Generation::overlap_review($prepared,(int)($owned[0]??0));if(is_wp_error($overlap)){self::issue($p,$tour,'overlap_unknown','Existing Rate overlap could not be fully checked.',$key,'pricing','high',$key);$c['reasons'][]='overlap_unknown';}else $c['overlap_ids']=array_map('intval',array_column($overlap['matches'],'rate_id'));}
       }
      }
-     foreach($rates as $rid){$rid=(int)$rid;$rp=(int)get_post_meta($rid,'related_package_term_id',true);$rp=$rp?self::canonical($rp,'package_levels'):0;$a=(int)get_post_meta($rid,'tour_rate_start_date',true);$b=(int)get_post_meta($rid,'tour_rate_end_date',true);
-      if($rp===$package&&$a&&$b&&$w['from']&&gmdate('Y-m-d',$a)<=$w['from']&&gmdate('Y-m-d',$b)>=$w['to']&&($o['locale_mode']==='inherit'||(int)get_post_meta($rid,'related_tour_id',true)===$tour))$c['existing_ids'][]=$rid;
+     foreach($rates as $rid){$rid=(int)$rid;$rp=(int)get_post_meta($rid,'related_package_term_id',true);$rp=$rp?self::canonical($rp,'package_levels'):0;
+      if($rp===$package&&$w['from']&&$w['to']&&
+         function_exists('shared_product_booking_v2_rate_covers_window')&&
+         shared_product_booking_v2_rate_covers_window($rid,$w['from'],$w['to'])&&
+         ($o['locale_mode']==='inherit'||(int)get_post_meta($rid,'related_tour_id',true)===$tour))
+        $c['existing_ids'][]=$rid;
      }
      if($c['existing_ids'])$c['state']='existing_review';elseif($c['overlap_ids']){self::issue($p,$tour,'overlap','Existing Rates overlap this proposed period; no existing Rate will be overwritten.',$key,'pricing','high',$key);$c['reasons'][]='overlap';}
      if(!in_array($c['assignment']['status'],['ready','not_requested'],true))self::issue($p,$tour,'stay_'.sanitize_key($c['assignment']['status']),'Accommodation needs review: '.$c['assignment']['status'],$scope,'operations','high',$key);
@@ -105,7 +118,108 @@ final class MAD4B_Rate_Planner {
      if($stayRequested&&$package&&!shared_product_assignment_stars_tier($package))self::issue($p,$tour,'stars_policy_missing','Package has no stars-tier rule; no hotel category was invented.',$scope,'pricing','medium',$key);
      $ownedRate=get_posts(['post_type'=>'tour-rates','post_status'=>'any','fields'=>'ids','posts_per_page'=>1,'suppress_filters'=>true,'meta_key'=>'_mad4b_rate_plan_key','meta_value'=>$key]);
      if($ownedRate&&get_post_status((int)$ownedRate[0])==='draft'&&get_post_meta((int)$ownedRate[0],'_mad4b_rate_plan_owned_snapshot',true)!==self::managedSnapshot((int)$ownedRate[0]))self::issue($p,$tour,'generation_review','Draft generation requires review: draft_manually_changed_review_required',$key,'pricing','high',$key);
-     $c['evidence_digest']=hash('sha256',wp_json_encode([$c['identity'],$source,$policy,$c['assignment'],$c['existing_ids'],$c['overlap_ids']]));$p['candidates'][]=$c;
+     // Read stage-specific Package source even where no retail input exists.
+     $stageReview=MAD4B_Package_Stage_Rate_Guard_V1::review(
+        $tour,(int)$package,(string)($w['from']??''),(string)($w['to']??''));
+     if(!empty($stageReview['applies'])){
+       $c['package_stage_review']=[
+          'contract'=>$stageReview['contract'],
+          'applies'=>$stageReview['applies'],
+          'source_tour_id'=>$stageReview['source_tour_id'],
+          'ready'=>$stageReview['ready'],
+          'blockers'=>$stageReview['blockers'],
+          'source_digest'=>$stageReview['source_digest'],
+          'stage_count'=>count($stageReview['stages']),
+          'supplier_default_policy'=>$stageReview['supplier_default_policy']??null,
+          'stage_suppliers'=>array_map(static function($stage){
+             $x=(array)($stage['supplier_resolution']??[]);
+             return ['stage_key'=>$stage['key']??'',
+                'supplier_mode'=>$x['supplier_mode']??'unresolved',
+                'supplier_id'=>$x['supplier_id']??'',
+                'source'=>$x['source']??'',
+                'supplier_cost_verified'=>false];
+          },(array)($stageReview['stages']??[])),
+          'checkout_ready'=>false
+       ];
+       if(!$stageReview['ready']){
+          $c['reasons'][]='package_stage_source_incomplete';
+          $c['input']=null;
+          $c['state']='proposal';
+          self::issue($p,$tour,'package_stage_source_incomplete',
+            'Package destination/Unit/cost-stage sources are incomplete. Open Pricing Lab for individual stage blockers.',
+            $key,'pricing','high',$key);
+       }
+       // A previously published Rate is a historical RETAIL reference, never
+       // a replacement cost+margin input for a new MAD4B-generated Package.
+       // Even after native stage admission turns ready, an independent
+       // approved priced-composition receipt must supply the new amount.
+       // This holds commercial generation without blocking review/alerts.
+       if($stageReview['ready']){
+          $approved=apply_filters('mad4b/package_rate_generator/approved_price',null,
+             $tour,(int)$package,$w,$stageReview,$policy);
+          $valid=is_array($approved) &&
+             ($approved['contract']??'')==='mad4b.package-approved-price-composition.v1' &&
+             !empty($approved['cost_receipts_verified']) &&
+             !empty($approved['profit_policy_verified']) &&
+             ($approved['source_digest']??'')===$stageReview['source_digest'] &&
+             is_numeric($approved['amount']??null) &&
+             (float)$approved['amount']>0 &&
+             preg_match('/^[A-Z]{3}$/D',(string)($approved['currency']??'')) &&
+             is_array($approved['factors']??null) &&
+             count(array_intersect(['single','double','triple'],array_keys($approved['factors'])))===3;
+          if($valid){
+             foreach(['single','double','triple'] as $occupancy){
+                $factor=$approved['factors'][$occupancy];
+                if(!is_numeric($factor)||(float)$factor<=0||(float)$factor>100)
+                   $valid=false;
+             }
+          }
+          if($valid){
+             $c['input']=['kind'=>'tour','parent_id'=>$tour,
+                'amount'=>(string)$approved['amount'],
+                'currency'=>$approved['currency'],'price_unit'=>'per_person',
+                'valid_from'=>$w['from'],'valid_to'=>$w['to'],
+                'single_factor'=>(string)$approved['factors']['single'],
+                'double_factor'=>(string)$approved['factors']['double'],
+                'triple_factor'=>(string)$approved['factors']['triple'],
+                'accommodation_assignment_mode'=>'auto',
+                'package_term_id'=>(int)$package];
+             if($w['season_id'])$c['input']['season_term_id']=(int)$w['season_id'];
+             $c['state']='priced_draft_from_verified_cost';
+             $c['source']=['kind'=>'approved_self_composition',
+                'source_digest'=>$stageReview['source_digest'],
+                'cost_receipts_verified'=>true,
+                'profit_policy_verified'=>true,
+                'amount'=>$approved['amount'],'currency'=>$approved['currency']];
+          }else{
+             $c['reasons'][]='package_approved_cost_plus_profit_quote_missing';
+             $c['input']=null;$c['state']='proposal';
+             self::issue($p,$tour,'package_cost_composition_missing',
+                'Package stage evidence may be ready, but no verified cost-plus-profit price receipt is available. Old published Rate prices cannot seed a replacement.',
+                $key,'pricing','high',$key);
+          }
+       }
+     }
+     // Combined Tours have cross-border flights, lodging and local partners.
+     // Their Tour Mode may still be 'tour' and Stage Guard deliberately only
+     // applies to Packages. Never turn an old starting retail price into a
+     // self-generated international Rate without a dedicated composition.
+     $types=wp_get_object_terms($tour,'tour-types',['fields'=>'slugs']);
+     if(is_array($types)&&in_array('combined-tours',$types,true)){
+        $c['input']=null;
+        $c['state']='proposal';
+        $c['reasons'][]='combined_tour_international_cost_composition_missing';
+        self::issue($p,$tour,'combined_tour_supplier_cost_missing',
+          'Combined international Tour needs independently verified destination, flights, lodging and partner costs; old retail prices cannot seed new Rates.',
+          $key,'pricing','high',$key);
+     }
+     $c['reasons']=array_values(array_unique($c['reasons']));
+     // Preserve the original non-Package evidence digest and Rate identities.
+     $digestInput=[$c['identity'],$source,$policy,$c['assignment'],
+        $c['existing_ids'],$c['overlap_ids']];
+     if(isset($c['package_stage_review']))$digestInput[]=$c['package_stage_review'];
+     $c['evidence_digest']=hash('sha256',wp_json_encode($digestInput));
+     $p['candidates'][]=$c;
     }
    }
   }
@@ -142,7 +256,10 @@ final class MAD4B_Rate_Planner {
   if(empty($c['input']))return array_replace($result,[
    'state'=>'price_pending_no_rate',
    'reason'=>'positive_priced_rate_input_required','rate_created'=>false]);
-  if($c['existing_ids'])return $result+['existing_ids'=>$c['existing_ids']];
+  // A cost-certified new Package Rate must coexist with the published
+  // Legacy Rate until the replacement is released and independently checked.
+  if($c['existing_ids'] && ($c['source']['kind']??'')!=='approved_self_composition')
+     return $result+['existing_ids'=>$c['existing_ids']];
   if(!current_user_can('edit_post',$c['tour_id']))return $result+['error'=>'parent_permission_denied'];global $wpdb;$lock='rate_plan_'.substr($c['key'],0,48);if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$lock))!==1)return $result+['error'=>'rate_plan_busy'];
   try {
    $found=get_posts(['post_type'=>'tour-rates','post_status'=>'any','fields'=>'ids','posts_per_page'=>2,'suppress_filters'=>true,'meta_key'=>'_mad4b_rate_plan_key','meta_value'=>$c['key']]);if(count($found)>1)return $result+['error'=>'duplicate_semantic_key'];
@@ -153,7 +270,10 @@ final class MAD4B_Rate_Planner {
    if($r['status']==='reused' && get_post_meta($id,'_mad4b_rate_plan_key',true)!==$c['key'])
     return array_replace($result,['post_id'=>$id,'state'=>'existing_native_draft_review']);
    update_post_meta($id,'_mad4b_rate_plan_owned_snapshot',self::managedSnapshot($id));
-   update_post_meta($id,'_mad4b_rate_plan_key',$c['key']);update_post_meta($id,'_mad4b_rate_plan_evidence',$c['evidence_digest']);update_post_meta($id,'_mad4b_rate_plan_snapshot',$c);update_post_meta($id,'_mad4b_rate_plan_price_state','reference_retail_profit_unverified');
+   update_post_meta($id,'_mad4b_rate_plan_key',$c['key']);update_post_meta($id,'_mad4b_rate_plan_evidence',$c['evidence_digest']);update_post_meta($id,'_mad4b_rate_plan_snapshot',$c);update_post_meta($id,'_mad4b_rate_plan_price_state',
+        ($c['source']['kind']??'')==='approved_self_composition'
+          ?'approved_cost_composition_generated_draft'
+          :'reference_retail_profit_unverified');
    return array_replace($result,['post_id'=>(int)$id,'state'=>'created_draft']);
   }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
  }
@@ -170,7 +290,10 @@ final class MAD4B_Rate_Planner {
   foreach(self::managedKeys() as $k)if(!array_key_exists($k,$native['meta']))delete_post_meta($id,$k);
   foreach($native['meta'] as $k=>$v)update_post_meta($id,$k,$v);
   wp_set_object_terms($id,$c['window']['season_id']?[$c['window']['season_id']]:[],'season');
-  update_post_meta($id,'_mad4b_rate_plan_snapshot',$c);update_post_meta($id,'_mad4b_rate_plan_evidence',$c['evidence_digest']);update_post_meta($id,'_mad4b_rate_plan_price_state','reference_retail_profit_unverified');update_post_meta($id,'_mad4b_rate_plan_owned_snapshot',self::managedSnapshot($id));
+  update_post_meta($id,'_mad4b_rate_plan_snapshot',$c);update_post_meta($id,'_mad4b_rate_plan_evidence',$c['evidence_digest']);update_post_meta($id,'_mad4b_rate_plan_price_state',
+        ($c['source']['kind']??'')==='approved_self_composition'
+          ?'approved_cost_composition_generated_draft'
+          :'reference_retail_profit_unverified');update_post_meta($id,'_mad4b_rate_plan_owned_snapshot',self::managedSnapshot($id));
   return array_replace($result,['post_id'=>$id,'state'=>'updated_draft']);
  }
  public static function recheck(int $run):void {

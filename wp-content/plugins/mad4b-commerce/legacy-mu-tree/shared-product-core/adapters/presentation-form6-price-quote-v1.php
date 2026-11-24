@@ -82,11 +82,19 @@ function shared_presentation_form6_price_quote($raw) {
  if(!in_array($occupancy,['single','double','triple'],true))return new WP_Error('form6_quote_occupancy_invalid');
  $extras=$raw['extras']??[];
  if(!is_array($extras)||!array_is_list($extras)||count($extras)>15)return new WP_Error('form6_quote_extras_invalid');
- $prepared=[];
+ $prepared=[];$unpricedRequests=[];
  foreach($extras as $extra){
   if(!is_array($extra)||array_diff(array_keys($extra),['tour_id','persons']))return new WP_Error('form6_quote_extra_fields');
   $id=absint($extra['tour_id']??0);$count=absint($extra['persons']??$adults);
   if(!$id||$count<1||$count>$adults)return new WP_Error('form6_quote_extra_invalid');
+  $status=class_exists('MAD4B_Package_Rate_Component_Contract_V1',false)
+    ? MAD4B_Package_Rate_Component_Contract_V1::optionalPriceStatus($pricingTour,$id)
+    : ['status'=>'existing_extra_price_policy'];
+  if(($status['status']??'')==='request_only'){
+    $unpricedRequests[]=['tour_id'=>$id,'persons'=>$count,
+      'reason'=>$status['reason']??'supplier_or_schedule_review'];
+    continue;
+  }
   $prepared[]=['tour_id'=>$id,'rate_id'=>null,'quantities'=>['persons'=>$count]];
  }
  $payload=['schema_version'=>2,'tour_id'=>$pricingTour,'source'=>$source,
@@ -137,6 +145,18 @@ function shared_presentation_form6_price_quote($raw) {
   'pricing_scope'=>$hasMinors?'adults_only_reference_without_minor_charges':'tour_base_and_eligible_optional_activities_only',
   'component_adjustments_certified'=>false,'availability'=>'not_checked',
   'checkout_ready'=>false,'order_created'=>false];
+ if($unpricedRequests){
+   $preview['status']='partial_price_preview_only';
+   $preview['total']=null;
+   $preview['subtotal']=null;
+   $preview['base_preview_amount']=$adultReference;
+   $preview['base_preview_scope']='priced_components_only_excludes_pending_optional_requests';
+   $preview['display_kind']='partial_price_excludes_request_only_extras';
+   $preview['display_notice']='Selected optional services require a separate quote; they are excluded from this amount.';
+   $preview['extra_requests_unpriced']=$unpricedRequests;
+   $preview['extras_pending_count']=count($unpricedRequests);
+   $preview['pricing_scope']='base_and_verified_options_only_excludes_pending_requests';
+ }
  if($hasMinors) {
    // Native age registry and separately configured unit-specific rules are
    // the only authority for an age-adjusted NONFINANCIAL retail preview.
@@ -225,9 +245,14 @@ function shared_presentation_form6_indicative_qa_rate($raw) {
      in_array(strtolower((string)get_post_meta($extraId,'stop_sale',true)),['1','yes','true'],true))
    return new WP_Error('indicative_extra_unavailable');
   $rawAmount=get_post_meta($extraId,'start_price',true);
-  $extraCurrency=(string)get_post_meta($extraId,'tour_base_currency',true);
+  $extraCurrency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+   ?MAD4B_Component_Selling_Basis_V1::currency($extraId)
+   :(string)get_post_meta($extraId,'tour_base_currency',true);
+  $extraUnit=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+   ?MAD4B_Component_Selling_Basis_V1::unit($extraId)
+   :(string)get_post_meta($extraId,'tour_price_unit',true);
   if(!str_starts_with((string)get_post_meta($extraId,'_booking_experience_qa_pricing_fixture',true),'cart-lab-')||
-     get_post_meta($extraId,'tour_price_unit',true)!=='per_person'||
+     $extraUnit!=='per_person'||
      $extraCurrency!==$source||!is_scalar($rawAmount)||!is_numeric($rawAmount)||
      !is_finite((float)$rawAmount)||(float)$rawAmount<=0){
     $extraPending++;continue;

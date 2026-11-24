@@ -41,6 +41,13 @@ function shared_product_eligible_tour_rate_ids($tour_id): array {
  foreach($candidate_ids as $rate_id){
   $rate_id=absint($rate_id);
   if(!$rate_id || (string)get_post_meta($rate_id,'stop_sale',true)==='1')continue;
+  // Legacy Rates referencing Properties outside every Package stay stage
+  // must be excluded from native Query #310/#313 and all dependent facets.
+  // Other Tour types and unverified stage evidence retain existing policy.
+  if(class_exists('MAD4B_Package_Rate_Component_Contract_V1',false)){
+     $geo=MAD4B_Package_Rate_Component_Contract_V1::ratePropertyScope($rate_id);
+     if(($geo['status']??'')==='destination_mismatch')continue;
+  }
   if($ajax_language!==''){
    if((int)get_post_meta($rate_id,'related_tour_id',true)!==$tour_id
       || get_post_status($rate_id)!=='publish'

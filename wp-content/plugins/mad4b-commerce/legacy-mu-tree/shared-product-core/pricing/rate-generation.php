@@ -4,6 +4,7 @@ require_once __DIR__.'/rate-authoring-policy.php';
 if(!defined('ABSPATH')||!mad4b_rate_authoring_enabled())return;
 
 require_once __DIR__.'/accommodation-assignment.php';
+require_once __DIR__.'/package-stage-rate-guard-v1.php';
 
 final class Shared_Product_Rate_Generation {
  const SCHEMA='shared-rate-generation.v1';
@@ -46,6 +47,11 @@ final class Shared_Product_Rate_Generation {
   $money=$hasPrice?self::money($input['amount']):null;
   if(is_wp_error($money))return $money;
   $currency=$input['currency']??null;
+  // Retail-only authoring: inherit company base when omitted; never infer an
+  // original SUPPLIER cost currency from a WooCommerce sales currency.
+  if(($currency===null||$currency==='')&&!$hasCost &&
+    class_exists('MAD4B_Component_Selling_Basis_V1',false))
+      $currency=MAD4B_Component_Selling_Basis_V1::currency((int)$id);
   if(!is_string($currency)||!preg_match('/^[A-Z]{3}$/D',$currency)||
       !in_array($currency,array_keys(get_woocommerce_currencies()),true))
    return new WP_Error('rate_generator_currency_invalid');
@@ -91,6 +97,9 @@ final class Shared_Product_Rate_Generation {
    return new WP_Error('rate_generator_supplier_fields_incomplete');
   if($money===null)return new WP_Error('rate_generator_amount_or_supplier_cost_required');
   $unit=$input['price_unit']??null;
+  if(($unit===null||$unit==='') &&
+    class_exists('MAD4B_Component_Selling_Basis_V1',false))
+     $unit=MAD4B_Component_Selling_Basis_V1::unit((int)$id);
   $supported=self::units($kind);
   if(!is_string($unit)||!isset($supported[$unit]))return new WP_Error('rate_generator_unit_invalid');
   $rateType=$types[$kind];
@@ -125,6 +134,13 @@ final class Shared_Product_Rate_Generation {
    }
    $package=absint($input['package_term_id']??0);
    if($package && !term_exists($package,'package_levels'))return new WP_Error('rate_generator_package_term_invalid');
+   // Package source is a per-stage cost+location contract. Neither manual,
+   // auto, excluded hotel mode nor a retail seed bypasses missing stage proof.
+   $stageProof=MAD4B_Package_Stage_Rate_Guard_V1::assertReady(
+     (int)$id,(int)$package,(string)$from,(string)$to);
+   if(is_wp_error($stageProof))return $stageProof;
+   if(!empty($stageProof['applies']))
+     $params['package_stage_source_digest']=$stageProof['source_digest'];
    $params['factors']=$factors;$params['package_term_id']=$package;
    // Optional relations from the Tour CPT Seed. Native rate discovery reads the
    // Program ID from postmeta and Season from the actual WordPress taxonomy.
@@ -153,8 +169,12 @@ final class Shared_Product_Rate_Generation {
     }else{
       if($source)return new WP_Error('rate_generator_seed_origin_source_conflict');
       if((string)get_post_meta($id,'start_price',true)!==(string)$input['amount']||
-        (string)get_post_meta($id,'tour_base_currency',true)!==$currency||
-        (string)get_post_meta($id,'tour_price_unit',true)!=='per_person')
+        (class_exists('MAD4B_Component_Selling_Basis_V1',false)
+         ? MAD4B_Component_Selling_Basis_V1::currency((int)$id)
+         : (string)get_post_meta($id,'tour_base_currency',true))!==$currency||
+        (class_exists('MAD4B_Component_Selling_Basis_V1',false)
+         ? MAD4B_Component_Selling_Basis_V1::unit((int)$id)
+         : (string)get_post_meta($id,'tour_price_unit',true))!=='per_person')
         return new WP_Error('rate_generator_seed_direct_snapshot_mismatch');
       $snapshot=['start_price'=>get_post_meta($id,'start_price',true),
         'tour_base_currency'=>$currency,'tour_price_unit'=>'per_person'];
@@ -730,6 +750,20 @@ final class Shared_Product_Rate_Generation {
    return new WP_Error('rate_generator_source_busy');
   }
   try {
+  // Renew the package admission after native locking, before any reuse/write.
+  if(($plan['kind']??'')==='tour' &&
+     MAD4B_Package_Stage_Rate_Guard_V1::applies((int)$plan['parent_id'])){
+    $proof=MAD4B_Package_Stage_Rate_Guard_V1::assertReady(
+      (int)$plan['parent_id'],
+      (int)($plan['parameters']['package_term_id']??0),
+      (string)($plan['parameters']['valid_from']??''),
+      (string)($plan['parameters']['valid_to']??''));
+    if(is_wp_error($proof))return $proof;
+    if(!is_string($plan['parameters']['package_stage_source_digest']??null) ||
+       !hash_equals((string)$plan['parameters']['package_stage_source_digest'],
+                    (string)($proof['source_digest']??'')))
+      return new WP_Error('rate_generator_package_stage_source_changed');
+  }
   // Same input, same Rate; do not replicate CPT records on retries.
   $existing=get_posts(['post_type'=>$plan['post_type'],'post_status'=>'any','numberposts'=>2,
    'suppress_filters'=>true,'fields'=>'ids','meta_key'=>self::META,'meta_value'=>$plan['fingerprint']]);
