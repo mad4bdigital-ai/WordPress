@@ -1,0 +1,6 @@
+PASS seventh Guide costs nav mounts inside real Pricing Controls
+PASS selecting Guide costs shows editable panel
+PASS native sections restore JetEngine editor without cloning forms
+PASS deep link opens the Guide costs tab
+PASS vendor-markup fallback keeps panel discoverable
+GUIDE_PRICING_NAVIGATION_JS_ACCEPTED

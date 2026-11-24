@@ -1,0 +1,9 @@
+PASS 2: Full-day guided tour -> full_day/high
+PASS 3: Half-day guided tour -> half_day/high
+PASS 4: Optional guide -> optional/high
+PASS 5: No guide required -> none/high
+PASS 2: Conflicting tour -> unknown/conflict
+PASS 6: Museum -> full_day/medium
+PASS 1: Airport arrival -> none/low
+PASS 3: Sightseeing -> unknown/none
+Success: GUIDE_CLASSIFIER_REGRESSION_PASSED cases=8
