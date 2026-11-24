@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Native Elementor Widget CSS Integrity
  * Description: Detects Elementor CSS generated without JetEngine/JetTabs widget selectors, repairs natively only in complete frontend context.
- * Version: 1.2.1
+ * Version: 1.2.2
  */
 defined('ABSPATH') || exit;
 if(!class_exists('MAD4B_Elementor_Widget_CSS_Integrity_V1', false)) {
@@ -243,6 +243,96 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
           'file_bytes'=>is_string($raw)?strlen($raw):0,
           'expected'=>count($expected),'missing'=>$missing];
     }
+    /**
+     * Elementor 4 native Stylesheet_Manager keeps compiling an empty
+     * design-system-sync.css on every cold GET: Base_File::update_file()
+     * deletes an empty result, so the native enqueue repeats its expensive
+     * variables/classes scan forever. This is a negative file receipt, not
+     * a parallel stylesheet generator or a cache of visitor-dependent HTML.
+     *
+     * Core global-classes/update invalidates this same native file. A short
+     * TTL additionally rechecks newly enrolled design variables even if
+     * an external editor missed the core invalidation hook.
+     */
+    private const EMPTY_DESIGN_SYNC_MARKER = '/* MAD4B verified empty Elementor design-system-sync; native invalidation remains authoritative */';
+    private static function empty_design_sync_context():bool {
+        return !((defined('WP_CLI') && WP_CLI) || is_admin()
+            || wp_doing_ajax() || (defined('REST_REQUEST') && REST_REQUEST)
+            || is_user_logged_in() || is_preview()
+            || (($_SERVER['REQUEST_METHOD']??'')!=='GET'))
+            && class_exists('MAD4B_Experience_Site_Scope_V1',false)
+            && MAD4B_Experience_Site_Scope_V1::bound()
+            && get_option('mad4b_native_design_system_empty_css_mode','auto')==='auto';
+    }
+    private static function native_design_sync_path():string {
+        static $path=null;
+        if ($path!==null)return $path;
+        $dir=WP_CONTENT_DIR.'/uploads/elementor/design-system-sync';
+        $path=$dir.'/design-system-sync.css';
+        if (!is_dir($dir) || is_link($dir) || !is_writable($dir))return $path='';
+        return $path;
+    }
+    private static function is_native_empty_receipt(string $path):bool {
+        if (!is_file($path) || is_link($path)
+            || @filesize($path)!==strlen(self::EMPTY_DESIGN_SYNC_MARKER))return false;
+        $content=@file_get_contents($path);
+        return is_string($content) && hash_equals(self::EMPTY_DESIGN_SYNC_MARKER,$content);
+    }
+    public static function native_empty_design_sync_before():void {
+        if (!self::empty_design_sync_context())return;
+        $path=self::native_design_sync_path();
+        if (!$path || !self::is_native_empty_receipt($path))return;
+        // Bounded retry means newly enabled global variables become visible
+        // even when the editor bypasses Elementor's own invalidation action.
+        $ttl=max(120,min(3600,(int)get_option('mad4b_native_design_system_empty_css_ttl',600)));
+        $mtime=@filemtime($path);
+        if ($mtime!==false && $mtime<time()-$ttl)@unlink($path);
+    }
+    private static function native_design_sync_registered():bool {
+        global $wp_filter;
+        $hook=$wp_filter['wp_enqueue_scripts']??null;
+        if (!$hook instanceof WP_Hook)return false;
+        foreach ($hook->callbacks[10]??[] as $row) {
+            $cb=$row['function']??null;
+            if (is_array($cb) && is_object($cb[0])
+                && get_class($cb[0])==='Elementor\Modules\DesignSystemSync\Module'
+                && ($cb[1]??'')==='enqueue_sync_stylesheet')return true;
+        }
+        return false;
+    }
+    public static function native_empty_design_sync_after():void {
+        if (!self::empty_design_sync_context()
+            || !self::native_design_sync_registered())return;
+        $path=self::native_design_sync_path();
+        if (!$path)return;
+        if (self::is_native_empty_receipt($path)) {
+            // Native enqueue sees the receipt; an empty CSS request is useless.
+            wp_dequeue_style('elementor-design-system-sync');
+            return;
+        }
+        if (is_file($path))return; // Actual vendor CSS always wins.
+        $klass='Elementor\Modules\DesignSystemSync\Classes\Stylesheet_Manager';
+        if (!class_exists($klass))return;
+        $sheet=new $klass();
+        if ($sheet->get_path()!==$path)return;
+        // An unsuccessful native write of real CSS must never be turned into
+        // a fake success: rebuild/read the native content and require empty.
+        if ($sheet->get_content()!=='')return;
+        if (file_exists($path))return;
+        $dir=dirname($path);
+        $tmp=@tempnam($dir,'.mad4b-dsync-');
+        if (!is_string($tmp))return;
+        try {
+            @chmod($tmp,0644);
+            $written=@file_put_contents($tmp,self::EMPTY_DESIGN_SYNC_MARKER);
+            if ($written===strlen(self::EMPTY_DESIGN_SYNC_MARKER)) {
+                // Hard-link is atomic and cannot overwrite genuine CSS
+                // created by another PHP-FPM worker in the meantime.
+                @link($tmp,$path);
+            }
+        } finally {@unlink($tmp);}
+    }
+
     public static function verify_and_repair():void {
         if((defined('WP_CLI')&&WP_CLI)||is_admin()||wp_doing_ajax()
            ||(defined('REST_REQUEST')&&REST_REQUEST)
@@ -291,6 +381,8 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         }
     }
 }}
+add_action('wp_enqueue_scripts',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'native_empty_design_sync_before'],8);
+add_action('wp_enqueue_scripts',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'native_empty_design_sync_after'],12);
 add_action('wp_enqueue_scripts',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'verify_and_repair'],25);
 add_action('added_post_meta',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'track_elementor_source'],10,4);
 add_action('updated_post_meta',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'track_elementor_source'],10,4);

@@ -4,12 +4,13 @@
  body.post-type-archive-tours-and-activities {
   --mad4b-mobile-dock-height:72px;
   --mad4b-mobile-dock-visual-shift:0px;
-  /* Dock measured height already includes safe-area padding: do not add it twice. */
-  --mad4b-mobile-dock-clearance:calc(var(--mad4b-mobile-dock-height) + 13px);
+  /* Measured dock already includes safe-area padding. The 8px float gap is
+     the only clearance above it; no duplicate bottom-site padding. */
+  --mad4b-mobile-dock-clearance:calc(var(--mad4b-mobile-dock-height) + 8px);
   scroll-padding-bottom:var(--mad4b-mobile-dock-clearance);
  }
  body.post-type-archive-tours-and-activities .site-content {
-  padding-bottom:calc(var(--mad4b-mobile-dock-clearance) + 14px);
+  padding-bottom:calc(var(--mad4b-mobile-dock-clearance));
  }
  body.post-type-archive-tours-and-activities .elementor-element-650c69 {
   position:fixed!important;

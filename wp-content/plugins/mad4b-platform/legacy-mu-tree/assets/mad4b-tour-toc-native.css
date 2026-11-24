@@ -29,3 +29,41 @@ body.single-tours-and-activities .mad4b-tour-section-anchor {scroll-margin-top:9
  body.single-tours-and-activities .mad4b-tour-toc-native .mad4b-tour-toc__drawer>summary{min-height:48px}
  body.single-tours-and-activities .mad4b-tour-toc-native .mad4b-tour-toc__group ul{padding-inline-start:22px;padding-inline-end:5px}
 }
+
+
+/* Single-tour mobile floating surfaces: the authored Elementor bottom inquiry
+ * dock owns its space. Astra scroll-to-top, ChatbotX and the TOC are guests.
+ * Its actual height is measured once and on resize; no scroll-position styles. */
+@media(max-width:1024px) {
+ body.single-tours-and-activities.mad4b-tour-mobile-dock-measured {
+  --mad4b-tour-mobile-floating-clearance:calc(
+    var(--mad4b-tour-mobile-dock-height,96px) + 14px +
+    env(safe-area-inset-bottom,0px)
+  );
+  scroll-padding-bottom:var(--mad4b-tour-mobile-floating-clearance);
+ }
+ body.single-tours-and-activities.mad4b-tour-mobile-dock-measured #ast-scroll-top,
+ html[dir="rtl"] body.single-tours-and-activities.mad4b-tour-mobile-dock-measured #ast-scroll-top {
+  position:fixed!important;
+  bottom:var(--mad4b-tour-mobile-floating-clearance)!important;
+  top:auto!important;
+ }
+ body.single-tours-and-activities.mad4b-tour-mobile-dock-measured .ahc-btn {
+  --ahc-btn-bottom:var(--mad4b-tour-mobile-floating-clearance);
+  bottom:var(--mad4b-tour-mobile-floating-clearance)!important;
+ }
+ /* A mobile navigation overlay always outranks page-level sticky furniture. */
+ body.single-tours-and-activities:has(.elementor-location-header .e-n-menu-toggle[aria-expanded="true"])
+  .elementor-location-single .elementor-sticky:has(.mad4b-tour-toc-native),
+ body.single-tours-and-activities:has(.elementor-location-header .e-n-menu-toggle[aria-expanded="true"])
+  .mad4b-tour-mobile-action-dock,
+ body.single-tours-and-activities:has(.elementor-location-header .e-n-menu-toggle[aria-expanded="true"])
+  #ast-scroll-top,
+ body.single-tours-and-activities:has(.elementor-location-header .e-n-menu-toggle[aria-expanded="true"])
+  .ahc-btn,
+ body.single-tours-and-activities:has(.elementor-location-header .e-n-menu-toggle[aria-expanded="true"])
+  .elementor-widget-jet-dropbar.mad4b-share-rail-managed {
+  visibility:hidden!important;
+  pointer-events:none!important;
+ }
+}

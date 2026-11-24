@@ -20,10 +20,12 @@
     document.body.appendChild(host);
    }
    if(node.parentNode!==host)host.appendChild(node);
+   node.dataset.mad4bDockMounted='viewport';
   }else if(host){
    if(marker&&marker.parentNode)marker.parentNode.insertBefore(node,marker);
    else if(originalParent)originalParent.appendChild(node);
    host.remove();host=null;
+   delete node.dataset.mad4bDockMounted;
   }
   return true;
  }
@@ -50,6 +52,7 @@
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
  else init();
+ window.addEventListener('pageshow',schedule,{passive:true});
  window.addEventListener('resize',schedule,{passive:true});
  if(window.visualViewport)window.visualViewport.addEventListener('resize',schedule,{passive:true});
 })();
