@@ -26,6 +26,29 @@ if(!function_exists('shared_form6_verified_rate_parent_v1')){
   return $parent;
  }
 }
+/**
+ * Permanent, source-owned presentation contract. A Rate owns its sole linked
+ * property; it does not imply a room selector or an independently priced stay.
+ * The client may open room/board controls only after the authoritative stay
+ * catalog confirms eligible unit options. This never changes chargeability.
+ */
+if(!function_exists('shared_form6_stay_ui_contract_v1')){
+ function shared_form6_stay_ui_contract_v1(string $mode,array $stage):array {
+  $ids=array_values(array_unique(array_filter(array_map('absint',
+   (array)($stage['properties']??[])))));
+  $sole=count($ids)===1;
+  $policy=(string)($stage['price_policy']??'inquiry');
+  $nights=max(0,(int)($stage['nights']??0));
+  $reviewOnlySole=$mode==='simple_or' && $sole &&
+   $policy==='inquiry' && $nights===0;
+  return [
+   'contract'=>'shared.form6.stay-ui.v1',
+   'property_selector'=>$sole?'rate_owned':(count($ids)>1?'traveler':'none'),
+   'detail_controls'=>$reviewOnlySole?'none':'verified_catalog_only',
+   'reason'=>$reviewOnlySole?'sole_rate_property_review_only':'catalog_verification_required',
+  ];
+ }
+}
 if(!function_exists('shared_form6_accommodation_policy_v1')){
  function shared_form6_accommodation_policy_v1(int $tour): array {
   $types=wp_get_post_terms($tour,'tour-types',['fields'=>'slugs']);
@@ -80,6 +103,10 @@ if(!function_exists('shared_form6_accommodation_policy_v1')){
       }
    }
    if(!$stages)continue;
+   foreach($stages as &$stage){
+    $stage['ui_contract']=shared_form6_stay_ui_contract_v1($mode,$stage);
+   }
+   unset($stage);
    $result['rates_with_stay'][(string)$rate]=true;
    $planRows[(string)$rate]=['mode'=>$mode,'stages'=>$stages,
      'source'=>'BookingExperience.tour_stay_rate_plan',

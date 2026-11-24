@@ -45,3 +45,21 @@ body.single-tours-and-activities .mad4b-request-pay-link {
 body.single-tours-and-activities .mad4b-request-pay-link:focus-visible {
  outline:2px solid #a58240;outline-offset:3px;
 }
+
+/* Opt-in post-submit redirect: the customer can stay and pay later. */
+body.single-tours-and-activities .mad4b-form6-payment-countdown {
+ margin:12px 0 0;padding:12px;border:1px solid #cbdde3;
+ border-radius:8px;background:#f6fafb;max-width:100%;box-sizing:border-box;
+}
+body.single-tours-and-activities .mad4b-form6-countdown-message {margin:0 0 10px;}
+body.single-tours-and-activities .mad4b-form6-countdown-cancel {
+ border:1px solid #8da4af;border-radius:6px;padding:8px 12px;
+ color:#244a5d;background:#fff;font:inherit;cursor:pointer;
+}
+body.single-tours-and-activities .mad4b-form6-countdown-cancel:focus-visible {
+ outline:2px solid #12536a;outline-offset:2px;
+}
+body.single-tours-and-activities .mad4b-form6-countdown-cancelled {margin:8px 0 0;}
+@media (prefers-reduced-motion: reduce) {
+ body.single-tours-and-activities .mad4b-form6-payment-countdown {scroll-behavior:auto;}
+}

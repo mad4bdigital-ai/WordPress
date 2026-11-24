@@ -9,8 +9,8 @@
   const defaults = {
     quote_button:'Request a quote',
     quote_note:'You won’t be charged when you submit this request. We’ll confirm availability, the final price and any required deposit before you decide to proceed. This is not a confirmed booking.',
-    advance_button:'Submit booking request',
-    advance_note:'A non-final advance is collected at secure checkout only after server verification. Payment does not confirm the trip.'
+    advance_button:'Send request — advance option follows',
+    advance_note:'Your enquiry is saved first. A secure payment option follows in the thank-you message if the server validates the estimate. Payment is optional at submission.'
   };
   // Start with the language of the actual rendered Tour. The readiness call
   // may be delayed or fail; never flash a default-language CTA on ES/AR/etc.
@@ -76,11 +76,19 @@
     if (!form.isConnected) { attached.delete(form); return; }
     const button = form.querySelector('button[type="submit"],input[type="submit"]');
     if (!button) return;
-    const advance = selectionEligible(form);
+    // The customer may REQUEST an advance even when Extras, stay stages or
+    // minor pricing require Reservations review. Only an eligible signed,
+    // server-verified reference can CREATE the Woo payment link after save.
+    const paymentReady = selectionEligible(form);
+    const serverPriced = !!form.querySelector('.shared-fluent-server-quote .shared-price-amount') &&
+      form.querySelector('.shared-fluent-server-quote')?.dataset.priceScope === 'nonbinding_tour_estimate';
+    const advance = serverMode === 'advance_checkout' && serverPriced &&
+      form.dataset.mad4bDatePending !== '1' &&
+      form.dataset.mad4bDateDraftInvalid !== '1';
     const mode = advance ? 'advance_checkout' : 'quote_only';
     form.dataset.mad4bSubmissionMode = mode;
     const label = advance ? labels.advance_button : labels.quote_button;
-    const note = advance ? labels.advance_note : labels.quote_note;
+    const note = advance ? (paymentReady ? labels.advance_note : (labels.advance_pending_note || labels.advance_note)) : labels.quote_note;
     if (button.dataset.mad4bLastModeLabel !== label) {
       if (button.tagName.toLowerCase()==='input') button.value=label;
       else changeButtonText(button,label);
@@ -166,4 +174,70 @@
   });
   window.addEventListener('pageshow',()=>updateReadiness());
   updateReadiness();
+})();
+
+/* Thank-you transition. No browser may create an advance amount or pay URL.
+ * Countdown is an opt-in, server-rendered action AFTER Fluent has saved.
+ */
+(() => {
+  'use strict';
+  const attached = new WeakSet();
+  const setup = (panel) => {
+    if (attached.has(panel)) return;
+    attached.add(panel);
+    if (!panel.closest('.mad4b-request-confirmation')) return;
+    const seconds = Number(panel.dataset.mad4bRedirectSeconds);
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 15) return;
+    const section = panel.closest('.mad4b-request-payment-panel');
+    const link = section?.querySelector('a.mad4b-request-pay-link[href]');
+    const display = panel.querySelector('.mad4b-form6-countdown-number');
+    const cancel = panel.querySelector('button.mad4b-form6-countdown-cancel');
+    const cancelled = panel.querySelector('.mad4b-form6-countdown-cancelled');
+    if (!link || !display || !cancel || !cancelled) return;
+    let url;
+    try { url = new URL(link.getAttribute('href'), window.location.href); } catch (_) { return; }
+    // Refuse cross-origin, insecure, or non-Woo destination even if markup
+    // was altered by another plugin. The server already validated the order.
+    const orderPay = url.pathname.split('/').includes('order-pay') || url.searchParams.has('order-pay');
+    if (url.origin !== window.location.origin || url.protocol !== 'https:' ||
+        !orderPay || !url.searchParams.has('key')) return;
+    let remaining = seconds;
+    let stopped = false;
+    let interval;
+    const stop = () => {
+      stopped = true;
+      window.clearInterval(interval);
+      cancel.hidden = true;
+      cancelled.hidden = false;
+    };
+    cancel.addEventListener('click', stop, { once: true });
+    interval = window.setInterval(() => {
+      if (stopped || !panel.isConnected) { window.clearInterval(interval); return; }
+      // Do not whisk customers away while they are viewing another tab.
+      if (document.visibilityState === 'hidden') return;
+      remaining -= 1;
+      display.textContent = String(Math.max(0, remaining));
+      if (remaining <= 0) {
+        window.clearInterval(interval);
+        if (!stopped) window.location.assign(url.href);
+      }
+    }, 1000);
+  };
+  const selector = '.mad4b-request-confirmation .mad4b-form6-payment-countdown';
+  const inspect = (node) => {
+    if (!node || node.nodeType !== 1) return;
+    // Check only inserted subtrees; never rescan all ~4k tour-page elements
+    // every time Elementor/Fluent dynamically updates another component.
+    if (node.matches?.(selector)) setup(node);
+    node.querySelectorAll?.(selector).forEach(setup);
+  };
+  if (document.readyState === 'loading')
+    document.addEventListener('DOMContentLoaded', () => inspect(document.body), { once: true });
+  else inspect(document.body);
+  // Fluent inserts the confirmation after Ajax success; no duplicate timer.
+  new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) inspect(node);
+    }
+  }).observe(document.body, { childList: true, subtree: true });
 })();

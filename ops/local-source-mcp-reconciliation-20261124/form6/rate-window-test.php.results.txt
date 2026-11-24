@@ -1,0 +1,8 @@
+PASS inclusive explicit window
+PASS end outside explicit window
+PASS wrong post type denied
+PASS partial explicit date denied
+PASS single season inheritance
+PASS disjoint annual seasons denied
+PASS ambiguous season denied
+PASS invalid calendar date denied
