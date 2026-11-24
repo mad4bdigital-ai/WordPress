@@ -1,0 +1,1 @@
+Original source 257e3eb171d59e21f67632aa01c4d4703df97a08; exact bytes match both live sites. Two PHP lint and twelve isolated cost-only boundary tests pass. No retail activation or live configuration mutation. Real provider and booking acceptance not performed.

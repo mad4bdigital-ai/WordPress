@@ -1,0 +1,12 @@
+PASS cost line units
+PASS date scope
+PASS retail rejected
+PASS unexplained zero rejected
+PASS duplicates rejected
+PASS cost preview not sales authority
+PASS missing cost not zero
+PASS mixed currency rejected
+PASS missing company policy
+PASS guide day and count cost only
+PASS invalid days
+PASS commercial activation rejected
