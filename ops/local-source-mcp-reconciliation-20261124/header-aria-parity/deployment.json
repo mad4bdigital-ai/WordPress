@@ -1,0 +1,8 @@
+{
+  "site": "toursdev",
+  "path": "/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/header-context-controls.js",
+  "before": "c8cc871857f3c58331cae956ab76400691f73dc208285abcc055203ef7f9063a",
+  "after": "3f4ba09a734b5e989f68ea3eddfc3ee36f3e3b3c6cc2d1f77ede76220f2bfdbd",
+  "backup": "before.js",
+  "authorization_changed": false
+}
