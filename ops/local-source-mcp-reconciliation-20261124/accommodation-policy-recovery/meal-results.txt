@@ -1,0 +1,9 @@
+PASS global BB
+PASS Hurghada AI
+PASS Sharm AI
+PASS cruise FB precedence
+PASS explicit property override
+PASS declared rate precedence
+PASS foreign property rate rejected
+PASS unclassified property rejected
+PASS invalid configuration rejected
