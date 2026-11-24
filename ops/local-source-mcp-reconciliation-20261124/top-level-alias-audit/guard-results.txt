@@ -1,0 +1,8 @@
+PASS menu SSR protected both hooks
+PASS other listing unaffected
+PASS native AJAX unaffected
+PASS POST unaffected
+PASS eligible public viewport
+PASS checkout excluded
+PASS per-post optout
+PASS company optout
