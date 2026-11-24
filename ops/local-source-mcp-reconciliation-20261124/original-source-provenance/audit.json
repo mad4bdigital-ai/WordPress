@@ -1,0 +1,2747 @@
+{
+  "rows": [
+    {
+      "path": "mu/00-0-mad4b-runtime-router.php",
+      "blob": "1906213c8108654690733421ff4f4450d8d04b66",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/00-0-mad4b-runtime-router.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/000-mad4b-cache-warm-proof.php",
+      "blob": "241f648b4a9d091fab3771be84019f985f6d8b33",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/000-mad4b-cache-warm-proof.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/000-mad4b-chatgpt-root-oauth-compat.php",
+      "blob": "0757e7239e2fdf476feef6c39b0fdf07ae35668d",
+      "matches": []
+    },
+    {
+      "path": "mu/000-mad4b-dfsb-edge-attested.php",
+      "blob": "b5c9ceef824acdce250e2ba712a4a4336e34ecfd",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/000-mad4b-dfsb-edge-attested.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/000-mad4b-elementor-device-mode-cache.php",
+      "blob": "1c4071058d3263089c46f323255062b9ce450a7e",
+      "matches": []
+    },
+    {
+      "path": "mu/000-mad4b-host-v3-root-trust.php",
+      "blob": "d83555f10d5d64428bbec0d87d83d9afc2d2d089",
+      "matches": []
+    },
+    {
+      "path": "mu/000-mad4b-mcp-adapter-bootstrap.php",
+      "blob": "fcaf68800d97c6f053fba4a9b54b295db27391b9",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/000-mad4b-mcp-adapter-bootstrap.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/000-mad4b-native-mail.php",
+      "blob": "e3eec59dcb72bd8c3e19a03f75a8b319db74e440",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/000-mad4b-native-mail.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/000-mad4b-redis-flush-provenance.php",
+      "blob": "6ee4c79deab43ac97f59b765b21a6e5eacb755f2",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/000-mad4b-redis-flush-provenance.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/000-mad4b-visitor-state-fast-bootstrap.php",
+      "blob": "477258cfbe437763f253e5ca29f960ca7f1ec739",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/000-mad4b-visitor-state-fast-bootstrap.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/001-mad4b-service-tenant-boundary-v1.php",
+      "blob": "41f70bd2ed0715de16c82b6d06a84ccff6f2f828",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/001-mad4b-service-tenant-boundary-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/002-mad4b-accommodation-policy.php",
+      "blob": "b16d2101f0db9b162ddea1b8a3ba67d0cc822591",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/002-mad4b-accommodation-policy.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/003-mad4b-lifecycle-access.php",
+      "blob": "6adfc898930c02b20d9de7ee7e6250c868071315",
+      "matches": []
+    },
+    {
+      "path": "mu/004-mad4b-rate-authoring.php",
+      "blob": "67c625b2626a4a93ab4133a1aec829dd73659d2b",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/004-mad4b-rate-authoring.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/005-mad4b-hotel-meal-base-policy.php",
+      "blob": "78361cbcce8a3b53bc208a7f64d07d05282be195",
+      "matches": []
+    },
+    {
+      "path": "mu/006-mad4b-accommodation-layered-pricing.php",
+      "blob": "9a15057e76eea1b8f703867454ca9c7bea5934fc",
+      "matches": []
+    },
+    {
+      "path": "mu/007-mad4b-stay-price-layers-admin.php",
+      "blob": "acd48c66fd878e961ab5e6aa2ff63194cb7fc13b",
+      "matches": []
+    },
+    {
+      "path": "mu/008-mad4b-stay-pricing-controls-panel.php",
+      "blob": "abad51015a3d45104ce1729eb80ada7725c6a85d",
+      "matches": []
+    },
+    {
+      "path": "mu/009-mad4b-company-workspaces-v1.php",
+      "blob": "eae0e71aaedaa9281476b513c56e033a6f06c96b",
+      "matches": []
+    },
+    {
+      "path": "mu/009-mad4b-stay-secondary-supplier.php",
+      "blob": "8f036cab3f28f5634e705fa75e1deee380739d5c",
+      "matches": []
+    },
+    {
+      "path": "mu/010-mad4b-company-scoped-staff-v1.php",
+      "blob": "ee98ef1e7c385a93ed2667ec82ff3f34641c7a69",
+      "matches": []
+    },
+    {
+      "path": "mu/012-mad4b-admin-surface-registry-v1.php",
+      "blob": "641ad7da72c4fc9f4e13f186768e9845366fe8ec",
+      "matches": []
+    },
+    {
+      "path": "mu/014-mad4b-fluent-forms-scoped-menus-v1.php",
+      "blob": "64811a77b49ca94ff7becf1a2231a0b61c083ac0",
+      "matches": []
+    },
+    {
+      "path": "mu/014-mad4b-property-standard-base-v1.php",
+      "blob": "deb52bc5af99fbcb33b0481f0f14678e4b552f06",
+      "matches": []
+    },
+    {
+      "path": "mu/015-mad4b-company-content-hub-overview-v1.php",
+      "blob": "a728a36371cd175e8c6b37d50cf23df9049144c2",
+      "matches": []
+    },
+    {
+      "path": "mu/016-mad4b-company-content-job-draft-v1.php",
+      "blob": "814fafad7dd9437f1c1c209c910c876b019fe310",
+      "matches": []
+    },
+    {
+      "path": "mu/020-mad4b-stay-commercial-readiness.php",
+      "blob": "351a47dbb402863f882ef93ce20613d9b917d3a4",
+      "matches": []
+    },
+    {
+      "path": "mu/021-mad4b-stay-unmanaged-stock.php",
+      "blob": "31669a6f1722e1122248c4766626344ead2a37e1",
+      "matches": []
+    },
+    {
+      "path": "mu/141-mad4b-tour-rate-view-inheritance.php",
+      "blob": "12910f293bdcc7dd6232bd3b72b280098ae6c1e2",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/141-mad4b-tour-rate-view-inheritance.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/146-mad4b-settings-alignment.php",
+      "blob": "2804409647ac9e9aff3fe05ac337f18fa50aab9d",
+      "matches": []
+    },
+    {
+      "path": "mu/147-mad4b-tour-rate-cache-lifecycle.php",
+      "blob": "a29b6285871aabb7722410db5a5479024d3c3364",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/147-mad4b-tour-rate-cache-lifecycle.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/275-mad4b-native-scheduling-runtime.php",
+      "blob": "98c05bb7b5918fc1048d1a3e3234a2109d18f78c",
+      "matches": []
+    },
+    {
+      "path": "mu/276-mad4b-native-signed-schedule-bridge.php",
+      "blob": "816a7157742d30035c32cfa194c42fc9d21ae447",
+      "matches": []
+    },
+    {
+      "path": "mu/277-mad4b-pricing-booking-date-policy.php",
+      "blob": "6eb3e459f4b136df9d6ccb1d6f8fc1cd6737b881",
+      "matches": []
+    },
+    {
+      "path": "mu/278-mad4b-trip-order-amendments-v1.php",
+      "blob": "893dc599d28f2866a42c9de6d2071b0bbf8d89cc",
+      "matches": []
+    },
+    {
+      "path": "mu/279-mad4b-trip-order-ui-v1.php",
+      "blob": "d898d4d0298eb4b0f0326058c560e74e86ba8cb2",
+      "matches": []
+    },
+    {
+      "path": "mu/316-mad4b-company-hostinger-cdn-operations.php",
+      "blob": "6f93b697dcb99cbf5adc0cd9146db25b59028c45",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/316-mad4b-company-hostinger-cdn-operations.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/318-mad4b-central-remote-adaptive-intake.php",
+      "blob": "c76c7c4085a19a194e9af7a993a07f14128600a3",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/318-mad4b-central-remote-adaptive-intake.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/319-mad4b-fleet-adaptive-intake.php",
+      "blob": "18265db74a7e93d5a377ae2bee809468429dffb6",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/319-mad4b-fleet-adaptive-intake.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/321-mad4b-central-preferred-route.php",
+      "blob": "302864113eb576fbc4b59c57473f44370719357c",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/321-mad4b-central-preferred-route.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/322-mad4b-optional-company-authorization-center.php",
+      "blob": "59baf7833e536bc47a1d3c4e701b189830dc54cc",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/322-mad4b-optional-company-authorization-center.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/385-mad4b-scrolltop-hero-parity.php",
+      "blob": "9de4aa3577abd11b6ae1e273e00faf87c7e0d8c8",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/385-mad4b-scrolltop-hero-parity.php"
+        },
+        {
+          "ref": "feat/company-policy-registry-native-rates-20261107",
+          "commit": "69048403b434551021025e29605847fa2f6c9da7",
+          "path": "wp-content/mu-plugins/385-mad4b-scrolltop-hero-parity.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/386-mad4b-archive-runtime-profile.php",
+      "blob": "98fbc27678b2db49221bc62aa24ff9b4fa410c0c",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/386-mad4b-archive-runtime-profile.php"
+        },
+        {
+          "ref": "feat/company-policy-registry-native-rates-20261107",
+          "commit": "69048403b434551021025e29605847fa2f6c9da7",
+          "path": "wp-content/mu-plugins/386-mad4b-archive-runtime-profile.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/387-mad4b-archive-filter-reconciler.php",
+      "blob": "da9a8b4c991bbe373305206c52fc0ac8c5d6ff91",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/387-mad4b-archive-filter-reconciler.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/388-mad4b-live-semantic-discovery.php",
+      "blob": "13b2a962777bac6d4e5589ed30e00627c7e405e7",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/388-mad4b-live-semantic-discovery.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/389-mad4b-archive-async-asset-epoch.php",
+      "blob": "9f81d99c322831291586e10f1b5bfd8e4575417b",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/389-mad4b-archive-async-asset-epoch.php"
+        },
+        {
+          "ref": "feat/company-policy-registry-native-rates-20261107",
+          "commit": "69048403b434551021025e29605847fa2f6c9da7",
+          "path": "wp-content/mu-plugins/389-mad4b-archive-async-asset-epoch.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/393-mad4b-host-authority-owner-console.php",
+      "blob": "c8ce3bee05c19128a87f613f22450011ec005e91",
+      "matches": []
+    },
+    {
+      "path": "mu/395-mad4b-static-delivery.php",
+      "blob": "3a7c633c694e9a92946b61391c061cae16880f5e",
+      "matches": []
+    },
+    {
+      "path": "mu/407-mad4b-lsc-asset-coherence.php",
+      "blob": "1236d83a9d341661fe72c2de0eb4a9bdbef1621d",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/407-mad4b-lsc-asset-coherence.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/409-mad4b-tour-visibility-recovery.php",
+      "blob": "4f6f7b3cde7855468c0071d55c59ee235e3101d6",
+      "matches": []
+    },
+    {
+      "path": "mu/410-mad4b-original318-v3-readback.php",
+      "blob": "e76b1f0ddfcedce200934a38fc93a1f326ba5900",
+      "matches": []
+    },
+    {
+      "path": "mu/410-mad4b-recovery-brand-export.php",
+      "blob": "670bd7108649be3af0403841179e77b7ab0193b7",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/410-mad4b-recovery-brand-export.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/411-mad4b-direct-menu-link-contract.php",
+      "blob": "037531db7b5983fea5c50987c62ee0dd57ab7d0a",
+      "matches": [
+        {
+          "ref": "review/read-only-live-source-parity-20261121",
+          "commit": "42d7d0d096579e246c517370d32240f665510939",
+          "path": "wp-content/mu-plugins/411-mad4b-direct-menu-link-contract.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/412-mad4b-lazy-jet-backgrounds.php",
+      "blob": "31bb01331ae08eceaa6971053ad3947e077a3271",
+      "matches": []
+    },
+    {
+      "path": "mu/416-mad4b-tour-css-delivery.php",
+      "blob": "13c1041c6120aff4e3894ce74570613036664bc6",
+      "matches": []
+    },
+    {
+      "path": "mu/417-mad4b-native-navigation-compat.php",
+      "blob": "065ebc560c2abab92c0c6940bda6363994f90111",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/417-mad4b-native-navigation-compat.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/417-mad4b-public-cookie-contract.php",
+      "blob": "3b9a05f958ace8b309d2b4a1385f9ad960dce006",
+      "matches": []
+    },
+    {
+      "path": "mu/418-mad4b-backup-option-autoload.php",
+      "blob": "75b9f3bbb388fb347f9ebe7aa4fdcbe52108f6d7",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/418-mad4b-backup-option-autoload.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/420-mad4b-favourites-no-autoadd.php",
+      "blob": "06c00aa18a148273787dad10ad9520c0f9592eaa",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/420-mad4b-favourites-no-autoadd.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/420-mad4b-host-v3-owner-console.php",
+      "blob": "8357a8546f5be90663ff97cb54bbb3daa290bdca",
+      "matches": []
+    },
+    {
+      "path": "mu/421-mad4b-favourites-element-cache-isolation.php",
+      "blob": "8f1f35b9fee9fbb9cc6462942a3b37a540fd5565",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/421-mad4b-favourites-element-cache-isolation.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/423-mad4b-translation-execution-governance.php",
+      "blob": "2d8ece7aee959a5a1984735a349094153fce0bc7",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/423-mad4b-translation-execution-governance.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/424-mad4b-mobile-header-locale-flow.php",
+      "blob": "ab1a0cbf74a722da887bcc100ec7d9b0e05c2bc6",
+      "matches": []
+    },
+    {
+      "path": "mu/424-mad4b-private-html-css-bundler-v1.php",
+      "blob": "71d71578c27771e2097d8d838b3d60316a2034d5",
+      "matches": []
+    },
+    {
+      "path": "mu/424-mad4b-translation-campaign-hold.php",
+      "blob": "1a47388bc1e6f7f71b6271c6fde1309ae47152e5",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/424-mad4b-translation-campaign-hold.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/425-mad4b-contact-page-dynamic.php",
+      "blob": "b7a433b46bf0f2342b9c9a409b45b7327c4cff67",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/425-mad4b-contact-page-dynamic.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/425-mad4b-original305-remote-handoff.php",
+      "blob": "0e20abc5d7764fda2ba448e2ede7407593e0ddb8",
+      "matches": []
+    },
+    {
+      "path": "mu/426-mad4b-contact-form-delivery.php",
+      "blob": "68994ff2ff1e60de4f1e83e5b2b40cbe6eda4374",
+      "matches": []
+    },
+    {
+      "path": "mu/429-mad4b-company-mail-readiness.php",
+      "blob": "8262f8a76e4d00e1d6142f069ee57bab1f808cd0",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/429-mad4b-company-mail-readiness.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/430-mad4b-host-authority-human-ui.php",
+      "blob": "fdee09b3e9b775a76c2bcb79c4449a63e5a70ad7",
+      "matches": []
+    },
+    {
+      "path": "mu/431-mad4b-contact-premium-fields.php",
+      "blob": "9ed1d2db8c97b94523be46d89b38f98d8e38dc36",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/431-mad4b-contact-premium-fields.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/431-mad4b-remote-operations-admin.php",
+      "blob": "e70736c285e0d724b0018de7f5999a4810ac9eb3",
+      "matches": []
+    },
+    {
+      "path": "mu/435-mad4b-source-verified-home-term-cards-v1.php",
+      "blob": "dccad046fa7f5a46f7c7ecfcff6c35440fa5146b",
+      "matches": []
+    },
+    {
+      "path": "mu/436-mad4b-scoped-layout-epoch-renewal-v1.php",
+      "blob": "aff4e5ba4569b07053349de7e4a9bb31cd368998",
+      "matches": []
+    },
+    {
+      "path": "mu/438-mad4b-adaptive-css-rum-v1.php",
+      "blob": "652da6b8d9ca6bd1cfca498d3d4574c36577bb22",
+      "matches": []
+    },
+    {
+      "path": "mu/445-mad4b-header-select-lazy.php",
+      "blob": "c01b37485c40a52bf665acaae195e5fc280d65b5",
+      "matches": []
+    },
+    {
+      "path": "mu/449-mad4b-native-nav-fragment-cache.php",
+      "blob": "f0f7ab01947156d3f2bfae7ecb0a8401c2e1ceef",
+      "matches": []
+    },
+    {
+      "path": "mu/480-mad4b-shared-last-minute.php",
+      "blob": "3516a3ed424fd66a65c2d4258446625acf9275b4",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/480-mad4b-shared-last-minute.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/481-mad4b-travel-date-presentation.php",
+      "blob": "331553e179c96796ba3b73779b8ac9e47869bba3",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/481-mad4b-travel-date-presentation.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/484-mad4b-component-shadow.php",
+      "blob": "9e9a607489d7571d7755606d8fe051ecfa938509",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/484-mad4b-component-shadow.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/485-mad4b-ota-provider-source-profiles-v1.php",
+      "blob": "900a4ec98e25d4c443abee0ed3aae6d69bf6ffc2",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/485-mad4b-ota-provider-source-profiles-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/486-mad4b-property-source-intake-v1.php",
+      "blob": "86825741069e1e959a3e958347a492c29ba2281a",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/486-mad4b-property-source-intake-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/487-mad4b-property-intake-admin-v1.php",
+      "blob": "11f2b8daea938c7617bfc71032cda194aa2e75a8",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/487-mad4b-property-intake-admin-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/488-mad4b-property-intake-review-bridge-v1.php",
+      "blob": "3004d35825ddfeb506f6fc978d613b1f02fcaeb1",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/488-mad4b-property-intake-review-bridge-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/489-mad4b-booking-fulfillment-policy-v1.php",
+      "blob": "7d10bc929050e218b9174cb9f84354ed3621fb06",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/489-mad4b-booking-fulfillment-policy-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/490-mad4b-unified-booking-fulfillment-v2.php",
+      "blob": "95b9610a24e27729ee5a9361f8d939adfbfc74e3",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/490-mad4b-unified-booking-fulfillment-v2.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/505-mad4b-central-native-host-identity.php",
+      "blob": "b8e5a6ab0f48412bedbd240656ff1058b9eec233",
+      "matches": []
+    },
+    {
+      "path": "mu/529-mad4b-unified-execution-plan.php",
+      "blob": "ee91b1800fceeef66623bd71d1155b9197f69505",
+      "matches": []
+    },
+    {
+      "path": "mu/530-mad4b-scoped-build-verification.php",
+      "blob": "a8e6c1e6f8f203899e198b6ac5731e8b2d746281",
+      "matches": []
+    },
+    {
+      "path": "mu/532-mad4b-release-source-admission.php",
+      "blob": "7db4c41d3c31b283abd706dada89bd79c8ee182d",
+      "matches": []
+    },
+    {
+      "path": "mu/991-mad4b-source-content-loop-v1.php",
+      "blob": "2b2f9dabe5eda19051ccea0cd2734dab6e6d3604",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/991-mad4b-source-content-loop-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/992-mad4b-source-tour-materialize-v1.php",
+      "blob": "ef50864c21e10ae2f96228c78d93a31c7399c437",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/992-mad4b-source-tour-materialize-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/993-mad4b-scraping-source-profiles-v1.php",
+      "blob": "837f55171816903fd4ee73cba8b0c58e47bc86aa",
+      "matches": []
+    },
+    {
+      "path": "mu/994-mad4b-tour-archetype-property-v1.php",
+      "blob": "68b4e52e0e6b032cd58fc069611a6085c52608e0",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/994-mad4b-tour-archetype-property-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/995-mad4b-tour-archetype-registry-v1.php",
+      "blob": "a441f343d0aa8807046e2a5e585fcdcdfd6639a3",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/995-mad4b-tour-archetype-registry-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/996-mad4b-source-components-v1.php",
+      "blob": "ca8068ebf4eb87809615383b6838d95f577ac5ea",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/996-mad4b-source-components-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/997-mad4b-source-component-options-v1.php",
+      "blob": "7c30f9d6802d9c2356342c5804541c62b93f8ec9",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/997-mad4b-source-component-options-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/998-mad4b-company-tour-publishing-seo-v1.php",
+      "blob": "7e2bdc6a43b110c558a5d9f4d65105149f074a16",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/998-mad4b-company-tour-publishing-seo-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/assets/mad4b-accommodation-stay-margin-v1.css",
+      "blob": "a29ec6f820f0f37c4d318d41fd75398f0c780c1d",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-accommodation-stay-margin-v1.js",
+      "blob": "94a1732621974a8152b20d36825c164c174cb61e",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-accommodation-weights-v1.css",
+      "blob": "1d71274fef3bfe589e030da3c23d9cd05e1def0f",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-accommodation-weights-v1.js",
+      "blob": "f30dbb7c45dcc839c4a6c9d4d25e1b0c587e081a",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-archive-compact-price-context-v2.js",
+      "blob": "6c53f480ad221c0df1dc2dff35ca49244f58460f",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-guide-bulk-v1.js",
+      "blob": "bb49c544d8cf1ac0895234cf4253b02db1e252d9",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-guide-taxonomy-pricing-v1.js",
+      "blob": "9f86c034272df17d48802e712cbf5d92b78117d2",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-jetengine-native-pricing-cas-v1.js",
+      "blob": "c365ed49a67c02a70c0ce571ba366b2440fbf1ae",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-jetengine-workspace-shell-v1.css",
+      "blob": "74295c44d4b15539b8b63b4f79c8d2ff9a871231",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-jetengine-workspace-shell-v1.js",
+      "blob": "7ff18ee79a3180e1784b766df298d8df381d99b4",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-native-pricing-stale-probe-v1.js",
+      "blob": "189b0d9d899e54979b882e242212a016bb006c6e",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-package-components-editor-context-v1.css",
+      "blob": "fe027e66fb54d9d9f93c1de05cdad31a24b5d236",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-package-pricing-lab-readiness-v1.css",
+      "blob": "4c993dc3156eed4c05e8f4187376713fe0f452cf",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-package-pricing-lab-readiness-v1.js",
+      "blob": "c57de18da131c026fb76044d73ed0d282ae343bc",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-package-supplier-admission-review-v1.css",
+      "blob": "ffeb8d6b17cf96710f6be489012f968a7b24f4f5",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-package-supplier-admission-review-v1.js",
+      "blob": "c89e43fe909894b3a83c5a1a1ed5f0817a4f95fc",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-pricing-entity-picker-v1.js",
+      "blob": "0937cdc0a02ccb45222d21435140570da5e5d5d0",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-pricing-interface-v2.css",
+      "blob": "e40fb64e9dd688ba0c14699096f1203c14a43509",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-pricing-mode-conditional-v1.js",
+      "blob": "990d08f5aef1e2b7a87997ac5ad233eab51f6eca",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-pricing-rules-visibility-v1.js",
+      "blob": "8579153470fa6b2ec4ee84f5f1725aca209df494",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-smart-itinerary-overnight-v1.js",
+      "blob": "073b07adf97765503d33abb9e935d1cf96ca7b7e",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-tour-toc-native-20261118-mobile-layout.css",
+      "blob": "140d1a0e0cc1aabf80a7f9ca08ba60606f069999",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-tour-toc-native-20261118-mobile-layout.js",
+      "blob": "cdf546479fec58c5e246c6d933dd042afe866cc9",
+      "matches": []
+    },
+    {
+      "path": "mu/assets/mad4b-transport-start-price-roles-v1.js",
+      "blob": "34d18168bf4669ec18fd2920530e686d8acca679",
+      "matches": []
+    },
+    {
+      "path": "mu/class-mad4b-original318-host-v3-reader.php",
+      "blob": "e2f623531f37ccd3fcea82eb359d823a7a209085",
+      "matches": []
+    },
+    {
+      "path": "mu/company-settings-navigator/panel.css",
+      "blob": "6163e479677a3b78959d939867980c0140641bb7",
+      "matches": []
+    },
+    {
+      "path": "mu/company-settings-navigator/panel.js",
+      "blob": "9f900ebe7add49cc848d6d3cc1ed4dd9ae9b1e49",
+      "matches": []
+    },
+    {
+      "path": "mu/includes/mad4b-company-email-brand-v1.php",
+      "blob": "593f6fbf7779034b2749befbfc44b54cb769d24f",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-accommodation-weight-policies-v1.php",
+      "blob": "3c3c0703ba746b4e72596f7a444850f3ea0bbc3a",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-adaptive-media.php",
+      "blob": "f31b61d28d502779fe836a4dab0fb6bb365fa0bd",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-adaptive-media.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-adaptive-media/diagnostics.php",
+      "blob": "54b9b55ff244c7e605e7c2d4b2243db990843750",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-adaptive-media/module.php",
+      "blob": "abc1f55bdeda76c5246a8279c63c093469ee3290",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-adaptive-media/runtime.js",
+      "blob": "8d03f6fab794636cb3480af5c354cdf82a42b480",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-advance-checkout-ux.php",
+      "blob": "5adafea71f466d0bbce041e3240cd9b82a971e36",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-age-policy-integrity-v1.php",
+      "blob": "6415c4f261ab06ae0d5d7611be6634742f18f3e5",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-ai-grant-rest-review.php",
+      "blob": "45e6b646fc390ad023924ac20bca193ab3c77bf0",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-autonomous-rate-plan-watchdog-v1.php",
+      "blob": "c772dc3278ef30e0bae3ce8e3b47ac8922b49681",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-booking-operations-order-v1.php",
+      "blob": "48c793008b4bdee51f926d99b6ff264966be48d0",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-booking-operations-source-families-v1.php",
+      "blob": "79ed4241f9091eda9e66cc1509b24bc9780019d0",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-browser-journey-v1.php",
+      "blob": "05ea8dd1913e517aa969a7a04ca8449a8d88adf6",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-browser-journey-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-checkout-wp-deps-exclusions.php",
+      "blob": "4ecff0bbc3947f6678afa742b2b86b5cdc35591d",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-checkout-wp-deps-exclusions.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-company-adaptive-controls.php",
+      "blob": "ec1617136a04dd548f7ccf4345aa698360302d07",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-company-adaptive-controls.php"
+        },
+        {
+          "ref": "feat/company-policy-registry-native-rates-20261107",
+          "commit": "69048403b434551021025e29605847fa2f6c9da7",
+          "path": "wp-content/mu-plugins/mad4b-company-adaptive-controls.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-company-astra-assets-policy.php",
+      "blob": "0ff125f1c3154c2c44786e5a0690d73236db50c0",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-company-astra-assets-policy.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-company-cost-source-admission-v1.php",
+      "blob": "961167539c6941a7d23daf835011ef9332b6a07a",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-company-credential-manager.php",
+      "blob": "57bcbfbfa319a90223d5862cb484a9c4866af305",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-company-credential-manager.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-company-email-experience-bridge-v1.php",
+      "blob": "b0fdabfd945d57de2414564900c77bc822480ca5",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-company-email-experience-bridge-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-company-exact-resource-evidence-v1.php",
+      "blob": "6d4712c243b77abb9ddbdc0bc6f329e17f14c70c",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-company-exact-resource-evidence-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-company-executor-time-cas-v1.php",
+      "blob": "a1bea317be726584ab3774cf8b8b13fa2b3f1097",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-company-executor-time-cas-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-company-global-profit-v1.php",
+      "blob": "b9e306d9c9803f37dd7e7b4d35aea1030f7e2d2f",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-company-hotel-source-offer-v1.php",
+      "blob": "22a1891188fb9c014a5394709903d60e6499dd53",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-company-legal-documents.php",
+      "blob": "592650f09f1a62b9c379d57d8006c17e3dd7e216",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-company-legal-documents.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-company-neutral-admin-links.php",
+      "blob": "6bd0ceb1e219f0c004490099892a00964aec80c3",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-company-neutral-admin-links.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-company-package-levels-v1.php",
+      "blob": "49607f12d4d72088980b87134ca63f2e6d68c6dd",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-company-policy-broker-bridge.php",
+      "blob": "750ec48c943e9c6b98506ee03e04da758175ffd7",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-company-policy-broker-bridge.php"
+        },
+        {
+          "ref": "feat/company-policy-registry-native-rates-20261107",
+          "commit": "69048403b434551021025e29605847fa2f6c9da7",
+          "path": "wp-content/mu-plugins/mad4b-company-policy-broker-bridge.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-company-policy-intelligence-v2.php",
+      "blob": "2b4deaf8e1598fa959d65c530958da91d100269f",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-company-policy-intelligence-v2.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-company-policy-registry-v2.php",
+      "blob": "a54c1899035c613e097a2378b32f3c502531b58c",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-company-policy-registry-v2.php"
+        },
+        {
+          "ref": "feat/company-policy-registry-native-rates-20261107",
+          "commit": "69048403b434551021025e29605847fa2f6c9da7",
+          "path": "wp-content/mu-plugins/mad4b-company-policy-registry-v2.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-company-policy-rest-v2.php",
+      "blob": "9d44ce6aea7018c3b8707ae12618047cbe087a30",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-company-policy-rest-v2.php"
+        },
+        {
+          "ref": "feat/company-policy-registry-native-rates-20261107",
+          "commit": "69048403b434551021025e29605847fa2f6c9da7",
+          "path": "wp-content/mu-plugins/mad4b-company-policy-rest-v2.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-company-pricing-native-selection-v2.php",
+      "blob": "3b2432c2271e08c677ae541ebb8c73f3d05ee5d3",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-company-pricing-native-selection-v2.php"
+        },
+        {
+          "ref": "feat/company-policy-registry-native-rates-20261107",
+          "commit": "69048403b434551021025e29605847fa2f6c9da7",
+          "path": "wp-content/mu-plugins/mad4b-company-pricing-native-selection-v2.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-company-reconcile-target-evidence-v1.php",
+      "blob": "ad5bbffc6720c4f9d730b195b5fea6813d319e50",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-component-cost-contract-v1.php",
+      "blob": "8cb0494ae9828fcade5942e9dbed7d8c87d74691",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-configuration-fleet.php",
+      "blob": "e799f705e8110776bbeef54a4d72b968bd88523d",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-configuration-fleet.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-configuration-jobs.php",
+      "blob": "249519bbd4d854abac7a79975b3caf018046bc8d",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-configuration-jobs.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-configuration-jobs/boards.php",
+      "blob": "5abcea3647789bf587a2a04715bc9b4d09e005a6",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-configuration-jobs/endpoints.php",
+      "blob": "436b9da5946dc6dc90650d18a1f9b78193e295ee",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-configuration-jobs/providers.php",
+      "blob": "e34c9cbeb7a7bc4d7fc81d2b316e8761e5838d55",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-configuration-jobs/routing.php",
+      "blob": "b8389b55768184342bb7b4c537b9e70cd7fb201c",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-consent-gateway.php",
+      "blob": "302c92b044561829a9476b0f472655d0f3e9d926",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-consent-gateway.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-consent-receipts.php",
+      "blob": "010eed56eff9e2392ff4e0b2243af7da85928cc8",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-consent-receipts.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-consent-settings.php",
+      "blob": "79b4eab07ade321500adb9b4448c6f6c4a9e8e63",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-consent-settings.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-cost-component-rules-v1.php",
+      "blob": "5abd53f671cb069de3d36592135fa18536193df4",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-cost-source-registry-v1.php",
+      "blob": "9b9e48fa90eb10c83a7f45d0319ec578d5eb61e8",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-cp4-cost-readiness-alerts-v1.php",
+      "blob": "fecf997b73ebb8af9dbbe38507aa27c94a096bed",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-credential-provider-adapters.php",
+      "blob": "75c05c0a9f5eb3879d6eb7f49a54ff7990cfb9f1",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-credential-provider-adapters.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-cruise-operations-workspace-v1.php",
+      "blob": "a9b1887bc9b67a0c4a7aacfc9f98ebd9b8d09902",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-cruise-price-source-fallback-v1.php",
+      "blob": "bcdd488bca570eb7caec2c03e32c37a6d7b408d0",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-cruise-program-composer-v1.php",
+      "blob": "4b22ca70d6d333fb0559f01e2a76df466b078f0b",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-cruise-program-resolver-v1.php",
+      "blob": "54a54430ae442b7d8ae3a218c16d82783e1cf06f",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-daily-cost-components-v1.php",
+      "blob": "82ca0ba408f7aa117ae882f20927a270c50a221f",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-destination-first-root-expanded.php",
+      "blob": "f29d9723cbc52b70ac11e868e75227e3899587d0",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-destination-first-root-expanded.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-destination-parent-redirect.php",
+      "blob": "2e587dbd643afe91ba4011b1bd2f807a5602e236",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-destination-parent-redirect.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-destination-permalink-invalidation.php",
+      "blob": "edfeb2ec9baa0c2858b572ac50040ebea1825a45",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-destination-permalink-invalidation.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-destination-term-alerts.php",
+      "blob": "bd22e40dcfcb60826bd7fec0a503e2317004a095",
+      "matches": [
+        {
+          "ref": "review/read-only-live-source-parity-20261121",
+          "commit": "42d7d0d096579e246c517370d32240f665510939",
+          "path": "wp-content/mu-plugins/mad4b-destination-term-alerts.php"
+        },
+        {
+          "ref": "fix/destination-term-alerts-coverage-and-readback-20261119",
+          "commit": "e1b8c8aa83fd72bea87cfe6511f8200b57420b12",
+          "path": "wp-content/mu-plugins/mad4b-destination-term-alerts.php"
+        },
+        {
+          "ref": "fix/destination-term-jetengine-save-preflight-20261119",
+          "commit": "96d175e5857d237a2db87f3fb0347def39f70564",
+          "path": "wp-content/mu-plugins/mad4b-destination-term-alerts.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-destination-term-save-preflight.php",
+      "blob": "0fa987a84649eb520a1d9b599fa24a7cdc51492c",
+      "matches": [
+        {
+          "ref": "review/read-only-live-source-parity-20261121",
+          "commit": "42d7d0d096579e246c517370d32240f665510939",
+          "path": "wp-content/mu-plugins/mad4b-destination-term-save-preflight.php"
+        },
+        {
+          "ref": "fix/destination-term-alerts-coverage-and-readback-20261119",
+          "commit": "e1b8c8aa83fd72bea87cfe6511f8200b57420b12",
+          "path": "wp-content/mu-plugins/mad4b-destination-term-save-preflight.php"
+        },
+        {
+          "ref": "fix/destination-term-jetengine-save-preflight-20261119",
+          "commit": "96d175e5857d237a2db87f3fb0347def39f70564",
+          "path": "wp-content/mu-plugins/mad4b-destination-term-save-preflight.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-dfsb-qa-panel-visibility-v1.php",
+      "blob": "70754188a5f1d4326a39b3207d44c1d0f2a03b2a",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-dynamic-cost-alerts-v1.php",
+      "blob": "2caec587d3c480da67847798b671967b882eefe5",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-dynamic-dimensions-preview-v1.php",
+      "blob": "f41810e07672923961b4b6e9e538aff502e067fd",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-dynamic-empty-sections.php",
+      "blob": "6edc82121c9a12ee8124cf14ef4ecef1cd8ebd5a",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-dynamic-empty-sections.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-early-payment-benefits-v1.php",
+      "blob": "b104eca997e286c9c68cd3d0b0d944c07f375a75",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-early-payment-benefits-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-elementor-copy-readiness-producer.php",
+      "blob": "8268119743e0f85b0ddd2b49dc583e69e56cb8e1",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-elementor-copy-readiness-producer.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-elementor-display-conditions-gate.php",
+      "blob": "ab028470c46853ae38c634f38ec88a90aa644538",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-entrance-source-rates-v1.php",
+      "blob": "0ddce76555de33d0fd85ca43104c874b54535b72",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-entrance-tariff-catalog-v1.php",
+      "blob": "5cca19627112c2f1f004809bc4facfc5265c0f95",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-extra-cards-carousel-support-v1.php",
+      "blob": "7045b53e23abb907a1a17f57b27953bc06e06aec",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-extra-cards-carousel/no-clones.js",
+      "blob": "d6f98b4fe12425279725bd6d058c018ada11e361",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-extra-cards-carousel/style.css",
+      "blob": "4748740440d0d1f0f1bbf57516dc7904e1c181c7",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-extra-feature-carousel-contract-v1.php",
+      "blob": "5f39d120c863df76cf7214c091fbcf3bbd3b5d66",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-extra-feature-contract-v1/feature-root.json",
+      "blob": "b3c5470b6d22a9b8787d807f57cac0d9fc597081",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-extra-form6-preferences-v1.php",
+      "blob": "8ed2417028503f0a523243e27aa571159346b84c",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-extra-form6/bridge.js",
+      "blob": "a539ccf4d5ddff04a20fc7b29d8785352c6f03e2",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-extra-form6/style.css",
+      "blob": "a583bb4070303c3cb9b0711e1a279bf614fe1234",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-faq-brand-kit-style.php",
+      "blob": "47a847deab2a12eacb6f50ea799368935508db1c",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-faq-brand-kit-style.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-feature009-mobile-filters.php",
+      "blob": "78c6a6a22bc746d218462d3c6f7ff963e4d86022",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-feature009-mobile-filters.php"
+        },
+        {
+          "ref": "feat/company-policy-registry-native-rates-20261107",
+          "commit": "69048403b434551021025e29605847fa2f6c9da7",
+          "path": "wp-content/mu-plugins/mad4b-feature009-mobile-filters.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-fluent-smtp-sandbox-validator.php",
+      "blob": "fc1c36c6285c96b5deb69f22abc67b5ed5dc815a",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-fluent-smtp-sandbox-validator.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-fluent-woo-age-context-v1.php",
+      "blob": "cc123b3c1da1fb5663d2e84a14cd05c457b8166a",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-form6-guide-locale-default-v1.php",
+      "blob": "d4ace3469c2e9a97fdda729c5727a16cc6005045",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-frontend-contract-monitor.php",
+      "blob": "3dfa1fc28911ca72054f6dc682e4611fd9421425",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-frontend-contract-monitor.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-generic-cost-composition-v1.php",
+      "blob": "4eb11f68dc54c69e2325b9afec72897057f922ff",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-google-things-to-do-readiness.php",
+      "blob": "0c6249d84f2ae22b62cde5ba52838e60e3f68650",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-google-things-to-do-readiness.php"
+        },
+        {
+          "ref": "feat/company-policy-registry-native-rates-20261107",
+          "commit": "69048403b434551021025e29605847fa2f6c9da7",
+          "path": "wp-content/mu-plugins/mad4b-google-things-to-do-readiness.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-google-transport-routes-v1.php",
+      "blob": "cbb7d6b4a1a574733513d0fcf2b43de4bb31d751",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-guide-bulk-classification-v1.php",
+      "blob": "4f844b505d9165981053c789d8b4a7904bb6455d",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-guide-daily-base-cost-v1.php",
+      "blob": "ee5816b5233642442498c062fa0e029644d154bf",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-guide-governed-automation-v1.php",
+      "blob": "46880a80ce37c49ba8089b753a272a37c1a7e73d",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-guide-jetengine-inner-v1.php",
+      "blob": "d47cc93f63f69a04f6fe6a47eec117b0a9b1052b",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-guide-service-composition-v1.php",
+      "blob": "251ff61e91eec65c927ff1a42f8504715b19ad06",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-guide-taxonomy-pricing-v1.php",
+      "blob": "188ea1084536fac42c250f0d26576db3cb02ba47",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-header-css-cache-contract.php",
+      "blob": "201e496a00a9ce8ecf30384696fcf790e195fa8e",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-header-css-cache-contract.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-home-first-screen.php",
+      "blob": "fc2ecfe973a403b0bb466462e5e99f1839dbae7a",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-home-first-screen.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-home-first-screen/elementor-tag.php",
+      "blob": "be872efd255c34275d62c91da0c71ae5683b0749",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-home-hero-font-preload.php",
+      "blob": "7212a5b758a4c91da4991d89fdf9d0197aceba58",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-home-hero-font-preload.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-home-seo-translation-priority.php",
+      "blob": "913789e0a5e119d62301d1045550a7339bb3ba6e",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-home-seo-translation-priority.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-host-authority-owner-ui/host-authority.js",
+      "blob": "2ffcaa88e05650afcaac2970e231a24312b844ed",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-host-authority-owner-ui/signed-final-certificate.php",
+      "blob": "f9014f85644f1f5a214c63ce2a27067d218e9084",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-host-performance-readback.php",
+      "blob": "fc3242bd988acede9322cf4b05368aef418b1fee",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-host-performance-readback.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-hotel-nightly-cost-basis-v1.php",
+      "blob": "dfd3218fc02bf8b948e79a97bc760828e348b625",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-indirect-route-relations-fallback-v1.php",
+      "blob": "7bedff609062791bac6aec61721f63ab03fd98fe",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-overnight-source-v1.php",
+      "blob": "b028625576aa233f6b851d01fd8205a3da776659",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-route-elementor-widget-v1.php",
+      "blob": "a949a88c9bee09f14814f64c9e19c7be40f3e12c",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-route-navigator-v1.php",
+      "blob": "6aba61dffa9330f99e1aa77cd7a16c088ab8afb2",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-transport-conditional-v1.php",
+      "blob": "5a961cbc8580c1e9b672afbc5e55a2dab31b5711",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-transport-day-live-v1.php",
+      "blob": "5009b6fd053fb1ebdc0a7afb9acda7a1fdbb8f1c",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-transport-pricing-inspector-v1.php",
+      "blob": "fae5121f040c881db698b61f2e039a1db3432138",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-transport-shared-query-v1.php",
+      "blob": "c4d77e23bac938b9a150a34cfa57b1f6e4a9b8bd",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-itinerary-transport-sourcing-v1.php",
+      "blob": "efffbf474178b653c903ed5041b112d74e601ec3",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-jet-editor-draft-selector-v1.php",
+      "blob": "9213baa2a5bb18b7f33d320b6580d7e3b5212efa",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-jet-static-dynamic-css-bypass.php",
+      "blob": "12269659a3b0b91dfb7788bd20acc2b2cdc26c07",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-jet-static-dynamic-css-bypass.php"
+        },
+        {
+          "ref": "feat/company-policy-registry-native-rates-20261107",
+          "commit": "69048403b434551021025e29605847fa2f6c9da7",
+          "path": "wp-content/mu-plugins/mad4b-jet-static-dynamic-css-bypass.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-jetblog-mobile-lazy-canary.php",
+      "blob": "c4e7f84fb194a155f769b9b665c17e27251d7ca4",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-jetblog-mobile-lazy-canary.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-jetengine-native-pricing-cas-v1.php",
+      "blob": "7f06cc2bcfadf7287b38fc3281257b78c0edf4aa",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-jetengine-workspace-shell-v1.php",
+      "blob": "e21b50ee592119a22f333fbfe6ee74467dfd933d",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-listing-content-context.php",
+      "blob": "0b3881674269c0e53d1c49979a693bd5f5435652",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-listing-content-context.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-litespeed-fastcgi-coherence-v1.php",
+      "blob": "c867353d1add42777c11be0e40bcbcb703248fa6",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-litespeed-fastcgi-coherence-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-localized-commerce-pages.php",
+      "blob": "8d38f1b04e32fa184c152e44347b0239cb8e07e4",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-localized-commerce-pages.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-localized-destination-route.php",
+      "blob": "69686b41b83425ebdca0e6aea23a9de53e9e9390",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-localized-destination-route.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-mcp-entity-labels-v1.php",
+      "blob": "643e7211e09a80c19475cd3dd687497eca179159",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-media-incident-bridge.php",
+      "blob": "16844fec55ddb347f89520b336a08702b77427bc",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-media-incident-bridge.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-meta-catalog-adapter.php",
+      "blob": "2a3a8ec363ef4a16066a0d6f1280892c73767eb1",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-meta-catalog-adapter.php"
+        },
+        {
+          "ref": "feat/company-policy-registry-native-rates-20261107",
+          "commit": "69048403b434551021025e29605847fa2f6c9da7",
+          "path": "wp-content/mu-plugins/mad4b-meta-catalog-adapter.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-mobile-critical-css/assemble.js",
+      "blob": "c305c6782baf032d7c1d57027042b6997be689c5",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-mobile-critical-css/capture.js",
+      "blob": "efaa386f880e7c4aae3008abfd239d2dd016422d",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-mobile-critical-css/publish.py",
+      "blob": "16aa3f5d2eaaa153c66158a5284795abf42ae588",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-mobile-critical-css/test-runtime-v018.php",
+      "blob": "400a0a86a930c1cc34d79a6bd3fbdd67b1921f66",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-mobile-critical-css/verify.js",
+      "blob": "e749b59d1c2e880920809a3be246a2cb11109fd2",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-mobile-css-combine-canary.php",
+      "blob": "dedc5cd446a3abe8ee597d4f23fe3e6c6963f45a",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-mobile-css-combine-canary.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-native-page-modes.php",
+      "blob": "00c97b040906429d9e3d9d0fb5c925c3e98cdf38",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-native-page-modes.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-native-pricing-save-proof-v1.php",
+      "blob": "fe068941183fa17d9928cb71a2888c6f5a85bd15",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-navigation-cache-consistency.php",
+      "blob": "051413ed0199cb98be35f002104cc42b428b5286",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-navigation-cache-consistency.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-network-dependency-policy.php",
+      "blob": "906cf318ec20f9a5ae62f7dd5d6f006485d6044c",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-network-dependency-policy.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-nile-board-bridge/condition.php",
+      "blob": "f32ecb7c884743f2160c2b0383831f8adb4b196c",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-nile-board-property-inheritance-v1.php",
+      "blob": "4bfeb8ac7ecfc27956a23d8a8550d6ffbee76a51",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-nile-cruise-hero-and-preview-bridge-v1.php",
+      "blob": "d202de4e9b826cc98557f6e2d79950a30038808f",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-nile-cruise-readiness-native-v1.php",
+      "blob": "d96d5973a78e2e463ddca3975d1f1b80bd4b3021",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-nile-intelligent-inheritance-v1.php",
+      "blob": "8be4e914665c062ae11ccf013c6a516d9dd397fe",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-nile-jet-schema-reconciler-v1.php",
+      "blob": "1e6304973f2eabc45be1ae50de9ae596b78ffbbe",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-nile-program-cache-guard.php",
+      "blob": "4bf3d10679d0c2a6e6f8d6c3f77266b4a8f4f301",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-nile-program-first-editor-v1.php",
+      "blob": "5fdb6b7d7ca5e272409e3456f1411a4b6462503d",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-nile-program-itinerary-bridge-v1.php",
+      "blob": "8aa8d2f8180c603baf73249ce1ad35ea54738447",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-nile-program-itinerary/conditions.php",
+      "blob": "673503b230c7a0155c75bb9d44fe6c8331552426",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-nile-tour-facts-minimum-v1.php",
+      "blob": "795d4b14ab7796371ab9a7d4e931df122d35c0ee",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-operational-services-v1.php",
+      "blob": "2e1b4276a1a359fc888c1c0e2f30ee9433b73243",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-optional-excursion-schedule-v1.php",
+      "blob": "d6ef671ea9bd96f7b8cccba8b32b34c8d26aad14",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-options-live-readback-v1.php",
+      "blob": "be2410b7ea616b9f13f076ef125934295076660d",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-options-live-readback-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-package-commercial-cost-preflight-v1.php",
+      "blob": "b014476c19b8a8e1578a2ad12a876a687416a90a",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-package-company-self-supplier-v1.php",
+      "blob": "8bb82296f9ff47a1ffe7789d2008c5bcd230a4e8",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-package-components-editor-context-v1.php",
+      "blob": "3d73d3bfa9acebb462be47006a79ef68a89420ad",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-package-cost-receipt-gate-v1.php",
+      "blob": "ea39bf8a1c84257e6afaf20921e2f791556a1925",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-package-cruise-run-preview-v1.php",
+      "blob": "83f6e9e67da52d512a192a1fddfa7c8d5d3af420",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-package-hotel-stage-cost-preview-v1.php",
+      "blob": "a97c25a58e5a1a9b9261f5a221d635fe60e2b5d4",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-package-indicative-offer-v1.php",
+      "blob": "ef4a53ec43ba9bdc1af8b8e442cc9e8875675ec7",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-package-pricing-lab-readiness-v1.php",
+      "blob": "664d7379cce6ee5fed81f5424d7e3c692a054787",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-package-stage-sourcing-v1.php",
+      "blob": "d0d966fc2038af155bacbcae6db3e559398addaf",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-package-supplier-admission-v1.php",
+      "blob": "651a6492549ccc51c3d4ea918f4857be85ef88a2",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-package-transport-needs-v2.php",
+      "blob": "2bf892027b5367c59280df78259c2eb12fdb5b43",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-package-transport-signal-audit-v1.php",
+      "blob": "e2916ee4998478acb6b16409351485d5fc202018",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-page-modes/elementor-tag.php",
+      "blob": "e7d9762f1d6eb5bca96436f99e475f39615b4d8c",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-pdf-vehicle-capacity-policy-v1.php",
+      "blob": "119b32ca2390672a01f07346130714f16d9153cb",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-plugin-license-provider-adapters.php",
+      "blob": "65ece91401a0f6c4658e6d1c9f9acb8f0fcbe867",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-plugin-license-provider-adapters.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-plugin-native-license-activation.php",
+      "blob": "f7f8ec589d26733bf02916079eb13940c003abb1",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-plugin-native-license-activation.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-policy-registry-admin-bridge-v1.php",
+      "blob": "c3170c419fe11251e3b77a8b939a7f7e2ace90db",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-policy-registry-admin-bridge-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-price-evaluator-shadow-v1.php",
+      "blob": "1ee7225ba4eac123a8d7c2ce564eda34f6afc5ec",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-pricing-cache-inheritance.php",
+      "blob": "f417e124c3ef0ee915e4a128797b367b8de329bd",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-pricing-entity-picker-v1.php",
+      "blob": "b1502016164f5d936a1d436f161fb05ed6029782",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-pricing-policy-write-preflight-v1.php",
+      "blob": "8d9317d9ed39835343a20e596ed648543c9a9a92",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-pricing-rules-visibility-v1.php",
+      "blob": "05401b828395681b9181ef58234827f19b6419b2",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-product-cost-review-ledger-v1.php",
+      "blob": "e71a6b404429add259790b25aeaab39d90c2c7ab",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-property-cruise-runs-v1.php",
+      "blob": "32fe9fd021effc3151ebaa83d058dc8dc1ac39c2",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-property-rate-scope-ui-v1.php",
+      "blob": "7ae83291b055f205361ecb29d23723e801c37ed3",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-property-unit-quickview-bridge-v1.php",
+      "blob": "851f6908f55bf426cc80f46882840909f8456cdb",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-property-units-preview-assets/native-unit-actions.js",
+      "blob": "6d49e9b35022d02fc14520e973032d7ecc0b12ae",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-property-units-preview-assets/preview.css",
+      "blob": "6db94475288bc4c25352adb2db9b8a796deeb7bb",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-property-units-preview-assets/preview.js",
+      "blob": "cf56a72def1f93cbe68459097054c607279b9616",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-property-units-preview.php",
+      "blob": "fdc1a446ea216d05e11d51811f8016b86a0bf1e8",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-public-legal-pages.php",
+      "blob": "5cc9202025d630ee918026fc800afb4499b5c42e",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-public-legal-pages.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-published-content-scope-cache.php",
+      "blob": "5b45caf781a20736afd9a82153463a2ec0cc3b47",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-rate-departure-module-loader-v1.php",
+      "blob": "77450f7e8c73e824b197f2b074e473b0eab73a8a",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-rate-filter-provider-binding-v1.php",
+      "blob": "8f0af49061bcd9c8c5488174b3fb187736dc1fea",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-rate-naming-and-note-v1.php",
+      "blob": "12b5546121b67e1b07444551ba1fbac5baddc8a0",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-rate-naming-and-note-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-rate-plan-company-policy-recheck-v1.php",
+      "blob": "e7caa1323f48d08c9f079fb1dde1f8154ec4cdf0",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-rate-program-policy-v1.php",
+      "blob": "68702f14d191e9b546c3136cd7c05eb6a180e8d0",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-rate-program-support/schema-migration-cli.php",
+      "blob": "26a5e41ded5d86d76139f34e391efb3875a4d82d",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-rate-season-calendar-integrity-v1.php",
+      "blob": "8b0a5cfc7702dae6686f5406ec6c2d7aa2c1c3d7",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-rates-elementor-dynamic-cache.php",
+      "blob": "bde796f54a8670ae498f07e243213645c5f1ab5e",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-request-pay-token-visibility-v1.php",
+      "blob": "8b9f147a1eda0e1bef53e779a6b93e502b2bc9eb",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-request-woocommerce-email-v1.php",
+      "blob": "21fef574deccd65b8edd010bf4d6b4e4c9a898d0",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-safe-public-html-purge-v1.php",
+      "blob": "b97267b65253d4ea10f11c38eb92429fed1a41d2",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-safe-public-html-purge-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-safe-tour-context.php",
+      "blob": "7f79e3dad7c25d7e133c01463e4c1a55ae41722c",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-secure-credential-envelope.php",
+      "blob": "5379c3b985bd145e23a73b251dd6db7255240d1b",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-secure-credential-envelope.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-self-rate-supersession-v1.php",
+      "blob": "cb3c64c8d9f8ad1068954a3fd7690aa827442dd0",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-service-activation-live-readback-v1.php",
+      "blob": "ada83fb5f1ae780d1ef9168e5e8d51e505a8a2c4",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-service-activation-live-readback-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-service-inquiry-cta-v1.php",
+      "blob": "c15daf2a81a1417a9775b437cc9613d04a1d1bd4",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-service-inquiry-cta-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-service-public-entry-guard-v1.php",
+      "blob": "c4edc15098591c9509939700285a62817cf13b19",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-shared-render/public-term-cards.php",
+      "blob": "d28f8c5960ca059aef50e766520937dd65cfccc9",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-smart-itinerary-choices-v1.php",
+      "blob": "48b905bc89a5c2d778cb9f573271bb586f7adfa1",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-stay-pricing-admin/panel.html",
+      "blob": "b90db591662b8d3aed592c0b053d22c1a8cf91e5",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-stay-pricing-admin/ui.css",
+      "blob": "033fbc0fc7ec82eba68d1d1edc449f9be5b94366",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-stay-pricing-admin/ui.js",
+      "blob": "27a5083a2651596c9d028040feb7823b6b5e91cd",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-stay-readiness/admin.css",
+      "blob": "5ea53e37112ea056e39f4f444c7d48346d04d59b",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-stay-readiness/admin.js",
+      "blob": "234f39c883587b6a7c0129ffb7bda68410c3ee03",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-stay-readiness/panel.html",
+      "blob": "9c16374ea5fe02e012aff15ae4b3d251814ebf95",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-structural-first-paint.php",
+      "blob": "fcbb97db48223d0c8c142e4d5a44e9f7f149b747",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-structural-first-paint.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-taxonomy-faq-readiness.php",
+      "blob": "97e36ea8aa095c9c6ba831c6f9964cbefe4a0409",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-taxonomy-faq-readiness.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-taxonomy-faq-runtime.php",
+      "blob": "8b0ad420f52a2b80f240d625012d992b4874e91e",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-taxonomy-faq-runtime.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-taxonomy-faq-settings.php",
+      "blob": "5abcbfa73c60e2c10647da715a6b03e51f2bc5c1",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-taxonomy-faq-settings.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-taxonomy-faq-source.php",
+      "blob": "cae7da69d514e6f3095ee936d110178317ad2ea6",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-taxonomy-faq-source.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-tenant-presentation-adapter-loader-v1.php",
+      "blob": "5e6c02edad905bfeca1378d8934c9f2324981381",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-tenant-presentation-adapter-loader-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-tenant-pricing-options-parity-v1.php",
+      "blob": "87a5759a74653536c20d40697de7b9e4c0e283cd",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-tenant-pricing-options-parity-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-tour-card-dynamic-css.php",
+      "blob": "d117003d5e0018387f9dcc8178c04e2d6f054632",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-tour-card-dynamic-css.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-tour-card-wpml-conversion.php",
+      "blob": "61b2e9f849a02331bef47367c3fbe5620f252221",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-tour-card-wpml-conversion.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-tour-contents-widget.php",
+      "blob": "4cddce9d21f9fafc383d4c702ff782a7bb9af205",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-tour-cruise-property-field-v1.php",
+      "blob": "53f734517f538c130d5028b9111bfc59b72b58b7",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-tour-hero-critical-css.php",
+      "blob": "599f500083c8f08e1bc1f52e9a41afe6e53fc7d4",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-tour-hero-critical-css.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-tour-leader-itinerary-audit-v1.php",
+      "blob": "fcd20a18baf3fe624ccc9f572f90d29f1a38c01a",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-tour-mobile-popup-native.php",
+      "blob": "8e644758b0459a36d958e8e370f59105201f5b53",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-tour-mobile-popup/click.js",
+      "blob": "62a4738e25d1abeafd9afaafd341c1fc732eb8b8",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-tour-mobile-popup/touch.css",
+      "blob": "e90f9673a893d6c4f9af1ac53ce6c908c8ddbaf6",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-tour-multilingual-interface-v1.php",
+      "blob": "641dc8ca6502c7c26610609c6f98d9b942245998",
+      "matches": [
+        {
+          "ref": "review/read-only-live-source-parity-20261121",
+          "commit": "42d7d0d096579e246c517370d32240f665510939",
+          "path": "wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-tour-multilingual-interface-v1.php"
+        },
+        {
+          "ref": "fix/destination-term-alerts-coverage-and-readback-20261119",
+          "commit": "e1b8c8aa83fd72bea87cfe6511f8200b57420b12",
+          "path": "wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-tour-multilingual-interface-v1.php"
+        },
+        {
+          "ref": "fix/destination-term-jetengine-save-preflight-20261119",
+          "commit": "96d175e5857d237a2db87f3fb0347def39f70564",
+          "path": "wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-tour-multilingual-interface-v1.php"
+        },
+        {
+          "ref": "fix/local-source-mcp-prepare-reconcile-20261124",
+          "commit": "7ae8ba57e672d9b5b1e2b37fe57c71d804087bd5",
+          "path": "wp-content/plugins/mad4b-commerce/modules/presentation/mad4b-tour-multilingual-interface-v1.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-tour-optional-authoring-preview-v1.php",
+      "blob": "f562b2aaab10aac9ccebde769d9a966d42ab263d",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-tour-optional-sections-lazy.php",
+      "blob": "500e4116b9384b7667e518dd8a9f52d796eba03d",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-tour-price-distribution-v1.php",
+      "blob": "4238edd5e8652964cb1d6b24c438dd0cf6565895",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-tour-private-optional-preview-cache.php",
+      "blob": "1f96e6af14c075f4d563d5f2fe9a2b187afd23f1",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-tour-rates-native-lazy.php",
+      "blob": "d8d0c9a217873b1bf163911ca0e2edaf0071af0d",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-tour-secondary-paint.php",
+      "blob": "63d1eaf1aaefef3dfae1f4ab0dd7296a41492706",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-tour-share-dropbar-first-paint.php",
+      "blob": "00453133eadc8429cfee6e3e2239aac340c5dd9f",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-tour-share-dropbar-first-paint.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-tour-shared-icon-styles.php",
+      "blob": "6ef1240a4f2d94218ce8131358838976c711bf4c",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-tour-shared-icon-styles.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-tour-ui-source-parity-20261106.php",
+      "blob": "1fd42371de6edf964bb8ccef1df9fa4e6b642571",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-tour-ui-source-parity-20261106.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-tour-watermark-catalog.php",
+      "blob": "bc4118eed68858d32130dca033fa0417243fd563",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-tour-watermark-guard.php",
+      "blob": "3ff8e5408f93636138fec480e4b887a5578f6a71",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-tour60623-operations-board-v1.php",
+      "blob": "3f6b9f03d10cabd097d135bc19ae4ab460570716",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-transport-facts-visibility-v1.php",
+      "blob": "48625b0e13f583448f6a4ceab4ddc67f12ef9369",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-transport-gallery-integrity-v1.php",
+      "blob": "e466fe32d36d2a8918a75787a926c09e9fe971d6",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-transport-pdf-central-alerts-v1.php",
+      "blob": "86f06a0d5177c6bfb68dedaf5e8e85e35566bb15",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-transport-pdf-route-fallback-v1.php",
+      "blob": "a063f26a3b3aaff6669a780104c14277b6c1996c",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-transport-request-party-context-v1.php",
+      "blob": "6d5e520aba34bfca651e3c4d3c960e5c830a92e0",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-transport-start-price-roles-v1.php",
+      "blob": "22e5759aaf1987bb30ef5279d279a9e04eb238d4",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-trip-ui-v1/assets/ui.css",
+      "blob": "aa1bc298a468e0b2bf871ffd9175dc60615cee9e",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-trip-ui-v1/assets/ui.js",
+      "blob": "69787064e9c483b553d3ed4061d8a4ad41fbb3cd",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-trip-ui-v1/original-card.php",
+      "blob": "4235a1b092bb5fcab328a509e39bd012eeb2cf9d",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-trip-ui-v1/panel.php",
+      "blob": "b2240eecc299d314e051cfa50ca193270c80b0fa",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-trip-ui-v1/query-adapter.php",
+      "blob": "89389a1ba0f0c722528f0aa6fbd55bc391edda43",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-unified-pricing-policy-registry-v1.php",
+      "blob": "442421dce3f2ecb3d3db7758511ac2add51a3db5",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-visitor-state-batch.php",
+      "blob": "7d43c361a00c351291ccd70345ebad66ed440230",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-watermark-visual-fingerprint-v1.php",
+      "blob": "d2830cf2ea69571a954effc2521b9b8b75e2d12a",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-woocommerce-shop-visibility.php",
+      "blob": "02ed4dd34c7a0df94f8c4eb357f83b99edf7d4fd",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-wp-all-data-exchange-addon-v1.php",
+      "blob": "99760fc8dc7b526331d78f8b8f318a24b10426f7",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-wp-cron-callback-observer-v1.php",
+      "blob": "721c3a19b448d20f99cffc7f1561645413eb7512",
+      "matches": []
+    },
+    {
+      "path": "mu/mad4b-wpml-attachment-family-readback.php",
+      "blob": "39363e47d0a974b5b5aa0c36451321f95fd97f57",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-wpml-attachment-family-readback.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/mad4b-wpml-translation-batch.php",
+      "blob": "79c99086a0fab0872fffa67e3aeaada33edb519c",
+      "matches": [
+        {
+          "ref": "integration/full-wordpress-source-reconcile-20261111",
+          "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+          "path": "wp-content/mu-plugins/mad4b-wpml-translation-batch.php"
+        }
+      ]
+    },
+    {
+      "path": "mu/shared-product-core/assets/presentation-fluent-quote-20261118-sole-stay-review-v2.js",
+      "blob": "a74bdf8a32e1e3aa4cbf7fbd6c8ebfa23d8ce4ef",
+      "matches": []
+    },
+    {
+      "path": "mu/shared-product-core/assets/presentation-fluent-quote-v1-1076cadc4a383fb0.js",
+      "blob": "e28071e76fefb415b31a47b8f1f7ea1febef8389",
+      "matches": []
+    },
+    {
+      "path": "mu/templates/emails/mad4b-request-lifecycle.php",
+      "blob": "fbb19fed907afae0757562467697bc21e758f39e",
+      "matches": []
+    },
+    {
+      "path": "mu/templates/emails/plain/mad4b-request-lifecycle.php",
+      "blob": "81dcc036f06d2bc687513c524c1c9a28d2022ee4",
+      "matches": []
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+PASS explicit favourites opt-in
+PASS unrelated stores unchanged
+PASS other storage unchanged
+PASS canonical favourites isolated
+PASS translated favourites isolated
+PASS other pages unchanged
+PASS admin unchanged
