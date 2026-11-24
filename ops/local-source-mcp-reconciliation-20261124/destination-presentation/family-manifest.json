@@ -1,0 +1,24 @@
+{
+  "contract": "mad4b.source-reconciliation.family-evidence.v1",
+  "sha256": {
+    "417-mad4b-destination-empty-guards.php": "a9441e8cff4831d68b0af193ccb07b5270ddc1ff3ba09045a8ab162721a396e7",
+    "418-mad4b-destination-card-interaction.php": "586e17c26c727ab85ab1e48022ad0b167bcad356d904eba7767911b13f79c991",
+    "419-mad4b-city-card-shape-policy.php": "8b75f514fbb94285d5ad90e4f7f292c1205ede6dc8bfac0d8d8e5655fbf55efb",
+    "422-mad4b-destination-card-integrity.php": "505029790a33cc82a32bc26fefed774886bed0cdb02a9969abe8104b37f695db",
+    "mad4b-destination-contents-widget.php": "5a8a576cd51a09acc34710aa0e81903ce8aaea272f2986d198639345069be64e",
+    "mad4b-destination-context-cache-isolation.php": "e8308398bbd8fea56674d51f4a056b88a126a5bdc89736ca48779de5ce98d0b2",
+    "mad4b-destination-locale-fallback.php": "335c86ea2a52873277ce20f4a0526c3ab00b404d8243ac5f78c80f4cbd35a79d",
+    "mad4b-mobile-destination-toc.php": "74e20e2896ee6e0e10636b69e22e5561d546ba673938f847e5aa52f13c545089",
+    "assets/mad4b-city-visible-image.js": "e13274a815bd967f5b497305a934a78a95c6fe5bcea17bf3ef6cf54244202c02"
+  },
+  "existing_dependencies_verified": [
+    "assets/class-mad4b-destination-contents-widget.php",
+    "assets/mad4b-destination-contents-native.css",
+    "assets/mad4b-destination-contents-native.js",
+    "assets/mad4b-mobile-destination-toc.css",
+    "assets/mad4b-mobile-destination-toc.js"
+  ],
+  "isolated_cases": 13,
+  "browser_certified": false,
+  "authorizing": false
+}
