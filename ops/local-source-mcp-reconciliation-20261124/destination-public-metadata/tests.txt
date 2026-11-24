@@ -1,0 +1,9 @@
+PASS existing place coordinates
+PASS invalid coordinates omitted
+PASS noindex term omitted
+PASS external image not assumed ready
+PASS missing local image flagged
+PASS empty image flagged
+PASS ordinary tour gallery assets pruned
+PASS product gallery preserved
+PASS draft excluded

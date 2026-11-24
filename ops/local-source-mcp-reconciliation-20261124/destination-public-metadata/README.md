@@ -1,0 +1,1 @@
+Three shared public metadata and gallery admission files; 9 isolated read-side tests pass, PHP syntax passes. No term writes, media assignments, publication, pricing or authorization changes. Backlog audit is a provisional direct-path classification, not source admission or canonical identity proof. No browser certification.
