@@ -92,6 +92,50 @@ final class MAD4B_SCP_Server_Registration_Evidence {
 		return false;
 	}
 
+    /** Exact current-request admission observation; never materialize a server here. */
+    public static function observe_ability_admission($ability_name, array $registrations) {
+        $out=array('state'=>'NO_EXACT_ADMISSION_OBSERVED','servers'=>array(),
+            'scope'=>'current_runtime_request','authorizing'=>false,'execution_performed'=>false,
+            'tools_list_proven'=>false,'tools_call_proven'=>false);
+        if(!is_string($ability_name)||!preg_match('#^[a-z][a-z0-9._-]*/[a-z][a-z0-9._-]+$#D',$ability_name)) return $out;
+        foreach($registrations as $server=>$record){
+            if(!is_string($server)||!preg_match('/^mad4b-[a-z0-9-]+$/D',$server)||!is_array($record))continue;
+            $e=$record['capability_descriptor_evidence']??array();
+            if(!is_array($e))continue;
+            $bindings=is_array($e['bindings']??null)?$e['bindings']:array();
+            $binding_present=array_key_exists($ability_name,$bindings);
+            $binding=$bindings[$ability_name]??null;
+            $bound=class_exists('MAD4B_SCP_Capability_Descriptor_Registry') && self::descriptor_binding_verified($binding,$ability_name,$server);
+            $blocked=in_array($ability_name,(array)($e['quarantined_abilities']??array()),true);
+            foreach((array)($e['blockers']??array()) as $blocker){
+                if(is_string($blocker)&&strpos($blocker,$ability_name.':')===0){$blocked=true;break;}
+            }
+            $catalog=$record['catalog_evidence']??array();
+            if(!is_array($catalog))$catalog=array();
+            $actual=in_array($ability_name,(array)($catalog['actual_abilities']??array()),true);
+            $missing=in_array($ability_name,(array)($catalog['missing_abilities']??array()),true);
+            if(!$binding_present&&!$blocked&&!$actual&&!$missing)continue;
+            $state='DESCRIPTOR_NOT_VERIFIED';
+            if($blocked)$state='DESCRIPTOR_QUARANTINED';
+            elseif($bound){
+                $state='DESCRIPTOR_BOUND_ONLY';
+                if(($record['registered']??null)===true&&($record['materialized']??null)===true){
+                    $state='SERVER_CONSTRUCTION_ACCEPTED';
+                    if($server==='mad4b-chatgpt'){
+                        $state='ADAPTER_INVENTORY_UNVERIFIED';
+                        if(($catalog['observed']??null)===true&&($catalog['ready']??null)===true&&$actual&&!$missing)
+                            $state='ADAPTER_INVENTORY_VERIFIED';
+                        elseif($missing||(($catalog['ready']??null)===true&&!$actual))$state='NOT_IN_ADAPTER_INVENTORY';
+                    }
+                }
+            }
+            $out['servers'][$server]=array('state'=>$state,'descriptor_bound'=>$bound,
+                'authorizing'=>false,'execution_performed'=>false);
+        }
+        if($out['servers']){$out['state']='EXACT_ADMISSION_EVIDENCE_OBSERVED';ksort($out['servers']);}
+        return $out;
+    }
+
 	/** Verify only already-bound tools; preserve explicit quarantine diagnostics. */
 	public static function verified_subset( $server_id, array $requested, array $evidence ) {
 		$verified = array_fill_keys( array_keys( $evidence['bindings'] ?? array() ), true );

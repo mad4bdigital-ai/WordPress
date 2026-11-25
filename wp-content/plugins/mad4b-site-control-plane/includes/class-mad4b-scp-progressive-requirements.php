@@ -144,8 +144,19 @@ final class MAD4B_SCP_Progressive_Requirements {
         $routing_transports=array();
         $routing_epochs=array();
         $qualification_counts=array();
+        $admission=null;
+        if(true===($input['federated']??false)&&($routing||true===($input['include_descriptor']??false))
+            &&class_exists('MAD4B_SCP_Policy',false)&&MAD4B_SCP_Policy::can_admin()===true
+            &&class_exists('MAD4B_SCP_Servers',false)&&class_exists('MAD4B_SCP_Server_Registration_Evidence',false)){
+            try{$admission=MAD4B_SCP_Servers::registration_status();}catch(Throwable $e){}
+        }
 		foreach ( $result['results'] as &$row ) {
             if ( '' !== $group || $hierarchy ) continue;
+            if(is_array($admission)){
+                $exact=$row['target_ability_name']??$row['related_ability']??$row['executor']??'';
+                if(is_string($exact)&&$exact!=='')
+                    $row['catalog_admission_evidence']=MAD4B_SCP_Server_Registration_Evidence::observe_ability_admission($exact,$admission);
+            }
             if(!empty($row['discovery_only'])){
                 if($routing){
                     $row['routing_preview']=self::routing_preview($row,null);

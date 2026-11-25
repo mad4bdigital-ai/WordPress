@@ -536,4 +536,11 @@ $alternate['historical_receipts']['observed_at']=time()-1201;
 check(MAD4B_SCP_Progressive_Requirements::company_qualification_order($blocked,$alternate)['state']==='SITE_PROVIDER_PREFLIGHT_REQUIRED','Stale history not preferred evidence');
 $alternate['authorizing']=true;
 check(MAD4B_SCP_Progressive_Requirements::company_qualification_order($blocked,$alternate)['state']==='NO_PROVIDER_CANDIDATE','Authorizing projection rejected');
+// Current registration evidence is attached only to explicit federated descriptor requests.
+require_once dirname(__DIR__).'/includes/class-mad4b-scp-server-registration-evidence.php';
+if(true){class MAD4B_SCP_Servers {public static function registration_status(){return array('mad4b-read'=>array('registered'=>false,'capability_descriptor_evidence'=>array('blockers'=>array('vendor/create-cruise:descriptor_binding_unverified'))));}}}
+$ad=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'vendor/create-cruise','include_descriptor'=>true,'filters'=>array('source'=>'wordpress_abilities_runtime')));
+check($ad['results'][0]['catalog_admission_evidence']['servers']['mad4b-read']['state']==='DESCRIPTOR_QUARANTINED','Discovery exposes exact original catalog admission blocker');
+$ad=MAD4B_SCP_Progressive_Requirements::discover(array('intent'=>'vendor.create-cruise'));
+check(!isset($ad['results'][0]['catalog_admission_evidence']),'Ordinary discovery remains unchanged');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
