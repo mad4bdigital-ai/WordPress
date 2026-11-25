@@ -143,6 +143,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			$registered[$row['target_ability_name']]=$row['id'];
 		$counts=array();$unresolved=0;$linked=0;
 		$missing_by_requirement=array('optional'=>0,'required'=>0,'unspecified'=>0);
+		$incoming=array();
 		foreach($items as &$row){
 			$refs=array();
 			if(($row['capability_family']??'')==='canonical_operation_registry')$refs=array('declared_planner'=>$row['planner']??'','declared_executor'=>$row['executor']??'');
@@ -158,12 +159,17 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 					$classification=$requirement===false?'optional':($requirement===true?'required':'unspecified');
 					++$missing_by_requirement[$classification];
 					$edges[count($edges)-1]['runtime_requirement']=$classification;
-				}else{++$linked;$counts[$kind]=($counts[$kind]??0)+1;}
+				}else{
+                    ++$linked;$counts[$kind]=($counts[$kind]??0)+1;
+                    $incoming[$target][]=array('source_id'=>$row['id'],'relation'=>$kind,'authorizing'=>false);
+                }
 			}
 			if($edges)$row['identity_edges']=$edges;
 		}
 		unset($row);
-		return array('rows'=>$items,'registered_identity_count'=>count($registered),'resolved_edge_count'=>$linked,'unresolved_edge_count'=>$unresolved,'unresolved_by_requirement'=>$missing_by_requirement,'relation_counts'=>$counts,'equivalence_inferred'=>false,'authorizing'=>false);
+        foreach($items as &$row) if(isset($incoming[$row['id']])) $row['incoming_identity_edges']=$incoming[$row['id']];
+        unset($row);
+		return array('rows'=>$items,'reverse_indexed_identity_count'=>count($incoming),'registered_identity_count'=>count($registered),'resolved_edge_count'=>$linked,'unresolved_edge_count'=>$unresolved,'unresolved_by_requirement'=>$missing_by_requirement,'relation_counts'=>$counts,'equivalence_inferred'=>false,'authorizing'=>false);
 	}
 	private static function adapter_declaration_rows() {
 		$out=array('state'=>'UNAVAILABLE','rows'=>array(),'invalid_count'=>0);
