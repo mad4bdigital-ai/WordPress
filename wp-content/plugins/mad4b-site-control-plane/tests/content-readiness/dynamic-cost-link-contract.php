@@ -26,3 +26,15 @@ parse_str(parse_url($url,PHP_URL_QUERY),$q);
 check(($q['page']??'')==='mad4b-product-cost-review'&&($q['product_id']??'')==='57562','exact product review route');
 check(($q['currency']??'')==='EUR'&&($q['adults']??'')==='2'&&($q['date']??'')==='2027-01-03','context retained');
 check(!isset($q['untrusted']),'unrecognized context excluded');
+
+function get_edit_post_link($id,$context='display'){return 'post:'.$id;}
+function get_edit_term_link($id,$taxonomy){return 'term:'.$taxonomy.':'.$id;}
+$link=new ReflectionMethod('MAD4B_SCP_Content_Readiness_Alerts','issue_review_url');
+$mail=new ReflectionMethod('MAD4B_SCP_Content_Readiness_Alerts','suppress_board_modify_mail');
+$row=['source'=>'mad4b-dynamic-cost-readiness','object_id'=>57562,'source_evidence'=>['context'=>['currency'=>'EUR','adults'=>2]]];
+check(str_contains($link->invoke(null,$row,true),'product_id=57562'),'board task routes to exact cost review');
+check($link->invoke(null,$row)===$link->invoke(null,$row,true),'admin and board share cost route');
+check($link->invoke(null,['source'=>'mad4b-destination-term-integrity','object_id'=>7])==='term:destinations:7','destination edit route retained');
+check($link->invoke(null,['source'=>'native','object_id'=>7])==='post:7','ordinary post edit route retained');
+check($mail->invoke(null,$row)===true,'dynamic cost board modification mail suppressed');
+check($mail->invoke(null,['source'=>'native'])===false,'ordinary board mail unchanged');

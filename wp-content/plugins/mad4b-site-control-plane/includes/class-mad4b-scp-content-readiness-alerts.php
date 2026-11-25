@@ -409,7 +409,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         }
         // Native board service enforces stage membership. Source ID is the issue fingerprint.
         $subject='['.strtoupper($row['severity']).'] '.$row['code'].' #'.$row['object_id'];
-        $link=$row['object_id']?get_edit_post_link($row['object_id'],'raw'):'';
+        $link=self::issue_review_url($row,true);
         $taskChecklist='';
         if (($row['source']??'')==='mad4b-google-ttd-pricing') {
             foreach(['price','fees_and_taxes','occupancy','availability','checkout_match'] as $name) {
@@ -425,7 +425,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         $assigned=MAD4B_SCP_Readiness_Workflow_Options::assigned_user($row);
         if($assigned)$taskData['assignees']=array($assigned);
         try {
-            $svc=$ratePlan?new class extends \FluentBoards\App\Services\TaskService {public function sendMailAfterTaskModify($column,$assigneeIds,$taskId){return;}}:new \FluentBoards\App\Services\TaskService();
+            $svc=self::suppress_board_modify_mail($row)?new class extends \FluentBoards\App\Services\TaskService {public function sendMailAfterTaskModify($column,$assigneeIds,$taskId){return;}}:new \FluentBoards\App\Services\TaskService();
             $task=$svc->createTask($taskData,$board);
         } catch (Throwable $e) {
             return new WP_Error('mad4b_readiness_board_provider_failed','Fluent Boards rejected task creation.');
@@ -436,6 +436,18 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         update_option(self::STORE,$issues,false);
         self::audit('board_task_created',array('issue'=>$issue_id,'task_id'=>$taskId));
         return array('status'=>'created','task_id'=>$taskId);
+    }
+    private static function issue_review_url(array $row,$raw=false) {
+        $id=(int)($row['object_id']??0);
+        if(!$id)return '';
+        if(class_exists('MAD4B_Dynamic_Cost_Alerts_V1',false) && MAD4B_Dynamic_Cost_Alerts_V1::costLink($row))
+            return MAD4B_Dynamic_Cost_Alerts_V1::url($id,(array)($row['source_evidence']['context']??array()));
+        if(($row['source']??'')==='mad4b-destination-term-integrity')
+            return get_edit_term_link($id,'destinations');
+        return $raw?get_edit_post_link($id,'raw'):get_edit_post_link($id);
+    }
+    private static function suppress_board_modify_mail(array $row) {
+        return in_array(($row['source']??''),array('mad4b-rate-planner','mad4b-dynamic-cost-readiness'),true);
     }
     public static function batch_sync() {
         if(!current_user_can('manage_options'))
@@ -570,7 +582,7 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         echo '<p class="description">Showing '.($totalRows?((($issuePage-1)*100)+1):0).'-'.min($issuePage*100,$totalRows).' of '.$totalRows.' matching issues.</p>';
         echo '<table class="widefat striped"><thead><tr><th>Severity</th><th>Source</th><th>Issue</th><th>Status</th><th>Fluent Boards</th></tr></thead><tbody>';
         foreach(array_slice($rows,($issuePage-1)*100,100) as $row) {
-            $url=$row['object_id']?get_edit_post_link($row['object_id']):'';
+            $url=self::issue_review_url($row);
             $label=esc_html((string)$row['post_type'].' #'.(int)$row['object_id']);
             if($url)$label='<a href="'.esc_url($url).'">'.$label.'</a>';
             $evidence=(array)($row['source_evidence']??array());
