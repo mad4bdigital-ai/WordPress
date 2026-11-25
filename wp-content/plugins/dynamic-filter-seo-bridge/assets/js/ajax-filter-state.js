@@ -14,6 +14,50 @@
     }
     if (!cfg.endpoint) { return; }
 
+    // Native JSF checkboxes already support data-relational-operator="AND".
+    // On a direct URL with an explicit, valid operator, provide that native
+    // configuration BEFORE JSF creates filter instances. This is a DOM input
+    // option, not an overwrite of JSF's currentQuery, signed AJAX or counts.
+    function configureNativeDirectLinkOperators() {
+        var state = prettyPathState();
+        if (!state.valid || !state.group || !state.query) { return; }
+        var supported = Array.isArray(cfg.supportedJsfVersions) ? cfg.supportedJsfVersions.map(String) : [];
+        if (supported.indexOf(String(cfg.jsfVersion || '')) === -1) { return; }
+        var separator = state.group.indexOf('/');
+        if (separator <= 0) { return; }
+        var provider = state.group.slice(0, separator);
+        var queryId = state.group.slice(separator + 1);
+        Object.keys(state.query).forEach(function (key) {
+            if (key.indexOf('_tax_query_') !== 0) { return; }
+            var data = state.query[key];
+            // Local Staging parser historically supplied comma-separated strings;
+            // the canonical #733 parser supplies arrays for explicit operators.
+            // Accept both validated forms without assigning native currentQuery.
+            var parts = Array.isArray(data) ? data.map(String) :
+                (typeof data === 'string' ? data.split(',').map(function (v) { return v.trim(); }) : []);
+            if (parts.length < 3 || parts.length > 21) { return; }
+            var op = parts[parts.length - 1];
+            if (op !== 'operator_AND' && op !== 'operator_IN') { return; }
+            var selected = parts.slice(0, -1);
+            if (selected.length < 2 ||
+                selected.some(function (v) { return !/^[A-Za-z0-9_-]{1,100}$/.test(v) || /^operator_/i.test(v); }) ||
+                selected.filter(function (v, i) { return selected.indexOf(v) === i; }).length !== selected.length) { return; }
+            var taxonomy = key.slice('_tax_query_'.length);
+            Array.prototype.forEach.call(document.querySelectorAll('.jet-checkboxes-list[data-smart-filter="checkboxes"][data-query-type="tax_query"]'), function (el) {
+                if (el.getAttribute('data-query-var') !== taxonomy || el.getAttribute('data-content-provider') !== provider || el.getAttribute('data-query-id') !== queryId) { return; }
+                var options = Array.prototype.map.call(el.querySelectorAll('input[data-url-value]'), function (input) {
+                    return String(input.getAttribute('data-url-value') || '');
+                });
+                if (!selected.every(function (slug) { return options.indexOf(slug) !== -1; })) { return; }
+                // Native checkbox processData appends operator_AND only when
+                // two or more actual inputs are selected; allow it to do so.
+                if (op === 'operator_AND') { el.setAttribute('data-relational-operator', 'AND'); }
+                else { el.removeAttribute('data-relational-operator'); }
+            });
+        });
+    }
+    document.addEventListener('jet-smart-filters/before-init', configureNativeDirectLinkOperators, { capture: true, once: true });
+
     var timers = {}, sequences = {}, controllers = {}, activeKeys = {}, eventSeenKeys = {}, initialSemanticKeys = {};
     var initialized = false, runtimeBlockedSignature = '';
     var userFilterGesture = false;
@@ -179,13 +223,20 @@
             else { el.setAttribute(name, value); }
         });
     }
+    function isBackgroundContainer(el) {
+        return readPresentationAttribute(el, 'background-source') !== null;
+    }
     function remember(el) {
         if (!initialValues || initialValues.has(el)) { return; }
-        initialValues.set(el, { html: el.innerHTML, text: el.textContent, href: el.hasAttribute('href') ? el.getAttribute('href') : null, src: el.hasAttribute('src') ? el.getAttribute('src') : null, srcset: el.hasAttribute('srcset') ? el.getAttribute('srcset') : null, gallery: readGalleryAttribute(el), attachmentId: readPresentationAttribute(el, 'attachment-id'), backgroundImage: el.style && typeof el.style.backgroundImage !== 'undefined' ? el.style.backgroundImage : null });
+        initialValues.set(el, { html: isBackgroundContainer(el) ? null : el.innerHTML, text: isBackgroundContainer(el) ? null : el.textContent, href: el.hasAttribute('href') ? el.getAttribute('href') : null, src: el.hasAttribute('src') ? el.getAttribute('src') : null, srcset: el.hasAttribute('srcset') ? el.getAttribute('srcset') : null, gallery: readGalleryAttribute(el), attachmentId: readPresentationAttribute(el, 'attachment-id'), backgroundImage: el.style && typeof el.style.backgroundImage !== 'undefined' ? el.style.backgroundImage : null });
     }
     function restoreAttribute(el, name) { if (!initialValues) { return; } var original = initialValues.get(el); if (!original) { return; } var value = original[name]; if (value === null || typeof value === 'undefined') { el.removeAttribute(name); } else { el.setAttribute(name, value); } }
     function syncSectionVisibility(el) { if (!el || typeof el.closest !== 'function') { return; } var section = el.closest('[data-dfsb-live-section],[data-etg-dfsb-live-section]'); if (!section) { return; } var text = (section.textContent || '').replace(/\s+/g, ' ').trim(); if (text) { section.removeAttribute('hidden'); } else { section.setAttribute('hidden', 'hidden'); } }
-    function restoreElement(el) { if (!initialValues) { return; } var original = initialValues.get(el); if (!original) { return; } el.innerHTML = original.html; restoreAttribute(el, 'href'); restoreAttribute(el, 'src'); restoreAttribute(el, 'srcset'); writeGalleryAttribute(el, original.gallery); writePresentationAttribute(el, 'attachment-id', original.attachmentId); if (el.style && original.backgroundImage !== null) { el.style.backgroundImage = original.backgroundImage; } writePresentationAttribute(el, 'live-content', null); writePresentationAttribute(el, 'live-html', null); if (boundGroups) { boundGroups.delete(el); } syncSectionVisibility(el); }
+    function restoreElement(el) { if (!initialValues) { return; } var original = initialValues.get(el); if (!original) { return; } if (original.html !== null) { el.innerHTML = original.html; } restoreAttribute(el, 'href'); restoreAttribute(el, 'src'); restoreAttribute(el, 'srcset'); writeGalleryAttribute(el, original.gallery); writePresentationAttribute(el, 'attachment-id', original.attachmentId); if (el.style && original.backgroundImage !== null) { el.style.backgroundImage = original.backgroundImage; } writePresentationAttribute(el, 'live-content', null); writePresentationAttribute(el, 'live-html', null); if (boundGroups) { boundGroups.delete(el); } if (isBackgroundContainer(el)) {
+        el.removeAttribute('data-dfsb-media-last-applied');
+        var gallery = []; try { gallery = JSON.parse(original.gallery || '[]'); } catch (error) { gallery = []; }
+        emitDFSBEvent('dfsb/media-updated', { source: 'archive_fallback', target: 'gallery', gallery: Array.isArray(gallery) ? gallery : [], element: el, slot: readPresentationAttribute(el, 'media-slot') || '' });
+    } else { syncSectionVisibility(el); } }
     function elementGroup(el) { var own = (el.getAttribute('data-etg-dfsb-group') || '').trim(); if (own) { return own; } if (typeof el.closest === 'function') { var parent = el.closest('[data-etg-dfsb-group]'); if (parent) { return (parent.getAttribute('data-etg-dfsb-group') || '').trim(); } } return 'auto'; }
     function elementsFor(selector, key) { var auto = autoGroupKey(); return Array.prototype.filter.call(document.querySelectorAll(selector), function (el) { var group = elementGroup(el); if (!group || group === 'auto') { return !!auto && auto === key; } return group === key; }); }
 

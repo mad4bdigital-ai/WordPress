@@ -26,5 +26,13 @@ const valueStart=source.indexOf('    function applyValue('),valueEnd=source.inde
 ctx.applyValue(node,{type:'html',value:'<b>example</b>'});assert.equal(node.getAttribute('data-dfsb-live-html'),'1');ctx.applyValue(node,{type:'text',value:'example'});assert.equal(node.getAttribute('data-dfsb-live-html'),null);assert.equal(node.getAttribute('data-etg-dfsb-live-html'),null);assert.equal(node.getAttribute('data-dfsb-live-content'),'1');
 node.setAttribute('data-etg-dfsb-media-target','src');ctx.applyMedia(node,{image:{url:'/example.jpg'}},'hero','group');assert.equal(node.getAttribute(id),null);assert.equal(node.getAttribute(oldId),null);ctx.applyMedia(node,{image:{id:56,url:'/new.jpg'}},'hero','group');assert.equal(node.getAttribute(id),'56');assert.equal(node.getAttribute(oldId),'56');ctx.applyMedia(node,{},'hero','group');assert.equal(node.getAttribute(id),'12');assert.equal(node.getAttribute(oldId),'12');
 assert.ok(!source.includes("'fallback','attachment-id','live-content','live-html'"));
+const events=[];ctx.emitDFSBEvent=(name,detail)=>events.push({name,detail});
+for(const name of ['data-etg-dfsb-background-source','data-dfsb-background-source']){
+ const container=el({[name]:'meta_field',[modern]:'[1]','data-dfsb-media-last-applied':'old'});
+ let child={identity:'listing'};Object.defineProperty(container,'innerHTML',{get(){return '<div>listing</div>';},set(){throw Error('must not replace native child DOM');}});
+ container.child=child;ctx.remember(container);ctx.writeGalleryAttribute(container,'[2]');ctx.restoreElement(container);
+ assert.equal(container.child,child);assert.equal(container.getAttribute(modern),'[1]');assert.equal(container.getAttribute(old),'[1]');assert.equal(container.getAttribute('data-dfsb-media-last-applied'),null);
+ assert.equal(events.at(-1).name,'dfsb/media-updated');assert.equal(JSON.stringify(events.at(-1).detail.gallery),'[1]');
+}
 console.log('DFSB_NEUTRAL_LIVE_ATTRIBUTES: PASS');
 console.log('DFSB_NEUTRAL_GALLERY_STATE: PASS (legacy, neutral, conflict, absent, update, clear, reset)');
