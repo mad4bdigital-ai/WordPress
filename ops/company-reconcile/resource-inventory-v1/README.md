@@ -160,3 +160,12 @@ backup contents, capture time, database origin, completeness or restore
 success. The database identity digest is declared, not independently verified.
 No native backup provider, restore authority, dispatch or database CAS is
 created by this review. The isolated recovery lab remains separate evidence.
+
+Historical backup review checks a private regular gzip artifact in place,
+with bounded stream expansion and stable file descriptor metadata. It binds
+its digest and compressed size to the existing historical receipt and exact
+company/environment labels. No SQL contents are emitted or imported. This
+is an integrity observation, not signed capture provenance, a current target
+identity/preimage binding, or independent restore proof. The observed
+historical Wayfatours receipt explicitly reports restore_import_success=false.
+The existing Redis backup freshness monitor is not a MariaDB backup provider.
