@@ -96,21 +96,14 @@ add_action('plugins_loaded', static function (): void {
 // Currency rendering is presentation functionality: independent of checkout.
 // Preserve the source-native owner when the original Commerce bootstrap loaded it.
 add_action('plugins_loaded', static function (): void {
-    if (shortcode_exists('pricing_header_switcher')) return;
-    $presentation = defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true;
-    $commerce = defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED === true;
-    if (!$presentation && !$commerce) return;
-    require_once __DIR__ . '/modules/commerce/pricing-header-switcher.php';
+    MAD4B_Company_Runtime_Capability_Contract_V1::load_presentation_ui(15);
 }, 15);
 
 
 // Load the original public price renderer in tenant Presentation-only mode.
 // It owns just the public shortcode and its CSS, never checkout or pricing writes.
 add_action('plugins_loaded', static function (): void {
-    $presentation=defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true;
-    $commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED===true;
-    if (!$presentation || $commerce) return;
-    require_once __DIR__.'/modules/commerce/local-tour-public-price-v1.php';
+    MAD4B_Company_Runtime_Capability_Contract_V1::load_presentation_ui(25);
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {

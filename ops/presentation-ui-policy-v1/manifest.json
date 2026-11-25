@@ -1,0 +1,13 @@
+{
+  "parent": "9da8ed6a7fe7369ee67e26675364e856d6d1d0b0",
+  "paths": [
+    "wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php",
+    "wp-content/plugins/mad4b-commerce/mad4b-commerce.php"
+  ],
+  "original_ui_priorities": [
+    15,
+    25
+  ],
+  "release_authorized": false,
+  "live_mutation": false
+}
