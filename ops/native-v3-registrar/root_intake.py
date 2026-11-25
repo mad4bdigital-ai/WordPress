@@ -132,7 +132,7 @@ def main():
              'REGISTRATION_READBACK_CHANGED')
         subject = identity(verified[0], verified[-1])
         need(subject['state'] == 'OWNER_IDENTITY_VERIFIED', 'ACTIVE_OWNER_REQUIRED')
-        print(json.dumps({'operation': a.operation, 'scope': SCOPE, 'owner': subject,
+        print(json.dumps({'operation': 'owner.identity.enroll', 'scope': SCOPE, 'owner': subject,
                           'revision': verified[-1]['revision'], 'reused': current is not None,
                           'registration_sha256':expected_digest,'registration_readback_verified':True,
                           'authorization_conferred':False,'job_dispatched':False}, sort_keys=True))
