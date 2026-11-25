@@ -97,7 +97,7 @@ class MAD4B_SCP_Provider_Compatibility_Certification {
   $base = array( 'risk' => 'read', 'structural_compatible' => true, 'read_eligible' => true, 'surface_exposed' => true, 'capability_contract_digest' => str_repeat( 'b', 64 ) );
   return array( 'contract' => 'mad4b.provider-capability-certification-result.v1', 'provider_id' => $id, 'artifact' => array( 'runtime_artifact_fingerprint' => hash( 'sha256', self::$version . $id ), 'installed_version' => self::$version ), 'capabilities' => array(
    'read' => array_merge($base,['abilities'=>[$id.'/read-item',$id.'/latent-item'],'mounted_abilities'=>[$id.'/read-item']]),
-   'write' => array_merge( $base, array( 'risk' => 'bounded_write', 'read_eligible' => false, 'write_eligible' => self::$verified, 'reversible' => true, 'behavioral_evidence' => array( 'behavioral_verified' => self::$verified, 'rollback_verified' => self::$verified ) ) ),
+   'write' => array_merge( $base, array( 'risk' => 'bounded_write', 'read_eligible' => false, 'write_eligible' => self::$verified, 'reversible' => true, 'behavioral_evidence' => array( 'contract'=>'mad4b.provider-behavioral-evidence.v1','provider_id'=>$id,'capability_id'=>'write','artifact_fingerprint'=>hash('sha256',self::$version.$id),'capability_contract_digest'=>str_repeat('b',64),'state'=>self::$verified?'verified':'missing','behavioral_verified' => self::$verified, 'rollback_verified' => self::$verified,'accepted_receipt'=>self::$verified?['behavioral_verified'=>true,'rollback_verified'=>true,'evidence_digest'=>str_repeat('f',64),'expires_at'=>time()+3600]:[] ) ) ),
    'broken' => array_merge( $base, array( 'structural_compatible' => false, 'read_eligible' => false ) ),
    'malformed' => self::$malformed ? 'invalid' : array_merge( $base, array( 'read_eligible' => false ) ),
   ) );
@@ -248,6 +248,13 @@ MAD4B_SCP_Adaptive_Runtime_Convergence::observe(); MAD4B_SCP_Adaptive_Runtime_Co
 $fresh = MAD4B_SCP_Adaptive_Runtime_Convergence::status( array( 'include_capabilities' => true ) );
 check( 'ACTIVE' === $fresh['providers']['alpha']['capabilities']['write']['state'], 'Verified bounded capability required a static version allowlist' );
 check( 'contract_unchanged' === $fresh['providers']['alpha']['capability_diff']['write'], 'Artifact identity confused with contract compatibility' );
+MAD4B_SCP_Policy::$admin=true;
+$observed=MAD4B_SCP_Adaptive_Runtime_Convergence::status(['provider_id'=>'alpha','include_admission'=>true]);
+$behavior=$observed['providers']['alpha']['admission_observation']['items']['write']['native_behavioral_observation'];
+check($behavior['state']==='NATIVE_EVIDENCE_OBSERVED'&&$behavior['evidence_digest']===str_repeat('f',64)&&$behavior['rollback_observed']&&!$behavior['tools_call_proven'],'native receipt identity preserved without external proof');
+$stored=$GLOBALS['options'][MAD4B_SCP_Adaptive_Runtime_Convergence::OPTION];$expired=$stored;$expired['providers']['alpha']['behavioral_observation_map']['write']['expires_at']=time()-1;$expired['seal']=$seal_registry->invoke(null,$expired);$GLOBALS['options'][MAD4B_SCP_Adaptive_Runtime_Convergence::OPTION]=$expired;
+$view=MAD4B_SCP_Adaptive_Runtime_Convergence::status(['provider_id'=>'alpha','include_admission'=>true]);check($view['providers']['alpha']['admission_observation']['items']['write']['native_behavioral_observation']['state']==='NATIVE_EVIDENCE_EXPIRED_SINCE_OBSERVATION','expiry reflected without provider recheck');
+$GLOBALS['options'][MAD4B_SCP_Adaptive_Runtime_Convergence::OPTION]=$stored;MAD4B_SCP_Policy::$admin=false;
 $delta=$fresh['providers']['alpha']['qualification_diff'];
 check($delta['write']['state']==='CURRENT_EVIDENCE_NO_ACTION'&&$delta['write']['artifact_changed']&&$delta['write']['assessment_changed'],'new artifact requires fresh native evidence, not historical reuse');
 check($delta['broken']['state']==='REVIEW_CHANGED_CAPABILITY','changed artifact with unresolved capability remains review');

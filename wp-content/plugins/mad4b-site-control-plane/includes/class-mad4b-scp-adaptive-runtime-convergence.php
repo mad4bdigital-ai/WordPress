@@ -430,6 +430,19 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
         return array('declared'=>array_keys($declared),'mounted'=>array_keys($mounted));
     }
 
+    /** Descriptive native evidence, not proof of an external MCP call. */
+    private static function behavioral_observation($provider,$id,$artifact,array $row) {
+        $e=$row['behavioral_evidence']??null;
+        $out=array('state'=>'EVIDENCE_UNOBSERVED','scope'=>'native_capability_only','authorizing'=>false,'tools_call_proven'=>false);
+        if(!is_array($e)||($e['contract']??null)!=='mad4b.provider-behavioral-evidence.v1')return $out;
+        $state=$e['state']??'';
+        $out['source_state']=is_string($state)&&preg_match('/^[a-z_]{1,64}$/D',$state)?$state:'unknown';
+        if($state!=='verified'||($e['behavioral_verified']??null)!==true){$out['state']='NATIVE_EVIDENCE_NOT_VERIFIED';return $out;}
+        $receipt=$e['accepted_receipt']??null;$digest=$row['capability_contract_digest']??null;
+        if(($e['provider_id']??null)!==$provider||($e['capability_id']??null)!==$id||($e['artifact_fingerprint']??null)!==$artifact||($e['capability_contract_digest']??null)!==$digest||!is_string($artifact)||!preg_match('/^[a-f0-9]{64}$/D',$artifact)||!is_string($digest)||!preg_match('/^[a-f0-9]{64}$/D',$digest)||!is_array($receipt)||($receipt['behavioral_verified']??null)!==true||!is_string($receipt['evidence_digest']??null)||!preg_match('/^[a-f0-9]{64}$/D',$receipt['evidence_digest'])||!is_int($receipt['expires_at']??null)){$out['state']='NATIVE_EVIDENCE_BINDING_UNVERIFIED';return $out;}
+        return array_merge($out,array('state'=>'NATIVE_EVIDENCE_OBSERVED','evidence_digest'=>$receipt['evidence_digest'],'artifact_fingerprint'=>$artifact,'capability_contract_digest'=>$digest,'expires_at'=>$receipt['expires_at'],'rollback_observed'=>($e['rollback_verified']??null)===true&&($receipt['rollback_verified']??null)===true));
+    }
+
     /** Joins sealed provider mapping to already observed request-local registration.
      * Does not construct a server, invoke an ability or assert protocol acceptance. */
     private static function qualification_admission(array $observation,$registrations,$details) {
@@ -447,7 +460,9 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
                     }
                 }
                 $out['state_counts'][$state]=($out['state_counts'][$state]??0)+1;
-                if($details)$out['items'][$id]=array('state'=>$state,'abilities'=>$rows,'authorizing'=>false);
+                $behavior=$observation['behavioral_observation_map'][$id]??array('state'=>'EVIDENCE_UNOBSERVED','authorizing'=>false,'tools_call_proven'=>false);
+                if(($behavior['state']??null)==='NATIVE_EVIDENCE_OBSERVED'&&($behavior['expires_at']??0)<=time())$behavior['state']='NATIVE_EVIDENCE_EXPIRED_SINCE_OBSERVATION';
+                if($details)$out['items'][$id]=array('state'=>$state,'abilities'=>$rows,'native_behavioral_observation'=>$behavior,'authorizing'=>false);
             }
         }
         if(!$details)unset($out['items']);
@@ -607,10 +622,11 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 						'state' => 'ISOLATED', 'error_code' => 'provider_observation_failed', 'capabilities' => array(), 'authorizing' => false, 'observed_at' => gmdate( 'c' ) );
 					continue;
 				}
-				$capabilities = array(); $diff = array(); $ability_map=array();
+				$capabilities = array(); $diff = array(); $ability_map=array(); $behavioral_map=array();
 				foreach ( $assessment['capabilities'] ?? array() as $id => $row ) {
 					$capabilities[ $id ] = self::reduce_capability( is_array( $row ) ? $row : array() );
                     if(is_array($row)&&is_array($row['abilities']??null)&&is_array($row['mounted_abilities']??null)) $ability_map[$id]=self::admission_ability_map($row);
+                    if(is_array($row))$behavioral_map[$id]=self::behavioral_observation($provider,$id,$assessment['artifact']['runtime_artifact_fingerprint']??'', $row);
 					$old = $registry['providers'][ $provider ]['capabilities'][ $id ] ?? array();
 					$diff[ $id ] = empty( $old ) ? 'new_capability' : ( ( $old['contract_digest'] ?? '' ) === $capabilities[ $id ]['contract_digest'] ? 'contract_unchanged' : 'contract_changed' );
 				}
@@ -619,7 +635,7 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
                     $assessment['artifact']['runtime_artifact_fingerprint']??'',($previous['profile_digest']??null)===$profile_digest);
 				$registry['providers'][ $provider ] = array( 'contract' => self::RECEIPT_CONTRACT, 'provider_id' => $provider, 'generation' => $generation, 'observation_epoch' => $epoch,
 					'artifact_fingerprint' => $assessment['artifact']['runtime_artifact_fingerprint'] ?? '', 'installed_version' => $assessment['artifact']['installed_version'] ?? '',
-					'capabilities' => $capabilities, 'capability_diff' => $diff, 'qualification_diff' => $qualification_diff, 'admission_ability_map'=>$ability_map, 'observed_at' => gmdate( 'c' ), 'authorizing' => false );
+					'capabilities' => $capabilities, 'capability_diff' => $diff, 'qualification_diff' => $qualification_diff, 'admission_ability_map'=>$ability_map, 'behavioral_observation_map'=>$behavioral_map, 'observed_at' => gmdate( 'c' ), 'authorizing' => false );
 			}
 			$cursor += self::SLICE_SIZE; $pending = $cursor < count( $providers );
 			if ( ! $pending ) {
@@ -798,7 +814,7 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
             $observation['qualification_work']=self::qualification_work($provider_id,$observation);
             if(!$details)unset($observation['qualification_work']['items']);
             if($include_admission)$observation['admission_observation']=self::qualification_admission($observation,is_array($registrations)?$registrations:null,$details);
-            unset($observation['admission_ability_map']);
+            unset($observation['admission_ability_map'],$observation['behavioral_observation_map']);
             if (isset($observation['qualification_diff'])) $observation['qualification_diff_counts']=array_count_values(array_column($observation['qualification_diff'],'state'));
 			if ( ! $details ) unset( $observation['capabilities'], $observation['capability_diff'], $observation['qualification_diff'] );
 		}
