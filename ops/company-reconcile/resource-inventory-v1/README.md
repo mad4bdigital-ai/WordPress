@@ -58,3 +58,10 @@ incomplete result is not a successful snapshot. This is not full DDL parity:
 check expressions, generated expressions, triggers, referential actions
 and provider ownership still require separate proof. The original pinned
 remote resource probe is unchanged. No new remote operation or SQL grant.
+
+The source reference review consumes an existing structural census and exact
+Git HEAD. It discovers literal site-prefix table references in tracked plugin
+PHP, excludes test/vendor/legacy fixtures, and identifies possible consumers.
+References (even unique ones) are not evidence of ownership, activation or
+migration authority. Computed table names and untracked third-party plugins
+remain unresolved. Target-only tables are preserved.
