@@ -189,3 +189,24 @@ central Staging and Wayfatours Production, with no standalone databases in
 the authenticated inventory. This is a cross-snapshot service metadata join,
 not an independent container-to-component proof or proof that the standalone
 backup API supports a service component. No backup or restore is executed.
+
+The staging schema capture candidate uses the original native host authority,
+exact dynamic SQL target and fixed local metadata reader. It accepts one
+existing base table from the observed WordPress prefix, captures only its
+DDL using mariadb-dump --no-data --skip-triggers, and checks the target,
+connection fingerprint and observed table metadata before and after capture.
+The result is a private gzip artifact plus a nonauthorizing receipt. No row
+backup, trigger coverage, restore test, full schema verification, atomic
+CAS or production eligibility is claimed. An incomplete artifact without a
+receipt is not a completed capture. This is a source-tree candidate, not an
+enrolled MCP operation or deployed native executor upgrade.
+
+The selected-table staging capture was exercised on the central JetEngine
+media rights table. The private gzip artifact passed digest verification and
+was imported only into an empty, network-isolated, disposable MariaDB
+11.8.9 instance. The restored table was empty and its same-options schema
+redump had the exact uncompressed digest of the capture. This validates
+that specific schema artifact, not the excluded rows, triggers or full
+company recovery. The capture receipt and independent lab result remain
+separate. Run the restore lab only with the documented disposable tmpfs
+container and no company mounts or network.

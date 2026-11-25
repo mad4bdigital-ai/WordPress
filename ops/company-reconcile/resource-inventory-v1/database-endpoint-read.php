@@ -8,4 +8,4 @@ echo wp_json_encode(['contract'=>'mad4b.database.wordpress-endpoint-observation.
     'site_uuid'=>MAD4B_SCP_Site_Profile::site_uuid(),
     'origin'=>untrailingslashit(home_url()),'environment'=>wp_get_environment_type(),
     'enrolled'=>MAD4B_SCP_Site_Profile::site_urls_match_enrollment(),
-    'endpoint_sha256'=>$hash,'read_only'=>true,'authorizing'=>false,'mutation_performed'=>false]);
+    'endpoint_sha256'=>$hash,'table_prefix'=>$wpdb->prefix,'read_only'=>true,'authorizing'=>false,'mutation_performed'=>false]);
