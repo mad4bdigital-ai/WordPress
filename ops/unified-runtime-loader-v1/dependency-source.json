@@ -1,0 +1,24 @@
+{
+  "contract": "mad4b.runtime-dependency-preflight.v2",
+  "checked_utc": "2026-11-25T12:39:46.075223+00:00",
+  "map_sha256": "e4686205bfe51cf6fbe3e29866ad9dd971eca5d729cec2a0229ad797ee6de17a",
+  "count": 379,
+  "direct_dependency_edges": 3,
+  "forward_dependency_edges": [
+    [
+      "001-mad4b-shared-presentation-provider.php",
+      "098-presentation-policy-context.php"
+    ],
+    [
+      "305-mad4b-central-ssh-command-intake.php",
+      "305-mad4b-original-sealed-rebind.php"
+    ],
+    [
+      "306-mad4b-central-vps-broker.php",
+      "306-mad4b-original-core-recovery.php"
+    ]
+  ],
+  "cycles": [],
+  "issues": [],
+  "verdict": "PASS"
+}
