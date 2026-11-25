@@ -9,6 +9,6 @@ foreach($it as $f){if($f->getExtension()!=='php'||$f->getFilename()==='AssetVers
  foreach($m[1] as $path){check(is_file($root.'/'.$path),'missing '.$path);check(AssetVersion::forPath($path)===hash_file('sha256',$root.'/'.$path),'content hash '.$path);$files[$path]=true;$consumers++;}
  check(strpos($s,'filemtime(')===false,'mtime version remains');
 }
-check($consumers===18&&count($files)===18,'complete enqueue census');check(AssetVersion::forPath('../dynamic-filter-seo-bridge.php')==='test-release','invalid path fallback');check(AssetVersion::forPath('assets/js/absent.js')==='test-release','missing fallback');
+check($consumers===19&&count($files)===19,'complete enqueue census');check(AssetVersion::forPath('../dynamic-filter-seo-bridge.php')==='test-release','invalid path fallback');check(AssetVersion::forPath('assets/js/absent.js')==='test-release','missing fallback');
 check(AssetVersion::forPath('assets/js/ajax-filter-state.js')!==AssetVersion::forPath('assets/js/ajax-taxonomy-reconcile.js'),'independent file versions');
 echo "PASS: $consumers enqueue paths, content hashes, independent versions and fallback\n";

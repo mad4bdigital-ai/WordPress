@@ -1,10 +1,8 @@
 (function () {
     'use strict';
-    // MAD4B staging: repair native JSF controls following a Listing/Elementor
+    // Repair native JSF controls following a Listing/Elementor
     // DOM replacement. Do not implement a parallel filter, URL or AJAX path.
-    var QUERY_ID = 'tours_query_archive';
     var SELECTOR = '.jet-filter[jsf-filter]';
-    var MAX_NODES = 80;
     var running = false;
     var scheduled = false;
     var bound = false;
@@ -12,28 +10,35 @@
     var lastReported = '';
     var ownedListeners = new WeakMap();
     var ownedNodes = [];
+    var ownedIdentities = new WeakMap();
     var detachedSince = new WeakMap();
+    var detachedSweepTimer = null;
 
     function runtime() {
+        var cfg = window.DFSB_AJAX || window.ETGDFSB_AJAX || {};
+        var supported = Array.isArray(cfg.supportedJsfVersions) ? cfg.supportedJsfVersions.map(String) : [];
+        if (supported.indexOf(String(cfg.jsfVersion || '')) === -1) return null;
         var j = window.JetSmartFilters;
         return j && typeof j.initFilter === 'function' && j.filterGroups &&
-            j.events && typeof j.events.subscribe === 'function' &&
+            j.events && typeof j.events.subscribe === 'function' && j.events.channels && typeof j.events.channels === 'object' &&
             window.jQuery && typeof window.jQuery === 'function' ? j : null;
     }
 
     function identity(el) {
+        // Composite and additional-provider controls require their own native lifecycle.
+        if ((el.matches && el.matches('.jet-smart-filters-hierarchy,[data-additional-providers]')) || el.querySelector('[data-additional-providers]')) return null;
         var data = el.querySelector('[data-filter-id][data-content-provider][data-query-id]');
         if (!data) { return null; }
         var id = Number(data.getAttribute('data-filter-id'));
         var provider = String(data.getAttribute('data-content-provider') || '');
         var queryId = String(data.getAttribute('data-query-id') || '');
-        if (!Number.isSafeInteger(id) || id <= 0 || queryId !== QUERY_ID ||
+        if (!Number.isSafeInteger(id) || id <= 0 || !/^[a-z0-9_-]+$/i.test(queryId) ||
             !/^[a-z0-9_-]+$/i.test(provider)) { return null; }
         return { id: id, key: provider + '/' + queryId };
     }
 
     function sameFilter(filter, id) {
-        return filter && Number(filter.filterId) === id && filter.$container &&
+        return filter && !filter.isHierarchy && !filter.isAdditional && Number(filter.filterId) === id && filter.$container &&
             filter.$container[0] && filter.$container[0].nodeType === 1;
     }
 
@@ -86,11 +91,14 @@
             }
             if (!detachedSince.has(element)) {
                 detachedSince.set(element, now);
+                if (detachedSweepTimer === null) {
+                    detachedSweepTimer = window.setTimeout(function () { detachedSweepTimer = null; schedule(); }, 250);
+                }
                 continue;
             }
             // Permit short Elementor detach/reattach windows.
             if (now - detachedSince.get(element) < 250) { continue; }
-            var ident = identity(element);
+            var ident = ownedIdentities.get(element) || identity(element);
             if (!ident) { continue; }
             var group = jsf.filterGroups[ident.key];
             if (!group || !Array.isArray(group.filters) || group.isAjaxLoading) { continue; }
@@ -111,6 +119,7 @@
                 }
             }
             detachedSince.delete(element);
+            ownedIdentities.delete(element);
             ownedNodes.splice(i, 1);
         }
     }
@@ -120,21 +129,20 @@
         if (running) { return; }
         var j = runtime();
         if (!j) { return; }
-        // Constrain to sites that actually expose the archive's native JSF group.
-        if (!j.filterGroups['jet-engine/' + QUERY_ID] || !j.events.channels || typeof j.events.channels !== 'object') { return; }
+        // Only existing native group/filter identities may be repaired.
         running = true;
-        var rebound = 0, removed = 0, seen = 0;
+        var rebound = 0, removed = 0;
+        var changedGroups = Object.create(null);
         var contexts = Object.create(null);
         try {
             sweepDetachedSubscriptions(j);
             var elements = document.querySelectorAll(SELECTOR);
             // Pass 1: attach every newly-rendered node before pruning. Some
             // templates display the same filter in desktop and popup markup.
-            for (var n = 0; n < elements.length && seen < MAX_NODES; n += 1) {
+            for (var n = 0; n < elements.length; n += 1) {
                 var el = elements[n];
                 var ident = identity(el);
                 if (!ident || !el.isConnected) { continue; }
-                seen += 1;
                 var group = j.filterGroups[ident.key];
                 if (!group || !Array.isArray(group.filters) || group.isAjaxLoading) { continue; }
                 var matches = group.filters.filter(function (f) { return sameFilter(f, ident.id); });
@@ -142,7 +150,7 @@
                 var ctxKey = ident.key + '#' + ident.id;
                 var ctx = contexts[ctxKey];
                 if (!ctx) {
-                    ctx = contexts[ctxKey] = { group: group, id: ident.id, nodes: [], failed: false };
+                    ctx = contexts[ctxKey] = { group: group, key: ident.key, id: ident.id, nodes: [], failed: false };
                 }
                 ctx.nodes.push(el);
                 var exists = matches.some(function (f) { return f.$container[0] === el; });
@@ -168,8 +176,10 @@
                             continue;
                         }
                         ownedListeners.set(el, added);
+                        ownedIdentities.set(el, ident);
                         if (ownedNodes.indexOf(el) === -1) { ownedNodes.push(el); }
                         rebound += 1;
+                        changedGroups[ident.key] = true;
                     } catch (_) {
                         appendedListeners(j, before).forEach(function (entry) {
                             var channel = j.events.channels[entry.channel] || [];
@@ -197,6 +207,7 @@
                         unbindOwned(j, f.$container[0]);
                         ctx.group.filters.splice(i, 1);
                         removed += 1;
+                        changedGroups[ctx.key] = true;
                     }
                 }
             });
@@ -208,7 +219,8 @@
                     document.dispatchEvent(new CustomEvent('dfsb/jsf-native-rebind', {
                         detail: {
                             rebound: rebound, detached_references_removed: removed,
-                            native_jsf_only: true, query_id: QUERY_ID
+                            native_jsf_only: true, groups: Object.keys(changedGroups),
+                            query_id: Object.keys(changedGroups).length === 1 ? Object.keys(changedGroups)[0].split('/')[1] : ''
                         }
                     }));
                 }
@@ -241,7 +253,7 @@
             for (var n = 0; n < nodes.length; n += 1) {
                 var el = nodes[n];
                 if (el.nodeType !== 1) { continue; }
-                if ((el.matches && el.matches('.jet-filter,.mad4b-tours-filter-stack,.elementor-popup-modal')) ||
+                if ((el.matches && el.matches('.jet-filter,.elementor-popup-modal')) ||
                     (el.querySelector && el.querySelector('.jet-filter'))) { return true; }
             }
         }
