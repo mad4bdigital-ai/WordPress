@@ -1,0 +1,21 @@
+import sys
+import unittest
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from compare import field_type_drift, index
+
+class MetaFields(unittest.TestCase):
+    def test_matches_parent_and_field_not_position(self):
+        a = index([{'slug':'tour','field_types':{'duration':'number','title':'text'}}],('slug',))
+        b = index([{'slug':'tour','field_types':{'title':'text','duration':'text'}}],('slug',))
+        result = field_type_drift(a,b)
+        self.assertEqual(result['differences'],[{'definition':'tour','field':'duration',
+                         'source_type':'number','target_type':'text'}])
+        self.assertFalse(result['mutation_eligible'])
+
+    def test_unknown_and_ambiguous_are_not_deletions(self):
+        a = {('tour',):[{'field_types':{'price':'number'}}]}
+        for row in ([{'field_types':None}], a[('tour',)]*2):
+            result = field_type_drift(a,{('tour',):row})
+            self.assertEqual(result['differences'],[])
+            self.assertEqual(result['matched_definitions_unresolved'],1)

@@ -28,6 +28,27 @@ def resources(a,b,keys):
             'unresolved_target_identity':len(b)-sum(len(v) for v in y.values()),
             'raw_elementor_hash_different':sum(i.get('data_sha256')!=j.get('data_sha256') for i,j in pairs) if keys[-2]=='kind' else None,
             'semantic_equivalence_verified':False,'mutation_eligible':False}
+def field_type_drift(source, target):
+    changes = []
+    compared = 0
+    unavailable = 0
+    for identity in sorted(source.keys() & target.keys()):
+        left, right = source[identity], target[identity]
+        if len(left) != 1 or len(right) != 1:
+            unavailable += 1
+            continue
+        a, b = left[0].get('field_types'), right[0].get('field_types')
+        if not isinstance(a, dict) or not isinstance(b, dict):
+            unavailable += 1
+            continue
+        compared += 1
+        for name in sorted(a.keys() | b.keys()):
+            if a.get(name) != b.get(name):
+                changes.append({'definition': identity[0], 'field': name,
+                                'source_type': a.get(name), 'target_type': b.get(name)})
+    return {'matched_definitions_compared': compared, 'matched_definitions_unresolved': unavailable,
+            'differences': changes, 'mutation_eligible': False}
+
 def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
     if policy.get('contract')!='mad4b.company-start-reconcile-completeness.v1':raise ValueError('POLICY_CONTRACT_INVALID')
     if source.get('contract')!=CONTRACT or target.get('contract')!=CONTRACT:raise ValueError('INVENTORY_CONTRACT_INVALID')
@@ -56,7 +77,7 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
         a=source['jet_definitions'].get(k);b=target['jet_definitions'].get(k)
         if not isinstance(a,list) or not isinstance(b,list):observations['jet_definitions'][k]={'state':'NOT_OBSERVED'};continue
         x,y=index(a,('slug',)),index(b,('slug',))
-        observations['jet_definitions'][k]={'source_count':len(a),'target_count':len(b),'unresolved_source_identity':len(a)-sum(len(v) for v in x.values()),'unresolved_target_identity':len(b)-sum(len(v) for v in y.values()),'ambiguous_keys':sum(len(v)!=1 for v in x.values())+sum(len(v)!=1 for v in y.values()),'source_only':sorted(k[0] for k in x.keys()-y.keys()),'target_only':sorted(k[0] for k in y.keys()-x.keys()),'raw_definition_hash_different':sum(x[k][0]['definition_sha256']!=y[k][0]['definition_sha256'] for k in x.keys()&y.keys() if len(x[k])==len(y[k])==1)}
+        observations['jet_definitions'][k]={'source_count':len(a),'target_count':len(b),'unresolved_source_identity':len(a)-sum(len(v) for v in x.values()),'unresolved_target_identity':len(b)-sum(len(v) for v in y.values()),'ambiguous_keys':sum(len(v)!=1 for v in x.values())+sum(len(v)!=1 for v in y.values()),'source_only':sorted(k[0] for k in x.keys()-y.keys()),'target_only':sorted(k[0] for k in y.keys()-x.keys()),'meta_field_types':field_type_drift(x,y),'raw_definition_hash_different':sum(x[k][0]['definition_sha256']!=y[k][0]['definition_sha256'] for k in x.keys()&y.keys() if len(x[k])==len(y[k])==1)}
     # Existing policy is authoritative for scope; missing adapters are explicit.
     mapping={'target_identity':['identity'],'plugin_activation':['plugins'],'provider_dependency_graph':['plugins','registered_widgets'],'post_taxonomy_schema':['post_types','taxonomies','jet_definitions','definition_tables'],'tenant_field_mapping':['selected_definition_options','jet_definitions'],'wpml_translations':['languages','default_language','wpml_policy_maps'],'jetengine_queries_options':['resources','definition_option_names','selected_definition_options'],'jetsmartfilters_target_index':['resources','definition_tables'],'elementor_theme_conditions':['resources','registered_widgets'],'brand_kit_page_options':['resources','selected_definition_options'],'dynamic_tag_bindings':['registered_widgets'],}
     checks=[]
