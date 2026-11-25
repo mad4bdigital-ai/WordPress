@@ -4,6 +4,9 @@
     // Expand phase: new consumers subscribe to dfsb/*; old saved scripts still
     // receive exactly one etg-dfsb/* event with the same payload.
     function emitDFSBEvent(name, detail) {
+        if (name.indexOf('dfsb/ajax-presentation-') === 0 && detail) {
+            detail = Object.assign({}, detail, { editorial_auto_group: autoGroupKey() });
+        }
         document.dispatchEvent(new CustomEvent(name, { detail: detail }));
         if (name.indexOf('dfsb/') === 0) {
             document.dispatchEvent(new CustomEvent('etg-' + name, { detail: detail }));

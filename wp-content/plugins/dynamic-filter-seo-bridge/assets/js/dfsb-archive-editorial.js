@@ -24,7 +24,37 @@
     status.setAttribute('aria-live', 'polite');
     status.hidden = true;
     panel.appendChild(status);
-    var pending = false, error = false, noResults = false, scheduled = false, running = false;
+    var states = Object.create(null), autoGroup = '', globalError = false, scheduled = false, running = false;
+    function declaredGroup(el) {
+      var own = el.getAttribute && (el.getAttribute('data-etg-dfsb-group') || el.getAttribute('data-dfsb-group'));
+      if (own) return own.trim() || 'auto';
+      var parent = el.closest && el.closest('[data-etg-dfsb-group],[data-dfsb-group]');
+      return parent && parent !== el ? declaredGroup(parent) : 'auto';
+    }
+    function relevantGroups() {
+      var nodes = panel.querySelectorAll('[data-etg-dfsb-token],[data-dfsb-token],[data-etg-dfsb-slot],[data-dfsb-slot],[data-etg-dfsb-media-slot],[data-dfsb-media-slot]');
+      var groups = Array.prototype.map.call(nodes.length ? nodes : [panel], declaredGroup);
+      return groups.map(function (key) { return key === 'auto' ? autoGroup : key; }).filter(function (key, i, all) { return key && all.indexOf(key) === i; });
+    }
+    function transition(kind, e) {
+      var data = e && e.detail || {};
+      var key = data.group || (data.provider && data.query_id ? data.provider + '/' + data.query_id : '');
+      if (typeof data.editorial_auto_group === 'string') autoGroup = data.editorial_auto_group;
+      else if (!autoGroup && key) autoGroup = key; // legacy event without resolved scope
+      // Unscoped historical notifications are used only for a single known group.
+      var groups = relevantGroups();
+      if (!key && kind !== 'blocked' && groups.length === 1) key = groups[0];
+      if (!key && kind === 'start' && groups.length === 0) return;
+      if (key) {
+        if (groups.indexOf(key) !== -1) globalError = false;
+        if (kind === 'reset') delete states[key];
+        else states[key] = { pending: kind === 'start', error: kind === 'blocked', zero: kind === 'updated' && data.result_count_authoritative === true && data.result_count === 0 };
+      } else if (kind === 'blocked') {
+        if (data.reason === 'jsf_runtime_contract_unavailable') { states = Object.create(null); globalError = true; }
+        else if (!groups.length) globalError = true;
+      } else if (kind === 'reset' && !groups.length) globalError = false;
+      schedule();
+    }
     function update() {
       if (running) return;
       running = true;
@@ -54,7 +84,11 @@
           if (text.length > 100) previously.push(text);
         }
       });
-      var notice = error ? labels[3] : pending ? labels[0] : noResults ? labels[1] :
+      var relevant = relevantGroups().map(function (key) { return states[key] || {}; });
+      var pending = relevant.some(function (state) { return state.pending; });
+      var error = globalError || relevant.some(function (state) { return state.error; });
+      var noResults = relevant.length > 0 && relevant.every(function (state) { return state.zero; });
+      var notice = pending ? labels[0] : error ? labels[3] : noResults ? labels[1] :
         !populated ? labels[2] : '';
       if (status.textContent !== notice) status.textContent = notice;
       status.hidden = !notice;
@@ -68,16 +102,10 @@
       scheduled = true;
       window.requestAnimationFrame(update);
     }
-    document.addEventListener('dfsb/ajax-presentation-start', function () { pending = true; error = false; schedule(); });
-    document.addEventListener('dfsb/ajax-presentation-updated', function (e) {
-      var data = e && e.detail || {};
-      pending = false; error = false;
-      noResults = data.result_count_authoritative === true && data.result_count === 0;
-      schedule();
+    ['start','updated','blocked','reset'].forEach(function (kind) {
+      document.addEventListener('dfsb/ajax-presentation-' + kind, function (e) { transition(kind, e); });
     });
-    document.addEventListener('dfsb/ajax-presentation-blocked', function () { pending = false; error = true; schedule(); });
-    document.addEventListener('dfsb/ajax-presentation-reset', function () { pending = false; error = false; noResults = false; schedule(); });
-    document.addEventListener('etg-dfsb/ajax-presentation-reset', function () { pending = false; error = false; noResults = false; schedule(); });
+    document.addEventListener('etg-dfsb/ajax-presentation-reset', function (e) { transition('reset', e); });
     document.addEventListener('dfsb/presentation-updated', schedule);
     // AJAX and Elementor emit explicit events. Observing our own text/hidden
     // mutations causes extra work and visual re-layout during hydration.
