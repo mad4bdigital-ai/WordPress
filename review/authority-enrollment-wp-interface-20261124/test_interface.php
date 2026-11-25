@@ -17,7 +17,7 @@ class WP_CLI {
 }
 require $argv[1];
 function check($v,$s){if(!$v){fwrite(STDERR,"FAIL $s\n");exit(1);}echo "PASS $s\n";}
-$c='MAD4B_Authority_Enrollment_Read_Interface';$r=$c::read();check($r['next_step']==='INDEPENDENT_REGISTRAR_AND_PREDECESSOR_REQUIRED','missing offer');
+$c='MAD4B_Authority_Enrollment_Read_Interface';$r=$c::read();check($r['next_step']==='CHECK_CENTRAL_OWNER_REGISTRATION','missing offer');
 MAD4B_Host_V3_Remote_Handoff::$offer=true;$r=$c::read();check($r['root_offer_reported_by_original_reader'] && !$r['exact_offer_binding_verified_by_interface'] && $r['next_step']==='VERIFY_EXACT_ORIGINAL_OFFER_AND_REVIEW_RECEIVER','dynamic original offer');
 MAD4B_Host_V3_Owner_Console::$write=true;$r=$c::read();check($r['standing_write_reported_by_original_reader'] && !$r['write_authorized_by_interface'] && !$r['enrollment_issued'],'does not confer authority');
 check(is_wp_error($c::read(['scope'=>'production'])),'no target override');

@@ -78,6 +78,21 @@ def main():
     history=load_history(STORE,pins,SCOPE)
     current=history[-1] if history else None
     owner=identity(history[0] if history else None,current)
+    if a.action == 'register' and a.operation == 'owner.identity.enroll':
+        need(all(value is None for value in (a.target, a.site_uuid, a.review_digest, a.receipt_sha256)),
+             'UNEXPECTED_ENROLLMENT_SELECTOR')
+        if current is None:
+            need(INTAKE.exists(), 'SIGNED_FOUNDATIONAL_REGISTRATION_REQUIRED')
+            doc = json.loads(root_blob(INTAKE, 16384))
+            need(doc.get('revision') == 1 and doc.get('state') == 'ACTIVE', 'ACTIVE_GENESIS_REQUIRED')
+            register(STORE, doc, pins, SCOPE)
+        verified = load_history(STORE, pins, SCOPE)
+        subject = identity(verified[0], verified[-1])
+        need(subject['state'] == 'OWNER_IDENTITY_VERIFIED', 'ACTIVE_OWNER_REQUIRED')
+        print(json.dumps({'operation': a.operation, 'scope': SCOPE, 'owner': subject,
+                          'revision': verified[-1]['revision'], 'reused': current is not None,
+                          'job_dispatched': False}, sort_keys=True))
+        return
     if a.action in ("hosted-signer-plan","register-hosted-certificate"):
         need(a.target and a.site_uuid and UUID.fullmatch(a.site_uuid),"EXACT_OWNER_SITE_REQUIRED")
         need(a.operation in ALLOWED and a.review_digest is None and a.receipt_sha256 is None,
