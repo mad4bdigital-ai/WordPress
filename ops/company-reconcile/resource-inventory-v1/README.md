@@ -150,3 +150,13 @@ docker run --rm --network none --cpus=1 --memory=768m \
   --tmpfs /var/lib/mysql:rw,size=384m --entrypoint /bin/bash -i \
   mariadb:11.8.9 -s < ops/company-reconcile/resource-inventory-v1/tests/database-recovery-lab.sh
 ```
+
+Backup evidence consistency review binds a declared backup artifact digest,
+company target identity and nonempty table scope to the exact census and
+structural preimage review. It rejects absent or changed table preimages,
+foreign targets and mismatched artifact digests. The caller must obtain the
+artifact digest independently; matching a declared digest is not proof of
+backup contents, capture time, database origin, completeness or restore
+success. The database identity digest is declared, not independently verified.
+No native backup provider, restore authority, dispatch or database CAS is
+created by this review. The isolated recovery lab remains separate evidence.
