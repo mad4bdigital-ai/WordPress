@@ -47,6 +47,7 @@ final class MAD4B_SCP_Operator_Journeys {
                     array( 'binding_apply', 'mad4b/deployment-binding-setup-apply', 'write' ),
                     array( 'binding_verify', 'mad4b/deployment-mode-status', 'read' ),
                     array( 'readiness', 'mad4b/write-authority-status', 'read' ),
+                    array( 'accountable_guidance', 'mad4b/operational-remediation-guidance', 'read' ),
                     array( 'plan', 'mad4b/staging-write-grant-reconciliation-plan', 'read' ),
                     array( 'execute', 'mad4b/staging-write-grant-reconcile', 'write' ),
                     array( 'verify', 'mad4b/write-authority-status', 'read' ),
@@ -60,6 +61,7 @@ final class MAD4B_SCP_Operator_Journeys {
                     array( 'dynamic_route_plan', 'mad4b/operation-route-plan', 'read' ),
                     array( 'discover', 'mad4b/operation-discover', 'read' ),
                     array( 'requirements', 'mad4b/progressive-requirements-plan', 'read' ),
+                    array( 'accountable_guidance', 'mad4b/operational-remediation-guidance', 'read' ),
                     array( 'prepare', 'mad4b/operational-remediation-prepare', 'read' ),
                     array( 'verify', 'mad4b/remote-operation-parity-status', 'read' ),
                 ),
@@ -154,6 +156,7 @@ final class MAD4B_SCP_Operator_Journeys {
                 'steps' => array(
                     array( 'diagnose', 'mad4b/session-safe-diagnostics', 'read' ),
                     array( 'work_items', 'mad4b/operational-remediation-status', 'read' ),
+                    array( 'accountable_guidance', 'mad4b/operational-remediation-guidance', 'read' ),
                     array( 'collect_evidence', 'mad4b/operational-acceptance-evidence', 'read' ),
                     array( 'alternatives', 'mad4b/brand-core-recovery-alternatives', 'read' ),
                     array( 'verify', 'mad4b/acceptance-result', 'read' ),

@@ -14,6 +14,7 @@ final class MAD4B_SCP_Operational_Remediation {
 	const CONTRACT = 'mad4b.operational-remediation-control.v1';
 	const STATUS_ABILITY = 'mad4b/operational-remediation-status';
 	const PREPARE_ABILITY = 'mad4b/operational-remediation-prepare';
+	const GUIDANCE_ABILITY = 'mad4b/operational-remediation-guidance';
 	const MAX_GATES = 128;
 	const MAX_ACTIONS = 256;
 
@@ -370,6 +371,19 @@ final class MAD4B_SCP_Operational_Remediation {
         echo '</tbody></table></div><p id="mad4b-no-blockers" class="mad4b-empty" hidden>No gates match your filters. Clear search or choose all owners.</p>';
         echo '</section></div>';
 	}
+    private static $owned_guidance = null;
+    public static function read_ability_names() {
+        if(!function_exists('wp_get_ability') || !(self::$owned_guidance instanceof WP_Ability))return array();
+        $a=wp_get_ability(self::GUIDANCE_ABILITY);
+        if($a!==self::$owned_guidance || $a->get_name()!==self::GUIDANCE_ABILITY || $a->get_category()!=='mad4b-read')return array();
+        $m=$a->get_meta();
+        if(($m['public']??null)!==false || ($m['show_in_rest']??null)!==false
+           || ($m['mcp']['public']??null)!==false || ($m['mcp']['surface']??null)!=='read'
+           || ($m['mcp']['non_authorizing']??null)!==true || ($m['annotations']['readonly']??null)!==true
+           || ($m['annotations']['destructive']??null)!==false || ($m['annotations']['idempotent']??null)!==true)return array();
+        return array($a->get_name());
+    }
+
 	public static function register_abilities() {
 		if ( ! function_exists( 'wp_register_ability' ) || ! function_exists( 'wp_has_ability' ) ) return;
 		$definitions = array(
@@ -380,6 +394,13 @@ final class MAD4B_SCP_Operational_Remediation {
 				'properties' => array(
 					'include_live_acceptance' => array( 'type' => 'boolean', 'default' => false ),
 				),
+				'required' => array(),
+			),
+			self::GUIDANCE_ABILITY => array(
+				'label' => 'Operational Remediation Guidance',
+				'description' => 'Read-only accountable next action and capability gaps. Never request approval for an unavailable route.',
+				'callback' => 'guidance',
+				'properties' => array(),
 				'required' => array(),
 			),
 			self::PREPARE_ABILITY => array(
@@ -397,7 +418,7 @@ final class MAD4B_SCP_Operational_Remediation {
 		);
 		foreach ( $definitions as $ability => $definition ) {
 			if ( wp_has_ability( $ability ) ) continue;
-			wp_register_ability( $ability, array(
+			$registered = wp_register_ability( $ability, array(
 				'label' => $definition['label'],
 				'description' => $definition['description'],
 				'category' => 'mad4b-read',
@@ -418,6 +439,7 @@ final class MAD4B_SCP_Operational_Remediation {
 					'annotations' => array( 'readonly' => true, 'destructive' => false, 'idempotent' => true ),
 				),
 			) );
+            if($ability===self::GUIDANCE_ABILITY && $registered instanceof WP_Ability)self::$owned_guidance=$registered;
 		}
 	}
 
@@ -519,6 +541,65 @@ final class MAD4B_SCP_Operational_Remediation {
 		$native = MAD4B_SCP_Staging_Certification::status( array( 'compact' => true ) );
 		return self::reduce( $native, is_array( $plan ) ? $plan : array(), $live );
 	}
+
+    /** Guidance uses canonical status, not caller supplied approval flags. */
+    public static function guidance( $input = array() ) {
+        $view = self::status( array( 'include_live_acceptance' => false ) );
+        return self::guidance_from_status( is_array( $view ) ? $view : array() );
+    }
+
+    public static function guidance_from_status( array $view ) {
+        $next = is_array( $view['primary_next_step'] ?? null ) ? $view['primary_next_step'] : array();
+        $items = is_array( $view['work_items'] ?? null ) ? $view['work_items'] : array();
+        $gate = (string) ( $next['focus_gate'] ?? '' );
+        $state = (string) ( $next['state'] ?? 'OBSERVATION_UNAVAILABLE' );
+        $name = (string) ( $next['next_ability'] ?? '' );
+        $route = '';
+        $route_state = 'READBACK_UNAVAILABLE';
+        // Do not offer a read tool as directly callable just because its
+        // name exists. Required arguments need a separate exact plan.
+        if ( self::GUIDANCE_ABILITY === $name || self::STATUS_ABILITY === $name ) {
+            $route_state = 'RECURSIVE_GUIDANCE_ROUTE';
+        } elseif ( self::verified_readback_ability( $name ) ) {
+            $ability = wp_get_ability( $name );
+            $schema = method_exists( $ability, 'get_input_schema' ) ? $ability->get_input_schema() : null;
+            if ( ! is_array( $schema ) || 'object' !== ( $schema['type'] ?? '' )
+                || ! function_exists( 'rest_validate_value_from_schema' ) ) {
+                $route_state = 'READBACK_SCHEMA_UNVERIFIED';
+            } elseif ( true !== rest_validate_value_from_schema( array(), $schema, 'guidance_input' ) ) {
+                $route_state = 'EXACT_READBACK_INPUT_REQUIRED';
+            } else {
+                $route = $name;
+                $route_state = 'EMPTY_INPUT_READBACK_VERIFIED';
+            }
+        }
+        $lane = 'operator';
+        foreach ( $items as $item ) {
+            if ( is_array( $item ) && '' !== $gate && $gate === ( $item['gate_id'] ?? '' ) ) {
+                $lane = (string) ( $item['owner'] ?? 'operator' );
+                break;
+            }
+        }
+        // This read-only surface has no evidence of an exact current approval
+        // receiver. It must not present an unavailable approval as a user task.
+        $integrity = true === ( $view['diagnostic_integrity_ready'] ?? false );
+        $gap = in_array( $state, array( 'CAPABILITY_GAP', 'READBACK_CONTRACT_UNVERIFIED', 'DISCOVER_EXISTING_NATIVE_CAPABILITY' ), true );
+        $next_action = ! $integrity ? 'RECONCILE_DIAGNOSTIC_EVIDENCE'
+            : ( $gap || '' === $route ? 'REVIEW_CAPABILITY_GAP' : 'READ_REGISTERED_EVIDENCE' );
+        $responsibility = $next_action === 'READ_REGISTERED_EVIDENCE' ? 'assistant_readback' : 'technical_operator';
+        return array(
+            'contract' => 'mad4b.operational-remediation-guidance.v1',
+            'site_uuid' => (string) ( $view['site_uuid'] ?? '' ),
+            'observed_state' => $state, 'focus_gate' => $gate, 'remediation_owner' => $lane,
+            'next_action' => $next_action, 'responsibility' => $responsibility,
+            'next_read_ability' => $route, 'read_ability_verified' => '' !== $route,
+            'read_route_state' => $route_state,
+            'approval_receiver_verified' => false, 'request_user_approval_now' => false,
+            'user_action_state' => 'NO_VERIFIED_USER_ACTION',
+            'guidance' => 'Inspect the verified readback or repair the missing technical capability. Request no approval until an independent exact approval receiver and current plan are verified.',
+            'read_only' => true, 'authorizing' => false, 'mutation_performed' => false,
+        );
+    }
 
 	public static function prepare( $input = array() ) {
 		$input = is_array( $input ) ? $input : array();

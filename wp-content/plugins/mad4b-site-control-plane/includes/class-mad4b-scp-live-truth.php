@@ -502,7 +502,7 @@ final class MAD4B_SCP_Live_Truth {
 		if ( ! $checks['no_wildcard_grants'] ) $blockers[] = 'wildcard_grants_detected';
 
 		$rest = self::local_rest_isolation();
-		$external_wpml = class_exists( 'MAD4B_SCP_Truth_Projection' ) ? MAD4B_SCP_Truth_Projection::external_wpml( true ) : array( 'required' => true, 'verified' => false, 'state' => 'pending', 'source_contract' => '', 'receipt' => array() );
+		$external_wpml = self::external_wpml_snapshot();
 		$checks['rest_enabled'] = ! empty( $rest['rest_enabled'] );
 		$checks['control_plane_not_on_rest_enabled_hook'] = empty( $rest['control_plane_filters_rest_enabled'] );
 		$checks['control_plane_not_on_rest_authentication_hook'] = empty( $rest['control_plane_filters_rest_authentication_errors'] );
@@ -593,6 +593,11 @@ final class MAD4B_SCP_Live_Truth {
 		);
 	}
 
+	/** Request-local diagnostic snapshot; never cache or change acceptance policy. */
+	private static function external_wpml_snapshot() {
+		return class_exists( 'MAD4B_SCP_Truth_Projection' ) ? MAD4B_SCP_Truth_Projection::external_wpml( true ) : array( 'required' => true, 'verified' => false, 'state' => 'pending', 'source_contract' => '', 'receipt' => array() );
+	}
+
 	public static function current_rest_compatibility() {
 		$diagnostic = class_exists( 'MAD4B_SCP_REST_Compatibility' ) ? MAD4B_SCP_REST_Compatibility::status() : array();
 		$local = self::local_rest_isolation();
@@ -602,7 +607,7 @@ final class MAD4B_SCP_Live_Truth {
 		$diagnostic['local_rest_isolation_ready'] = ! empty( $local['ready'] );
 		$diagnostic['wpml_internal_probe_role'] = 'diagnostic_only';
 		$diagnostic['wpml_internal_probe_blocks_local_certification'] = false;
-		$external_wpml = class_exists( 'MAD4B_SCP_Truth_Projection' ) ? MAD4B_SCP_Truth_Projection::external_wpml( true ) : array( 'required' => true, 'verified' => false, 'state' => 'pending', 'source_contract' => '', 'receipt' => array() );
+		$external_wpml = self::external_wpml_snapshot();
 		$diagnostic['external_wpml_acceptance_required'] = ! empty( $external_wpml['required'] );
 		$diagnostic['external_wpml_acceptance_verified'] = ! empty( $external_wpml['verified'] );
 		$diagnostic['external_wpml_acceptance_state'] = isset( $external_wpml['state'] ) ? (string) $external_wpml['state'] : 'pending';
@@ -620,7 +625,7 @@ final class MAD4B_SCP_Live_Truth {
 		$freshness = get_option( self::FRESHNESS_OPTION, array() );
 		$reasons = self::stale_reasons( $value, $freshness, $identity );
 		if ( empty( $reasons ) ) return $value;
-		$external_wpml = class_exists( 'MAD4B_SCP_Truth_Projection' ) ? MAD4B_SCP_Truth_Projection::external_wpml( true ) : array( 'required' => true, 'verified' => false, 'state' => 'pending', 'source_contract' => '', 'receipt' => array() );
+		$external_wpml = self::external_wpml_snapshot();
 
 		return array(
 			'contract' => class_exists( 'MAD4B_SCP_Write_Runtime_Certification' ) ? MAD4B_SCP_Write_Runtime_Certification::CONTRACT : 'mad4b.write-runtime-certification.v3',

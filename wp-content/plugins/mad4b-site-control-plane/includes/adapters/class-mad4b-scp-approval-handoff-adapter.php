@@ -18,7 +18,7 @@ final class MAD4B_SCP_Approval_Handoff_Adapter extends MAD4B_SCP_Adapter_Base {
     }
     public function ability_names() {
         return array(
-  'read' => array( 'mad4b/approval-decision-handoff', 'mad4b/approval-plan-reconcile' ),
+  'read' => array( 'mad4b/approval-decision-handoff', 'mad4b/approval-plan-reconcile', 'mad4b/approval-remote-status', 'mad4b/approval-ai-preflight' ),
   'content' => array(),
   'admin' => array(),
         );
@@ -36,6 +36,12 @@ final class MAD4B_SCP_Approval_Handoff_Adapter extends MAD4B_SCP_Adapter_Base {
     }
     public static function can_manage( $input = null ) { return current_user_can( 'manage_options' ); }
     public function register_abilities() {
+        $this->add_ability('mad4b/approval-ai-preflight', 'Inspect Exact AI Approval Eligibility',
+            'ai_preflight', array(__CLASS__, 'can_remote_read'), self::ai_preflight_schema());
+        $this->add_ability(
+            'mad4b/approval-remote-status', 'Inspect Remote Approval Readiness',
+            'remote_status', array(__CLASS__, 'can_remote_read'), $this->schema(array())
+        );
         $this->add_ability(
   'mad4b/approval-decision-handoff',
   'Inspect Human Approval Handoff',
@@ -63,6 +69,90 @@ final class MAD4B_SCP_Approval_Handoff_Adapter extends MAD4B_SCP_Adapter_Base {
   )
         );
     }
+    // REST and MCP share the same enrolled administrator check and read model.
+    public static function can_remote_read($input = null) {
+        return get_current_user_id() > 0 && current_user_can('manage_options')
+            && class_exists('MAD4B_SCP_Site_Profile')
+            && MAD4B_SCP_Site_Profile::user_is_enrolled(get_current_user_id());
+    }
+    public static function register_remote_routes() {
+        register_rest_route('mad4b-central/v1', '/approval-handoff/ai/preflight', array(
+            'methods'=>WP_REST_Server::CREATABLE,
+            'permission_callback'=>array(__CLASS__, 'can_remote_read'),
+            'callback'=>array(__CLASS__, 'ai_preflight'),
+        ));
+        register_rest_route('mad4b-central/v1', '/approval-handoff/status', array(
+            'methods'=>WP_REST_Server::READABLE,
+            'permission_callback'=>array(__CLASS__, 'can_remote_read'),
+            'callback'=>array(__CLASS__, 'remote_status'),
+        ));
+    }
+    private static function ai_preflight_schema() {
+        return array('type'=>'object','additionalProperties'=>false,'required'=>array('ticket_id','decision','expected_payload_sha256','expected_classification_sha256','operation_input'),'properties'=>array(
+            'ticket_id'=>array('type'=>'string','pattern'=>'^[a-fA-F0-9-]{36}$'),
+            'decision'=>array('type'=>'string','enum'=>array('approve','reject')),
+            'expected_payload_sha256'=>array('type'=>'string','pattern'=>'^[a-fA-F0-9]{64}$'),
+            'expected_classification_sha256'=>array('type'=>'string','pattern'=>'^[a-fA-F0-9]{64}$'),
+            'operation_input'=>array('type'=>'object','additionalProperties'=>true)));
+    }
+    public static function ai_preflight($input = null) {
+        if (!self::can_remote_read()) return new WP_Error('mad4b_remote_approval_admin_required','An authenticated enrolled administrator is required.',array('status'=>403));
+        if (is_object($input) && method_exists($input,'get_json_params')) $input=$input->get_json_params();
+        if (!class_exists('MAD4B_SCP_AI_Approval') || !class_exists('MAD4B_SCP_Approval_Tickets')) return new WP_Error('mad4b_ai_approval_runtime_unavailable','Original AI approval runtime unavailable.',array('status'=>503));
+        $required=self::ai_preflight_schema()['required'];
+        if (!is_array($input) || array_diff($required,array_keys($input)) || array_diff(array_keys($input),$required) || !is_string($input['ticket_id']) || !preg_match('/^[a-f0-9-]{36}$/Di',$input['ticket_id']) || !is_string($input['decision']) || !in_array($input['decision'],array('approve','reject'),true) || !is_array($input['operation_input'])) return new WP_Error('mad4b_ai_preflight_invalid','Exact AI decision input required.',array('status'=>400));
+        foreach (array('expected_payload_sha256','expected_classification_sha256') as $key) if (!is_string($input[$key]) || !preg_match('/^[a-f0-9]{64}$/Di',$input[$key])) return new WP_Error('mad4b_ai_preflight_invalid','Exact digest required.',array('status'=>400));
+        $ticket=MAD4B_SCP_Approval_Tickets::get(strtolower($input['ticket_id']));
+        if (!is_array($ticket)) return new WP_Error('mad4b_ai_preflight_ticket_missing','Exact ticket not found.',array('status'=>404));
+        $incident=($ticket['ability_name'] ?? '')==='mad4b/original305-incident-review' || ($ticket['provider'] ?? '')==='mad4b-original305-incident';
+        $state=$incident ? array('allowed'=>false,'blockers'=>array('independent_original_incident_authority_required')) : MAD4B_SCP_AI_Approval::delegation_status(MAD4B_SCP_AI_Approval::ABILITY,$input);
+        $eligible=($state['allowed'] ?? false)===true && !$incident;
+        return array('contract'=>'mad4b.ai-approval-preflight.v1','eligible_at_observation'=>$eligible,'blockers'=>array_values((array)($state['blockers'] ?? array())),
+            'next_ability'=>$eligible ? MAD4B_SCP_AI_Approval::ABILITY : '', 'independent_incident_review_required'=>$incident,
+            'read_only'=>true,'authorizing'=>false,'mutation_performed'=>false,'execution_authorized'=>false,'decision_recorded'=>false,'requires_original_decision_revalidation'=>true);
+    }
+    public static function remote_status($input = null) {
+        if (!self::can_remote_read()) return new WP_Error('mad4b_remote_approval_admin_required', 'An authenticated enrolled administrator is required.', array('status'=>403));
+        if (!class_exists('MAD4B_SCP_Approval_Decision_Admin') || !class_exists('MAD4B_SCP_Approval_Tickets')) return new WP_Error('mad4b_remote_approval_unavailable', 'Original approval runtime is unavailable.', array('status'=>503));
+        $c=MAD4B_SCP_Approval_Decision_Admin::current_candidate();
+        $profile=($c['profile_ready'] ?? false)===true;
+        $source=$profile && ($c['ready'] ?? false)===true;
+        $incident_available=is_callable(array('MAD4B_SCP_Original305_Incident_Review','status'));
+        $i=$incident_available ? MAD4B_SCP_Original305_Incident_Review::status() : array();
+        $o=$i['observation'] ?? array();
+        $fresh=($o['fresh'] ?? false)===true;
+        $hold=$fresh && ($o['legacy_hold_present'] ?? null)===true;
+        $readiness=$fresh && ($o['legacy_hold_present'] ?? null)===false && ($o['signed_readiness_admitted'] ?? false)===true && ($i['wordpress_original_signed_readiness_admitted'] ?? false)===true;
+        $staging=($c['environment'] ?? '')==='staging';
+        $authority=$staging && class_exists('MAD4B_SCP_Staging_Write_Authority') && MAD4B_SCP_Staging_Write_Authority::effective();
+        $blockers=array();
+        if (!$profile) $blockers[]='SITE_PROFILE_NOT_READY';
+        elseif (!$source) $blockers[]='EXACT_BUILD_PROVENANCE_NOT_READY';
+        if (!$incident_available) $blockers[]='ORIGINAL305_READ_PROVIDER_UNAVAILABLE';
+        if (!$fresh) $blockers[]='ORIGINAL305_OBSERVATION_UNAVAILABLE';
+        elseif ($hold) $blockers[]='ORIGINAL305_INDEPENDENT_INCIDENT_REVIEW_REQUIRED';
+        elseif (!$readiness) $blockers[]='ORIGINAL305_SIGNED_READINESS_NOT_OBSERVED';
+        if (!$staging) $blockers[]='ENVIRONMENT_SPECIFIC_AUTHORITY_REVIEW_REQUIRED';
+        elseif (!$authority) $blockers[]='STAGING_WRITE_AUTHORITY_NOT_READY';
+        $next=$hold ? 'ORIGINAL_FIRSTPARTY_HOLD_INCIDENT_REVIEW' : (!$profile ? 'RECONCILE_SITE_PROFILE' : (!$source ? 'RECONCILE_EXACT_BUILD' : (!$incident_available ? 'REVIEW_ORIGINAL305_CAPABILITY_GAP' : (!$fresh || !$readiness ? 'READ_ORIGINAL305_STATUS' : (!$authority ? 'REVIEW_EXISTING_WRITE_AUTHORITY' : 'RECONCILE_EXACT_OPERATION_PLAN')))));
+        return array('contract'=>'mad4b.approval-remote-status.v1', 'read_only'=>true,
+            'authorizing'=>false,'mutation_performed'=>false,'decision_exposed'=>false,'signature_issued'=>false,'execution_authorized'=>false,
+            'candidate'=>array('profile_ready'=>$profile,'ready'=>$source,'environment'=>(string)($c['environment'] ?? ''),'host'=>(string)($c['host'] ?? '')),
+            'original305'=>array('observation_fresh'=>$fresh,'hold_present'=>$fresh ? ($o['legacy_hold_present'] ?? null) : null,'signed_readiness_observed'=>$readiness,'ticket_engine_ready'=>($i['ticket_engine_ready'] ?? false)===true),
+            'blockers'=>$blockers,'next_action'=>$next,
+            'ai_approval'=>class_exists('MAD4B_SCP_AI_Approval') ? MAD4B_SCP_AI_Approval::dashboard_projection() : array('available'=>false,'read_only'=>true),
+            'routes'=>array('status'=>rest_url('mad4b-central/v1/approval-handoff/status'),
+                'incident_status'=>$incident_available ? rest_url('mad4b-central/v1/original305-incident-review/status') : '',
+                'incident_ticket_review'=>$incident_available ? rest_url('mad4b-central/v1/original305-incident-review/tickets') : '',
+                'incident_admin'=>$incident_available ? admin_url('tools.php?page=mad4b-original305-incident-review') : '',
+                'approval_admin'=>admin_url('admin.php?page=mad4b-approval-decisions'),
+                'ai_preflight'=>rest_url('mad4b-central/v1/approval-handoff/ai/preflight'),
+                'ai_preflight_ability'=>'mad4b/approval-ai-preflight','original_ai_decision_ability'=>'mad4b/approval-ai-decide',
+                'plan_reconciliation_ability'=>'mad4b/approval-plan-reconcile','ticket_readback_ability'=>'mad4b/approval-decision-handoff'),
+            'incident_mutation_requires_original_browser_authority'=>true,
+            'remote_transport_is_not_authority'=>true);
+    }
+
     public function reconcile_plan( $input ) {
         $input = is_array( $input ) ? $input : array();
         $agent_public_id = isset( $input['agent_public_id'] ) ? strtolower( trim( (string) $input['agent_public_id'] ) ) : '';
@@ -127,6 +217,19 @@ final class MAD4B_SCP_Approval_Handoff_Adapter extends MAD4B_SCP_Adapter_Base {
         return $result;
     }
 
+    /** Read-only owner handoff lifecycle; never grants execution authority. */
+    private static function handoff_progress( $status, array $blockers ) {
+        if ( in_array( $status, array( 'pending', 'approved' ), true ) ) {
+            if ( in_array( 'ticket_expired', $blockers, true ) ) return 'expired';
+            if ( in_array( 'candidate_binding_missing_or_stale', $blockers, true ) ) return 'stale';
+        }
+        if ( 'pending' === $status ) return empty( $blockers ) ? 'awaiting_owner_review' : 'review_blocked';
+        if ( 'approved' === $status ) return 'decision_recorded_revalidation_required';
+        if ( 'executing' === $status ) return 'execution_in_progress';
+        if ( in_array( $status, array( 'used', 'failed', 'revoked' ), true ) ) return $status;
+        return 'unknown_status';
+    }
+
     public function handoff( $input ) {
         $ticket_id = isset( $input['ticket_id'] ) ? strtolower( trim( (string) $input['ticket_id'] ) ) : '';
         if ( 1 !== preg_match( '/^[a-f0-9-]{36}$/', $ticket_id ) ) return new WP_Error( 'mad4b_approval_handoff_ticket_invalid', 'A valid exact approval ticket id is required.' );
@@ -175,6 +278,9 @@ final class MAD4B_SCP_Approval_Handoff_Adapter extends MAD4B_SCP_Adapter_Base {
   'target_execution_exposed' => false,
   'human_action_required' => true,
   'decision_surface' => 'wp_admin_human_only',
+  'handoff_progress' => self::handoff_progress( isset( $ticket['status'] ) ? (string) $ticket['status'] : '', $blockers ),
+  'execution_authorized_by_handoff' => false,
+  'approval_history_url' => admin_url( 'admin.php?page=' . MAD4B_SCP_Approval_Decision_Admin::PAGE_SLUG . '&view=history' ),
   'admin_page_url' => admin_url( 'admin.php?page=' . MAD4B_SCP_Approval_Decision_Admin::PAGE_SLUG ),
   'ticket' => array(
       'ticket_id' => $ticket_id,
@@ -204,3 +310,5 @@ final class MAD4B_SCP_Approval_Handoff_Adapter extends MAD4B_SCP_Adapter_Base {
 add_action( 'mad4b_scp_register_adapters', static function ( $registry ) {
     if ( is_object( $registry ) && method_exists( $registry, 'register' ) ) $registry->register( new MAD4B_SCP_Approval_Handoff_Adapter() );
 } );
+
+add_action('rest_api_init', array('MAD4B_SCP_Approval_Handoff_Adapter','register_remote_routes'));
