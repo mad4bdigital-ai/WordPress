@@ -46,7 +46,7 @@ function apply_filters($name,$value){
  );
  return $value;
 }
-function get_plugins(){ return array('unknown/unknown.php'=>array('Name'=>'Unknown Plugin','Version'=>'1.2.3','PluginURI'=>'https://example.invalid','Author'=>'Vendor','License'=>'GPLv2')); }
+function get_plugins(){ $items=array('unknown/unknown.php'=>array('Name'=>'Unknown Plugin','Version'=>'1.2.3','PluginURI'=>'https://example.invalid','Author'=>'Vendor','License'=>'GPLv2')); if(isset($GLOBALS['g1_demo_plugin_version']))$items['demo/demo.php']=array('Name'=>'Demo Plugin','Version'=>$GLOBALS['g1_demo_plugin_version']);return $items; }
 function did_action($name){ return 'rest_api_init'===$name?0:1; }
 function rest_get_server(){ throw new RuntimeException('REST lazy loader must not be invoked when rest_api_init was not observed.'); }
 function get_registered_meta_keys($type){ return 'post'===$type?array('public_key'=>array('type'=>'string','single'=>true),'api_secret'=>array('type'=>'string','single'=>true)):array(); }
@@ -307,6 +307,18 @@ check(in_array('content.inspect',$provider_delta['affected_operations'],true),'p
 check(in_array('pipeline:readonly_inspect',$provider_delta['affected_workflows'],true),'provider drift did not propagate to dependent workflow');
 check(!empty($provider_delta['dependency_impacts']),'dependency impact foundation was not reused');
 $GLOBALS['g1_provider_version']='1.0.0';
+MAD4B_SCP_Runtime_Evidence_Graph::clear_request_cache();
+$GLOBALS['g1_demo_plugin_version']='1.0';
+$plugin_before=MAD4B_SCP_Runtime_Evidence_Graph::snapshot(['refresh'=>true]);
+check(in_array('declares_exact_plugin_file',array_column($plugin_before['edges'],'relation'),true),'exact component plugin dependency absent');
+$GLOBALS['g1_demo_plugin_version']='2.0';
+$plugin_delta=MAD4B_SCP_Runtime_Evidence_Graph::diff(['before'=>$plugin_before]);
+check(!is_wp_error($plugin_delta)&&in_array('mad4b/example-read',$plugin_delta['affected_abilities'],true)&&in_array('content.inspect',$plugin_delta['affected_operations'],true),'plugin version drift did not reach dependent capability');
+check($plugin_delta['dependency_impact_coverage']['provider_count']===1&&$plugin_delta['dependency_impact_coverage']['plugin_count']===1&&$plugin_delta['dependency_impact_coverage']['complete']&&!$plugin_delta['dependency_impact_coverage']['authorizing'],'dependency impact coverage missing');
+$seeds=[];for($i=0;$i<35;$i++)$seeds[]=['kind'=>'providers','id'=>sprintf('fixture-%02d',$i)];
+$projection=(new ReflectionMethod('MAD4B_SCP_Runtime_Evidence_Graph','transitive_impact'))->invoke(null,$plugin_before,$plugin_before,[],$seeds);
+$coverage=$projection['dependency_impact_coverage'];check($coverage['attempted_count']===32&&$coverage['deferred_count']===3&&count($coverage['deferred_provider_ids'])===3&&!$coverage['complete'],'bounded impact deferrals must be explicit');
+unset($GLOBALS['g1_demo_plugin_version']);
 MAD4B_SCP_Runtime_Evidence_Graph::clear_request_cache();
 
 $many_hooks=array();

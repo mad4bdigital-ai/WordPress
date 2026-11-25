@@ -145,7 +145,7 @@ final class MAD4B_SCP_Runtime_Evidence_Graph {
 			'rest_api_initialized'=>function_exists('did_action') ? did_action('rest_api_init') > 0 : null,
 		);
 		$edges = self::edges( $nodes );
-		$edge_source_kinds=array('providers','components','abilities','schemas','operations','mcp_descriptors');
+		$edge_source_kinds=array('providers','components','abilities','schemas','operations','mcp_descriptors','plugins');
 		$edge_sources_complete=true;
 		foreach($edge_source_kinds as $edge_source_kind){
 			if(empty($collection_status[$edge_source_kind]['trustworthy_for_absence'])){$edge_sources_complete=false;break;}
@@ -277,6 +277,7 @@ final class MAD4B_SCP_Runtime_Evidence_Graph {
 			'affected_operations'=>$impact['affected_operations'],
 			'affected_workflows'=>$impact['affected_workflows'],
 			'dependency_impacts'=>$impact['dependency_impacts'],
+			'dependency_impact_coverage'=>$impact['dependency_impact_coverage'],
 			'impact_trustworthy'=>!empty($before['edge_status']['trustworthy_for_impact'])&&!empty($after['edge_status']['trustworthy_for_impact']),
 			'edge_status'=>array('before'=>$before['edge_status'],'after'=>$after['edge_status']),
 			'unrelated_compatible_read_count'=>$unrelated_reads,
@@ -424,13 +425,16 @@ final class MAD4B_SCP_Runtime_Evidence_Graph {
 			if(!empty($row['pipeline_profile'])) $workflows[]='pipeline:'.(string)$row['pipeline_profile'];
 		}
 		$workflows=array_values(array_unique($workflows)); sort($workflows,SORT_STRING);
-		$dependency_impacts=array();
-		if(class_exists('MAD4B_SCP_Dependency_Impact_Graph')&&method_exists('MAD4B_SCP_Dependency_Impact_Graph','inspect')){
+		$dependency_impacts=array();$dependency_attempted=0;
+		$dependency_source_available=class_exists('MAD4B_SCP_Dependency_Impact_Graph')&&method_exists('MAD4B_SCP_Dependency_Impact_Graph','inspect');
+		if($dependency_source_available){
 			foreach(array_slice($providers,0,32) as $provider){
+				++$dependency_attempted;
 				$impact=MAD4B_SCP_Dependency_Impact_Graph::inspect(array('provider_id'=>$provider));
 				if(is_array($impact)) $dependency_impacts[]=self::safe_row($impact);
 			}
 			foreach(array_slice($plugins,0,32) as $plugin){
+				++$dependency_attempted;
 				$impact=MAD4B_SCP_Dependency_Impact_Graph::inspect(array('plugin'=>$plugin));
 				if(is_array($impact)) $dependency_impacts[]=self::safe_row($impact);
 			}
@@ -440,6 +444,12 @@ final class MAD4B_SCP_Runtime_Evidence_Graph {
 			'affected_operations'=>$operations,
 			'affected_workflows'=>$workflows,
 			'dependency_impacts'=>array_slice($dependency_impacts,0,64),
+			'dependency_impact_coverage'=>array('source_available'=>$dependency_source_available,'provider_count'=>count($providers),'plugin_count'=>count($plugins),
+				'attempted_count'=>$dependency_attempted,'observed_count'=>count($dependency_impacts),'deferred_count'=>count($providers)+count($plugins)-$dependency_attempted,
+				'failed_count'=>$dependency_attempted-count($dependency_impacts),'traversal_complete'=>empty($queue),
+				'scope'=>'observed_graph_only','deferred_provider_ids'=>array_slice($providers,$dependency_source_available?32:0),'deferred_plugin_files'=>array_slice($plugins,$dependency_source_available?32:0),
+				'complete'=>$dependency_source_available&&empty($queue)&&!empty($before['edge_status']['trustworthy_for_impact'])&&!empty($after['edge_status']['trustworthy_for_impact'])&&$dependency_attempted===count($providers)+count($plugins)&&count($dependency_impacts)===$dependency_attempted,
+				'authorizing'=>false),
 		);
 	}
 
@@ -817,7 +827,12 @@ final class MAD4B_SCP_Runtime_Evidence_Graph {
 
 	private static function edges( array $nodes ) {
 		$edges=array();
-		$ability_ids=array(); $provider_ids=array(); $component_ids=array();
+		$ability_ids=array(); $provider_ids=array(); $component_ids=array(); $plugin_ids=array();
+		foreach($nodes['plugins']??array() as $row) if(is_array($row)&&is_string($row['id']??null)&&$row['id']!=='') $plugin_ids[$row['id']]=true;
+		foreach($nodes['components']??array() as $row) {
+			if(!is_array($row)||!is_string($row['id']??null)||!is_string($row['plugin_file']??null)||!isset($plugin_ids[$row['plugin_file']]))continue;
+			$edges[]=array('from'=>'component:'.$row['id'],'to'=>'plugin:'.$row['plugin_file'],'relation'=>'declares_exact_plugin_file');
+		}
 		foreach(isset($nodes['abilities'])&&is_array($nodes['abilities'])?$nodes['abilities']:array() as $row) if(is_array($row)&&!empty($row['id'])) $ability_ids[(string)$row['id']]=true;
 		foreach(isset($nodes['providers'])&&is_array($nodes['providers'])?$nodes['providers']:array() as $row) if(is_array($row)&&!empty($row['id'])) $provider_ids[(string)$row['id']]=true;
 		foreach(isset($nodes['components'])&&is_array($nodes['components'])?$nodes['components']:array() as $row) if(is_array($row)&&!empty($row['id'])) $component_ids[(string)$row['id']]=true;
