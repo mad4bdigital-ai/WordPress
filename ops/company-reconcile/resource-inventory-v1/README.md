@@ -103,3 +103,14 @@ observations from lexical candidates, and flags ambiguous providers or
 contradictory physical observations. A missing channel is explicit. Reports
 may have different observation times; the join is not a single live snapshot,
 ownership verification, migration plan or execution authorization.
+
+Registered JetEngine storage objects provide another observation within the
+JetEngine channel. With reviewed source pins, the local reader observes
+already registered relation instances and their DB/meta DB objects after
+normal runtime filters, without invoking callbacks or instantiating storage.
+Local relation IDs are checked against their registry keys. Registered
+metadata callback objects are inspected without executing closures. Their
+absence in WP-CLI is not proof of absence in every web request. Physical
+presence is checked separately; runtime tables outside the earlier census
+are reported, not silently added. These observations do not establish
+cross-site relation identity, row parity or migration authority.

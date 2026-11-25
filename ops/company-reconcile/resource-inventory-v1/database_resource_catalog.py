@@ -37,17 +37,18 @@ def catalog(census,evidence):
         signals=[]
         if n.get('source_providers') or n.get('target_providers'):signals.append('NATIVE_DECLARATION')
         if j.get('source_links') or j.get('target_links'):signals.append('CONFIGURATION_STORAGE')
+        if j.get('source_runtime_links') or j.get('target_runtime_links'):signals.append('REGISTERED_STORAGE_OBJECT')
         if d.get('source_components') or d.get('target_components'):signals.append('INSTALLED_DDL_CANDIDATE')
         if ref.get('components'):signals.append('SOURCE_REFERENCE')
         conflicts=[]
         if n.get('state')=='DECLARATION_CONFLICT_REVIEW' or j.get('state')=='AMBIGUOUS_LOCAL_STORAGE_REVIEW':
             conflicts.append('DECLARATION_OR_STORAGE_AMBIGUITY')
         if d.get('state')=='MULTIPLE_COMPONENT_DDL_CANDIDATES':conflicts.append('MULTIPLE_DDL_COMPONENTS')
-        if j.get('source_links') and base.get('source_sha256') is None:conflicts.append('SOURCE_PHYSICAL_OBSERVATIONS_DIFFER')
-        if j.get('target_links') and base.get('target_sha256') is None:conflicts.append('TARGET_PHYSICAL_OBSERVATIONS_DIFFER')
+        if (j.get('source_links') or j.get('source_runtime_links')) and base.get('source_sha256') is None:conflicts.append('SOURCE_PHYSICAL_OBSERVATIONS_DIFFER')
+        if (j.get('target_links') or j.get('target_runtime_links')) and base.get('target_sha256') is None:conflicts.append('TARGET_PHYSICAL_OBSERVATIONS_DIFFER')
         state=('PRESERVE_TARGET_ONLY' if base['state']=='PRESERVE_TARGET_ONLY' else
                'EVIDENCE_REVIEW_REQUIRED' if conflicts else
-               'NATIVE_OR_CONFIGURATION_EVIDENCE' if any(x in signals for x in ('NATIVE_DECLARATION','CONFIGURATION_STORAGE')) else
+               'NATIVE_OR_CONFIGURATION_EVIDENCE' if any(x in signals for x in ('NATIVE_DECLARATION','CONFIGURATION_STORAGE','REGISTERED_STORAGE_OBJECT')) else
                'STATIC_CANDIDATE_ONLY' if signals else 'PROVIDER_UNOBSERVED')
         result.append({'table':name,'schema_state':base['state'],'state':state,'signals':signals,
                        'review_reasons':conflicts,'evidence_row_sha256':{k:digest(v) for k,v in r.items()},

@@ -21,3 +21,19 @@ class StorageTests(unittest.TestCase):
     def test_physical_table_not_declared(self):
         self.s['definitions']=[dict(self.row(1),physical_tables=['unrelated'])]
         with self.assertRaises(ValueError):j.review(self.c,self.s,self.t)
+
+    def test_runtime_relation_objects_link_even_without_named_definition(self):
+        self.s.update(reviewed_source_rules_match=True,plugin_active=True,runtime_observation={
+            'state':'REGISTERED_OBJECTS_OBSERVED','relation_storage':[{
+                'local_definition_id':42,'observation_kind':'registered_relation_db_object','tables':[
+                    {'role':'db','table':'jet_rel_default','physical_table_observed':True},
+                    {'role':'meta_db','table':'jet_rel_default_meta','physical_table_observed':True}]}]})
+        result=j.review(self.c,self.s,self.t)
+        row=result['tables'][0]
+        self.assertEqual(row['source_runtime_links'][0]['local_definition_id'],42)
+        self.assertTrue(row['runtime_binding_observed'])
+        self.assertFalse(row['cross_site_relation_identity_verified'])
+        self.assertEqual(result['runtime_tables_outside_census']['source'],['jet_rel_default_meta'])
+    def test_runtime_links_require_reviewed_rules(self):
+        self.s['runtime_observation']={'state':'REGISTERED_OBJECTS_OBSERVED'}
+        with self.assertRaises(ValueError):j.runtime_index(self.s)

@@ -1,5 +1,5 @@
 """Observe native configuration-to-physical-table links; not migration authority."""
-import argparse,json,collections,re
+import argparse,json,collections,re,subprocess
 from pathlib import Path
 import live_inventory as live
 from database_native_declarations import _collect_fixed
@@ -27,28 +27,68 @@ def index(r):
                 'shared_storage':row.get('shared_storage',False)})
     return out
 
+def runtime_index(snapshot):
+    out=collections.defaultdict(list)
+    runtime=snapshot.get('runtime_observation',{})
+    if runtime.get('state')!='REGISTERED_OBJECTS_OBSERVED':
+        return out
+    if snapshot.get('reviewed_source_rules_match') is not True or snapshot.get('plugin_active') is not True:
+        raise ValueError('RUNTIME_STORAGE_RULES_UNVERIFIED')
+    seen=set()
+    for row in runtime.get('relation_storage',[]):
+        ident=row['local_definition_id']
+        if type(ident) is not int or ident<1 or ident in seen or row.get('observation_kind')!='registered_relation_db_object':
+            raise ValueError('RUNTIME_RELATION_IDENTITY_INVALID')
+        seen.add(ident)
+        pair=row['tables']
+        if len(pair)!=2 or {x['role'] for x in pair}!={'db','meta_db'}:
+            raise ValueError('RUNTIME_RELATION_PAIR_INVALID')
+        for x in pair:
+            if not re.fullmatch(r'jet_rel_[A-Za-z0-9_]+',x['table']) or type(x['physical_table_observed']) is not bool:
+                raise ValueError('RUNTIME_TABLE_IDENTITY_INVALID')
+            if x['physical_table_observed']:
+                out[x['table']].append({'family':'relation','local_definition_id':ident,'role':x['role'],
+                                         'observation_kind':row['observation_kind']})
+    for row in runtime.get('custom_meta_storage',[]):
+        if (row.get('observation_kind')!='registered_metadata_callback_object'
+            or not re.fullmatch(r'[A-Za-z0-9_]+',row['table'])
+            or type(row['physical_table_observed']) is not bool):
+            raise ValueError('RUNTIME_META_STORAGE_INVALID')
+        if row['physical_table_observed']:
+            out[row['table']].append({'family':'custom_meta','object_type':row['object_type'],
+                                     'object_slug':row['object_slug'],'observation_kind':row['observation_kind']})
+    return out
+
 def review(c,s,t):
     if (c.get('contract')!='mad4b.database.structural-census-comparison.v1'
         or c.get('authorizing') is not False or c.get('mutation_performed') is not False
         or c['source_site_uuid']!=s['site_uuid'] or any(c['target_'+k]!=t[k] for k in ('site_uuid','origin','environment'))):
         raise ValueError('CENSUS_IDENTITY_MISMATCH')
-    a,b=index(s),index(t);rows=[]
+    a,b=index(s),index(t);ra,rb=runtime_index(s),runtime_index(t);rows=[]
     for x in c['tables']:
         name=x['table'];left=a.get(name,[]);right=b.get(name,[])
-        if not left and not right:continue
+        rl,rr=ra.get(name,[]),rb.get(name,[])
+        if not left and not right and not rl and not rr:continue
         # Shared relation tables intentionally have multiple local definitions.
         ambiguous=any(len(v)>1 and not all(q['shared_storage'] for q in v) for v in (left,right))
-        rows.append({'table':name,'source_links':left,'target_links':right,
+        rows.append({'table':name,'source_links':left,'target_links':right,'source_runtime_links':rl,'target_runtime_links':rr,
             'state':'PRESERVE_TARGET_ONLY' if x['state']=='PRESERVE_TARGET_ONLY' else
                     'AMBIGUOUS_LOCAL_STORAGE_REVIEW' if ambiguous else 'LOCAL_STORAGE_LINK_OBSERVED',
+            'runtime_binding_observed':bool(rl or rr),
             'cross_site_relation_identity_verified':False,'migration_eligible':False})
     return {'contract':'mad4b.database.jet-storage-review.v1','source_sha256':digest(s),
             'target_sha256':digest(t),'census_sha256':digest(c),'tables':rows,
+            'runtime_tables_outside_census':{'source':sorted(set(ra)-{x['table'] for x in c['tables']}),'target':sorted(set(rb)-{x['table'] for x in c['tables']})},
             'authorizing':False,'mutation_performed':False}
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--company',required=True);p.add_argument('--environment',required=True,choices=('staging','production'));p.add_argument('--census',required=True,type=Path);a=p.parse_args()
-    r=live.registered_environments();m,policy=live.host_reader();bindings=live.local_bindings(m);k=a.company+':'+a.environment;source='tours-central:staging'
+    try:
+        r=live.registered_environments()
+    except subprocess.CalledProcessError as exc:
+        if exc.returncode!=75:raise
+        print(json.dumps({'state':'DEFERRED','reason':'CENTRAL_REGISTRY_READER_BUSY','authorizing':False,'mutation_performed':False}));return 75
+    m,policy=live.host_reader();bindings=live.local_bindings(m);k=a.company+':'+a.environment;source='tours-central:staging'
     if k==source or k not in r:raise ValueError('DISTINCT_REGISTERED_TARGET_REQUIRED')
     try:
         s,t=[validate(_collect_fixed(r[x],policy,bindings.get(x),'jet_storage'),r[x]) for x in (source,k)]
