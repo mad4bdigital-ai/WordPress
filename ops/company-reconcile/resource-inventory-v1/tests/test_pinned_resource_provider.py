@@ -1,6 +1,6 @@
 import copy,hashlib,json,sys,unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock,patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'router-integration'))
 import pinned_resource_provider as provider
 
@@ -23,7 +23,9 @@ class PinnedProvider(unittest.TestCase):
         module=Mock();module.ssh_cmd.return_value=['fake-ssh']
         self.router.pinned_hostinger_read_scope.return_value=(module,'/fixed/root','fixed-host')
         self.router.command.return_value=Mock(returncode=0,stdout=json.dumps(self.data))
-    def read(self):return provider.read(self.router,self.key)
+    def read(self):
+        with patch.object(provider,"bounded_command",self.router.command):
+            return provider.read(self.router,self.key)
     def test_exact_read(self):
         self.assertEqual(self.read(),self.data)
         self.assertEqual(self.router.pinned_hostinger_preflight.call_count,2)
@@ -77,3 +79,25 @@ class PinnedProvider(unittest.TestCase):
         self.scope['resource_inventory_read']['enabled']=False
         self.assertEqual(provider.status(self.router,self.key)['state'],'RESOURCE_OPERATION_NOT_ADMITTED')
         self.router.command.assert_not_called()
+
+    def test_empty_php_map_normalized(self):
+        self.router.command.return_value.stdout=json.dumps(dict(self.data,definition_tables=[]))
+        self.assertEqual(self.read()['definition_tables'],{})
+    def test_nonfinite_json_rejected(self):
+        self.router.command.return_value.stdout=json.dumps(dict(self.data,theme=float('nan')))
+        with self.assertRaisesRegex(ValueError,'NONFINITE_JSON'):self.read()
+    def test_invalid_resource_row_rejected(self):
+        self.router.command.return_value.stdout=json.dumps(dict(self.data,resources=[{'type':'customer','slug':'x'}]))
+        with self.assertRaisesRegex(ValueError,'ROW_IDENTITY'):self.read()
+    def test_actual_bounded_process(self):
+        result=provider.bounded_command([sys.executable,'-c','print("ok")'],2)
+        self.assertEqual(result.stdout,'ok\n')
+    def test_actual_stdout_bound(self):
+        with self.assertRaisesRegex(ValueError,'STDOUT_BOUND'):
+            provider.bounded_command([sys.executable,'-c','print("x"*100000)'],2,max_stdout=1024)
+    def test_actual_stderr_bound(self):
+        with self.assertRaisesRegex(ValueError,'STDERR_BOUND'):
+            provider.bounded_command([sys.executable,'-c','import sys;sys.stderr.write("x"*100000)'],2,max_stderr=1024)
+    def test_actual_timeout(self):
+        with self.assertRaises(TimeoutError):
+            provider.bounded_command([sys.executable,'-c','import time;time.sleep(10)'],0.1)

@@ -7,9 +7,15 @@
   "base_router_sha256": "558abcfc8b6ab0c1e1d151fc029de293a6b456b82f68df9924e28be61fcd8759",
   "candidate_router_sha256": "180fa9f35fa60c97ab8478c02da93c6c5520fb4da5f634e5386236323b76e268",
   "probe_sha256": "61ce28b3c9028044fc170a882d177ad957a22924ee658b555f5156f810c2106c",
-  "provider_sha256": "c93ac3b0d6ffe805f0f1eafdffe4fd56dd8e1d4f5ddeaea0652226bec440d28e",
+  "provider_sha256": "4b67849e6f3c37924f2c93341c4451a6cbcdfb238db5bba1fb8394f8ffcf46ce",
   "remote_registered": false,
   "runtime_installed": false,
   "policy_admission_required": true,
-  "mutation_performed": false
+  "mutation_performed": false,
+  "limits": {
+    "stdout_bytes": 4194304,
+    "stderr_bytes": 131072,
+    "probe_bytes": 98304,
+    "command_timeout_seconds": 75
+  }
 }

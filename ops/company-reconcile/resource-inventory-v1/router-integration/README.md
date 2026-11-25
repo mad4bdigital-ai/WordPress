@@ -18,5 +18,7 @@ probe. Errors never fall back or replay. Results have a bounded structural JSON
 contract and reject duplicate keys, extra top-level fields and identity drift.
 This is not independent semantic reconciliation, a signed execution receipt,
 or proof that WordPress/plugin initialization has no incidental side effects.
-Actual Production probe coverage, bounded process output enforcement, catalog
-registration and original release acceptance remain to be verified.
+Local process output is now bounded while reading both pipes, with a deadline.
+An SSH timeout terminates the local process; remote process cancellation and
+actual Production load still require acceptance. Catalog registration and
+original release acceptance remain to be verified.
