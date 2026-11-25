@@ -179,3 +179,13 @@ server identity, a single connection, signed capture provenance, or restore
 success. No raw database names or row contents are returned. A live diagnostic
 on Wayfatours Production matched both observations; it did not create a
 backup or perform database mutation.
+
+Coolify backup provider observation distinguishes a service database
+component from standalone database inventory. It compares the service UUID
+with the existing native target observation, requires a unique MariaDB/MySQL
+component candidate named db, and checks standalone pagination completeness.
+The actual Coolify API observations found MariaDB and Redis components in both
+central Staging and Wayfatours Production, with no standalone databases in
+the authenticated inventory. This is a cross-snapshot service metadata join,
+not an independent container-to-component proof or proof that the standalone
+backup API supports a service component. No backup or restore is executed.
