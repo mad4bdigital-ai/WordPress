@@ -1,0 +1,53 @@
+JS PASS assets/pricing-workspace-unified.js
+JS PASS assets/transport-distance-time.js
+JS PASS assets/transport-form6-dropoff.js
+JS PASS assets/transport-self-controls.js
+JS PASS assets/transport-tour-rate-routing-admin.js
+JS PASS assets/transport-vehicle-term-editor.js
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/data/transport-2026-classification-proposals.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/data/transport-pdf-2026-localized.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/data/transport-pdf-2026-media-manifest.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/data/transport-pdf-2026-route-evidence.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/data/transportation-2026-source-candidates.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/package-component-readiness.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/package-seasonal-assignment.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/pricing-workspace-unified.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/source-arbitration.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/supplier-sheet-reference.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/tour-preview.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-cost-bridge.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-cpt-readiness.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-distance-time-pricing.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-enrichment-audit.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-form6-dropoff.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-market-display.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-media-credits.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-native-cost-inheritance.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-package-workflow.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-pdf-review.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-readiness.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-self-pricing-controls.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-source-candidates.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-source-operations-readiness.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-tour-component-eligibility.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-tour-rate-routing-admin.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-tour-rate-routing.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/includes/transport-vehicle-term-profiles.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/mad4b-pricing-registry.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/aswan-editorial-review-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/package-native-multilingual-parity-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/package-readiness-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/package-seasonal-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/package-source-candidate-parity-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/package-stage-candidate-diagnostics-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/package-stage-quote-season-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/package-stay-scenario-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/property-rate-fallback-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/property-wide-sheet-review-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/supplier-evidence-queue-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/supplier-exception-triage-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/supplier-explicit-date-review-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/supplier-season-note-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/supplier-sheet-reference-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/transport-package-workflow-regression.php
+No syntax errors detected in /var/www/html/wp-content/plugins/mad4b-pricing-registry/tests/wpml-season-regression.php

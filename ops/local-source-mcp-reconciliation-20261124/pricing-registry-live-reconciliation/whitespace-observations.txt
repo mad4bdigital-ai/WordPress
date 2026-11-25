@@ -1,0 +1,21 @@
+wp-content/plugins/mad4b-pricing-registry/includes/package-component-readiness.php:565: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/includes/package-seasonal-assignment.php:241: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/includes/supplier-sheet-reference.php:267: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/aswan-editorial-review-regression.php:83: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/package-native-multilingual-parity-regression.php:50: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/package-readiness-regression.php:41: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/package-seasonal-regression.php:26: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/package-source-candidate-parity-regression.php:95: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/package-stage-candidate-diagnostics-regression.php:62: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/package-stage-quote-season-regression.php:41: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/package-stay-scenario-regression.php:76: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/property-rate-fallback-regression.php:92: trailing whitespace.
++$ensure('original_guard_still_requires_unit',in_array('stage_units_not_selected',array_column($r['blockers'],'code'),true)||
+wp-content/plugins/mad4b-pricing-registry/tests/property-rate-fallback-regression.php:100: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/property-wide-sheet-review-regression.php:109: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/supplier-evidence-queue-regression.php:59: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/supplier-exception-triage-regression.php:50: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/supplier-explicit-date-review-regression.php:39: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/supplier-season-note-regression.php:68: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/supplier-sheet-reference-regression.php:80: new blank line at EOF.
+wp-content/plugins/mad4b-pricing-registry/tests/wpml-season-regression.php:28: new blank line at EOF.

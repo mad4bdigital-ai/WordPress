@@ -1,0 +1,26 @@
+{
+  "canonical": "toursdev",
+  "source_files": 61,
+  "wayfa_missing_paths": [
+    "data/transport-2026-classification-proposals.php",
+    "data/transportation-2026-source-candidates.php",
+    "includes/transport-cpt-readiness.php",
+    "includes/transport-enrichment-audit.php",
+    "includes/transport-market-display.php",
+    "includes/transport-readiness.php",
+    "includes/transport-source-candidates.php"
+  ],
+  "wayfa_changed_paths": [
+    "mad4b-pricing-registry.php"
+  ],
+  "source_bootstrap_sha256": "f6c0626fc53953d8455264e731e270c42268b2a316f584bb9c22e11b6a1b170c",
+  "wayfa_bootstrap_sha256": "d9fad7e4349c17c2be93f835f819b891d0ed7c9fb6ecbb9eb4414de4a1fa70af",
+  "overlay_evidence_only": true,
+  "excluded_cli_tools": [
+    "tools/annotate-pdf-transport-geography.php",
+    "tools/enable-pdf-transport-tour-components.php",
+    "tools/import-transport-pdf-operations-wpml.php",
+    "tools/publish-pdf-transport-editorial.php",
+    "tools/transport-tour-rate-fields.php"
+  ]
+}
