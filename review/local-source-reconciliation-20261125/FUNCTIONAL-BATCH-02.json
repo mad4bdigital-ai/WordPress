@@ -1,0 +1,57 @@
+{
+  "parent": "901f92c24862baffea03b761cba1c08883e1b3c7",
+  "status": "source integration only",
+  "records": [
+    {
+      "path": "ops/dynamic-site-binding-v1/host_cli_candidate.py",
+      "snapshot_sha256": "e2733a00a1020bf939fb0ce463cf856ea4abe64a60b2247f32471e4cf0530b39",
+      "integrated_sha256": "e2733a00a1020bf939fb0ce463cf856ea4abe64a60b2247f32471e4cf0530b39",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/host_cli_identity.py",
+      "snapshot_sha256": "921270043849ca1178be6f756dbe03567d20f5028d6a8b76a42422e952c00e5b",
+      "integrated_sha256": "921270043849ca1178be6f756dbe03567d20f5028d6a8b76a42422e952c00e5b",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/read_timing.py",
+      "snapshot_sha256": "e79a879f1c1b19711e445a1a30a2b6880968d3bb080e67bae80fb211bb464ac0",
+      "integrated_sha256": "e79a879f1c1b19711e445a1a30a2b6880968d3bb080e67bae80fb211bb464ac0",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/resolver.py",
+      "snapshot_sha256": "9d89f85edfdedb93d3f8ab9b26ac339c49b3b8f225ed30a3e41a034786336bae",
+      "integrated_sha256": "9d89f85edfdedb93d3f8ab9b26ac339c49b3b8f225ed30a3e41a034786336bae",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/test_execution_targets.py",
+      "snapshot_sha256": "394e0684e6ec1faa4f00fb9de24a02657c396ecb2cf75d5f649b4d263646a0c9",
+      "integrated_sha256": "394e0684e6ec1faa4f00fb9de24a02657c396ecb2cf75d5f649b4d263646a0c9",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/test_host_cli_identity.py",
+      "snapshot_sha256": "d8c491fe42b68bda8d73b659bf5f5e0527aba0dea8d2a8997c7f5b2ca85499a5",
+      "integrated_sha256": "d8c491fe42b68bda8d73b659bf5f5e0527aba0dea8d2a8997c7f5b2ca85499a5",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/test_read_timing.py",
+      "snapshot_sha256": "8cf581e1d11bc7d8e0e7f03a80e71b5c2f462751f67c2f400a2d70a89c4ac151",
+      "integrated_sha256": "8cf581e1d11bc7d8e0e7f03a80e71b5c2f462751f67c2f400a2d70a89c4ac151",
+      "adaptation": "none"
+    },
+    {
+      "path": "ops/dynamic-site-binding-v1/test_targeted_reconcile.py",
+      "snapshot_sha256": "1ce3768e77519986897edc386b65849ba776abf1c7df96317eda6bfa0539c352",
+      "integrated_sha256": "1ce3768e77519986897edc386b65849ba776abf1c7df96317eda6bfa0539c352",
+      "adaptation": "none"
+    }
+  ],
+  "live_deployed": false,
+  "authorization_changed": false,
+  "pending_router_reason": "legacy review repository path; selected source binding and current builder compatibility require separate review"
+}
