@@ -75,3 +75,12 @@ Plugin activation is recorded for matching loaded declarations, not inferred
 from physical presence. These observations do not prove migration readiness,
 provider ownership for arbitrary tables, or authorize DDL. The currently
 reviewed accessor set is limited; extending it requires source review.
+
+Installed DDL source review is a separate offline filesystem observation. It
+scans plugin PHP dynamically, recognizing direct prefix-interpolated CREATE
+TABLE literals and uniquely assigned literal table variables. Paths, line
+numbers and exact file hashes are retained; arbitrary SQL and PHP are never
+executed. Lexical matches may include comments or conditional/historical
+branches; they are not ownership, activation, reachability or migration
+proof. Computed names, vendor code and excluded/oversized files are not
+resolved. No runtime identity is inferred from a supplied filesystem root.
