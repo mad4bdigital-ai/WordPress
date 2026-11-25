@@ -27,7 +27,19 @@ add_action( 'wp_head', static function () {
 			continue;
 		}
 		if ( ! wp_style_is( $handle, 'registered' ) ) {
-			wp_register_style( $handle, plugins_url( $asset, WP_PLUGIN_DIR . '/' . $plugin ), array(), $version );
+			$owner = WP_PLUGIN_DIR . '/' . $plugin;
+			// Both nationality providers expose the same original class and handle.
+			// Discover the actual loaded owner, not an assumed active-plugin slug.
+			if ( $handle === 'travel-booking-nationality-switcher' ) {
+				$owner = ( new ReflectionClass( $class ) )->getFileName();
+				$root = realpath( WP_PLUGIN_DIR );
+				$actual = is_string( $owner ) ? realpath( $owner ) : false;
+				if ( ! $root || ! $actual || strpos( $actual, $root . DIRECTORY_SEPARATOR ) !== 0
+					|| ! is_readable( dirname( $actual ) . '/' . $asset ) ) {
+					continue;
+				}
+			}
+			wp_register_style( $handle, plugins_url( $asset, $owner ), array(), $version );
 		}
 		wp_enqueue_style( $handle );
 	}

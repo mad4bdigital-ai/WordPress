@@ -1,0 +1,14 @@
+PASS original hook priority legacy
+PASS actual owner legacy
+PASS original hook priority canonical
+PASS actual owner canonical
+PASS original hook priority registered
+PASS registered owner preserved
+PASS original hook priority absent
+PASS no guessed asset absent
+PASS original hook priority missing
+PASS no guessed asset missing
+PASS original hook priority outside
+PASS no guessed asset outside
+PASS original hook priority admin
+PASS no guessed asset admin
