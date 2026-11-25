@@ -26,6 +26,9 @@ CONTRACT = "mad4b.standalone-source-build.v1"
 MAX_STAGING_PACKAGE_BYTES = 24 * 1024 * 1024
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
 VERSION = re.compile(r"^ \* Version: ([0-9A-Za-z._-]+)", re.MULTILINE)
+PHP_COMPAT_VERSION = "8.3"
+PHP_COMPAT_IMAGE = "sha256:9e2a4e9b1704c05cc469fddbf9b0f0f205e2bb13efd249bbad177289ebdc5c7c"
+PHP_LINT_BATCH = 64
 TESTS = (
     "admin-surface-coverage-runtime.php",
     "admin-operation-profiles-runtime.php",
@@ -38,6 +41,7 @@ TESTS = (
     "local-git-package-route-runtime.php",
     "local-git-selected-head-router-runtime.php",
     "local-git-native-update-router-runtime.php",
+    "gateway-singular-preparation-runtime.php",
 )
 
 
@@ -170,82 +174,95 @@ def verify_zip(archive: Path, receipt: dict, source: str) -> None:
                 "computed_manifest_digest_mismatch")
 
 
-def require_php_syntax(root: Path, php: str) -> dict:
-    """Fail closed before writing a WordPress-installable ZIP.
+class PHPBuildEnvironment:
+    """Exact source subtree, isolated and read-only. Never mount the VPS or Git metadata."""
+    def __init__(self, root: Path, php: str):
+        self.root = root.resolve(strict=True)
+        self.source = self.root / PLUGIN
+        require(self.source.is_dir() and self.source.resolve() == self.source,
+                "php_source_mount_invalid")
+        require("," not in str(self.source), "php_source_mount_invalid")
+        self.native = php != "auto"
+        self.binary = shutil.which(php if self.native else "docker")
+        require(self.binary is not None, "php83_cli_required_before_packaging" if self.native
+                else "isolated_php_runner_unavailable")
+        if self.native:
+            self.prefix = [self.binary]
+        else:
+            self.prefix = [self.binary, "run", "--rm", "--pull=never", "--network=none",
+                           "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+                           "--user=65534:65534", "--pids-limit=32", "--memory=192m",
+                           "--cpus=0.75", "--mount",
+                           f"type=bind,source={self.source},target={self.source},readonly",
+                           "--workdir", str(self.source), "--entrypoint", "php", PHP_COMPAT_IMAGE]
 
-    Python contract tests and ZIP hashing cannot detect PHP parse errors.
-    Exact PHP 8.3 syntax lint must complete over the entire shipped source,
-    even for the nominal build-only profile. Never replace this with a
-    filename/brace heuristic or mark unavailable PHP as a PASS.
-    """
-    php_bin = shutil.which(php)
-    require(php_bin is not None, "php83_cli_required_before_packaging")
-    try:
-        ver = command([php_bin, "-r", "echo PHP_MAJOR_VERSION,'.',PHP_MINOR_VERSION;"], root, 15)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise BuildBlocked("php83_cli_unavailable") from exc
-    require(ver.returncode == 0 and ver.stdout.strip() == "8.3",
-            "php83_cli_version_required")
-    source = root / PLUGIN
-    files = sorted(source.rglob("*.php"))
+    def run(self, args: list[str], timeout: int = 120) -> subprocess.CompletedProcess:
+        return command(self.prefix + args, self.root, timeout)
+
+    def version(self) -> str:
+        try:
+            result = self.run(["-r", "echo PHP_MAJOR_VERSION,'.',PHP_MINOR_VERSION;"], 30)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise BuildBlocked("php83_cli_unavailable") from exc
+        require(result.returncode == 0 and result.stdout.strip() == PHP_COMPAT_VERSION,
+                "php83_cli_version_required")
+        return result.stdout.strip()
+
+    def evidence(self) -> dict:
+        return {"mode": "explicit_native_cli" if self.native else "isolated_readonly_source",
+                "image": None if self.native else PHP_COMPAT_IMAGE,
+                "source_mount_readonly": not self.native,
+                "network_disabled": not self.native,
+                "source_path": PLUGIN.as_posix()}
+
+
+def require_php_syntax(root: Path, php: str = "auto", environment=None) -> dict:
+    """Fail closed before writing an installable ZIP; test actual source paths."""
+    env = environment if environment is not None else PHPBuildEnvironment(root, php)
+    version = env.version()
+    files = sorted((root / PLUGIN).rglob("*.php"))
     require(bool(files), "php_source_tree_empty")
     for item in files:
-        require(item.is_file() and not item.is_symlink(), "php_source_file_unsafe")
+        require(item.is_file() and not item.is_symlink() and item.resolve() == item,
+                "php_source_file_unsafe")
+    # PHP 8.3 supports multi-file lint. Check exit AND exact per-file output.
+    for offset in range(0, len(files), PHP_LINT_BATCH):
+        batch = files[offset:offset + PHP_LINT_BATCH]
         try:
-            result = command([php_bin, "-l", str(item)], root, 30)
+            result = env.run(["-l", *map(str, batch)], 120)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise BuildBlocked("php_syntax_lint_unavailable") from exc
-        require(result.returncode == 0,
-                "php_syntax_invalid:" + item.relative_to(root).as_posix())
-    return {"state": "PASS", "php_version": "8.3",
-            "files_checked": len(files), "complete_lint": True}
+        expected = ["No syntax errors detected in " + str(item) for item in batch]
+        require(result.returncode == 0 and result.stdout.splitlines() == expected,
+                "php_syntax_invalid_or_incomplete:" + batch[0].relative_to(root).as_posix())
+    return {"state": "PASS", "php_version": version, "files_checked": len(files),
+            "complete_lint": True, "execution_environment": env.evidence()}
 
 
-def native_checks(root: Path, php: str) -> dict:
+def native_checks(root: Path, php: str = "auto", environment=None, syntax=None) -> dict:
     """Observed local execution; never a signer-approved release certificate."""
-    checks = []
-    php_bin = shutil.which(php)
-    version = ""
-    if php_bin:
-        try:
-            p = command([php_bin, "-r", "echo PHP_MAJOR_VERSION,'.',PHP_MINOR_VERSION;"], root, 15)
-            version = p.stdout.strip() if p.returncode == 0 else ""
-        except (OSError, subprocess.TimeoutExpired):
-            pass
-    files = sorted((root / PLUGIN).rglob("*.php"))
-    lint_state = "BLOCKED"
-    if php_bin and version == "8.3":
-        lint_state = "PASS"
-        for path in files:
-            try:
-                p = command([php_bin, "-l", str(path)], root, 30)
-                if p.returncode:
-                    lint_state = "FAIL"
-                    break
-            except (OSError, subprocess.TimeoutExpired):
-                lint_state = "BLOCKED"
-                break
-    checks.append({"gate": "php83_tree_syntax", "state": lint_state,
-                   "php_version": version or "unavailable", "files_total": len(files),
-                   "complete_lint": lint_state == "PASS"})
+    env = environment if environment is not None else PHPBuildEnvironment(root, php)
+    syntax = syntax if syntax is not None else require_php_syntax(root, php, env)
+    checks = [{"gate": "php83_tree_syntax", **syntax}]
     for filename in TESTS:
         f = root / PLUGIN / "tests" / filename
         state = "BLOCKED"
-        if php_bin and f.is_file():
+        if f.is_file() and not f.is_symlink() and f.resolve() == f:
             try:
-                p = command([php_bin, str(f)], root, 120)
-                state = "PASS" if p.returncode == 0 else "FAIL"
+                result = env.run([str(f)], 120)
+                state = "PASS" if result.returncode == 0 else "FAIL"
             except (OSError, subprocess.TimeoutExpired):
-                state = "BLOCKED"
+                pass
         checks.append({"gate": filename, "state": state})
     return {"checks": checks,
             "local_tests_passed": all(x["state"] == "PASS" for x in checks),
             "release_certified": False, "staging_certified": False,
+              "target_certification_state": "NOT_EVALUATED",
             "external_runner_trust_verified": False}
 
 
 def build(root: Path, output: Path, source: str, adapter: Path,
-          *, run_tests: bool = False, php: str = "php") -> dict:
+          *, run_tests: bool = False, php: str = "auto") -> dict:
     root = root.resolve(strict=True)
     # Check symlinks BEFORE resolve(), otherwise it hides a redirected path.
     require(not output.is_symlink() and not adapter.is_symlink(),
@@ -262,7 +279,8 @@ def build(root: Path, output: Path, source: str, adapter: Path,
     require(hit is not None, "plugin_version_missing")
     plugin_version = hit.group(1)
     require((root / CANONICAL_BUILDER).is_file(), "canonical_builder_missing")
-    syntax_check = require_php_syntax(root, php)
+    environment = PHPBuildEnvironment(root, php)
+    syntax_check = require_php_syntax(root, php, environment)
     require(not output.exists() or not any(output.iterdir()), "output_must_be_empty")
     output.mkdir(parents=True, exist_ok=True)
     # The plugin source is never edited by the provenance producer.
@@ -300,7 +318,7 @@ def build(root: Path, output: Path, source: str, adapter: Path,
               "certified_adapter_version": version, "certified_adapter_sha256": adapter_sha,
               "canonical_package_receipt": receipt_file.name,
               "php83_syntax_gate": syntax_check,
-              "tests": native_checks(root, php) if run_tests else
+              "tests": native_checks(root, php, environment, syntax_check) if run_tests else
                   {"checks": [], "local_tests_passed": False, "release_certified": False},
               "github_ci_certified": False, "staging_certified": False,
               "production_authorized": False, "publish_authorized": False,
@@ -318,7 +336,7 @@ def main() -> int:
     p.add_argument("--adapter-archive", type=Path, required=True)
     p.add_argument("--output-dir", type=Path, required=True)
     p.add_argument("--profile", choices=("build-only", "local-checks"), default="build-only")
-    p.add_argument("--php", default="php")
+    p.add_argument("--php", default="auto", help="Pinned local isolated PHP 8.3; explicit trusted CLI override")
     args = p.parse_args()
     try:
         report = build(args.repo_root, args.output_dir, args.expected_head,
