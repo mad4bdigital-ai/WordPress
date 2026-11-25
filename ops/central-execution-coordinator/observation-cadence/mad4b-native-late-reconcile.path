@@ -1,0 +1,9 @@
+[Unit]
+Description=Observe changes to existing native receipt directory for historical reconciliation
+[Path]
+PathChanged=/opt/mad4b-company-transport/native-operator-v1/receipts
+Unit=mad4b-native-late-reconcile.service
+TriggerLimitIntervalSec=60s
+TriggerLimitBurst=5
+[Install]
+WantedBy=multi-user.target
