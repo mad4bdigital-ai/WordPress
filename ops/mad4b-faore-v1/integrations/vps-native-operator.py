@@ -165,8 +165,14 @@ def apply(args,plan):
     ident=args.correlation_id
     if not re.fullmatch('[A-Za-z0-9_.-]{8,90}',ident or ''):
         abort('CORRELATION_ID_REQUIRED')
-    if sha(file_bytes(args.file))!=plan['command_sha256'] or sha(file_bytes(args.readback_file))!=plan['readback_command_sha256']:
+    # Keep the exact verified bytes for execution and independent readback.
+    # Never reopen a pathname after the integrity check.
+    command_bytes=file_bytes(args.file)
+    readback_bytes=file_bytes(args.readback_file)
+    if sha(command_bytes)!=plan['command_sha256'] or sha(readback_bytes)!=plan['readback_command_sha256']:
         abort('COMMAND_OR_READBACK_CHANGED_SINCE_PREFLIGHT')
+    if args.expected_readback_sha256!=plan['expected_readback_sha256']:
+        abort('EXPECTED_READBACK_CHANGED_SINCE_PREFLIGHT')
     if plan['mutating'] and (sha(file_bytes(args.backup_file,max_bytes=16*1024*1024))!=plan['backup_sha256'] or sha(file_bytes(args.rollback_file))!=plan['rollback_sha256']):
         abort('BACKUP_OR_ROLLBACK_CHANGED_SINCE_PREFLIGHT')
     if args.kind=='sql':
@@ -190,10 +196,10 @@ def apply(args,plan):
     readback_runner=local_exec if args.kind=='shell' else lambda b,t:sql_exec(db_id,b,t,True)
     # Direct host operator command supplied from a root-owned local file, never a web/queue payload.
     try:
-        result=runner(file_bytes(args.file),args.timeout)
-        readback=readback_runner(file_bytes(args.readback_file),args.timeout)
+        result=runner(command_bytes,args.timeout)
+        readback=readback_runner(readback_bytes,args.timeout)
         good=(result.returncode==0 and readback.returncode==0
-            and sha(readback.stdout)==args.expected_readback_sha256)
+            and sha(readback.stdout)==plan['expected_readback_sha256'])
         state='VERIFIED' if good else 'FAILED_EXECUTION_OR_READBACK'
         final=dict(start,state=state,execution_performed=True,exit_code=result.returncode,
           readback_exit_code=readback.returncode,

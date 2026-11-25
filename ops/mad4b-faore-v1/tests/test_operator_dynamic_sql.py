@@ -77,6 +77,36 @@ class NativeOperatorIntegrationTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,"RUNTIME_TARGET_CHANGED"):
                 OP.apply(self.args,plan)
 
+    def test_verified_bytes_remain_immutable_after_path_change(self):
+        self.args.timeout=15
+        self.args.expected_readback_sha256=hashlib.sha256(b"1\n").hexdigest()
+        audit=Path(self.tmp.name)/"receipts"
+        observed=[]
+        def fake_sql(container, data, timeout, read_only):
+            observed.append((data,read_only))
+            return types.SimpleNamespace(returncode=0,stdout=b"1\n",stderr=b"")
+        def fake_journal(job,event,data):
+            if event=="OPERATOR_EXECUTION_ATTEMPTED":
+                self.command.write_bytes(b"SELECT 2;\n")
+                self.readback.write_bytes(b"SELECT 3;\n")
+        with patch.object(OP,"scoped_sql_runtime",return_value=self.target), \
+             patch.object(OP,"AUDIT",audit),patch.object(OP,"journal",side_effect=fake_journal), \
+             patch.object(OP,"sql_exec",side_effect=fake_sql):
+            plan=OP.preflight(self.args,self.policy)
+            result=OP.apply(self.args,plan)
+        self.assertEqual(observed,[(b"SELECT 1;\n",True),(b"SELECT 1;\n",True)])
+        self.assertEqual(result["state"],"VERIFIED")
+        self.assertFalse(result["mutation_performed"])
+
+    def test_changed_expected_readback_rejected_before_execution(self):
+        with patch.object(OP,"scoped_sql_runtime",return_value=self.target):
+            plan=OP.preflight(self.args,self.policy)
+            self.args.expected_readback_sha256="b"*64
+            with patch.object(OP,"sql_exec") as runner:
+                with self.assertRaisesRegex(RuntimeError,"EXPECTED_READBACK_CHANGED"):
+                    OP.apply(self.args,plan)
+                runner.assert_not_called()
+
 
 if __name__=="__main__":
     unittest.main()
