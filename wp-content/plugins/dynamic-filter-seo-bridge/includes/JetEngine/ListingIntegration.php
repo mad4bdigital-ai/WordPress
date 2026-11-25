@@ -19,6 +19,7 @@ final class ListingIntegration {
         add_filter('jet-engine/listings/dynamic-repeater/pre-get-saved',array($this,'repeaterRows'),999999,2);
         add_filter('jet-engine/listings/allowed-context-list',array($this,'allowedContexts'));
         add_filter('jet-engine/listings/data/object-by-context/etg-filter-context',array($this,'filterContextObject'));
+        add_filter('jet-engine/listings/data/object-by-context/dfsb-filter-context',array($this,'neutralFilterContextObject'));
     }
 
     public function registerMacros():void{
@@ -92,7 +93,20 @@ final class ListingIntegration {
         },20);
     }
 
-    public function allowedContexts($contexts):array{$contexts=is_array($contexts)?$contexts:array();$contexts['etg-filter-context']='DFSB Filter Context (presentation only)';return$contexts;}
+    public function allowedContexts($contexts):array{
+        $contexts=is_array($contexts)?$contexts:array();
+        $contexts['etg-filter-context']='DFSB Filter Context (legacy compatibility)';
+        if(!array_key_exists('dfsb-filter-context',$contexts))$contexts['dfsb-filter-context']='DFSB Filter Context (presentation only)';
+        return $contexts;
+    }
+
+    public function neutralFilterContextObject($object=null){
+        // JetEngine supplies null for an unclaimed context. Preserve other providers.
+        if($object!==null)return $object;
+        $result=$this->filterContextObject();
+        if(is_object($result))$result->dfsb_context=true;
+        return $result;
+    }
 
     public function filterContextObject($object=null){
         static $resolving=false;if($resolving){return false;}$resolving=true;
@@ -112,7 +126,40 @@ final class ListingIntegration {
         if(!empty($settings['etg_dfsb_slot'])&&!empty($settings['etg_dfsb_source'])){$slot=sanitize_key((string)$settings['etg_dfsb_slot']);$alias=sanitize_key((string)$settings['etg_dfsb_source']);}
         if(''===$slot||''===$alias){foreach(array('_css_classes','css_classes','class')as$key){$classes=(string)($settings[$key]??'');if(preg_match('/(?:^|\s)etg-source--([a-z0-9_-]+)--([a-z0-9_-]+)(?:\s|$)/i',$classes,$m)){$slot=sanitize_key($m[1]);$alias=sanitize_key($m[2]);break;}}}
         if(''===$slot||''===$alias){foreach(array('dynamic_field_source','source','repeater_field','field')as$key){$candidate=(string)($settings[$key]??'');if(preg_match('/^etg-slot:([a-z0-9_-]+):([a-z0-9_-]+)$/i',$candidate,$m)){$slot=sanitize_key($m[1]);$alias=sanitize_key($m[2]);break;}}}
+        $neutral=$this->neutralRepeaterBinding($settings);
+        if($neutral===false)return $items;
+        if(is_array($neutral)){
+            if($slot!==''&&$alias!==''&&array($slot,$alias)!==$neutral)return $items;
+            list($slot,$alias)=$neutral;
+        }
         if(''===$slot||''===$alias){return$items;}static $resolving=false;if($resolving){return$items;}$resolving=true;try{$rows=$this->presentation->slotRows($slot,$alias);return$rows?:$items;}catch(\Throwable$e){return$items;}finally{$resolving=false;}
+    }
+
+    // New identifiers are additive; ambiguous or partial new bindings never
+    // silently select a different saved source. Legacy-only resolution stays intact.
+    private function neutralRepeaterBinding(array $settings){
+        $pairs=array();
+        if(array_key_exists('dfsb_slot',$settings)||array_key_exists('dfsb_source',$settings)){
+            $slot=$settings['dfsb_slot']??null;$source=$settings['dfsb_source']??null;
+            if(!is_string($slot)||!is_string($source)||!preg_match('/^[a-z0-9_-]+$/i',$slot)||!preg_match('/^[a-z0-9_-]+$/i',$source))return false;
+            $pairs[]=array(sanitize_key($slot),sanitize_key($source));
+        }
+        foreach(array('_css_classes','css_classes','class')as$key){
+            $value=$settings[$key]??'';if(!is_string($value))continue;
+            foreach(preg_split('/\s+/',trim($value))as$token){
+                if(stripos($token,'dfsb-source--')!==0)continue;
+                if(!preg_match('/^dfsb-source--([a-z0-9_-]+)--([a-z0-9_-]+)$/i',$token,$m))return false;
+                $pairs[]=array(sanitize_key($m[1]),sanitize_key($m[2]));
+            }
+        }
+        foreach(array('dynamic_field_source','source','repeater_field','field')as$key){
+            $value=$settings[$key]??'';if(!is_string($value)||stripos($value,'dfsb-slot:')!==0)continue;
+            if(!preg_match('/^dfsb-slot:([a-z0-9_-]+):([a-z0-9_-]+)$/i',$value,$m))return false;
+            $pairs[]=array(sanitize_key($m[1]),sanitize_key($m[2]));
+        }
+        if(!$pairs)return null;
+        foreach($pairs as$pair)if($pair!==$pairs[0])return false;
+        return $pairs[0];
     }
 
     private function healthyMediaIds(array$ids):array{$out=array();foreach($ids as$id){$id=absint($id);if(!$id){continue;}$health=MediaAssetValidator::inspect($id);if(empty($health['valid'])){continue;}$out[]=$id;}return array_values(array_unique($out));}
@@ -131,5 +178,5 @@ final class ListingIntegration {
         }catch(\Throwable$e){return false;}
     }
 
-    public static function repeaterMarker(string$slot,string$alias):string{return'etg-source--'.sanitize_key($slot).'--'.sanitize_key($alias);}
+    public static function repeaterMarker(string$slot,string$alias):string{return'dfsb-source--'.sanitize_key($slot).'--'.sanitize_key($alias);}
 }
