@@ -36,6 +36,14 @@ class Admission(unittest.TestCase):
     def test_other_backup(self):
         self.s['plan']['previous']['backup_bundle_sha256']='e'*64
         with self.assertRaisesRegex(ValueError,'SIGNED_PACKAGE_PLAN_NOT_EXACT'):self.admit()
+    def test_dfsb_package_scope_not_admitted(self):
+        self.s['plan']['group_id']='dynamic-filter-seo-bridge-package'
+        self.s['plan']['paths']=['wp-content/plugins/dynamic-filter-seo-bridge']
+        with self.assertRaisesRegex(ValueError,'SIGNED_PACKAGE_PLAN_NOT_EXACT'):self.admit()
+    def test_production_scope_not_admitted(self):
+        self.p['environment']='production'
+        self.p['plan_sha256']=canonical_digest({k:v for k,v in self.p.items() if k!='plan_sha256'})
+        with self.assertRaisesRegex(ValueError,'PACKAGE_PLAN_SCOPE_INVALID'):self.admit()
     def test_bad_original_admission(self):
         with self.assertRaisesRegex(ValueError,'ORIGINAL_V3_EXACT_ADMISSION_REQUIRED'):
             admit_package(self.p,self.s,self.e,now=100,original_admit=lambda **_: {})

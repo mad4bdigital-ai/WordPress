@@ -2,10 +2,11 @@
 Inputs are observations, not signed claims. Never dispatch or authorize.
 """
 import hashlib
+import ast
 import re
 from urllib.parse import urlsplit
 
-from generic_plugin_source_review import build_candidate
+from generic_plugin_source_review import build_candidate, git_bytes, SourceReviewError
 
 class ContractError(ValueError):
     pass
@@ -45,14 +46,47 @@ def package_preflight(repo, plugin, commit, review_version=None, archive=None):
         require(archive==expected,"ARCHIVE_SOURCE_MISMATCH")
     return {**record,"archive_review_match":True,"stored_archive_compared":archive is not None}
 
+def observe_atomic_source_scope(repo, commit, plugin, environment):
+    """Static evidence of the original implementation, not enrollment or admission."""
+    observation = {"scope":"exact_git_source_only", "plugin":plugin, "environment":environment,
+                   "source_scope_verified":False, "source_scope_matches":False, "authorizing":False}
+    try:
+        transaction = git_bytes(repo,"show",commit+":ops/native-atomic-package-v1/package_transaction.py")
+        admission = git_bytes(repo,"show",commit+":ops/native-atomic-package-v1/package_admission.py")
+        tx = ast.parse(transaction)
+        gate = ast.parse(admission)
+        names = [n.value.value for n in tx.body if isinstance(n,ast.Assign)
+                 and len(n.targets)==1 and isinstance(n.targets[0],ast.Name) and n.targets[0].id=="PLUGIN"
+                 and isinstance(n.value,ast.Constant) and isinstance(n.value.value,str)]
+        envs = [n.comparators[0].value for n in ast.walk(gate) if isinstance(n,ast.Compare)
+                and len(n.ops)==1 and isinstance(n.ops[0],ast.Eq) and len(n.comparators)==1
+                and isinstance(n.comparators[0],ast.Constant) and isinstance(n.comparators[0].value,str)
+                and isinstance(n.left,ast.Call) and isinstance(n.left.func,ast.Attribute)
+                and isinstance(n.left.func.value,ast.Name) and n.left.func.value.id=="plan"
+                and n.left.func.attr=="get" and len(n.left.args)==1
+                and isinstance(n.left.args[0],ast.Constant) and n.left.args[0].value=="environment"]
+        if len(names)==1 and len(envs)==1:
+            observation.update(source_scope_verified=True,declared_plugin=names[0],declared_environment=envs[0],
+                               source_scope_matches=(plugin==names[0] and environment==envs[0]),
+                               transaction_source_sha256=hashlib.sha256(transaction).hexdigest(),
+                               admission_source_sha256=hashlib.sha256(admission).hexdigest())
+    except (SourceReviewError,SyntaxError,ValueError,TypeError):
+        pass
+    return observation
+
+
 def contract_preflight(repo, plugin, commit, review_version, target, uuid, resolver_result, archive=None):
     package=package_preflight(repo,plugin,commit,review_version,archive)
     destination=validate_scope(target,uuid,resolver_result)
+    atomic_scope=observe_atomic_source_scope(repo,commit,plugin,target.split(":",1)[1])
+    scope_blockers=(["ORIGINAL_ATOMIC_SOURCE_SCOPE_UNVERIFIED"] if not atomic_scope["source_scope_verified"] else
+                    ([] if atomic_scope["source_scope_matches"] else ["ORIGINAL_ATOMIC_SOURCE_SCOPE_MISMATCH"]))
     return {"contract":"mad4b.generic-plugin-install-preflight.v1",
             "state":"PACKAGE_REVIEW_MATCHED_NOT_ADMITTED",
             "package":package,"target":target,"site_uuid":uuid,"destination":destination,
             "destination_observation_state":resolver_result.get("state","UNKNOWN"),
-            "blockers":(["ORIGINAL_DESTINATION_NOT_ESTABLISHED"] if destination is None else [])+
+            "atomic_source_scope":atomic_scope,
+            "blockers":(["ORIGINAL_DESTINATION_NOT_ESTABLISHED"] if destination is None else [])+scope_blockers+
               ["ORIGINAL_RELEASE_REGISTRATION_REQUIRED","ORIGINAL_EXECUTION_AUTHORIZATION_REQUIRED",
                "ORIGINAL_INDEPENDENT_READBACK_REQUIRED"],
             "release_registered":False,"execution_authorized":False,"job_verified":False,

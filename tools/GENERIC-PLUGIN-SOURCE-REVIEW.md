@@ -69,3 +69,5 @@ separate; replacing it requires the original authorized lifecycle migration.
 ### Native package review renderer
 
 The existing generic build-preview and package comparison use the original DFSB deterministic renderer for its exact plugin tree. The renderer consumes verified immutable Git bytes and produces the same package as the DFSB source workflow, including its generated identity and content manifest. The two generated files are checked independently. Other plugins retain the existing source-only ZIP behavior until a trusted local review renderer is implemented. No unreviewed plugin-supplied command or path is executed; no native registration, certificate or installation grant is issued.
+
+Generic contract preflight now reports the original atomic transaction plugin and admission environment observed from exact committed source, with source hashes and explicit scope mismatch/unverified blockers. This is static observation, not evidence of an enrolled operation, and never grants execution.

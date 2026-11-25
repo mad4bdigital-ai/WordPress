@@ -30,6 +30,24 @@ class GenericContractTests(GenericSourceReviewTests):
         row=contract_preflight(self.repo,"sample-plugin",self.commit,None,"sample-company:staging",UUID,{"state":"NO_UNIQUE_VERIFIED_INSTALL_DESTINATION"})
         self.assertIn("ORIGINAL_DESTINATION_NOT_ESTABLISHED",row["blockers"])
         self.assertFalse(row["release_registered"])
+    def test_atomic_scope_from_exact_committed_source(self):
+        from generic_plugin_contract_preflight import observe_atomic_source_scope
+        scope=self.repo/"ops/native-atomic-package-v1";scope.mkdir(parents=True)
+        (scope/"package_transaction.py").write_text("PLUGIN='mad4b-site-control-plane'\n")
+        (scope/"package_admission.py").write_text("def check(plan):\n    return plan.get('environment')=='staging'\n")
+        commit=self.save()
+        for plugin,env,expected in (("mad4b-site-control-plane","staging",True),("sample-plugin","staging",False),("mad4b-site-control-plane","production",False)):
+            row=observe_atomic_source_scope(self.repo,commit,plugin,env)
+            self.assertTrue(row["source_scope_verified"])
+            self.assertEqual(row["source_scope_matches"],expected)
+            self.assertFalse(row["authorizing"])
+        row=contract_preflight(self.repo,"sample-plugin",commit,None,"sample-company:staging",UUID,dest())
+        self.assertIn("ORIGINAL_ATOMIC_SOURCE_SCOPE_MISMATCH",row["blockers"])
+        self.assertFalse(row["execution_authorized"])
+        (scope/"package_transaction.py").write_text("PLUGIN='sample-plugin'\n")
+        self.assertFalse(observe_atomic_source_scope(self.repo,commit,"sample-plugin","staging")["source_scope_matches"])
+        self.assertIn("ORIGINAL_ATOMIC_SOURCE_SCOPE_UNVERIFIED",contract_preflight(self.repo,"sample-plugin",self.commit,None,"sample-company:staging",UUID,dest())["blockers"])
+
     def test_wrong_scope_rejected(self):
         with self.assertRaisesRegex(ContractError,"DESTINATION_SCOPE_MISMATCH"):
             contract_preflight(self.repo,"sample-plugin",self.commit,None,"other-company:staging",UUID,dest())
