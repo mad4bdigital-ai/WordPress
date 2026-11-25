@@ -427,6 +427,42 @@ class Registry:
                 re.fullmatch(r"--[a-z][a-z0-9_-]{1,48}=", command["flag"]),
                 "PROVIDER_COMMAND_INVALID")
 
+    def qualify_resource_candidate(self, candidate: dict) -> dict:
+        """Technical review of typed resource descriptors, never enrollment.
+
+        The existing enrolled index, signer pins and command formats remain
+        unchanged. Candidate qualification is independent of owner enrollment.
+        No executable command, handler import, job, or receipt is generated.
+        """
+        kinds = {
+            "shell.execute": ("shell", "host", "mad4b.shell.exact-resource-plan.v1"),
+            "sql.execute": ("sql", "database", "mad4b.sql.exact-resource-plan.v1"),
+            "database.schema.migrate": ("schema", "database", "mad4b.schema.exact-resource-plan.v1"),
+        }
+        fields = {"contract", "operation_id", "resource_kind", "target_scope",
+                  "plan_contract", "payload_sha256", "context_sha256",
+                  "source_sha256", "execution_enabled"}
+        require(type(candidate) is dict and set(candidate) == fields and
+                candidate["contract"] == "mad4b.native-resource-provider-candidate.v1",
+                "RESOURCE_CANDIDATE_SHAPE_INVALID")
+        op = candidate["operation_id"]
+        require(isinstance(op, str) and op in kinds and
+                (candidate["resource_kind"], candidate["target_scope"],
+                 candidate["plan_contract"]) == kinds[op],
+                "RESOURCE_CANDIDATE_TYPE_MISMATCH")
+        require(candidate["execution_enabled"] is False,
+                "RESOURCE_CANDIDATE_EXECUTION_DENIED")
+        require(op not in self.manifests, "RESOURCE_CANDIDATE_ALREADY_ENROLLED")
+        for key in ("payload_sha256", "context_sha256", "source_sha256"):
+            require(isinstance(candidate[key], str) and SHA.fullmatch(candidate[key]),
+                    "RESOURCE_CANDIDATE_DIGEST_INVALID:" + key)
+        return {"contract": "mad4b.native-resource-qualification.v1",
+                "operation_id": op, "candidate_sha256": sha(canonical(candidate)),
+                "state": "TYPED_DESCRIPTOR_VALID_SOURCE_AND_EXECUTOR_REVIEW_REQUIRED",
+                "owner_registration_required_for_descriptor_review": False,
+                "provider_enrolled": False, "execution_authorized": False,
+                "grant_issued": False, "job_issued": False}
+
     def evidence_definition(self, op: str) -> dict:
         m = self.resolve(op)
         path = self.root / m["evidence"]["path"]
