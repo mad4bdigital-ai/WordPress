@@ -330,6 +330,30 @@ final class MAD4B_SCP_Original305_Incident_Review {
             'host_source_request_independently_verified_here'=>false);
     }
 
+    /** Current identity evidence is advisory only; it never replaces review admission. */
+    private static function current_incident_context($o) {
+        $c=$o['current_incident_context']??null;
+        if (!is_array($c)||($c['contract']??null)!=='mad4b.original305.current-incident-review-context.v1'||
+            ($c['state']??null)!=='CURRENT_INCIDENT_CONTEXT_READY_FOR_INDEPENDENT_REVIEW'||
+            ($o['legacy_hold_present']??null)!==true||($o['original_v8_registry_exact']??null)!==false||
+            ($c['roles_verified']??null)!==array('original305','original312','original313')||
+            ($c['current_registry_provenance_verified']??null)!==true||
+            ($c['historical_transition_documented']??null)!==true) return null;
+        foreach(array('registry_sha256','legacy_hold_sha256') as $key) {
+            if(!is_string($c[$key]??null)||!preg_match('/^[a-f0-9]{64}$/D',$c[$key])||
+                ($o[$key]??null)!==$c[$key])return null;
+        }
+        foreach(array('historical_transition_signature_verified','review_request_issued','incident_closed',
+            'automatic_retry_allowed','host_release_authorized','mutation_performed') as $key) {
+            if(($c[$key]??null)!==false)return null;
+        }
+        return array('state'=>$c['state'],'registry_sha256'=>$c['registry_sha256'],
+            'legacy_hold_sha256'=>$c['legacy_hold_sha256'],'roles_verified'=>$c['roles_verified'],
+            'current_registry_provenance_verified'=>true,'historical_transition_documented'=>true,
+            'historical_transition_signature_verified'=>false,'review_request_issued'=>false,
+            'incident_closed'=>false,'automatic_retry_allowed'=>false,'host_release_authorized'=>false);
+    }
+
     /** Host observations are display-only telemetry, never an approval source. */
     private static function runtime_observation() {
         $o=get_option('mad4b_original305_runtime_observation_v1', false);
@@ -338,7 +362,7 @@ final class MAD4B_SCP_Original305_Incident_Review {
             'original_v8_registry_exact'=>null, 'signed_readiness_admitted'=>false,
             'wordpress_readback_available'=>null, 'wordpress_readback_state'=>null,
             'hold_evidence_consistency_verified'=>null,
-            'observation_epoch'=>null, 'next_authorized_step'=>'AUTOMATED_DIAGNOSTICS_PENDING');
+            'observation_epoch'=>null, 'current_incident_context'=>null, 'next_authorized_step'=>'AUTOMATED_DIAGNOSTICS_PENDING');
         if (!is_array($o) || ($o['contract'] ?? null)!=='mad4b.original305-diagnostic-snapshot.v1') return $empty;
         $observed=$o['observation_epoch'] ?? null;
         $expiry=$o['expires_epoch'] ?? null;
@@ -377,6 +401,7 @@ final class MAD4B_SCP_Original305_Incident_Review {
             'wordpress_readback_state'=>$wp_state,
             'hold_evidence_consistency_verified'=>true,
             'observation_epoch'=>$observed,
+            'current_incident_context'=>self::current_incident_context($o),
             'next_authorized_step'=>($o['legacy_hold_present'] ?
                 'FIRSTPARTY_ORIGINAL_MASTER_INCIDENT_REVIEW_REQUIRED' :
                 'NORMAL_FIRSTPARTY_AUTOMATIC_RENEWAL_POLICY'));
@@ -501,7 +526,7 @@ final class MAD4B_SCP_Original305_Incident_Review {
         echo '<p class="description">Approval Decisions handles eligible administrative tickets. Use the native incident preflight before requesting a review. A WordPress ticket alone never clears a HOLD.</p>';
         echo '<table class="widefat striped" style="max-width:850px"><tbody>';
         foreach (array('state'=>'Readiness status','signed'=>'Verified WordPress signed lease',
-            'registry'=>'Original Registry V8','hold'=>'Historical signed-write HOLD',
+            'registry'=>'Historical Registry V8 baseline','provenance'=>'Current Registry provenance (advisory)','hold'=>'Historical signed-write HOLD',
             'holdproof'=>'Incident HOLD file proof','wpread'=>'WordPress independent readback',
             'timer'=>'Original renewal timer','observed'=>'Last Host observation') as $id=>$label) {
             echo '<tr><th style="width:270px">'.esc_html($label).'</th><td id="mad4b-o305-'.esc_attr($id).'">Checking…</td></tr>';
@@ -523,7 +548,9 @@ if(!envelope||envelope.success!==true||!envelope.data)throw new Error('Invalid a
 const data=envelope.data,state=data.observation||{};
 put('state',state.fresh?state.state:'Waiting for fresh Host diagnostics');
 put('signed',booleanText(data.wordpress_original_signed_readiness_admitted,'Accepted','Not accepted'));
-put('registry',booleanText(state.original_v8_registry_exact,'Exact first-party V8 verified','Mismatch — hold'));
+put('registry',booleanText(state.original_v8_registry_exact,'Exact first-party V8 verified','Historical baseline differs — HOLD retained'));
+const context=state.fresh===true?state.current_incident_context:null;
+put('provenance',context&&context.current_registry_provenance_verified===true?'Current roles verified; historical transition documented, not signed':'Current review context not observed');
 put('hold',booleanText(state.legacy_hold_present,'Active — requires original incident authority','Not present'));
 put('holdproof',booleanText(state.hold_evidence_consistency_verified,'Source bytes verified','Evidence missing or inconsistent'));
 put('wpread',state.fresh&&state.wordpress_readback_available===true?state.wordpress_readback_state:
@@ -532,7 +559,7 @@ put('timer',state.legacy_hold_present===true&&state.timer_enabled===true?'Enable
 let next='Wait for a fresh Host observation.',responsibility='System / technical operator — no new owner review requested.';
 if(state.fresh===true){
  if(state.legacy_hold_present===true){
-  next=state.original_v8_registry_exact===false?'Reconcile the original Registry source and obtain independent incident review.':'Obtain independent review of the exact historical incident.';
+  next=context?'Review current Registry provenance and the documented historical transition through the original independent incident authority.':state.original_v8_registry_exact===false?'Reconcile the original Registry source and obtain independent incident review.':'Obtain independent review of the exact historical incident.';
   responsibility='Original incident authority / technical operator. A WordPress ticket alone cannot clear this HOLD.';
  }else if(state.original_v8_registry_exact!==true){next='Verify the enrolled Registry against its approved source.';}
  else if(state.wordpress_readback_available!==true){next='Restore independent WordPress readback.';}

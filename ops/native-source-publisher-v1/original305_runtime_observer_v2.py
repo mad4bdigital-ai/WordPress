@@ -34,7 +34,16 @@ def require(ok,code):
 
 def sha(path:Path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
-def observe(*,clock=time.time,triage_reader=None)->dict:
+def review_context():
+    # Available only with the reviewed source dependencies. Missing deployed
+    # dependencies leave legacy diagnostics intact, never confer authority.
+    try:
+        from original305_incident_signed_review_v2 import current_incident_context
+        return current_incident_context()
+    except (ImportError,OSError,ValueError):
+        return None
+
+def observe(*,clock=time.time,triage_reader=None,context_reader=None)->dict:
     require(os.geteuid()==0,'OBSERVER_ROOT_REQUIRED')
     require(TRIAGE.is_file() and not TRIAGE.is_symlink() and
             TRIAGE.stat().st_uid==0 and sha(TRIAGE)==TRIAGE_SHA,
@@ -73,9 +82,29 @@ def observe(*,clock=time.time,triage_reader=None)->dict:
                                            'SIGNED_LEASE_ABSENT'))) and
             not (wp_available is False and read['signed_readiness_admitted'] is True),
             'ORIGINAL305_WORDPRESS_READBACK_EVIDENCE_CONFLICT')
-    match=REGISTRY.is_file() and sha(REGISTRY)==REGISTRY_SHA
+    registry_before=sha(REGISTRY) if REGISTRY.is_file() else None
+    match=registry_before==REGISTRY_SHA
     require(match==read.get('original_v8_registry_exact'),
             'REGISTRY_TRIAGE_FACT_CONFLICT')
+    context=None
+    if before is not None and not match and context_reader is not None:
+        c=context_reader()
+        if (isinstance(c,dict) and
+            c.get('contract')=='mad4b.original305.current-incident-review-context.v1' and
+            c.get('state')=='CURRENT_INCIDENT_CONTEXT_READY_FOR_INDEPENDENT_REVIEW' and
+            c.get('registry_sha256')==registry_before and c.get('legacy_hold_sha256')==before and
+            c.get('roles_verified')==['original305','original312','original313'] and
+            c.get('current_registry_provenance_verified') is True and
+            c.get('historical_transition_documented') is True and
+            all(c.get(k) is False for k in ('historical_transition_signature_verified',
+                'review_request_issued','incident_closed','automatic_retry_allowed',
+                'host_release_authorized','mutation_performed'))):
+            context={k:c[k] for k in ('contract','state','registry_sha256','legacy_hold_sha256',
+                'roles_verified','current_registry_provenance_verified','historical_transition_documented',
+                'historical_transition_signature_verified','review_request_issued','incident_closed',
+                'automatic_retry_allowed','host_release_authorized','mutation_performed')}
+        require(sha(HOLD)==before and sha(REGISTRY)==registry_before,
+                'INCIDENT_CONTEXT_CHANGED_DURING_OBSERVATION')
     now=int(clock())
     return {
        'contract':CONTRACT,
@@ -90,6 +119,8 @@ def observe(*,clock=time.time,triage_reader=None)->dict:
        'hold_evidence_consistency_verified':True,
        'signer_invoked':False,'host_release_authorized':False,
        'approval_created':False,'incident_closed':False,
+       'registry_sha256':registry_before,'legacy_hold_sha256':before,
+       'current_incident_context':context,
     }
 
 def publish(snapshot:dict,*,runner=subprocess.run)->dict:
@@ -142,7 +173,7 @@ if __name__=='__main__':
     m.add_argument('--check',action='store_true');m.add_argument('--publish',action='store_true')
     a=p.parse_args()
     try:
-        observation=observe()
+        observation=observe(context_reader=review_context)
         result=publish(observation) if a.publish else observation
         print(json.dumps(result,sort_keys=True))
     except (ObserverDenied,OSError,ValueError,TypeError,subprocess.SubprocessError) as e:
