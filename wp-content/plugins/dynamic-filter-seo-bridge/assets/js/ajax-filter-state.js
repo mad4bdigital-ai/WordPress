@@ -59,6 +59,7 @@
     document.addEventListener('jet-smart-filters/before-init', configureNativeDirectLinkOperators, { capture: true, once: true });
 
     var timers = {}, sequences = {}, controllers = {}, activeKeys = {}, eventSeenKeys = {}, initialSemanticKeys = {};
+    var nativePending = Object.create(null), prepared = Object.create(null);
     var initialized = false, runtimeBlockedSignature = '';
     var userFilterGesture = false;
     // JSF can dispatch filter/apply and start-loading while hydrating a direct
@@ -108,6 +109,8 @@
         var signature = report.version + '|' + report.reasons.join(',');
         if (signature === runtimeBlockedSignature) { return; }
         runtimeBlockedSignature = signature;
+        Object.keys(sequences).forEach(invalidatePresentationRequest);
+        Object.keys(nativePending).forEach(discardNativePending);
         Object.keys(activeKeys).forEach(function (key) { clearTransient('jsf_runtime_contract_unavailable', key); });
         emitDFSBEvent('dfsb/ajax-presentation-blocked', { reason: 'jsf_runtime_contract_unavailable', jsf_version: report.version, supported_jsf_versions: report.supported_versions, blocking_reasons: report.reasons });
     }
@@ -379,11 +382,88 @@
     }
 
     function readHttpResponse(response) { return response.text().then(function (text) { var data = null, invalidJson = false; if (text) { try { data = JSON.parse(text); } catch (error) { invalidJson = true; } } return { ok: response.ok, status: response.status, data: data, invalidJson: invalidJson }; }); }
+    function invalidatePresentationRequest(key) {
+        sequences[key] = (sequences[key] || 0) + 1;
+        delete prepared[key];
+        if (controllers[key]) { controllers[key].abort(); delete controllers[key]; }
+        if (timers[key]) { window.clearTimeout(timers[key]); delete timers[key]; }
+    }
+    function presentationPayload(provider, queryId, query, b) {
+        var path = window.location.pathname || '/';
+        return JSON.stringify({ provider: String(provider || ''), query_id: String(queryId || ''), request_path: path, archive_path: baseArchivePath(path), current_query: query, tokens: b.tokens, slots: b.slots });
+    }
+    function finishPresentation(result, key) {
+        if (result.failure) { blockFailClosed(result.failure, key, result.detail || {}); return; }
+        if (!result.ok) { blockFailClosed('http_error', key, { http_status: result.status }); return; }
+        if (result.invalidJson || !result.data) { blockFailClosed('invalid_response', key, { http_status: result.status }); return; }
+        applyResponse(result.data, key);
+    }
+    function settlePresentation(result, key, requestId) {
+        if (requestId !== sequences[key]) return;
+        var early = prepared[key];
+        if (early && early.requestId === requestId && !early.committed) { early.result = result; return; }
+        delete prepared[key];
+        finishPresentation(result, key);
+    }
+    function discardNativePending(key) {
+        var state = nativePending[key];
+        if (state && state.deadline) window.clearTimeout(state.deadline);
+        delete nativePending[key];
+    }
+    function nativeStart(provider, queryId) {
+        var key = groupKey(provider, queryId), group = window.JetSmartFilters.filterGroups[key];
+        if (!group || !jsfRuntimeContract().ready) return;
+        // Preserve the certified direct-link initialization path.
+        if (initialSemanticKeys[key] && !userFilterGesture && !eventSeenKeys[key]) return;
+        var state = nativePending[key];
+        invalidatePresentationRequest(key);
+        if (state) { state.depth++; state.ambiguous = true; state.updated = false; return; }
+        eventSeenKeys[key] = true;
+        state = { depth: 1, ambiguous: false, updated: false };
+        nativePending[key] = state;
+        state.deadline = window.setTimeout(function () {
+            if (nativePending[key] !== state) return;
+            discardNativePending(key);
+            if (!state.updated || state.ambiguous) {
+                invalidatePresentationRequest(key);
+                emitDFSBEvent('dfsb/ajax-presentation-blocked', { reason: 'native_jsf_lifecycle_timeout', group: key });
+            }
+        }, requestTimeoutMs * 2);
+        schedule(provider, queryId);
+    }
+    function nativeUpdated(provider, queryId) {
+        var key = groupKey(provider, queryId), state = nativePending[key];
+        eventSeenKeys[key] = true;
+        if (state && state.ambiguous) { state.updated = true; return; }
+        if (state) state.updated = true;
+        var resolved = syncAutoBindings(), early = prepared[key], group = window.JetSmartFilters.filterGroups[key];
+        if (early && group && jsfRuntimeContract().ready && early.body === presentationPayload(provider, queryId, effectiveCurrentQuery(key, group), bindings(key))) {
+            early.committed = true;
+            if (early.result) { delete prepared[key]; finishPresentation(early.result, key); }
+        } else {
+            invalidatePresentationRequest(key);
+            schedule(provider, queryId);
+        }
+        if (resolved && resolved !== key) scheduleKey(resolved);
+    }
+    function nativeEnd(provider, queryId) {
+        var key = groupKey(provider, queryId), state = nativePending[key];
+        if (!state) return;
+        if (--state.depth > 0) { state.updated = false; return; }
+        discardNativePending(key);
+        if (!state.updated) {
+            invalidatePresentationRequest(key);
+            emitDFSBEvent('dfsb/ajax-presentation-blocked', { reason: 'native_jsf_update_missing', group: key });
+        } else if (state.ambiguous) { invalidatePresentationRequest(key); syncAutoBindings(); schedule(provider, queryId); }
+    }
     function send(provider, queryId) {
         var contract = jsfRuntimeContract(); if (!contract.ready) { emitRuntimeContractBlocked(contract); return; } runtimeBlockedSignature = '';
         var jsf = window.JetSmartFilters, key = groupKey(provider, queryId), group = jsf.filterGroups[key]; if (!group) { return; }
+        var state = nativePending[key];
+        if (state && state.ambiguous) return;
         var currentQuery = effectiveCurrentQuery(key, group);
         if (!queryHasSemanticFilters(currentQuery)) {
+            if (state && !state.updated) { invalidatePresentationRequest(key); return; }
             if (initialSemanticKeys[key]) { clearTransient('filters_cleared', key); } else { restoreInitial('filters_cleared', key); }
             // Invalidate the request even in browsers without AbortController.
             sequences[key] = (sequences[key] || 0) + 1;
@@ -391,10 +471,12 @@
             var resolvedAfterClear = syncAutoBindings(); if (resolvedAfterClear && resolvedAfterClear !== key) { scheduleKey(resolvedAfterClear); }
             return;
         }
-        var b = bindings(key); if (!b.tokens.length && !b.slots.length) { emitAutoGroupStatus(); return; }
+        var b = bindings(key); if (!b.tokens.length && !b.slots.length) { invalidatePresentationRequest(key); emitAutoGroupStatus(); return; }
         sequences[key] = (sequences[key] || 0) + 1; var requestId = sequences[key]; if (controllers[key]) { controllers[key].abort(); } controllers[key] = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        var requestPath = window.location.pathname || '/';
-        var options = { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: String(provider || ''), query_id: String(queryId || ''), request_path: requestPath, archive_path: baseArchivePath(requestPath), current_query: currentQuery, tokens: b.tokens, slots: b.slots }) };
+        var body = presentationPayload(provider, queryId, currentQuery, b);
+        if (state && !state.updated) prepared[key] = { requestId: requestId, body: body, committed: false, result: null };
+        else delete prepared[key];
+        var options = { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: body };
         var controller = controllers[key];
         if (controller) { options.signal = controller.signal; }
         emitDFSBEvent('dfsb/ajax-presentation-start', { group: key, request_id: requestId });
@@ -402,14 +484,12 @@
         var deadline = new Promise(function (resolve, reject) { timeoutId = window.setTimeout(function () { timedOut = true; if (controller) { controller.abort(); } var error = new Error('Dynamic Filter SEO Bridge AJAX presentation timeout'); error.name = 'DFSBTimeoutError'; reject(error); }, requestTimeoutMs); });
         Promise.race([transport, deadline]).then(function (result) {
             if (requestId !== sequences[key]) { return; }
-            if (!result.ok) { blockFailClosed('http_error', key, { reason: 'http_error', http_status: result.status }); return; }
-            if (result.invalidJson || !result.data) { blockFailClosed('invalid_response', key, { http_status: result.status }); return; }
-            applyResponse(result.data, key);
+            settlePresentation(result, key, requestId);
         }).catch(function (error) {
             if (requestId !== sequences[key]) { return; }
-            if (timedOut || (error && error.name === 'DFSBTimeoutError')) { blockFailClosed('timeout', key, { reason: 'timeout', timeout_ms: requestTimeoutMs }); return; }
+            if (timedOut || (error && error.name === 'DFSBTimeoutError')) { settlePresentation({failure:'timeout',detail:{timeout_ms:requestTimeoutMs}}, key, requestId); return; }
             if (error && error.name === 'AbortError') { return; }
-            blockFailClosed('transport_error', key);
+            settlePresentation({failure:'transport_error'}, key, requestId);
         }).then(function () { if (timeoutId) { window.clearTimeout(timeoutId); } if (requestId === sequences[key]) { delete controllers[key]; } });
     }
 
@@ -460,7 +540,9 @@
         coalesceNativeDirectLinkHydration(jsf, pathState);
         if (pathState.valid && pathState.group && queryHasSemanticFilters(pathState.query)) { initialSemanticKeys[pathState.group] = true; }
         groupKeys().forEach(function (key) { var group = jsf.filterGroups[key]; if (group && queryHasSemanticFilters(group.currentQuery)) { initialSemanticKeys[key] = true; } });
-        jsf.events.subscribe('ajaxFilters/updated', function (provider, queryId) { var key = groupKey(provider, queryId); eventSeenKeys[key] = true; var resolved = syncAutoBindings(); schedule(provider, queryId); if (resolved && resolved !== key) { scheduleKey(resolved); } });
+        jsf.events.subscribe('ajaxFilters/start-loading', nativeStart);
+        jsf.events.subscribe('ajaxFilters/updated', nativeUpdated);
+        jsf.events.subscribe('ajaxFilters/end-loading', nativeEnd);
         if (pathState.valid && pathState.group && groupKeys().indexOf(pathState.group) !== -1 && queryHasSemanticFilters(pathState.query)) { scheduleKey(pathState.group); }
         groupKeys().forEach(function (key) { var parts = key.split('/'), group = jsf.filterGroups[key]; if (parts.length >= 2 && group && queryHasSemanticFilters(group.currentQuery)) { schedule(parts[0], parts.slice(1).join('/')); } });
         syncAutoBindings();
