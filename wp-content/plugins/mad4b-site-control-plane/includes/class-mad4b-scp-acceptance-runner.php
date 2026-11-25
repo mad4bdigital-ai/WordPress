@@ -20,10 +20,10 @@ final class MAD4B_SCP_Acceptance_Runner {
 		$provider = $this->registry->resolve( $plan['provider_id'] );
 		if ( ! $provider ) return $this->blocked_from_plan( $plan, array( 'provider_unavailable_after_plan' ) );
 		$request = array( 'profile_id' => $plan['profile_id'], 'suite' => $plan['suite'] );
-        $before=$this->observation_snapshot();
+        $before=$this->observation_snapshot($provider['run_callback']);
         try { $evidence = call_user_func( $provider['run_callback'], $request ); }
-        catch ( Throwable $error ) { return $this->blocked_from_plan( $plan, array( 'provider_run_exception' ), $this->callback_observation($before,$this->observation_snapshot()) ); }
-        $observation=$this->callback_observation($before,$this->observation_snapshot());
+        catch ( Throwable $error ) { return $this->blocked_from_plan( $plan, array( 'provider_run_exception' ), $this->callback_observation($before,$this->observation_snapshot($provider['run_callback'])) ); }
+        $observation=$this->callback_observation($before,$this->observation_snapshot($provider['run_callback']));
 		if ( ! is_array( $evidence ) ) return $this->blocked_from_plan( $plan, array( 'provider_evidence_invalid' ), $observation );
 		$authority_violation = $this->authority_violation( $evidence );
 		if ( $authority_violation ) return $this->blocked_from_plan( $plan, $authority_violation, $observation );
@@ -90,13 +90,39 @@ final class MAD4B_SCP_Acceptance_Runner {
     }
 
     /** Native action counts describe hook activity, not successful network requests. */
-    private function observation_snapshot() {
+    private function observation_snapshot($callback) {
         $http=null;
         if(function_exists('did_action')){
             $count=did_action('http_api_debug');
             if(is_int($count)&&$count>=0)$http=$count;
         }
-        return array('db'=>$this->query_counter_snapshot(),'http'=>$http);
+        return array('db'=>$this->query_counter_snapshot(),'http'=>$http,'source'=>$this->callback_source_snapshot($callback));
+    }
+
+    /** Compare only the reflected callback source on disk, not the loaded code or filesystem. */
+    private function callback_source_snapshot($callback) {
+        if(!defined('WP_PLUGIN_DIR'))return null;
+        try{$reflection=new ReflectionFunction(Closure::fromCallable($callback));$file=$reflection->getFileName();}catch(Throwable $e){return null;}
+        if(!is_string($file))return null;
+        clearstatcache(true,$file);
+        $root=realpath(WP_PLUGIN_DIR);$path=realpath($file);
+        if(!$root||!$path||strpos($path,$root.DIRECTORY_SEPARATOR)!==0||!is_file($path)||!is_readable($path))return null;
+        $size=filesize($path);if(!is_int($size)||$size<0||$size>1048576)return null;
+        $stream=@fopen($path,'rb');if(!$stream)return null;
+        try{$stat=fstat($stream);if(!is_array($stat)||($stat['mode']&0170000)!==0100000||$stat['size']!==$size)return null;
+            $bytes=stream_get_contents($stream,1048577);$end=fstat($stream);
+            if(!is_string($bytes)||strlen($bytes)!==$size||!is_array($end)||$stat['size']!==$end['size']||$stat['mtime']!==$end['mtime']||$stat['ctime']!==$end['ctime'])return null;
+            return array('path'=>$path,'device'=>$stat['dev'],'inode'=>$stat['ino'],'sha256'=>hash('sha256',$bytes));
+        }finally{fclose($stream);}
+    }
+
+    private function callback_source_window($before,$after) {
+        $out=array('scope'=>'reflected_callback_source_file_on_disk_only','state'=>'source_unavailable_or_outside_budget','source_file_count'=>null,'source_content_changed'=>null,'filesystem_effect_count'=>null,'effect_absence_proven'=>false,'authorizing'=>false);
+        if(!is_array($before)||!is_array($after))return $out;
+        if($before['path']!==$after['path']||$before['device']!==$after['device']||$before['inode']!==$after['inode']){$out['state']='source_identity_changed';return $out;}
+        $out['source_file_count']=1;$out['source_content_changed']=!hash_equals($before['sha256'],$after['sha256']);
+        $out['state']=$out['source_content_changed']?'source_content_changed':'source_content_match';
+        return $out;
     }
 
     private function http_event_window($before,$after) {
@@ -114,6 +140,7 @@ final class MAD4B_SCP_Acceptance_Runner {
             'db_write_count'=>null,'external_effect_count'=>null,'filesystem_effect_count'=>null,
             'effect_absence_proven'=>false,'authorizing'=>false);
         $out['http_event_observation']=$this->http_event_window($before['http']??null,$after['http']??null);
+        $out['source_file_observation']=$this->callback_source_window($before['source']??null,$after['source']??null);
         $before=$before['db']??null;$after=$after['db']??null;
         if(!is_array($before)||!is_array($after))return $out;
         if($before['object']!==$after['object']||$after['count']<$before['count']){$out['state']='counter_identity_or_continuity_lost';return $out;}

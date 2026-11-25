@@ -182,3 +182,23 @@ expect_true($http['state']==='counter_continuity_lost'&&$http['event_count']===n
 $fixture['run_callback']=static function($request){++$GLOBALS['acceptance_http_counter'];throw new RuntimeException('fixture');};$GLOBALS['mad4b_acceptance_test_providers']=['http-window'=>$fixture];
 $failed=$runner->run(['provider_id'=>'http-window','profile_id'=>'tours']);expect_true($failed['result']['verdict']==='BLOCKED'&&$failed['callback_observation']['http_event_observation']['event_count']===1,'exception retains passive HTTP observation');
 echo "Acceptance HTTP event window: PASS\n";
+
+// Source observation is restricted to the exact reflected plugin callback.
+$dir=sys_get_temp_dir().'/mad4b-acceptance-source-'.bin2hex(random_bytes(8));mkdir($dir,0700);define('WP_PLUGIN_DIR',$dir);
+$file=$dir.'/callback.php';
+try {
+ $fixture=safe_provider('source-window');$original=$fixture['run_callback'];
+ $source='<?php return static function($request) use ($original) {return $original($request);};';
+ file_put_contents($file,$source);$fixture['run_callback']=require $file;$GLOBALS['mad4b_acceptance_test_providers']=['source-window'=>$fixture];
+ $view=$runner->run(['provider_id'=>'source-window','profile_id'=>'tours'])['callback_observation']['source_file_observation'];
+ expect_true($view['state']==='source_content_match'&&$view['source_file_count']===1&&!$view['source_content_changed']&&!$view['effect_absence_proven'],'one matching source file is not filesystem proof');
+ file_put_contents($file,'<?php return static function($request) use ($original) {file_put_contents(__FILE__, "changed fixture");return $original($request);};');
+ $fixture['run_callback']=require $file;$GLOBALS['mad4b_acceptance_test_providers']=['source-window'=>$fixture];
+ $view=$runner->run(['provider_id'=>'source-window','profile_id'=>'tours'])['callback_observation']['source_file_observation'];
+ expect_true($view['state']==='source_content_changed'&&$view['source_content_changed']&&$view['filesystem_effect_count']===null,'changed callback source observed without generalizing');
+ expect_true(strpos(json_encode($view),$dir)===false,'no raw path returned');
+ $fixture['run_callback']=$original;$GLOBALS['mad4b_acceptance_test_providers']=['source-window'=>$fixture];
+ $view=$runner->run(['provider_id'=>'source-window','profile_id'=>'tours'])['callback_observation']['source_file_observation'];
+ expect_true($view['state']==='source_unavailable_or_outside_budget'&&$view['source_file_count']===null,'outside plugin source rejected');
+} finally {unlink($file);rmdir($dir);}
+echo "Acceptance reflected source file window: PASS\n";
