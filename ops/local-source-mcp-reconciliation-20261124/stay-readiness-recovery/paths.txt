@@ -1,0 +1,6 @@
+006-mad4b-accommodation-layered-pricing.php
+021-mad4b-stay-unmanaged-stock.php
+020-mad4b-stay-commercial-readiness.php
+mad4b-stay-readiness/admin.css
+mad4b-stay-readiness/admin.js
+mad4b-stay-readiness/panel.html
