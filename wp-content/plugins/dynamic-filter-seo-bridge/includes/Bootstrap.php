@@ -168,7 +168,11 @@ final class Bootstrap {
         $sourceResolver=new ContentSourceResolver($listingContext,$queryRunner,$relationResolver,$normalizer,$fieldDiscovery);
         $mediaInspector=new MediaInspector($mediaRegistry);
         $this->presentation=new PresentationResolver($provider,$content,$gallery,$slots,$evidenceProvider,$sourceResolver);
-        $catalogProvider=function()use($catalog,$catalogInventory,$profiles):array{static$cached=null;if(null!==$cached){return$cached;}$cached=$catalog->build($catalogInventory->collect(),$profiles->all());return$cached;};
+        $publicCatalogCache=new \DynamicFilterSEOBridge\Presentation\PublicCatalogCache();
+        $publicCatalogCache->registerInvalidationHooks();
+        $catalogProvider=function()use($catalog,$catalogInventory,$profiles,$publicCatalogCache):array{
+            return $publicCatalogCache->get($profiles->all(),function()use($catalogInventory){return $catalogInventory->collect();},$catalog);
+        };
         $previewContextProvider=function(string$previewUrl):array{return$this->previewEvidenceContext($previewUrl);};
 
         // Optional runtime adapters are registered only when an enabled profile
