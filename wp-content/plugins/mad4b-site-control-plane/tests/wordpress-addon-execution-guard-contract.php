@@ -130,6 +130,8 @@ file_put_contents(
 );
 
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-addon-registry.php';
+function sanitize_text_field($v){return trim((string)$v);}
+require dirname(__DIR__).'/includes/class-mad4b-scp-dependency-impact-graph.php';
 
 $fail = static function ( $message ) {
 	fwrite( STDERR, 'FAIL wordpress-addon-execution-guard-contract: ' . $message . PHP_EOL );
@@ -143,6 +145,10 @@ $check( 'mad4b.wordpress-addon-execution-binding.v1' === $binding['contract'], '
 $check( 1 === preg_match( '/^[a-f0-9]{64}$/', $binding['pair_fingerprint'] ), 'pair fingerprint invalid' );
 $check( 1 === preg_match( '/^[a-f0-9]{64}$/', $binding['certification_fingerprint'] ), 'certification fingerprint invalid' );
 $check( false === $binding['production_authorized'], 'execution binding authorized Production' );
+$impact=MAD4B_SCP_Dependency_Impact_Graph::inspect(['provider_id'=>'fixture_provider']);
+$check(count($impact['affected_addons'])===1&&$impact['affected_addons'][0]['addon_id']==='mad4b-test-addon'&&$impact['affected_addons'][0]['certified'],'actual registry addons key observed');
+$check($impact['certification_revalidation_required']&&!$impact['authority_created']&&!$impact['mutation_performed'],'impact remains observational');
+$check(MAD4B_SCP_Dependency_Impact_Graph::inspect(['provider_id'=>'unrelated'])['affected_addons']===[],'unrelated addon excluded');
 
 // The original Registry must not turn error-shaped provider observations,
 // incompatible raw contract types, or a hashless exact pair into a write binding.
@@ -288,10 +294,15 @@ $check($pending_status['pending_candidate_observations'][0]['runtime_state']==='
 $pending_catalog['pending_addon_candidates'][0]['plugin_file']='mad4b-test-addon/mad4b-test-addon.php';
 $pending_catalog['pending_addon_candidates'][0]['source_main_file_sha256']=hash_file('sha256',$addon_file);
 $pending_catalog['pending_addon_candidates'][0]['state']='SOURCE_RESTORED_EXACT_PAIR_REVIEW_REQUIRED';
+$pending_catalog['pending_addon_candidates'][0]['base_provider_id']='fixture_provider';
+$pending_catalog['pending_addon_candidates'][0]['base_provider_plugin_file']='fixture-provider/main.php';
 $GLOBALS['addon_active']=true;
 file_put_contents(MAD4B_SCP_DIR.'config/wordpress-addon-catalog.json',json_encode($pending_catalog));
 $pending_status=MAD4B_SCP_Addon_Registry::status();$row=$pending_status['pending_candidate_observations'][0];
 $check($row['main_file_matches_recovered_source']&&$row['runtime_state']==='active_pair_review_required'&&!$row['execution_eligible']&&!$row['authorizing']&&!$pending_status['ready'],'Installed exact source candidate is visible but not certified');
+foreach([['provider_id'=>'fixture_provider'],['plugin'=>'fixture-provider/main.php'],['plugin'=>'mad4b-test-addon/mad4b-test-addon.php']] as $selector){
+$impact=MAD4B_SCP_Dependency_Impact_Graph::inspect($selector);$check($impact['pending_addon_review_required']&&count($impact['affected_pending_addons'])===1&&$impact['affected_addons']===[]&&!$impact['affected_pending_addons'][0]['execution_eligible'],'pending source dependency visible, not certified');}
+$check(!MAD4B_SCP_Dependency_Impact_Graph::inspect(['provider_id'=>'other'])['pending_addon_review_required'],'unrelated pending source excluded');
 $GLOBALS['addon_active']=false;
 $check(MAD4B_SCP_Addon_Registry::status()['pending_candidate_observations'][0]['runtime_state']==='inactive_pair_review_required','Inactive source candidate remains visible');
 $GLOBALS['addon_active']=true;

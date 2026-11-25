@@ -103,7 +103,7 @@ final class MAD4B_SCP_Dependency_Impact_Graph {
 		}
 		$addon_status = class_exists( 'MAD4B_SCP_Addon_Registry' ) ? MAD4B_SCP_Addon_Registry::status() : array();
 		$affected_addons = array();
-		foreach ( isset( $addon_status['items'] ) && is_array( $addon_status['items'] ) ? $addon_status['items'] : array() as $row ) {
+		foreach ( isset( $addon_status['addons'] ) && is_array( $addon_status['addons'] ) ? $addon_status['addons'] : array() as $row ) {
 			if ( ! is_array( $row ) ) continue;
 			$row_provider = isset( $row['pair']['provider_id'] ) ? sanitize_key( (string) $row['pair']['provider_id'] ) : '';
 			if ( '' !== $provider_id && $row_provider === $provider_id ) $affected_addons[] = array(
@@ -114,9 +114,20 @@ final class MAD4B_SCP_Dependency_Impact_Graph {
 			);
 		}
 
+        // Source candidates are dependencies to review, not certified pairs.
+        $pending_addons=array();
+        foreach ((array)($addon_status['pending_candidate_observations']??array()) as $row) {
+            if(!is_array($row)||($row['authorizing']??null)!==false)continue;
+            $base_match=$provider_id!==''&&$provider_id===($row['base_provider_id']??null);
+            $file_match=$plugin!==''&&($plugin===($row['base_provider_plugin_file']??null)||$plugin===($row['plugin_file']??null));
+            if(!$base_match&&!$file_match)continue;
+            $pending_addons[]=array('addon_id'=>$row['addon_id'],'state'=>$row['runtime_state']??'unverified',
+                'certified'=>false,'execution_eligible'=>false,'authorizing'=>false);
+        }
 		$impact_reasons = array();
 		if ( $dependents ) $impact_reasons[] = 'wordpress_dependents_present';
 		if ( $affected_addons ) $impact_reasons[] = 'certified_addon_pairs_require_revalidation';
+        if ($pending_addons) $impact_reasons[]='pending_addon_source_requires_review';
 		if ( '' !== $provider_id && ! empty( $provider_status ) ) $impact_reasons[] = 'provider_runtime_contract_may_require_recertification';
 
 		return array(
@@ -128,6 +139,8 @@ final class MAD4B_SCP_Dependency_Impact_Graph {
 			'wordpress_dependents' => $dependents,
 			'provider_status' => $provider_status,
 			'affected_addons' => $affected_addons,
+            'affected_pending_addons'=>$pending_addons,
+            'pending_addon_review_required'=>!empty($pending_addons),
 			'certification_revalidation_required' => ! empty( $affected_addons ) || ( '' !== $provider_id && ! empty( $provider_status ) ),
 			'impact_reasons' => $impact_reasons,
 			'mutation_performed' => false,

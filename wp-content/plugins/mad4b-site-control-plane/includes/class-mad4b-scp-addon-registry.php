@@ -409,7 +409,11 @@ final class MAD4B_SCP_Addon_Registry {
             $row=array('addon_id'=>$id,'catalog_state'=>is_string($candidate['state']??null)?$candidate['state']:'review_required',
                 'runtime_state'=>'identity_not_declared','active_catalog_member'=>false,'execution_eligible'=>false,
                 'certified'=>false,'authorizing'=>false,'production_authorized'=>false);
+            $base=$candidate['base_provider_id']??null;$base_file=$candidate['base_provider_plugin_file']??null;
+            if(is_string($base)&&preg_match('/^[a-z][a-z0-9_-]{0,63}$/D',$base))$row['base_provider_id']=$base;
+            if(is_string($base_file)&&preg_match('#^[a-z0-9-]+/[a-z0-9-]+\.php$#D',$base_file))$row['base_provider_plugin_file']=$base_file;
             if (is_string($file)&&preg_match('#^[a-z0-9-]+/[a-z0-9-]+\.php$#D',$file)) {
+                $row['plugin_file']=$file;
                 $runtime=self::plugin_state($file);$expected=$candidate['source_main_file_sha256']??null;
                 $match=is_string($expected)&&preg_match('/^[a-f0-9]{64}$/D',$expected)&&hash_equals($expected,$runtime['sha256']);
                 $row['runtime']=$runtime;$row['main_file_matches_recovered_source']=(bool)$match;

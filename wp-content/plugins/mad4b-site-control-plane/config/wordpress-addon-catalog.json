@@ -13,7 +13,9 @@
       "reviewed_original_owner": "source_recovered_runtime_pair_not_certified",
       "plugin_file": "mad4b-company-portfolio-manager/mad4b-company-portfolio-manager.php",
       "source_recovery_commit": "71be4d37045d1aff035e2c6e9d151f20b3af7e03",
-      "source_main_file_sha256": "94af0c879cefb4e78a3269bdc3a50c25cd23b134b1425303dd106b5a2ac230ea"
+      "source_main_file_sha256": "94af0c879cefb4e78a3269bdc3a50c25cd23b134b1425303dd106b5a2ac230ea",
+      "base_provider_id": "mad4b-site-control-plane",
+      "base_provider_plugin_file": "mad4b-site-control-plane/mad4b-site-control-plane.php"
     }
   ],
   "defaults": {
