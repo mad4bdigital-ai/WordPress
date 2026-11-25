@@ -8,10 +8,22 @@ function is_admin(){return false;}
 function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower($v));}
 function wp_unslash($v){return $v;}
 function get_option($key,$default=false){return $key==='schema_version'?9:['fixture'];}
-function add_action($hook,$callback,$priority=10){$GLOBALS['hooks'][$hook][]=$callback;}
-function add_filter(...$args){}
-function remove_action(...$args){}
-function wp_register_ability(...$args){}
+$core=$argv[2]??'';
+if($core!==''){
+    require $core.'/plugin.php';
+    foreach(['class-wp-ability','class-wp-ability-category','class-wp-ability-categories-registry','class-wp-abilities-registry'] as $file)
+        require $core.'/abilities-api/'.$file.'.php';
+    require $core.'/abilities-api.php';
+    function __($s){return $s;}
+    function esc_html($s){return $s;}
+    function _doing_it_wrong($method,$message,$version){throw new RuntimeException($method.': '.$message);}
+    function wp_parse_args($args,$defaults=[]){return array_merge($defaults,(array)$args);}
+} else {
+    function add_action($hook,$callback,$priority=10){$GLOBALS['hooks'][$hook][]=$callback;}
+    function add_filter(...$args){}
+    function remove_action(...$args){}
+    function wp_register_ability(...$args){}
+}
 function check_order($yes,$why){if(!$yes){fwrite(STDERR,'FAIL '.$why.PHP_EOL);exit(1);}echo 'PASS '.$why.PHP_EOL;}
 class BootStub {public static function __callStatic($name,$args){}}
 class MAD4B_SCP_Schema {
@@ -25,7 +37,12 @@ class MAD4B_SCP_Adapter_Registry {
     public function register_defaults(){$GLOBALS['sequence'][]='adapter_defaults';}
 }
 class MAD4B_SCP_Skill_Seeder {public static function bootstrap(){$GLOBALS['sequence'][]='seed';}}
-class MAD4B_SCP_Skill_Provider_Discovery {public static function bootstrap(){$GLOBALS['sequence'][]='provider_discovery';}}
+class MAD4B_SCP_Skill_Provider_Discovery {
+    public static function bootstrap(){
+        $GLOBALS['sequence'][]='provider_discovery';
+        if(function_exists('wp_has_ability'))$GLOBALS['observed']=wp_has_ability('fixture/read');
+    }
+}
 foreach([
  'Admin_UI','Context_Admin_UI','Connection_Admin_UI','ChatGPT_Connection_Admin_UI',
  'Local_OAuth_Browser_Canary','Adapter_Coverage_Admin_UI','Runtime_Components_Admin_UI','Skills_Admin_UI',
@@ -41,6 +58,34 @@ $mode=$argv[1]??'normal';
 $GLOBALS['argv']=$mode==='plugin_update'?['wp','plugin','update','fixture']:['wp','eval','fixture'];
 $GLOBALS['sequence']=[];$GLOBALS['hooks']=[];
 require dirname(__DIR__).'/includes/class-mad4b-scp-plugin.php';
+if($core!==''){
+    $GLOBALS['observed']=null;$GLOBALS['executions']=0;
+    add_action('init', [MAD4B_SCP_Plugin::class,'boot'], -1000000);
+    add_action('init', static function(){
+        $GLOBALS['sequence'][]='native_provider_init_complete';
+        add_action('wp_abilities_api_categories_init',static function(){
+            wp_register_ability_category('fixture',['label'=>'Fixture','description'=>'Fixture category']);
+        });
+        add_action('wp_abilities_api_init',static function(){
+            wp_register_ability('fixture/read',['label'=>'Fixture','description'=>'Fixture read',
+                'category'=>'fixture','permission_callback'=>static function(){return false;},
+                'execute_callback'=>static function(){++$GLOBALS['executions'];}]);
+        });
+        // A disabled provider deliberately does not attach registration callbacks.
+    },5);
+    do_action('init');
+    check_order(did_action('wp_abilities_api_init')===0,'Core registry not prematurely instantiated during init');
+    do_action('wp_loaded');
+    if($mode==='plugin_update'){
+        check_order($GLOBALS['observed']===null,'native plugin lifecycle skips census');
+        exit(0);
+    }
+    check_order($GLOBALS['observed']===true,'Core lazy registry observes enabled native provider');
+    check_order(!wp_has_ability('disabled/read'),'disabled provider not registered');
+    check_order(did_action('wp_abilities_api_init')===1,'Core registration lifecycle runs exactly once');
+    check_order($GLOBALS['executions']===0,'no ability execution');
+    exit(0);
+}
 MAD4B_SCP_Plugin::boot();
 check_order($GLOBALS['sequence']===[],'no Skill provider census during early init');
 $callbacks=$GLOBALS['hooks']['wp_loaded']??[];
