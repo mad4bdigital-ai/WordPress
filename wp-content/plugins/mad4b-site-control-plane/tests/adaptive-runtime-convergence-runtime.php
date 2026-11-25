@@ -201,6 +201,13 @@ check( 'STALE_OBSERVATION' === $partial['providers']['gamma']['capabilities']['r
 check( $partial['providers']['alpha']['observation_current'], 'Current provider slice was hidden as stale' );
 MAD4B_SCP_Adaptive_Runtime_Convergence::observe();
 check( 1 === MAD4B_SCP_Runtime_Convergence::$calls && 1 === MAD4B_SCP_Skill_Provider_Discovery::$calls, 'Unchanged graph triggered repeated convergence' );
+$unchanged=MAD4B_SCP_Adaptive_Runtime_Convergence::status(array('provider_id'=>'alpha','include_capabilities'=>true));
+$delta=$unchanged['providers']['alpha']['qualification_diff'];
+check($delta['read']['state']==='UNCHANGED_CURRENT_EVIDENCE'&&$delta['read']['current_native_assessment_reused'],'unchanged current read evidence reused');
+check($delta['write']['state']==='UNCHANGED_PENDING'&&!$delta['write']['current_native_assessment_reused'],'unchanged blocked capability not promoted');
+check(!$delta['read']['authorizing'],'delta cannot authorize');
+check(!isset($partial['providers']['gamma']['qualification_diff']),'stale slice does not publish current qualification');
+
 $before = $GLOBALS['writes']; MAD4B_SCP_Adaptive_Runtime_Convergence::status( array( 'include_capabilities' => true ) ); check( $before === $GLOBALS['writes'], 'Read status performed a write' );
 MAD4B_SCP_Provider_Compatibility_Certification::$version = '8.99.123'; MAD4B_SCP_Provider_Compatibility_Certification::$verified = true;
 MAD4B_SCP_Adaptive_Runtime_Convergence::enqueue();
@@ -208,6 +215,22 @@ MAD4B_SCP_Adaptive_Runtime_Convergence::observe(); MAD4B_SCP_Adaptive_Runtime_Co
 $fresh = MAD4B_SCP_Adaptive_Runtime_Convergence::status( array( 'include_capabilities' => true ) );
 check( 'ACTIVE' === $fresh['providers']['alpha']['capabilities']['write']['state'], 'Verified bounded capability required a static version allowlist' );
 check( 'contract_unchanged' === $fresh['providers']['alpha']['capability_diff']['write'], 'Artifact identity confused with contract compatibility' );
+$delta=$fresh['providers']['alpha']['qualification_diff'];
+check($delta['write']['state']==='CURRENT_EVIDENCE_NO_ACTION'&&$delta['write']['artifact_changed']&&$delta['write']['assessment_changed'],'new artifact requires fresh native evidence, not historical reuse');
+check($delta['broken']['state']==='REVIEW_CHANGED_CAPABILITY','changed artifact with unresolved capability remains review');
+check(!$delta['broken']['current_native_assessment_reused'],'broken capability never eligible');
+$prior=array('artifact_fingerprint'=>str_repeat('a',64),'capabilities'=>array('removed'=>array(),'read'=>array('state'=>'READ_COMPATIBLE','next_action'=>'','surface_exposed'=>true,'contract_digest'=>str_repeat('b',64))));
+$current=array('read'=>$prior['capabilities']['read']);
+$d=MAD4B_SCP_Adaptive_Runtime_Convergence::qualification_delta($prior,$current,str_repeat('a',64),true);
+check($d['removed']['state']==='REMOVED','removed capability explicitly classified');
+$d=MAD4B_SCP_Adaptive_Runtime_Convergence::qualification_delta($prior,$current,str_repeat('a',64),false);
+check($d['read']['state']==='CURRENT_EVIDENCE_NO_ACTION','profile change prevents unchanged classification');
+$d=MAD4B_SCP_Adaptive_Runtime_Convergence::qualification_delta($prior,$current,'',true);
+check($d['read']['state']==='EVIDENCE_IDENTITY_UNVERIFIED'&&!$d['read']['current_native_assessment_reused'],'missing artifact cannot claim reuse');
+$current['read']['surface_exposed']=false;
+$d=MAD4B_SCP_Adaptive_Runtime_Convergence::qualification_delta($prior,$current,str_repeat('a',64),true);
+check($d['read']['state']==='REVIEW_CHANGED_CAPABILITY'&&!$d['read']['current_native_assessment_reused'],'latent capability not treated as eligible');
+
 // A current, verified capability has no remediation action. Reuse the native
 // assessment, not the version label and not a separate certification workflow.
 $reused = $fresh['providers']['alpha']['capabilities']['write'];

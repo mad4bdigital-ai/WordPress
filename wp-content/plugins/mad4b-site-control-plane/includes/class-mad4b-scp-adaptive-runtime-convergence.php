@@ -381,6 +381,26 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			'surface_exposed' => ! empty( $row['surface_exposed'] ), 'grant_created' => false );
 	}
 
+    /** Compare current native assessment with the prior sealed observation.
+     * A delta is a work hint, never permission or a substitute for fresh assessment. */
+    public static function qualification_delta(array $prior,array $current,$artifact,$same_profile) {
+        $out=array();$old_artifact=$prior['artifact_fingerprint']??'';
+        $old=is_array($prior['capabilities']??null)?$prior['capabilities']:array();
+        $valid_artifact=is_string($artifact)&&preg_match('/^[a-f0-9]{64}$/D',$artifact)===1;
+        foreach($current as $id=>$row){
+            $before=$old[$id]??null;
+            $digest=$row['contract_digest']??'';
+            $valid=$valid_artifact&&is_string($digest)&&preg_match('/^[a-f0-9]{64}$/D',$digest)===1;
+            $same=$valid&&$same_profile&&$artifact===$old_artifact&&is_array($before)&&$before===$row;
+            $eligible=($row['surface_exposed']??null)===true&&in_array($row['state']??'',array('ACTIVE','READ_COMPATIBLE'),true)&&($row['next_action']??null)==='';
+            $state=!$valid?'EVIDENCE_IDENTITY_UNVERIFIED':($eligible?($same?'UNCHANGED_CURRENT_EVIDENCE':'CURRENT_EVIDENCE_NO_ACTION'):($same?'UNCHANGED_PENDING':'REVIEW_CHANGED_CAPABILITY'));
+            $out[$id]=array('state'=>$state,'artifact_changed'=>$artifact!==$old_artifact,'assessment_changed'=>!is_array($before)||$before!==$row,
+                'current_native_assessment_reused'=>$valid&&$eligible,'authorizing'=>false);
+        }
+        foreach($old as $id=>$row)if(!array_key_exists($id,$current))$out[$id]=array('state'=>'REMOVED','authorizing'=>false);
+        return $out;
+    }
+
 	public static function observe() {
 		if ( ! self::eligible() || ! class_exists( 'MAD4B_SCP_Runtime_Maintenance_Lease', false ) ) return;
 		$lock = MAD4B_SCP_Runtime_Maintenance_Lease::acquire( 'adaptive_runtime_observation' );
@@ -524,9 +544,11 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 					$diff[ $id ] = empty( $old ) ? 'new_capability' : ( ( $old['contract_digest'] ?? '' ) === $capabilities[ $id ]['contract_digest'] ? 'contract_unchanged' : 'contract_changed' );
 				}
 				foreach ( $registry['providers'][ $provider ]['capabilities'] ?? array() as $id => $old ) if ( ! isset( $capabilities[ $id ] ) ) $diff[ $id ] = 'removed_capability';
+                $qualification_diff=self::qualification_delta($registry['providers'][$provider]??array(),$capabilities,
+                    $assessment['artifact']['runtime_artifact_fingerprint']??'',($previous['profile_digest']??null)===$profile_digest);
 				$registry['providers'][ $provider ] = array( 'contract' => self::RECEIPT_CONTRACT, 'provider_id' => $provider, 'generation' => $generation, 'observation_epoch' => $epoch,
 					'artifact_fingerprint' => $assessment['artifact']['runtime_artifact_fingerprint'] ?? '', 'installed_version' => $assessment['artifact']['installed_version'] ?? '',
-					'capabilities' => $capabilities, 'capability_diff' => $diff, 'observed_at' => gmdate( 'c' ), 'authorizing' => false );
+					'capabilities' => $capabilities, 'capability_diff' => $diff, 'qualification_diff' => $qualification_diff, 'observed_at' => gmdate( 'c' ), 'authorizing' => false );
 			}
 			$cursor += self::SLICE_SIZE; $pending = $cursor < count( $providers );
 			if ( ! $pending ) {
@@ -695,7 +717,9 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			$observation['capability_count'] = count( $observation['capabilities'] );
 			$observation['capability_state_counts'] = $counts;
 			$observation['remediation_lane_counts'] = $lane_counts;
-			if ( ! $details ) unset( $observation['capabilities'], $observation['capability_diff'] );
+            if (!$observation['observation_current']) unset($observation['qualification_diff']);
+            if (isset($observation['qualification_diff'])) $observation['qualification_diff_counts']=array_count_values(array_column($observation['qualification_diff'],'state'));
+			if ( ! $details ) unset( $observation['capabilities'], $observation['capability_diff'], $observation['qualification_diff'] );
 		}
 		unset( $observation );
 		$registry['last_worker_failure'] = array_key_exists( 'failure_code', $event ) ? array(

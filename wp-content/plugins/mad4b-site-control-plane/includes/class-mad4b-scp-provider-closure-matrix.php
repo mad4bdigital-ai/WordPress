@@ -440,7 +440,7 @@ final class MAD4B_SCP_Provider_Closure_Matrix {
 
 		$plan_step = array();
 		if ( '' !== $provider_id && class_exists( 'MAD4B_SCP_Provider_Compatibility_Certification' ) ) {
-			$plan = MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan( array( 'provider_id' => $provider_id ) );
+			$plan = MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan( array( 'provider_id' => $provider_id, 'capability_id' => $capability_id, 'ability' => $ability ) );
 			foreach ( (array) ( is_array( $plan ) && isset( $plan['steps'] ) ? $plan['steps'] : array() ) as $step ) {
 				if ( is_array( $step ) && isset( $step['capability_id'] ) && (string) $step['capability_id'] === $capability_id ) { $plan_step = $step; break; }
 			}
