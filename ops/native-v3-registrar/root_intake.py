@@ -8,7 +8,8 @@ from site_binding_store import current_binding, register_binding
 from owner_site_runtime import destination, observations, original_intent_readback
 from remote_intent import plan as intent_plan, verify_readback, OPERATIONS, EXISTING, sha
 from native_intent import native_target, verify as verify_native_intent
-from registrar import digest
+from registrar import digest, validate
+from owner_public_intake import prepare as prepare_owner_registration
 from hosted_signer import ALLOWED
 from hosted_signer_status import read_public_proof
 from hosted_certificate_store import load_chain,register_certificate,readiness
@@ -67,7 +68,7 @@ def firstparty_pins():
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('action',choices=('status','register','resolve-site','register-site','qualify-site','intent-catalog','intent-plan','verify-intent','native-intent-plan','verify-native-intent','hosted-signer-plan','register-hosted-certificate'))
+    parser.add_argument('action',choices=('status','bootstrap-preflight','bootstrap-prepare','register','resolve-site','register-site','qualify-site','intent-catalog','intent-plan','verify-intent','native-intent-plan','verify-native-intent','hosted-signer-plan','register-hosted-certificate'))
     parser.add_argument('--target')
     parser.add_argument('--site-uuid')
     parser.add_argument('--operation')
@@ -78,6 +79,25 @@ def main():
     history=load_history(STORE,pins,SCOPE)
     current=history[-1] if history else None
     owner=identity(history[0] if history else None,current)
+    if a.action in ('bootstrap-preflight','bootstrap-prepare'):
+        need(all(value is None for value in (a.target,a.site_uuid,a.operation,a.review_digest,a.receipt_sha256)),
+             'UNEXPECTED_BOOTSTRAP_SELECTOR')
+        result={'scope':SCOPE,'owner_state':owner['state'],'authorization_conferred':False,
+                'registration_written':False,'job_dispatched':False}
+        if a.action=='bootstrap-prepare':
+            proof=json.loads(root_blob(INTAKE.parent/'owner-device-proof.json',16384))
+            result.update(prepare_owner_registration(proof,pins,current,int(time.time())))
+        elif current is not None:
+            result.update(state='EXISTING_REGISTRATION_REVIEW',registration_sha256=digest(current))
+        elif not INTAKE.exists():
+            result.update(state='SIGNED_FOUNDATIONAL_REGISTRATION_REQUIRED',signature_verified=False)
+        else:
+            doc=json.loads(root_blob(INTAKE,16384))
+            need(doc.get('revision')==1 and doc.get('state')=='ACTIVE','ACTIVE_GENESIS_REQUIRED')
+            validate(doc,pins,SCOPE)
+            result.update(state='SIGNED_GENESIS_VERIFIED_NOT_REGISTERED',signature_verified=True,
+                          registration_sha256=digest(doc))
+        print(json.dumps(result,sort_keys=True));return
     if a.action == 'verify-intent' and a.operation == 'owner.identity.enroll':
         need(a.target is None and a.site_uuid is None and a.review_digest is None,
              'UNEXPECTED_ENROLLMENT_SELECTOR')

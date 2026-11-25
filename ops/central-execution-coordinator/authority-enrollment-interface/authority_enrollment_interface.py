@@ -104,6 +104,27 @@ def original_owner_status():
         raise ValueError('ORIGINAL_REGISTRAR_STATUS_UNAVAILABLE') from exc
     return json.loads(result.stdout)
 
+def original_bootstrap_preflight():
+    # Fixed, read-only original operation; never invoke an issuer from discovery.
+    st=REGISTRAR_STATUS.lstat()
+    if REGISTRAR_STATUS.resolve()!=REGISTRAR_STATUS or not stat.S_ISREG(st.st_mode) or st.st_uid!=0 or st.st_mode&0o022:
+        raise ValueError('ORIGINAL_REGISTRAR_STATUS_UNTRUSTED')
+    try:
+        run=subprocess.run([sys.executable,'-B',str(REGISTRAR_STATUS),'bootstrap-preflight'],
+                           capture_output=True,text=True,timeout=20,check=True)
+        result=json.loads(run.stdout)
+    except (subprocess.SubprocessError,ValueError) as exc:
+        raise ValueError('ORIGINAL_BOOTSTRAP_PREFLIGHT_UNAVAILABLE') from exc
+    if result.get('scope')!='mad4b-central:staging' or any(result.get(k) is not False for k in
+        ('authorization_conferred','registration_written','job_dispatched')):
+        raise ValueError('ORIGINAL_BOOTSTRAP_PREFLIGHT_UNTRUSTED')
+    if result.get('state') not in ('SIGNED_FOUNDATIONAL_REGISTRATION_REQUIRED',
+         'SIGNED_GENESIS_VERIFIED_NOT_REGISTERED','EXISTING_REGISTRATION_REVIEW'):
+        raise ValueError('ORIGINAL_BOOTSTRAP_PREFLIGHT_STATE_INVALID')
+    if result['state']=='SIGNED_GENESIS_VERIFIED_NOT_REGISTERED' and (result.get('signature_verified') is not True or not re.fullmatch('[a-f0-9]{64}',str(result.get('registration_sha256','')))):
+        raise ValueError('ORIGINAL_BOOTSTRAP_SIGNATURE_EVIDENCE_INVALID')
+    return result
+
 def identity_options(rows,scope,registrar):
     """Describe existing proofs and possible recovery routes; never approve one."""
     if scope not in rows:raise ValueError('EXACT_SCOPE_NOT_OBSERVED')
@@ -152,7 +173,17 @@ def main():
                 result['evidence_verification']=verify_source(a.scope,rows[a.scope],read_private(RUNNER/'profile.json'),read_private(RUNNER/'latest-signed-current.json'),read_private(RUNNER/'latest-summary.json'),now,reader,binding)
         if a.operation=='reconcile':result['history_reconciliation']=reconcile_history(a.scope,rows[a.scope],read_original_archive())
         if a.operation=='delegation-plan':result['delegation_review']=delegation_review(rows,a.scope,read_private(DELEGATION_POLICY))
-        if a.operation=='identity-options':result['identity_options']=identity_options(rows,a.scope,original_owner_status())
+        if a.operation=='identity-options':
+            result['identity_options']=identity_options(rows,a.scope,original_owner_status())
+            if a.scope=='mad4b-central:staging':
+                bootstrap=original_bootstrap_preflight()
+                result['identity_options']['bootstrap_preflight']=bootstrap
+                for option in result['identity_options']['options']:
+                    if option['id']=='central_independent_bootstrap':
+                        option['registrar_preflight_verified']=True
+                        option['registrar_state']=bootstrap['state']
+                if bootstrap['state']=='SIGNED_GENESIS_VERIFIED_NOT_REGISTERED':
+                    result['identity_options']['guidance']['next_action']='REVIEW_VERIFIED_GENESIS_FOR_ORIGINAL_REGISTRATION'
         print(json.dumps(result,sort_keys=True))
     except (ValueError,KeyError,OSError,TypeError) as e:p.exit(2,'ENROLLMENT_ADVISORY_HOLD: '+str(e)+'\n')
 if __name__=='__main__':main()
