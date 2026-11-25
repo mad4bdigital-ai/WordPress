@@ -11,6 +11,7 @@ on:
       - 'tests/dfsb-owner-command-dispatch-contract.py'
       - 'tests/dfsb-release-review-workflow-contract.py'
       - 'tests/dfsb-release-boot-authority.php'
+      - 'tests/dfsb-neutral-read-service-contract.php'
   workflow_dispatch:
 
 permissions:
@@ -55,6 +56,9 @@ jobs:
         run: |
           set -euo pipefail
           php tests/dfsb-neutral-read-service-contract.php
+          php wp-content/plugins/dynamic-filter-seo-bridge/tests/native-evidence-provider-smoke.php
+          php wp-content/plugins/dynamic-filter-seo-bridge/tests/native-evidence-abilities-smoke.php
+          php wp-content/plugins/dynamic-filter-seo-bridge/tests/result-count-observability-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php
           for test in profile-blueprint-smoke.php runtime-inventory-smoke.php runtime-inventory-availability-smoke.php alpha12-inventory-control-smoke.php inventory-reconciliation-smoke.php indexflow-configuration-smoke.php content-slot-persistence-smoke.php; do
             php "wp-content/plugins/dynamic-filter-seo-bridge/tests/$test"
