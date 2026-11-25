@@ -400,4 +400,11 @@ $incoming=$reverse['ability.vendor.create-cruise']['incoming_identity_edges']??a
 check(in_array('remote:demo_remote',array_column($incoming,'source_id'),true),'Reverse remote reference missing');
 foreach($incoming as $edge) check($edge['authorizing']===false,'Reverse edge must be non-authorizing');
 check($fed['identity_graph']['reverse_indexed_identity_count']>0,'Reverse index count missing');
+$exact=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'vendor/create-cruise'));
+check($exact['match_count']>=3&&!$exact['unambiguous']&&$exact['auto_selection']===null,'Exact identity returns descriptive linked representations');
+$reverse=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'remote:demo_remote','filters'=>array('source'=>'wordpress_abilities_runtime')));
+check($reverse['match_count']===1&&$reverse['results'][0]['target_ability_name']==='vendor/create-cruise'&&$reverse['auto_selection']===null,'Reverse lookup is exact and non-selecting');
+$none=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'vendor/create-cruis'));
+check($none['match_count']===0,'Partial identity must not match');
+check(is_wp_error(MAD4B_SCP_Progressive_Requirements::discover(array('identity'=>'vendor/create-cruise'))),'Identity traversal requires explicit federation');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";

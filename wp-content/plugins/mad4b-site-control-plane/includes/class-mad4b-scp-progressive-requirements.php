@@ -73,6 +73,7 @@ final class MAD4B_SCP_Progressive_Requirements {
 					'offset' => array( 'type' => 'integer', 'minimum' => 0 ),
 					'include_descriptor' => array('type'=>'boolean'),
 					'federated' => array('type'=>'boolean'),
+					'identity' => array('type'=>'string','minLength'=>1,'maxLength'=>512),
 					'group_by' => array('type'=>'string','enum'=>MAD4B_SCP_Progressive_Operation_Discovery::facet_fields()),
 					'hierarchy' => array('type'=>'array','minItems'=>1,'maxItems'=>count(MAD4B_SCP_Progressive_Operation_Discovery::facet_fields()),'uniqueItems'=>true,'items'=>array('type'=>'string','enum'=>MAD4B_SCP_Progressive_Operation_Discovery::facet_fields())),
 					'primary_filters' => array('type'=>'object','additionalProperties'=>false,'properties'=>array_fill_keys(MAD4B_SCP_Progressive_Operation_Discovery::facet_fields(),array('type'=>'string','maxLength'=>160))),
@@ -105,7 +106,7 @@ final class MAD4B_SCP_Progressive_Requirements {
 	/** Enumerate the live registry and registered provider contracts; no execution. */
 	public static function discover( $input = array() ) {
 		if ( ! is_array( $input ) || array_diff( array_keys( $input ),
-			array( 'intent', 'limit', 'offset', 'operation_id', 'filters', 'group_by', 'include_descriptor', 'hierarchy', 'primary_filters', 'federated' ) ) )
+			array( 'intent', 'limit', 'offset', 'operation_id', 'filters', 'group_by', 'include_descriptor', 'hierarchy', 'primary_filters', 'federated', 'identity' ) ) )
 			return new WP_Error( 'mad4b_progressive_discovery_invalid',
 				'Only bounded discovery intent and pagination may be supplied.' );
 		$fields=MAD4B_SCP_Progressive_Operation_Discovery::facet_fields();
@@ -124,12 +125,15 @@ final class MAD4B_SCP_Progressive_Requirements {
 			return new WP_Error('mad4b_progressive_hierarchy_invalid','Duplicate hierarchy dimension.');
 		foreach($filters as $value) if(!is_string($value)||strlen($value)>160)
 			return new WP_Error('mad4b_progressive_filter_invalid','Invalid catalog classification value.');
+        $identity=$input['identity']??'';
+        if(!is_string($identity)||strlen($identity)>512||($identity!==''&&true!==($input['federated']??false)))
+            return new WP_Error('mad4b_progressive_identity_invalid','Exact identity lookup requires federated discovery.');
 		$catalog = MAD4B_SCP_Progressive_Operation_Discovery::catalog( self::$providers );
 		if ( is_wp_error( $catalog ) ) return $catalog;
 		if (true===($input['federated']??false)) $catalog=MAD4B_SCP_Progressive_Operation_Discovery::federated_catalog($catalog);
 		$query = (string) ( $input['intent'] ?? $input['operation_id'] ?? '' );
 		$result = MAD4B_SCP_Progressive_Operation_Discovery::select(
-			$catalog, $query, $input['limit'] ?? null, $input['offset'] ?? 0, $filters, $group, $hierarchy, $primary );
+			$catalog, $query, $input['limit'] ?? null, $input['offset'] ?? 0, $filters, $group, $hierarchy, $primary, $identity );
 		foreach ( $result['results'] as &$row ) {
 			if ( '' !== $group || $hierarchy || !empty($row['discovery_only']) ) continue;
 			if (true===($input['include_descriptor']??false)) {

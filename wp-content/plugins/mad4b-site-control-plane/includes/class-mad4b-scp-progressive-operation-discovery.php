@@ -387,7 +387,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	}
 
 	/** Deterministic matching. An ambiguous match is never silently chosen. */
-	public static function select( array $catalog, $query, $limit = null, $offset = 0, array $filters = array(), $group_by = '', array $hierarchy = array(), array $primary_filters = array() ) {
+	public static function select( array $catalog, $query, $limit = null, $offset = 0, array $filters = array(), $group_by = '', array $hierarchy = array(), array $primary_filters = array(), $identity = '' ) {
 		$q = self::normalize( str_replace( '/', '.', (string) $query ) );
 		$terms = preg_split( '/\s+/', $q, -1, PREG_SPLIT_NO_EMPTY );
 		$offset = max( 0, (int) $offset );
@@ -397,6 +397,16 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		$page = array(); $groups = array(); $paths = array(); $match_count = 0; $first_match = null;
 		foreach ( $catalog['operations'] ?? array() as $row ) {
 			if ( ! is_array( $row ) ) continue;
+        if ($identity !== '') {
+            $references = array($row['id'] ?? '', $row['target_ability_name'] ?? '');
+            foreach ($row['identity_edges'] ?? array() as $edge) {
+                $references[] = $edge['ability_name'] ?? '';
+                $references[] = $edge['target_id'] ?? '';
+            }
+            foreach ($row['incoming_identity_edges'] ?? array() as $edge)
+                $references[] = $edge['source_id'] ?? '';
+            if (!in_array($identity, $references, true)) continue;
+        }
 			$tags = self::tags( $row );
 			if(!empty($row['discovery_only'])) $tags=array_replace($tags,$row['classification_overrides']??array());
 			$tags+=array_fill_keys(self::facet_fields(),'unclassified');
@@ -425,7 +435,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		if ( '' !== $group_by || $hierarchy ) {
 			ksort( $groups, SORT_STRING ); $total = count( $groups );
 			foreach ( array_slice( $groups, $offset, $limit, true ) as $key => $count )
-				$page[] = $hierarchy ? array('path'=>$paths[$key],'operation_count'=>$count,'drilldown_filters'=>$filters,'drilldown_primary_filters'=>array_merge($primary_filters,$paths[$key])) : array( 'group' => (string) $key, 'operation_count' => $count );
+				$page[] = $hierarchy ? array('path'=>$paths[$key],'operation_count'=>$count,'drilldown_identity'=>$identity,'drilldown_filters'=>$filters,'drilldown_primary_filters'=>array_merge($primary_filters,$paths[$key])) : array( 'group' => (string) $key, 'operation_count' => $count );
 		}
 		// Adapt to search breadth. A broad browse returns a compact page; a
 		// focused search can return more. The remaining matches stay discoverable.
@@ -435,13 +445,13 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		}
 		return array(
 			'contract' => self::CONTRACT,
-			'query' => $q, 'filters' => $filters, 'group_by' => $group_by, 'hierarchy'=>$hierarchy,'primary_filters'=>$primary_filters,
+			'query' => $q, 'filters' => $filters, 'group_by' => $group_by, 'hierarchy'=>$hierarchy,'primary_filters'=>$primary_filters,'identity'=>$identity,
 			'match_count' => $match_count, 'group_count' => ('' !== $group_by || $hierarchy) ? $total : null,
 			'count' => count( $page ), 'page_size' => $limit, 'adaptive_page_size' => ! $explicit,
 			'results' => $page,
 			'next_offset' => $offset < $total && $total - $offset > count( $page ) ? $offset + count( $page ) : null,
-			'unambiguous' => '' === $group_by && !$hierarchy && 1 === $match_count && empty($first_match['discovery_only']),
-			'auto_selection' => '' === $group_by && !$hierarchy && 1 === $match_count && empty($first_match['discovery_only']) ? $first_match : null,
+			'unambiguous' => $identity === '' && '' === $group_by && !$hierarchy && 1 === $match_count && empty($first_match['discovery_only']),
+			'auto_selection' => $identity === '' && '' === $group_by && !$hierarchy && 1 === $match_count && empty($first_match['discovery_only']) ? $first_match : null,
 			'ambiguous_selection_rejected' => $match_count > 1,
 			'executor_invoked' => false, 'read_only' => true, 'mutation_performed' => false,
 		);
