@@ -1,9 +1,9 @@
 <?php
 // Isolated source parity: no WordPress database, booking, checkout or payment.
 define('ABSPATH',__DIR__);
+require dirname(__DIR__).'/wp-includes/load.php';
 class WP_Error { public function __construct(public string $code){} }
-function is_wp_error($v){return $v instanceof WP_Error;}
-function is_admin(){return false;}
+function do_action(...$args){}
 function add_filter(...$args){}
 function add_action(...$args){}
 function get_option($key,$default=null){return $GLOBALS['options'][$key]??$default;}
@@ -34,9 +34,16 @@ foreach(['inquiry','quote'] as $intent){
  $preview=$payload;$preview['booking_intent']=$intent;
  ck(err(shared_product_booking_v2_preview($preview),'fixture_native_pricing_boundary'),'missing fulfillment does not block '.$intent.' preview');
 }
-$root=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/';
-require $root.'489-mad4b-booking-fulfillment-policy-v1.php';
-require $root.'490-mad4b-unified-booking-fulfillment-v2.php';
+// Preserve the two observed independent top-level MU entrypoints. Use the
+// real WordPress enumeration rather than adding them to the modular router.
+define('WPMU_PLUGIN_DIR',dirname(__DIR__).'/wp-content/mu-plugins');
+$names=['489-mad4b-booking-fulfillment-policy-v1.php','490-mad4b-unified-booking-fulfillment-v2.php'];
+$selected=array_values(array_filter(wp_get_mu_plugins(),static fn($path)=>in_array(basename($path),$names,true)));
+ck(array_map('basename',$selected)===$names,'original WordPress MU order');
+foreach($selected as $path){
+ ck(!is_file(dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/'.basename($path)),'single source owner '.basename($path));
+ require_once $path;
+}
 $c='MAD4B_Unified_Booking_Fulfillment_V2';$v='MAD4B_Booking_Fulfillment_Policy_V1';
 function ck($condition,$name){if(!$condition)throw new RuntimeException($name);echo "PASS $name\n";}
 function err($v,$code){return $v instanceof WP_Error&&$v->code===$code;}
