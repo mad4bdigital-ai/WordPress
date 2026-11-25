@@ -35,11 +35,13 @@ class MAD4B_SCP_Site_Profile {
  ],self::$overrides);}
 }
 class MAD4B_SCP_Context_Authority {
- static function source($id){return [
+ static $source=[];static $assets=[];static $revision=6;
+ static function registry_revision(){return self::$revision;}
+ static function source($id){return self::$source?:[
   'site_uuid'=>'11111111-1111-4111-8111-111111111111',
   'provider'=>'google_drive','mode'=>'governed'];}
  static function ai_review_policy_status(){return ['mode'=>'human_only','ready'=>false];}
- static function assets(){return [];}
+ static function assets(){return self::$assets;}
 }
 putenv('MAD4B_SCAN_SITE_UUID=11111111-1111-4111-8111-111111111111');
 putenv('MAD4B_SCAN_SOURCE_ID='.str_repeat('a',64));
@@ -104,5 +106,42 @@ ob_start();$c::run();ob_end_clean();$result=end($GLOBALS['reports']);
 drive_assert(!isset($result['last_success_at'])&&$result['state']==='ready_for_review',
  'foreign site history is not inherited even for same source ID');
 drive_assert(MAD4B_SCP_Brand_Context_Builder::$calls===0,'checkpoint-only observations never trigger provider scans');
+define('ARRAY_A','ARRAY_A');
+class MAD4B_SCP_Schema {static function tables(){return ['audit_events'=>'wp_audit'];}}
+class MAD4B_SCP_Audit {const CHAIN='mad4b';}
+class PartialScanDB {
+ public $row=[];public $last_error='';
+ function esc_like($v){return addcslashes($v,'_%');}
+ function prepare($q,...$args){return $q;}
+ function get_row($q,$mode){return $this->row;}
+}
+$wpdb=new PartialScanDB;
+$generation=str_repeat('b',64);$when=gmdate('c',time()-200);
+MAD4B_SCP_Context_Authority::$source=['source_id'=>$source,'site_uuid'=>$site,'brand_id'=>'brand-a',
+ 'provider'=>'google_drive','mode'=>'governed','status'=>'partial_scan','last_scan_complete'=>false,
+ 'last_scan_generation'=>$generation,'last_synced_at'=>$when,'asset_count'=>1];
+MAD4B_SCP_Context_Authority::$assets=[['source_id'=>$source,'site_uuid'=>$site,'brand_id'=>'brand-a',
+ 'content_complete'=>true,'content_hash'=>str_repeat('c',64)]];
+$summary=['source_id'=>$source,'provider'=>'google_drive','mode'=>'governed','scan_generation'=>$generation,
+ 'scan_complete'=>false,'observed_asset_count'=>1,'represented_asset_count'=>1,'truncation_reasons'=>['file_normalization_deferred']];
+$wpdb->row=['id'=>19,'status'=>'partial','occurred_at'=>$when,'entry_hash'=>str_repeat('d',64),'summary_json'=>json_encode($summary)];
+$GLOBALS['options'][$statusKey]=['site_uuid'=>$site,'source_id'=>$source];
+$GLOBALS['options'][$progressKey]=$progress;$GLOBALS['options'][$progressKey]['expires_at']=time()-1;
+ob_start();$c::run();ob_end_clean();$result=end($GLOBALS['reports']);
+drive_assert(($result['partial_index_observation']['state']??null)==='HISTORICAL_PARTIAL_INDEX_MATCH',
+ 'expired progress can report existing partial indexing evidence without reopening provider');
+drive_assert($result['inventory_complete']===false&&$result['inventory_freshness_verified']===false
+ &&$result['publication_authorized']===false&&$result['state']==='needs_attention',
+ 'partial index observation never certifies current inventory or changes expiry policy');
+MAD4B_SCP_Context_Authority::$revision=7;
+ob_start();$c::run();ob_end_clean();$result=end($GLOBALS['reports']);
+drive_assert($result['partial_index_observation']['observed_registry_revision']===7,'unrelated registry revision does not erase historical partial observation');
+$wpdb->row['status']='ok';
+ob_start();$c::run();ob_end_clean();$result=end($GLOBALS['reports']);
+drive_assert($result['partial_index_observation']===null,'latest contradictory receipt never falls back to older partial history');
+$wpdb->row['status']='partial';MAD4B_SCP_Context_Authority::$assets[0]['content_complete']='true';
+ob_start();$c::run();ob_end_clean();$result=end($GLOBALS['reports']);
+drive_assert($result['partial_index_observation']===null,'unknown content completeness cannot support observation');
+drive_assert(MAD4B_SCP_Brand_Context_Builder::$calls===0,'historical receipt lookup never scans provider');
 echo 'PASS: DRIVE_SCAN_CRON_ORIGINAL '.($GLOBALS['checks']??0).
  ' source site/actor read-only cron and Google scan denial cases'.PHP_EOL;

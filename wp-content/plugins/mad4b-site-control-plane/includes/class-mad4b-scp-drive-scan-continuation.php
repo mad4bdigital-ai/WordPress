@@ -9,6 +9,62 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
  private static function error( $suffix ) { return new WP_Error( 'mad4b_scan_' . $suffix, 'Scan continuation stopped: ' . $suffix . '. Reinspect the exact source; no Context registry write was performed.' ); }
  private static function digest( $data ) { return hash( 'sha256', wp_json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ); }
  private static function key() { return hash( 'sha256', wp_salt( 'auth' ) . '|' . self::CONTRACT, true ); }
+ /**
+  * Historical partial-index observation only. A matching count and generation
+  * do not prove current content bytes, audit-chain integrity or Drive freshness.
+  * Never grants authority or changes checkpoint expiry.
+  */
+ public static function partial_index_observation(string $source_id,string $site_id): ?array {
+  if(!preg_match('/^[a-f0-9]{64}$/D',$source_id)
+   ||!preg_match('/^[a-f0-9-]{36}$/D',$site_id)
+   ||!class_exists('MAD4B_SCP_Context_Authority',false)
+   ||!class_exists('MAD4B_SCP_Schema',false)||!class_exists('MAD4B_SCP_Audit',false))return null;
+  $revision=MAD4B_SCP_Context_Authority::registry_revision();
+  $source=MAD4B_SCP_Context_Authority::source($source_id);
+  if(!is_array($source)||($source['source_id']??null)!==$source_id
+   ||($source['site_uuid']??null)!==$site_id||($source['provider']??null)!=='google_drive'
+   ||($source['mode']??null)!=='governed'||($source['status']??null)!=='partial_scan'
+   ||($source['last_scan_complete']??null)!==false)return null;
+  $generation=$source['last_scan_generation']??null;$brand=$source['brand_id']??null;
+  $count=(int)($source['asset_count']??0);
+  $at=strtotime((string)($source['last_synced_at']??''));
+  if(!is_string($generation)||!preg_match('/^[a-f0-9]{64}$/D',$generation)
+   ||!is_string($brand)||$brand===''||$count<1||!$at||$at>time())return null;
+  $tables=MAD4B_SCP_Schema::tables();$table=$tables['audit_events']??'';
+  if(!is_string($table)||!preg_match('/^[a-zA-Z0-9_]+$/D',$table))return null;
+  global $wpdb;
+  // Exact source filter follows the original compact JSON audit summary format.
+  $pattern='%'.$wpdb->esc_like('"source_id":"'.$source_id.'"').'%';
+  $row=$wpdb->get_row($wpdb->prepare(
+   "SELECT id,status,occurred_at,summary_json,entry_hash FROM `$table` WHERE chain_name=%s AND ability=%s AND summary_json LIKE %s ORDER BY sequence DESC LIMIT 1",
+   MAD4B_SCP_Audit::CHAIN,'mad4b/context-source-scan',$pattern),ARRAY_A);
+  if(!is_array($row)||!empty($wpdb->last_error)||($row['status']??null)!=='partial'
+   ||!preg_match('/^[a-f0-9]{64}$/D',(string)($row['entry_hash']??'')))return null;
+  $event=json_decode((string)($row['summary_json']??''),true);
+  $receiptAt=strtotime((string)($row['occurred_at']??''));
+  if(!is_array($event)||($event['source_id']??null)!==$source_id
+   ||($event['provider']??null)!=='google_drive'||($event['mode']??null)!=='governed'
+   ||($event['scan_generation']??null)!==$generation||($event['scan_complete']??null)!==false
+   ||($event['observed_asset_count']??null)!==$count||($event['represented_asset_count']??null)!==$count
+   ||!in_array('file_normalization_deferred',(array)($event['truncation_reasons']??[]),true)
+   ||!$receiptAt||$receiptAt>time()||abs($receiptAt-$at)>600)return null;
+  $assets=MAD4B_SCP_Context_Authority::assets();
+  if(!is_array($assets))return null;
+  $observed=0;
+  foreach($assets as $asset){
+   if(!is_array($asset)||($asset['source_id']??null)!==$source_id)continue;
+   if(($asset['site_uuid']??null)!==$site_id||($asset['brand_id']??null)!==$brand
+    ||($asset['content_complete']??null)!==true||self::legacy_visual_asset($asset)
+    ||!preg_match('/^[a-f0-9]{64}$/D',(string)($asset['content_hash']??'')))return null;
+   ++$observed;
+  }
+  if($observed!==$count||$revision!==MAD4B_SCP_Context_Authority::registry_revision())return null;
+  return ['contract'=>'mad4b.drive-partial-index-observation.v1','state'=>'HISTORICAL_PARTIAL_INDEX_MATCH',
+   'source_id'=>$source_id,'site_uuid'=>$site_id,'source_generation'=>$generation,'indexed_at'=>$at,
+   'indexed_count'=>$observed,'audit_id'=>(int)$row['id'],'observed_registry_revision'=>$revision,
+   'audit_chain_verified'=>false,'exact_content_hashes_verified'=>false,'provider_freshness_verified'=>false,
+   'read_only'=>true,'publication_authorized'=>false];
+ }
  public static function option_name( array $scope ) { return 'mad4b_scan_checkpoint_' . self::digest( $scope['checkpoint_owner'] ?? $scope ); }
  private static function cursor( array $state, $scope_sha ) {
   $body = $state['generation'] . ':' . $state['revision'];

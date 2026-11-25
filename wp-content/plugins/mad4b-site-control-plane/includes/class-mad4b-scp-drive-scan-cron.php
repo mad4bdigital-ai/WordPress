@@ -34,6 +34,7 @@ final class MAD4B_SCP_Drive_Scan_Cron_V1 {
             'publication_authorized' => false,
             'inventory_complete' => false,
             'inventory_freshness_verified' => false,
+            'partial_index_observation' => null,
             'steps_advanced' => 0,
             'review_inheritance' => $route,
             'effective_review_mode' => (string)($route['effective_mode']??'human_only'),
@@ -108,8 +109,9 @@ final class MAD4B_SCP_Drive_Scan_Cron_V1 {
             }
             if ((int)($progress['expires_at']??0)<=time()) {
                 // Never silently restart an expired reviewed inventory.
+                $indexed=MAD4B_SCP_Drive_Scan_Continuation::partial_index_observation($source_id,$expected_site);
                 self::report('needs_attention', ['error_code'=>'checkpoint_expired',
-                    'next_retry_at'=>0,'consecutive_errors'=>0]);
+                    'partial_index_observation'=>$indexed,'next_retry_at'=>0,'consecutive_errors'=>0]);
                 return;
             }
             if (($progress['inventory_complete']??null)===true) {
