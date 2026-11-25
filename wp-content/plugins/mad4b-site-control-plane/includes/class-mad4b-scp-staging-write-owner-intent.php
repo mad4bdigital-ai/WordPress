@@ -282,6 +282,85 @@ final class MAD4B_SCP_Staging_Write_Owner_Intent {
         return true;
     }
 
+    /**
+     * Remote owner consent is attributed to the authenticated OAuth subject,
+     * issuer and ChatGPT client, not merely a site-local numeric user ID.
+     * This is an intent receipt only; it never grants or extends authority.
+     */
+    private static function remote_actor_context() {
+        $permission = self::can_remote_attest();
+        if ( true !== $permission ) return $permission;
+        $id = MAD4B_SCP_Identity_Context::current();
+        $actor = array();
+        foreach ( array( 'subject_fingerprint', 'issuer_fingerprint', 'client_fingerprint' ) as $field ) {
+            if ( ! is_string( $id[$field] ?? null ) || ! preg_match( '/^[a-f0-9]{64}$/D', $id[$field] ) )
+                return new WP_Error( 'mad4b_owner_remote_attribution_required', 'Verified stable remote actor attribution required.' );
+            $actor[$field] = $id[$field];
+        }
+        // A renewed bearer for the same actor may proceed; session/JTI is not ownership.
+        return $actor;
+    }
+
+    private static function remote_receipt_matches( array $saved ) {
+        if ( 'oauth_mcp' !== ( $saved['review_channel'] ?? '' ) ) return true;
+        $actor = self::remote_actor_context();
+        if ( ! is_array( $actor ) || ! is_array( $saved['remote_actor'] ?? null )
+            || $actor !== $saved['remote_actor'] ) return false;
+        $target = $saved['remote_target'] ?? null;
+        return is_array( $target )
+            && ( $target['operation'] ?? '' ) === 'mad4b/staging-write-authority-convergence-apply'
+            && ( $target['environment'] ?? '' ) === 'staging'
+            && ( $target['site_uuid'] ?? '' ) === MAD4B_SCP_Site_Profile::site_uuid()
+            && ( $target['review_digest'] ?? '' ) === ( $saved['review_digest'] ?? null );
+    }
+
+    /**
+     * Original site receipt readback for the independent host registrar.
+     * No OAuth subject is impersonated; no claim, grant or mutation occurs.
+     * Not exposed as REST, MCP or an ability. Exact receipt hash required.
+     */
+    public static function remote_intent_readback( $expected ) {
+        $denied = array( 'contract'=>'mad4b.original-owner-intent-readback.v1',
+            'state'=>'ORIGINAL_INTENT_NOT_VERIFIED', 'authorization_conferred'=>false );
+        if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! is_string( $expected )
+            || ! preg_match( '/^[a-f0-9]{64}$/D', $expected ) ) return $denied;
+        $saved = get_option( self::OPTION, array() );
+        if ( ! is_array( $saved ) || 'oauth_mcp' !== ( $saved['review_channel'] ?? '' )
+            || ! is_array( $saved['remote_actor'] ?? null ) || ! is_array( $saved['remote_target'] ?? null )
+            || ! hash_equals( $expected, (string) ( $saved['receipt_sha256'] ?? '' ) ) ) return $denied;
+        $payload = $saved; unset( $payload['receipt_sha256'] );
+        $actual = self::signature( $payload );
+        if ( '' === $actual || ! hash_equals( $expected, $actual )
+            || ! self::audit_committed( $saved ) ) return $denied;
+        $actor = $saved['remote_actor'];
+        if (array_keys($actor)!==array('subject_fingerprint','issuer_fingerprint','client_fingerprint')
+            || !is_int($saved['owner']??null) || $saved['owner']<=0) return $denied;
+        foreach ($actor as $fingerprint)
+            if(!is_string($fingerprint)||!preg_match('/^[a-f0-9]{64}$/D',$fingerprint))return $denied;
+        $target = $saved['remote_target'];
+        if ( ! class_exists( 'MAD4B_SCP_Site_Profile' )
+            || ! MAD4B_SCP_Site_Profile::configured()
+            || ! MAD4B_SCP_Site_Profile::origin_enrolled()
+            || ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment()
+            || ( $target['site_uuid'] ?? '' ) !== MAD4B_SCP_Site_Profile::site_uuid()
+            || ( $target['environment'] ?? '' ) !== 'staging'
+            || ( $target['environment'] ?? '' ) !== MAD4B_SCP_Site_Profile::current_environment()
+            || ( $target['operation'] ?? '' ) !== 'mad4b/staging-write-authority-convergence-apply'
+            || ( $target['review_digest'] ?? '' ) !== ( $saved['review_digest'] ?? null )
+            || ! is_int( $saved['issued'] ?? null ) || ! is_int( $saved['expires'] ?? null )
+            || $saved['issued'] > time() || $saved['expires'] <= time()
+            || $saved['expires'] <= $saved['issued']
+            || $saved['expires'] - $saved['issued'] > self::TTL ) return $denied;
+        if ( false !== get_option( 'mad4b_scp_owner_claim_' . substr( $expected, 0, 40 ), false ) )
+            return array_merge( $denied, array( 'state'=>'ORIGINAL_INTENT_CLAIMED' ) );
+        return array( 'contract'=>'mad4b.original-owner-intent-readback.v1',
+            'state'=>'ORIGINAL_INTENT_VERIFIED_UNCLAIMED',
+            'receipt_sha256'=>$expected, 'local_user_id'=>(int) $saved['owner'],
+            'remote_actor'=>$saved['remote_actor'], 'remote_target'=>$target,
+            'issued'=>$saved['issued'], 'expires'=>$saved['expires'],
+            'authorization_conferred'=>false );
+    }
+
     public static function attest( $input ) {
         $review = self::review();
         if ( is_wp_error( $review ) ) return $review;
@@ -292,14 +371,17 @@ final class MAD4B_SCP_Staging_Write_Owner_Intent {
             return new WP_Error( 'mad4b_owner_review_mismatch', 'Exact plan and confirmation required.' );
         if ( ! class_exists( 'MAD4B_SCP_Audit' ) || empty( MAD4B_SCP_Audit::storage_status()['ready'] ) )
             return new WP_Error( 'mad4b_owner_audit_unavailable', 'Durable audit required.' );
+        $previous_record = get_option( self::OPTION, array() );
         $existing = self::page_intent_status( $review );
-        if ( 'OWNER_INTENT_CURRENT' === $existing['state'] ) return array(
+        $remote = class_exists( 'MAD4B_SCP_OAuth_Resource_Bridge', false )
+            && MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_active();
+        if ( 'OWNER_INTENT_CURRENT' === $existing['state']
+            && ( ! $remote || 'oauth_mcp' === ( $previous_record['review_channel'] ?? '' ) ) ) return array(
             'state' => 'OWNER_INTENT_NOT_AUTHORITY',
             'receipt_sha256' => $existing['receipt_sha256'],
             'expires_at' => $existing['expires_at'],
             'reused_existing_intent' => true,
             'mutation_performed' => false );
-        $previous_record = get_option( self::OPTION, array() );
         try { $nonce = bin2hex( random_bytes( 16 ) ); }
         catch ( Throwable $exception ) { return new WP_Error( 'mad4b_owner_entropy_unavailable', 'Secure nonce unavailable.' ); }
         $record = array( 'owner'=>(int) get_current_user_id(), 'review_digest'=>$review['review_digest'],
@@ -312,6 +394,19 @@ final class MAD4B_SCP_Staging_Write_Owner_Intent {
                 && ( ! class_exists( 'MAD4B_SCP_OAuth_Resource_Bridge', false )
                     || ! MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_active() ) ? 'wp_admin' : 'oauth_mcp',
             'issued'=>time(), 'expires'=>time()+self::TTL, 'nonce'=>$nonce );
+        if ( 'oauth_mcp' === $record['review_channel'] ) {
+            $actor = self::remote_actor_context();
+            if ( ! is_array( $actor ) ) return $actor;
+            $record['remote_actor'] = $actor;
+            $record['remote_target'] = array(
+                'operation'=>'mad4b/staging-write-authority-convergence-apply',
+                'environment'=>'staging',
+                'site_uuid'=>$review['plan']['site_uuid'],
+                'review_digest'=>$review['review_digest'],
+            );
+            if ( ! self::remote_receipt_matches( $record ) )
+                return new WP_Error( 'mad4b_owner_remote_scope_mismatch', 'Exact remote actor and target required.' );
+        }
         $record['receipt_sha256'] = self::signature( $record );
         if ( '' === $record['receipt_sha256'] ) return new WP_Error( 'mad4b_owner_signing_unavailable', 'Site-secret signature unavailable.' );
         // Persist and read back before recording a successful review. An
@@ -349,6 +444,7 @@ final class MAD4B_SCP_Staging_Write_Owner_Intent {
             || ! hash_equals( $hash, (string) $saved['receipt_sha256'] )
             || ! hash_equals( self::digest( $plan ), (string) $saved['review_digest'] )
             || (int) $saved['owner'] !== (int) get_current_user_id()
+            || ! self::remote_receipt_matches( $saved )
             || time() >= (int) $saved['expires']
             || (int) $saved['issued'] > time()
             || (int) $saved['expires'] - (int) $saved['issued'] > self::TTL )
@@ -383,6 +479,7 @@ final class MAD4B_SCP_Staging_Write_Owner_Intent {
             || ! hash_equals( $hash, (string) $saved['receipt_sha256'] )
             || ! hash_equals( self::digest( $plan ), (string) $saved['review_digest'] )
             || (int) $saved['owner'] !== (int) get_current_user_id()
+            || ! self::remote_receipt_matches( $saved )
             || time() >= (int) $saved['expires']
             || (int) $saved['issued'] > time()
             || (int) $saved['expires'] - (int) $saved['issued'] > self::TTL )
@@ -421,7 +518,7 @@ final class MAD4B_SCP_Staging_Write_Owner_Intent {
         $actual = self::signature( $signed );
         if ( '' === $actual || ! hash_equals( $actual, $receipt )
             || (int) $saved['owner'] !== (int) get_current_user_id()
-            || ! self::owner() ) return $absent;
+            || ! self::owner() || ! self::remote_receipt_matches( $saved ) ) return $absent;
         $valid_time = (int) $saved['issued'] <= time()
             && (int) $saved['expires'] > time()
             && (int) $saved['expires'] > (int) $saved['issued']
