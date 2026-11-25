@@ -1,4 +1,4 @@
-# Accommodation Booking Core — 0.1.2-dev
+# Accommodation Booking Core — 0.1.3
 
 Brand-neutral WordPress/WooCommerce module. Runtime identifiers and SQL tables use `abk_` (prefix inherited from `$wpdb`); existing domain content fields on Properties/Property Rates use `prop_`, and Units use `unit_`. Existing legacy JetEngine metadata keys are intentionally not renamed. Installation is site-agnostic; deployment requires environment-specific authority configuration, certified payment integration, JetEngine CPT/relationship mapping, schema migration and acceptance tests.
 

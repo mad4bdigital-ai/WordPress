@@ -32,3 +32,28 @@ These numbers are source assignments, not registered releases. Preserve
 existing development status and the original release gates. The DFSB
 prerelease builder/attestation workflow and other neutral/legacy packages
 need their own contract review before migration.
+
+Additional source migration batch (legacy labels remain in historical changelogs):
+- Accommodation Booking Core: 0.1.2-dev -> 0.1.3.
+- Commerce Composition: 0.16.0-qa.11 -> 0.16.1.
+- Commerce Event Bridge: 0.2.0-qa -> 0.2.1.
+- Commerce Operations Bridge: 0.1.0-lab -> 0.1.1.
+- Traveller Nationality Switcher: 0.5.5-local -> 0.5.6.
+
+The central and Wayfatours installed headers were inspected, not an
+exhaustive fleet or historical artifact census. No commercial behavior,
+activation, booking readiness, QA status or release grant is changed.
+The legacy ETG DFSB source has exact historical CI and artifact bindings;
+the neutral DFSB source has prerelease-specific admission contracts.
+Both remain pending dedicated migration review.
+
+## Environment parity
+
+A reviewed immutable package has one version and one archive digest across
+Local, Staging and Production, and across companies. Environment, company,
+deployment state, installed version and target version are separate
+observations. Never add an environment suffix to a new package version.
+Per-company configuration is separate from the shared package. Any actual
+code variant must be reconciled before parity is claimed; do not relabel
+old deployed bytes or historical receipts. A promotion must preserve the
+exact reviewed artifact identity and its original environment admission.

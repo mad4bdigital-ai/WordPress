@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Commerce Event Bridge
  * Description: Per-site signed webhook intake and verified event delivery to native WordPress/Bit Flows hooks.
- * Version: 0.2.0-qa
+ * Version: 0.2.1
  * Requires PHP: 8.1
  * License: GPL-2.0-or-later
  */

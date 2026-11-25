@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Commerce Operations Bridge
  * Description: Local-first governed event contracts connecting WooCommerce booking activity to operational adapters.
- * Version: 0.1.0-lab
+ * Version: 0.1.1
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  */
@@ -15,7 +15,7 @@ require_once __DIR__.'/intake-source-bridge.php';
  * No external sync, CRM enrollment, accounts posting, task creation or emails.
  */
 final class Commerce_Operations_Bridge {
-    public const VERSION = '0.1.0-lab';
+    public const VERSION = '0.1.1';
 
     public static function sources(): array {
         return [

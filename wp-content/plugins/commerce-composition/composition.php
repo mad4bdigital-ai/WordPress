@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Commerce Composition
  * Description: Channel-aware, policy-driven product and package composition. No product or order replacement.
- * Version: 0.16.0-qa.11
+ * Version: 0.16.1
  * Requires PHP: 8.1
  */
 defined('ABSPATH') || exit;
