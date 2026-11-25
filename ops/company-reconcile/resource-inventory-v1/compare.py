@@ -92,6 +92,10 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
     for k in sorted(source['wpml_translation_policy'].keys()|target['wpml_translation_policy'].keys()):
         a,b=source['wpml_translation_policy'].get(k),target['wpml_translation_policy'].get(k)
         observations['wpml_policy_maps'][k]=compare_map(a,b) if isinstance(a,dict) and isinstance(b,dict) else {'state':'NOT_OBSERVED'}
+    a=source['wpml_translation_policy'].get('mad4b_design_auto_sync')
+    b=target['wpml_translation_policy'].get('mad4b_design_auto_sync')
+    observations['wpml_policy_maps']['mad4b_design_auto_sync']=(
+        {'source':a,'target':b,'exact':a==b} if a in ('yes','no') and b in ('yes','no') else {'state':'NOT_OBSERVED'})
     observations['default_language']={'source':source['default_language'],'target':target['default_language'],'exact':source['default_language']==target['default_language']}
     observations['theme']={'source':source['theme'],'target':target['theme'],'exact':source['theme']==target['theme']}
     observations['source_active_not_target']=[k for k,v in sorted(source['plugins'].items()) if v['active'] and not target['plugins'].get(k,{}).get('active')]
@@ -152,9 +156,24 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
         review['meta_field_types']=field_type_drift(x,y)
         review['identity_kind']='candidate_label_only'
         observations[family]=review
+    def elementor_evidence(inventory):
+        tags=inventory.get('registered_dynamic_tags')
+        known=set(tags) if isinstance(tags,list) else None
+        rows=[r for r in inventory['resources'] if r.get('type')=='elementor_library']
+        bound=[r for r in rows if isinstance(r.get('elementor_bindings'),dict)]
+        used={t for r in bound for t in r['elementor_bindings'].get('tags',[])}
+        return {'template_count':len(rows),'binding_observed_count':len(bound),
+                'condition_observed_count':sum(isinstance(r.get('theme_conditions'),list) for r in rows),
+                'registered_tags_observed':known is not None,
+                'used_tags':sorted(used),'unregistered_used_tags':sorted(used-known) if known is not None else None,
+                'candidate_reference_count':sum(len(r['elementor_bindings'].get('candidate_references',[])) for r in bound),
+                'unresolved_tag_count':sum(r['elementor_bindings'].get('unresolved_tag_count',0) for r in bound),
+                'semantic_binding_verified':False,'mutation_eligible':False}
+    observations['elementor_bindings']={'source':elementor_evidence(source),'target':elementor_evidence(target)}
     # Existing policy is authoritative for scope; missing adapters are explicit.
     mapping={'target_identity':['identity'],'plugin_activation':['plugins'],'provider_dependency_graph':['plugins','registered_widgets'],'post_taxonomy_schema':['post_types','taxonomies','jet_definitions','definition_tables'],'tenant_field_mapping':['selected_definition_options','jet_definitions'],'wpml_translations':['languages','default_language','wpml_policy_maps'],'jetengine_queries_options':['resources','definition_option_names','selected_definition_options'],'jetsmartfilters_target_index':['resources','definition_tables'],'elementor_theme_conditions':['resources','registered_widgets'],'brand_kit_page_options':['resources','selected_definition_options'],'dynamic_tag_bindings':['registered_widgets'],}
     mapping['fluent_form_definitions']=['fluent_form_definitions']
+    mapping['dynamic_tag_bindings'].extend(['registered_dynamic_tags','elementor_binding_evidence'])
     mapping['tenant_field_mapping'].append('jet_meta_boxes')
     checks=[]
     for stage,items in policy['stages'].items():
@@ -197,10 +216,14 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
             meta=inventory.get('resource_meta_keys') or {}
             return {'rows':sorted(rows,key=digest),
                     'meta_keys':{k:sorted(meta[k]) if isinstance(meta.get(k),list) else None for k in kinds}}
+        if field == 'elementor_binding_evidence':
+            return sorted([{'slug':r.get('slug'),'kind':r.get('kind'),'lang':r.get('lang'),
+                            'bindings':r.get('elementor_bindings')}
+                           for r in inventory['resources'] if r.get('type')=='elementor_library'],key=digest)
         if field in ('jet_meta_boxes','fluent_form_definitions'):
             value=inventory.get(field)
             return sorted(value,key=digest) if isinstance(value,list) else None
-        if field in ('registered_widgets','definition_option_names','languages'):
+        if field in ('registered_widgets','registered_dynamic_tags','definition_option_names','languages'):
             value=inventory.get(field)
             return sorted(value) if isinstance(value,list) else value
         return inventory.get(field)
