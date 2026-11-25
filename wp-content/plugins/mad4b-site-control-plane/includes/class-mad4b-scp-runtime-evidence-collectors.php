@@ -254,4 +254,34 @@ final class MAD4B_SCP_Runtime_Evidence_Collectors {
 		foreach(array_slice($names,0,(int)$max) as $name) $out[]=array('id'=>$name,'kind'=>'symbol','invoked'=>false);
 		return $out;
 	}
+    /** Advisory selectors for the existing exact recertification planner.
+     * Graph membership is not certification or permission to run a probe. */
+    public static function qualification_review(array $before,array $after,array $affected) {
+        $old=self::review_index($before['nodes']['abilities']??array());
+        $current=self::review_index($after['nodes']['abilities']??array());
+        $providers=self::review_index($after['nodes']['providers']??array());
+        $affected=array_values(array_unique($affected));sort($affected,SORT_STRING);
+        $rows=array();$counts=array();
+        foreach($affected as $name) {
+            $node=$current[$name]??null;$provider=is_array($node)?($node['execution_provider']??''):'';
+            $state='REVIEW_EXACT_CURRENT_MAPPING';$selector=null;
+            if(!is_array($node)) $state=!empty($after['collection_status']['abilities']['trustworthy_for_absence'])?'NO_CURRENT_ABILITY_OBSERVED':'CURRENT_ABILITY_OBSERVATION_INCOMPLETE';
+            elseif(!is_string($provider)||!isset($providers[$provider])||!preg_match('/^[a-z][a-z0-9_-]{0,63}$/D',$provider)) $state='PROVIDER_MAPPING_UNRESOLVED';
+            elseif(!is_string($node['descriptor_generation_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$node['descriptor_generation_sha256'])) $state='DESCRIPTOR_IDENTITY_UNVERIFIED';
+            else $selector=array('provider_id'=>$provider,'ability'=>$name);
+            $counts[$state]=($counts[$state]??0)+1;
+            $rows[]=array('ability'=>$name,'state'=>$state,'planner_selector'=>$selector,
+                'previous_provider'=>$old[$name]['execution_provider']??'',
+                'current_descriptor_sha256'=>$node['descriptor_generation_sha256']??'',
+                'certification_inferred'=>false,'probe_scheduled'=>false,'authorizing'=>false);
+        }
+        ksort($counts,SORT_STRING);
+        return array('scope'=>'observed_affected_abilities_only','count'=>count($rows),'state_counts'=>$counts,'items'=>$rows,
+            'unaffected_evidence_reuse_inferred'=>false,'planner_invoked'=>false,'authorizing'=>false);
+    }
+
+    private static function review_index(array $rows) {
+        $out=array();foreach($rows as $row)if(is_array($row)&&is_string($row['id']??null)&&$row['id']!=='')$out[$row['id']]=$row;
+        return $out;
+    }
 }

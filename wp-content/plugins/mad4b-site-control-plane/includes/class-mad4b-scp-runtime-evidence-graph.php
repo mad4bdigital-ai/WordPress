@@ -278,7 +278,7 @@ final class MAD4B_SCP_Runtime_Evidence_Graph {
 			'affected_workflows'=>$impact['affected_workflows'],
 			'dependency_impacts'=>$impact['dependency_impacts'],
 			'dependency_impact_coverage'=>$impact['dependency_impact_coverage'],
-            'qualification_review'=>self::qualification_review($before,$after,$impact['affected_abilities']),
+            'qualification_review'=>MAD4B_SCP_Runtime_Evidence_Collectors::qualification_review($before,$after,$impact['affected_abilities']),
 			'impact_trustworthy'=>!empty($before['edge_status']['trustworthy_for_impact'])&&!empty($after['edge_status']['trustworthy_for_impact']),
 			'edge_status'=>array('before'=>$before['edge_status'],'after'=>$after['edge_status']),
 			'unrelated_compatible_read_count'=>$unrelated_reads,
@@ -289,32 +289,6 @@ final class MAD4B_SCP_Runtime_Evidence_Graph {
 			'mutation_performed'=>false,
 		);
 	}
-
-    /** Advisory selectors for the existing exact recertification planner.
-     * Graph membership is not certification or permission to run a probe. */
-    private static function qualification_review(array $before,array $after,array $affected) {
-        $old=self::index_rows($before['nodes']['abilities']??array());
-        $current=self::index_rows($after['nodes']['abilities']??array());
-        $providers=self::index_rows($after['nodes']['providers']??array());
-        $affected=array_values(array_unique($affected));sort($affected,SORT_STRING);
-        $rows=array();$counts=array();
-        foreach($affected as $name) {
-            $node=$current[$name]??null;$provider=is_array($node)?($node['execution_provider']??''):'';
-            $state='REVIEW_EXACT_CURRENT_MAPPING';$selector=null;
-            if(!is_array($node)) $state=self::kind_trustworthy_for_absence($after,'abilities')?'NO_CURRENT_ABILITY_OBSERVED':'CURRENT_ABILITY_OBSERVATION_INCOMPLETE';
-            elseif(!is_string($provider)||!isset($providers[$provider])||!preg_match('/^[a-z][a-z0-9_-]{0,63}$/D',$provider)) $state='PROVIDER_MAPPING_UNRESOLVED';
-            elseif(!is_string($node['descriptor_generation_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$node['descriptor_generation_sha256'])) $state='DESCRIPTOR_IDENTITY_UNVERIFIED';
-            else $selector=array('provider_id'=>$provider,'ability'=>$name);
-            $counts[$state]=($counts[$state]??0)+1;
-            $rows[]=array('ability'=>$name,'state'=>$state,'planner_selector'=>$selector,
-                'previous_provider'=>$old[$name]['execution_provider']??'',
-                'current_descriptor_sha256'=>$node['descriptor_generation_sha256']??'',
-                'certification_inferred'=>false,'probe_scheduled'=>false,'authorizing'=>false);
-        }
-        ksort($counts,SORT_STRING);
-        return array('scope'=>'observed_affected_abilities_only','count'=>count($rows),'state_counts'=>$counts,'items'=>$rows,
-            'unaffected_evidence_reuse_inferred'=>false,'planner_invoked'=>false,'authorizing'=>false);
-    }
 
 	private static function collector_contracts() {
 		return MAD4B_SCP_Runtime_Evidence_Collectors::contracts( self::MAX_ITEMS_PER_KIND );
