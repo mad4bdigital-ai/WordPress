@@ -2,8 +2,9 @@
 /** Pure provider response classification; no remote API call or persisted state. */
 define('ABSPATH',__DIR__.'/');
 class WP_Error {
- private $code;
- public function __construct($code,$message=''){$this->code=$code;}
+ private $code;private $data;
+ public function __construct($code,$message='',$data=[]){$this->code=$code;$this->data=$data;}
+ public function get_error_data(){return $this->data;}
  public function get_error_code(){return $this->code;}
 }
 function is_wp_error($v){return $v instanceof WP_Error;}
@@ -34,3 +35,31 @@ foreach($cases as [$name,$response,$expected]){
  if($actual!==$expected){fwrite(STDERR,"FAIL ".$name.PHP_EOL);exit(1);}
  echo "PASS ".$name.PHP_EOL;
 }
+
+// Internal provider passes the sealed inventory it already verifies.
+// Unknown IDs may be additions or moves: absence never means outside scope.
+$state=['root'=>['id'=>'fixture-root'],'seen'=>['fixture-root'=>true,'fixture-child'=>true],
+ 'complete'=>true];
+foreach([
+ ['fixture-root','observed_root_count'],
+ ['fixture-child','observed_member_count'],
+ ['fixture-new','unresolved_membership_count'],
+] as [$id,$field]){
+ $response=['kind'=>'drive#changeList','changes'=>[['fileId'=>$id,'removed'=>false]],'newStartPageToken'=>'fixture-terminal'];
+ $got=$m->invoke(null,$response,$state);
+ $data=$got->get_error_data();
+ if($got->get_error_code()!=='mad4b_scan_provider_changed'||($data[$field]??null)!==1
+  ||($data['outside_source_proven']??null)!==false||($data['selective_rescan_authorized']??null)!==false
+  ||strpos(json_encode($data),$id)!==false||strpos(json_encode($data),'fixture-terminal')!==false){
+   fwrite(STDERR,'FAIL exact membership evidence '.$field.PHP_EOL);exit(1);
+ }
+ echo 'PASS exact membership evidence '.$field.PHP_EOL;
+}
+$response=['kind'=>'drive#changeList','changes'=>[['fileId'=>'fixture-child','removed'=>true]],'nextPageToken'=>'fixture-more'];
+$got=$m->invoke(null,$response,$state);
+$data=$got->get_error_data();
+if(($data['observed_member_count']??null)!==1||($data['removed_count']??null)!==1
+ ||($data['change_feed_terminal']??null)!==false||($data['inventory_freshness_verified']??null)!==false){
+ fwrite(STDERR,"FAIL removed member and nonterminal feed remain blocked\n");exit(1);
+}
+echo "PASS removed member and nonterminal feed remain blocked\n";

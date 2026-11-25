@@ -1454,7 +1454,7 @@ final class MAD4B_SCP_Google_Drive_Context {
 	 * A change is Drive-wide evidence, not proof that a selected folder changed.
 	 * No cursor or changed file identity leaves this internal verifier.
 	 */
-	private static function classify_scan_change_response($result) {
+	private static function classify_scan_change_response($result, array $inventory=[]) {
 		if(is_wp_error($result))return $result;
 		$invalid=static function(){return new WP_Error('mad4b_scan_change_response_invalid','Drive change observation has an invalid envelope.');};
 		if(!is_array($result)||($result['kind']??null)!=='drive#changeList')return $invalid();
@@ -1468,7 +1468,25 @@ final class MAD4B_SCP_Google_Drive_Context {
 			if(!is_array($change)||!is_string($change['fileId']??null)||$change['fileId']===''
 				|| (array_key_exists('removed',$change)&&!is_bool($change['removed'])))return $invalid();
 		}
-		if($changes)return new WP_Error('mad4b_scan_provider_changed','Drive reported a change; source relevance requires independent review.');
+		if($changes){
+			// Use only the already observed identities in the internal inventory.
+			// A missing ID can be a new file, a move, or an unenumerated child.
+			$root=$inventory['root']['id']??null;
+			$seen=is_array($inventory['seen']??null)?$inventory['seen']:[];
+			$evidence=['observed_root_count'=>0,'observed_member_count'=>0,'unresolved_membership_count'=>0,
+				'removed_count'=>0,'observed_change_count'=>count($changes),
+				'change_feed_terminal'=>$next===''&&$terminal!=='',
+				'outside_source_proven'=>false,'inventory_freshness_verified'=>false,
+				'selective_rescan_authorized'=>false];
+			foreach($changes as $change){
+				$id=$change['fileId'];
+				if($id===$root)++$evidence['observed_root_count'];
+				elseif(($seen[$id]??null)===true)++$evidence['observed_member_count'];
+				else ++$evidence['unresolved_membership_count'];
+				if(($change['removed']??null)===true)++$evidence['removed_count'];
+			}
+			return new WP_Error('mad4b_scan_provider_changed','Drive reported a change; source relevance requires independent review.',$evidence);
+		}
 		if($next!==''||$terminal==='')return new WP_Error('mad4b_scan_change_observation_incomplete','Drive change observation is not terminal.');
 		return true;
 	}
@@ -1516,7 +1534,7 @@ final class MAD4B_SCP_Google_Drive_Context {
 					$params+=array('pageToken'=>$data['change_token'],'pageSize'=>1,'includeItemsFromAllDrives'=>'true',
 						'fields'=>'kind,nextPageToken,newStartPageToken,changes(fileId,removed)');
 					$result=self::api_get(self::DRIVE_API.'/changes?'.http_build_query($params,'','&',PHP_QUERY_RFC3986));
-					return self::classify_scan_change_response($result);
+					return self::classify_scan_change_response($result,$data);
 				}
 				if ( 'list' === $action ) {
 					$id=self::bounded_drive_id($data['id']);
