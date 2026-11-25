@@ -460,6 +460,9 @@ final class MAD4B_SCP_Self_Update {
 	}
 
 	public static function can_native_apply( $input = null ) {
+        if ( self::staging_local_host_route_enabled() )
+            return new WP_Error( 'mad4b_self_update_original_host_release_required',
+                'Use the independently authorized Original Host release operation.' );
 		$admin = MAD4B_SCP_Policy::can_admin();
 		if ( is_wp_error( $admin ) || ! $admin ) return $admin;
 		if ( ! MAD4B_SCP_Policy::can_mutate() ) return new WP_Error( 'mad4b_mutation_disabled', 'MAD4B mutation surfaces are disabled.' );
@@ -488,6 +491,9 @@ final class MAD4B_SCP_Self_Update {
 	}
 
 	public static function can_bootstrap_native_apply( $input = null ) {
+        if ( self::staging_local_host_route_enabled() )
+            return new WP_Error( 'mad4b_self_update_original_host_release_required',
+                'Use the independently authorized Original Host release operation.' );
 		$admin = MAD4B_SCP_Policy::can_admin();
 		if ( is_wp_error( $admin ) || ! $admin ) return $admin;
 		if ( ! class_exists( 'MAD4B_SCP_OAuth_Resource_Bridge' ) || ! MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_active() ) {
@@ -879,6 +885,10 @@ final class MAD4B_SCP_Self_Update {
 
 		$current = self::installed_identity();
 		$blockers = array();
+        $source_preflight = class_exists( 'MAD4B_Release_Source_Admission' )
+            ? MAD4B_Release_Source_Admission::check( (string) $identity['source_commit_sha'] ) : array();
+        if ( empty( $source_preflight['preflight_ready'] ) )
+            $blockers[] = 'signed_source_reconciliation_preflight_required';
 		$release_manifest = array();
 		$candidate_source = array();
 
@@ -943,6 +953,7 @@ final class MAD4B_SCP_Self_Update {
 			'operation' => 'replace',
 			'channel' => $channel,
 			'current' => $current,
+            'source_reconciliation_preflight' => $source_preflight,
 			'target' => $identity,
 			'max_upload_bytes' => self::MAX_UPLOAD_BYTES,
 			'caller_url_allowed' => false,
@@ -975,6 +986,12 @@ final class MAD4B_SCP_Self_Update {
 		return $plan;
 	}
 
+	/**
+	 * A candidate matching the fixed, root-verified master release may carry
+	 * that release's verified metadata into Post_Update_Continuation. Never
+	 * import caller-provided trust flags or declare an orphan Git SHA an ancestor.
+	 * Unpromoted Staging candidates retain their prior owner-only admission.
+	 */
 	private static function trusted_master_release_candidate( array $identity, array $manifest ) {
 		if ( true !== ( $manifest['release_verdict_success'] ?? false )
 			|| true !== ( $manifest['release_root_trust_verified'] ?? false )
@@ -1062,8 +1079,13 @@ final class MAD4B_SCP_Self_Update {
 			$plan['target'],
 			isset( $plan['release_channel'] ) && is_array( $plan['release_channel'] ) ? $plan['release_channel'] : array()
 		);
-		// Only an exact root-trusted release manifest may promote a Staging
-		// candidate into a verified master release continuation permit.
+		// The selected-HEAD WordPress-native candidate lane already verifies the
+		// exact GitHub release manifest. The generic candidate upload plan does not
+		// carry release verdict fields; independently reacquire them from the
+		// fixed root-trusted channel and bind every package identity field before
+		// preparing the mandatory post-update continuation permit.
+		// Unresolvable installed source identity is NOT promoted to a verified
+		// ancestor; only the *target* release can obtain this trust evidence.
 		if ( $staging_candidate && 'wordpress_native_candidate_upload' === $plan['channel'] ) {
 			$trusted_manifest = self::fetch_manifest( true );
 			if ( ! is_wp_error( $trusted_manifest ) && is_array( $trusted_manifest ) ) {
@@ -1266,8 +1288,55 @@ final class MAD4B_SCP_Self_Update {
         ) );
     }
 
+    /** Staging uses the Host's pinned Git release router, not GitHub pointers. */
+    private static function staging_local_host_route_enabled() {
+        require_once __DIR__.'/class-mad4b-scp-package-route-resolver.php';
+        return MAD4B_SCP_Package_Route_Resolver::staging_local_route();
+    }
+
+    private static function staging_host_route_plan( $input ) {
+        $blockers = array( 'independent_original313_release_certificate_required',
+            'signed_original312_host_enrollment_required',
+            'original_owner_authority_required',
+            'per_site_write_grant_reconciliation_required' );
+        // The Host must independently bind site origin/UUID. A WordPress option
+        // cannot assert that a Host ticket, signer or Git checkout is valid.
+        $plan = array(
+            'contract' => self::NATIVE_PLAN_CONTRACT,
+            'plugin' => 'mad4b-site-control-plane/mad4b-site-control-plane.php',
+            'operation' => 'replace',
+            'channel' => 'host_pinned_local_git',
+            'route' => 'control_plane_host_local_git',
+            'host_operation_id' => 'host.source.release',
+            'host_route_is_external' => true,
+            'source_provider' => 'host_pinned_local_git',
+            'remote_git_required' => false,
+            'github_fallback_automatic' => false,
+            'fixed_manifest_url' => '',
+            'fixed_pointer_url' => '',
+            'caller_url_allowed' => false,
+            'caller_path_allowed' => false,
+            'caller_package_bytes_allowed' => false,
+            'host_signed_handoff_required' => true,
+            'release_certified' => false,
+            'backup_required' => true,
+            'embedded_provenance_required' => true,
+            'rollback_on_failed_readback' => true,
+            'production_allowed' => false,
+            'eligible' => false,
+            'blockers' => $blockers,
+            'reason' => isset( $input['reason'] ) ? sanitize_text_field( (string) $input['reason'] ) : '',
+            'mutation_performed' => false,
+            'authorizing' => false,
+        );
+        $plan['plan_sha256'] = hash( 'sha256', wp_json_encode( $plan ) );
+        $plan['write_binding'] = array( 'expected_plan_sha256' => $plan['plan_sha256'] );
+        return $plan;
+    }
+
 	public static function native_plan( $input ) {
 		$input = is_array( $input ) ? $input : array();
+        if ( self::staging_local_host_route_enabled() ) return self::staging_host_route_plan( $input );
 		$current = self::installed_identity();
 		$manifest = self::fetch_manifest( true );
 		$blockers = array();
@@ -1284,6 +1353,10 @@ final class MAD4B_SCP_Self_Update {
             if ( '' !== $lineage_blocker ) $blockers[] = $lineage_blocker;
 		}
 
+        $source_preflight = class_exists( 'MAD4B_Release_Source_Admission' )
+            ? MAD4B_Release_Source_Admission::check( (string) ( $target['source_commit_sha'] ?? '' ) ) : array();
+        if ( empty( $source_preflight['preflight_ready'] ) )
+            $blockers[] = 'signed_source_reconciliation_preflight_required';
 		$continuation_projection = self::continuation_policy_projection();
 		$authority_handoff = isset( $continuation_projection['authority_handoff'] ) && is_array( $continuation_projection['authority_handoff'] )
 			? $continuation_projection['authority_handoff']
@@ -1296,6 +1369,7 @@ final class MAD4B_SCP_Self_Update {
 			'channel' => 'governed_native_release_pull',
 			'current' => $current,
 			'target' => $target,
+            'source_reconciliation_preflight' => $source_preflight,
             'release_source_relationship' => isset( $relationship ) ? $relationship : 'unknown',
 			'fixed_manifest_url' => self::MANIFEST_URL,
 			'fixed_pointer_url' => self::POINTER_URL,
@@ -1330,6 +1404,9 @@ final class MAD4B_SCP_Self_Update {
 	}
 
 	public static function native_apply( $input, $bootstrap_revalidate = false ) {
+        if ( self::staging_local_host_route_enabled() )
+            return new WP_Error( 'mad4b_self_update_original_host_release_required',
+                'The Staging release is routed to the independent Original Host Broker. Direct WordPress native release pull is disabled.' );
 		$input = is_array( $input ) ? $input : array();
 		$expected = isset( $input['expected_plan_sha256'] ) ? strtolower( trim( (string) $input['expected_plan_sha256'] ) ) : '';
 		if ( 1 !== preg_match( '/^[a-f0-9]{64}$/' , $expected ) ) return new WP_Error( 'mad4b_self_update_plan_digest_required', 'expected_plan_sha256 from the reviewed native release plan is required.' );
@@ -1473,7 +1550,11 @@ final class MAD4B_SCP_Self_Update {
 	private static function native_update_ui_state( $manifest = null ) {
 		$blockers = array();
 		if ( ! current_user_can( 'update_plugins' ) ) $blockers[] = 'update_plugins_capability_required';
-		if ( ! self::environment_allowed( false ) ) $blockers[] = 'native_update_environment_policy_blocked';
+        if ( ! self::environment_allowed( false ) ) {
+            $blockers[] = 'native_update_site_policy_blocked';
+            // Keep the established dual-channel CI/diagnostic reason stable.
+            $blockers[] = 'native_update_environment_policy_blocked';
+        }
 		if ( null === $manifest ) $manifest = self::fetch_manifest();
 		if ( is_wp_error( $manifest ) ) {
 			$blockers[] = sanitize_key( $manifest->get_error_code() );
@@ -2172,6 +2253,12 @@ final class MAD4B_SCP_Self_Update {
 		return $out;
 	}
 
+    /**
+     * Fail closed before a managed package replacement can restore an older
+     * Addon Registry or remove the enrolled Staging-only bootstrap guard.
+     * This is a structural monotonicity check, not a source/release approval.
+     * Whole-archive provenance and independent Host admission still apply.
+     */
     private static function reviewed_archive_no_regression( $path ) {
         if ( ! class_exists( 'ZipArchive' ) )
             return new WP_Error( 'mad4b_forward_archive_zip_unavailable',
@@ -2232,16 +2319,17 @@ final class MAD4B_SCP_Self_Update {
     }
 
 	private static function apply_verified_archive( $path, array $target, $channel, $plan_sha256, array $verified_archive, $bootstrap_candidate_drift = false ) {
-		// All update channels require the independent signed host source proof.
-		// Unknown local Git ancestry is never promoted by version-label comparison.
-		$source_sha = (string) ( $target['source_commit_sha'] ?? '' );
-		$host_admission = class_exists( 'MAD4B_Release_Source_Admission' )
-			? MAD4B_Release_Source_Admission::require_for_release( $source_sha )
-			: new WP_Error( 'mad4b_release_preflight_verifier_missing', 'Signed Host source preflight is required.' );
-		if ( is_wp_error( $host_admission ) ) return $host_admission;
-		$monotonic_archive = self::reviewed_archive_no_regression( $path );
-		if ( is_wp_error( $monotonic_archive ) ) return $monotonic_archive;
-
+        // This is the shared last admission point across native, uploaded,
+        // bootstrap and Selected-HEAD update paths. No unsigned exception.
+        $source_sha = (string) ( $target['source_commit_sha'] ?? '' );
+        $host_admission = class_exists( 'MAD4B_Release_Source_Admission' )
+            ? MAD4B_Release_Source_Admission::require_for_release( $source_sha )
+            : new WP_Error( 'mad4b_release_preflight_verifier_missing', 'Signed Host source preflight is required.' );
+        if ( is_wp_error( $host_admission ) ) return $host_admission;
+        // The same fail-closed check applies to Native, upload, bootstrap,
+        // cron recovery and Selected-HEAD: never silently replace new guards.
+        $monotonic_archive = self::reviewed_archive_no_regression( $path );
+        if ( is_wp_error( $monotonic_archive ) ) return $monotonic_archive;
 		$runtime_php_files = isset( $verified_archive['runtime_php_files'] ) && is_array( $verified_archive['runtime_php_files'] )
 			? array_values( array_filter( array_map( 'strval', $verified_archive['runtime_php_files'] ) ) )
 			: array();

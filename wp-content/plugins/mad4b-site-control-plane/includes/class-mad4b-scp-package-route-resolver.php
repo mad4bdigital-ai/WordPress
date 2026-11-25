@@ -2,6 +2,22 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 /** Read-only routing before any package plan. No grant, network call or install. */
 final class MAD4B_SCP_Package_Route_Resolver {
+    /** Local routing is a restriction, not proof of site enrollment. */
+    public static function local_source_selected() {
+        return !defined('MAD4B_SCP_RELEASE_SOURCE_PROVIDER') || constant('MAD4B_SCP_RELEASE_SOURCE_PROVIDER')!=='github';
+    }
+    public static function staging_local_route() {
+        if(!self::local_source_selected())return false;
+        if(function_exists('wp_get_environment_type') && wp_get_environment_type()==='staging')return true;
+        if(is_callable(array('MAD4B_SCP_Site_Profile','environment_resolution'))) {
+            $site=MAD4B_SCP_Site_Profile::environment_resolution();
+            return is_array($site) && ($site['effective_environment']??'')==='staging'
+                && ($site['profile_environment_authoritative']??false)===true
+                && empty($site['wordpress_profile_mismatch']);
+        }
+        return false;
+    }
+
     public static function resolve( $target, $environment, $certified_providers ) {
         $target = strtolower( trim( (string) $target ) );
         $environment = strtolower( trim( (string) $environment ) );

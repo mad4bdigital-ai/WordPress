@@ -1,6 +1,6 @@
 <?php
 /**
- * Optional, explicitly selected GitHub HEAD -> certified Staging package.
+ * Local-first Host release routing; legacy exact GitHub HEAD is opt-in only.
  *
  * This capability never runs automatically, never changes the default
  * master Release channel, and never builds or trusts arbitrary GitHub source
@@ -40,7 +40,7 @@ final class MAD4B_SCP_Selected_Head_Update {
             if ( function_exists( 'wp_has_ability' ) && wp_has_ability( $a[0] ) ) continue;
             wp_register_ability( $a[0], array(
                 'label' => $a[1],
-                'description' => 'Opt-in, immutable GitHub source and certified package update for enrolled Staging only.',
+                'description' => 'Pinned local Host Git source by default; independent signed Host release is required. Legacy GitHub route is opt-in only.',
                 'category' => $a[3] ? 'mad4b-read' : 'mad4b-admin',
                 'execute_callback' => array( __CLASS__, $a[2] ),
                 'permission_callback' => $a[4],
@@ -56,6 +56,50 @@ final class MAD4B_SCP_Selected_Head_Update {
                 ),
             ) );
         }
+    }
+
+    /** Default to local Host Git; never silently fall back to GitHub. */
+    private static function host_local_route_enabled() {
+        require_once __DIR__.'/class-mad4b-scp-package-route-resolver.php';
+        return MAD4B_SCP_Package_Route_Resolver::local_source_selected();
+    }
+
+    private static function host_local_route_plan( $input ) {
+        $reason = isset( $input['reason'] ) ? sanitize_text_field( (string) $input['reason'] ) : '';
+        $blockers = array( 'independent_host_signed_release_required',
+            'original312_313_host_handoff_required', 'exact_site_owner_authorization_required' );
+        if ( ! self::exact_staging() ) $blockers[] = 'exact_staging_binding_required';
+        if ( isset( $input['candidate_source'] ) && null !== $input['candidate_source'] )
+            $blockers[] = 'legacy_github_source_selector_disabled';
+        sort( $blockers, SORT_STRING );
+        $plan = array(
+            'contract' => self::CONTRACT,
+            'mode' => 'local_host_git_release_router',
+            'route' => 'control_plane_host_local_git',
+            'plan_ability' => '',
+            'host_operation_id' => 'host.source.release',
+            'host_route_is_external' => true,
+            'source_provider' => 'host_pinned_local_git',
+            'source_repository_resolved_by_host' => true,
+            'remote_git_required' => false,
+            'github_fallback_automatic' => false,
+            'caller_supplied_package_allowed' => false,
+            'caller_supplied_path_or_url_allowed' => false,
+            'local_host_signed_handoff_required' => true,
+            'original_host_execution_required' => true,
+            'current_host_release_certified' => false,
+            'source_commit_sha' => '', // Never trust a request-supplied Host source SHA.
+            'eligible' => false,
+            'blockers' => $blockers,
+            'reason' => $reason,
+            'production_allowed' => false,
+            'automatic_update' => false,
+            'mutation_performed' => false,
+            'authorizing' => false,
+        );
+        $plan['plan_sha256'] = hash( 'sha256', wp_json_encode( $plan ) );
+        $plan['write_binding'] = array( 'expected_plan_sha256' => $plan['plan_sha256'] );
+        return $plan;
     }
 
     /** Default remains the signed master channel; optional mode needs host opt-in. */
@@ -119,6 +163,8 @@ final class MAD4B_SCP_Selected_Head_Update {
      * The callback must NOT preflight an already-claimed ticket again.
      */
     public static function can_apply( $input = null ) {
+        if ( self::host_local_route_enabled() )
+            return self::fail( 'local_host_original_authority_required', 'Pinned Host Git candidate may only be deployed by independently signed Original Host execution.' );
         $actor = self::actor_admission();
         if ( is_wp_error( $actor ) ) return $actor;
         if ( true !== $actor ) return self::fail( 'actor_denied', 'Current owner admission is not allowed.' );
@@ -322,6 +368,7 @@ final class MAD4B_SCP_Selected_Head_Update {
 
     public static function plan( $input ) {
         $input = is_array( $input ) ? $input : array();
+        if ( self::host_local_route_enabled() ) return self::host_local_route_plan( $input );
         $candidate = isset( $input['candidate_source'] ) ? $input['candidate_source'] : null;
         $reason = isset( $input['reason'] ) ? sanitize_text_field( (string) $input['reason'] ) : '';
         $blockers = array();
@@ -331,6 +378,10 @@ final class MAD4B_SCP_Selected_Head_Update {
         if ( is_wp_error( $resolved ) ) return $resolved;
         if ( self::REPO !== $resolved['repository'] )
             $blockers[] = 'selected_head_repository_unsupported';
+        $source_preflight = class_exists( 'MAD4B_Release_Source_Admission' )
+            ? MAD4B_Release_Source_Admission::check( (string) $resolved['resolved_sha'] ) : array();
+        if ( empty( $source_preflight['preflight_ready'] ) )
+            $blockers[] = 'signed_source_reconciliation_preflight_required';
         $package = self::REPO === $resolved['repository'] ? self::manifest( $resolved['resolved_sha'] )
             : self::fail( 'repository_unsupported', 'Only the installed plugin repository release is accepted.' );
         $upload_plan = array();
@@ -363,6 +414,7 @@ final class MAD4B_SCP_Selected_Head_Update {
                 'independent_signed_ci_outage_receipt_supported' => true,
             ),
             'source' => $resolved,
+            'source_reconciliation_preflight' => $source_preflight,
             'package_identity' => is_wp_error( $package ) ? array() : $package['identity'],
             'manifest_sha256' => is_wp_error( $package ) ? '' : $package['manifest_sha256'],
             'release_verdict_run_id' => is_wp_error( $package ) ? 0 : $package['release_verdict_run_id'],
@@ -405,6 +457,8 @@ final class MAD4B_SCP_Selected_Head_Update {
     }
 
     public static function apply( $input ) {
+        if ( self::host_local_route_enabled() )
+            return self::fail( 'local_host_original_authority_required', 'Selected HEAD now routes to independent signed Host release; WordPress direct apply is unavailable.' );
         // The exact one-time approval must have been claimed by the registered
         // WordPress Ability and carried through the governed execution fence.
         if ( ! class_exists( 'MAD4B_SCP_Authorization', false )
@@ -437,6 +491,10 @@ final class MAD4B_SCP_Selected_Head_Update {
         // Plan generated an exact immutable GitHub-owned ZIP URL; the caller
         // cannot substitute a URL or local archive.
         $sha = $plan['source']['resolved_sha'];
+        $host_admission = class_exists( 'MAD4B_Release_Source_Admission' )
+            ? MAD4B_Release_Source_Admission::require_for_release( $sha )
+            : self::fail( 'signed_source_preflight_unavailable', 'Signed source preflight verifier is not installed.' );
+        if ( is_wp_error( $host_admission ) ) return $host_admission;
         $zip_url = 'https://github.com/' . self::REPO . '/releases/download/' .
             self::RELEASE_TAG . '/mad4b-site-control-plane-' . $sha . '.zip';
         $res = wp_safe_remote_get( $zip_url, array(
@@ -490,7 +548,7 @@ final class MAD4B_SCP_Selected_Head_Update {
 
     private static function plan_schema() {
         return array( 'type' => 'object', 'additionalProperties' => false,
-            'required' => array( 'candidate_source', 'reason' ),
+            'required' => array( 'reason' ), // Local Host route needs no GitHub candidate selector.
             'properties' => array(
                 'candidate_source' => array( 'type' => 'object', 'additionalProperties' => false,
                     'required' => array( 'repository', 'type', 'reference' ),
