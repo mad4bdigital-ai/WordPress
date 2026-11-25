@@ -1,0 +1,68 @@
+"""Advisory comparison only: never copy tenant records, create grants or apply."""
+import argparse,collections,hashlib,json
+from pathlib import Path
+CONTRACT='mad4b.company.resource.inventory.readonly.v1'
+def digest(x):
+    return hashlib.sha256(json.dumps(x,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+def compare_map(a,b):
+    return {'source_count':len(a),'target_count':len(b),
+            'source_only':sorted(a.keys()-b.keys()),'target_only':sorted(b.keys()-a.keys()),
+            'different':sorted(k for k in a.keys()&b.keys() if a[k]!=b[k]),
+            'exact_count':sum(a[k]==b[k] for k in a.keys()&b.keys())}
+def index(rows,keys):
+    out=collections.defaultdict(list)
+    for row in rows:
+        identity=tuple(row.get(k) for k in keys)
+        # missing/empty identity is never an automatically matchable record.
+        if all(isinstance(v,str) and v for v in identity):out[identity].append(row)
+    return out
+def resources(a,b,keys):
+    x,y=index(a,keys),index(b,keys)
+    common=x.keys()&y.keys()
+    pairs=[(x[k][0],y[k][0]) for k in sorted(common) if len(x[k])==len(y[k])==1]
+    return {'source_count':len(a),'target_count':len(b),'unique_candidate_pairs':len(pairs),
+            'ambiguous_keys':len([k for k in common if len(x[k])!=1 or len(y[k])!=1]),
+            'source_only_keys':len(x.keys()-y.keys()),'target_only_keys':len(y.keys()-x.keys()),
+            'unresolved_source_identity':len(a)-sum(len(v) for v in x.values()),
+            'unresolved_target_identity':len(b)-sum(len(v) for v in y.values()),
+            'raw_elementor_hash_different':sum(i.get('data_sha256')!=j.get('data_sha256') for i,j in pairs) if keys[-2]=='kind' else None,
+            'semantic_equivalence_verified':False,'mutation_eligible':False}
+def plan(source,target,policy,expected_uuid,expected_origin):
+    if policy.get('contract')!='mad4b.company-start-reconcile-completeness.v1':raise ValueError('POLICY_CONTRACT_INVALID')
+    if source.get('contract')!=CONTRACT or target.get('contract')!=CONTRACT:raise ValueError('INVENTORY_CONTRACT_INVALID')
+    if source.get('origin')!='https://tours.dev.mad4b.com' or source.get('enrolled') is not True or target.get('enrolled') is not True or target.get('site_uuid')!=expected_uuid or target.get('origin')!=expected_origin or target.get('environment')!='staging':raise ValueError('TARGET_OR_SOURCE_IDENTITY_MISMATCH')
+    observations={}
+    for k in ('plugins','post_types','taxonomies','definition_tables','wpml_translation_policy','selected_definition_options'):
+        observations[k]=compare_map(source[k],target[k])
+    for k in ('languages','registered_widgets','definition_option_names'):
+        a,b=source.get(k),target.get(k)
+        observations[k]=compare_map(dict.fromkeys(a,True),dict.fromkeys(b,True)) if isinstance(a,list) and isinstance(b,list) else {'state':'NOT_OBSERVED'}
+    observations['wpml_policy_maps']={}
+    for k in sorted(source['wpml_translation_policy'].keys()|target['wpml_translation_policy'].keys()):
+        a,b=source['wpml_translation_policy'].get(k),target['wpml_translation_policy'].get(k)
+        observations['wpml_policy_maps'][k]=compare_map(a,b) if isinstance(a,dict) and isinstance(b,dict) else {'state':'NOT_OBSERVED'}
+    observations['default_language']={'source':source['default_language'],'target':target['default_language'],'exact':source['default_language']==target['default_language']}
+    observations['theme']={'source':source['theme'],'target':target['theme'],'exact':source['theme']==target['theme']}
+    observations['source_active_not_target']=[k for k,v in sorted(source['plugins'].items()) if v['active'] and not target['plugins'].get(k,{}).get('active')]
+    observations['resources']={}
+    for kind in sorted({x['type'] for x in source['resources']+target['resources']}):
+        a=[x for x in source['resources'] if x['type']==kind];b=[x for x in target['resources'] if x['type']==kind]
+        # Elementor type + slug + language, not post ID. Other objects lack
+        # provider-specific kind/identity and remain discovery only.
+        observations['resources'][kind]=resources(a,b,('type','slug','kind','lang') if kind=='elementor_library' else ('type','slug','lang'))
+    observations['jet_definitions']={}
+    for k in sorted(source['jet_definitions'].keys()|target['jet_definitions'].keys()):
+        a=source['jet_definitions'].get(k);b=target['jet_definitions'].get(k)
+        if not isinstance(a,list) or not isinstance(b,list):observations['jet_definitions'][k]={'state':'NOT_OBSERVED'};continue
+        x,y=index(a,('slug',)),index(b,('slug',))
+        observations['jet_definitions'][k]={'source_count':len(a),'target_count':len(b),'unresolved_source_identity':len(a)-sum(len(v) for v in x.values()),'unresolved_target_identity':len(b)-sum(len(v) for v in y.values()),'ambiguous_keys':sum(len(v)!=1 for v in x.values())+sum(len(v)!=1 for v in y.values()),'source_only':sorted(k[0] for k in x.keys()-y.keys()),'target_only':sorted(k[0] for k in y.keys()-x.keys()),'raw_definition_hash_different':sum(x[k][0]['definition_sha256']!=y[k][0]['definition_sha256'] for k in x.keys()&y.keys() if len(x[k])==len(y[k])==1)}
+    # Existing policy is authoritative for scope; missing adapters are explicit.
+    mapping={'target_identity':['identity'],'plugin_activation':['plugins'],'provider_dependency_graph':['plugins','registered_widgets'],'post_taxonomy_schema':['post_types','taxonomies','jet_definitions','definition_tables'],'tenant_field_mapping':['selected_definition_options','jet_definitions'],'wpml_translations':['languages','default_language','wpml_policy_maps'],'jetengine_queries_options':['resources','definition_option_names','selected_definition_options'],'jetsmartfilters_target_index':['resources','definition_tables'],'elementor_theme_conditions':['resources','registered_widgets'],'brand_kit_page_options':['resources','selected_definition_options'],'dynamic_tag_bindings':['registered_widgets'],}
+    checks=[]
+    for stage,items in policy['stages'].items():
+        for k in items:
+            checks.append({'stage':stage,'check':k,'owner':policy.get('provider_owners',{}).get(k),'ownership':policy.get('reconcile_ownership_by_check',{}).get(k,'unclassified'),'observation_keys':mapping.get(k,[]),'state':'PARTIAL_INVENTORY_ONLY' if k in mapping else 'NOT_OBSERVED','write_ready':False})
+    return {'contract':'mad4b.company.resource.reconcile.observation.v1','source_site_uuid':source['site_uuid'],'target_site_uuid':target['site_uuid'],'target_origin':expected_origin,'source_inventory_sha256':digest(source),'target_inventory_sha256':digest(target),'policy_sha256':digest(policy),'observations':observations,'checks':checks,'read_only':True,'authorizing':False,'mutation_performed':False,'reconcile_closure_accepted':False}
+if __name__=='__main__':
+    p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True);p.add_argument('--target',type=Path,required=True);p.add_argument('--policy',type=Path,required=True);p.add_argument('--target-uuid',required=True);p.add_argument('--target-origin',required=True);a=p.parse_args()
+    print(json.dumps(plan(*[json.loads(x.read_text()) for x in (a.source,a.target,a.policy)],a.target_uuid,a.target_origin),ensure_ascii=False,indent=2))
