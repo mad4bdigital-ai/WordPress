@@ -75,7 +75,9 @@ def origin_proof(container):
 def source_containers():
     r=subprocess.run(['/usr/bin/docker','ps','--format','{{.Names}}'],text=True,capture_output=True,timeout=12)
     if r.returncode:raise Blocked('docker_container_inventory_failed')
-    return [n for n in r.stdout.splitlines() if re.fullmatch(r'php-[a-z0-9]{12,40}',n)][:30]
+    # Enumerate every eligible running PHP container. Do not silently omit
+    # a target or a duplicate identity due to inventory size or ordering.
+    return sorted(set(n for n in r.stdout.splitlines() if re.fullmatch(r'php-[a-z0-9]{12,40}',n)))
 
 def exact_container(row):
     target=(row['site_uuid'],row['canonical_origin'],row['environment'])
