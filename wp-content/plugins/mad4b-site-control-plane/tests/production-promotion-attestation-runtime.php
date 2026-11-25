@@ -15,7 +15,9 @@ final class MAD4B_SCP_Site_Profile{
  static function deployment_binding_proof($purpose,$sha){return hash_hmac('sha256',"mad4b-deployment-proof-v1\0".$purpose."\0".$sha,$GLOBALS['deployment_secret']);}
  static function verify_deployment_binding_proof($purpose,$sha,$proof){$expected=self::deployment_binding_proof($purpose,$sha);return preg_match('/^[a-f0-9]{64}$/',(string)$proof)&&hash_equals($expected,(string)$proof);}
 }
-final class MAD4B_SCP_OAuth_Resource_Bridge{const AUTHORITY_STEP_UP_SCOPE='mad4b:authority:step-up';static function verified_bearer_active(){return true;}}
+function wp_parse_url($url,$component=-1){return parse_url($url,$component);}
+require_once dirname(__DIR__).'/includes/class-mad4b-scp-local-oauth-server.php';
+final class MAD4B_SCP_OAuth_Resource_Bridge{ public static function verified_bearer_client_is($id){return self::verified_bearer_active() && is_string($id) && hash_equals($GLOBALS['fixture_verified_client']??'https://chatgpt.com/oauth/client.json',$id);}const AUTHORITY_STEP_UP_SCOPE='mad4b:authority:step-up';static function verified_bearer_active(){return true;}}
 final class MAD4B_SCP_Identity_Context{static function current(){return array('authenticated'=>true,'auth_method'=>'oauth2_bearer','token_scopes'=>array('mad4b:read','mad4b:authority:step-up'));}}
 final class MAD4B_SCP_External_Handshake_Evidence{static function status(){$i=$GLOBALS['identity'];return array('verified'=>$GLOBALS['trusted'],'environment'=>'production','server_id'=>'mad4b-chatgpt','client_id'=>'https://chatgpt.com/oauth/client.json','auth_method'=>'oauth2_bearer','package_identity_match'=>true,'source_commit_sha'=>$i['source_commit_sha'],'package_build_fingerprint'=>$i['build_fingerprint'],'package_manifest_digest'=>$i['package_manifest_digest'],'artifact_identity'=>$i['artifact_identity']);}}
 final class MAD4B_SCP_Live_Acceptance_Observer{static function build_provenance_identity_status(){return $GLOBALS['identity'];}}
