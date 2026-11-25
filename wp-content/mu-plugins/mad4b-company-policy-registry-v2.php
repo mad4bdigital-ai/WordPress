@@ -465,6 +465,11 @@ final class MAD4B_Company_Policy_Registry_V2 {
         add_action('rest_api_init',[self::class,'register_rest_routes']);
     }
 }
+// Existing legacy owner takes precedence during a staged deployment.
+if (!class_exists('MAD4B_Company_Adaptive_Controls',false) && defined('WP_PLUGIN_DIR')) {
+    $policy=WP_PLUGIN_DIR.'/mad4b-platform/modules/operations/company-adaptive-policy-v1.php';
+    if(is_readable($policy))require_once $policy;
+}
 MAD4B_Company_Policy_Registry_V2::boot();
 function mad4b_policy_register_provider(string $id,array $definition): bool {
     return MAD4B_Company_Policy_Registry_V2::register_provider($id,$definition);

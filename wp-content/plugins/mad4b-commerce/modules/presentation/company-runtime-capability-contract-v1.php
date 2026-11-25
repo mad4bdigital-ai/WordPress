@@ -92,6 +92,19 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return 'not_applicable';
     }
 
+    /** Same policy owner in Commerce and Presentation; no new mutation authority. */
+    public static function load_adaptive_policy_projection(): string {
+        if(!in_array(self::runtime_mode(),['commerce','presentation'],true))return 'not_applicable';
+        if(!defined('MAD4B_Company_Adaptive_Controls::OWNER'))return 'legacy_or_missing_owner';
+        foreach(['company-adaptive-pricing-bridge-v1.php','company-adaptive-listing-policy-v1.php'] as $file){
+            if(!is_readable(__DIR__.'/'.$file))return 'provider_missing';
+        }
+        require_once __DIR__.'/company-adaptive-pricing-bridge-v1.php';
+        require_once __DIR__.'/company-adaptive-listing-policy-v1.php';
+        MAD4B_Company_Adaptive_Listing_Policy_V1::boot();
+        return function_exists('mad4b_company_adaptive_pricing_resolve')?'symbols_available':'provider_unavailable';
+    }
+
     /** Existing operational fallback eligibility only; not write authorization.
      * Preserve legacy OR semantics until these operations are separately qualified.
      */
