@@ -22,7 +22,7 @@ trait MAD4B_SCP_Server_Core_Catalog {
 			'mad4b-read' => array_merge( array(
 				'mad4b/site-info', 'mad4b/site-profile-status', 'mad4b/environment-journey', 'mad4b/site-autopilot-fast-status', 'mad4b/list-post-types', 'mad4b/post-identity', 'mad4b/list-plugins', 'mad4b/abilities-inventory', 'mad4b/filesystem-list', 'mad4b/filesystem-read',
 				'mad4b/database-list-tables', 'mad4b/database-describe-table', 'mad4b/database-select', 'mad4b/diagnostics-health', 'mad4b/security-site-posture', 'mad4b/security-provider-evidence', 'mad4b/runtime-authority-status', 'mad4b/schema-status', 'mad4b/multi-authority-registry-status', 'mad4b/connection-status', 'mad4b/connector-preflight', 'mad4b/session-safe-diagnostics', 'mad4b/read-snapshot-header', 'mad4b/read-diagnostic-bundle', 'mad4b/read-metadata-envelope', 'mad4b/context-authority-status',
-				'mad4b/plugin-lifecycle-plan', 'mad4b/plugin-package-plan', 'mad4b/plugin-remote-update-plan', 'mad4b/plugin-deployment-sources', 'mad4b/plugin-deployment-plan', 'mad4b/plugin-deployment-intake-plan', 'mad4b/control-plane-update-status', 'mad4b/control-plane-upload-plan', 'mad4b/control-plane-native-plan', 'mad4b/control-plane-selected-head-plan', 'mad4b/control-plane-test-route', 'mad4b/workflow-provider-status', 'mad4b/workflow-plan', 'mad4b/runtime-functional-gap-diagnostic', 'mad4b/code-snippets-rest-bootstrap-diagnostic',
+				'mad4b/plugin-lifecycle-plan', 'mad4b/plugin-package-plan', 'mad4b/plugin-remote-update-plan', 'mad4b/plugin-deployment-sources', 'mad4b/plugin-deployment-plan', 'mad4b/plugin-deployment-intake-plan', 'mad4b/control-plane-update-status', 'mad4b/control-plane-upload-plan', 'mad4b/control-plane-native-plan', 'mad4b/control-plane-selected-head-plan', 'mad4b/workflow-provider-status', 'mad4b/workflow-plan', 'mad4b/runtime-functional-gap-diagnostic', 'mad4b/code-snippets-rest-bootstrap-diagnostic',
 				'mad4b/operating-model-status', 'mad4b/semantic-identity-map', 'mad4b/site-feature-bundle-validate', 'mad4b/state-diff', 'mad4b/operation-plan', 'mad4b/evidence-invalidation-plan', 'mad4b/invariant-evaluate', 'mad4b/candidate-state', 'mad4b/workflow-compile',
 				'mad4b/capability-trait-profile', 'mad4b/capability-trait-resolve', 'mad4b/provider-execution-binding', 'mad4b/provider-execution-binding-revalidate', 'mad4b/addon-registry-status',
 				'mad4b/data-processing-evaluate', 'mad4b/rights-record-plan', 'mad4b/data-processing-profile-plan', 'mad4b/rights-takedown-plan',
@@ -66,7 +66,7 @@ trait MAD4B_SCP_Server_Core_Catalog {
 				'mad4b/developer-discover', 'mad4b/developer-info', 'mad4b/developer-execute',
 				'mad4b/enrollment-discover', 'mad4b/enrollment-info', 'mad4b/enrollment-execute',
 				'mad4b/chatgpt-tool-projection-status', 'mad4b/chatgpt-tool-projection-discover', 'mad4b/chatgpt-tool-projection-plan', 'mad4b/chatgpt-tool-projection-recovery-plan', 'mad4b/chatgpt-tool-projection-apply', 'mad4b/frontend-origin-diagnostic',
-				'mad4b/plugin-package-plan', 'mad4b/plugin-remote-update-plan', 'mad4b/control-plane-upload-plan', 'mad4b/control-plane-native-plan', 'mad4b/control-plane-selected-head-plan', 'mad4b/control-plane-test-route',
+				'mad4b/plugin-package-plan', 'mad4b/plugin-remote-update-plan', 'mad4b/control-plane-upload-plan', 'mad4b/control-plane-native-plan', 'mad4b/control-plane-selected-head-plan',
 				'mad4b/operation-discover', 'mad4b/operation-route-discover', 'mad4b/operation-route-plan', 'mad4b/provider-closure-matrix', 'mad4b/provider-candidate-matrix', 'mad4b/plugin-capability-graph', 'mad4b/plugin-capability-route-plan', 'mad4b/native-mcp-candidates', 'mad4b/native-mcp-catalog', 'mad4b/native-mcp-hybrid-plan', 'mad4b/native-mcp-read-call', 'mad4b/native-mcp-hybrid-read', 'mad4b/production-certification-readonly-evidence', 'mad4b/production-certification-status', 'mad4b/production-certification-plan', 'mad4b/feature-007-workstream-certification-status', 'mad4b/governed-provider-plan-build', 'mad4b/governed-provider-plan-revalidate', 'mad4b/production-readiness-evaluate', 'mad4b/test-attestation-verify',
 			), class_exists( 'MAD4B_SCP_Operation_Registry' ) ? MAD4B_SCP_Operation_Registry::read_projection( 'direct' ) : array(), $governed_status, $cso_read ),
 			'mad4b-enrollment' => array_values( array_unique( array_merge(
@@ -116,6 +116,27 @@ trait MAD4B_SCP_Server_Core_Catalog {
 			'mad4b-developer-breakglass' => class_exists( 'MAD4B_SCP_Developer_Runtime' ) ? MAD4B_SCP_Developer_Runtime::tool_names( true ) : array(),
 			'mad4b-breakglass' => array( 'mad4b/database-raw-query' ),
 		);
+        // Optional first-party providers are discovered from their loaded source
+        // owners and actual registered Ability, not unconditional tool names.
+        // Preserve the original per-server exposure; descriptor binding is not a grant.
+        $optional_read_owners = array(
+            'MAD4B_SCP_Control_Plane_Test_Router' => array( 'mad4b-read', 'mad4b-chatgpt' ),
+            'MAD4B_Unified_Execution_Plan' => array( 'mad4b-read' ),
+            'MAD4B_SCP_Scoped_Build_Verification' => array( 'mad4b-read' ),
+            'MAD4B_MCP_Entity_Labels_V1' => array( 'mad4b-read' ),
+            'MAD4B_Release_Source_Admission' => array( 'mad4b-read' ),
+        );
+        if ( function_exists( 'wp_has_ability' ) && class_exists( 'MAD4B_SCP_Capability_Descriptor_Registry', false ) ) {
+            foreach ( $optional_read_owners as $owner => $surfaces ) {
+                if ( ! in_array( $server_id, $surfaces, true ) || ! class_exists( $owner, false ) || ! defined( $owner . '::ABILITY' ) ) continue;
+                $name = constant( $owner . '::ABILITY' );
+                if ( ! is_string( $name ) || ! wp_has_ability( $name ) ) continue;
+                $binding = MAD4B_SCP_Capability_Descriptor_Registry::binding( $name, 'servers' );
+                if ( is_array( $binding ) && ( $binding['ability_name'] ?? null ) === $name
+                    && ( $binding['execution_lane'] ?? null ) === 'read'
+                    && ( $binding['authorizing'] ?? null ) === false ) $map[ $server_id ][] = $name;
+            }
+        }
 		if ( 'mad4b-write' === $server_id ) return self::write_tools();
 		$tools = isset( $map[ $server_id ] ) ? $map[ $server_id ] : array();
 		// Company-only Abilities ride the existing authenticated MCP catalog.
