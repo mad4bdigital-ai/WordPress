@@ -65,3 +65,12 @@ PHP, excludes test/vendor/legacy fixtures, and identifies possible consumers.
 References (even unique ones) are not evidence of ownership, activation or
 migration authority. Computed table names and untracked third-party plugins
 remain unresolved. Target-only tables are preserved.
+
+Native declaration observation complements source references using the existing
+local identity reader. Reviewed table-name accessors are invoked only when the
+loaded source file matches its reviewed digest; drift is explicit and unknown
+accessors are never executed. WordPress core table names are also observed.
+Plugin activation is recorded for matching loaded declarations, not inferred
+from physical presence. These observations do not prove migration readiness,
+provider ownership for arbitrary tables, or authorize DDL. The currently
+reviewed accessor set is limited; extending it requires source review.
