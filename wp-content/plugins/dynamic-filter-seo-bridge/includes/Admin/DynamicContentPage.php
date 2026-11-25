@@ -57,6 +57,14 @@ final class DynamicContentPage {
             'fallback_chain' => $this->post('fallback_chain'),
             'source_inventory_fingerprint' => (string) ($snapshot['snapshot_fingerprint'] ?? ''),
         );
+        if($slot['type']==='gallery'&&isset($_POST['term_gallery_enabled'])){
+            $slot['term_gallery']=ContentSlotRegistry::termGalleryDefinition(array(
+                'dfsb_background_gallery_meta_taxonomy'=>$this->post('term_gallery_taxonomy'),
+                'dfsb_background_gallery_meta_key'=>$this->post('term_gallery_field'),
+                'dfsb_background_gallery_media_policy'=>$this->post('term_gallery_policy','mixed'),
+            ));
+            if(!$slot['term_gallery'])wp_die('Invalid selected term gallery definition.','Invalid gallery',array('response'=>400));
+        }
         $revision = isset($_POST['slot_revision']) ? sanitize_text_field(wp_unslash((string) $_POST['slot_revision'])) : '';
         $lease = OptionMutationGate::acquire(ContentSlotRegistry::OPTION_NAME);
         if (is_wp_error($lease)) {
@@ -255,6 +263,14 @@ final class DynamicContentPage {
                         <tr><th><label for="etg-slot-template">Template</label></th><td><textarea id="etg-slot-template" name="template" class="large-text code" rows="5"><?php echo esc_textarea((string) $edit['template']); ?></textarea><p class="description">Example: <code>{{source:location_intro}}</code> · image/gallery: <code>{{resolved}}</code>.</p></td></tr>
                     </table>
 
+                    <?php $termGallery=(array)($edit['term_gallery']??array()); ?>
+                    <h3 class="etg-kicker">Selected Term Gallery</h3>
+                    <table class="form-table" role="presentation">
+                        <tr><th>Term gallery source</th><td><label><input type="checkbox" name="term_gallery_enabled" value="1" <?php checked(!empty($termGallery)); ?>> Use selected-term gallery (Gallery output only)</label><p class="description">A unique exact definition can bind existing term-only backgrounds. This source replaces the ordinary gallery fallback chain.</p></td></tr>
+                        <tr><th><label for="dfsb-term-gallery-taxonomy">Taxonomy</label></th><td><input id="dfsb-term-gallery-taxonomy" name="term_gallery_taxonomy" class="regular-text code" value="<?php echo esc_attr($termGallery['dfsb_background_gallery_meta_taxonomy']??''); ?>"></td></tr>
+                        <tr><th><label for="dfsb-term-gallery-field">Gallery field</label></th><td><input id="dfsb-term-gallery-field" name="term_gallery_field" class="regular-text code" value="<?php echo esc_attr($termGallery['dfsb_background_gallery_meta_key']??''); ?>"></td></tr>
+                        <tr><th><label for="dfsb-term-gallery-policy">Media policy</label></th><td><select id="dfsb-term-gallery-policy" name="term_gallery_policy"><?php foreach(array('mixed'=>'Mixed','local_only'=>'Company Private','shared_only'=>'Shared Only')as$key=>$label): ?><option value="<?php echo esc_attr($key); ?>" <?php selected($termGallery['dfsb_background_gallery_media_policy']??'mixed',$key); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select></td></tr>
+                    </table>
                     <h3 class="etg-kicker">Fallback & Wrapping</h3>
                     <table class="form-table" role="presentation">
                         <tr><th><label for="etg-slot-fallback-chain">Fallback Chain</label></th><td><input id="etg-slot-fallback-chain" name="fallback_chain" class="large-text code" value="<?php echo esc_attr(implode(',', (array) $edit['fallback_chain'])); ?>"><p class="description">Aliases in priority order, e.g. <code>style_image,location_image,related_image,query_image</code>.</p></td></tr>

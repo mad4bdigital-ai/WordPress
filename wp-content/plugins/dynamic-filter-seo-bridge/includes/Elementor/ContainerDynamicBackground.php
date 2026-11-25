@@ -371,6 +371,10 @@ final class ContainerDynamicBackground {
         $gallerySource = sanitize_key((string)($settings['etg_dfsb_background_gallery_source'] ?? 'collection'));
         if (!in_array($gallerySource, array('collection', 'dynamic_gallery', 'meta_field', 'registered_slot'), true)) { $gallerySource = 'collection'; }
         if('slideshow'===$mode&&'registered_slot'===$gallerySource){$slotId=$this->registeredGallerySlot($settings);}
+        if('slideshow'===$mode&&'meta_field'===$gallerySource){
+            $matched=$this->slots->matchingTermGallerySlot($settings);
+            if($matched!==''){$slotId=$matched;}else{$matched='';}
+        }
         $playback = sanitize_key((string)($settings['etg_dfsb_background_playback'] ?? 'animated'));
         if (!in_array($playback, array('animated', 'static'), true)) { $playback = 'animated'; }
         $suitability = $this->suitabilityPolicy($settings);
@@ -390,13 +394,15 @@ final class ContainerDynamicBackground {
         if ('' === $group) { $group = 'auto'; }
         if ('auto' !== $group && !preg_match('/\A[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\z/', $group)) { $group = 'auto'; }
 
+        // Preserve the legacy initial render; only the live binding changes for an exact match.
+        $liveGallerySource=!empty($matched)?'registered_slot':$gallerySource;
         $attrs = array(
             'class' => array('dfsb-dynamic-background', 'dfsb-dynamic-background--' . $mode, 'dfsb-dynamic-background--frame-' . $frameScope,
                 'etg-dfsb-dynamic-background', 'etg-dfsb-dynamic-background--' . $mode,
                 'etg-dfsb-dynamic-background--frame-' . $frameScope),
             'data-etg-dfsb-background-frame-scope' => $frameScope,
             'data-etg-dfsb-background-mode' => $mode,
-            'data-etg-dfsb-background-source' => 'slideshow' === $mode ? $gallerySource : 'collection',
+            'data-etg-dfsb-background-source' => 'slideshow' === $mode ? $liveGallerySource : 'collection',
             'data-etg-dfsb-media-slot' => $slotId,
             'data-etg-dfsb-media-target' => 'gallery',
             'data-etg-dfsb-group' => $group,

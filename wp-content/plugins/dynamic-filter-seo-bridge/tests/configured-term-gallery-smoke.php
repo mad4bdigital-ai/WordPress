@@ -3,7 +3,8 @@ namespace DynamicFilterSEOBridge\Content { final class GalleryComposer {} final 
 namespace {
 function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower((string)$v));}
 function taxonomy_exists($v){return in_array($v,['custom-place','other'],true);}
-function get_option($k,$d=[]){return $k==='dfsb_shared_media_settings'?['enabled'=>true,'base_url'=>'https://media.example.com']: $d;}
+function get_option($k,$d=[]){return $k==='dfsb_shared_media_settings'?['enabled'=>true,'base_url'=>'https://media.example.com']: ($GLOBALS['options'][$k]??$d);}
+function sanitize_text_field($v){return trim(strip_tags((string)$v));}
 function wp_parse_url($v,$component=-1){return parse_url($v,$component);}
 class WP_Term {public function __construct(public int $term_id,public string $taxonomy,public string $slug){}}
 function get_term($id,$tax){return $GLOBALS['terms'][$id]??null;}
@@ -11,7 +12,7 @@ function get_post_type($id){return $id===17?'elementor_library':'';}
 function get_post_meta($id,$key,$single){$GLOBALS['postReads'][]=[$id,$key];return ['shared:template.jpg'];}
 function get_term_meta($id,$key,$single){$GLOBALS['reads'][]=[$id,$key];return $GLOBALS['meta'][$id][$key]??[];}
 function check($v,$m){if(!$v)throw new RuntimeException($m);}
-$root=dirname(__DIR__);foreach(['ContentSlotRegistry','PresentationResolver','PortableMediaGallery','SharedMediaSources'] as $class)require $root.'/includes/Presentation/'.$class.'.php';
+define('ABSPATH',__DIR__);$root=dirname(__DIR__);require $root.'/includes/Runtime/LegacyOptionMirror.php';foreach(['ContentSlotRegistry','PresentationResolver','PortableMediaGallery','SharedMediaSources'] as $class)require $root.'/includes/Presentation/'.$class.'.php';
 use DynamicFilterSEOBridge\Presentation\{PresentationResolver,ContentSlotRegistry};
 $terms=[1=>new WP_Term(1,'custom-place','one'),2=>new WP_Term(2,'custom-place','two'),3=>new WP_Term(3,'other','three')];
 $meta=[1=>['Gallery_Case'=>['shared:a.jpg','shared:dup.jpg','shared:b.jpg']],2=>['Gallery_Case'=>['shared:dup.jpg','shared:c.jpg','shared:d.jpg']],3=>['Gallery_Case'=>['shared:foreign.jpg']]];$reads=[];
@@ -28,5 +29,10 @@ $s['dfsb_background_gallery_media_policy']='local_only';check($r->configuredTerm
 $s['dfsb_background_gallery_meta_scope']='template';$reads=[];check($r->configuredTermGallery($s,$c)===[]&&!$reads,'template only no term reads');
 $element=new class {public function get_document(){return new class {public function get_main_id(){return 17;}};}};
 $s['dfsb_background_gallery_media_policy']='shared_only';$postReads=[];$fallback=\DynamicFilterSEOBridge\Presentation\PortableMediaGallery::fromConfiguredMeta($element,$s);check(array_column($fallback,'path')===['template.jpg']&&$postReads===[[17,'Gallery_Case']],'case sensitive template fallback');
+$s['dfsb_background_gallery_meta_scope']='term';$definition=ContentSlotRegistry::termGalleryDefinition($s);
+$options=[ContentSlotRegistry::OPTION_NAME=>['exact'=>['id'=>'exact','type'=>'gallery','term_gallery'=>$definition]]];
+check($r->slotGallery('exact',$c,5)===$r->configuredTermGallery($s,$c,5),'registered gallery and initial resolver parity');
+check($r->slot('exact',$c)==='','shared gallery does not expose unrelated local IDs');
+$missing=$c;$missing['term_sets']['place']=[];check($r->slotGallery('exact',$missing,5)===[],'no unrelated media fallback');
 echo "PASS: configured taxonomy/key, selected terms, balanced dedup, source policy, evidence and template isolation\n";
 }

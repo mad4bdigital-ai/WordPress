@@ -14,5 +14,11 @@ $bg=new \DynamicFilterSEOBridge\Elementor\ContainerDynamicBackground($resolver,$
 check(isset($choices['custom_gallery'],$choices['hero_gallery'])&&!isset($choices['disabled_gallery'],$choices['text_slot']),'discover enabled gallery slots');
 foreach(['custom_gallery'=>'custom_gallery','disabled_gallery'=>'','text_slot'=>'','etg_background_gallery_balanced'=>'','missing'=>''] as $id=>$expected)check($select->invoke($bg,['dfsb_background_registered_gallery_slot'=>$id])===$expected,'slot validation '.$id);
 $initial=$ref->getMethod('initialGalleryItems');check($initial->invoke($bg,new stdClass(),'',[],8,2,'registered_slot')===[],'invalid selection no gallery');
+$definition=['dfsb_background_gallery_meta_taxonomy'=>'custom-place','dfsb_background_gallery_meta_key'=>'Gallery_Case','dfsb_background_gallery_media_policy'=>'shared_only','dfsb_background_gallery_meta_scope'=>'term'];
+$options[$opt]['exact']=['id'=>'exact','type'=>'gallery','term_gallery'=>$definition];
+check($slots->matchingTermGallerySlot($definition)==='exact','unique exact match');
+foreach(['dfsb_background_gallery_meta_key'=>'gallery_case','dfsb_background_gallery_media_policy'=>'mixed','dfsb_background_gallery_meta_taxonomy'=>'other','dfsb_background_gallery_meta_scope'=>'term_then_template'] as $k=>$v){$bad=$definition;$bad[$k]=$v;check($slots->matchingTermGallerySlot($bad)==='','reject mismatched '.$k);}
+$options[$opt]['second']=['id'=>'second','type'=>'gallery','term_gallery'=>$definition];check($slots->matchingTermGallerySlot($definition)==='','ambiguous match');$options[$opt]['second']['enabled']=false;check($slots->matchingTermGallerySlot($definition)==='exact','disabled duplicate excluded');
+$options[$opt]['broken']=['id'=>'broken','type'=>'gallery','term_gallery'=>['invalid'=>true]];check(!$slots->get('broken')['enabled'],'invalid definition does not use generic fallback');
 echo "PASS: registered gallery discovery, disabled/type/unknown/virtual rejection, empty fallback\n";
 }

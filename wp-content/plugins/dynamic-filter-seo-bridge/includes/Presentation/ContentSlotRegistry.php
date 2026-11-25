@@ -110,7 +110,26 @@ final class ContentSlotRegistry {
         $fingerprint=preg_replace('/[^a-f0-9]/','',strtolower((string)($slot['source_inventory_fingerprint']??'')));if(!is_string($fingerprint)||64!==strlen($fingerprint)){$fingerprint='';}
         $sources=$this->sources($slot['sources']??array());$chain=$this->chain($slot['fallback_chain']??array(),array_keys($sources));
         $defaultMediaMode='image'==$type?'priority':'combined';$mediaMode=sanitize_key((string)($slot['media_mode']??$defaultMediaMode));if(!isset(self::mediaModes()[$mediaMode])){$mediaMode=$defaultMediaMode;}
-        return array('contract'=>self::CONTRACT,'id'=>$id,'label'=>sanitize_text_field((string)($slot['label']??$id)),'enabled'=>$enabled,'type'=>$type,'template'=>$template,'fallback'=>$fallback,'prefix'=>$prefix,'suffix'=>$suffix,'max_length'=>$max,'media_mode'=>$mediaMode,'sources'=>$sources,'fallback_chain'=>$chain,'source_inventory_fingerprint'=>$fingerprint,'authorizing'=>false,'profile_mutation'=>false);
+        $termGallery=$type==='gallery'&&is_array($slot['term_gallery']??null)?self::termGalleryDefinition($slot['term_gallery']):array();
+        if($type==='gallery'&&array_key_exists('term_gallery',$slot)&&!$termGallery){$enabled=false;}
+        return ($termGallery?array('term_gallery'=>$termGallery):array())+array('contract'=>self::CONTRACT,'id'=>$id,'label'=>sanitize_text_field((string)($slot['label']??$id)),'enabled'=>$enabled,'type'=>$type,'template'=>$template,'fallback'=>$fallback,'prefix'=>$prefix,'suffix'=>$suffix,'max_length'=>$max,'media_mode'=>$mediaMode,'sources'=>$sources,'fallback_chain'=>$chain,'source_inventory_fingerprint'=>$fingerprint,'authorizing'=>false,'profile_mutation'=>false);
+    }
+
+    public static function termGalleryDefinition(array $settings):array {
+        $taxonomy=$settings['dfsb_background_gallery_meta_taxonomy']??'';
+        $field=$settings['dfsb_background_gallery_meta_key']??'';
+        $policy=$settings['dfsb_background_gallery_media_policy']??'mixed';
+        if(!is_string($taxonomy)||!preg_match('/^[a-z][a-z0-9_-]{0,31}$/D',$taxonomy)||!is_string($field)||!preg_match('/^[A-Za-z0-9_.-]{1,120}$/D',$field)||!in_array($policy,array('mixed','local_only','shared_only'),true))return array();
+        return array('dfsb_background_gallery_meta_taxonomy'=>$taxonomy,'dfsb_background_gallery_meta_key'=>$field,'dfsb_background_gallery_media_policy'=>$policy,'dfsb_background_gallery_meta_scope'=>'term');
+    }
+    public function matchingTermGallerySlot(array $settings):string {
+        // Template fallback is a separate owner and cannot be inferred from a term slot.
+        if(($settings['dfsb_background_gallery_meta_scope']??'term_then_template')!=='term')return '';
+        $definition=self::termGalleryDefinition($settings);if(!$definition)return '';
+        $matches=array();foreach($this->all() as $id=>$slot){
+            if(!empty($slot['enabled'])&&($slot['type']??'')==='gallery'&&($slot['term_gallery']??array())===$definition)$matches[]=$id;
+        }
+        return count($matches)===1?$matches[0]:'';
     }
 
     private function sources($value):array{
