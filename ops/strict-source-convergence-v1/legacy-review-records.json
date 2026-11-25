@@ -4,17 +4,17 @@
   "decisions": {
     "d61a6d2d463dbcab00e9b8bc6652d37d5713ab6e": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Original regression fixture differs only by trailing whitespace. All 13 assertions passed on exact isolated target source 03fa4e656b59b88109c8f88a3aab90b204ab109b. Scope: regression fixture, not commercial or live runtime acceptance.",
+      "rationale": "Original regression fixture differs only by trailing whitespace. All 13 assertions passed on exact isolated target source 03fa4e656b59b88109c8f88a3aab90b204ab109b. Scope: regression fixture, not commercial or live runtime acceptance. Requalified at 1c9078e102d5e4d55ea62f7576ce708116cecaad: 19 cost route/closure checks and original provider-scoped reconciliation, isolated ledger and nine closure-scope assertions passed. No change to ledger capacity or authority.",
       "target_paths": {
         "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/dynamic-cost-link-contract.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "35d17da920297c0550d5a1d2ea72966a39c3b6b1"
+          "oid": "45731b3e736a2a178a853a4ef134ee1123b0a5a8"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "7df661262c7b6592a86557babfdffab6e44cf64e"
+          "oid": "a3a59fcb59179c430d89e6984f7cb1cdf1f66306"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php": {
           "mode": "100644",
@@ -41,13 +41,13 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/dynamic-cost-link-contract.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "35d17da920297c0550d5a1d2ea72966a39c3b6b1"
+          "oid": "45731b3e736a2a178a853a4ef134ee1123b0a5a8"
         }
       }
     },
     "982734e1276ce31284e103d790ba8a5659ae5e90": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd.",
+      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd. Requalified at 1c9078e102d5e4d55ea62f7576ce708116cecaad: 19 cost route/closure checks and original provider-scoped reconciliation, isolated ledger and nine closure-scope assertions passed. No change to ledger capacity or authority.",
       "target_paths": {
         "wp-content/plugins/mad4b-site-control-plane/docs/PROVIDER-SCOPED-READINESS.md": {
           "mode": "100644",
@@ -62,7 +62,7 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "7df661262c7b6592a86557babfdffab6e44cf64e"
+          "oid": "a3a59fcb59179c430d89e6984f7cb1cdf1f66306"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php": {
           "mode": "100644",
@@ -110,7 +110,7 @@
     },
     "d6aedc8c68390b1954a469013d4cdc1d81943d7e": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd.",
+      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd. Requalified at 1c9078e102d5e4d55ea62f7576ce708116cecaad: 19 cost route/closure checks and original provider-scoped reconciliation, isolated ledger and nine closure-scope assertions passed. No change to ledger capacity or authority.",
       "target_paths": {
         "wp-content/plugins/mad4b-site-control-plane/docs/PROVIDER-SCOPED-READINESS.md": {
           "mode": "100644",
@@ -125,7 +125,7 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "7df661262c7b6592a86557babfdffab6e44cf64e"
+          "oid": "a3a59fcb59179c430d89e6984f7cb1cdf1f66306"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php": {
           "mode": "100644",
@@ -173,7 +173,7 @@
     },
     "485a4842fc7ac94de8072015d2c8623962f57046": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd.",
+      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd. Requalified at 1c9078e102d5e4d55ea62f7576ce708116cecaad: 19 cost route/closure checks and original provider-scoped reconciliation, isolated ledger and nine closure-scope assertions passed. No change to ledger capacity or authority.",
       "target_paths": {
         "wp-content/plugins/mad4b-site-control-plane/docs/PROVIDER-SCOPED-READINESS.md": {
           "mode": "100644",
@@ -188,7 +188,7 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "7df661262c7b6592a86557babfdffab6e44cf64e"
+          "oid": "a3a59fcb59179c430d89e6984f7cb1cdf1f66306"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php": {
           "mode": "100644",
@@ -236,7 +236,7 @@
     },
     "0777e132593c5d3f4d2dc42a81b4616f4a69397d": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd.",
+      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd. Requalified at 1c9078e102d5e4d55ea62f7576ce708116cecaad: 19 cost route/closure checks and original provider-scoped reconciliation, isolated ledger and nine closure-scope assertions passed. No change to ledger capacity or authority.",
       "target_paths": {
         "wp-content/plugins/mad4b-site-control-plane/docs/PROVIDER-SCOPED-READINESS.md": {
           "mode": "100644",
@@ -251,7 +251,7 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "7df661262c7b6592a86557babfdffab6e44cf64e"
+          "oid": "a3a59fcb59179c430d89e6984f7cb1cdf1f66306"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php": {
           "mode": "100644",
@@ -299,7 +299,7 @@
     },
     "2a18da069aaeb38b6d5ea5c5fd4ac974a8f5199f": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd.",
+      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd. Requalified at 1c9078e102d5e4d55ea62f7576ce708116cecaad: 19 cost route/closure checks and original provider-scoped reconciliation, isolated ledger and nine closure-scope assertions passed. No change to ledger capacity or authority.",
       "target_paths": {
         "wp-content/plugins/mad4b-site-control-plane/docs/PROVIDER-SCOPED-READINESS.md": {
           "mode": "100644",
@@ -314,7 +314,7 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "7df661262c7b6592a86557babfdffab6e44cf64e"
+          "oid": "a3a59fcb59179c430d89e6984f7cb1cdf1f66306"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php": {
           "mode": "100644",
@@ -8032,6 +8032,238 @@
           "mode": "100644",
           "kind": "blob",
           "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        }
+      }
+    },
+    "5f7a3c820eb9932042ddc61cfc3432728416d5bf": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Recovered missing admin/board cost-review link and scoped mail suppression in the refactored class; source-owned issue closure retained. 19 cost checks and nine closure checks plus provider-scoped and isolated ledger suites passed. No live task or notification created. Source 1c9078e102d5e4d55ea62f7576ce708116cecaad.",
+      "target_paths": {
+        "wp-content/mu-plugins/mad4b-dynamic-cost-alerts-v1.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2caec587d3c480da67847798b671967b882eefe5"
+        },
+        "wp-content/mu-plugins/mad4b-generic-cost-composition-v1.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4eb11f68dc54c69e2325b9afec72897057f922ff"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a59fcb59179c430d89e6984f7cb1cdf1f66306"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23f4d0b27726d2afadb0c294ebd759a60dc00cd6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d6305fb675f7962c38763790063be25fbab4352e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/dynamic-cost-link-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "45731b3e736a2a178a853a4ef134ee1123b0a5a8"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/isolated-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76f0f380be8c300bb169aa8f02dbd736eb681cb1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-closure-scope-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a011acef3590192c7e9b49a285e454cc97d3acbd"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ef7bd46b3f744d8491bb261f939a24d5334ab8b8"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/dynamic-cost-link-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "45731b3e736a2a178a853a4ef134ee1123b0a5a8"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-closure-scope-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a011acef3590192c7e9b49a285e454cc97d3acbd"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ef7bd46b3f744d8491bb261f939a24d5334ab8b8"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/isolated-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76f0f380be8c300bb169aa8f02dbd736eb681cb1"
+        }
+      }
+    },
+    "25e52effcdacff9086ae63280bb981a0b262f561": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact shared external WPML diagnostic projection retained; authority and composition fixtures passed. No live translation mutation. Source 1c9078e102d5e4d55ea62f7576ce708116cecaad.",
+      "target_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-live-truth.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4e8e572bb84348e3c8b3f51fc9784725331bae8"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/live-acceptance-wpml-authority-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4aa202e15eabb10e635dfbdff060d005dfc82f5b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/live-acceptance-wpml-composition-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ed868d7be8b28b14a975aa38cf6f95df0b91a149"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/live-acceptance-wpml-authority-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4aa202e15eabb10e635dfbdff060d005dfc82f5b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/live-acceptance-wpml-composition-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ed868d7be8b28b14a975aa38cf6f95df0b91a149"
+        }
+      }
+    },
+    "b39928de685e399bebf700c5fb6f5f31b5278f14": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Existing lifecycle readback and non-authorizing handoff retained, including stale/expired statuses and independent decision surface. Handoff and remote status/AI preflight fixtures passed. No live approval or ticket issuance. Source 1c9078e102d5e4d55ea62f7576ce708116cecaad.",
+      "target_paths": {
+        "tests/approval-ux/remote-approval-status.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-approval-handoff-adapter.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a219ac4066f795f4ea519339c1ef8701f997e394"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-decision-admin.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "84e9650d077fe071a74eee47148f3f2aa61e4947"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2137ab9e9b0579b14b788305f015f2027bebab90"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
+        "tests/approval-ux/remote-approval-status.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
+        }
+      }
+    },
+    "a177c03f3bee9a0c491b2e94c9f8595c7f93dd3a": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Archived manifest retained as historical evidence; original installed registry source retained with newer association/preclaim checks. 51 registry, 12 admission, 14 evidence, eight isolated worker and seven original preclaim tests passed. Negative fixture now uses only fixture paths and mocks, with explicit no dispatch/no authority calls. No new enrollment or live worker execution. Source 1c9078e102d5e4d55ea62f7576ce708116cecaad.",
+      "target_paths": {
+        "ops/dynamic-operation-registry-v1/SOURCE-RECONCILIATION.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cc1b3137438ba2f460859ffbd3a7ba56aa9a9c6b"
+        },
+        "ops/dynamic-operation-registry-v1/admission.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2fbd32611289a92cab8117644e9c83654e640410"
+        },
+        "ops/dynamic-operation-registry-v1/evidence.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "91d769d7787f11c2a5d40817a39f09bdec0fd2d1"
+        },
+        "ops/dynamic-operation-registry-v1/registry.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d77230e3fc127bb814a0add092bc13e0509ee242"
+        },
+        "ops/dynamic-operation-registry-v1/tests/test_admission.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a83eacd1032da14b6f32337be14b1ede76e90793"
+        },
+        "ops/dynamic-operation-registry-v1/tests/test_dynamic_original_worker_preclaim.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7c976c300f86154811850db50ecc762c1b453637"
+        },
+        "ops/dynamic-operation-registry-v1/tests/test_evidence.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "37f910a386b0d519c10b1151e6aa46ee4e0545a4"
+        },
+        "ops/dynamic-operation-registry-v1/tests/test_registry.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "365f1e3d6c2f2e21186b1997e72f0c213334271c"
+        },
+        "ops/dynamic-operation-registry-v1/tests/test_worker_adapter.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1db53f42aa37a719ac05c3e9d05a33e1c369df8c"
+        },
+        "ops/dynamic-operation-registry-v1/worker_adapter.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4b4c85449c48d1b9016a893750990fb7e36e352c"
+        }
+      },
+      "evidence_paths": {
+        "ops/dynamic-operation-registry-v1/tests/test_registry.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "365f1e3d6c2f2e21186b1997e72f0c213334271c"
+        },
+        "ops/dynamic-operation-registry-v1/tests/test_admission.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a83eacd1032da14b6f32337be14b1ede76e90793"
+        },
+        "ops/dynamic-operation-registry-v1/tests/test_evidence.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "37f910a386b0d519c10b1151e6aa46ee4e0545a4"
+        },
+        "ops/dynamic-operation-registry-v1/tests/test_worker_adapter.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1db53f42aa37a719ac05c3e9d05a33e1c369df8c"
+        },
+        "ops/dynamic-operation-registry-v1/tests/test_dynamic_original_worker_preclaim.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7c976c300f86154811850db50ecc762c1b453637"
         }
       }
     }
