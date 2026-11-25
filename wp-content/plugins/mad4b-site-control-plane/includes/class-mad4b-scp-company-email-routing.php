@@ -84,8 +84,14 @@ final class MAD4B_SCP_Company_Email_Routing {
         return 'foreign_domain_requires_review';
     }
     /** No email local parts or form data exposed in diagnostics. */
-    public static function scan_legacy(): array {
-        if (self::$scan_cache !== null) return self::$scan_cache;
+    public static function scan_legacy(int $after_feed_id=0, int $page_size=0): array {
+        // Explicit paging is an observation, not an inventory snapshot or grant.
+        // Keep legacy readiness callers bounded and their request cache separate.
+        $paged=$page_size>0 || $after_feed_id>0;
+        $after_feed_id=max(0,$after_feed_id);
+        $limit=$paged?max(1,min(200,$page_size?:200)):3000;
+        $last_id=$after_feed_id;
+        if (!$paged && self::$scan_cache !== null) return self::$scan_cache;
         global $wpdb;
         $officialDomain = self::identity()['email_domain'];
         $issues = [];
@@ -97,11 +103,16 @@ final class MAD4B_SCP_Company_Email_Routing {
         if ($exists === $table) {
             // Bound read on site-local Fluent Forms metadata, not submissions.
             $rows = $wpdb->get_results($wpdb->prepare(
-                "SELECT id,form_id,value FROM {$table} WHERE meta_key = %s ORDER BY id ASC LIMIT 3001",
-                'notifications'), ARRAY_A);
+                "SELECT id,form_id,value FROM {$table} WHERE meta_key = %s AND id > %d ORDER BY id ASC LIMIT %d",
+                'notifications',$after_feed_id,$limit+1), ARRAY_A);
             $complete = is_array($rows) && empty($wpdb->last_error);
-            $truncated = is_array($rows) && count($rows)>3000;
-            foreach (array_slice(is_array($rows)?$rows:[],0,3000) as $row) {
+            $truncated = is_array($rows) && count($rows)>$limit;
+            foreach (array_slice(is_array($rows)?$rows:[],0,$limit) as $row) {
+                if($paged){
+                    $row_id=is_array($row)?(int)($row['id']??0):0;
+                    if($row_id<=$last_id){$complete=false;break;}
+                    $last_id=$row_id;
+                }
                 $data = is_array($row) && is_string($row['value']??null)
                     ? json_decode($row['value'],true) : null;
                 if (!is_array($data)) { ++$unreadable; continue; }
@@ -163,10 +174,14 @@ final class MAD4B_SCP_Company_Email_Routing {
                     'kind' => $kind, 'domain' => self::domain($mail)];
             }
         }
-        self::$scan_cache = ['contract' => 'mad4b.company-email-legacy-scan.v1',
+        $result = ['contract' => 'mad4b.company-email-legacy-scan.v1',
             'site_uuid' => self::identity()['site_uuid'],
             'official_domain' => $officialDomain, 'form_notification_feeds_scanned' => $feeds,
-            'form_inventory_complete'=>$complete && !$truncated && !$unreadable,
+            'inventory_scope'=>$paged?'page':'legacy_census',
+            'after_feed_id'=>$after_feed_id,'page_size'=>$limit,
+            'next_after_feed_id'=>$paged && $complete && $truncated && $last_id>$after_feed_id?$last_id:null,
+            'page_observation_complete'=>$complete && !$unreadable,
+            'form_inventory_complete'=>!$paged && $complete && !$truncated && !$unreadable,
             'form_inventory_truncated'=>$truncated,'unreadable_feed_count'=>$unreadable,
             'managed_feed_count'=>count($managed),'managed_feeds'=>array_slice($managed,0,200),
             'managed_feed_details_truncated'=>count($managed)>200,
@@ -174,7 +189,8 @@ final class MAD4B_SCP_Company_Email_Routing {
             'active_foreign_count' => count(array_filter($issues, static fn($i) =>
                 !empty($i['active']) && in_array(($i['kind'] ?? ''), ['foreign_domain_requires_review','company_subdomain_requires_review'], true))),
             'read_only' => true, 'messages_sent' => 0];
-        return self::$scan_cache;
+        if (!$paged) self::$scan_cache=$result;
+        return $result;
     }
     public static function bindings(): array {
         $identity = self::identity();
@@ -289,7 +305,18 @@ final class MAD4B_SCP_Company_Email_Routing {
                 'callback' => static function() {return rest_ensure_response(self::identity());}]);
             register_rest_route(self::NS, '/admin/company-email-legacy-scan', [
                 'methods' => 'GET', 'permission_callback' => $cap,
-                'callback' => static function() {return rest_ensure_response(self::scan_legacy());}]);
+                'callback' => static function($request) {
+                    $after=$request->get_param('after_feed_id');
+                    $size=$request->get_param('page_size');
+                    if ($after===null && $size===null) return rest_ensure_response(self::scan_legacy());
+                    foreach ([$after,$size] as $value)
+                        if ($value!==null && ((!is_int($value)&&!is_string($value)) ||
+                            !preg_match('/^[0-9]{1,18}$/D',(string)$value) || (float)$value>PHP_INT_MAX))
+                            return new WP_Error('mad4b_email_scan_invalid_page','Invalid notification scan page.', ['status'=>400]);
+                    if ($size!==null && ((int)$size<1 || (int)$size>200))
+                        return new WP_Error('mad4b_email_scan_invalid_page','Page size must be between 1 and 200.', ['status'=>400]);
+                    return rest_ensure_response(self::scan_legacy((int)$after,$size===null?200:(int)$size));
+                }]);
             register_rest_route(self::NS, '/admin/company-notification-routing/preview', [
                 'methods' => 'POST', 'permission_callback' => $cap,
                 'callback' => static function($request) {

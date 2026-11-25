@@ -24,9 +24,15 @@ class OriginalWpDb {
  public $prefix='wp_';
  public $record='';
  public $rows=[];
+ public $paged=false;
+ public $query_args=[];
  function get_var($sql){return $this->prefix.'fluentform_form_meta';}
- function get_results($sql,$mode){return $this->rows;}
- function prepare($sql,...$args){return $sql;}
+ function get_results($sql,$mode){
+  if(!$this->paged||!is_array($this->rows))return $this->rows;
+  $after=$this->query_args[1]??0;$limit=$this->query_args[2]??3001;
+  return array_slice(array_values(array_filter($this->rows,static function($r)use($after){return $r['id']>$after;})),0,$limit);
+ }
+ function prepare($sql,...$args){$this->query_args=$args;return $sql;}
  function get_row($sql,$mode){return ['form_id'=>6,'value'=>$this->record];}
 }
 $wpdb=new OriginalWpDb();
@@ -164,5 +170,24 @@ email_assert($c::scan_legacy()['form_inventory_complete']===false,'failed databa
 $cache->setValue(null,null);$wpdb->rows=array_fill(0,3001,['id'=>99,'form_id'=>6,'value'=>'{}']);
 $scan=$c::scan_legacy();
 email_assert($scan['form_inventory_complete']===false&&$scan['form_inventory_truncated']===true,'bounded census explicitly discloses additional rows');
+$wpdb->paged=true;$wpdb->rows=[];
+for($i=1;$i<=405;$i++)$wpdb->rows[]=['id'=>$i,'form_id'=>6,'value'=>$raw];
+$ids=[];$after=0;$pages=0;
+do {
+ $page=$c::scan_legacy($after,200);
+ email_assert(($page['inventory_scope']??null)==='page','explicit scan returns page scope');
+ email_assert($page['form_inventory_complete']===false,'page does not certify whole inventory');
+ foreach($page['managed_feeds'] as $item)$ids[]=$item['feed_id'];
+ $after=$page['next_after_feed_id'];++$pages;
+}while($after!==null&&$pages<5);
+email_assert($pages===3&&$ids===range(1,405),'keyset pages cover all managed feeds without detail truncation');
+email_assert($page['form_inventory_truncated']===false&&$page['next_after_feed_id']===null,'terminal page does not advertise continuation');
+email_assert($GLOBALS['opts']===$before,'paged observation does not change company options');
+$wpdb->rows=null;$page=$c::scan_legacy(200,200);
+email_assert($page['next_after_feed_id']===null&&$page['page_observation_complete']===false,'database failure cannot advance page cursor');
+$wpdb->paged=false;
+$wpdb->rows=[['id'=>42,'form_id'=>6,'value'=>$raw]];
+$page=$c::scan_legacy(0,200);
+email_assert($page['page_observation_complete']===true&&$page['form_inventory_complete']===false,'single page remains observational');
 echo 'PASS: COMPANY_EMAIL_ROUTING '.($GLOBALS['checks']??0).
  ' original cross-company and no-send preview checks'.PHP_EOL;
