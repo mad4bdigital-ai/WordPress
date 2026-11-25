@@ -1,0 +1,32 @@
+{
+  "parent": "caa7666e3d8297b7e4bc44b85e9bbbf92b077d62",
+  "status": "source integration only",
+  "records": [
+    {
+      "path": "ops/central-execution-coordinator/unified_source_inventory.py",
+      "snapshot_sha256": "643a077073ccbc2be74988255ac079de687253b7c808526fededf3cc09105a9d",
+      "integrated_sha256": "79e133ae3ed3ff12228251774f68a7859bca08e88196dd31f52601b9f2617a56",
+      "adaptation": "Original selected source receipt; review only; no legacy source index or scheduler dispatch."
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_unified_source_inventory.py",
+      "snapshot_sha256": "b7199a181be6dd54de1a66c15ea8aa9e0866ceb67ce99e2cf403b99365d43e7b",
+      "integrated_sha256": "b6406296627e8c491f044500d659c4ab9c7810729d87c92c337776f67312fb71",
+      "adaptation": "Original selected source receipt; review only; no legacy source index or scheduler dispatch."
+    },
+    {
+      "path": "ops/central-execution-coordinator/execution_dependency_review.py",
+      "snapshot_sha256": "298011f8c1477b44f7f6f37085bcd4f4eb1d0ca8b960459f2044870a32b2ae58",
+      "integrated_sha256": "57b327c58130cdb6ed2afa5ad4c97852294befc9dafcfce4d66a60f7330de335",
+      "adaptation": "Original selected source receipt; review only; no legacy source index or scheduler dispatch."
+    },
+    {
+      "path": "ops/central-execution-coordinator/test_execution_dependency_review.py",
+      "snapshot_sha256": "5f0af3e0041b0acb07eb7d6b64d8ee1f2cc7a96feff90a4c91db6399c99a025f",
+      "integrated_sha256": "2aefa9d7c68df5e5a89bb141ef73da57558fededc2f9b7e8428c97332075249a",
+      "adaptation": "Original selected source receipt; review only; no legacy source index or scheduler dispatch."
+    }
+  ],
+  "live_deployed": false,
+  "authorization_changed": false
+}
