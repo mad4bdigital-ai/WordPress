@@ -22,7 +22,7 @@ def resources(a,b,keys):
     common=x.keys()&y.keys()
     pairs=[(x[k][0],y[k][0]) for k in sorted(common) if len(x[k])==len(y[k])==1]
     return {'source_count':len(a),'target_count':len(b),'unique_candidate_pairs':len(pairs),
-            'ambiguous_keys':len([k for k in common if len(x[k])!=1 or len(y[k])!=1]),
+            'ambiguous_keys':len({k for k,v in x.items() if len(v)!=1} | {k for k,v in y.items() if len(v)!=1}),
             'source_only_keys':len(x.keys()-y.keys()),'target_only_keys':len(y.keys()-x.keys()),
             'unresolved_source_identity':len(a)-sum(len(v) for v in x.values()),
             'unresolved_target_identity':len(b)-sum(len(v) for v in y.values()),
@@ -101,6 +101,14 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
         # Elementor type + slug + language, not post ID. Other objects lack
         # provider-specific kind/identity and remain discovery only.
         observations['resources'][kind]=resources(a,b,('type','slug','kind','lang') if kind=='elementor_library' else ('type','slug','lang'))
+    observations['resource_meta_keys']={}
+    source_meta=source.get('resource_meta_keys') or {}
+    target_meta=target.get('resource_meta_keys') or {}
+    for kind in sorted(source_meta.keys() | target_meta.keys()):
+        a,b=source_meta.get(kind),target_meta.get(kind)
+        observations['resource_meta_keys'][kind]=(
+            compare_map(dict.fromkeys(a,True),dict.fromkeys(b,True))
+            if isinstance(a,list) and isinstance(b,list) else {'state':'NOT_OBSERVED'})
     observations['jet_definitions']={}
     for k in sorted(source['jet_definitions'].keys()|target['jet_definitions'].keys()):
         a=source['jet_definitions'].get(k);b=target['jet_definitions'].get(k)
@@ -118,10 +126,30 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
     # Fingerprint inputs, not difference counts: equal-sized edits must invalidate.
     inputs = {'identity': ('origin','site_uuid','environment','enrolled'),
               'wpml_policy_maps': ('wpml_translation_policy',)}
+    # Scope resource observations to the consumer that owns them. No
+    # template drift should invalidate JetEngine query evidence directly.
+    resource_kinds = {
+        'jetengine_queries_options': ('jet-engine',),
+        'jetsmartfilters_target_index': ('jet-smart-filters',),
+        'elementor_theme_conditions': ('elementor_library',),
+        'brand_kit_page_options': ('elementor_library',),
+    }
+    def observation(inventory, field, check):
+        if field == 'resources' and check in resource_kinds:
+            kinds=resource_kinds[check]
+            rows=[r for r in inventory.get('resources',[]) if r.get('type') in kinds]
+            meta=inventory.get('resource_meta_keys') or {}
+            return {'rows':sorted(rows,key=digest),
+                    'meta_keys':{k:sorted(meta[k]) if isinstance(meta.get(k),list) else None for k in kinds}}
+        if field in ('registered_widgets','definition_option_names','languages'):
+            value=inventory.get(field)
+            return sorted(value) if isinstance(value,list) else value
+        return inventory.get(field)
     fingerprints = {}
     for check, lanes in mapping.items():
         fields = sorted({field for lane in lanes for field in inputs.get(lane,(lane,))})
-        fingerprints[check] = digest([[field,source.get(field),target.get(field)] for field in fields])
+        fingerprints[check] = digest([[field,observation(source,field,check),
+                                      observation(target,field,check)] for field in fields])
     scope = digest([source['site_uuid'],target['site_uuid'],expected_origin,digest(policy)])
     baseline = None
     if previous is not None:
