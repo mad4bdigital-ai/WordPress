@@ -20,10 +20,10 @@ final class MAD4B_SCP_Acceptance_Runner {
 		$provider = $this->registry->resolve( $plan['provider_id'] );
 		if ( ! $provider ) return $this->blocked_from_plan( $plan, array( 'provider_unavailable_after_plan' ) );
 		$request = array( 'profile_id' => $plan['profile_id'], 'suite' => $plan['suite'] );
-        $before=$this->query_counter_snapshot();
+        $before=$this->observation_snapshot();
         try { $evidence = call_user_func( $provider['run_callback'], $request ); }
-        catch ( Throwable $error ) { return $this->blocked_from_plan( $plan, array( 'provider_run_exception' ), $this->callback_observation($before,$this->query_counter_snapshot()) ); }
-        $observation=$this->callback_observation($before,$this->query_counter_snapshot());
+        catch ( Throwable $error ) { return $this->blocked_from_plan( $plan, array( 'provider_run_exception' ), $this->callback_observation($before,$this->observation_snapshot()) ); }
+        $observation=$this->callback_observation($before,$this->observation_snapshot());
 		if ( ! is_array( $evidence ) ) return $this->blocked_from_plan( $plan, array( 'provider_evidence_invalid' ), $observation );
 		$authority_violation = $this->authority_violation( $evidence );
 		if ( $authority_violation ) return $this->blocked_from_plan( $plan, $authority_violation, $observation );
@@ -89,10 +89,32 @@ final class MAD4B_SCP_Acceptance_Runner {
         return $out;
     }
 
+    /** Native action counts describe hook activity, not successful network requests. */
+    private function observation_snapshot() {
+        $http=null;
+        if(function_exists('did_action')){
+            $count=did_action('http_api_debug');
+            if(is_int($count)&&$count>=0)$http=$count;
+        }
+        return array('db'=>$this->query_counter_snapshot(),'http'=>$http);
+    }
+
+    private function http_event_window($before,$after) {
+        $out=array('scope'=>'wordpress_http_api_debug_events_only','state'=>'counter_unavailable',
+            'event_count'=>null,'network_request_count'=>null,'external_effect_count'=>null,
+            'direct_transports_observed'=>false,'effect_absence_proven'=>false,'authorizing'=>false);
+        if(!is_int($before)||!is_int($after))return $out;
+        if($after<$before){$out['state']='counter_continuity_lost';return $out;}
+        $out['state']='native_action_counter_delta_observed';$out['event_count']=$after-$before;
+        return $out;
+    }
+
     private function callback_observation($before,$after) {
         $out=array('scope'=>'provider_run_callback_only','state'=>'counter_unavailable','db_query_count'=>null,
             'db_write_count'=>null,'external_effect_count'=>null,'filesystem_effect_count'=>null,
             'effect_absence_proven'=>false,'authorizing'=>false);
+        $out['http_event_observation']=$this->http_event_window($before['http']??null,$after['http']??null);
+        $before=$before['db']??null;$after=$after['db']??null;
         if(!is_array($before)||!is_array($after))return $out;
         if($before['object']!==$after['object']||$after['count']<$before['count']){$out['state']='counter_identity_or_continuity_lost';return $out;}
         $out['state']='native_counter_delta_observed';$out['db_query_count']=$after['count']-$before['count'];

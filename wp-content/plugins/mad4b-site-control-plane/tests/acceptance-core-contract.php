@@ -162,3 +162,23 @@ $fixture['run_callback']=static function($request)use($original){$GLOBALS['wpdb'
 $log=$runner->run(['provider_id'=>'window','profile_id'=>'tours'])['callback_observation']['query_log_observation'];expect_true($log['state']==='log_continuity_or_count_mismatch','rewritten log prefix rejected');
 $wpdb->queries=array_fill(0,401,['SELECT 1']);$log=$runner->run(['provider_id'=>'window','profile_id'=>'tours'])['callback_observation']['query_log_observation'];expect_true($log['state']==='log_unavailable_or_outside_budget'&&$log['matched_row_count']===null,'bounded log budget retained');
 unset($wpdb);echo "Acceptance SQL shape observation: PASS\n";
+
+// Native HTTP event counts remain separate from network effects and DB coverage.
+$view=$runner->run(['provider_id'=>'window','profile_id'=>'tours'])['callback_observation'];
+expect_true($view['http_event_observation']['state']==='counter_unavailable','missing WordPress counter remains unknown');
+if(!function_exists('did_action')){function did_action($hook){return $GLOBALS['acceptance_http_counter']??0;}}
+$GLOBALS['acceptance_http_counter']=11;
+$fixture=safe_provider('http-window');$original=$fixture['run_callback'];
+$fixture['run_callback']=static function($request)use($original){$GLOBALS['acceptance_http_counter']+=3;return $original($request);};
+$GLOBALS['mad4b_acceptance_test_providers']=['http-window'=>$fixture];
+$view=$runner->run(['provider_id'=>'http-window','profile_id'=>'tours'])['callback_observation'];$http=$view['http_event_observation'];
+expect_true($view['state']==='counter_unavailable'&&$http['event_count']===3&&$http['network_request_count']===null&&$http['external_effect_count']===null&&!$http['effect_absence_proven'],'HTTP events independently observed without asserting network effects');
+$fixture['run_callback']=$original;$GLOBALS['mad4b_acceptance_test_providers']=['http-window'=>$fixture];
+$http=$runner->run(['provider_id'=>'http-window','profile_id'=>'tours'])['callback_observation']['http_event_observation'];
+expect_true($http['event_count']===0&&!$http['effect_absence_proven'],'zero hook events do not prove zero external effects');
+$fixture['run_callback']=static function($request)use($original){$GLOBALS['acceptance_http_counter']=1;return $original($request);};$GLOBALS['mad4b_acceptance_test_providers']=['http-window'=>$fixture];
+$http=$runner->run(['provider_id'=>'http-window','profile_id'=>'tours'])['callback_observation']['http_event_observation'];
+expect_true($http['state']==='counter_continuity_lost'&&$http['event_count']===null,'counter discontinuity fails closed');
+$fixture['run_callback']=static function($request){++$GLOBALS['acceptance_http_counter'];throw new RuntimeException('fixture');};$GLOBALS['mad4b_acceptance_test_providers']=['http-window'=>$fixture];
+$failed=$runner->run(['provider_id'=>'http-window','profile_id'=>'tours']);expect_true($failed['result']['verdict']==='BLOCKED'&&$failed['callback_observation']['http_event_observation']['event_count']===1,'exception retains passive HTTP observation');
+echo "Acceptance HTTP event window: PASS\n";
