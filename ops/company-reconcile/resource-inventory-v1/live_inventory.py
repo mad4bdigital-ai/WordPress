@@ -14,13 +14,19 @@ def central(php):
     rows=[line for line in raw.splitlines() if line.startswith('{')]
     if len(rows)!=1:raise ValueError('CENTRAL_JSON_NOT_EXACT')
     return json.loads(rows[0])
-def collect(company, previous=None):
+def host_reader():
     reader=ROOT/'ops/company-readiness-workflow/cross-ssh-host-proof-v1/company-native-host-proof-cross-ssh.py'
     spec=importlib.util.spec_from_file_location('registered_cross_ssh_reader',reader)
     m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
-    if os.geteuid()!=0 or not m.CNAME.fullmatch(company):raise ValueError('EXACT_HOST_SCOPE_REQUIRED')
+    if os.geteuid()!=0:raise ValueError('EXACT_HOST_SCOPE_REQUIRED')
     policy=json.loads(m.root_file(m.POLICY,65536))
     if policy.get('contract')!='mad4b.native-vps-operator.v1' or policy.get('host_id')!='srv2030908' or policy.get('revoked') is not False:raise ValueError('HOST_POLICY_INVALID')
+    return m, policy
+
+def collect(company, previous=None):
+    m, policy = host_reader()
+    if not m.CNAME.fullmatch(company):
+        raise ValueError('EXACT_HOST_SCOPE_REQUIRED')
     scope=policy['scopes'][company+':staging']
     identity=central("$t=MAD4B_Company_Environment_Registry_V2::target("+json.dumps(company)+",'staging');echo wp_json_encode(['site_uuid'=>$t['site_uuid']??null,'origin'=>$t['canonical_origin']??null,'environment'=>$t['environment']??null,'company'=>$t['company_id']??null]);")
     if identity!={'site_uuid':scope.get('site_uuid'),'origin':scope.get('canonical_origin'),'environment':'staging','company':company}:raise ValueError('CENTRAL_AND_HOST_SCOPE_MISMATCH')
@@ -29,6 +35,35 @@ def collect(company, previous=None):
     source=central(php)
     completeness=json.loads((ROOT/'wp-content/plugins/mad4b-platform/legacy-mu-tree/company-start-reconcile/policy.json').read_text())
     return plan(source,target,completeness,identity['site_uuid'],identity['origin'],previous)
-if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--company',required=True);p.add_argument('--previous-report',type=Path);a=p.parse_args()
-    print(json.dumps(collect(a.company,json.loads(a.previous_report.read_text())['inventory_baseline'] if a.previous_report else None),ensure_ascii=False,indent=2))
+
+def collect_fleet():
+    _, policy = host_reader()
+    reports, errors = {}, {}
+    for target, scope in sorted(policy['scopes'].items()):
+        company, _, environment = target.partition(':')
+        if environment != 'staging' or not scope.get('registry_binding'):
+            continue
+        try:
+            reports[target] = collect(company)
+        except (ValueError, KeyError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+            errors[target] = type(exc).__name__
+    return {'reports': reports, 'errors': errors, 'read_only': True}
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    selector = parser.add_mutually_exclusive_group(required=True)
+    selector.add_argument('--company')
+    selector.add_argument('--all-remote-staging', action='store_true')
+    parser.add_argument('--previous-report', type=Path)
+    args = parser.parse_args()
+    if args.all_remote_staging:
+        if args.previous_report:
+            parser.error('--previous-report requires --company')
+        result = collect_fleet()
+        ok = bool(result['reports']) and not result['errors']
+    else:
+        previous = json.loads(args.previous_report.read_text())['inventory_baseline'] if args.previous_report else None
+        result = collect(args.company, previous)
+        ok = True
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    raise SystemExit(0 if ok else 1)
