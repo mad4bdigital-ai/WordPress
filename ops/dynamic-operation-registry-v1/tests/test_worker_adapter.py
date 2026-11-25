@@ -56,11 +56,22 @@ class WorkerAdapterTests(unittest.TestCase):
             r.Registry(self.fx.fx.root)
 
     def test_unauthorized_direct_executor_cannot_run(self):
-        # When the first-party registry is installed, a fixture Job still
-        # cannot execute because no matching enrolled plan/digest exists.
-        # Before installation it must reject even earlier.
-        with self.assertRaisesRegex(r.RegistryDenied,"NOT_INSTALLED|NOT_REGISTERED"):
-            w.execute_claimed(self.fx.job,self.fx.pending)
+        # Never consult the live registry from an isolated negative test.
+        from unittest import mock
+        with mock.patch.object(w,'INSTALLED_REGISTRY',self.store/'absent'), mock.patch.object(w,'INSTALLED_PLANS',self.store), mock.patch.object(w.os,'geteuid',return_value=0), mock.patch.object(w.subprocess,'run') as dispatch:
+            with self.assertRaisesRegex(r.RegistryDenied,'FIRST_PARTY_DYNAMIC_REGISTRY_NOT_INSTALLED'):
+                w.execute_claimed(self.fx.job,self.fx.pending)
+            dispatch.assert_not_called()
+
+    def test_unregistered_fixture_never_dispatches(self):
+        from unittest import mock
+        empty=self.store/'empty'
+        empty.mkdir(mode=0o700)
+        with mock.patch.object(w,'INSTALLED_REGISTRY',self.store), mock.patch.object(w,'INSTALLED_PLANS',empty), mock.patch.object(w.os,'geteuid',return_value=0), mock.patch.object(w.registry,'Registry',return_value=self.idx), mock.patch.object(w.admission,'fresh_original_312') as authority, mock.patch.object(w.subprocess,'run') as dispatch:
+            with self.assertRaisesRegex(r.RegistryDenied,'NOT_REGISTERED|NOT_ENROLLED'):
+                w.execute_claimed(self.fx.job,self.fx.pending)
+            authority.assert_not_called()
+            dispatch.assert_not_called()
 
     def test_legacy_306_digest_is_never_overwritten(self):
         old_digest="0"*64
