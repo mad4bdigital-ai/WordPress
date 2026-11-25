@@ -57,3 +57,10 @@ Per-company configuration is separate from the shared package. Any actual
 code variant must be reconciled before parity is claimed; do not relabel
 old deployed bytes or historical receipts. A promotion must preserve the
 exact reviewed artifact identity and its original environment admission.
+
+Neutral Dynamic Filter SEO Bridge: 0.4.0-alpha.15-rc.2 -> 0.4.16.
+The existing review-only builder, dispatcher and attestation workflow
+accept numeric identities with the same exact-source and owner gates.
+The historical local-only builder retains its old bounded purpose.
+Legacy ETG DFSB remains tied to its exact historical CI/release artifact;
+do not renumber that artifact or certify it through the neutral lane.

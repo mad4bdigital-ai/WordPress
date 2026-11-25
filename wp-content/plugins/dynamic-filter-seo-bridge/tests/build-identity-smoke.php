@@ -56,7 +56,7 @@ $payloadPath = $root . '/payload.php';
 $git = str_repeat( '1', 40 );
 $git2 = str_repeat( '3', 40 );
 $tree = str_repeat( '2', 40 );
-$version = '0.4.0-alpha.15-rc.2';
+$version = '0.4.16';
 $packageSha = str_repeat( 'a', 64 );
 $payload = "<?php echo 'stable';\n";
 

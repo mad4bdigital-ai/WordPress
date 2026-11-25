@@ -57,8 +57,8 @@ def build(repo, output, release_review=False):
     if release_review:
         # This builds an independently reviewed INSTALLABLE CANDIDATE only;
         # the builder cannot issue provider certificates or authorize sites.
-        if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+-rc\.[0-9]+', version):
-            raise RuntimeError('release review requires an explicitly versioned alpha-N-rc-N source')
+        if not re.fullmatch(r'(?:(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)|[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+-rc\.[0-9]+)', version):
+            raise RuntimeError('release review requires a numeric or historical alpha-N-rc-N source')
     elif '-local.' not in version:
         raise RuntimeError('review source must be an explicitly held -local candidate')
     identity = {'contract': 'etg.dfsb.embedded-build-identity.v1',
