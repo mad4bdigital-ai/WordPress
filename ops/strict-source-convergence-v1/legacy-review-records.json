@@ -834,12 +834,42 @@
     },
     "e96223f0053c5e9e9daee7468ed5c8b46f73d12c": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Recovered shared REST/MCP read callbacks with enrolled administrator permission, exact AI preflight, original decision revalidation and incident capability gap. Isolated remote status/preflight and handoff fixtures passed; Original305 incident provider and live MCP registration still require independent acceptance. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: remote status and AI preflight, handoff, Original305 read provider and approval decision fixtures passed. No ticket creation restored.",
+      "rationale": "Recovered shared REST/MCP read callbacks with enrolled administrator permission, exact AI preflight, original decision revalidation and incident capability gap. Isolated remote status/preflight and handoff fixtures passed; Original305 incident provider and live MCP registration still require independent acceptance. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: remote status and AI preflight, handoff, Original305 read provider and approval decision fixtures passed. No ticket creation restored. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 25 incident fixture cases, 21 actual WordPress/MariaDB cases with synthetic upstream identity, 12 read-provider checks, six independent AI denial checks, 9 UI guidance cases, 15 operational guidance and 38 remediation cases, journeys, catalog evidence, handoff and existing decision/OAuth fixtures passed. Dedicated internal review route is not executable via MCP; no Host authorization or signed incident closure.",
       "target_paths": {
+        "ops/native-source-publisher-v1/original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "344fbda475a41af7d9318a0f8bc40aae882c0779"
+        },
+        "ops/native-source-publisher-v1/test_original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "386cf6d74141d8e902db9ae04e841635a87a17c2"
+        },
+        "tests/approval-ux/incident-ticket-preflight.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7d8d9f46b84a7e1b6a4f35293b4a67c0b8fa6c7"
+        },
+        "tests/approval-ux/operational-guidance.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "84dd81ddad8e6ee0db73ae2048a2f4b7d7ccf249"
+        },
+        "tests/approval-ux/original305-guidance.cjs": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd"
+        },
         "tests/approval-ux/remote-approval-status.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
+        },
+        "tests/test_native_original305_incident_review_v2_live_binding.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1de398b34a52fc6cfd56bec04afdbe57172b7cad"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-adapter-base.php": {
           "mode": "100644",
@@ -849,22 +879,67 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-approval-handoff-adapter.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "a219ac4066f795f4ea519339c1ef8701f997e394"
+          "oid": "c36135e8c912566039d8891aa49e6584e38a779b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-approval.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "123c763665eaa5f0ddb056e3c8acb6e0215d2eeb"
+          "oid": "5390d4c7b36a4dffd85f0eaf7b507b284b1a9c09"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-decision-admin.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "84e9650d077fe071a74eee47148f3f2aa61e4947"
         },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-impact-binding.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d6b172001ec684fa3bffd4fa72c50848d73465"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-tickets.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "652718f11b7628039caa7b8bb6d441d1e814689e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ce96cf8b4e0186816a44903da75f8fec066a23b6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-impact-policy.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dbbf418f59a082dda7612df06f7b774d71db0e3c"
+        },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "2137ab9e9b0579b14b788305f015f2027bebab90"
+          "oid": "70d59fbcb88f687bd7f958ed072a6cdb5f5b4126"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9cfc6066ec9842981165b775fdfea01d8b964c6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
         },
         "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
           "mode": "100644",
@@ -876,18 +951,83 @@
           "kind": "blob",
           "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
         },
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-owner-ai-auto-approval-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1415ac46250d57d430d6f268960cc854c85b8d13"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "58a942ec9d853078813575a94e9be1caa01009a7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f8b4a9aaab7c7de89c445cedb392c9ec142f802"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
+          "oid": "c2f138188f13d3ba82b04a338580ba4718b15447"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bcd68277c88ceb50ba1b75b0927bef0969563f61"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-original305-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "d172d0e12382ebc30f2c72ae273b72254fd1521a"
         }
       },
       "evidence_paths": {
+        "ops/native-source-publisher-v1/test_original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "386cf6d74141d8e902db9ae04e841635a87a17c2"
+        },
+        "tests/approval-ux/incident-ticket-preflight.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7d8d9f46b84a7e1b6a4f35293b4a67c0b8fa6c7"
+        },
+        "tests/approval-ux/operational-guidance.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "84dd81ddad8e6ee0db73ae2048a2f4b7d7ccf249"
+        },
+        "tests/approval-ux/original305-guidance.cjs": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd"
+        },
         "tests/approval-ux/remote-approval-status.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
         },
+        "tests/test_native_original305_incident_review_v2_live_binding.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1de398b34a52fc6cfd56bec04afdbe57172b7cad"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
           "mode": "100644",
           "kind": "blob",
@@ -898,21 +1038,81 @@
           "kind": "blob",
           "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
         },
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-owner-ai-auto-approval-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1415ac46250d57d430d6f268960cc854c85b8d13"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "58a942ec9d853078813575a94e9be1caa01009a7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f8b4a9aaab7c7de89c445cedb392c9ec142f802"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
+          "oid": "c2f138188f13d3ba82b04a338580ba4718b15447"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bcd68277c88ceb50ba1b75b0927bef0969563f61"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-original305-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "d172d0e12382ebc30f2c72ae273b72254fd1521a"
         }
       }
     },
     "cade1a1d63d56325edad049a92184e298d5cfe2c": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Recovered shared REST/MCP read callbacks with enrolled administrator permission, exact AI preflight, original decision revalidation and incident capability gap. Isolated remote status/preflight and handoff fixtures passed; Original305 incident provider and live MCP registration still require independent acceptance. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: remote status and AI preflight, handoff, Original305 read provider and approval decision fixtures passed. No ticket creation restored.",
+      "rationale": "Recovered shared REST/MCP read callbacks with enrolled administrator permission, exact AI preflight, original decision revalidation and incident capability gap. Isolated remote status/preflight and handoff fixtures passed; Original305 incident provider and live MCP registration still require independent acceptance. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: remote status and AI preflight, handoff, Original305 read provider and approval decision fixtures passed. No ticket creation restored. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 25 incident fixture cases, 21 actual WordPress/MariaDB cases with synthetic upstream identity, 12 read-provider checks, six independent AI denial checks, 9 UI guidance cases, 15 operational guidance and 38 remediation cases, journeys, catalog evidence, handoff and existing decision/OAuth fixtures passed. Dedicated internal review route is not executable via MCP; no Host authorization or signed incident closure.",
       "target_paths": {
+        "ops/native-source-publisher-v1/original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "344fbda475a41af7d9318a0f8bc40aae882c0779"
+        },
+        "ops/native-source-publisher-v1/test_original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "386cf6d74141d8e902db9ae04e841635a87a17c2"
+        },
+        "tests/approval-ux/incident-ticket-preflight.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7d8d9f46b84a7e1b6a4f35293b4a67c0b8fa6c7"
+        },
+        "tests/approval-ux/operational-guidance.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "84dd81ddad8e6ee0db73ae2048a2f4b7d7ccf249"
+        },
+        "tests/approval-ux/original305-guidance.cjs": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd"
+        },
         "tests/approval-ux/remote-approval-status.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
+        },
+        "tests/test_native_original305_incident_review_v2_live_binding.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1de398b34a52fc6cfd56bec04afdbe57172b7cad"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-adapter-base.php": {
           "mode": "100644",
@@ -922,22 +1122,67 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-approval-handoff-adapter.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "a219ac4066f795f4ea519339c1ef8701f997e394"
+          "oid": "c36135e8c912566039d8891aa49e6584e38a779b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-approval.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "123c763665eaa5f0ddb056e3c8acb6e0215d2eeb"
+          "oid": "5390d4c7b36a4dffd85f0eaf7b507b284b1a9c09"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-decision-admin.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "84e9650d077fe071a74eee47148f3f2aa61e4947"
         },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-impact-binding.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d6b172001ec684fa3bffd4fa72c50848d73465"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-tickets.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "652718f11b7628039caa7b8bb6d441d1e814689e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ce96cf8b4e0186816a44903da75f8fec066a23b6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-impact-policy.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dbbf418f59a082dda7612df06f7b774d71db0e3c"
+        },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "2137ab9e9b0579b14b788305f015f2027bebab90"
+          "oid": "70d59fbcb88f687bd7f958ed072a6cdb5f5b4126"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9cfc6066ec9842981165b775fdfea01d8b964c6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
         },
         "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
           "mode": "100644",
@@ -949,18 +1194,83 @@
           "kind": "blob",
           "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
         },
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-owner-ai-auto-approval-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1415ac46250d57d430d6f268960cc854c85b8d13"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "58a942ec9d853078813575a94e9be1caa01009a7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f8b4a9aaab7c7de89c445cedb392c9ec142f802"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
+          "oid": "c2f138188f13d3ba82b04a338580ba4718b15447"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bcd68277c88ceb50ba1b75b0927bef0969563f61"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-original305-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "d172d0e12382ebc30f2c72ae273b72254fd1521a"
         }
       },
       "evidence_paths": {
+        "ops/native-source-publisher-v1/test_original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "386cf6d74141d8e902db9ae04e841635a87a17c2"
+        },
+        "tests/approval-ux/incident-ticket-preflight.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7d8d9f46b84a7e1b6a4f35293b4a67c0b8fa6c7"
+        },
+        "tests/approval-ux/operational-guidance.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "84dd81ddad8e6ee0db73ae2048a2f4b7d7ccf249"
+        },
+        "tests/approval-ux/original305-guidance.cjs": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd"
+        },
         "tests/approval-ux/remote-approval-status.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
         },
+        "tests/test_native_original305_incident_review_v2_live_binding.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1de398b34a52fc6cfd56bec04afdbe57172b7cad"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
           "mode": "100644",
           "kind": "blob",
@@ -971,21 +1281,126 @@
           "kind": "blob",
           "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
         },
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-owner-ai-auto-approval-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1415ac46250d57d430d6f268960cc854c85b8d13"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "58a942ec9d853078813575a94e9be1caa01009a7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f8b4a9aaab7c7de89c445cedb392c9ec142f802"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
+          "oid": "c2f138188f13d3ba82b04a338580ba4718b15447"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bcd68277c88ceb50ba1b75b0927bef0969563f61"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-original305-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "d172d0e12382ebc30f2c72ae273b72254fd1521a"
         }
       }
     },
     "ca7fe8d18e206d0bfc0bf281381dc897395eecc2": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Recovered guidance with original registered-object discovery, exact empty input validation, no recursion or approval request, 15 guidance and 38 remediation assertions plus journey fixture passed; live MCP descriptor acceptance remains separate. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored.",
+      "rationale": "Recovered guidance with original registered-object discovery, exact empty input validation, no recursion or approval request, 15 guidance and 38 remediation assertions plus journey fixture passed; live MCP descriptor acceptance remains separate. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 25 incident fixture cases, 21 actual WordPress/MariaDB cases with synthetic upstream identity, 12 read-provider checks, six independent AI denial checks, 9 UI guidance cases, 15 operational guidance and 38 remediation cases, journeys, catalog evidence, handoff and existing decision/OAuth fixtures passed. Dedicated internal review route is not executable via MCP; no Host authorization or signed incident closure.",
       "target_paths": {
+        "ops/native-source-publisher-v1/original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "344fbda475a41af7d9318a0f8bc40aae882c0779"
+        },
+        "ops/native-source-publisher-v1/test_original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "386cf6d74141d8e902db9ae04e841635a87a17c2"
+        },
+        "tests/approval-ux/incident-ticket-preflight.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7d8d9f46b84a7e1b6a4f35293b4a67c0b8fa6c7"
+        },
         "tests/approval-ux/operational-guidance.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "84dd81ddad8e6ee0db73ae2048a2f4b7d7ccf249"
+        },
+        "tests/approval-ux/original305-guidance.cjs": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd"
+        },
+        "tests/approval-ux/remote-approval-status.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
+        },
+        "tests/test_native_original305_incident_review_v2_live_binding.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1de398b34a52fc6cfd56bec04afdbe57172b7cad"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-approval-handoff-adapter.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c36135e8c912566039d8891aa49e6584e38a779b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-approval.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5390d4c7b36a4dffd85f0eaf7b507b284b1a9c09"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-decision-admin.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "84e9650d077fe071a74eee47148f3f2aa61e4947"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-impact-binding.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d6b172001ec684fa3bffd4fa72c50848d73465"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-tickets.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "652718f11b7628039caa7b8bb6d441d1e814689e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ce96cf8b4e0186816a44903da75f8fec066a23b6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-impact-policy.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dbbf418f59a082dda7612df06f7b774d71db0e3c"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php": {
           "mode": "100644",
@@ -995,7 +1410,12 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "2137ab9e9b0579b14b788305f015f2027bebab90"
+          "oid": "70d59fbcb88f687bd7f958ed072a6cdb5f5b4126"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9cfc6066ec9842981165b775fdfea01d8b964c6"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php": {
           "mode": "100644",
@@ -1007,10 +1427,30 @@
           "kind": "blob",
           "oid": "ba0e13e7c5810bc12575f7ed37227b2d214c90a1"
         },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-evidence-runtime.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-owner-ai-auto-approval-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1415ac46250d57d430d6f268960cc854c85b8d13"
         },
         "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php": {
           "mode": "100644",
@@ -1022,22 +1462,82 @@
           "kind": "blob",
           "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
         },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f8b4a9aaab7c7de89c445cedb392c9ec142f802"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
+          "oid": "c2f138188f13d3ba82b04a338580ba4718b15447"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bcd68277c88ceb50ba1b75b0927bef0969563f61"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-original305-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "d172d0e12382ebc30f2c72ae273b72254fd1521a"
         }
       },
       "evidence_paths": {
+        "ops/native-source-publisher-v1/test_original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "386cf6d74141d8e902db9ae04e841635a87a17c2"
+        },
+        "tests/approval-ux/incident-ticket-preflight.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7d8d9f46b84a7e1b6a4f35293b4a67c0b8fa6c7"
+        },
         "tests/approval-ux/operational-guidance.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "84dd81ddad8e6ee0db73ae2048a2f4b7d7ccf249"
         },
+        "tests/approval-ux/original305-guidance.cjs": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd"
+        },
+        "tests/approval-ux/remote-approval-status.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
+        },
+        "tests/test_native_original305_incident_review_v2_live_binding.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1de398b34a52fc6cfd56bec04afdbe57172b7cad"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-evidence-runtime.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-owner-ai-auto-approval-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1415ac46250d57d430d6f268960cc854c85b8d13"
         },
         "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php": {
           "mode": "100644",
@@ -1049,21 +1549,111 @@
           "kind": "blob",
           "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
         },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f8b4a9aaab7c7de89c445cedb392c9ec142f802"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
+          "oid": "c2f138188f13d3ba82b04a338580ba4718b15447"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bcd68277c88ceb50ba1b75b0927bef0969563f61"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-original305-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "d172d0e12382ebc30f2c72ae273b72254fd1521a"
         }
       }
     },
     "0175615469f2b84ece3ae176f50a6b6b205c7ecb": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Recovered guidance with original registered-object discovery, exact empty input validation, no recursion or approval request, 15 guidance and 38 remediation assertions plus journey fixture passed; live MCP descriptor acceptance remains separate. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored.",
+      "rationale": "Recovered guidance with original registered-object discovery, exact empty input validation, no recursion or approval request, 15 guidance and 38 remediation assertions plus journey fixture passed; live MCP descriptor acceptance remains separate. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 25 incident fixture cases, 21 actual WordPress/MariaDB cases with synthetic upstream identity, 12 read-provider checks, six independent AI denial checks, 9 UI guidance cases, 15 operational guidance and 38 remediation cases, journeys, catalog evidence, handoff and existing decision/OAuth fixtures passed. Dedicated internal review route is not executable via MCP; no Host authorization or signed incident closure.",
       "target_paths": {
+        "ops/native-source-publisher-v1/original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "344fbda475a41af7d9318a0f8bc40aae882c0779"
+        },
+        "ops/native-source-publisher-v1/test_original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "386cf6d74141d8e902db9ae04e841635a87a17c2"
+        },
+        "tests/approval-ux/incident-ticket-preflight.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7d8d9f46b84a7e1b6a4f35293b4a67c0b8fa6c7"
+        },
         "tests/approval-ux/operational-guidance.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "84dd81ddad8e6ee0db73ae2048a2f4b7d7ccf249"
+        },
+        "tests/approval-ux/original305-guidance.cjs": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd"
+        },
+        "tests/approval-ux/remote-approval-status.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
+        },
+        "tests/test_native_original305_incident_review_v2_live_binding.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1de398b34a52fc6cfd56bec04afdbe57172b7cad"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-approval-handoff-adapter.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c36135e8c912566039d8891aa49e6584e38a779b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-approval.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5390d4c7b36a4dffd85f0eaf7b507b284b1a9c09"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-decision-admin.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "84e9650d077fe071a74eee47148f3f2aa61e4947"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-impact-binding.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d6b172001ec684fa3bffd4fa72c50848d73465"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-tickets.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "652718f11b7628039caa7b8bb6d441d1e814689e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ce96cf8b4e0186816a44903da75f8fec066a23b6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-impact-policy.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dbbf418f59a082dda7612df06f7b774d71db0e3c"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php": {
           "mode": "100644",
@@ -1073,7 +1663,12 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "2137ab9e9b0579b14b788305f015f2027bebab90"
+          "oid": "70d59fbcb88f687bd7f958ed072a6cdb5f5b4126"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9cfc6066ec9842981165b775fdfea01d8b964c6"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php": {
           "mode": "100644",
@@ -1085,10 +1680,30 @@
           "kind": "blob",
           "oid": "ba0e13e7c5810bc12575f7ed37227b2d214c90a1"
         },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-evidence-runtime.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-owner-ai-auto-approval-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1415ac46250d57d430d6f268960cc854c85b8d13"
         },
         "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php": {
           "mode": "100644",
@@ -1100,22 +1715,82 @@
           "kind": "blob",
           "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
         },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f8b4a9aaab7c7de89c445cedb392c9ec142f802"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
+          "oid": "c2f138188f13d3ba82b04a338580ba4718b15447"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bcd68277c88ceb50ba1b75b0927bef0969563f61"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-original305-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "d172d0e12382ebc30f2c72ae273b72254fd1521a"
         }
       },
       "evidence_paths": {
+        "ops/native-source-publisher-v1/test_original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "386cf6d74141d8e902db9ae04e841635a87a17c2"
+        },
+        "tests/approval-ux/incident-ticket-preflight.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7d8d9f46b84a7e1b6a4f35293b4a67c0b8fa6c7"
+        },
         "tests/approval-ux/operational-guidance.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "84dd81ddad8e6ee0db73ae2048a2f4b7d7ccf249"
         },
+        "tests/approval-ux/original305-guidance.cjs": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd"
+        },
+        "tests/approval-ux/remote-approval-status.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
+        },
+        "tests/test_native_original305_incident_review_v2_live_binding.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1de398b34a52fc6cfd56bec04afdbe57172b7cad"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-evidence-runtime.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-owner-ai-auto-approval-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1415ac46250d57d430d6f268960cc854c85b8d13"
         },
         "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php": {
           "mode": "100644",
@@ -1127,10 +1802,25 @@
           "kind": "blob",
           "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
         },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f8b4a9aaab7c7de89c445cedb392c9ec142f802"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
+          "oid": "c2f138188f13d3ba82b04a338580ba4718b15447"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bcd68277c88ceb50ba1b75b0927bef0969563f61"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-original305-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "d172d0e12382ebc30f2c72ae273b72254fd1521a"
         }
       }
     },
@@ -3288,12 +3978,12 @@
     },
     "84fbaa0c85f604b92966b10c6521bdbee8173922": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Exact archived integration fixture retained; six isolated lifecycle tests with test keys passed. No original trust store, registration or deployment changed. Source 695da331a85214809197bba57670b897c72d8811.",
+      "rationale": "Exact archived integration fixture retained; six isolated lifecycle tests with test keys passed. No original trust store, registration or deployment changed. Source 695da331a85214809197bba57670b897c72d8811. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 61 V3 tests passed; all three retired device CLI commands deny before prompts, key generation or writes. Existing role registration, owner identity and certificate proof remain independently signed.",
       "target_paths": {
         "ops/native-v3-registrar/HOSTED-SIGNER.md": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+          "oid": "dbb53d08194658543edf3dd6f44dc2dbca58a49d"
         },
         "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
           "mode": "100644",
@@ -3338,7 +4028,7 @@
         "ops/native-v3-registrar/owner_signer_enrollment.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+          "oid": "5e308d91c59dfc6e9c9b9d7c68373880b764c226"
         },
         "ops/native-v3-registrar/owner_site_runtime.py": {
           "mode": "100644",
@@ -3370,17 +4060,107 @@
           "kind": "blob",
           "oid": "a586c99ad03c3e5255b4b5171678b53ba6dfa0c2"
         },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
         "tests/test_native_v3_lifecycle_integration.py": {
           "mode": "100644",
           "kind": "blob",
           "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       },
       "evidence_paths": {
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
         "tests/test_native_v3_lifecycle_integration.py": {
           "mode": "100644",
           "kind": "blob",
           "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       }
     },
@@ -4240,12 +5020,12 @@
     },
     "01a5a66e1d9fd674d50cefce02f36d894d610f06": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 61 V3 tests passed; all three retired device CLI commands deny before prompts, key generation or writes. Existing role registration, owner identity and certificate proof remain independently signed.",
       "target_paths": {
         "ops/native-v3-registrar/HOSTED-SIGNER.md": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+          "oid": "dbb53d08194658543edf3dd6f44dc2dbca58a49d"
         },
         "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
           "mode": "100644",
@@ -4290,7 +5070,7 @@
         "ops/native-v3-registrar/owner_signer_enrollment.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+          "oid": "5e308d91c59dfc6e9c9b9d7c68373880b764c226"
         },
         "ops/native-v3-registrar/owner_site_runtime.py": {
           "mode": "100644",
@@ -4370,7 +5150,7 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       },
       "evidence_paths": {
@@ -4422,18 +5202,18 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       }
     },
     "90424bb3300e979008be144e933fb5e3a5fcf1c8": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 61 V3 tests passed; all three retired device CLI commands deny before prompts, key generation or writes. Existing role registration, owner identity and certificate proof remain independently signed.",
       "target_paths": {
         "ops/native-v3-registrar/HOSTED-SIGNER.md": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+          "oid": "dbb53d08194658543edf3dd6f44dc2dbca58a49d"
         },
         "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
           "mode": "100644",
@@ -4478,7 +5258,7 @@
         "ops/native-v3-registrar/owner_signer_enrollment.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+          "oid": "5e308d91c59dfc6e9c9b9d7c68373880b764c226"
         },
         "ops/native-v3-registrar/owner_site_runtime.py": {
           "mode": "100644",
@@ -4558,7 +5338,7 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       },
       "evidence_paths": {
@@ -4610,18 +5390,18 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       }
     },
     "a7276de6896c39549a26146528b6935fea0b2e7e": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 61 V3 tests passed; all three retired device CLI commands deny before prompts, key generation or writes. Existing role registration, owner identity and certificate proof remain independently signed.",
       "target_paths": {
         "ops/native-v3-registrar/HOSTED-SIGNER.md": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+          "oid": "dbb53d08194658543edf3dd6f44dc2dbca58a49d"
         },
         "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
           "mode": "100644",
@@ -4666,7 +5446,7 @@
         "ops/native-v3-registrar/owner_signer_enrollment.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+          "oid": "5e308d91c59dfc6e9c9b9d7c68373880b764c226"
         },
         "ops/native-v3-registrar/owner_site_runtime.py": {
           "mode": "100644",
@@ -4746,7 +5526,7 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       },
       "evidence_paths": {
@@ -4798,18 +5578,18 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       }
     },
     "d1301c7505697346ef6fda9f7539b0313d31d726": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 61 V3 tests passed; all three retired device CLI commands deny before prompts, key generation or writes. Existing role registration, owner identity and certificate proof remain independently signed.",
       "target_paths": {
         "ops/native-v3-registrar/HOSTED-SIGNER.md": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+          "oid": "dbb53d08194658543edf3dd6f44dc2dbca58a49d"
         },
         "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
           "mode": "100644",
@@ -4854,7 +5634,7 @@
         "ops/native-v3-registrar/owner_signer_enrollment.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+          "oid": "5e308d91c59dfc6e9c9b9d7c68373880b764c226"
         },
         "ops/native-v3-registrar/owner_site_runtime.py": {
           "mode": "100644",
@@ -4934,7 +5714,7 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       },
       "evidence_paths": {
@@ -4986,18 +5766,18 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       }
     },
     "db1301e0773ce840e111c4c0f48bf2c866f2be6a": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 61 V3 tests passed; all three retired device CLI commands deny before prompts, key generation or writes. Existing role registration, owner identity and certificate proof remain independently signed.",
       "target_paths": {
         "ops/native-v3-registrar/HOSTED-SIGNER.md": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+          "oid": "dbb53d08194658543edf3dd6f44dc2dbca58a49d"
         },
         "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
           "mode": "100644",
@@ -5042,7 +5822,7 @@
         "ops/native-v3-registrar/owner_signer_enrollment.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+          "oid": "5e308d91c59dfc6e9c9b9d7c68373880b764c226"
         },
         "ops/native-v3-registrar/owner_site_runtime.py": {
           "mode": "100644",
@@ -5122,7 +5902,7 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       },
       "evidence_paths": {
@@ -5174,18 +5954,18 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       }
     },
     "5a4830462d616a8807ef6eb992947e72640dde37": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Exact archived hosted signer, signed certificate journal and original registry provenance endpoint retained. 60 V3 tests include distinct signed roles, revocation, tamper and rollback refusal, no self-approval, certificate not a grant. No signer initialized or live certificate registered. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "rationale": "Exact archived hosted signer, signed certificate journal and original registry provenance endpoint retained. 60 V3 tests include distinct signed roles, revocation, tamper and rollback refusal, no self-approval, certificate not a grant. No signer initialized or live certificate registered. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 61 V3 tests passed; all three retired device CLI commands deny before prompts, key generation or writes. Existing role registration, owner identity and certificate proof remain independently signed.",
       "target_paths": {
         "ops/native-v3-registrar/HOSTED-SIGNER.md": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+          "oid": "dbb53d08194658543edf3dd6f44dc2dbca58a49d"
         },
         "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
           "mode": "100644",
@@ -5230,7 +6010,7 @@
         "ops/native-v3-registrar/owner_signer_enrollment.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+          "oid": "5e308d91c59dfc6e9c9b9d7c68373880b764c226"
         },
         "ops/native-v3-registrar/owner_site_runtime.py": {
           "mode": "100644",
@@ -5310,7 +6090,7 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       },
       "evidence_paths": {
@@ -5362,18 +6142,18 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       }
     },
     "714b16635e6e0c1276ff21314e2126bca126fe55": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Exact archived hosted signer, signed certificate journal and original registry provenance endpoint retained. 60 V3 tests include distinct signed roles, revocation, tamper and rollback refusal, no self-approval, certificate not a grant. No signer initialized or live certificate registered. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "rationale": "Exact archived hosted signer, signed certificate journal and original registry provenance endpoint retained. 60 V3 tests include distinct signed roles, revocation, tamper and rollback refusal, no self-approval, certificate not a grant. No signer initialized or live certificate registered. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 61 V3 tests passed; all three retired device CLI commands deny before prompts, key generation or writes. Existing role registration, owner identity and certificate proof remain independently signed.",
       "target_paths": {
         "ops/native-v3-registrar/HOSTED-SIGNER.md": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+          "oid": "dbb53d08194658543edf3dd6f44dc2dbca58a49d"
         },
         "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
           "mode": "100644",
@@ -5418,7 +6198,7 @@
         "ops/native-v3-registrar/owner_signer_enrollment.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+          "oid": "5e308d91c59dfc6e9c9b9d7c68373880b764c226"
         },
         "ops/native-v3-registrar/owner_site_runtime.py": {
           "mode": "100644",
@@ -5498,7 +6278,7 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       },
       "evidence_paths": {
@@ -5550,18 +6330,18 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       }
     },
     "7c1d734e76c21200b93db4f7e87ba0e55b1a406d": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Exact archived hosted signer, signed certificate journal and original registry provenance endpoint retained. 60 V3 tests include distinct signed roles, revocation, tamper and rollback refusal, no self-approval, certificate not a grant. No signer initialized or live certificate registered. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "rationale": "Exact archived hosted signer, signed certificate journal and original registry provenance endpoint retained. 60 V3 tests include distinct signed roles, revocation, tamper and rollback refusal, no self-approval, certificate not a grant. No signer initialized or live certificate registered. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 61 V3 tests passed; all three retired device CLI commands deny before prompts, key generation or writes. Existing role registration, owner identity and certificate proof remain independently signed.",
       "target_paths": {
         "ops/native-v3-registrar/HOSTED-SIGNER.md": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+          "oid": "dbb53d08194658543edf3dd6f44dc2dbca58a49d"
         },
         "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
           "mode": "100644",
@@ -5606,7 +6386,7 @@
         "ops/native-v3-registrar/owner_signer_enrollment.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+          "oid": "5e308d91c59dfc6e9c9b9d7c68373880b764c226"
         },
         "ops/native-v3-registrar/owner_site_runtime.py": {
           "mode": "100644",
@@ -5686,7 +6466,7 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       },
       "evidence_paths": {
@@ -5738,18 +6518,18 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       }
     },
     "c25209b78d083c553002e72aac6de2fa930e372a": {
       "disposition": "SUPERSEDED",
-      "rationale": "Historical device-specific CLI prepare was explicitly retired by 90424bb330. Historical verifier and tests retained; new boundary test confirms no active prepare route, independent original role pins and signed registration intact. No replacement authority issued. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "rationale": "Historical device-specific CLI prepare was explicitly retired by 90424bb330. Historical verifier and tests retained; new boundary test confirms no active prepare route, independent original role pins and signed registration intact. No replacement authority issued. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 61 V3 tests passed; all three retired device CLI commands deny before prompts, key generation or writes. Existing role registration, owner identity and certificate proof remain independently signed.",
       "target_paths": {
         "ops/native-v3-registrar/HOSTED-SIGNER.md": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+          "oid": "dbb53d08194658543edf3dd6f44dc2dbca58a49d"
         },
         "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
           "mode": "100644",
@@ -5794,7 +6574,7 @@
         "ops/native-v3-registrar/owner_signer_enrollment.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+          "oid": "5e308d91c59dfc6e9c9b9d7c68373880b764c226"
         },
         "ops/native-v3-registrar/owner_site_runtime.py": {
           "mode": "100644",
@@ -5874,7 +6654,7 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       },
       "evidence_paths": {
@@ -5926,7 +6706,7 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       }
     },
@@ -8143,44 +8923,239 @@
     },
     "b39928de685e399bebf700c5fb6f5f31b5278f14": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Existing lifecycle readback and non-authorizing handoff retained, including stale/expired statuses and independent decision surface. Handoff and remote status/AI preflight fixtures passed. No live approval or ticket issuance. Source 1c9078e102d5e4d55ea62f7576ce708116cecaad.",
+      "rationale": "Existing lifecycle readback and non-authorizing handoff retained, including stale/expired statuses and independent decision surface. Handoff and remote status/AI preflight fixtures passed. No live approval or ticket issuance. Source 1c9078e102d5e4d55ea62f7576ce708116cecaad. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 25 incident fixture cases, 21 actual WordPress/MariaDB cases with synthetic upstream identity, 12 read-provider checks, six independent AI denial checks, 9 UI guidance cases, 15 operational guidance and 38 remediation cases, journeys, catalog evidence, handoff and existing decision/OAuth fixtures passed. Dedicated internal review route is not executable via MCP; no Host authorization or signed incident closure.",
       "target_paths": {
+        "ops/native-source-publisher-v1/original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "344fbda475a41af7d9318a0f8bc40aae882c0779"
+        },
+        "ops/native-source-publisher-v1/test_original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "386cf6d74141d8e902db9ae04e841635a87a17c2"
+        },
+        "tests/approval-ux/incident-ticket-preflight.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7d8d9f46b84a7e1b6a4f35293b4a67c0b8fa6c7"
+        },
+        "tests/approval-ux/operational-guidance.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "84dd81ddad8e6ee0db73ae2048a2f4b7d7ccf249"
+        },
+        "tests/approval-ux/original305-guidance.cjs": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd"
+        },
         "tests/approval-ux/remote-approval-status.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
         },
+        "tests/test_native_original305_incident_review_v2_live_binding.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1de398b34a52fc6cfd56bec04afdbe57172b7cad"
+        },
         "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-approval-handoff-adapter.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "a219ac4066f795f4ea519339c1ef8701f997e394"
+          "oid": "c36135e8c912566039d8891aa49e6584e38a779b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-approval.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5390d4c7b36a4dffd85f0eaf7b507b284b1a9c09"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-decision-admin.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "84e9650d077fe071a74eee47148f3f2aa61e4947"
         },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-impact-binding.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d6b172001ec684fa3bffd4fa72c50848d73465"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-tickets.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "652718f11b7628039caa7b8bb6d441d1e814689e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ce96cf8b4e0186816a44903da75f8fec066a23b6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-impact-policy.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dbbf418f59a082dda7612df06f7b774d71db0e3c"
+        },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "2137ab9e9b0579b14b788305f015f2027bebab90"
+          "oid": "70d59fbcb88f687bd7f958ed072a6cdb5f5b4126"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9cfc6066ec9842981165b775fdfea01d8b964c6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
         },
         "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-evidence-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-owner-ai-auto-approval-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1415ac46250d57d430d6f268960cc854c85b8d13"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "58a942ec9d853078813575a94e9be1caa01009a7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f8b4a9aaab7c7de89c445cedb392c9ec142f802"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c2f138188f13d3ba82b04a338580ba4718b15447"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bcd68277c88ceb50ba1b75b0927bef0969563f61"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-original305-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "d172d0e12382ebc30f2c72ae273b72254fd1521a"
         }
       },
       "evidence_paths": {
-        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
+        "ops/native-source-publisher-v1/test_original305_incident_signed_review_v2.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+          "oid": "386cf6d74141d8e902db9ae04e841635a87a17c2"
+        },
+        "tests/approval-ux/incident-ticket-preflight.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7d8d9f46b84a7e1b6a4f35293b4a67c0b8fa6c7"
+        },
+        "tests/approval-ux/operational-guidance.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "84dd81ddad8e6ee0db73ae2048a2f4b7d7ccf249"
+        },
+        "tests/approval-ux/original305-guidance.cjs": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd"
         },
         "tests/approval-ux/remote-approval-status.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
+        },
+        "tests/test_native_original305_incident_review_v2_live_binding.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1de398b34a52fc6cfd56bec04afdbe57172b7cad"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-evidence-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-owner-ai-auto-approval-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1415ac46250d57d430d6f268960cc854c85b8d13"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "58a942ec9d853078813575a94e9be1caa01009a7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f8b4a9aaab7c7de89c445cedb392c9ec142f802"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c2f138188f13d3ba82b04a338580ba4718b15447"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bcd68277c88ceb50ba1b75b0927bef0969563f61"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-original305-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "d172d0e12382ebc30f2c72ae273b72254fd1521a"
         }
       }
     },
@@ -8269,12 +9244,12 @@
     },
     "2c256bbe7fa855d239513ff9136a40c09fbaa1ea": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "All 60 V3 tests passed including independent role registration, revocation, exact scope, stable owner identity and separate site-account binding. Original verifier not changed. No live enrollment. Source 75fb9f91e66543a275cb149babcc59c0274380bd.",
+      "rationale": "All 60 V3 tests passed including independent role registration, revocation, exact scope, stable owner identity and separate site-account binding. Original verifier not changed. No live enrollment. Source 75fb9f91e66543a275cb149babcc59c0274380bd. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 61 V3 tests passed; all three retired device CLI commands deny before prompts, key generation or writes. Existing role registration, owner identity and certificate proof remain independently signed.",
       "target_paths": {
         "ops/native-v3-registrar/HOSTED-SIGNER.md": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+          "oid": "dbb53d08194658543edf3dd6f44dc2dbca58a49d"
         },
         "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
           "mode": "100644",
@@ -8319,7 +9294,7 @@
         "ops/native-v3-registrar/owner_signer_enrollment.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+          "oid": "5e308d91c59dfc6e9c9b9d7c68373880b764c226"
         },
         "ops/native-v3-registrar/owner_site_runtime.py": {
           "mode": "100644",
@@ -8399,7 +9374,7 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       },
       "evidence_paths": {
@@ -8451,18 +9426,18 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       }
     },
     "a4f2722b808c161e84d77c980cbc2f682aed6d91": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "All 60 V3 tests passed including independent role registration, revocation, exact scope, stable owner identity and separate site-account binding. Original verifier not changed. No live enrollment. Source 75fb9f91e66543a275cb149babcc59c0274380bd.",
+      "rationale": "All 60 V3 tests passed including independent role registration, revocation, exact scope, stable owner identity and separate site-account binding. Original verifier not changed. No live enrollment. Source 75fb9f91e66543a275cb149babcc59c0274380bd. Requalified 48a19790a21d1459fd82b2968078024819aabf43: 61 V3 tests passed; all three retired device CLI commands deny before prompts, key generation or writes. Existing role registration, owner identity and certificate proof remain independently signed.",
       "target_paths": {
         "ops/native-v3-registrar/HOSTED-SIGNER.md": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+          "oid": "dbb53d08194658543edf3dd6f44dc2dbca58a49d"
         },
         "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
           "mode": "100644",
@@ -8507,7 +9482,7 @@
         "ops/native-v3-registrar/owner_signer_enrollment.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+          "oid": "5e308d91c59dfc6e9c9b9d7c68373880b764c226"
         },
         "ops/native-v3-registrar/owner_site_runtime.py": {
           "mode": "100644",
@@ -8587,7 +9562,7 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       },
       "evidence_paths": {
@@ -8639,7 +9614,7 @@
         "tests/test_native_v3_route_boundary.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       }
     },
@@ -9379,6 +10354,590 @@
           "mode": "100644",
           "kind": "blob",
           "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        }
+      }
+    },
+    "a18ebc10c00a9870862182ea084d4a7059537095": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Restored separate internal Original305 administrative review Ability and native browser ticket creation/readback/decision with enrolled administrator, valid session and nonce, original planner/approver policy, exact V2 payload hash, fresh observation, reconciled registry, native candidate/profile binding and final ticket revalidation. Added non-authorizing REST preflight. Real isolated WordPress/MariaDB tested native ticket insertion, persisted candidate binding, changed-build refusal, digest refusal, exact decision and replay denial (21 cases); 25 contract cases, 6 independent AI boundary cases, 12 read provider, 9 guidance cases and 28 original signed review tests passed. No live ticket, original Master envelope, HOLD removal, timer change, or Host permission. Original independent source verification remains required. Source 48a19790a21d1459fd82b2968078024819aabf43.",
+      "target_paths": {
+        "ops/native-source-publisher-v1/original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "344fbda475a41af7d9318a0f8bc40aae882c0779"
+        },
+        "ops/native-source-publisher-v1/test_original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "386cf6d74141d8e902db9ae04e841635a87a17c2"
+        },
+        "tests/approval-ux/incident-ticket-preflight.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7d8d9f46b84a7e1b6a4f35293b4a67c0b8fa6c7"
+        },
+        "tests/approval-ux/original305-guidance.cjs": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd"
+        },
+        "tests/approval-ux/remote-approval-status.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
+        },
+        "tests/test_native_original305_incident_review_v2_live_binding.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1de398b34a52fc6cfd56bec04afdbe57172b7cad"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-approval-handoff-adapter.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c36135e8c912566039d8891aa49e6584e38a779b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-approval.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5390d4c7b36a4dffd85f0eaf7b507b284b1a9c09"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-decision-admin.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "84e9650d077fe071a74eee47148f3f2aa61e4947"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-impact-binding.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d6b172001ec684fa3bffd4fa72c50848d73465"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-tickets.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "652718f11b7628039caa7b8bb6d441d1e814689e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ce96cf8b4e0186816a44903da75f8fec066a23b6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-impact-policy.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dbbf418f59a082dda7612df06f7b774d71db0e3c"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "70d59fbcb88f687bd7f958ed072a6cdb5f5b4126"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9cfc6066ec9842981165b775fdfea01d8b964c6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-owner-ai-auto-approval-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1415ac46250d57d430d6f268960cc854c85b8d13"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f8b4a9aaab7c7de89c445cedb392c9ec142f802"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c2f138188f13d3ba82b04a338580ba4718b15447"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bcd68277c88ceb50ba1b75b0927bef0969563f61"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-original305-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "d172d0e12382ebc30f2c72ae273b72254fd1521a"
+        }
+      },
+      "evidence_paths": {
+        "tests/approval-ux/incident-ticket-preflight.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7d8d9f46b84a7e1b6a4f35293b4a67c0b8fa6c7"
+        },
+        "tests/approval-ux/original305-guidance.cjs": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd"
+        },
+        "tests/approval-ux/remote-approval-status.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c2f138188f13d3ba82b04a338580ba4718b15447"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f8b4a9aaab7c7de89c445cedb392c9ec142f802"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bcd68277c88ceb50ba1b75b0927bef0969563f61"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-original305-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "d172d0e12382ebc30f2c72ae273b72254fd1521a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-owner-ai-auto-approval-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1415ac46250d57d430d6f268960cc854c85b8d13"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
+        "ops/native-source-publisher-v1/test_original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "386cf6d74141d8e902db9ae04e841635a87a17c2"
+        },
+        "tests/test_native_original305_incident_review_v2_live_binding.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1de398b34a52fc6cfd56bec04afdbe57172b7cad"
+        }
+      }
+    },
+    "e70a8746e94043db32ec5c703614eb6162d249e4": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Restored separate internal Original305 administrative review Ability and native browser ticket creation/readback/decision with enrolled administrator, valid session and nonce, original planner/approver policy, exact V2 payload hash, fresh observation, reconciled registry, native candidate/profile binding and final ticket revalidation. Added non-authorizing REST preflight. Real isolated WordPress/MariaDB tested native ticket insertion, persisted candidate binding, changed-build refusal, digest refusal, exact decision and replay denial (21 cases); 25 contract cases, 6 independent AI boundary cases, 12 read provider, 9 guidance cases and 28 original signed review tests passed. No live ticket, original Master envelope, HOLD removal, timer change, or Host permission. Original independent source verification remains required. Source 48a19790a21d1459fd82b2968078024819aabf43.",
+      "target_paths": {
+        "ops/native-source-publisher-v1/original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "344fbda475a41af7d9318a0f8bc40aae882c0779"
+        },
+        "ops/native-source-publisher-v1/test_original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "386cf6d74141d8e902db9ae04e841635a87a17c2"
+        },
+        "tests/approval-ux/incident-ticket-preflight.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7d8d9f46b84a7e1b6a4f35293b4a67c0b8fa6c7"
+        },
+        "tests/approval-ux/original305-guidance.cjs": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd"
+        },
+        "tests/approval-ux/remote-approval-status.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
+        },
+        "tests/test_native_original305_incident_review_v2_live_binding.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1de398b34a52fc6cfd56bec04afdbe57172b7cad"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-approval-handoff-adapter.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c36135e8c912566039d8891aa49e6584e38a779b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-approval.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5390d4c7b36a4dffd85f0eaf7b507b284b1a9c09"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-decision-admin.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "84e9650d077fe071a74eee47148f3f2aa61e4947"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-impact-binding.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d6b172001ec684fa3bffd4fa72c50848d73465"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-tickets.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "652718f11b7628039caa7b8bb6d441d1e814689e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ce96cf8b4e0186816a44903da75f8fec066a23b6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-impact-policy.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dbbf418f59a082dda7612df06f7b774d71db0e3c"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "70d59fbcb88f687bd7f958ed072a6cdb5f5b4126"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9cfc6066ec9842981165b775fdfea01d8b964c6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-owner-ai-auto-approval-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1415ac46250d57d430d6f268960cc854c85b8d13"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f8b4a9aaab7c7de89c445cedb392c9ec142f802"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c2f138188f13d3ba82b04a338580ba4718b15447"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bcd68277c88ceb50ba1b75b0927bef0969563f61"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-original305-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "d172d0e12382ebc30f2c72ae273b72254fd1521a"
+        }
+      },
+      "evidence_paths": {
+        "tests/approval-ux/incident-ticket-preflight.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7d8d9f46b84a7e1b6a4f35293b4a67c0b8fa6c7"
+        },
+        "tests/approval-ux/original305-guidance.cjs": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3a61c0fd9b59ad0512dc749e0a6eae47103acbd"
+        },
+        "tests/approval-ux/remote-approval-status.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55f864f7229c4a862237d288e1f7a5ee3d497a24"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c2f138188f13d3ba82b04a338580ba4718b15447"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f8b4a9aaab7c7de89c445cedb392c9ec142f802"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bcd68277c88ceb50ba1b75b0927bef0969563f61"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-original305-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "d172d0e12382ebc30f2c72ae273b72254fd1521a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-owner-ai-auto-approval-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1415ac46250d57d430d6f268960cc854c85b8d13"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
+        "ops/native-source-publisher-v1/test_original305_incident_signed_review_v2.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "386cf6d74141d8e902db9ae04e841635a87a17c2"
+        },
+        "tests/test_native_original305_incident_review_v2_live_binding.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1de398b34a52fc6cfd56bec04afdbe57172b7cad"
+        }
+      }
+    },
+    "201b2e4b55add5b31560884f590e91a6e07871d5": {
+      "disposition": "RETIRED",
+      "rationale": "User-selected V3 strategy no longer requires the historical device enrollment CLI. Its exact old bytes remain in immutable archive; active CLI exits before any prompt, key generation or proof write. All three commands tested, with 61 V3 fixtures passing. Historical verification helpers retained; existing original independent signed role/owner registration remains authoritative and hosted delegation separately verified. No new signer or grant enrolled. Source 48a19790a21d1459fd82b2968078024819aabf43.",
+      "target_paths": {
+        "ops/native-v3-registrar/HOSTED-SIGNER.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dbb53d08194658543edf3dd6f44dc2dbca58a49d"
+        },
+        "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0d113e92a3ebda62f7f0d2f5a405ca55341e1921"
+        },
+        "ops/native-v3-registrar/global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35797e3aefc9d0db4b10377135ac16dface1347a"
+        },
+        "ops/native-v3-registrar/hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1675138080e4fbe20af9daf966f7326701da76a4"
+        },
+        "ops/native-v3-registrar/hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b36641b218534c030eb748a96b3d026b46792ed4"
+        },
+        "ops/native-v3-registrar/hosted_signer_status.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "41324b07a7640028d73763d5c78a363dd01267b2"
+        },
+        "ops/native-v3-registrar/mad4b-delegated-signer-init.service": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3e380e26eda8a7cd3a349ed2529f9b0f3a5a8a06"
+        },
+        "ops/native-v3-registrar/native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32"
+        },
+        "ops/native-v3-registrar/owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d2720f71a40e698ac02901c46b802c79d53daffa"
+        },
+        "ops/native-v3-registrar/owner_signer_enrollment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5e308d91c59dfc6e9c9b9d7c68373880b764c226"
+        },
+        "ops/native-v3-registrar/owner_site_runtime.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3086c9f616246d63d8dd211375b0259a8459483b"
+        },
+        "ops/native-v3-registrar/registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ebc18acdfd8d2c4435a519b7d7e5295c04423a7"
+        },
+        "ops/native-v3-registrar/registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3fd5d295f190e868debe3cd4f888a50fa0edc319"
+        },
+        "ops/native-v3-registrar/remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "055a77ee618334406f0c05589d065637264f1433"
+        },
+        "ops/native-v3-registrar/root_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "79a20da17241c05d0cc56c81d14599da28dd6782"
+        },
+        "ops/native-v3-registrar/site_binding_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a586c99ad03c3e5255b4b5171678b53ba6dfa0c2"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "24ff52c6b68feb208832698430d1d35c0fa09e70"
         }
       }
     }
