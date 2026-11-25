@@ -132,3 +132,21 @@ including expected absences. A matching observation is not an atomic CAS,
 complete DDL or row preimage, and cannot authorize a migration. The metadata
 queries do not hold an execution lock or prevent a later concurrent change.
 Deferred original readers return an explicit nonauthorizing state.
+
+### Isolated MariaDB recovery lab
+
+The synthetic recovery fixture runs inside a disposable, network-isolated
+MariaDB 11.8.9 container with an empty tmpfs data directory and no company
+mounts. It checks dump integrity, transactional DML rollback, conditional
+revision updates, DDL implicit commit and restore into a separate fixture
+schema. Compare ordered fixture rows and selected column metadata hashes.
+This does not certify company backups, full schema parity, production
+recovery, database-wide atomic CAS or native executor dispatch.
+
+Run from the repository root (requires the local MariaDB image):
+
+```sh
+docker run --rm --network none --cpus=1 --memory=768m \
+  --tmpfs /var/lib/mysql:rw,size=384m --entrypoint /bin/bash -i \
+  mariadb:11.8.9 -s < ops/company-reconcile/resource-inventory-v1/tests/database-recovery-lab.sh
+```
