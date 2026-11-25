@@ -136,6 +136,20 @@ def route_for(row,original,policy):
           'original_route_binding':'cross_ssh_wpcli',
           'vps_client_identity_proof':'EXACT_NATIVE_SITE_READ_VERIFIED',
           'reason':None}
+    if (result.get('state')=='READY'
+        and result.get('selected_lane')=='hostinger_pinned_read'
+        and result.get('binding_evidence')=='ORIGINAL_SCOPE_PINNED_HOSTINGER_LIVE_WORDPRESS'
+        and result.get('site_uuid')==uuid
+        and result.get('canonical_origin')==origin
+        and result.get('environment')==env
+        and result.get('production_mutation') is False):
+        supported=['site.identity.read']
+        if original.operation_allowed(policy,'wordpress.home.read'):
+            supported.append('wordpress.home.read')
+        return prefix|{'state':'TRANSPORT_READY','preferred_transport':'hostinger_pinned_read',
+          'transport_ready':True,'transport_candidates':['hostinger_pinned_read','company_manager_connected_api'],
+          'original_route_binding':'hostinger_pinned_read','read_only_transport':True,
+          'supported_read_operations':supported,'reason':None}
     # Never fall through after an attempted site mutation. This plan is read-only.
     return prefix|{'state':'TRANSPORT_PREFLIGHT_REQUIRED','preferred_transport':None,
       'transport_ready':False,'transport_candidates':['vps_client_mcp_cross_ssh','company_manager_connected_api'],
@@ -207,6 +221,10 @@ def choose(record,operation):
         return {'state':record['state'],'preferred_transport':None,
          'authorization_route':record['default_authorization_route'],
          'execution_authorized':False,'reason':record['reason']}
+    if record.get('preferred_transport')=='hostinger_pinned_read' and (
+        kind!='read' or operation not in record.get('supported_read_operations',[])):
+        return {'state':'READ_TRANSPORT_OPERATION_NOT_SUPPORTED','preferred_transport':None,
+                'execution_authorized':False,'reason':'EXACT_OPERATION_NOT_SUPPORTED_BY_READ_LANE'}
     if kind=='read':
         return {'state':'ROUTE_READY_REQUIRES_ORIGINAL_READ_ADMISSION',
          'preferred_transport':record['preferred_transport'],
@@ -226,7 +244,26 @@ def selftest():
     a.update({'transport_ready':False,'preferred_transport':None,'state':'WAITING_ENROLLED_SITE_IDENTITY','reason':'MISSING'})
     assert choose(a,'fleet-intake.save')['state']=='WAITING_ENROLLED_SITE_IDENTITY'
     assert choose(a,'anything.unknown')['state']=='UNSUPPORTED_OPERATION'
-    print(json.dumps({'selftest':'PASS','checks':5,'writes_executed':0}))
+    a.update({'transport_ready':True,'preferred_transport':'hostinger_pinned_read',
+        'supported_read_operations':['site.identity.read','wordpress.home.read']})
+    assert choose(a,'site.identity.read')['preferred_transport']=='hostinger_pinned_read'
+    assert choose(a,'site.content.inspect')['preferred_transport'] is None
+    assert choose(a,'content.write')['preferred_transport'] is None
+    row={'company_id':'fixture','environment':'production','site_uuid':'11111111-2222-4333-8444-555555555555','origin':'https://fixture.example'}
+    scope={'site_uuid':row['site_uuid'],'canonical_origin':row['origin'],'environment':row['environment']}
+    class Original:
+        def registered_target(self,key,target):return True
+        def authority(self,key,target):return 'VERIFIED'
+        def operation_allowed(self,policy,operation):return operation=='wordpress.home.read'
+        def plan(self,key,policy,operation):
+            return scope|{'state':'READY','selected_lane':'hostinger_pinned_read','binding_evidence':'ORIGINAL_SCOPE_PINNED_HOSTINGER_LIVE_WORDPRESS','production_mutation':False}
+    original=Original(); policy={'targets':{'fixture:production':scope.copy()}}
+    projected=route_for(row,original,policy)
+    assert projected['transport_ready'] and projected['read_only_transport']
+    assert projected['supported_read_operations']==['site.identity.read','wordpress.home.read']
+    assert not projected['permissions_granted']
+    assert not route_for(row,original,{'targets':{}})['transport_ready']
+    print(json.dumps({'selftest':'PASS','checks':12,'writes_executed':0}))
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('action',choices=('selftest','once','plan'))

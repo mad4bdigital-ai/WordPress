@@ -88,12 +88,20 @@ final class MAD4B_Company_Central_Preferred_Router_V1 {
         $ready=$site['transport_ready']===true;
         $selected=$ready?(string)($site['preferred_transport']??''):null;
         if($selected!==null&&!in_array($selected,array('vps_client_mcp_cross_ssh',
-            'vps_client_local_wpcli'),true))
+            'vps_client_local_wpcli','hostinger_pinned_read'),true))
             return self::error('host_route_provider_unrecognized',409);
         $is_read=$type==='read';
+        $pinned=$selected==='hostinger_pinned_read';
+        $pinned_unsupported=$pinned && (!$is_read ||
+            ($site['read_only_transport']??null)!==true ||
+            !in_array($operation,array('site.identity.read','wordpress.home.read'),true) ||
+            !in_array($operation,$site['supported_read_operations']??array(),true));
+        if($pinned_unsupported){$ready=false;$selected=null;}
+
         $state=!$ready?(string)($site['state']??'TRANSPORT_NOT_VERIFIED'):
            ($is_read?'ROUTE_READY_REQUIRES_ORIGINAL_READ_ADMISSION':
            'TRANSPORT_READY_WRITE_AUTHORITY_REQUIRED');
+        if($pinned_unsupported)$state='READ_TRANSPORT_OPERATION_NOT_SUPPORTED';
         $response=array(
             'contract'=>self::CONTRACT.'.plan',
             'company_id'=>$company,'environment'=>$env,
@@ -101,7 +109,7 @@ final class MAD4B_Company_Central_Preferred_Router_V1 {
             'canonical_origin'=>$site['canonical_origin'],
             'operation'=>$operation,'operation_class'=>$type,
             'state'=>$state,'selected_transport'=>$selected,
-            'transport_preference'=>array('vps_client_mcp_cross_ssh','company_manager_connected_api'),
+            'transport_preference'=>$pinned?($pinned_unsupported?array('company_manager_connected_api'):array('hostinger_pinned_read','company_manager_connected_api')):array('vps_client_mcp_cross_ssh','company_manager_connected_api'),
             'authorization_default'=>'company_manager_oauth',
             'authorization_owner'=>'MAD4B Company Manager',
             'next_authorization_operation'=>$is_read?'USE_EXISTING_READ_ADMISSION':
@@ -111,7 +119,7 @@ final class MAD4B_Company_Central_Preferred_Router_V1 {
             'input_intake_itself_grants_write'=>false,
             'after_authorization_executor'=>$selected===null?null:
              ($selected==='vps_client_mcp_cross_ssh'?'original_vps_client_cross_ssh_wpcli':
-              'original_local_wpcli'),
+              ($selected==='hostinger_pinned_read'?'original_hostinger_pinned_read':'original_local_wpcli')),
             'original_wordpress_permissions_required'=>true,
             'original_313_receipt_required'=>!$is_read,
             'original_operation_executed'=>false,
@@ -121,6 +129,8 @@ final class MAD4B_Company_Central_Preferred_Router_V1 {
             'projection_expires_epoch'=>$data['expires_epoch'],
             'host_projection_sha256'=>$data['projection_sha256']);
         if(!empty($site['reason']))$response['route_blocker']=$site['reason'];
+        if($pinned_unsupported)$response['route_blocker']='EXACT_OPERATION_NOT_SUPPORTED_BY_READ_LANE';
+        if($pinned){$response['read_only_transport']=true;$response['supported_read_operations']=array_values(array_intersect(array('site.identity.read','wordpress.home.read'),$site['supported_read_operations']??array()));}
         return $response;
     }
     public static function routing_policy($company,$env,$operation) {
@@ -140,7 +150,7 @@ final class MAD4B_Company_Central_Preferred_Router_V1 {
             'write_authorized'=>false,'original_313_certified'=>false);
         return array('state'=>$route['state'],
             'preferred_lane'=>$route['selected_transport'],
-            'candidate_lanes'=>array('vps_client_mcp_cross_ssh','company_manager_connected_api'),
+            'candidate_lanes'=>$route['transport_preference'],
             'default_authorization'=>'company_manager_oauth',
             'selected_transport_is_write_authorization'=>false,
             'write_authorized'=>false,
