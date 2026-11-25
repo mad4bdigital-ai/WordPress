@@ -88,6 +88,77 @@ def plan()->dict:
     p['request_sha256']=digest(canonical(p))
     return p
 
+def current_incident_context():
+    """Source-tree advisory bridge. It cannot create an approval request.
+
+    The registrar verifies its own current root census and signed history.
+    Historical transition observation is separate; it is never promoted to
+    a signed transition or incident decision by this bridge.
+    """
+    import sys
+    source=Path(__file__).resolve().parents[1]
+    previous=list(sys.path)
+    try:
+        sys.path[:0]=[str(source/'central-execution-coordinator'),
+                      str(source/'native-v3-registrar')]
+        import registry_transition_observation as observer
+        import root_intake as registrar
+        return _observe_current_context(observer.observe,registrar.firstparty_pins)
+    finally:
+        sys.path[:]=previous
+
+
+def _observe_current_context(transition_observer,verify_current_roles):
+    """Non-authorizing observation, with exact before/after byte checks."""
+    out={'contract':'mad4b.original305.current-incident-review-context.v1',
+         'state':'CURRENT_INCIDENT_EVIDENCE_UNVERIFIED','roles_verified':[],
+         'current_registry_provenance_verified':False,
+         'historical_transition_documented':False,
+         'historical_transition_signature_verified':False,
+         'review_request_issued':False,'incident_closed':False,
+         'automatic_retry_allowed':False,'host_release_authorized':False,
+         'mutation_performed':False}
+    try:
+        require(os.geteuid()==0,'INCIDENT_ROOT_REQUIRED')
+        def snapshot():
+            return [root_read(HOLD,mode_private=True,max_bytes=4096),
+                    root_read(INDEX),root_read(SUPERVISOR,mode_private=True,max_bytes=250000),
+                    root_read(SERVICE)]
+        before=snapshot()
+        marker=json.loads(before[0])
+        require(isinstance(marker,dict) and
+                marker.get('contract') in ('mad4b.original305-enrolled-readiness-supervisor.v1',
+                                           'mad4b.original305-enrolled-readiness-supervisor.v7') and
+                marker.get('state')=='AMBIGUOUS_SIGNED_WRITE_HOLD' and
+                marker.get('reason_code')=='ISSUER_SIGNED_RESULT_UNCONFIRMED' and
+                marker.get('automatic_retry_allowed') is False,
+                'INCIDENT_HOLD_IDENTITY_INVALID')
+        require(digest(before[2])==SUPERVISOR_PIN and digest(before[3])==SERVICE_PIN,
+                'INCIDENT_ENROLLED_SUPERVISOR_OR_SERVICE_CHANGED')
+        roles=verify_current_roles()
+        require(isinstance(roles,dict) and set(roles)=={'original305','original312','original313'}
+                and all(type(v) is bytes and len(v)==32 for v in roles.values())
+                and len(set(roles.values()))==3,'INCIDENT_CURRENT_ROLE_PROVENANCE_INVALID')
+        transition=transition_observer()
+        require(snapshot()==before,'INCIDENT_CONTEXT_CHANGED_DURING_READ')
+        current=digest(before[1]);hold=digest(before[0])
+        documented=(isinstance(transition,dict) and
+            transition.get('state')=='DOCUMENTED_REGISTRY_TRANSITION_AWAITING_INDEPENDENT_REVIEW' and
+            transition.get('registry_sha256')==current and transition.get('hold_sha256')==hold and
+            transition.get('historical_evidence_only') is True and
+            transition.get('authorization_conferred') is False and
+            transition.get('automatic_retry_allowed') is False)
+        out.update(state='CURRENT_INCIDENT_CONTEXT_READY_FOR_INDEPENDENT_REVIEW' if documented
+                   else 'CURRENT_PROVENANCE_VERIFIED_HISTORICAL_REVIEW_REQUIRED',
+                   current_registry_provenance_verified=True,roles_verified=sorted(roles),
+                   registry_sha256=current,legacy_hold_sha256=hold,
+                   supervisor_sha256=digest(before[2]),service_unit_sha256=digest(before[3]),
+                   historical_transition_documented=documented)
+    except Exception as exc:
+        out['error_code']=str(exc) if isinstance(exc,IncidentReviewDenied) else 'INCIDENT_CONTEXT_UNAVAILABLE'
+    return out
+
+
 def public_master_key()->bytes:
     p=json.loads(root_read(POLICY,mode_private=True))
     require(p.get('contract')=='mad4b.native-source-publisher-policy.v2' and
@@ -151,12 +222,16 @@ if __name__=='__main__':
     p=argparse.ArgumentParser()
     g=p.add_mutually_exclusive_group(required=True)
     g.add_argument('--plan',action='store_true')
+    g.add_argument('--observe-current',action='store_true')
     g.add_argument('--verify-approval',type=Path)
     args=p.parse_args()
     try:
-        request=plan()
-        if args.plan:result=request
+        if args.observe_current:
+            result=current_incident_context()
+        elif args.plan:
+            result=plan()
         else:
+            request=plan()
             # Approval is a root-owned private source artifact, never an
             # arbitrary path read or untrusted upload used as authority.
             receipt=json.loads(root_read(args.verify_approval,
