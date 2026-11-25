@@ -2,6 +2,20 @@ import crypto from "node:crypto";
 import { installContextNetworkBoundary } from "./network-policy.mjs";
 
 const OBSERVER_PATH = "/wp-content/plugins/etg-dynamic-filter-seo-bridge/assets/js/browser-acceptance-observer.js";
+const NEUTRAL_OBSERVER_PATH = "/wp-content/plugins/dynamic-filter-seo-bridge/assets/js/browser-acceptance-observer.js";
+
+export function resolveObserverAsset(plan) {
+  const asset = plan.execution?.observer_asset;
+  if (asset === undefined) return { path: OBSERVER_PATH, integrity: null };
+  if (!asset || typeof asset !== "object" || Array.isArray(asset) ||
+      Object.keys(asset).sort().join(",") !== "bytes,layout,sha256" ||
+      asset.layout !== "dynamic-filter-seo-bridge" ||
+      typeof asset.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(asset.sha256) ||
+      !Number.isInteger(asset.bytes) || asset.bytes < 1 || asset.bytes > 262144) {
+    throw new Error("browser_plan_observer_asset_invalid");
+  }
+  return { path: NEUTRAL_OBSERVER_PATH, integrity: "sha256-" + Buffer.from(asset.sha256,"hex").toString("base64") };
+}
 
 function ensureHttpsOrigin(origin) {
   const url = new URL(origin);
@@ -18,6 +32,7 @@ export function validatePlan(plan) {
   if (!/^[a-f0-9]{64}$/.test(String(plan.plan_digest || ""))) throw new Error("browser_plan_digest_invalid");
   if (!/^[a-f0-9]{64}$/.test(String(plan.plan_signature || ""))) throw new Error("browser_plan_signature_invalid");
   const origin = ensureHttpsOrigin(plan.origin);
+  resolveObserverAsset(plan);
   const challenge = plan.challenge || {};
   if (challenge.contract !== "etg.dfsb.browser-acceptance-challenge.v1") throw new Error("browser_plan_challenge_missing");
   if (!/^[a-f0-9]{32}$/.test(String(challenge.nonce || ""))) throw new Error("browser_plan_challenge_nonce_invalid");
@@ -106,9 +121,22 @@ async function enforceTopLevelOrigin(page, origin) {
   });
 }
 
-async function loadObserver(page, origin) {
-  const observerUrl = new URL(OBSERVER_PATH, origin).toString();
-  await page.addScriptTag({ url: observerUrl });
+async function loadObserver(page, plan) {
+  const asset = resolveObserverAsset(plan);
+  const observerUrl = new URL(asset.path, plan.origin).toString();
+  if (asset.integrity === null) {
+    await page.addScriptTag({ url: observerUrl });
+  } else {
+    // The browser checks the declared digest before executing this fixed asset.
+    await page.evaluate(({ url, integrity }) => new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.integrity = integrity;
+      script.onload = () => resolve(true);
+      script.onerror = () => reject(new Error("browser_observer_integrity_or_load_failed"));
+      script.src = url;
+      document.head.appendChild(script);
+    }), { url: observerUrl, integrity: asset.integrity });
+  }
   const contract = await page.evaluate(() => window.ETGDFSBBrowserAcceptanceObserver?.contract || "");
   if (contract !== "etg.dfsb.browser-acceptance-observer.v1") throw new Error("browser_observer_unavailable");
 }
@@ -318,7 +346,7 @@ function sha256Ids(ids) {
 async function executeCase(page, plan, planCase) {
   const neutral = new URL(neutralArchivePath(planCase.archive_path), plan.origin).toString();
   await page.goto(neutral, { waitUntil: "domcontentloaded", timeout: 30000 });
-  await loadObserver(page, plan.origin);
+  await loadObserver(page, plan);
 
   const armed = await page.evaluate(({ planCase, challenge }) => {
     return window.ETGDFSBBrowserAcceptanceObserver.arm(planCase, challenge);

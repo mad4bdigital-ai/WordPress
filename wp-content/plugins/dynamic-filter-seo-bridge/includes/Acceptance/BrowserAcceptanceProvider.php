@@ -125,6 +125,12 @@ final class BrowserAcceptanceProvider {
         $origin = $this->origin();
         if ('' === $origin) return $this->blockedPlan($profileId, array('origin_unavailable'));
 
+        // Bind the canonical plugin's own reviewed observer asset to the signed plan.
+        $asset = BrowserObserverAsset::describe();
+        if (($asset['available'] ?? false) !== true || ($asset['build_identity']['git_sha'] ?? '') !== $identity['git_sha']
+            || ($asset['build_identity']['tree_sha'] ?? '') !== $identity['tree_sha']) {
+            return $this->blockedPlan($profileId, array('canonical_observer_asset_unverified'));
+        }
         $cases = array();
         foreach ((array)($semantic['cases'] ?? array()) as $case) {
             if (count($cases) >= self::MAX_CASES) break;
@@ -179,6 +185,7 @@ final class BrowserAcceptanceProvider {
                 'arbitrary_url_input'=>false,
                 'arbitrary_javascript_input'=>false,
                 'observer_contract'=>self::OBSERVER_CONTRACT,
+                'observer_asset'=>array('layout'=>'dynamic-filter-seo-bridge','sha256'=>$asset['sha256'],'bytes'=>$asset['bytes']),
                 'evidence_contract'=>self::EVIDENCE_CONTRACT,
                 'ajax_endpoint_path'=>'/wp-json/etg-dfsb/v1/ajax-presentation',
                 'max_evidence_bytes'=>self::MAX_EVIDENCE_BYTES,

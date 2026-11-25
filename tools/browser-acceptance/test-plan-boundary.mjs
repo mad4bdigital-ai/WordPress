@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { validatePlan } from "./etg-driver.mjs";
+import { validatePlan, resolveObserverAsset } from "./etg-driver.mjs";
 
 const now = Math.floor(Date.now() / 1000);
 const base = {
@@ -79,3 +79,14 @@ badTotal.cases[0].expected.order_digest = "f".repeat(64);
 assert.throws(() => validatePlan(badTotal), /browser_plan_expected_total_invalid/);
 
 console.log("MAD4B browser plan boundary PASS");
+
+const neutral = structuredClone(base);
+neutral.execution = { observer_asset: { layout: "dynamic-filter-seo-bridge", bytes: 123, sha256: "a".repeat(64) } };
+assert.equal(resolveObserverAsset(validatePlan(neutral)).path, "/wp-content/plugins/dynamic-filter-seo-bridge/assets/js/browser-acceptance-observer.js");
+assert.equal(resolveObserverAsset(neutral).integrity, "sha256-" + Buffer.from("a".repeat(64), "hex").toString("base64"));
+assert.equal(resolveObserverAsset(base).integrity, null);
+for (const mutation of [{layout:"../other"},{sha256:"bad"},{bytes:262145},{url:"https://example.invalid/x.js"}]) {
+ const bad=structuredClone(neutral);Object.assign(bad.execution.observer_asset,mutation);
+ assert.throws(()=>validatePlan(bad),/browser_plan_observer_asset_invalid/);
+}
+console.log("Neutral observer asset boundary PASS");
