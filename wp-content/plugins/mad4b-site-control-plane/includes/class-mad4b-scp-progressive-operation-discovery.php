@@ -18,20 +18,59 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		return is_string( $safe ) ? substr( $safe, 0, 160 ) : '';
 	}
 
+	public static function facet_fields() {
+		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis');
+	}
+	private static function provider_index() {
+		$index=array();
+		if (!class_exists('MAD4B_SCP_Provider_Compatibility_Certification',false)) return $index;
+		try {
+			$graph=MAD4B_SCP_Provider_Compatibility_Certification::runtime_candidate_graph();
+			if (($graph['contract']??'')!=='mad4b.provider-runtime-candidate-graph.v1' || ($graph['authorizing']??null)!==false) return $index;
+			foreach ($graph['candidates']??array() as $candidate) {
+				$name=$candidate['ability']??null;
+				if (!is_string($name)||($candidate['authorizing']??null)!==false) continue;
+				foreach (array('provider_key'=>'providers','adapter_id'=>'adapters') as $from=>$to) {
+					$v=$candidate[$from]??'';
+					if (is_string($v)&&preg_match('/^[a-z0-9_-]{1,160}$/D',$v)) $index[$name][$to][$v]=$v;
+				}
+				if (($candidate['policy_state']??'')==='REVIEWED_POLICY_OVERLAY') foreach ($candidate['policy_matches']??array() as $match) {
+					$v=$match['capability_id']??'';
+					if (is_string($v)&&preg_match('/^[a-z0-9_.-]{1,160}$/D',$v)) $index[$name]['capabilities'][$v]=$v;
+				}
+			}
+		} catch (Throwable $e) { return array(); }
+		foreach ($index as &$row) foreach ($row as &$values) { $values=array_values($values);sort($values,SORT_STRING); }
+		unset($row,$values);
+		return $index;
+	}
+	private static function single_tag(array $values,$fallback='unclassified') {
+		return count($values)===1?$values[0]:($values?'multiple':$fallback);
+	}
+
 	// Classification is descriptive, never a provider admission or authority decision.
 	private static function tags( array $row ) {
 		$name = (string) ( $row['target_ability_name'] ?? $row['id'] ?? '' );
 		$parts = explode( '/', $name, 2 );
 		$namespace = count( $parts ) === 2 ? $parts[0] : '';
 		$tokens = preg_split( '/[._-]+/', end( $parts ), -1, PREG_SPLIT_NO_EMPTY );
+		$evidence=$row['provider_declarations']??array();
+		$providers=$evidence['providers']??array();$adapters=$evidence['adapters']??array();$caps=$evidence['capabilities']??array();
+		$semantic=array_values(array_unique(array_map(static function($cap){return explode('.',$cap,2)[0];},$caps)));
+		$kind=$row['kind']??'';
+		$canonical=($row['capability_family']??'')==='canonical_operation_registry' && $kind!=='';
 		return array(
 			'family' => $tokens[0] ?? 'unclassified',
-			'provider' => $namespace !== '' ? $namespace : 'unclassified',
+			'semantic_family' => self::single_tag($semantic,$canonical?$kind:($tokens[0]??'unclassified')),
+			'namespace' => $namespace!==''?$namespace:'unclassified',
+			'adapter' => self::single_tag($adapters),
+			'capability' => self::single_tag($caps),
+			'provider' => self::single_tag($providers,$namespace!==''?$namespace:'unclassified'),
 			'function' => $tokens ? end( $tokens ) : 'unclassified',
 			'category' => (string) ( $row['registered_category'] ?? $row['kind'] ?? 'unclassified' ),
 			'source' => (string) ( $row['capability_family'] ?? 'unclassified' ),
-			'provider_basis' => $namespace !== '' ? 'ability_namespace_not_verified_provider' : 'unclassified',
-			'classification_basis' => 'runtime_identity_and_category',
+			'provider_basis' => $providers?'runtime_adapter_declaration':($namespace!==''?'ability_namespace_not_verified_provider':'unclassified'),
+			'classification_basis' => $caps?'reviewed_capability_policy_overlay':($canonical?'canonical_target_kind':'runtime_identity_and_category'),
 		);
 	}
 
@@ -46,6 +85,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			return new WP_Error( 'mad4b_progressive_operation_registry_invalid',
 				'Registry metadata unavailable or incomplete.' );
 		$items = array();
+		$provider_index=self::provider_index();
 		foreach ( $registry['operations'] as $item ) {
 			if ( ! is_array( $item ) ) continue;
 			$id = (string) ( $item['id'] ?? '' );
@@ -62,6 +102,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 				'target_operation_id' => $id,
 				'planner' => $planner,
 				'executor' => $executor,
+				'provider_declarations' => $provider_index[$executor]??array(),
 				'kind' => (string) ( $item['target_kind'] ?? '' ),
 				'available' => $ready,
 				'capability_verified' => $ready,
@@ -91,6 +132,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 					'target_ability_name' => $name,
 					'planner' => $name,
 					'executor' => $name,
+					'provider_declarations' => $provider_index[$name]??array(),
 					'kind' => 'runtime_registered_ability',
 					'available' => method_exists( $ability, 'get_input_schema' ),
 					'capability_verified' => false,
@@ -149,7 +191,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 				if ( ( $tags[$field] ?? null ) !== $value ) continue 2;
 			}
 			$fields = array( $row['id'] ?? '', $row['planner'] ?? '', $row['executor'] ?? '', $row['kind'] ?? '' );
-			$fields = array_merge( $fields, array_values( $tags ), is_array( $row['supports'] ?? null ) ? $row['supports'] : array() );
+			$fields = array_merge( $fields, array_values( $tags ), $row['provider_declarations']['providers']??array(), $row['provider_declarations']['adapters']??array(), $row['provider_declarations']['capabilities']??array(), is_array( $row['supports'] ?? null ) ? $row['supports'] : array() );
 			$haystack = implode( ' ', array_map( array( __CLASS__, 'normalize' ), $fields ) );
 			foreach ( $terms as $term ) if ( strpos( $haystack, $term ) === false ) continue 2;
 			$row['classification'] = $tags;

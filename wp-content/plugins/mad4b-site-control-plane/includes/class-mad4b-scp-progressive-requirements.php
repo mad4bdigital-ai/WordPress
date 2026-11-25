@@ -71,9 +71,10 @@ final class MAD4B_SCP_Progressive_Requirements {
 					'operation_id' => array( 'type' => 'string', 'maxLength' => 120 ),
 					'limit' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => MAD4B_SCP_Progressive_Operation_Discovery::MAX_PAGE_SIZE ),
 					'offset' => array( 'type' => 'integer', 'minimum' => 0 ),
-					'group_by' => array('type'=>'string','enum'=>array('family','provider','function','category','source')),
+					'include_descriptor' => array('type'=>'boolean'),
+					'group_by' => array('type'=>'string','enum'=>MAD4B_SCP_Progressive_Operation_Discovery::facet_fields()),
 					'filters' => array('type'=>'object','additionalProperties'=>false,'properties'=>array_fill_keys(
-						array('family','provider','function','category','source'), array('type'=>'string','maxLength'=>160))),
+						MAD4B_SCP_Progressive_Operation_Discovery::facet_fields(), array('type'=>'string','maxLength'=>160))),
 				);
 			}
 			if ( ! $item[3] ) {
@@ -101,10 +102,10 @@ final class MAD4B_SCP_Progressive_Requirements {
 	/** Enumerate the live registry and registered provider contracts; no execution. */
 	public static function discover( $input = array() ) {
 		if ( ! is_array( $input ) || array_diff( array_keys( $input ),
-			array( 'intent', 'limit', 'offset', 'operation_id', 'filters', 'group_by' ) ) )
+			array( 'intent', 'limit', 'offset', 'operation_id', 'filters', 'group_by', 'include_descriptor' ) ) )
 			return new WP_Error( 'mad4b_progressive_discovery_invalid',
 				'Only bounded discovery intent and pagination may be supplied.' );
-		$fields=array('family','provider','function','category','source');
+		$fields=MAD4B_SCP_Progressive_Operation_Discovery::facet_fields();
 		$filters=$input['filters']??array();$group=$input['group_by']??'';
 		if(!is_array($filters)||array_diff(array_keys($filters),$fields)||!is_string($group)||($group!==''&&!in_array($group,$fields,true)))
 			return new WP_Error('mad4b_progressive_filter_invalid','Invalid catalog classification filter.');
@@ -117,6 +118,15 @@ final class MAD4B_SCP_Progressive_Requirements {
 			$catalog, $query, $input['limit'] ?? null, $input['offset'] ?? 0, $filters, $group );
 		foreach ( $result['results'] as &$row ) {
 			if ( '' !== $group ) continue;
+			if (true===($input['include_descriptor']??false)) {
+				$name=(string)($row['executor']??'');
+				$row['descriptor_evidence']=array('state'=>'UNAVAILABLE','authorizing'=>false);
+				if($name!==''&&class_exists('MAD4B_SCP_Capability_Descriptor_Registry',false)) try {
+					$d=MAD4B_SCP_Capability_Descriptor_Registry::describe($name);
+					if(is_array($d)&&($d['ability_name']??'')===$name&&($d['authority_snapshot_is_grant']??null)===false)
+						$row['descriptor_evidence']=array('state'=>'STRUCTURAL_DESCRIPTOR_OBSERVED','execution_provider'=>$d['execution_provider']??'','execution_lane'=>$d['execution_lane']??'','descriptor_sha256'=>$d['descriptor_sha256']??'','authorizing'=>false);
+				} catch(Throwable $e) {}
+			}
 			$row['planner_inputs'] = MAD4B_SCP_Progressive_Operation_Discovery::planner_variables(
 				(string) ( $row['planner'] ?? '' ) );
 		}

@@ -316,4 +316,19 @@ $adaptive=MAD4B_SCP_Progressive_Operation_Discovery::select($full,'',null,0);
 check($adaptive['adaptive_page_size']&&$adaptive['count']===25&&$adaptive['next_offset']===25,'Adaptive broad browse');
 $focused=MAD4B_SCP_Progressive_Operation_Discovery::select($full,'fixture.000',null,0);
 check($focused['match_count']===10&&$focused['count']===10&&$focused['next_offset']===null,'Adaptive focused browse');
+if (true) { class MAD4B_SCP_Provider_Compatibility_Certification {
+ public static function runtime_candidate_graph() {
+  return array('contract'=>'mad4b.provider-runtime-candidate-graph.v1','authorizing'=>false,'candidates'=>array(
+   array('ability'=>'vendor/create-cruise','provider_key'=>'actual_vendor','adapter_id'=>'cruise_adapter','authorizing'=>false,'policy_state'=>'REVIEWED_POLICY_OVERLAY','policy_matches'=>array(array('capability_id'=>'travel.create'))),
+   array('ability'=>'vendor/create-cruise','provider_key'=>'untrusted','adapter_id'=>'untrusted','authorizing'=>true)
+  ));
+ }
+}
+}
+$provider_catalog=MAD4B_SCP_Progressive_Operation_Discovery::catalog();
+$provider_match=MAD4B_SCP_Progressive_Operation_Discovery::select($provider_catalog,'',null,0,array('provider'=>'actual_vendor','semantic_family'=>'travel'));
+check($provider_match['match_count']===1,'Runtime provider and reviewed semantic family must match');
+$tag=$provider_match['results'][0]['classification'];
+check($tag['namespace']==='vendor'&&$tag['capability']==='travel.create'&&$tag['adapter']==='cruise_adapter'&&$tag['provider_basis']==='runtime_adapter_declaration','Provider provenance lost');
+check(!$provider_match['results'][0]['capability_verified'],'Metadata must not certify execution');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
