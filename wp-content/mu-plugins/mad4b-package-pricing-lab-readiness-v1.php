@@ -691,14 +691,17 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
     public static function assets():void {
         if(!is_admin()||sanitize_key((string)($_GET['page']??''))!=='mad4b-pricing-lab'||
             !self::allowed())return;
-        $file=WPMU_PLUGIN_DIR.'/assets/mad4b-package-pricing-lab-readiness-v1.js';
-        $style=WPMU_PLUGIN_DIR.'/assets/mad4b-package-pricing-lab-readiness-v1.css';
+        $assetRoot='plugins/mad4b-platform/legacy-mu-tree/assets/';
+        if(!is_readable(WP_CONTENT_DIR.'/'.$assetRoot.'mad4b-package-pricing-lab-readiness-v1.js'))
+            $assetRoot='mu-plugins/assets/';
+        $file=WP_CONTENT_DIR.'/'.$assetRoot.'mad4b-package-pricing-lab-readiness-v1.js';
+        $style=WP_CONTENT_DIR.'/'.$assetRoot.'mad4b-package-pricing-lab-readiness-v1.css';
         if(!is_readable($file)||!is_readable($style))return;
         wp_enqueue_style('mad4b-package-pricing-lab-readiness-v1',
-            content_url('mu-plugins/assets/mad4b-package-pricing-lab-readiness-v1.css'),
+            content_url($assetRoot.'mad4b-package-pricing-lab-readiness-v1.css'),
             [],(string)filemtime($style));
         wp_enqueue_script('mad4b-package-pricing-lab-readiness-v1',
-            content_url('mu-plugins/assets/mad4b-package-pricing-lab-readiness-v1.js'),
+            content_url($assetRoot.'mad4b-package-pricing-lab-readiness-v1.js'),
             [],(string)filemtime($file),true);
         wp_add_inline_script('mad4b-package-pricing-lab-readiness-v1',
             'window.MAD4BPackageCostLab='.wp_json_encode([
