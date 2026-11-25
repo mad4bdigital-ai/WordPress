@@ -318,6 +318,15 @@ trait MAD4B_SCP_Server_Write_Catalog {
 	public static function provider_for_capability_descriptor( $server_id, $ability_name ) {
 		$server_id = sanitize_key( (string) $server_id );
 		$ability_name = (string) $ability_name;
+        // Optional first-party READ descriptors are structural. Resolving one
+        // while declared_core_tools is composing the catalog must not invoke
+        // provider_for_ability (which builds the catalog again).
+        if ( in_array( $server_id, array( 'mad4b-read', 'mad4b-chatgpt' ), true )
+            && in_array( $ability_name, self::registered_optional_core_read_names( $server_id ), true ) ) {
+            $ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( $ability_name ) : null;
+            $meta = is_object( $ability ) && method_exists( $ability, 'get_meta' ) ? $ability->get_meta() : array();
+            return true === ( $meta['annotations']['readonly'] ?? null ) ? 'core' : null;
+        }
 		if ( 'mad4b-write' === $server_id ) {
 			if ( in_array( $ability_name, self::core_write_candidates(), true ) && self::registered_mutation_ability( $ability_name ) ) return 'core';
 			$candidates = self::registered_adapter_write_candidates();

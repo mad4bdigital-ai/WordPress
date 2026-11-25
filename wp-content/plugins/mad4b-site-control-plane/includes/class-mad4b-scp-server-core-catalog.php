@@ -5,6 +5,28 @@ trait MAD4B_SCP_Server_Core_Catalog {
 	/** Request-local recursive catalog composition gate. Never grants authority. */
 	private static $mad4b_declared_core_catalog_in_progress_v113 = array();
 
+    /** Structural source ownership only, never a mount or execution grant.
+     * Both descriptor resolution and catalog composition use this same owner
+     * discovery; descriptor lookup must not recursively rebuild the catalog.
+     */
+    private static function registered_optional_core_read_names( $server_id ) {
+        $optional_read_owners = array(
+            'MAD4B_SCP_Control_Plane_Test_Router' => array( 'mad4b-read', 'mad4b-chatgpt' ),
+            'MAD4B_Unified_Execution_Plan' => array( 'mad4b-read' ),
+            'MAD4B_SCP_Scoped_Build_Verification' => array( 'mad4b-read' ),
+            'MAD4B_MCP_Entity_Labels_V1' => array( 'mad4b-read' ),
+            'MAD4B_Release_Source_Admission' => array( 'mad4b-read' ),
+        );
+        $names = array();
+        if ( ! function_exists( 'wp_has_ability' ) ) return $names;
+        foreach ( $optional_read_owners as $owner => $surfaces ) {
+            if ( ! in_array( $server_id, $surfaces, true ) || ! class_exists( $owner, false ) || ! defined( $owner . '::ABILITY' ) ) continue;
+            $name = constant( $owner . '::ABILITY' );
+            if ( is_string( $name ) && wp_has_ability( $name ) ) $names[] = $name;
+        }
+        return array_values( array_unique( $names ) );
+    }
+
 	private static function declared_core_tools( $server_id ) {
 		$server_id = (string) $server_id;
 		// A structural read provider may query this inventory while the catalog
@@ -119,18 +141,8 @@ trait MAD4B_SCP_Server_Core_Catalog {
         // Optional first-party providers are discovered from their loaded source
         // owners and actual registered Ability, not unconditional tool names.
         // Preserve the original per-server exposure; descriptor binding is not a grant.
-        $optional_read_owners = array(
-            'MAD4B_SCP_Control_Plane_Test_Router' => array( 'mad4b-read', 'mad4b-chatgpt' ),
-            'MAD4B_Unified_Execution_Plan' => array( 'mad4b-read' ),
-            'MAD4B_SCP_Scoped_Build_Verification' => array( 'mad4b-read' ),
-            'MAD4B_MCP_Entity_Labels_V1' => array( 'mad4b-read' ),
-            'MAD4B_Release_Source_Admission' => array( 'mad4b-read' ),
-        );
         if ( function_exists( 'wp_has_ability' ) && class_exists( 'MAD4B_SCP_Capability_Descriptor_Registry', false ) ) {
-            foreach ( $optional_read_owners as $owner => $surfaces ) {
-                if ( ! in_array( $server_id, $surfaces, true ) || ! class_exists( $owner, false ) || ! defined( $owner . '::ABILITY' ) ) continue;
-                $name = constant( $owner . '::ABILITY' );
-                if ( ! is_string( $name ) || ! wp_has_ability( $name ) ) continue;
+            foreach ( self::registered_optional_core_read_names( $server_id ) as $name ) {
                 $binding = MAD4B_SCP_Capability_Descriptor_Registry::binding( $name, 'servers' );
                 if ( is_array( $binding ) && ( $binding['ability_name'] ?? null ) === $name
                     && ( $binding['execution_lane'] ?? null ) === 'read'
