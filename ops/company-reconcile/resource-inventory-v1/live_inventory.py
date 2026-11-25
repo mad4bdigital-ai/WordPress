@@ -14,7 +14,7 @@ def central(php):
     rows=[line for line in raw.splitlines() if line.startswith('{')]
     if len(rows)!=1:raise ValueError('CENTRAL_JSON_NOT_EXACT')
     return json.loads(rows[0])
-def collect(company):
+def collect(company, previous=None):
     reader=ROOT/'ops/company-readiness-workflow/cross-ssh-host-proof-v1/company-native-host-proof-cross-ssh.py'
     spec=importlib.util.spec_from_file_location('registered_cross_ssh_reader',reader)
     m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
@@ -28,7 +28,7 @@ def collect(company):
     target,_=m.remote_wordpress_read(scope,company,'staging',php)
     source=central(php)
     completeness=json.loads((ROOT/'wp-content/plugins/mad4b-platform/legacy-mu-tree/company-start-reconcile/policy.json').read_text())
-    return plan(source,target,completeness,identity['site_uuid'],identity['origin'])
+    return plan(source,target,completeness,identity['site_uuid'],identity['origin'],previous)
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--company',required=True);a=p.parse_args()
-    print(json.dumps(collect(a.company),ensure_ascii=False,indent=2))
+    p=argparse.ArgumentParser();p.add_argument('--company',required=True);p.add_argument('--previous-report',type=Path);a=p.parse_args()
+    print(json.dumps(collect(a.company,json.loads(a.previous_report.read_text())['inventory_baseline'] if a.previous_report else None),ensure_ascii=False,indent=2))

@@ -1,6 +1,7 @@
 """Advisory comparison only: never copy tenant records, create grants or apply."""
 import argparse,collections,hashlib,json
 from pathlib import Path
+from dependency_plan import schedule
 CONTRACT='mad4b.company.resource.inventory.readonly.v1'
 def digest(x):
     return hashlib.sha256(json.dumps(x,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
@@ -27,7 +28,7 @@ def resources(a,b,keys):
             'unresolved_target_identity':len(b)-sum(len(v) for v in y.values()),
             'raw_elementor_hash_different':sum(i.get('data_sha256')!=j.get('data_sha256') for i,j in pairs) if keys[-2]=='kind' else None,
             'semantic_equivalence_verified':False,'mutation_eligible':False}
-def plan(source,target,policy,expected_uuid,expected_origin):
+def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
     if policy.get('contract')!='mad4b.company-start-reconcile-completeness.v1':raise ValueError('POLICY_CONTRACT_INVALID')
     if source.get('contract')!=CONTRACT or target.get('contract')!=CONTRACT:raise ValueError('INVENTORY_CONTRACT_INVALID')
     if source.get('origin')!='https://tours.dev.mad4b.com' or source.get('enrolled') is not True or target.get('enrolled') is not True or target.get('site_uuid')!=expected_uuid or target.get('origin')!=expected_origin or target.get('environment')!='staging':raise ValueError('TARGET_OR_SOURCE_IDENTITY_MISMATCH')
@@ -62,7 +63,21 @@ def plan(source,target,policy,expected_uuid,expected_origin):
     for stage,items in policy['stages'].items():
         for k in items:
             checks.append({'stage':stage,'check':k,'owner':policy.get('provider_owners',{}).get(k),'ownership':policy.get('reconcile_ownership_by_check',{}).get(k,'unclassified'),'observation_keys':mapping.get(k,[]),'state':'PARTIAL_INVENTORY_ONLY' if k in mapping else 'NOT_OBSERVED','write_ready':False})
-    return {'contract':'mad4b.company.resource.reconcile.observation.v1','source_site_uuid':source['site_uuid'],'target_site_uuid':target['site_uuid'],'target_origin':expected_origin,'source_inventory_sha256':digest(source),'target_inventory_sha256':digest(target),'policy_sha256':digest(policy),'observations':observations,'checks':checks,'read_only':True,'authorizing':False,'mutation_performed':False,'reconcile_closure_accepted':False}
+    # Fingerprint inputs, not difference counts: equal-sized edits must invalidate.
+    inputs = {'identity': ('origin','site_uuid','environment','enrolled'),
+              'wpml_policy_maps': ('wpml_translation_policy',)}
+    fingerprints = {}
+    for check, lanes in mapping.items():
+        fields = sorted({field for lane in lanes for field in inputs.get(lane,(lane,))})
+        fingerprints[check] = digest([[field,source.get(field),target.get(field)] for field in fields])
+    scope = digest([source['site_uuid'],target['site_uuid'],expected_origin,digest(policy)])
+    baseline = None
+    if previous is not None:
+        if previous.get('scope') != scope or not isinstance(previous.get('fingerprints'),dict):
+            raise ValueError('INVENTORY_BASELINE_SCOPE_MISMATCH')
+        baseline = previous['fingerprints']
+    affected = schedule(checks,policy.get('check_dependencies',{}),fingerprints,baseline)
+    return {'contract':'mad4b.company.resource.reconcile.observation.v1','source_site_uuid':source['site_uuid'],'target_site_uuid':target['site_uuid'],'target_origin':expected_origin,'source_inventory_sha256':digest(source),'target_inventory_sha256':digest(target),'policy_sha256':digest(policy),'observations':observations,'checks':checks,'reinspection_order':affected,'inventory_baseline':{'scope':scope,'fingerprints':fingerprints},'read_only':True,'authorizing':False,'mutation_performed':False,'reconcile_closure_accepted':False}
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True);p.add_argument('--target',type=Path,required=True);p.add_argument('--policy',type=Path,required=True);p.add_argument('--target-uuid',required=True);p.add_argument('--target-origin',required=True);a=p.parse_args()
     print(json.dumps(plan(*[json.loads(x.read_text()) for x in (a.source,a.target,a.policy)],a.target_uuid,a.target_origin),ensure_ascii=False,indent=2))
