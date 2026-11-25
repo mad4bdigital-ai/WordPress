@@ -460,4 +460,6 @@ check(!$v['channel_observations']['wpcli_ssh']['execution_proof_observed']&&!$v[
 unset($GLOBALS['company_fixture_admin']);
 $denied=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'company:fixture:staging:content.read','include_routing'=>true));
 check($denied['match_count']===0&&$denied['source_coverage']['company_environments']['state']==='SOURCE_PERMISSION_REQUIRED','Source permission preserved');
+$context=MAD4B_SCP_Progressive_Requirements::discover(array('limit'=>1));
+check($context['catalog_observation']['scope']==='current_runtime_request'&&!$context['catalog_observation']['cross_context_completeness_proven'],'Request catalog must not assert cross-context completeness');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";

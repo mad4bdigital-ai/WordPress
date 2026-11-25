@@ -164,6 +164,18 @@ final class MAD4B_SCP_Progressive_Requirements {
 		$result['canonical_registry_sha256'] = $catalog['catalog_sha256'];
 		if(isset($catalog['source_coverage'])) { $result['source_coverage']=$catalog['source_coverage'];$result['complete_external_coverage_proven']=false; }
 		if(isset($catalog['identity_graph'])) $result['identity_graph']=$catalog['identity_graph'];
+        $context=defined('WP_CLI')&&WP_CLI?'wp_cli':'wordpress_request';
+        $isolation=array();
+        if(class_exists('MAD4B_SCP_MCP_Request_Scope',false))try{
+            $scope=MAD4B_SCP_MCP_Request_Scope::status();
+            if(($scope['current_request_is_protocol_hotpath']??false)===true)$context='mcp_protocol_hotpath';
+            foreach(array('protocol_core_rest_isolation_evaluated','protocol_external_rest_isolation_evaluated',
+                'protocol_external_rest_callbacks_removed_count','protocol_external_rest_scan_truncated') as $key)
+                if(isset($scope[$key])&&(is_bool($scope[$key])||is_int($scope[$key])))$isolation[$key]=$scope[$key];
+        }catch(Throwable $e){}
+        $result['catalog_observation']=array('context'=>$context,'scope'=>'current_runtime_request',
+            'cross_context_completeness_proven'=>false,'isolation_observation'=>$isolation,
+            'authorizing'=>false);
 		$result['read_only'] = true;
 		$result['authorizing'] = false;
 		return $result;
