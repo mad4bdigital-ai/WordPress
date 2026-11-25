@@ -1,7 +1,7 @@
 import unittest,tempfile,subprocess,json
 from pathlib import Path
 import source_preflight as p
-POLICY=json.loads(Path(__file__).with_name('policy.json').read_text())
+POLICY=json.loads((Path(__file__).resolve().parents[1] / 'policy.json').read_text())
 class Tests(unittest.TestCase):
  def setUp(self):
   self.t=tempfile.TemporaryDirectory();self.root=Path(self.t.name);self.mu=self.root/'wp-content/mu-plugins';self.mu.mkdir(parents=True);self.plugin=self.root/'wp-content/plugins/mad4b-site-control-plane';self.plugin.mkdir(parents=True);(self.plugin/'main.php').write_text('<?php');self.dir=self.mu/'mad4b-navigation-lazy-listings';self.dir.mkdir();(self.dir/'navigation.a.js').write_text('a');(self.dir/'old.js.bak').write_text('x');(self.dir/'nested').mkdir();(self.dir/'nested/main.css').write_text('css');(self.mu/'mad4b-source-preflight').mkdir();(self.mu/'mad4b-source-preflight/status.json').write_text('generated')

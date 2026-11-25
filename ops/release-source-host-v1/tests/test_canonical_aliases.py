@@ -1,7 +1,7 @@
 import unittest,tempfile,subprocess,json
 from pathlib import Path
 import source_preflight as p
-P=json.loads(Path(__file__).with_name('policy.json').read_text())
+P=json.loads((Path(__file__).resolve().parents[1] / 'policy.json').read_text())
 class Test(unittest.TestCase):
  def setUp(self):
   self.t=tempfile.TemporaryDirectory();self.r=Path(self.t.name);self.git('init');self.f=self.r/'wp-content/plugins/mad4b-site-control-plane/main.php';self.f.parent.mkdir(parents=True);self.f.write_text('x');self.mu=self.r/'wp-content/mu-plugins';self.mu.mkdir();(self.mu/'mad4b-main.php').write_text('x');self.real=self.r/'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets';self.real.mkdir(parents=True);(self.real/'x.js').write_text('x')
