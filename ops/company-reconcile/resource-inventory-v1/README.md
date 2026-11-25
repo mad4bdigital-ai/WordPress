@@ -95,3 +95,11 @@ ambiguous definitions remain unresolved. This observes configuration naming
 candidates, not effective runtime storage after arbitrary filters, ownership,
 cross-site relation identity or permission to migrate. Custom post meta
 storage and additional provider versions require separate qualification.
+
+Unified database resource catalog joins the four existing evidence channels
+against the exact structural census digest. It rejects foreign or duplicate
+rows and mismatched table sets, distinguishes declaration/configuration
+observations from lexical candidates, and flags ambiguous providers or
+contradictory physical observations. A missing channel is explicit. Reports
+may have different observation times; the join is not a single live snapshot,
+ownership verification, migration plan or execution authorization.
