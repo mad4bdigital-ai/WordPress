@@ -129,3 +129,22 @@ $large['duplicate']=safe_provider('provider-74');$GLOBALS['mad4b_acceptance_test
 expect_true($registry->resolve('provider-74')===null,'duplicate late provider not selected');
 $duplicates=array_filter($registry->inventory()['providers'],static function($row){return in_array('provider_id_duplicate',$row['blocking_reasons'],true);});
 expect_true(count($duplicates)===2,'both duplicate rows visible');
+
+// The original runner observes only the callback's native query counter delta.
+$wpdb=(object)['num_queries'=>20];$fixture=safe_provider('window');$original=$fixture['run_callback'];
+$fixture['run_callback']=static function($request)use($original){$GLOBALS['wpdb']->num_queries+=7;return $original($request);};
+$GLOBALS['mad4b_acceptance_test_providers']=['window'=>$fixture];
+$window=$runner->run(['provider_id'=>'window','profile_id'=>'tours'])['callback_observation'];
+expect_true($window['state']==='native_counter_delta_observed'&&$window['db_query_count']===7&&$window['db_write_count']===null&&!$window['effect_absence_proven'],'bounded callback count without effect inference');
+$fixture['run_callback']=static function($request)use($original){$GLOBALS['wpdb']=(object)['num_queries'=>100];return $original($request);};
+$GLOBALS['mad4b_acceptance_test_providers']=['window'=>$fixture];
+$window=$runner->run(['provider_id'=>'window','profile_id'=>'tours'])['callback_observation'];
+expect_true($window['state']==='counter_identity_or_continuity_lost'&&$window['db_query_count']===null,'counter replacement is not a valid delta');
+$fixture['run_callback']=static function($request){$GLOBALS['wpdb']->num_queries+=2;throw new RuntimeException('fixture');};
+$GLOBALS['mad4b_acceptance_test_providers']=['window'=>$fixture];
+$failed=$runner->run(['provider_id'=>'window','profile_id'=>'tours']);
+expect_true($failed['result']['verdict']==='BLOCKED'&&$failed['callback_observation']['db_query_count']===2,'failed callback retains measured count without accepting result');
+unset($wpdb);$GLOBALS['mad4b_acceptance_test_providers']=['fake'=>safe_provider()];
+$window=$runner->run(['provider_id'=>'fake','profile_id'=>'tours'])['callback_observation'];
+expect_true($window['state']==='counter_unavailable'&&$window['db_query_count']===null&&!$window['authorizing'],'missing observer remains unknown');
+echo "Acceptance callback window: PASS\n";

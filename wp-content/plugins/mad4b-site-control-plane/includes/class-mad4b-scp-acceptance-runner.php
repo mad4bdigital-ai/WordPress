@@ -20,16 +20,18 @@ final class MAD4B_SCP_Acceptance_Runner {
 		$provider = $this->registry->resolve( $plan['provider_id'] );
 		if ( ! $provider ) return $this->blocked_from_plan( $plan, array( 'provider_unavailable_after_plan' ) );
 		$request = array( 'profile_id' => $plan['profile_id'], 'suite' => $plan['suite'] );
-		try { $evidence = call_user_func( $provider['run_callback'], $request ); }
-		catch ( Throwable $error ) { return $this->blocked_from_plan( $plan, array( 'provider_run_exception' ) ); }
-		if ( ! is_array( $evidence ) ) return $this->blocked_from_plan( $plan, array( 'provider_evidence_invalid' ) );
+        $before=$this->query_counter_snapshot();
+        try { $evidence = call_user_func( $provider['run_callback'], $request ); }
+        catch ( Throwable $error ) { return $this->blocked_from_plan( $plan, array( 'provider_run_exception' ), $this->callback_observation($before,$this->query_counter_snapshot()) ); }
+        $observation=$this->callback_observation($before,$this->query_counter_snapshot());
+		if ( ! is_array( $evidence ) ) return $this->blocked_from_plan( $plan, array( 'provider_evidence_invalid' ), $observation );
 		$authority_violation = $this->authority_violation( $evidence );
-		if ( $authority_violation ) return $this->blocked_from_plan( $plan, $authority_violation );
-		if ( $provider['provider_id'] !== $this->clean_id( isset( $evidence['provider_id'] ) ? $evidence['provider_id'] : '' ) ) return $this->blocked_from_plan( $plan, array( 'provider_evidence_identity_mismatch' ) );
-		if ( $provider['contract'] !== (string) ( isset( $evidence['contract'] ) ? $evidence['contract'] : '' ) ) return $this->blocked_from_plan( $plan, array( 'provider_evidence_contract_mismatch' ) );
-		if ( $plan['profile_id'] !== $this->clean_id( isset( $evidence['profile_id'] ) ? $evidence['profile_id'] : '' ) ) return $this->blocked_from_plan( $plan, array( 'provider_evidence_profile_mismatch' ) );
+		if ( $authority_violation ) return $this->blocked_from_plan( $plan, $authority_violation, $observation );
+		if ( $provider['provider_id'] !== $this->clean_id( isset( $evidence['provider_id'] ) ? $evidence['provider_id'] : '' ) ) return $this->blocked_from_plan( $plan, array( 'provider_evidence_identity_mismatch' ), $observation );
+		if ( $provider['contract'] !== (string) ( isset( $evidence['contract'] ) ? $evidence['contract'] : '' ) ) return $this->blocked_from_plan( $plan, array( 'provider_evidence_contract_mismatch' ), $observation );
+		if ( $plan['profile_id'] !== $this->clean_id( isset( $evidence['profile_id'] ) ? $evidence['profile_id'] : '' ) ) return $this->blocked_from_plan( $plan, array( 'provider_evidence_profile_mismatch' ), $observation );
 		$evidence_digest = isset( $evidence['plan_digest'] ) ? strtolower( (string) $evidence['plan_digest'] ) : '';
-		if ( '' !== (string) $plan['plan_digest'] && ! hash_equals( (string) $plan['plan_digest'], $evidence_digest ) ) return $this->blocked_from_plan( $plan, array( 'provider_evidence_plan_mismatch' ) );
+		if ( '' !== (string) $plan['plan_digest'] && ! hash_equals( (string) $plan['plan_digest'], $evidence_digest ) ) return $this->blocked_from_plan( $plan, array( 'provider_evidence_plan_mismatch' ), $observation );
 		// The requested suite comes from the trusted plan, not provider evidence.
 		$evidence['requested_suite'] = $plan['suite'];
 		$result = $this->reducer->reduce( $evidence );
@@ -41,6 +43,7 @@ final class MAD4B_SCP_Acceptance_Runner {
 			'suite' => $plan['suite'],
 			'plan_digest' => isset( $plan['plan_digest'] ) ? $plan['plan_digest'] : '',
 			'provider_evidence' => $evidence,
+            'callback_observation'=>$observation,
 			'result' => $result,
 			'authority' => $this->authority(),
 			'effects' => $this->effects(),
@@ -48,6 +51,23 @@ final class MAD4B_SCP_Acceptance_Runner {
 			'read_only' => true,
 		);
 	}
+
+    /** Passive native wpdb counter only. No query logging or effect proof. */
+    private function query_counter_snapshot() {
+        global $wpdb;
+        if(!is_object($wpdb)||!isset($wpdb->num_queries)||!is_int($wpdb->num_queries)||$wpdb->num_queries<0)return null;
+        return array('object'=>$wpdb,'count'=>$wpdb->num_queries);
+    }
+
+    private function callback_observation($before,$after) {
+        $out=array('scope'=>'provider_run_callback_only','state'=>'counter_unavailable','db_query_count'=>null,
+            'db_write_count'=>null,'external_effect_count'=>null,'filesystem_effect_count'=>null,
+            'effect_absence_proven'=>false,'authorizing'=>false);
+        if(!is_array($before)||!is_array($after))return $out;
+        if($before['object']!==$after['object']||$after['count']<$before['count']){$out['state']='counter_identity_or_continuity_lost';return $out;}
+        $out['state']='native_counter_delta_observed';$out['db_query_count']=$after['count']-$before['count'];
+        return $out;
+    }
 
 	private function authority_violation( array $evidence ) {
 		$reasons = array();
@@ -62,7 +82,7 @@ final class MAD4B_SCP_Acceptance_Runner {
 		return $reasons;
 	}
 
-	private function blocked_from_plan( array $plan, array $extra = array() ) {
+	private function blocked_from_plan( array $plan, array $extra = array(), $observation = null ) {
 		$reasons = array_values( array_unique( array_merge( isset( $plan['blocking_reasons'] ) && is_array( $plan['blocking_reasons'] ) ? $plan['blocking_reasons'] : array(), $extra ) ) );
 		$evidence = array(
 			'verdict' => 'BLOCKED',
@@ -81,6 +101,7 @@ final class MAD4B_SCP_Acceptance_Runner {
 			'suite' => isset( $plan['suite'] ) ? $plan['suite'] : 'semantic',
 			'plan_digest' => isset( $plan['plan_digest'] ) ? $plan['plan_digest'] : '',
 			'provider_evidence' => array(),
+            'callback_observation'=>$observation,
 			'result' => $this->reducer->reduce( array_merge( $evidence, array( 'requested_suite' => (string) ( $plan['suite'] ?? 'unknown' ) ) ) ),
 			'authority' => $this->authority(),
 			'effects' => $this->effects(),
