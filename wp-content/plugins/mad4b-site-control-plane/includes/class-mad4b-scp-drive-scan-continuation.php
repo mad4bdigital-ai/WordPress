@@ -93,6 +93,48 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
  public static function progress_option_name($source_id) {
   return 'mad4b_scan_ui_progress_' . hash('sha256',(string)$source_id);
  }
+ /** Read only the existing diagnostic projection. It is not a decrypted
+  * checkpoint, a Drive freshness proof, or a source scan authorization. */
+ public static function progress_observation(array $source,string $site_id,int $revision): array {
+  $out=['contract'=>'mad4b.drive-progress-observation.v1','state'=>'SOURCE_UNAVAILABLE',
+   'current_projection'=>false,'counts'=>null,'checkpoint_verified'=>false,
+   'provider_freshness_verified'=>false,'publication_authorized'=>false,'read_only'=>true];
+  $id=$source['source_id']??null;
+  if(!is_string($id)||!preg_match('/^[a-f0-9]{64}$/D',$id)
+   ||!preg_match('/^[a-f0-9-]{36}$/D',$site_id)
+   ||($source['site_uuid']??null)!==$site_id||($source['provider']??null)!=='google_drive')return $out;
+  $p=get_option(self::progress_option_name($id),null);
+  $out['state']='NO_PROGRESS_OBSERVED';
+  if($p===null||$p===false||$p===[])return $out;
+  $out['state']='PROGRESS_SCOPE_MISMATCH';
+  if(!is_array($p)||($p['contract']??null)!=='mad4b.scan-ui-progress.v1'
+   ||($p['site_uuid']??null)!==$site_id||($p['source_id']??null)!==$id
+   ||($p['readonly_evidence']??null)!==true||($p['registry_mutation_performed']??null)!==false)return $out;
+  $out['state']='PROGRESS_EXPIRED_OR_INVALID';
+  if(!is_int($p['expires_at']??null)||$p['expires_at']<=time())return $out;
+  $definition=$p['source_definition_sha256']??null;
+  $observed_revision=$p['observed_registry_revision']??null;
+  $out['state']='LEGACY_PROGRESS_BINDING_UNOBSERVED';
+  if(!is_string($definition)||!is_int($observed_revision))return $out;
+  $current=wp_json_encode($source);
+  $out['state']='SOURCE_DEFINITION_CHANGED';
+  if(!is_string($current)||!hash_equals(hash('sha256',$current),$definition))return $out;
+  $out['state']='REGISTRY_REVISION_CHANGED';
+  if($revision<0||$revision!==$observed_revision)return $out;
+  $out['state']='PROGRESS_COUNTERS_INVALID';
+  $counts=[];
+  foreach(['checkpoint_revision','verified_files','deferred_files','queued_folders','pending_files','observed_change_pages'] as $key){
+   $v=$p[$key]??null;
+   if(!is_int($v)||$v<0)return $out;
+   $counts[$key]=$v;
+  }
+  if(!is_bool($p['inventory_complete']??null)||!is_bool($p['change_observation_pending']??null))return $out;
+  if($p['inventory_complete']&&($counts['queued_folders']||$counts['pending_files']||$p['change_observation_pending']))return $out;
+  $out['state']=$p['change_observation_pending']?'CHANGE_OBSERVATION_PENDING':
+   ($p['inventory_complete']?'INVENTORY_COMPLETION_OBSERVED':'INVENTORY_PROGRESS_OBSERVED');
+  $out['current_projection']=true;$out['counts']=$counts;
+  return $out;
+ }
  private static function save_ui_progress(array $scope,array $state) {
   $owner=(array)($scope['checkpoint_owner']??array());
   $site=(string)($owner[0]??''); $source=(string)($owner[4]??'');

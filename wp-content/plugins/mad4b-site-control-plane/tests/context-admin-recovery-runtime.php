@@ -38,6 +38,9 @@ final class MAD4B_SCP_Google_Drive_Context {
  static function workspace_grants_status() { return array( 'catalog' => array(), 'selection' => array( 'drive' => 'read' ), 'scope_count' => 1, 'grant_sha256' => str_repeat( 'a', 64 ), 'incremental_consent_required' => false ); }
  static function full_suite_grant_selection() { return array( 'drive' => 'full' ); }
 }
+final class MAD4B_SCP_Site_Profile {
+ static function site_uuid(){return '11111111-1111-4111-8111-111111111111';}
+}
 final class MAD4B_SCP_Context_Authority {
  const AI_REVIEW_ABILITY = 'mad4b/context-ai-review';
  static $profile = array( 'brand_name' => 'Before', 'revision' => 2 ); static $sources = array(); static $policy = array( 'mode' => 'human_only', 'ai_agent_public_id' => '' );
@@ -52,6 +55,8 @@ final class MAD4B_SCP_Context_Authority {
  static function profile() { return self::$profile; }
  static function save_profile( $name ) { self::$profile = array( 'brand_name' => trim( $name ), 'revision' => self::$profile['revision'] + 1 ); return self::$profile; }
  static function sources() { return self::$sources; }
+ static function source($id){return self::$sources[$id]??null;}
+ static function registry_revision(){return 6;}
  static function review_queue() { return array( 'items' => array() ); }
  static function write_policies() { return array( 'read_only' => array( 'label' => 'Read-only' ), 'update_only' => array( 'label' => 'Update' ) ); }
  static function update_source_write_policy( $id, $policy, $confirmed ) { self::$sources[ $id ]['write_policy'] = $policy; return self::$sources[ $id ]; }

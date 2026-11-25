@@ -781,6 +781,15 @@ final class MAD4B_SCP_Context_Admin_UI {
 		);
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( MAD4B_SCP_Admin_Experience::query_string( 'tab' ) ) : 'overview'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only navigation.
 		if ( ! isset( $tabs[ $tab ] ) ) $tab = 'overview';
+        // This GET route is deliberately separate from live connection
+        // reconciliation and from the scan POST handler.
+        if ('sources'===$tab && isset($_GET['scan_source'])) {
+            $id=is_string($_GET['scan_source'])?wp_unslash($_GET['scan_source']):'';
+            echo '<div class="wrap mad4b-scp-admin-page mad4b-context-page">';
+            self::render_scan_progress_page($id);
+            echo '</div>';
+            return;
+        }
 		echo '<div class="wrap mad4b-scp-admin-page mad4b-context-page">';
 		echo '<h1>' . esc_html__( 'Context Authority', 'mad4b-site-control-plane' ) . '</h1>';
 		echo '<p class="description">' . esc_html__( 'Connect brand knowledge to this Site Profile. Google Drive can be read-only or explicitly upgraded to read + write; Context Authority still decides which assets are governed, task-only, required, and eligible for governed mutation.', 'mad4b-site-control-plane' ) . '</p>';
@@ -1920,6 +1929,37 @@ final class MAD4B_SCP_Context_Admin_UI {
             . esc_html__( 'Discovery is not migration approval. These counts apply only to this Site Profile, not the complete company portfolio.', 'mad4b-site-control-plane' ) . '</p></div>';
     }
 
+    private static function source_progress(array $source): array {
+        require_once __DIR__.'/class-mad4b-scp-drive-scan-continuation.php';
+        $site=class_exists('MAD4B_SCP_Site_Profile',false)?(string)MAD4B_SCP_Site_Profile::site_uuid():'';
+        return MAD4B_SCP_Drive_Scan_Continuation::progress_observation(
+            $source,$site,MAD4B_SCP_Context_Authority::registry_revision());
+    }
+
+    private static function render_scan_progress_page($id) {
+        echo '<h1>'.esc_html__('Source inventory progress','mad4b-site-control-plane').'</h1>';
+        echo '<p><a class="button" href="'.esc_url(self::tab_url('sources')).'">'.esc_html__('Back to Source Folders','mad4b-site-control-plane').'</a></p>';
+        $source=is_string($id)&&preg_match('/^[a-f0-9]{64}$/D',$id)?MAD4B_SCP_Context_Authority::source($id):null;
+        $site=class_exists('MAD4B_SCP_Site_Profile',false)?(string)MAD4B_SCP_Site_Profile::site_uuid():'';
+        if(!is_array($source)||($source['source_id']??null)!==$id
+            ||($source['site_uuid']??null)!==$site||($source['provider']??null)!=='google_drive'){
+            echo '<p>'.esc_html__('Registered source unavailable for this Site Profile.','mad4b-site-control-plane').'</p>';return;
+        }
+        $progress=self::source_progress($source);
+        echo '<p><code>'.esc_html($progress['state']).'</code></p>';
+        if($progress['current_projection']){
+            $c=$progress['counts'];
+            echo '<p>'.esc_html(sprintf('Step %d · Observed normalized %d · Deferred %d · Pending files %d · Pending folders %d · Change pages %d',
+                $c['checkpoint_revision'],$c['verified_files'],$c['deferred_files'],$c['pending_files'],$c['queued_folders'],$c['observed_change_pages'])).'</p>';
+        }
+        $indexed=MAD4B_SCP_Drive_Scan_Continuation::partial_index_observation($id,$site);
+        if(is_array($indexed))echo '<p>'.esc_html(sprintf(
+            'Historical partial index: %d assets. Current provider freshness and audit chain not verified.',
+            $indexed['indexed_count'])).'</p>';
+        echo '<p>'.esc_html__('This page shows stored observations only. It does not verify a sealed checkpoint, contact Drive, restart a scan, index assets or approve content. Use the original Source Folders scan action to continue.','mad4b-site-control-plane').'</p>';
+        echo '<p><a class="button" href="'.esc_url(self::tab_url('review')).'">'.esc_html__('Open Review Workspace','mad4b-site-control-plane').'</a></p>';
+    }
+
 	private static function render_sources() {
 		$sources = MAD4B_SCP_Context_Authority::sources();
 		$connection = MAD4B_SCP_Google_Drive_Context::connection_status();
@@ -1999,38 +2039,15 @@ final class MAD4B_SCP_Context_Admin_UI {
 				submit_button( __( 'Save', 'mad4b-site-control-plane' ), 'secondary small', 'submit', false );
 			}
 			echo '</form></td><td>' . esc_html( $source['task_scope'] ? $source['task_scope'] : '—' ) . '</td>';
-            $progress=array();
-            if(class_exists('MAD4B_SCP_Drive_Scan_Continuation',false)
-                ||is_readable(__DIR__.'/class-mad4b-scp-drive-scan-continuation.php')){
-                require_once __DIR__.'/class-mad4b-scp-drive-scan-continuation.php';
-                $progress=get_option(MAD4B_SCP_Drive_Scan_Continuation::progress_option_name(
-                    (string)$source['source_id']),array());
-            }
-            $active_progress=is_array($progress)
-                && ($progress['contract']??'')==='mad4b.scan-ui-progress.v1'
-                && ($source['provider']??null)==='google_drive'
-                && is_string($source['site_uuid']??null) && preg_match('/^[a-f0-9-]{36}$/D',$source['site_uuid'])
-                && ($progress['site_uuid']??null)===$source['site_uuid']
-                && ($progress['source_id']??null)===$source['source_id']
-                && ($progress['readonly_evidence']??null)===true
-                && ($progress['registry_mutation_performed']??null)===false
-                && is_int($progress['expires_at']??null) && $progress['expires_at']>time()
-                && (!array_key_exists('source_definition_sha256',$progress)
-                    || (is_string($progress['source_definition_sha256'])
-                        && hash_equals($progress['source_definition_sha256'],hash('sha256',wp_json_encode($source)))));
+            $progress=($source['provider']??null)==='google_drive'?self::source_progress($source):null;
+            $active_progress=is_array($progress)&&$progress['current_projection'];
             echo '<td>' . esc_html( $source['status'] );
             if($active_progress){
-                $label=($progress['change_observation_pending']??null)===true
-                    ? 'Change observation pending'
-                    : (($progress['inventory_complete']??null)===true
-                        ? 'Historical inventory observation' : 'Inventory progress observation');
+                $label=$progress['state']==='CHANGE_OBSERVATION_PENDING'?'Change observation pending':
+                    ($progress['state']==='INVENTORY_COMPLETION_OBSERVED'?'Historical inventory observation':'Inventory progress observation');
+                $c=$progress['counts'];
                 echo '<p class="description">'.esc_html__($label,'mad4b-site-control-plane')
-                    .' · Step '.(int)($progress['checkpoint_revision']??0)
-                    .' · Verified '.(int)($progress['verified_files']??0)
-                    .' · Deferred '.(int)($progress['deferred_files']??0);
-                if(($progress['change_observation_pending']??null)===true)
-                    echo ' · Pages '.(int)($progress['observed_change_pages']??0);
-                echo '</p>';
+                    .' · Step '.$c['checkpoint_revision'].' · Observed normalized '.$c['verified_files'].' · Deferred '.$c['deferred_files'].'</p>';
             }
             if(($source['provider']??null)==='google_drive'
                 &&($source['status']??null)==='partial_scan'
@@ -2043,7 +2060,7 @@ final class MAD4B_SCP_Context_Admin_UI {
             }
             echo '</td><td>' . esc_html( (string) $source['asset_count'] )
                 . '</td><td>' . esc_html( $source['last_synced_at'] ? $source['last_synced_at'] : 'Never' )
-                .($active_progress?' <span class="description">(scan checkpoint available)</span>':'').'</td>';
+                .($active_progress?' <span class="description">(current progress observation)</span>':'').'</td>';
 			echo '<td><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 			wp_nonce_field( self::ACTION_SCAN_SOURCE );
 			echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION_SCAN_SOURCE ) . '"><input type="hidden" name="source_id" value="' . esc_attr( $source['source_id'] ) . '">';
@@ -2063,6 +2080,8 @@ final class MAD4B_SCP_Context_Admin_UI {
                 ? __( 'Start / continue scan', 'mad4b-site-control-plane' )
                 : __( 'Scan now', 'mad4b-site-control-plane' ), 'secondary', 'submit', false );
             echo '</form>';
+            if(($source['provider']??null)==='google_drive')
+                echo '<p><a class="button" href="'.esc_url(self::tab_url('sources',['scan_source'=>$source['source_id']])).'">'.esc_html__('View scan progress','mad4b-site-control-plane').'</a></p>';
             if ( class_exists('MAD4B_SCP_Source_Lifecycle') ) {
                 $plan=MAD4B_SCP_Source_Lifecycle::archive_plan((string)$source['source_id']);
                 echo '<details class="mad4b-context-remove"><summary>'.esc_html__('Archive / detach','mad4b-site-control-plane').'</summary>';

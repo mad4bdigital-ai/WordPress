@@ -33,20 +33,38 @@ $id=str_repeat('a',64);$site='11111111-1111-4111-8111-111111111111';
 $source=MAD4B_SCP_Context_Authority::$sources['first-source'];
 $source['source_id']=$id;$source['site_uuid']=$site;$source['provider']='google_drive';
 MAD4B_SCP_Context_Authority::$sources=[$id=>$source];
+require_once dirname(__DIR__).'/includes/class-mad4b-scp-drive-scan-continuation.php';
 $key=MAD4B_SCP_Drive_Scan_Continuation::progress_option_name($id);
 $progress=['contract'=>'mad4b.scan-ui-progress.v1','source_id'=>$id,'site_uuid'=>$site,
  'expires_at'=>time()+600,'inventory_complete'=>true,'checkpoint_revision'=>3,'verified_files'=>4,'deferred_files'=>1,
- 'readonly_evidence'=>true,'registry_mutation_performed'=>false];
+ 'readonly_evidence'=>true,'registry_mutation_performed'=>false,
+ 'source_definition_sha256'=>hash('sha256',wp_json_encode($source)),'observed_registry_revision'=>6,
+ 'queued_folders'=>0,'pending_files'=>0,'observed_change_pages'=>0,'change_observation_pending'=>false];
 $GLOBALS['fixture_options'][$key]=array_replace($progress,['site_uuid'=>'22222222-2222-4222-8222-222222222222']);
-guard_admin('foreign site progress not rendered',strpos(render('render_sources'),'Inventory ready for review')===false);
+guard_admin('foreign site progress not rendered',strpos(render('render_sources'),'Historical inventory observation')===false);
 $GLOBALS['fixture_options'][$key]=$progress;
 guard_admin('historical observation label',strpos(render('render_sources'),'Historical inventory observation')!==false);
 $GLOBALS['fixture_options'][$key]=array_replace($progress,['readonly_evidence'=>false]);
 guard_admin('nonobservational progress not rendered',strpos(render('render_sources'),'Historical inventory observation')===false);
 $GLOBALS['fixture_options'][$key]=array_replace($progress,['expires_at'=>time()-1]);
-guard_admin('expired observation not current',strpos(render('render_sources'),'scan checkpoint available')===false);
+guard_admin('expired observation not current',strpos(render('render_sources'),'current progress observation')===false);
 $GLOBALS['fixture_options'][$key]=array_replace($progress,['source_definition_sha256'=>str_repeat('f',64)]);
-guard_admin('changed definition not current',strpos(render('render_sources'),'scan checkpoint available')===false);
+guard_admin('changed definition not current',strpos(render('render_sources'),'current progress observation')===false);
 $GLOBALS['fixture_options'][$key]=array_replace($progress,['inventory_complete'=>false,'change_observation_pending'=>true,'observed_change_pages'=>16]);
 guard_admin('pending changes rendered distinctly',strpos(render('render_sources'),'Change observation pending')!==false);
-echo 'CONTEXT_ADMIN_PROGRESS_SCOPE: PASS 6'.PHP_EOL;
+$GLOBALS['fixture_options'][$key]=array_replace($progress,['observed_registry_revision'=>5]);
+guard_admin('changed registry not current',strpos(render('render_sources'),'current progress observation')===false);
+$legacy=$progress;unset($legacy['source_definition_sha256']);
+$GLOBALS['fixture_options'][$key]=$legacy;
+guard_admin('unbound legacy projection not current',strpos(render('render_sources'),'current progress observation')===false);
+$GLOBALS['fixture_options'][$key]=array_replace($progress,['pending_files'=>1]);
+guard_admin('contradictory completion not current',strpos(render('render_sources'),'current progress observation')===false);
+$GLOBALS['fixture_options'][$key]=$progress;
+$method=new ReflectionMethod('MAD4B_SCP_Context_Admin_UI','render_scan_progress_page');
+$method->setAccessible(true);
+ob_start();$method->invoke(null,$id);$detail=ob_get_clean();
+guard_admin('read-only detail renders original counters',strpos($detail,'Observed normalized 4')!==false&&strpos($detail,'Deferred 1')!==false);
+guard_admin('detail has no form or automatic action',strpos($detail,'<form')===false&&strpos($detail,'does not verify a sealed checkpoint')!==false);
+ob_start();$method->invoke(null,str_repeat('b',64));$foreign=ob_get_clean();
+guard_admin('unknown source cannot expose counters',strpos($foreign,'Registered source unavailable')!==false&&strpos($foreign,'Observed normalized')===false);
+echo 'CONTEXT_ADMIN_PROGRESS_SCOPE: PASS 12'.PHP_EOL;
