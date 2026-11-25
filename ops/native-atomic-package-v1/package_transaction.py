@@ -30,21 +30,46 @@ def sync_dir(path):
     try:os.fsync(fd)
     finally:os.close(fd)
 
+def archive_members(entries, plugin):
+    """Pure archive layout validation for review; does not confer write authority."""
+    require(isinstance(plugin,str) and bool(plugin) and '/' not in plugin and plugin not in ('.','..') and chr(92) not in plugin,'PACKAGE_PLUGIN_INVALID')
+    require(0<len(entries)<=MAX_FILES and sum(x.file_size for x in entries)<=MAX_UNPACK,'PACKAGE_ZIP_LIMIT')
+    seen=set()
+    members=[]
+    for entry in entries:
+        path=PurePosixPath(entry.filename)
+        require(not path.is_absolute() and path.parts[:1]==(plugin,) and len(path.parts)>1
+                and '..' not in path.parts and not entry.is_dir()
+                and path.as_posix()==entry.filename and chr(92) not in entry.filename
+                and stat.S_IFMT(entry.external_attr>>16) in (0,stat.S_IFREG),'PACKAGE_ZIP_PATH_INVALID')
+        rel=PurePosixPath(*path.parts[1:]).as_posix()
+        require(rel not in seen,'PACKAGE_DUPLICATE_MEMBER')
+        seen.add(rel)
+        members.append((entry,rel))
+    require(not any(str(parent) in seen for rel in seen for parent in PurePosixPath(rel).parents if str(parent)!='.'),'PACKAGE_MEMBER_PATH_COLLISION')
+    return members
+
+
+def review_archive(archive, expected_sha, plugin):
+    """Read only: validate exact package and hash members, never stage or install."""
+    require(digest(archive)==expected_sha,'PACKAGE_ARCHIVE_DRIFT')
+    with zipfile.ZipFile(archive) as z:
+        members=archive_members(z.infolist(),plugin)
+        files={}
+        for entry,rel in members:
+            with z.open(entry) as src:
+                files[rel]={'sha256':hashlib.file_digest(src,'sha256').hexdigest(),'bytes':entry.file_size}
+    require(digest(archive)==expected_sha,'PACKAGE_ARCHIVE_DRIFT')
+    return {'plugin':plugin,'artifact_sha256':expected_sha,'files':files,'file_count':len(files),
+            'archive_layout_verified':True,'execution_authorized':False,'mutation_performed':False}
+
+
 def stage_package(archive,stage,expected_sha,preimage):
     require(digest(archive)==expected_sha,'PACKAGE_ARCHIVE_DRIFT')
     stage.mkdir(mode=0o700)
     desired={}
     with zipfile.ZipFile(archive) as z:
-        entries=z.infolist()
-        require(0<len(entries)<=MAX_FILES and sum(x.file_size for x in entries)<=MAX_UNPACK,'PACKAGE_ZIP_LIMIT')
-        for entry in entries:
-            path=PurePosixPath(entry.filename)
-            require(not path.is_absolute() and path.parts[:1]==(PLUGIN,) and len(path.parts)>1
-                    and '..' not in path.parts and not entry.is_dir()
-                    and path.as_posix()==entry.filename and '\\' not in entry.filename
-                    and stat.S_IFMT(entry.external_attr>>16) in (0,stat.S_IFREG),'PACKAGE_ZIP_PATH_INVALID')
-            rel=PurePosixPath(*path.parts[1:]).as_posix()
-            require(rel not in desired,'PACKAGE_DUPLICATE_MEMBER')
+        for entry,rel in archive_members(z.infolist(),PLUGIN):
             dest=stage/rel;dest.parent.mkdir(parents=True,exist_ok=True)
             mode=preimage.get(rel,{}).get('mode',0o644)
             require(type(mode) is int and mode>=0 and mode<=0o777,'PACKAGE_FILE_MODE_INVALID')

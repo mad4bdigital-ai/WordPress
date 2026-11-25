@@ -31,6 +31,26 @@ class Tx(unittest.TestCase):
     def test_live_drift(self):
         (self.live/'a.php').write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError,'LIVE_PREIMAGE_DRIFT'):self.run_tx()
+    def test_review_other_plugin_does_not_authorize_install(self):
+        archive=self.root/'other.zip'
+        with zipfile.ZipFile(archive,'w') as z:z.writestr('dynamic-filter-seo-bridge/main.php',b'candidate')
+        row=review_archive(archive,digest(archive),'dynamic-filter-seo-bridge')
+        self.assertEqual(row['file_count'],1)
+        self.assertFalse(row['execution_authorized'])
+        self.assertFalse(row['mutation_performed'])
+        self.assertEqual(inventory(self.live),self.before)
+        self.assertFalse((self.private/'exchange').exists())
+        with self.assertRaisesRegex(ValueError,'ZIP_PATH_INVALID'):
+            review_archive(archive,digest(archive),PLUGIN)
+    def test_review_rejects_member_parent_collision(self):
+        archive=self.root/'collision.zip'
+        with zipfile.ZipFile(archive,'w') as z:
+            z.writestr(PLUGIN+'/a',b'file');z.writestr(PLUGIN+'/a/b',b'other')
+        with self.assertRaisesRegex(ValueError,'MEMBER_PATH_COLLISION'):
+            review_archive(archive,digest(archive),PLUGIN)
+    def test_review_rejects_archive_digest_mismatch(self):
+        with self.assertRaisesRegex(ValueError,'ARCHIVE_DRIFT'):
+            review_archive(self.archive,'0'*64,PLUGIN)
     def test_bad_archive(self):
         with zipfile.ZipFile(self.archive,'a') as z:z.writestr(PLUGIN+'/../outside.php',b'bad')
         self.plan['artifact_sha256']=digest(self.archive)
