@@ -26,8 +26,7 @@ final class ActiveFacetLanguageSwitcher {
         if (!$mapping) { return; }
         $path = plugin_dir_path(DFSB_MAIN_FILE).'assets/js/dfsb-wpml-filter-switcher.js';
         if (!is_file($path)) { return; }
-        $version = in_array(wp_get_environment_type(), ['local','development','staging'], true)
-            ? (string)filemtime($path) : DFSB_ASSET_VERSION;
+        $version = \DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/js/dfsb-wpml-filter-switcher.js');
         wp_enqueue_script('dfsb-wpml-filter-switcher',
             plugins_url('assets/js/dfsb-wpml-filter-switcher.js', DFSB_MAIN_FILE),
             ['etg-dfsb-ajax-filter-state'], $version, true);

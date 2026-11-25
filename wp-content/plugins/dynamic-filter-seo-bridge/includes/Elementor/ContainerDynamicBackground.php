@@ -29,36 +29,30 @@ final class ContainerDynamicBackground {
 
     public function enqueueAssets(): void {
         if (is_admin()) { return; }
-        $version=defined('DFSB_ASSET_VERSION') ? DFSB_ASSET_VERSION : DFSB_VERSION;
-        $labVersion=function_exists('wp_get_environment_type') && wp_get_environment_type()==='local';
-        $cssFile=dirname(DFSB_MAIN_FILE).'/assets/css/container-dynamic-background.css';
-        $jsFile=dirname(DFSB_MAIN_FILE).'/assets/js/container-dynamic-background.js';
-        $editorialFile=dirname(DFSB_MAIN_FILE).'/assets/css/dfsb-archive-editorial.css';
         wp_enqueue_style(
             'etg-dfsb-container-background',
             plugins_url('assets/css/container-dynamic-background.css', DFSB_MAIN_FILE),
             array(),
-            $labVersion && is_file($cssFile) ? (string)filemtime($cssFile) : $version
+            \DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/css/container-dynamic-background.css')
         );
         wp_enqueue_style(
             'dfsb-archive-editorial',
             plugins_url('assets/css/dfsb-archive-editorial.css', DFSB_MAIN_FILE),
             array('etg-dfsb-container-background'),
-            $labVersion && is_file($editorialFile) ? (string)filemtime($editorialFile) : $version
+            \DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/css/dfsb-archive-editorial.css')
         );
-        $editorialJsFile=dirname(DFSB_MAIN_FILE).'/assets/js/dfsb-archive-editorial.js';
         wp_enqueue_script(
             'dfsb-archive-editorial',
             plugins_url('assets/js/dfsb-archive-editorial.js', DFSB_MAIN_FILE),
             array(),
-            $labVersion && is_file($editorialJsFile) ? (string)filemtime($editorialJsFile) : $version,
+            \DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/js/dfsb-archive-editorial.js'),
             true
         );
         wp_enqueue_script(
             'etg-dfsb-container-background',
             plugins_url('assets/js/container-dynamic-background.js', DFSB_MAIN_FILE),
             array(),
-            $labVersion && is_file($jsFile) ? (string)filemtime($jsFile) : $version,
+            \DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/js/container-dynamic-background.js'),
             true
         );
     }

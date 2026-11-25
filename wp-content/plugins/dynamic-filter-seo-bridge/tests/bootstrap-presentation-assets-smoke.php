@@ -19,7 +19,7 @@ function wp_add_inline_script(...$args){$GLOBALS['inline'][]=$args;}
 function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
 function check($v,$m){if(!$v)throw new RuntimeException($m);}
 $root=dirname(__DIR__);define('DFSB_MAIN_FILE',$root.'/dynamic-filter-seo-bridge.php');define('DFSB_ASSET_VERSION','test');define('ARRAY_A','ARRAY_A');
-require $root.'/includes/Bootstrap.php';require $root.'/includes/WPML/ActiveFacetLanguageSwitcher.php';
+require $root.'/includes/Runtime/AssetVersion.php';require $root.'/includes/Bootstrap.php';require $root.'/includes/WPML/ActiveFacetLanguageSwitcher.php';
 $ref=new ReflectionClass(\DynamicFilterSEOBridge\Bootstrap::class);$b=$ref->newInstanceWithoutConstructor();$method=$ref->getMethod('registerPresentationAssets');$endpoint=new \DynamicFilterSEOBridge\Presentation\AjaxPresentationEndpoint();
 $GLOBALS['hooks']=[];$method->invoke($b,$endpoint,true,['jet_engine'],['jet_smart_filters']);check(!$GLOBALS['hooks'],'blocked migration remains inert');
 $method->invoke($b,$endpoint,false,[],[]);check(!$GLOBALS['hooks'],'no declared adapter remains inert');

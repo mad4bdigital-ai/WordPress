@@ -49,7 +49,7 @@ final class DynamicTagRegistrar {
             'etg-dfsb-elementor-dynamic-tag-editor',
             plugins_url('assets/css/elementor-dynamic-tag-editor.css', DFSB_MAIN_FILE),
             array(),
-            defined('DFSB_ASSET_VERSION') ? DFSB_ASSET_VERSION : DFSB_VERSION
+            \DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/css/elementor-dynamic-tag-editor.css')
         );
     }
     public function register($manager):void{
