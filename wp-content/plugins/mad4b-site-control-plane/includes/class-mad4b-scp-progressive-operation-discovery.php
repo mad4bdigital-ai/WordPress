@@ -19,7 +19,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	}
 
 	public static function facet_fields() {
-		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis');
+		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis');
 	}
 	private static function provider_index() {
 		$index=array();
@@ -53,6 +53,11 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		$name = (string) ( $row['target_ability_name'] ?? $row['id'] ?? '' );
 		$parts = explode( '/', $name, 2 );
 		$namespace = count( $parts ) === 2 ? $parts[0] : '';
+		// Canonical operations have a separate executor identity. An exact
+		// declared ability namespace is descriptive even if not yet registered.
+		$executor=(string)($row['executor']??'');
+		if($namespace===''&&preg_match('#^([a-z][a-z0-9._-]*)/[a-z][a-z0-9._-]+$#D',$executor,$m)) $namespace=$m[1];
+
 		$tokens = preg_split( '/[._-]+/', end( $parts ), -1, PREG_SPLIT_NO_EMPTY );
 		$evidence=$row['provider_declarations']??array();
 		$providers=$evidence['providers']??array();$adapters=$evidence['adapters']??array();$caps=$evidence['capabilities']??array();
@@ -72,6 +77,17 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			'provider_basis' => $providers?'runtime_adapter_declaration':($namespace!==''?'ability_namespace_not_verified_provider':'unclassified'),
 			'classification_basis' => $caps?'reviewed_capability_policy_overlay':($canonical?'canonical_target_kind':'runtime_identity_and_category'),
 		);
+	}
+
+	// Preserve every declared membership instead of hiding ambiguous providers
+	// in a single "multiple" bucket when a client drills down.
+	private static function matches_facet(array $row,array $tags,$field,$value) {
+		if (($tags[$field]??null)===$value) return true;
+		$map=array('provider'=>'providers','adapter'=>'adapters','capability'=>'capabilities');
+		if(isset($map[$field])) return in_array($value,$row['provider_declarations'][$map[$field]]??array(),true);
+		if($field==='semantic_family') foreach($row['provider_declarations']['capabilities']??array() as $cap)
+			if(explode('.',$cap,2)[0]===$value) return true;
+		return false;
 	}
 
 	/** The catalog is the authority; no caller-controlled definitions allowed. */
@@ -176,19 +192,20 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	}
 
 	/** Deterministic matching. An ambiguous match is never silently chosen. */
-	public static function select( array $catalog, $query, $limit = null, $offset = 0, array $filters = array(), $group_by = '' ) {
+	public static function select( array $catalog, $query, $limit = null, $offset = 0, array $filters = array(), $group_by = '', array $hierarchy = array(), array $primary_filters = array() ) {
 		$q = self::normalize( str_replace( '/', '.', (string) $query ) );
 		$terms = preg_split( '/\s+/', $q, -1, PREG_SPLIT_NO_EMPTY );
 		$offset = max( 0, (int) $offset );
 		$explicit = null !== $limit;
 		// Explicit page size remains a ceiling, not an inventory budget.
 		$limit = $explicit ? max( 1, min( self::MAX_PAGE_SIZE, (int) $limit ) ) : self::MAX_PAGE_SIZE;
-		$page = array(); $groups = array(); $match_count = 0; $first_match = null;
+		$page = array(); $groups = array(); $paths = array(); $match_count = 0; $first_match = null;
 		foreach ( $catalog['operations'] ?? array() as $row ) {
 			if ( ! is_array( $row ) ) continue;
 			$tags = self::tags( $row );
+			foreach($primary_filters as $field=>$value) if(($tags[$field]??null)!==$value) continue 2;
 			foreach ( $filters as $field => $value ) {
-				if ( ( $tags[$field] ?? null ) !== $value ) continue 2;
+				if ( !self::matches_facet($row,$tags,$field,$value) ) continue 2;
 			}
 			$fields = array( $row['id'] ?? '', $row['planner'] ?? '', $row['executor'] ?? '', $row['kind'] ?? '' );
 			$fields = array_merge( $fields, array_values( $tags ), $row['provider_declarations']['providers']??array(), $row['provider_declarations']['adapters']??array(), $row['provider_declarations']['capabilities']??array(), is_array( $row['supports'] ?? null ) ? $row['supports'] : array() );
@@ -196,17 +213,22 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			foreach ( $terms as $term ) if ( strpos( $haystack, $term ) === false ) continue 2;
 			$row['classification'] = $tags;
 			if ( 0 === $match_count ) $first_match = $row;
-			if ( '' !== $group_by ) {
+			if ( $hierarchy ) {
+				$path=array();foreach($hierarchy as $field)$path[$field]=$tags[$field]??'unclassified';
+				$key=json_encode($path,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+				if(!is_string($key)) $key='{}';
+				$paths[$key]=$path;$groups[$key]=($groups[$key]??0)+1;
+			} elseif ( '' !== $group_by ) {
 				$key = $tags[$group_by] ?? 'unclassified';
 				$groups[$key] = ( $groups[$key] ?? 0 ) + 1;
 			} elseif ( $match_count >= $offset && count( $page ) < $limit ) $page[] = $row;
 			++$match_count;
 		}
 		$total = $match_count;
-		if ( '' !== $group_by ) {
+		if ( '' !== $group_by || $hierarchy ) {
 			ksort( $groups, SORT_STRING ); $total = count( $groups );
 			foreach ( array_slice( $groups, $offset, $limit, true ) as $key => $count )
-				$page[] = array( 'group' => (string) $key, 'operation_count' => $count );
+				$page[] = $hierarchy ? array('path'=>$paths[$key],'operation_count'=>$count,'drilldown_filters'=>$filters,'drilldown_primary_filters'=>array_merge($primary_filters,$paths[$key])) : array( 'group' => (string) $key, 'operation_count' => $count );
 		}
 		// Adapt to search breadth. A broad browse returns a compact page; a
 		// focused search can return more. The remaining matches stay discoverable.
@@ -216,13 +238,13 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		}
 		return array(
 			'contract' => self::CONTRACT,
-			'query' => $q, 'filters' => $filters, 'group_by' => $group_by,
-			'match_count' => $match_count, 'group_count' => '' !== $group_by ? $total : null,
+			'query' => $q, 'filters' => $filters, 'group_by' => $group_by, 'hierarchy'=>$hierarchy,'primary_filters'=>$primary_filters,
+			'match_count' => $match_count, 'group_count' => ('' !== $group_by || $hierarchy) ? $total : null,
 			'count' => count( $page ), 'page_size' => $limit, 'adaptive_page_size' => ! $explicit,
 			'results' => $page,
 			'next_offset' => $offset < $total && $total - $offset > count( $page ) ? $offset + count( $page ) : null,
-			'unambiguous' => '' === $group_by && 1 === $match_count,
-			'auto_selection' => '' === $group_by && 1 === $match_count ? $first_match : null,
+			'unambiguous' => '' === $group_by && !$hierarchy && 1 === $match_count,
+			'auto_selection' => '' === $group_by && !$hierarchy && 1 === $match_count ? $first_match : null,
 			'ambiguous_selection_rejected' => $match_count > 1,
 			'executor_invoked' => false, 'read_only' => true, 'mutation_performed' => false,
 		);

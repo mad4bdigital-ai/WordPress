@@ -73,6 +73,8 @@ final class MAD4B_SCP_Progressive_Requirements {
 					'offset' => array( 'type' => 'integer', 'minimum' => 0 ),
 					'include_descriptor' => array('type'=>'boolean'),
 					'group_by' => array('type'=>'string','enum'=>MAD4B_SCP_Progressive_Operation_Discovery::facet_fields()),
+					'hierarchy' => array('type'=>'array','minItems'=>1,'maxItems'=>count(MAD4B_SCP_Progressive_Operation_Discovery::facet_fields()),'uniqueItems'=>true,'items'=>array('type'=>'string','enum'=>MAD4B_SCP_Progressive_Operation_Discovery::facet_fields())),
+					'primary_filters' => array('type'=>'object','additionalProperties'=>false,'properties'=>array_fill_keys(MAD4B_SCP_Progressive_Operation_Discovery::facet_fields(),array('type'=>'string','maxLength'=>160))),
 					'filters' => array('type'=>'object','additionalProperties'=>false,'properties'=>array_fill_keys(
 						MAD4B_SCP_Progressive_Operation_Discovery::facet_fields(), array('type'=>'string','maxLength'=>160))),
 				);
@@ -102,22 +104,32 @@ final class MAD4B_SCP_Progressive_Requirements {
 	/** Enumerate the live registry and registered provider contracts; no execution. */
 	public static function discover( $input = array() ) {
 		if ( ! is_array( $input ) || array_diff( array_keys( $input ),
-			array( 'intent', 'limit', 'offset', 'operation_id', 'filters', 'group_by', 'include_descriptor' ) ) )
+			array( 'intent', 'limit', 'offset', 'operation_id', 'filters', 'group_by', 'include_descriptor', 'hierarchy', 'primary_filters' ) ) )
 			return new WP_Error( 'mad4b_progressive_discovery_invalid',
 				'Only bounded discovery intent and pagination may be supplied.' );
 		$fields=MAD4B_SCP_Progressive_Operation_Discovery::facet_fields();
 		$filters=$input['filters']??array();$group=$input['group_by']??'';
 		if(!is_array($filters)||array_diff(array_keys($filters),$fields)||!is_string($group)||($group!==''&&!in_array($group,$fields,true)))
 			return new WP_Error('mad4b_progressive_filter_invalid','Invalid catalog classification filter.');
+		$primary=$input['primary_filters']??array();
+		if(!is_array($primary)||array_diff(array_keys($primary),$fields)) return new WP_Error('mad4b_progressive_filter_invalid','Invalid primary facet.');
+		foreach($primary as $value) if(!is_string($value)||strlen($value)>160) return new WP_Error('mad4b_progressive_filter_invalid','Invalid primary facet value.');
+		$hierarchy=$input['hierarchy']??array();
+		if(!is_array($hierarchy)||array_values($hierarchy)!==$hierarchy||count($hierarchy)>count($fields)||($hierarchy&&$group!==''))
+			return new WP_Error('mad4b_progressive_hierarchy_invalid','Select a unique ordered hierarchy or a single grouping.');
+		foreach($hierarchy as $field) if(!is_string($field)||!in_array($field,$fields,true))
+			return new WP_Error('mad4b_progressive_hierarchy_invalid','Unknown hierarchy dimension.');
+		if(count(array_unique($hierarchy))!==count($hierarchy))
+			return new WP_Error('mad4b_progressive_hierarchy_invalid','Duplicate hierarchy dimension.');
 		foreach($filters as $value) if(!is_string($value)||strlen($value)>160)
 			return new WP_Error('mad4b_progressive_filter_invalid','Invalid catalog classification value.');
 		$catalog = MAD4B_SCP_Progressive_Operation_Discovery::catalog( self::$providers );
 		if ( is_wp_error( $catalog ) ) return $catalog;
 		$query = (string) ( $input['intent'] ?? $input['operation_id'] ?? '' );
 		$result = MAD4B_SCP_Progressive_Operation_Discovery::select(
-			$catalog, $query, $input['limit'] ?? null, $input['offset'] ?? 0, $filters, $group );
+			$catalog, $query, $input['limit'] ?? null, $input['offset'] ?? 0, $filters, $group, $hierarchy, $primary );
 		foreach ( $result['results'] as &$row ) {
-			if ( '' !== $group ) continue;
+			if ( '' !== $group || $hierarchy ) continue;
 			if (true===($input['include_descriptor']??false)) {
 				$name=(string)($row['executor']??'');
 				$row['descriptor_evidence']=array('state'=>'UNAVAILABLE','authorizing'=>false);

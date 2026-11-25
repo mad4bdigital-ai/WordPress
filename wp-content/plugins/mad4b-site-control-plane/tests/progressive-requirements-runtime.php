@@ -331,4 +331,22 @@ check($provider_match['match_count']===1,'Runtime provider and reviewed semantic
 $tag=$provider_match['results'][0]['classification'];
 check($tag['namespace']==='vendor'&&$tag['capability']==='travel.create'&&$tag['adapter']==='cruise_adapter'&&$tag['provider_basis']==='runtime_adapter_declaration','Provider provenance lost');
 check(!$provider_match['results'][0]['capability_verified'],'Metadata must not certify execution');
+$h=MAD4B_SCP_Progressive_Requirements::discover(array('hierarchy'=>array('semantic_family','provider','function'),'filters'=>array('provider'=>'actual_vendor')));
+check(!is_wp_error($h)&&$h['match_count']===1&&$h['group_count']===1&&!$h['unambiguous'],'Hierarchical discovery must not select an executor');
+check($h['results'][0]['path']===array('semantic_family'=>'travel','provider'=>'actual_vendor','function'=>'cruise'),'Hierarchy path is derived from actual data');
+check($h['results'][0]['drilldown_filters']['provider']==='actual_vendor','Missing drilldown filter');
+check($h['results'][0]['drilldown_primary_filters']['semantic_family']==='travel','Missing exact path constraint');
+check(is_wp_error(MAD4B_SCP_Progressive_Requirements::discover(array('hierarchy'=>array('provider','provider')))),'Duplicate dimensions rejected');
+$multi=array('operations'=>array(array('id'=>'ability.vendor.create-cruise','target_ability_name'=>'vendor/create-cruise','provider_declarations'=>array('providers'=>array('a','b'),'capabilities'=>array('travel.create','booking.create')))));
+$m=MAD4B_SCP_Progressive_Operation_Discovery::select($multi,'',null,0,array('provider'=>'b','semantic_family'=>'booking'));
+check($m['match_count']===1&&$m['results'][0]['classification']['provider']==='multiple','Multi-provider membership must be discoverable');
+$multi['operations'][]=array('id'=>'ability.vendor.single','target_ability_name'=>'vendor/single','provider_declarations'=>array('providers'=>array('b')));
+$g=MAD4B_SCP_Progressive_Operation_Discovery::select($multi,'',100,0,array('provider'=>'b'),'',array('provider'));
+foreach($g['results'] as $group){
+ $d=MAD4B_SCP_Progressive_Operation_Discovery::select($multi,'',100,0,$group['drilldown_filters'],'',array(),$group['drilldown_primary_filters']);
+ check($d['match_count']===$group['operation_count'],'Drilldown must reproduce exclusive group count');
+}
+
+$canonical=MAD4B_SCP_Progressive_Operation_Discovery::select(array('operations'=>array(array('id'=>'x.y','executor'=>'vendor/execute','capability_family'=>'canonical_operation_registry'))),'',null,0);
+check($canonical['results'][0]['classification']['namespace']==='vendor'&&$canonical['results'][0]['classification']['provider_basis']==='ability_namespace_not_verified_provider','Canonical namespace must not imply provider verification');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
