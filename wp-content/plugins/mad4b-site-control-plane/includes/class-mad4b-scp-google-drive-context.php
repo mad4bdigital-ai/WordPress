@@ -1548,6 +1548,42 @@ final class MAD4B_SCP_Google_Drive_Context {
 		return true;
 	}
 
+	/**
+	 * Read a bounded sequence through the existing provider and original token.
+	 * Partial or malformed feeds never prove freshness. Tokens stay internal.
+	 */
+	private static function observe_scan_change_pages(string $token,array $inventory,callable $fetch,int $max_pages=8) {
+		$seen=[];$all=[];$max_pages=max(1,min(8,$max_pages));
+		for($page=1;$page<=$max_pages;$page++){
+			if($token===''||strlen($token)>2048||isset($seen[$token]))
+				return new WP_Error('mad4b_scan_change_response_invalid','Drive change pagination is invalid.');
+			$seen[$token]=true;
+			$result=$fetch($token);
+			if(is_wp_error($result))return $result;
+			$classified=self::classify_scan_change_response($result,$inventory);
+			if(is_wp_error($classified)&&!in_array($classified->get_error_code(),
+				['mad4b_scan_provider_changed','mad4b_scan_change_observation_incomplete'],true))return $classified;
+			foreach(($result['changes']??[]) as $change)$all[]=$change;
+			if(count($all)>200)return new WP_Error('mad4b_scan_change_observation_incomplete','Bounded change observation capacity reached.');
+			$next=$result['nextPageToken']??'';
+			if($next===''){
+				$terminal=$result['newStartPageToken']??'';
+				if($terminal==='')return new WP_Error('mad4b_scan_change_observation_incomplete','Drive change observation is not terminal.');
+				$combined=self::classify_scan_change_response(['kind'=>'drive#changeList',
+				 'changes'=>$all,'newStartPageToken'=>$terminal],$inventory);
+				if(is_wp_error($combined)&&$combined->get_error_code()==='mad4b_scan_provider_changed'){
+					$data=$combined->get_error_data();$data['observed_page_count']=$page;
+					return new WP_Error('mad4b_scan_provider_changed','Drive reported a change; source relevance requires independent review.',$data);
+				}
+				return $combined;
+			}
+			if(isset($seen[$next])||strlen($next)>2048)
+				return new WP_Error('mad4b_scan_change_response_invalid','Drive change pagination is invalid.');
+			$token=$next;
+		}
+		return new WP_Error('mad4b_scan_change_observation_incomplete','Bounded change observation requires additional pages.');
+	}
+
 	/** One bounded page under the existing source/brand/OAuth identity. */
 	public static function scan_source_page( array $source, array $input ) {
 		if ( ! class_exists( 'MAD4B_SCP_Drive_Scan_Continuation' ) ) require_once __DIR__ . '/class-mad4b-scp-drive-scan-continuation.php';
@@ -1588,10 +1624,12 @@ final class MAD4B_SCP_Google_Drive_Context {
 						$result=self::api_get(self::DRIVE_API.'/changes/startPageToken?'.http_build_query($params,'','&',PHP_QUERY_RFC3986));
 						return is_wp_error($result)?$result:($result['startPageToken']??'');
 					}
-					$params+=array('pageToken'=>$data['change_token'],'pageSize'=>1,'includeItemsFromAllDrives'=>'true',
+					$params+=array('pageSize'=>25,'includeItemsFromAllDrives'=>'true',
 						'fields'=>'kind,nextPageToken,newStartPageToken,changes(fileId,removed,file(id,parents,mimeType,trashed))');
-					$result=self::api_get(self::DRIVE_API.'/changes?'.http_build_query($params,'','&',PHP_QUERY_RFC3986));
-					return self::classify_scan_change_response($result,$data);
+					return self::observe_scan_change_pages($data['change_token'],$data,static function($token)use($params){
+						$params['pageToken']=$token;
+						return self::api_get(self::DRIVE_API.'/changes?'.http_build_query($params,'','&',PHP_QUERY_RFC3986));
+					});
 				}
 				if ( 'list' === $action ) {
 					$id=self::bounded_drive_id($data['id']);

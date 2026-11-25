@@ -124,3 +124,43 @@ foreach($cases as [$label,$id,$removed,$file,$expected]){
  }
  echo 'PASS impact '.$label.PHP_EOL;
 }
+
+// Verify the original change feed across bounded pages. No live calls.
+if(!method_exists($c,'observe_scan_change_pages')){fwrite(STDERR,"FAIL change page traversal missing\n");exit(1);}
+$observe=new ReflectionMethod($c,'observe_scan_change_pages');$observe->setAccessible(true);
+$state=['root'=>['id'=>'fixture-root'],'seen'=>['fixture-root'=>true],'recursive'=>true];
+$first=['kind'=>'drive#changeList','changes'=>[['fileId'=>'fixture-a']],'nextPageToken'=>'page-two'];
+$second=['kind'=>'drive#changeList','changes'=>[['fileId'=>'fixture-b']],'newStartPageToken'=>'terminal-token'];
+$pages=['start'=>$first,'page-two'=>$second];$calls=[];
+$fetch=static function($token)use(&$pages,&$calls){$calls[]=$token;return $pages[$token]??new WP_Error('fixture_missing_page');};
+$got=$observe->invoke(null,'start',$state,$fetch,4);
+$data=$got->get_error_data();
+if($got->get_error_code()!=='mad4b_scan_provider_changed'||($data['observed_change_count']??null)!==2
+ ||($data['change_feed_terminal']??null)!==true||($data['observed_page_count']??null)!==2
+ ||$calls!==['start','page-two']||strpos(json_encode($data),'page-two')!==false){
+ fwrite(STDERR,"FAIL complete multipage change observation\n");exit(1);
+}
+echo "PASS complete multipage change observation\n";
+$pages=['start'=>['kind'=>'drive#changeList','changes'=>[],'nextPageToken'=>'page-two'],
+ 'page-two'=>['kind'=>'drive#changeList','changes'=>[],'newStartPageToken'=>'terminal-token']];
+$calls=[];$got=$observe->invoke(null,'start',$state,$fetch,4);
+if($got!==true||count($calls)!==2){fwrite(STDERR,"FAIL terminal empty after pagination\n");exit(1);}
+echo "PASS terminal empty after pagination\n";
+$pages=['start'=>$first,'page-two'=>['kind'=>'drive#changeList','changes'=>[],'nextPageToken'=>'start']];
+$calls=[];$got=$observe->invoke(null,'start',$state,$fetch,4);
+if($got->get_error_code()!=='mad4b_scan_change_response_invalid'||count($calls)!==2){fwrite(STDERR,"FAIL repeated page token\n");exit(1);}
+echo "PASS repeated page token\n";
+$pages=['start'=>$first,'page-two'=>$second];$calls=[];
+$got=$observe->invoke(null,'start',$state,$fetch,1);
+if($got->get_error_code()!=='mad4b_scan_change_observation_incomplete'||count($calls)!==1){
+ fwrite(STDERR,"FAIL bounded observation never certifies partial feed\n");exit(1);
+}
+echo "PASS bounded observation never certifies partial feed\n";
+$pages=['start'=>$first,'page-two'=>new WP_Error('fixture_network_error')];$calls=[];
+$got=$observe->invoke(null,'start',$state,$fetch,4);
+if($got->get_error_code()!=='fixture_network_error'){fwrite(STDERR,"FAIL later provider error preserved\n");exit(1);}
+echo "PASS later provider error preserved\n";
+$pages=['start'=>$first,'page-two'=>array_replace($second,['changes'=>null])];$calls=[];
+$got=$observe->invoke(null,'start',$state,$fetch,4);
+if($got->get_error_code()!=='mad4b_scan_change_response_invalid'){fwrite(STDERR,"FAIL malformed later page\n");exit(1);}
+echo "PASS malformed later page\n";
