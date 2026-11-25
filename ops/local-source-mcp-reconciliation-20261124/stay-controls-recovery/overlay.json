@@ -1,0 +1,7 @@
+{
+  "path": "wp-content/mu-plugins/mad4b-stay-pricing-admin/panel.html",
+  "source_sha256": "6bf1629808d1306f680fbdb290059697c7613e1029a8dc11436b981de1ba6c0b",
+  "wayfa_sha256": "9244fe46c008fd0fda1c8fca54f6b7f6f81b34462a408720f95bc66c7265687e",
+  "difference": "company label only",
+  "deployment_performed": false
+}
