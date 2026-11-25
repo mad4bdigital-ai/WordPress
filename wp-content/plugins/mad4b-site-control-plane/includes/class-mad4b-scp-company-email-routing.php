@@ -320,20 +320,26 @@ final class MAD4B_SCP_Company_Email_Routing {
         if (true !== MAD4B_SCP_Company_Communication::canSend()) return '';
         $type = (string)($notification['sendTo']['type'] ?? '');
         if ($type !== 'email') {
-            return $config['notify_traveler'] === 'enabled' ? $address : '';
+            // Managed administrative notices never become traveler field notices.
+            return !$managed && $config['notify_traveler'] === 'enabled' ? $address : '';
         }
         $name = (string)($notification['name'] ?? '');
         if ($name === '') return '';
         $formId = (int)($form->id ?? 0);
         $matched = [];
-        foreach (self::bindings() as $entry) {
+        $position=0;
+        // Detect ambiguity over the entire saved identity-bound registry.
+        // Keep the original execution window: discovery is not admission.
+        foreach (self::binding_entries(self::identity()) as $entry) {
+            ++$position;
             if (!is_array($entry) || ($entry['consumer'] ?? '') !== 'fluent_forms') continue;
             if ((int)($entry['form_id'] ?? 0) !== $formId) continue;
             if (($entry['notification_name'] ?? '') !== $name) continue;
-            $matched[] = $entry;
+            $matched[] = ['entry'=>$entry,'within_runtime_window'=>$position<=200];
+            if(count($matched)>1)return '';
         }
-        if (count($matched) !== 1) return '';
-        $binding = $matched[0];
+        if (count($matched) !== 1 || !$matched[0]['within_runtime_window']) return '';
+        $binding = $matched[0]['entry'];
         $event = (string)($binding['event'] ?? '');
         if (!self::allowed_event($event)) return '';
         $feedId = (int)($binding['feed_id'] ?? 0);
@@ -348,6 +354,14 @@ final class MAD4B_SCP_Company_Email_Routing {
             || ($actual['name'] ?? '') !== $name
             || !hash_equals((string)$binding['source_sha256'], hash('sha256', (string)$row['value'])))
             return '';
+        $owner_events=['reservation_company_v1'=>'new_request','company_contact_v1'=>'traveler_support'];
+        $actual_owner=$actual['mad4b_native_owner']??null;
+        $provided_owner=$notification['mad4b_native_owner']??null;
+        if($managed || (is_string($actual_owner)&&isset($owner_events[$actual_owner]))){
+            if(!is_string($actual_owner)||!isset($owner_events[$actual_owner])
+                ||$actual_owner!==$provided_owner||$owner_events[$actual_owner]!==$event
+                ||($actual['sendTo']['type']??null)!=='email')return '';
+        }
         $plan = self::resolve('fluent_forms', $event, ['form_id' => $formId, 'feed_id' => $feedId]);
         return $plan['would_send'] ? implode(', ', $plan['recipients']) : '';
     }

@@ -240,5 +240,28 @@ $before=$GLOBALS['opts'];
 $page=$c::scan_legacy(0,200);
 email_assert($page['managed_feeds'][0]['binding_state']==='OUTSIDE_RUNTIME_BINDING_WINDOW','exact binding beyond runtime window is not an executable match');
 email_assert(count($c::bindings())===200&&$GLOBALS['opts']===$before,'original runtime binding window and stored options unchanged');
+// Runtime uses full registry ambiguity detection but retains its admitted window.
+$notice=$settings;$notice['enabled']=true;
+$wpdb->record=json_encode($notice);
+$binding['source_sha256']=hash('sha256',$wpdb->record);
+$GLOBALS['opts'][$c::BINDINGS_OPTION]['entries']=[$binding];
+email_assert($c::fluent_form_recipient('legacy@example.com',$notice,[],$form)==='ops@wayfatours.com','managed exact enabled native notice still routes');
+$GLOBALS['opts'][$c::BINDINGS_OPTION]['entries']=array_merge([$binding],array_fill(0,200,$other),[$binding]);
+email_assert($c::fluent_form_recipient('legacy@example.com',$notice,[],$form)==='','duplicate beyond execution window denies routing');
+$GLOBALS['opts'][$c::BINDINGS_OPTION]['entries']=array_merge(array_fill(0,200,$other),[$binding]);
+email_assert($c::fluent_form_recipient('legacy@example.com',$notice,[],$form)==='','outside admitted window remains denied');
+$GLOBALS['opts'][$c::BINDINGS_OPTION]['entries']=[$binding];
+$field=$notice;$field['sendTo']['type']='field';
+email_assert($c::fluent_form_recipient('traveler@example.com',$field,[],$form)==='','managed notice cannot use traveler field');
+$traveler=$field;unset($traveler['mad4b_native_owner']);
+email_assert($c::fluent_form_recipient('traveler@example.com',$traveler,[],$form)==='traveler@example.com','unrelated native traveler field stays functional');
+$wrong=$binding;$wrong['event']='traveler_support';
+$GLOBALS['opts'][$c::BINDINGS_OPTION]['entries']=[$wrong];
+email_assert($c::fluent_form_recipient('legacy@example.com',$notice,[],$form)==='','managed owner event mismatch denied');
+$GLOBALS['opts'][$c::BINDINGS_OPTION]['entries']=[$binding];
+$wrong=$notice;$wrong['mad4b_native_owner']='company_contact_v1';
+email_assert($c::fluent_form_recipient('legacy@example.com',$wrong,[],$form)==='','managed owner mismatch denied');
+$wrong=$notice;unset($wrong['mad4b_native_owner']);
+email_assert($c::fluent_form_recipient('legacy@example.com',$wrong,[],$form)==='','persisted managed identity cannot be hidden');
 echo 'PASS: COMPANY_EMAIL_ROUTING '.($GLOBALS['checks']??0).
  ' original cross-company and no-send preview checks'.PHP_EOL;
