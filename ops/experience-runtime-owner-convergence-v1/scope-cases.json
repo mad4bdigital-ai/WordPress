@@ -1,0 +1,124 @@
+[
+  {
+    "home": "https://demo.example",
+    "environment": "production",
+    "expect": true,
+    "label": "https production"
+  },
+  {
+    "home": "https://demo.example",
+    "environment": "staging",
+    "expect": true,
+    "label": "https staging"
+  },
+  {
+    "home": "http://demo.example",
+    "environment": "production",
+    "expect": false,
+    "label": "http production rejected"
+  },
+  {
+    "home": "http://demo.example",
+    "environment": "staging",
+    "expect": false,
+    "label": "http staging rejected"
+  },
+  {
+    "home": "https://demo.example",
+    "environment": "production",
+    "expect": true,
+    "label": "explicit production match",
+    "constants": {
+      "MAD4B_TENANT_ENVIRONMENT": "production"
+    }
+  },
+  {
+    "home": "https://demo.example",
+    "environment": "production",
+    "expect": false,
+    "label": "explicit mismatch rejected",
+    "constants": {
+      "MAD4B_TENANT_ENVIRONMENT": "staging"
+    }
+  },
+  {
+    "home": "https://demo.example",
+    "environment": "production",
+    "expect": false,
+    "label": "origin mismatch rejected",
+    "constants": {
+      "MAD4B_TENANT_ORIGIN": "https://other.example"
+    }
+  },
+  {
+    "home": "https://demo.example/?x=1",
+    "environment": "production",
+    "expect": false,
+    "label": "query rejected"
+  },
+  {
+    "home": "https://x:y@demo.example",
+    "environment": "production",
+    "expect": false,
+    "label": "credentials rejected"
+  },
+  {
+    "home": "https://demo.example",
+    "environment": "production",
+    "expect": true,
+    "label": "uuid exact",
+    "constants": {
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc"
+    },
+    "profile": {
+      "site_uuid": "12345678-1234-1234-1234-123456789abc"
+    },
+    "native_uuid": "12345678-1234-1234-1234-123456789abc"
+  },
+  {
+    "home": "https://demo.example",
+    "environment": "production",
+    "expect": false,
+    "label": "uuid profile mismatch",
+    "constants": {
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc"
+    },
+    "profile": {
+      "site_uuid": "22345678-1234-1234-1234-123456789abc"
+    }
+  },
+  {
+    "home": "https://demo.example",
+    "environment": "production",
+    "expect": false,
+    "label": "uuid native mismatch",
+    "constants": {
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc"
+    },
+    "native_uuid": "22345678-1234-1234-1234-123456789abc"
+  },
+  {
+    "home": "https://demo.example",
+    "environment": "production",
+    "expect": false,
+    "label": "invalid uuid",
+    "constants": {
+      "MAD4B_TENANT_SITE_UUID": "invalid"
+    }
+  },
+  {
+    "home": "https://another.example",
+    "environment": "production",
+    "expect": true,
+    "label": "separate enrolled origin",
+    "constants": {
+      "MAD4B_TENANT_ORIGIN": "https://another.example",
+      "MAD4B_TENANT_ENVIRONMENT": "production",
+      "MAD4B_TENANT_SITE_UUID": "22345678-1234-1234-1234-123456789abc"
+    },
+    "profile": {
+      "site_uuid": "22345678-1234-1234-1234-123456789abc"
+    },
+    "native_uuid": "22345678-1234-1234-1234-123456789abc"
+  }
+]
