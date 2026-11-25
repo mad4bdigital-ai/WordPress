@@ -51,5 +51,10 @@ $r=$c::process_one($issue,['site_uuid'=>$site]);
 origin_test(is_wp_error($r)&&$r->get_error_code()==='terms_unavailable'
  &&$GLOBALS['term_reads']===1,
  'Verified intake fails closed on independent taxonomy provider WP_Error');
-echo 'PASS: ORIGIN_EVIDENCE_WORKFLOW_ORIGINAL '.($GLOBALS['checks']??0).
+// The native pickup policy and dynamic location owner consume the same field.
+$origin=file_get_contents(dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-origin-evidence-workflow.php');
+origin_test(strpos($origin,"'itinerary_item_description','tour_highlights_content','_description','excerpt'")!==false
+ && strpos($origin,"'itinerary_item_description','highlight_rows'")===false,
+ 'Origin evidence uses the canonical highlights source without duplicate legacy read');
+echo 'PASS: ORIGIN_EVIDENCE_WORKFLOW_ORIGINAL ' .($GLOBALS['checks']??0).
  ' original intake author, site and source identity denials'.PHP_EOL;

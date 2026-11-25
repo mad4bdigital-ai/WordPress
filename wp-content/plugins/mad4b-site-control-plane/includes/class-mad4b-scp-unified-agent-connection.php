@@ -276,22 +276,40 @@ final class MAD4B_SCP_Unified_Agent_Connection {
         self::redirect( 'revoked' );
     }
 
-    /** Request-local health projection; no network or credential disclosure. */
+    /** Independent request-local observations; no grants or live handshake claims. */
     public static function health() {
         $oauth = MAD4B_SCP_ChatGPT_Connection_Admin_UI::status();
         $receipt = self::receipt();
         $fingerprint = hash( 'sha256', self::site_id() . '|' . home_url( '/' ) );
-        $matches = $receipt && isset( $receipt['site_fingerprint'] )
-            && hash_equals( $fingerprint, (string) $receipt['site_fingerprint'] );
+        $environment = self::environment();
+        $matches = self::site_ready() && is_array( $receipt )
+            && is_string( $receipt['site_fingerprint'] ?? null )
+            && hash_equals( $fingerprint, $receipt['site_fingerprint'] )
+            && (int) ( $receipt['wp_user_id'] ?? 0 ) === get_current_user_id()
+            && hash_equals( $environment, (string) ( $receipt['environment'] ?? '' ) );
         return array(
             'Identity' => self::site_ready() ? 'Enrolled site ready' : 'Enroll Site Profile first',
-            'Authentication' => ! empty( $oauth['ready_for_chatgpt_draft'] ) ? 'OAuth ready for consent' : 'OAuth needs setup',
-            'Grants' => $matches ? 'Agent configured; verified per request' : 'Setup pending',
-            'Tools' => ! empty( $oauth['gateway_registration_identity_ready'] ) ? 'Gateway registered' : 'Gateway not ready',
-            'Functional test' => ! empty( $oauth['external_connection_previously_verified'] )
-                ? 'Previously verified — live recheck required' : 'External test not yet verified',
-            'Credential Vault' => self::credential_record() ? 'Stored on server' : ( self::credential_available()
-                ? 'Available on explicit approval' : 'Not configured or unavailable' ),
+            'Authentication (local)' => ! empty( $oauth['ready_for_chatgpt_draft'] )
+                ? 'OAuth configuration ready; consent is independent' : 'OAuth needs setup',
+            'ChatGPT OAuth client' => ! empty( $oauth['dynamic_chatgpt_oauth_client_bound'] )
+                ? 'Client identity observed; not proof of MCP tools/list' : 'No bound client observed',
+            'MCP gateway' => ! empty( $oauth['gateway_registration_identity_ready'] )
+                ? 'Gateway registered locally; remote tools verified separately' : 'Gateway not ready',
+            'Agent wizard (optional)' => $matches
+                ? 'Matching setup receipt found; not an execution grant'
+                : 'No matching wizard receipt; OAuth and native host authority are independent',
+            'External MCP handshake' => ! empty( $oauth['external_connection_previously_verified'] )
+                ? 'Previously verified external session; live recheck required'
+                : ( ! empty( $oauth['external_connection_evidence_present'] )
+                    ? 'Persisted evidence unverified; live remote session not certified here'
+                    : 'No certified initialize + tools/list evidence recorded' ),
+            'Governed write' => 'production' === $environment
+                ? ( ! empty( $oauth['production_write_authority_effective'] )
+                    ? 'Runtime gate ready; operation-specific authority evaluated separately'
+                    : 'Runtime write authority blocked; separate from OAuth and MCP reads' )
+                : 'Write authority evaluated separately for each operation',
+            'Credential Vault (optional)' => self::credential_record() ? 'Stored on server'
+                : ( self::credential_available() ? 'Available on explicit approval' : 'Not configured or unavailable' ),
         );
     }
 

@@ -81,5 +81,26 @@ check_uac(!is_wp_error($delegated)&&$delegated['mode']==='ai_only'
 $human=$c::configure_review_policy('human_only',false);
 check_uac(!is_wp_error($human)&&$human['agent']===''&&MAD4B_SCP_Context_Authority::$writes===2,'human fallback independent');
 
+// Read-only health distinguishes local configuration from actual remote evidence.
+function get_option($key,$default=[]){return $GLOBALS['health_receipts']??$default;}
+class MAD4B_SCP_ChatGPT_Connection_Admin_UI {
+ static function status(){return ['ready_for_chatgpt_draft'=>true,'dynamic_chatgpt_oauth_client_bound'=>true,
+ 'gateway_registration_identity_ready'=>true,'external_connection_evidence_present'=>true,
+ 'external_connection_previously_verified'=>false,'production_write_authority_effective'=>false];}
+}
+$key=hash('sha256',MAD4B_SCP_Site_Profile::site_uuid().'|'.get_current_user_id());
+$record=['site_fingerprint'=>hash('sha256',MAD4B_SCP_Site_Profile::site_uuid().'|'.home_url('/')),
+ 'wp_user_id'=>7,'environment'=>'staging'];
+$GLOBALS['health_receipts']=[$key=>$record];
+$h=$c::health();
+check_uac(strpos($h['Agent wizard (optional)'],'not an execution grant')!==false,'wizard not grant');
+check_uac(strpos($h['External MCP handshake'],'unverified')!==false,'local evidence not handshake');
+check_uac(strpos($h['ChatGPT OAuth client'],'not proof')!==false,'OAuth identity not tools list');
+$GLOBALS['test_environment']='production';$h=$c::health();
+check_uac(strpos($h['Agent wizard (optional)'],'No matching')!==false,'wrong environment receipt denied');
+check_uac(strpos($h['Governed write'],'blocked')!==false,'production write independent');
+$GLOBALS['test_environment']='staging';
+$GLOBALS['health_receipts'][$key]['wp_user_id']=8;
+check_uac(strpos($c::health()['Agent wizard (optional)'],'No matching')!==false,'wrong user receipt denied');
 rmdir($base.'/vault');rmdir($base.'/www');rmdir($base);
 echo "UNIFIED_CONNECTION_RUNTIME: PASS".PHP_EOL;
