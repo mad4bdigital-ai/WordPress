@@ -38,4 +38,16 @@ workflow_check($c::assigned_user(['code'=>'media_license_review'])===0,
 $GLOBALS['candidates']=[(object)['ID'=>34]];
 workflow_check($c::assigned_user(['code'=>'media_license_review'])===34,
  'Unique verified owner role resolves consistently');
+$cost=['source'=>'mad4b-package-cost-readiness','code'=>'cp4_cost_123456789abc',
+ 'source_evidence'=>['contract'=>'mad4b.cp4-cost-readiness-alert.v1','owner_group'=>'supplier_contracting']];
+workflow_check($c::group_for_issue($cost)==='pricing','Deployed CP4 cost alert remains in native pricing owner group');
+$GLOBALS['settings']=['owners'=>['pricing'=>42,'general'=>51],'owner_roles'=>[]];
+workflow_check($c::assigned_user($cost)===42,'CP4 resolves the configured pricing owner');
+foreach(['source','code','source_evidence'] as $key){
+ $invalid=$cost;unset($invalid[$key]);
+ workflow_check($c::group_for_issue($invalid)==='general','Incomplete CP4 classification cannot claim pricing group');
+}
+workflow_check($c::group_for_issue(['code'=>'geo_transport_price_missing'])==='pricing','Newer transport pricing grouping retained');
+workflow_check($c::group_for_issue(['code'=>'dfsb_wpml_missing'])==='wpml','Newer DFSB translation grouping retained');
+workflow_check($c::group_for_issue(['source'=>'mad4b-rate-planner','source_evidence'=>['owner_group'=>'operations']])==='operations','Native planner owner group retained');
 echo 'PASS: READINESS_WORKFLOW_OPTIONS_ORIGINAL '.($GLOBALS['n']??0).' nonmutating owner/admin admission cases'.PHP_EOL;
