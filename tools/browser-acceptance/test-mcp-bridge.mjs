@@ -128,7 +128,10 @@ assert.throws(() => validateEvidencePayload(many, { expectedContract: "etg.dfsb.
 const resultCall = JSON.parse(calls[4].options.body);
 assert.equal(resultCall.params.name, "mad4b-browser-acceptance-result");
 assert.equal(resultCall.params.arguments.plan_digest, plan.plan_digest);
-assert.deepEqual(resultCall.params.arguments.evidence, evidence);
+assert.deepEqual(resultCall.params.arguments.evidence, {...evidence, challenge: plan.challenge});
+assert.equal(Object.hasOwn(evidence,"challenge"),false);
+await assert.rejects(()=>submitBrowserEvidence(session,{...livePlan,challenge:null},evidence,{expectedContract:evidence.contract}),/browser_transport_challenge_missing_or_invalid/);
+await assert.rejects(()=>submitBrowserEvidence(session,livePlan,{...evidence,challenge:plan.challenge},{expectedContract:evidence.contract}),/browser_transport_challenge_already_present/);
 
 await assert.rejects(
   () => createMad4bMcpSession({ resource: "http://example.test/mcp", accessToken: "x", fetchImpl: fakeFetch }),

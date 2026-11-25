@@ -231,13 +231,29 @@ export async function submitBrowserEvidence(session, plan, evidence, {
   expectedContract
 } = {}) {
   validateEvidencePayload(evidence, { expectedContract });
+  // DFSB's existing freshness decorator consumes the original server challenge
+  // before canonical evidence hashing. Keep the local evidence object unchanged.
+  let transportEvidence = evidence;
+  if (plan.provider_id === "etg-dfsb" && evidence.contract === "etg.dfsb.browser-acceptance-evidence.v1") {
+    const challenge = plan.challenge;
+    if (!challenge || challenge.contract !== "etg.dfsb.browser-acceptance-challenge.v1" ||
+        !/^[a-f0-9]{32}$/.test(challenge.nonce || "") || !/^[a-f0-9]{64}$/.test(challenge.signature || "") ||
+        !Number.isSafeInteger(challenge.issued_at) || !Number.isSafeInteger(challenge.expires_at)) {
+      throw new Error("browser_transport_challenge_missing_or_invalid");
+    }
+    if (Object.prototype.hasOwnProperty.call(evidence, "challenge")) {
+      throw new Error("browser_transport_challenge_already_present");
+    }
+    transportEvidence = { ...evidence, challenge: { ...challenge } };
+    validateEvidencePayload(transportEvidence, { expectedContract });
+  }
   const result = await session.callAbility("mad4b/browser-acceptance-result", {
     provider_id: String(plan.provider_id || ""),
     profile_id: String(plan.profile_id || ""),
     suite: "browser_runtime",
     plan_digest: String(plan.plan_digest || ""),
     plan_signature: String(plan.plan_signature || ""),
-    evidence
+    evidence: transportEvidence
   });
   if (result?.contract !== "mad4b.browser-acceptance-result.v1") {
     throw new Error("mcp_browser_result_contract_invalid");

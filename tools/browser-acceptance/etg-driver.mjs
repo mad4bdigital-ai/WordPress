@@ -432,8 +432,9 @@ export async function runBrowserPlan({ browser, providerId, plan }) {
     const cases = [];
     for (const planCase of plan.cases) {
       const evidence = await executeCase(page, plan, planCase);
-      evidence.case_id = planCase.case_id;
-      evidence.challenge_nonce = plan.challenge.nonce;
+      if (evidence?.case_id !== planCase.case_id || evidence?.challenge_nonce !== plan.challenge.nonce) {
+        throw new Error("browser_observed_case_or_nonce_mismatch");
+      }
       cases.push(evidence);
     }
     return buildEvidenceEnvelope({ plan, providerId, browserEngine, cases });

@@ -63,6 +63,8 @@ jobs:
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-rest-route-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-browser-route-smoke.php
+          php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-browser-freshness-smoke.php
+          node tools/browser-acceptance/test-mcp-bridge.mjs
           node wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-browser-observer-route.test.js
           node tools/browser-acceptance/test-plan-boundary.mjs
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-jetengine-macro-alias-smoke.php
