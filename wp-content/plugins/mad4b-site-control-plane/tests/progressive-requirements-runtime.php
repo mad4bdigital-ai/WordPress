@@ -525,4 +525,15 @@ $h=MAD4B_SCP_Progressive_Requirements::site_receipt_summary(array('company'=>'fi
 check($h['matched_states']['COMPLETED']===1&&!$h['current_execution_proven']&&!$h['authorizing'],'Historical receipt not current admission');
 $history['observed_at']=time()-1201;
 check(MAD4B_SCP_Progressive_Requirements::site_receipt_summary(array('company'=>'fixture','environment'=>'staging','capability'=>'content.read','site_uuid'=>'11111111-2222-4333-8444-555555555555'),$history)===null,'Stale receipt observation rejected');
+$alternate=array('provider'=>'company_site_operations','state'=>'ENROLLED_TARGET_REQUIRES_INDEPENDENT_HOST_LOCAL_READBACK','authorizing'=>false,'execution_performed'=>false,'host_local_preflight_candidate'=>true,'requires_independent_host_local_wpcli_identity'=>true,'requires_original_site_policy'=>true,'historical_receipts'=>array('state'=>'HISTORICAL_RECEIPT_OBSERVATION','authorizing'=>false,'current_execution_proven'=>false,'observed_at'=>time(),'matched_states'=>array('COMPLETED'=>1)));
+$blocked=array('state'=>'WAITING_ORIGINAL_HOST_TARGET','authorizing'=>false,'execution_performed'=>false,'transport_candidate'=>null);
+$q=MAD4B_SCP_Progressive_Requirements::company_qualification_order($blocked,$alternate);
+check($q['state']==='SITE_PROVIDER_WITH_MATCHED_HISTORY'&&$q['preferred_preflight_provider']==='company_site_operations'&&!$q['authorizing']&&$q['fresh_operation_admission_required'],'Exact alternate evidence ranks preflight only');
+$ready=array('state'=>'ROUTE_READY_REQUIRES_ORIGINAL_READ_ADMISSION','authorizing'=>false,'execution_performed'=>false,'transport_candidate'=>'fixture_lane');
+$q=MAD4B_SCP_Progressive_Requirements::company_qualification_order($ready,$alternate);
+check($q['state']==='ORIGINAL_ROUTE_PREFLIGHT_CANDIDATE'&&count($q['candidates'])===2,'Existing original route priority preserved');
+$alternate['historical_receipts']['observed_at']=time()-1201;
+check(MAD4B_SCP_Progressive_Requirements::company_qualification_order($blocked,$alternate)['state']==='SITE_PROVIDER_PREFLIGHT_REQUIRED','Stale history not preferred evidence');
+$alternate['authorizing']=true;
+check(MAD4B_SCP_Progressive_Requirements::company_qualification_order($blocked,$alternate)['state']==='NO_PROVIDER_CANDIDATE','Authorizing projection rejected');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";

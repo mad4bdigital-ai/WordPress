@@ -143,6 +143,7 @@ final class MAD4B_SCP_Progressive_Requirements {
         $routing_counts=array();
         $routing_transports=array();
         $routing_epochs=array();
+        $qualification_counts=array();
 		foreach ( $result['results'] as &$row ) {
             if ( '' !== $group || $hierarchy ) continue;
             if(!empty($row['discovery_only'])){
@@ -154,6 +155,9 @@ final class MAD4B_SCP_Progressive_Requirements {
                         $routing_counts[$state]=($routing_counts[$state]??0)+1;
                         $lane=$plan['transport_candidate']??'none';
                         $routing_transports[$lane]=($routing_transports[$lane]??0)+1;
+                        $qualification=$row['routing_preview']['qualification_order']['state']??'NO_PROVIDER_CANDIDATE';
+                        $qualification_counts[$qualification]=($qualification_counts[$qualification]??0)+1;
+
                         if(is_int($plan['projection_expires_epoch']??null))
                             $routing_epochs[$plan['projection_expires_epoch']]=true;
                     }
@@ -179,10 +183,10 @@ final class MAD4B_SCP_Progressive_Requirements {
 		unset( $row );
         if($batch_routing){
             $result['auto_selection']=null;$result['unambiguous']=false;
-            ksort($routing_counts);ksort($routing_transports);
+            ksort($routing_counts);ksort($routing_transports);ksort($qualification_counts);
             $result['routing_matrix']=array('scope'=>'returned_page','match_count'=>$result['match_count'],
                 'evaluated_count'=>array_sum($routing_counts),'state_counts'=>$routing_counts,
-                'transport_candidate_counts'=>$routing_transports,'complete_for_query'=>array_sum($routing_counts)===$result['match_count'],
+                'transport_candidate_counts'=>$routing_transports,'qualification_state_counts'=>$qualification_counts,'complete_for_query'=>array_sum($routing_counts)===$result['match_count'],
                 'projection_expiry_count'=>count($routing_epochs),'authorizing'=>false,
                 'execution_performed'=>false,'operation_admission_required'=>true);
         }
@@ -343,6 +347,37 @@ final class MAD4B_SCP_Progressive_Requirements {
         return $out;
     }
 
+    /** Order preflight candidates only. Historical evidence never admits dispatch. */
+    public static function company_qualification_order(array $route,$site_plan){
+        $out=array('state'=>'NO_PROVIDER_CANDIDATE','preferred_preflight_provider'=>null,
+            'candidates'=>array(),'authorizing'=>false,'execution_performed'=>false,
+            'fresh_operation_admission_required'=>true);
+        if(($route['authorizing']??null)===false&&($route['execution_performed']??null)===false&&
+            in_array($route['state']??'',array('ROUTE_READY_REQUIRES_ORIGINAL_READ_ADMISSION','TRANSPORT_READY_WRITE_AUTHORITY_REQUIRED'),true)&&
+            is_string($route['transport_candidate']??null)&&$route['transport_candidate']!==''){
+            $out['candidates'][]=array('provider'=>'original_company_router','transport_candidate'=>$route['transport_candidate'],
+                'basis'=>'ORIGINAL_ROUTE_PLAN','authorizing'=>false);
+        }
+        if(is_array($site_plan)&&($site_plan['authorizing']??null)===false&&($site_plan['execution_performed']??null)===false&&
+            ($site_plan['provider']??'')==='company_site_operations'&&($site_plan['state']??'')==='ENROLLED_TARGET_REQUIRES_INDEPENDENT_HOST_LOCAL_READBACK'&&
+            ($site_plan['host_local_preflight_candidate']??null)===true&&($site_plan['requires_independent_host_local_wpcli_identity']??null)===true&&
+            ($site_plan['requires_original_site_policy']??null)===true){
+            $h=$site_plan['historical_receipts']??array();
+            $matched=($h['state']??'')==='HISTORICAL_RECEIPT_OBSERVATION'&&($h['authorizing']??null)===false&&
+                ($h['current_execution_proven']??null)===false&&is_int($h['observed_at']??null)&&
+                $h['observed_at']<=time()+60&&time()-$h['observed_at']<=1200&&
+                is_int($h['matched_states']['COMPLETED']??null)&&$h['matched_states']['COMPLETED']>0;
+            $out['candidates'][]=array('provider'=>'company_site_operations','transport_candidate'=>null,
+                'basis'=>$matched?'MATCHED_HISTORICAL_COMPLETION':'ORIGINAL_SITE_PROVIDER_PLAN','authorizing'=>false);
+        }
+        if(!$out['candidates'])return $out;
+        $first=$out['candidates'][0];
+        $out['preferred_preflight_provider']=$first['provider'];
+        $out['state']=$first['basis']==='ORIGINAL_ROUTE_PLAN'?'ORIGINAL_ROUTE_PREFLIGHT_CANDIDATE':
+            ($first['basis']==='MATCHED_HISTORICAL_COMPLETION'?'SITE_PROVIDER_WITH_MATCHED_HISTORY':'SITE_PROVIDER_PREFLIGHT_REQUIRED');
+        return $out;
+    }
+
     /** Structural dispatch and current-request transport evidence are separate.
      * This preview never prepares an execution receipt or evaluates a target's permission.
      */
@@ -362,6 +397,7 @@ final class MAD4B_SCP_Progressive_Requirements {
                 $out['original_route_plan']=self::company_original_route_preview($out['scope']);
                 $site_plan=self::company_site_provider_preview($out['scope']);
                 if($site_plan!==null)$out['site_operation_provider_plan']=$site_plan;
+                $out['qualification_order']=self::company_qualification_order($out['original_route_plan'],$site_plan);
             }
             return $out;
         }
