@@ -197,11 +197,32 @@ def _verified_snapshot_source(index_path: Path, *, require_locked=False) -> tupl
     ensure(read_json(index_path) == data and git(root, 'rev-parse', 'HEAD') == commit and not git(root, 'status', '--porcelain', '--untracked-files=all'), 'snapshot_changed_during_review')
     return source, repo
 
+def development_observation(repo):
+    """Resolve only the original selected branch, not the incidental checkout HEAD."""
+    from selected_plugin_source_review import host_selection, selected_identity, SourceReviewError
+    try:
+        selected_repo, evidence=host_selection()
+        ensure(git(selected_repo,'rev-parse','--path-format=absolute','--git-common-dir')==
+               git(repo,'rev-parse','--path-format=absolute','--git-common-dir'),
+               'selected_repository_identity_mismatch')
+        branch, selected=selected_identity(evidence,lambda ref:(evidence.get('selected_source') or {}).get('immutable_git_sha'))
+        ref='refs/heads/'+branch+'^{commit}'
+        head=git(repo,'rev-parse','--verify',ref)
+        ensure(re.fullmatch(r'[a-f0-9]{40}',head) is not None,'development_head_invalid')
+        again_repo,again=host_selection()
+        ensure(again_repo==selected_repo and again==evidence and git(repo,'rev-parse','--verify',ref)==head,
+               'development_source_changed_during_review')
+        return {'development_head':head,'development_branch':branch,'current_source_receipt_commit':selected,
+                'development_observation_state':'CURRENT_RECEIPT' if head==selected else 'SOURCE_PREFLIGHT_REFRESH_REQUIRED'}
+    except (RouteBlocked,SourceReviewError,OSError,ValueError,KeyError,subprocess.SubprocessError):
+        return {'development_head':None,'development_branch':None,'current_source_receipt_commit':None,
+                'development_observation_state':'ORIGINAL_SOURCE_OBSERVATION_UNAVAILABLE'}
+
 def verified_snapshot_review(index_path: Path) -> dict:
     source, repo = _verified_snapshot_source(index_path)
     commit, root = source['commit'], source['repo']
     return {'contract': 'mad4b.local-release-snapshot-review.v1', 'state': 'VERIFIED_UNSIGNED_SNAPSHOT',
-            'selected_commit': commit, 'development_head': git(repo, 'rev-parse', 'HEAD'),
+            'selected_commit': commit, **development_observation(repo),
             'artifact_sha256': source['report']['archive_sha256'], 'snapshot_path': str(root),
             'observation_only': True, 'eligible_to_stage_in_private_host_directory': False,
             'eligible_to_install_on_site': False, 'release_certified': False, 'write_authorized': False,

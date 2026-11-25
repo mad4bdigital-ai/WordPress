@@ -293,5 +293,18 @@ class CanonicalRepositoryMigrationTests(unittest.TestCase):
             with self.assertRaisesRegex(router.RouteBlocked,'local_git_tag_invalid'):
                 router.archived_tag(router.CANONICAL_REPO,{'immutable_local_tag':'../../master'})
 
+class DevelopmentObservationTests(unittest.TestCase):
+ def test_selected_ref_not_incidental_head(self):
+  evidence={'contract':'mad4b.release-source-selection-status.v1','receipt_integrity_verified':True,'production_deployment_allowed':False,'selected_source':{'type':'local_integration','repository':'mad4bdigital-ai/WordPress','origin_verified':'host_git_ref','reference':'fix/test','immutable_git_sha':'a'*40}}
+  with mock.patch('selected_plugin_source_review.host_selection',return_value=(Path('/fixture'),evidence)),mock.patch.object(router,'git',side_effect=['/common','/common','b'*40,'b'*40]) as g:
+   result=router.development_observation(Path('/canonical'))
+  self.assertEqual(result['development_head'],'b'*40);self.assertEqual(result['development_branch'],'fix/test')
+  self.assertEqual(result['development_observation_state'],'SOURCE_PREFLIGHT_REFRESH_REQUIRED')
+  self.assertTrue(all('HEAD' not in call.args for call in g.call_args_list))
+ def test_unavailable_never_falls_back(self):
+  with mock.patch('selected_plugin_source_review.host_selection',side_effect=OSError):
+   result=router.development_observation(Path('/canonical'))
+  self.assertIsNone(result['development_head'])
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
