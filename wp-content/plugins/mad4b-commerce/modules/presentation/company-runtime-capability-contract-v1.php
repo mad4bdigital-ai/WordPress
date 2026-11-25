@@ -26,6 +26,41 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         ];
     }
 
+    /** Existing presentation-only preview group. Preserve original include order. */
+    public static function presentation_preview_load_plan(): array {
+        if (self::runtime_mode() !== 'presentation') return [];
+        return [
+            ['file' => 'audience-resolver.php', 'symbols' => ['pricing_audience_quote', 'pricing_audience_display']],
+            ['file' => 'strategy-registry.php', 'symbols' => ['shared_product_tour_context', 'shared_product_strategy_types', 'shared_product_strategy_policy', 'shared_product_resolve_strategy', 'shared_product_strategy_quote']],
+            ['file' => 'quote-snapshot-readonly-v1.php', 'symbols' => ['shared_product_quote_snapshot']],
+            ['file' => 'rate-date-eligibility-readonly-v1.php', 'symbols' => ['shared_product_booking_v2_rate_iso', 'shared_product_booking_v2_rate_effective_window', 'shared_product_booking_v2_rate_covers_date', 'shared_product_booking_v2_rate_covers_window']],
+            ['file' => 'extra-source-quote.php', 'symbols' => ['shared_product_extra_source_visible', 'shared_product_extra_source_quote']],
+        ];
+    }
+
+    /** Preflight the whole existing group before including any absent provider. */
+    public static function load_presentation_preview_group(): string {
+        $plan = self::presentation_preview_load_plan();
+        if (!$plan) return 'not_applicable';
+        $root = WPMU_PLUGIN_DIR . '/shared-product-core/pricing/';
+        $pending = [];
+        foreach ($plan as $provider) {
+            $count = count(array_filter($provider['symbols'], 'function_exists'));
+            if ($count === count($provider['symbols'])) continue;
+            if ($count !== 0) return 'partial_provider_conflict';
+            $file = $root . $provider['file'];
+            if (!is_readable($file) || !is_file($file)) return 'provider_missing';
+            $pending[] = $provider;
+        }
+        foreach ($pending as $provider) {
+            require_once $root . $provider['file'];
+            foreach ($provider['symbols'] as $symbol) {
+                if (!function_exists($symbol)) return 'provider_unavailable';
+            }
+        }
+        return 'symbols_available';
+    }
+
     public static function snapshot(): array {
         $mode = self::runtime_mode();
         $active = in_array($mode, ['commerce', 'presentation'], true);

@@ -47,24 +47,7 @@ require_once __DIR__ . '/modules/presentation/company-system-appearance-v1.php';
 require_once __DIR__ . '/modules/presentation/company-admin-ui-translation-contentjobs-v1.php';
 require_once __DIR__ . '/modules/presentation/local-presentation-selection-registry-v1.php';
 add_action('plugins_loaded', static function (): void {
-    $presentation = defined('MAD4B_PRESENTATION_RUNTIME_ENABLED')
-        && MAD4B_PRESENTATION_RUNTIME_ENABLED === true;
-    $commerce = defined('MAD4B_COMMERCE_RUNTIME_ENABLED')
-        && MAD4B_COMMERCE_RUNTIME_ENABLED === true;
-    if (!$presentation || $commerce) return;
-    $root = WPMU_PLUGIN_DIR . '/shared-product-core/';
-    // No Woo Cart, Checkout, Order, payment, supplier or inventory mutation.
-    foreach ([
-        'pricing/audience-resolver.php',
-        'pricing/strategy-registry.php',
-        'pricing/quote-snapshot-readonly-v1.php',
-        'pricing/rate-date-eligibility-readonly-v1.php',
-        'pricing/extra-source-quote.php'
-    ] as $module) {
-        $file = $root . $module;
-        if (!is_readable($file)) return; // Fail closed; status will show missing providers.
-        require_once $file;
-    }
+    MAD4B_Company_Runtime_Capability_Contract_V1::load_presentation_preview_group();
 }, 12);
 // The native Fluent Forms and Woo travel-logistics adapter is part of the
 // original MAD4B Commerce plugin, not a second checkout or shipping engine.
