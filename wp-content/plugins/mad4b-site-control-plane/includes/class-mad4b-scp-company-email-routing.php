@@ -117,7 +117,12 @@ final class MAD4B_SCP_Company_Email_Routing {
         $desired=['sendTo'=>['type'=>'email','email'=>implode(', ',$recipients),'field'=>'','routing'=>[]],
             'fromName'=>$config['company_display_name'],'fromEmail'=>$config['transactional_from_email'],
             'replyTo'=>$config['traveler_reply_to']];
-        foreach($desired as $field=>$value)if(($data[$field]??null)!==$value)$result['changed_fields'][]=$field;
+        foreach($desired as $field=>$value){
+            $actual=$data[$field]??null;
+            // Object member order is irrelevant; types, values and extra fields are not.
+            if($field==='sendTo' && is_array($actual)){ksort($actual);ksort($value);}
+            if($actual!==$value)$result['changed_fields'][]=$field;
+        }
         $result['state']=$result['changed_fields']?'REVIEW_REQUIRED':'NO_OP';
         return $result;
     }
@@ -138,7 +143,19 @@ final class MAD4B_SCP_Company_Email_Routing {
         $issues = [];
         $feeds = 0;
         $managed = []; $unreadable = 0; $complete = false; $truncated = false;
-        $bindings = self::bindings();
+        // Observation may inspect the full saved registry; execution retains its
+        // existing bounded lookup. Index exact form/name pairs once per scan.
+        $entries=self::binding_entries($identity);
+        $runtimeWindowTruncated=count($entries)>200;
+        $bindings=$paged?$entries:array_slice($entries,0,200);
+        $bindingIndex=[];$position=0;
+        foreach($bindings as $entry){
+            ++$position;
+            if(!is_array($entry)||($entry['consumer']??'')!=='fluent_forms'
+                ||!is_string($entry['notification_name']??null))continue;
+            $bindingIndex[(int)($entry['form_id']??0)][$entry['notification_name']][]=
+                ['entry'=>$entry,'within_runtime_window'=>$position<=200];
+        }
         $table = $wpdb->prefix . 'fluentform_form_meta';
         $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table));
         if ($exists === $table) {
@@ -161,21 +178,19 @@ final class MAD4B_SCP_Company_Email_Routing {
                 $owner=$data['mad4b_native_owner']??null;
                 if (in_array($owner,['reservation_company_v1','company_contact_v1'],true)) {
                     $event=$owner==='reservation_company_v1'?'new_request':'traveler_support';
-                    $name=(string)($data['name']??'');
-                    $matches=array_values(array_filter($bindings,static function($e)use($row,$name){
-                        return is_array($e)&&($e['consumer']??'')==='fluent_forms'
-                            && (int)($e['form_id']??0)===(int)$row['form_id']
-                            && ($e['notification_name']??'')===$name;
-                    }));
+                    $name=is_string($data['name']??null)?$data['name']:'';
+                    $matches=$bindingIndex[(int)$row['form_id']][$name]??[];
                     $state='MISSING';
                     if(count($matches)>1)$state='AMBIGUOUS';
                     elseif(count($matches)===1){
-                        $entry=$matches[0];
+                        $entry=$matches[0]['entry'];
                         $state=$name!=='' && (int)($entry['feed_id']??0)===(int)$row['id']
                             && ($entry['event']??'')===$event
                             && is_string($entry['source_sha256']??null)
                             && hash_equals($entry['source_sha256'],hash('sha256',$row['value']))
                             ?'EXACT_MATCH':'STALE_OR_MISMATCHED';
+                        if($state==='EXACT_MATCH'&&!$matches[0]['within_runtime_window'])
+                            $state='OUTSIDE_RUNTIME_BINDING_WINDOW';
                     }
                     $managed[]=['form_id'=>(int)$row['form_id'],'feed_id'=>(int)$row['id'],
                         'owner'=>$owner,'event'=>$event,'enabled'=>!empty($data['enabled']),
@@ -229,6 +244,9 @@ final class MAD4B_SCP_Company_Email_Routing {
             'page_observation_complete'=>$complete && !$unreadable,
             'form_inventory_complete'=>!$paged && $complete && !$truncated && !$unreadable,
             'form_inventory_truncated'=>$truncated,'unreadable_feed_count'=>$unreadable,
+            'binding_entries_observed'=>count($bindings),
+            'binding_runtime_window_truncated'=>$runtimeWindowTruncated,
+            'binding_observation_scope'=>$paged?'full_site_bound_registry':'runtime_window',
             'managed_feed_count'=>count($managed),'managed_feeds'=>array_slice($managed,0,200),
             'managed_feed_details_truncated'=>count($managed)>200,
             'issues' => array_slice($issues, 0, 200), 'issues_total' => count($issues),
@@ -239,14 +257,16 @@ final class MAD4B_SCP_Company_Email_Routing {
         return $result;
     }
     public static function bindings(): array {
-        $identity = self::identity();
+        return array_slice(self::binding_entries(self::identity()),0,200);
+    }
+    private static function binding_entries(array $identity): array {
         $raw = get_option(self::BINDINGS_OPTION, []);
         if (!is_array($raw) || ($raw['contract'] ?? '') !== 'mad4b.company-notification-bindings.v1'
             || ($raw['site_uuid'] ?? '') !== $identity['site_uuid']
             || ($raw['identity_sha256'] ?? '') !== $identity['identity_sha256'])
             return [];
         $entries = $raw['entries'] ?? [];
-        return is_array($entries) ? array_slice($entries, 0, 200) : [];
+        return is_array($entries) ? $entries : [];
     }
     private static function allowed_event(string $event): bool {
         return in_array($event, ['new_request','booking_confirmed','sales_quote',

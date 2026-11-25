@@ -218,5 +218,27 @@ email_assert($plan['state']==='BINDING_REVIEW_REQUIRED','changed native bytes ca
 MAD4B_SCP_Company_Communication::$routing='disabled';
 $plan=$c::scan_legacy(0,200)['managed_feeds'][0]['policy_comparison'];
 email_assert($plan['state']==='POLICY_DISABLED'&&$plan['mutation_authorized']===false,'disabled policy is not a repair request');
+MAD4B_SCP_Company_Communication::$routing='enabled';
+$settings['fromName']=$cfg['company_display_name'];
+$settings['sendTo']=['routing'=>[],'field'=>'','email'=>'ops@wayfatours.com','type'=>'email'];
+$raw=json_encode($settings);
+$wpdb->rows[0]['value']=$raw;
+$binding=$GLOBALS['opts'][$c::BINDINGS_OPTION]['entries'][0];
+$binding['source_sha256']=hash('sha256',$raw);
+$GLOBALS['opts'][$c::BINDINGS_OPTION]['entries']=[$binding];
+$plan=$c::scan_legacy(0,200)['managed_feeds'][0]['policy_comparison'];
+email_assert($plan['state']==='NO_OP','JSON object key order alone never requires a native write');
+$other=$binding;$other['form_id']=999;$other['notification_name']='Other';
+$GLOBALS['opts'][$c::BINDINGS_OPTION]['entries']=array_merge([$binding],array_fill(0,200,$other),[$binding]);
+$before=$GLOBALS['opts'];
+$page=$c::scan_legacy(0,200);
+email_assert($page['managed_feeds'][0]['binding_state']==='AMBIGUOUS','duplicate outside runtime binding window detected by full observation');
+email_assert($page['managed_feeds'][0]['policy_comparison']['state']==='BINDING_REVIEW_REQUIRED','ambiguous full registry never classified no-op');
+email_assert($page['binding_entries_observed']===202&&$page['binding_runtime_window_truncated']===true,'diagnostic registry count distinct from runtime limit');
+$GLOBALS['opts'][$c::BINDINGS_OPTION]['entries']=array_merge(array_fill(0,200,$other),[$binding]);
+$before=$GLOBALS['opts'];
+$page=$c::scan_legacy(0,200);
+email_assert($page['managed_feeds'][0]['binding_state']==='OUTSIDE_RUNTIME_BINDING_WINDOW','exact binding beyond runtime window is not an executable match');
+email_assert(count($c::bindings())===200&&$GLOBALS['opts']===$before,'original runtime binding window and stored options unchanged');
 echo 'PASS: COMPANY_EMAIL_ROUTING '.($GLOBALS['checks']??0).
  ' original cross-company and no-send preview checks'.PHP_EOL;
