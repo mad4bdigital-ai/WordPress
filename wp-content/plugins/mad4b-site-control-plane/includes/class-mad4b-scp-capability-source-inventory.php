@@ -66,9 +66,10 @@ final class MAD4B_SCP_Capability_Source_Inventory {
             foreach ( $requested as $name ) {
                 $row = array( 'ability_name' => $name, 'state' => 'DESCRIPTOR_UNAVAILABLE', 'execution_authorized' => false );
                 try {
-                    if ( ! function_exists( 'wp_has_ability' ) ) {
+                    $registration = self::registration_state( $name );
+                    if ( null === $registration ) {
                         $row['state'] = 'REGISTRY_UNAVAILABLE';
-                    } elseif ( true !== wp_has_ability( $name ) ) {
+                    } elseif ( false === $registration ) {
                         $row['state'] = 'REGISTRATION_MISSING';
                     } elseif ( class_exists( 'MAD4B_SCP_Capability_Descriptor_Registry' ) ) {
                         $binding = MAD4B_SCP_Capability_Descriptor_Registry::binding( $name, 'capability_coverage_reinspection' );
@@ -139,18 +140,20 @@ final class MAD4B_SCP_Capability_Source_Inventory {
             } catch ( Throwable $error ) { $graph = null; }
             $valid = is_array( $graph ) && is_array( $graph['candidates'] ?? null )
                 && (int) ( $graph['candidate_count'] ?? -1 ) === count( $graph['candidates'] );
-            $missing = array(); $names = array(); $unclassified = array();
+            $missing = array(); $names = array(); $unclassified = array(); $unknown = array();
             if ( $valid ) foreach ( $graph['candidates'] as $candidate ) {
                 if ( ! is_array( $candidate ) || ! is_string( $candidate['ability'] ?? null )
                     || '' === $candidate['ability'] ) { $valid = false; break; }
                 $name = $candidate['ability'];
                 $names[$name] = true;
-                if ( ! wp_has_ability( $name ) ) $missing[$name] = true;
+                $registration = self::registration_state( $name );
+                if ( null === $registration ) $unknown[$name] = true;
+                elseif ( false === $registration ) $missing[$name] = true;
                 if ( 'REVIEWED_POLICY_OVERLAY' !== ( $candidate['policy_state'] ?? '' ) )
                     $unclassified[$name] = true;
             }
             $sources[0] = self::source( 'runtime_adapter_declarations',
-                ! $valid ? 'UNAVAILABLE' : ( $missing || $unclassified ? 'PARTIAL_OR_UNCLASSIFIED' : 'INVENTORIED_NOT_CERTIFIED' ),
+                ! $valid ? 'UNAVAILABLE' : ( $missing || $unclassified || $unknown ? 'PARTIAL_OR_UNCLASSIFIED' : 'INVENTORIED_NOT_CERTIFIED' ),
                 $valid ? count( $names ) : null,
                 'Adapter declarations only; missing registration and policy classification are not execution grants.' );
             if ( $valid ) {
@@ -160,6 +163,9 @@ final class MAD4B_SCP_Capability_Source_Inventory {
                 sort( $sources[0]['unclassified_abilities'], SORT_STRING );
                 $sources[0]['unregistered_count'] = count( $missing );
                 $sources[0]['unclassified_count'] = count( $unclassified );
+                $sources[0]['registration_unknown_abilities'] = array_keys( $unknown );
+                sort( $sources[0]['registration_unknown_abilities'], SORT_STRING );
+                $sources[0]['registration_unknown_count'] = count( $unknown );
             }
         }
         if ( 'operation_registry' === $selected && is_array( $operations ) ) {
@@ -212,5 +218,14 @@ final class MAD4B_SCP_Capability_Source_Inventory {
             'no_implicit_external_connector_access' => true, 'read_only' => true,
             'mutation_performed' => false, 'authority_effect' => 'none',
         );
+    }
+
+    /** Registry observations are tri-state; unknown is never proof of absence. */
+    private static function registration_state( $name ) {
+        try {
+            if ( ! function_exists( 'wp_has_ability' ) ) return null;
+            $value = wp_has_ability( $name );
+            return is_bool( $value ) ? $value : null;
+        } catch ( Throwable $error ) { return null; }
     }
 }

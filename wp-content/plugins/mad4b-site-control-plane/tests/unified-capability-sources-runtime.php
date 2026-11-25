@@ -14,12 +14,22 @@ class MAD4B_SCP_Policy {
 class MAD4B_SCP_ChatGPT_Tool_Projection {
     public static function all_site_ability_names() { return array( 'fixture/a', 'fixture/b' ); }
 }
-function wp_has_ability( $name ) { return 'fixture/new' !== $name; }
+function wp_has_ability( $name ) {
+    if ( ! empty( $GLOBALS['registration_faults'] ) ) {
+        if ( 'fixture/a' === $name ) throw new RuntimeException( 'temporary' );
+        if ( 'fixture/fault' === $name ) return new WP_Error( 'fixture_error' );
+    }
+    return 'fixture/new' !== $name;
+}
 class MAD4B_SCP_Provider_Compatibility_Certification {
     public static function runtime_candidate_graph() {
         ++$GLOBALS['adapter_scans'];
         $rows = array( array('ability'=>'fixture/a','policy_state'=>'REVIEWED_POLICY_OVERLAY'),
             array('ability'=>'fixture/new','policy_state'=>'UNCLASSIFIED_FAIL_CLOSED') );
+        if ( ! empty( $GLOBALS['registration_faults'] ) ) {
+            $rows[] = array('ability'=>'fixture/fault','policy_state'=>'REVIEWED_POLICY_OVERLAY');
+            $rows[] = array('ability'=>'fixture/b','policy_state'=>'REVIEWED_POLICY_OVERLAY');
+        }
         return array('candidate_count'=>count($rows),'candidates'=>$rows);
     }
 }
@@ -102,6 +112,19 @@ $assert( $rows === array('fixture/a'=>'STRUCTURAL_BINDING_OBSERVED','fixture/fau
 $assert( is_wp_error( MAD4B_SCP_Capability_Source_Inventory::inspect( array('source_id'=>'runtime_adapter_declarations','ability_names'=>array_fill(0,17,'fixture/a')) ) ), 'Oversized reinspection accepted' );
 $assert( is_wp_error( MAD4B_SCP_Capability_Source_Inventory::inspect( array('source_id'=>'runtime_adapter_declarations','ability_names'=>array('../bad')) ) ), 'Invalid identity accepted' );
 echo "PASS selected structural reinspection; no full graph rescan; fault containment; missing registration\n";
+$GLOBALS['registration_faults'] = true;
+$degraded = MAD4B_SCP_Capability_Source_Inventory::inspect( array('source_id'=>'runtime_adapter_declarations') );
+$assert( 'PARTIAL_OR_UNCLASSIFIED' === $degraded['sources'][0]['coverage_state']
+    && 4 === $degraded['sources'][0]['observed_count']
+    && array('fixture/a','fixture/fault') === $degraded['sources'][0]['registration_unknown_abilities']
+    && array('fixture/new') === $degraded['sources'][0]['unregistered_abilities'],
+    'Registry errors were confused with missing registration or lost neighboring capabilities' );
+$selected_fault = MAD4B_SCP_Capability_Source_Inventory::inspect( array('source_id'=>'runtime_adapter_declarations','ability_names'=>array('fixture/fault')) );
+$assert( 'REGISTRY_UNAVAILABLE' === $selected_fault['sources'][0]['capabilities'][0]['state'], 'Registry error was treated as missing registration' );
+$GLOBALS['registration_faults'] = false;
+$recovered = MAD4B_SCP_Capability_Source_Inventory::inspect( array('source_id'=>'runtime_adapter_declarations') );
+$assert( 0 === $recovered['sources'][0]['registration_unknown_count'], 'Recovered registry remained unknown' );
+echo "PASS per-ability registry fault isolation and recovery\n";
 $GLOBALS['fixture_can_read'] = false;
 $assert( is_wp_error( MAD4B_SCP_Capability_Source_Inventory::inspect() ), 'Unauthenticated source census succeeded' );
 echo "PASS unified source inventory: lazy summary, per-source details, partial/rejected/unknown coverage and policy gate\\n";
