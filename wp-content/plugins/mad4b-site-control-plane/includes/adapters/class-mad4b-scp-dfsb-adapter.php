@@ -33,38 +33,15 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 			&& class_exists( '\\DynamicFilterSEOBridge\\Presentation\\InventoryContentCatalog' );
 	}
 
-	public function ability_names() {
-		$read = array(
-			'dfsb/status',
-			'dfsb/build-identity',
-			'dfsb/configuration',
-			'dfsb/runtime-inventory',
-			'dfsb/profiles',
-			'dfsb/profile-blueprint',
-			'dfsb/profile-plan',
-			'dfsb/profile-diff',
-			'dfsb/slot-plan',
-			'dfsb/object-cache-status',
-			'dfsb/content-catalog',
-			'etg-dfsb/status',
-			'etg-dfsb/build-identity',
-			'etg-dfsb/configuration',
-			'etg-dfsb/runtime-inventory',
-			'etg-dfsb/profiles',
-			'etg-dfsb/profile-blueprint',
-			'etg-dfsb/profile-plan',
-			'etg-dfsb/profile-diff',
-			'etg-dfsb/slot-plan',
-			'etg-dfsb/object-cache-status',
-			'etg-dfsb/content-catalog',
-		);
-		$read = array_merge( $read, $this->native_evidence_read_abilities() );
-		return array(
-			'read' => array_values( array_unique( $read ) ),
-			'content' => array(),
-			'admin' => array(),
-		);
-	}
+    public function ability_names() {
+        $read = array();
+        foreach ( array_keys( $this->read_definitions() ) as $suffix ) {
+            $read[] = 'dfsb/' . $suffix;
+            $read[] = 'etg-dfsb/' . $suffix;
+        }
+        $read = array_merge( $read, $this->native_evidence_read_abilities() );
+        return array('read'=>array_values(array_unique($read)), 'content'=>array(), 'admin'=>array());
+    }
 
 	/**
 	 * DFSB owns the canonical EvidenceProvider abilities. MAD4B only declares
@@ -141,65 +118,40 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		return $status;
 	}
 
-	public function register_abilities() {
-		$read = array( 'MAD4B_SCP_Policy', 'can_read' );
-		$this->add_ability( 'etg-dfsb/status', 'Get DFSB MCP Integration Status', 'status', $read );
-		$this->add_ability( 'etg-dfsb/build-identity', 'Read DFSB Exact Build Identity', 'build_identity', $read );
-		$this->add_ability( 'etg-dfsb/configuration', 'Read DFSB Configuration', 'configuration', $read );
-		$this->add_ability( 'etg-dfsb/runtime-inventory', 'Read DFSB Runtime Inventory', 'runtime_inventory', $read );
-		$this->add_ability( 'etg-dfsb/profiles', 'Read DFSB Surface Profiles', 'profiles', $read );
-		$this->add_ability(
-			'etg-dfsb/profile-blueprint',
-			'Build DFSB Non-Authorizing Profile Blueprint',
-			'profile_blueprint',
-			$read,
-			$this->schema(
-				array(
-					'post_type' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 64 ),
-					'taxonomies' => array( 'type' => 'array', 'maxItems' => 20, 'items' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 64 ) ),
-					'profile_id' => array( 'type' => 'string', 'maxLength' => 64 ),
-				),
-				array( 'post_type', 'taxonomies' )
-			)
-		);
-		$this->add_ability( 'etg-dfsb/profile-plan', 'Plan DFSB Profiles from Runtime Inventory', 'profile_plan', $read );
-		$this->add_ability(
-			'etg-dfsb/profile-diff', 'Compare DFSB Profile Against Verified Runtime Plan',
-			'profile_diff', $read,
-			$this->schema( array( 'profile_id' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 64 ) ), array( 'profile_id' ) )
-		);
-		$this->add_ability(
-			'etg-dfsb/slot-plan', 'Preview DFSB Dynamic Content Slot Without Saving',
-			'slot_plan', $read,
-			$this->schema( array( 'slot' => array( 'type' => 'object', 'maxProperties' => 24, 'additionalProperties' => true ) ), array( 'slot' ) )
-		);
-		$this->add_ability( 'etg-dfsb/object-cache-status', 'Read DFSB Object Cache Preconditions (Memcached/LSMCD)', 'object_cache_status', $read, $this->schema( array() ) );
-		$this->add_ability( 'etg-dfsb/content-catalog', 'Read DFSB Dynamic Content Catalog', 'content_catalog', $read );
-        // New provider-neutral read abilities. Identical methods and permission
-        // policy; existing ETG-prefixed names remain registered for consumers
-        // whose MCP tool or workflow identifiers are already persisted.
-        $this->add_ability( 'dfsb/status', 'Dynamic Filter SEO Bridge Status', 'status', $read );
-        $this->add_ability( 'dfsb/configuration', 'Read Dynamic Filter SEO Bridge Configuration', 'configuration', $read );
-        $this->add_ability( 'dfsb/runtime-inventory', 'Read Dynamic Filter SEO Bridge Runtime Inventory', 'runtime_inventory', $read );
-        $this->add_ability( 'dfsb/profiles', 'Read Dynamic Filter SEO Bridge Profiles', 'profiles', $read );
-        $this->add_ability( 'dfsb/content-catalog', 'Read Dynamic Filter SEO Bridge Content Catalog', 'content_catalog', $read );
-        $this->add_ability( 'dfsb/build-identity', 'Read Dynamic Filter SEO Bridge Exact Build Identity', 'build_identity', $read );
-        $this->add_ability( 'dfsb/profile-blueprint', 'Build Non-Authorizing Dynamic Filter SEO Bridge Profile Blueprint', 'profile_blueprint', $read,
-            $this->schema( array(
-                'post_type' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 64 ),
-                'taxonomies' => array( 'type' => 'array', 'maxItems' => 20, 'items' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 64 ) ),
-                'profile_id' => array( 'type' => 'string', 'maxLength' => 64 ),
-            ), array( 'post_type', 'taxonomies' ) )
+    /** A single descriptor per existing read operation; aliases cannot drift in schema. */
+    private function read_definitions() {
+        return array(
+            'status'=>array('Get DFSB MCP Integration Status','Dynamic Filter SEO Bridge Status','status',null),
+            'build-identity'=>array('Read DFSB Exact Build Identity','Read Dynamic Filter SEO Bridge Exact Build Identity','build_identity',null),
+            'configuration'=>array('Read DFSB Configuration','Read Dynamic Filter SEO Bridge Configuration','configuration',null),
+            'runtime-inventory'=>array('Read DFSB Runtime Inventory','Read Dynamic Filter SEO Bridge Runtime Inventory','runtime_inventory',null),
+            'profiles'=>array('Read DFSB Surface Profiles','Read Dynamic Filter SEO Bridge Profiles','profiles',null),
+            'profile-blueprint'=>array('Build DFSB Non-Authorizing Profile Blueprint','Build Non-Authorizing Dynamic Filter SEO Bridge Profile Blueprint','profile_blueprint',
+                $this->schema(array(
+                    'post_type'=>array('type'=>'string','minLength'=>1,'maxLength'=>64),
+                    'taxonomies'=>array('type'=>'array','maxItems'=>20,'items'=>array('type'=>'string','minLength'=>1,'maxLength'=>64)),
+                    'profile_id'=>array('type'=>'string','maxLength'=>64),
+                ),array('post_type','taxonomies'))),
+            'profile-plan'=>array('Plan DFSB Profiles from Runtime Inventory','Plan Dynamic Filter SEO Bridge Profiles','profile_plan',null),
+            'profile-diff'=>array('Compare DFSB Profile Against Verified Runtime Plan','Compare Dynamic Filter SEO Bridge Profile Plans','profile_diff',
+                $this->schema(array('profile_id'=>array('type'=>'string','minLength'=>1,'maxLength'=>64)),array('profile_id'))),
+            'slot-plan'=>array('Preview DFSB Dynamic Content Slot Without Saving','Preview Dynamic Filter SEO Bridge Content Slot Without Saving','slot_plan',
+                $this->schema(array('slot'=>array('type'=>'object','maxProperties'=>24,'additionalProperties'=>true)),array('slot'))),
+            'object-cache-status'=>array('Read DFSB Object Cache Preconditions (Memcached/LSMCD)','Read Dynamic Filter SEO Bridge Object Cache Preconditions','object_cache_status',$this->schema(array())),
+            'content-catalog'=>array('Read DFSB Dynamic Content Catalog','Read Dynamic Filter SEO Bridge Content Catalog','content_catalog',null),
         );
-        $this->add_ability( 'dfsb/profile-plan', 'Plan Dynamic Filter SEO Bridge Profiles', 'profile_plan', $read );
-        $this->add_ability( 'dfsb/profile-diff', 'Compare Dynamic Filter SEO Bridge Profile Plans', 'profile_diff', $read,
-            $this->schema( array( 'profile_id' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 64 ) ), array( 'profile_id' ) )
-        );
-        $this->add_ability( 'dfsb/slot-plan', 'Preview Dynamic Filter SEO Bridge Content Slot Without Saving', 'slot_plan', $read,
-            $this->schema( array( 'slot' => array( 'type' => 'object', 'maxProperties' => 24, 'additionalProperties' => true ) ), array( 'slot' ) )
-        );
-        $this->add_ability( 'dfsb/object-cache-status', 'Read Dynamic Filter SEO Bridge Object Cache Preconditions', 'object_cache_status', $read, $this->schema( array() ) );
-	}
+    }
+
+    public function register_abilities() {
+        $read = array('MAD4B_SCP_Policy','can_read');
+        $definitions = $this->read_definitions();
+        // Preserve the historical registration order across namespaces.
+        foreach (array('etg-dfsb/'=>0,'dfsb/'=>1) as $prefix=>$labelIndex) {
+            foreach ($definitions as $suffix=>$definition) {
+                $this->add_ability($prefix.$suffix,$definition[$labelIndex],$definition[2],$read,$definition[3]);
+            }
+        }
+    }
 
     public function build_identity() {
         $guard = $this->guard_runtime();

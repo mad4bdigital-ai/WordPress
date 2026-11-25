@@ -111,6 +111,11 @@ def inspect_bundled_read_consumers(entry, sources, registry, capability_policy, 
         provider = matched(r"function\s+id\(\)\s*\{\s*return\s+'([^']+)'", body, path)
         version = matched(r"const\s+SUPPORTED_VERSION\s*=\s*'([^']+)'", body, path)
         declared = sorted(set(re.findall(r"'((?:etg-dfsb|dfsb)/[a-z0-9-]+)'", body)))
+        definitions = re.search(r"private function read_definitions\(\)\s*\{(.*?)\n    \}", body, re.S)
+        if definitions:
+            suffixes = re.findall(r"^\s*'([a-z0-9-]+)'\s*=>\s*array\(", definitions.group(1), re.M)
+            declared = sorted(set(declared) | {prefix + suffix for suffix in suffixes
+                              for prefix in ("dfsb/", "etg-dfsb/")})
         rows.append({"path": path, "class": name, "provider_id": provider,
                      "supported_version": version, "source_version_matches": version == canonical_version,
                      "exact_class_reviewed": name in approved, "exact_hook_class_reviewed": name in hook_classes,

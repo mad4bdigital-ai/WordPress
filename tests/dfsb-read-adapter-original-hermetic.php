@@ -69,8 +69,8 @@ namespace {
   abstract public function ability_names();
   abstract public function register_abilities();
   public function status(){return ['available'=>$this->is_available(),'version'=>'0.4.0-alpha.13'];}
-  protected function add_ability($name,$label,$method,$permission,$schema=[]){
-   $GLOBALS['registered'][$name]=[$method,$permission];
+  protected function add_ability($name,$label,$method,$permission,$schema=null){
+   $GLOBALS['registered'][$name]=[$method,$permission,$schema];
   }
   protected function schema($schema,$required=[]){return compact('schema','required');}
   protected function unavailable_error(){return new WP_Error('provider_unavailable');}
@@ -128,6 +128,16 @@ namespace {
   &&!isset($GLOBALS['registered']['etg-dfsb/evidence-provider'])
   &&!isset($GLOBALS['registered']['etg-dfsb/evidence-query']),
   'Only existing first-party native abilities get registered; ETG original evidence is never duplicated');
+ $neutral_registered=$GLOBALS['registered'];
+ $GLOBALS['registered']=[];$legacy->register_abilities();$legacy_registered=$GLOBALS['registered'];
+ dfsb_check(count($neutral_registered)===22&&count($legacy_registered)===11,'22 aliases from 11 original descriptors');
+ foreach($legacy_registered as $name=>$descriptor){
+  $neutral='dfsb/'.substr($name,strlen('etg-dfsb/'));
+  dfsb_check(isset($neutral_registered[$name],$neutral_registered[$neutral])&&$neutral_registered[$name]===$descriptor&&$neutral_registered[$neutral]===$descriptor,'same method permission and schema: '.$name);
+ }
+ $declared=$a->ability_names()['read'];sort($declared);$registered=array_keys($neutral_registered);sort($registered);
+ dfsb_check($declared===$registered,'discovery and registration use the same descriptors');
+ $GLOBALS['registered']=$neutral_registered;
  $evidence=new NativeEvidence;
  $GLOBALS['wp_abilities']=['etg-dfsb/evidence-provider'=>$evidence,'etg-dfsb/evidence-query'=>$evidence];
  $available=$a->ability_names()['read'];
