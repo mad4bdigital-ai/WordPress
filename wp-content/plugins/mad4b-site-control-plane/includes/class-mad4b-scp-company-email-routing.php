@@ -83,6 +83,44 @@ final class MAD4B_SCP_Company_Email_Routing {
         if (str_ends_with($domain, '.' . $officialDomain)) return 'company_subdomain_requires_review';
         return 'foreign_domain_requires_review';
     }
+    /**
+     * Observational comparison of the original native reconciler's routing
+     * fields. Never returns a write payload, updates a binding, or calls
+     * canSend(): that method itself consumes the legacy readiness census.
+     */
+    private static function managed_policy_comparison(array $data,string $event,string $bindingState,array $identity,array $config,array $recipients): array {
+        $result=['state'=>'REVIEW_REQUIRED','changed_fields'=>[],'mutation_authorized'=>false,
+            'editor_content_preserved'=>true,'activation_unchanged'=>true];
+        if (($config['fluent_forms_routing_policy']??null)!=='enabled'){
+            $result['state']='POLICY_DISABLED';return $result;
+        }
+        if (($identity['verified']??null)!==true){
+            $result['state']='IDENTITY_REVIEW_REQUIRED';return $result;
+        }
+        if ($bindingState!=='EXACT_MATCH'){
+            $result['state']='BINDING_REVIEW_REQUIRED';return $result;
+        }
+        if (!$recipients || count($recipients)>12){
+            $result['state']='RECIPIENT_POLICY_REVIEW_REQUIRED';return $result;
+        }
+        foreach($recipients as $address)if(!is_string($address)||!is_email($address)){
+            $result['state']='RECIPIENT_POLICY_REVIEW_REQUIRED';return $result;
+        }
+        if (empty($config['company_display_name'])||!is_email($config['transactional_from_email']??'')
+            ||!is_email($config['traveler_reply_to']??'')){
+            $result['state']='SENDER_POLICY_REVIEW_REQUIRED';return $result;
+        }
+        if (!is_string($data['subject']??null)||trim($data['subject'])===''
+            ||!is_string($data['message']??null)||trim($data['message'])===''){
+            $result['state']='EDITOR_CONTENT_REVIEW_REQUIRED';return $result;
+        }
+        $desired=['sendTo'=>['type'=>'email','email'=>implode(', ',$recipients),'field'=>'','routing'=>[]],
+            'fromName'=>$config['company_display_name'],'fromEmail'=>$config['transactional_from_email'],
+            'replyTo'=>$config['traveler_reply_to']];
+        foreach($desired as $field=>$value)if(($data[$field]??null)!==$value)$result['changed_fields'][]=$field;
+        $result['state']=$result['changed_fields']?'REVIEW_REQUIRED':'NO_OP';
+        return $result;
+    }
     /** No email local parts or form data exposed in diagnostics. */
     public static function scan_legacy(int $after_feed_id=0, int $page_size=0): array {
         // Explicit paging is an observation, not an inventory snapshot or grant.
@@ -93,7 +131,10 @@ final class MAD4B_SCP_Company_Email_Routing {
         $last_id=$after_feed_id;
         if (!$paged && self::$scan_cache !== null) return self::$scan_cache;
         global $wpdb;
-        $officialDomain = self::identity()['email_domain'];
+        $identity = self::identity();
+        $officialDomain = $identity['email_domain'];
+        $config=$paged?MAD4B_SCP_Company_Communication::config():[];
+        $recipientPolicies=[];
         $issues = [];
         $feeds = 0;
         $managed = []; $unreadable = 0; $complete = false; $truncated = false;
@@ -139,6 +180,11 @@ final class MAD4B_SCP_Company_Email_Routing {
                     $managed[]=['form_id'=>(int)$row['form_id'],'feed_id'=>(int)$row['id'],
                         'owner'=>$owner,'event'=>$event,'enabled'=>!empty($data['enabled']),
                         'binding_state'=>$state,'execution_authorized'=>false];
+                    if ($paged){
+                        if(!isset($recipientPolicies[$event]))$recipientPolicies[$event]=MAD4B_SCP_Company_Communication::recipients($event);
+                        $managed[count($managed)-1]['policy_comparison']=self::managed_policy_comparison(
+                            $data,$event,$state,$identity,$config,$recipientPolicies[$event]);
+                    }
                 }
                 $raw = (string)($data['sendTo']['email'] ?? '');
                 $active = !empty($data['enabled']);

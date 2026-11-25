@@ -189,5 +189,34 @@ $wpdb->paged=false;
 $wpdb->rows=[['id'=>42,'form_id'=>6,'value'=>$raw]];
 $page=$c::scan_legacy(0,200);
 email_assert($page['page_observation_complete']===true&&$page['form_inventory_complete']===false,'single page remains observational');
+// Explicit page plans classify only policy-owned routing fields, not editor content.
+MAD4B_SCP_Company_Communication::$routing='enabled';
+$cfg=MAD4B_SCP_Company_Communication::config();
+$settings=['name'=>'Booking Request','enabled'=>false,'mad4b_native_owner'=>'reservation_company_v1',
+ 'sendTo'=>['type'=>'email','email'=>'ops@wayfatours.com','field'=>'','routing'=>[]],
+ 'fromName'=>$cfg['company_display_name'],'fromEmail'=>$cfg['transactional_from_email'],'replyTo'=>$cfg['traveler_reply_to'],
+ 'subject'=>'Native custom subject','message'=>'Native custom body'];
+$raw=json_encode($settings);
+$wpdb->rows=[['id'=>42,'form_id'=>6,'value'=>$raw]];
+$GLOBALS['opts'][$c::BINDINGS_OPTION]['entries'][0]['source_sha256']=hash('sha256',$raw);
+$before=$GLOBALS['opts'];
+$plan=$c::scan_legacy(0,200)['managed_feeds'][0]['policy_comparison']??[];
+email_assert(($plan['state']??null)==='NO_OP','exact binding and matching policy fields need no native write');
+email_assert($plan['changed_fields']===[]&&$plan['mutation_authorized']===false,'no-op never grants mutation');
+$settings['fromName']='Old company display';
+$raw=json_encode($settings);
+$wpdb->rows[0]['value']=$raw;
+$GLOBALS['opts'][$c::BINDINGS_OPTION]['entries'][0]['source_sha256']=hash('sha256',$raw);
+$before=$GLOBALS['opts'];
+$plan=$c::scan_legacy(0,200)['managed_feeds'][0]['policy_comparison'];
+email_assert($plan['state']==='REVIEW_REQUIRED'&&$plan['changed_fields']===['fromName'],'exact feed policy drift classified without proposing editor field changes');
+email_assert(!isset($plan['desired_values'])&&$GLOBALS['opts']===$before,'no recipients or replacement payload exposed; binding untouched');
+$settings['subject']='Different native subject';
+$wpdb->rows[0]['value']=json_encode($settings);
+$plan=$c::scan_legacy(0,200)['managed_feeds'][0]['policy_comparison'];
+email_assert($plan['state']==='BINDING_REVIEW_REQUIRED','changed native bytes cannot be auto-rebound');
+MAD4B_SCP_Company_Communication::$routing='disabled';
+$plan=$c::scan_legacy(0,200)['managed_feeds'][0]['policy_comparison'];
+email_assert($plan['state']==='POLICY_DISABLED'&&$plan['mutation_authorized']===false,'disabled policy is not a repair request');
 echo 'PASS: COMPANY_EMAIL_ROUTING '.($GLOBALS['checks']??0).
  ' original cross-company and no-send preview checks'.PHP_EOL;
