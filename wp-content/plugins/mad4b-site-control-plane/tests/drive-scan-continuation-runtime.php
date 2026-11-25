@@ -65,6 +65,13 @@ assert_scan($prior['complete']&&25===count($prior['assets'])&&25===$normalizatio
 $final=$c::run($scope,$root,true,$prior['scan_cursor'],true,$provider);
 assert_scan($final===$prior,'final verified inventory changed');
 $raw=$GLOBALS['store'][$c::option_name($scope)];
+$inspect=new ReflectionMethod($c,'open');$inspect->setAccessible(true);
+$hashScope=new ReflectionMethod($c,'digest');$hashScope->setAccessible(true);
+$sealedState=$inspect->invoke(null,$raw,$hashScope->invoke(null,$scope));
+assert_scan(($sealedState['folder_parents']??null)===['subfolder'=>'folder-root']&&$sealedState['recursive']===true,'sealed checkpoint retains only observed recursive folder relationships');
+assert_scan(!isset($prior['folder_parents'])&&!isset($prior['seen']),'internal folder graph leaked into result');
+echo "PASS sealed folder graph and output boundary\n";
+
 assert_scan(false===strpos($raw,'private Brand')&&false===strpos($raw,'private-page-token')&&false===strpos($raw,'private-google-change-token'),'checkpoint leaked content or provider tokens');
 assert_scan(false===strpos(json_encode(MAD4B_SCP_Audit::$events),'private'),'audit leaked checkpoint bodies/tokens');
 foreach(array('integrity','source','grant','registry_revision')as$key){$other=$scope;$other[$key].='changed';assert_scan(is_wp_error($c::run($other,$root,true,$prior['scan_cursor'],true,$provider)),'cross-site/brand/actor/source/grant/registry resume admitted');}

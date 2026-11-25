@@ -63,3 +63,34 @@ if(($data['observed_member_count']??null)!==1||($data['removed_count']??null)!==
  fwrite(STDERR,"FAIL removed member and nonterminal feed remain blocked\n");exit(1);
 }
 echo "PASS removed member and nonterminal feed remain blocked\n";
+
+// Parent metadata is evidence, not an admission. Never follow shortcuts or
+// consider an unknown parent proof of exclusion.
+$state['folder_parents']=['fixture-folder'=>'fixture-root','fixture-nested'=>'fixture-folder'];
+$state['recursive']=true;
+$state['seen']['fixture-folder']=true;$state['seen']['fixture-nested']=true;
+$cases=[
+ ['direct child',['id'=>'new-file','parents'=>['fixture-root'],'mimeType'=>'text/plain'],true,false,'direct_parent_match_count'],
+ ['nested historical parent',['id'=>'new-file','parents'=>['fixture-nested'],'mimeType'=>'text/plain'],true,false,'historical_parent_chain_match_count'],
+ ['nonrecursive boundary',['id'=>'new-file','parents'=>['fixture-nested'],'mimeType'=>'text/plain'],false,false,'parent_membership_unresolved_count'],
+ ['unknown parent',['id'=>'new-file','parents'=>['unknown-folder'],'mimeType'=>'text/plain'],true,false,'parent_membership_unresolved_count'],
+ ['mismatched metadata identity',['id'=>'other-file','parents'=>['fixture-root'],'mimeType'=>'text/plain'],true,false,'parent_membership_unresolved_count'],
+ ['shortcut',['id'=>'new-file','parents'=>['fixture-root'],'mimeType'=>'application/vnd.google-apps.shortcut'],true,false,'parent_membership_unresolved_count'],
+ ['removed file',['id'=>'new-file','parents'=>['fixture-root'],'mimeType'=>'text/plain'],true,true,'parent_membership_unresolved_count'],
+ ['multiple parents',['id'=>'new-file','parents'=>['fixture-root','unknown-folder'],'mimeType'=>'text/plain'],true,false,'parent_membership_unresolved_count'],
+];
+foreach($cases as [$label,$file,$recursive,$removed,$field]){
+ $state['recursive']=$recursive;
+ $response=['kind'=>'drive#changeList','changes'=>[['fileId'=>'new-file','removed'=>$removed,'file'=>$file]],'newStartPageToken'=>'fixture-terminal'];
+ $got=$m->invoke(null,$response,$state);$data=$got->get_error_data();
+ if(($data[$field]??null)!==1||$got->get_error_code()!=='mad4b_scan_provider_changed'
+  ||$data['outside_source_proven']!==false||$data['selective_rescan_authorized']!==false
+  ||$data['inventory_freshness_verified']!==false||strpos(json_encode($data),'new-file')!==false){
+  fwrite(STDERR,'FAIL parent observation '.$label.PHP_EOL);exit(1);
+ }
+ echo 'PASS parent observation '.$label.PHP_EOL;
+}
+$state['recursive']=true;$state['folder_parents']=['fixture-folder'=>'fixture-nested','fixture-nested'=>'fixture-folder'];
+$got=$m->invoke(null,['kind'=>'drive#changeList','changes'=>[['fileId'=>'new-file','file'=>['id'=>'new-file','parents'=>['fixture-folder'],'mimeType'=>'text/plain']]],'newStartPageToken'=>'fixture-terminal'],$state);
+if(($got->get_error_data()['parent_membership_unresolved_count']??null)!==1){fwrite(STDERR,"FAIL parent cycle\n");exit(1);}
+echo "PASS parent cycle\n";

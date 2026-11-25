@@ -156,6 +156,7 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
      'revision'=>0, 'expires_at'=>time()+self::TTL, 'started_at'=>gmdate('c'), 'completed_at'=>'', 'change_token'=>$token,
      'root'=>$root, 'queue'=>array( array('id'=>$root['id'],'path'=>$root['name'],'depth'=>0,'token'=>'') ),
      'pending'=>array(), 'seen'=>array($root['id']=>true), 'page_tokens'=>array(),
+     'recursive'=>true===$recursive, 'folder_parents'=>array(),
      'assets'=>array(), 'deferred'=>array(),
      'folders'=>1, 'complete'=>false, 'last_request'=>'', 'blocked'=>'' );
    } else {
@@ -285,6 +286,7 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
     if ( 'application/vnd.google-apps.folder' === ($file['mimeType']??'') ) {
      if ( ! $recursive ) continue;
      if ( $folder['depth'] >= 8 || ++$state['folders'] > 120 ) return self::error( 'folder_limit' );
+     $state['folder_parents'][$id]=$folder['id'];
      $state['queue'][]=array('id'=>$id,'path'=>$file['path'],'depth'=>$folder['depth']+1,'token'=>'');
     } else {
      if ( 'application/vnd.google-apps.shortcut' === ($file['mimeType']??'') ) return self::error( 'shortcut_scope_review_required' );

@@ -1454,6 +1454,31 @@ final class MAD4B_SCP_Google_Drive_Context {
 	 * A change is Drive-wide evidence, not proof that a selected folder changed.
 	 * No cursor or changed file identity leaves this internal verifier.
 	 */
+	/** Read-only relevance hints from the change page and historical folder chain. */
+	private static function change_parent_observation(array $change,array $inventory): string {
+		$unknown='parent_membership_unresolved_count';
+		$file=$change['file']??null;$root=$inventory['root']['id']??null;
+		if(($change['removed']??false)!==false||!is_array($file)
+		||!is_string($root)||$root===''||$root==='root'
+		||($file['id']??null)!==($change['fileId']??null)
+		||!is_string($file['mimeType']??null)||$file['mimeType']===''
+		||$file['mimeType']==='application/vnd.google-apps.shortcut'
+		||($file['trashed']??false)!==false
+		||!is_array($file['parents']??null)||count($file['parents'])!==1)return $unknown;
+		$parent=reset($file['parents']);
+		if(!is_string($parent)||!preg_match('/^[A-Za-z0-9_-]{1,255}$/D',$parent))return $unknown;
+		if($parent===$root)return 'direct_parent_match_count';
+		if(($inventory['recursive']??null)!==true)return $unknown;
+		$folders=$inventory['folder_parents']??[];
+		if(!is_array($folders))return $unknown;
+		$visited=[];
+		for($depth=0;$depth<8;$depth++){
+			if(isset($visited[$parent])||!is_string($folders[$parent]??null))return $unknown;
+			$visited[$parent]=true;$parent=$folders[$parent];
+			if($parent===$root)return 'historical_parent_chain_match_count';
+		}
+		return $unknown;
+	}
 	private static function classify_scan_change_response($result, array $inventory=[]) {
 		if(is_wp_error($result))return $result;
 		$invalid=static function(){return new WP_Error('mad4b_scan_change_response_invalid','Drive change observation has an invalid envelope.');};
@@ -1477,12 +1502,17 @@ final class MAD4B_SCP_Google_Drive_Context {
 				'removed_count'=>0,'observed_change_count'=>count($changes),
 				'change_feed_terminal'=>$next===''&&$terminal!=='',
 				'outside_source_proven'=>false,'inventory_freshness_verified'=>false,
-				'selective_rescan_authorized'=>false];
+				'selective_rescan_authorized'=>false,
+				'direct_parent_match_count'=>0,'historical_parent_chain_match_count'=>0,
+				'parent_membership_unresolved_count'=>0];
 			foreach($changes as $change){
 				$id=$change['fileId'];
 				if($id===$root)++$evidence['observed_root_count'];
 				elseif(($seen[$id]??null)===true)++$evidence['observed_member_count'];
-				else ++$evidence['unresolved_membership_count'];
+				else {
+					++$evidence['unresolved_membership_count'];
+					++$evidence[self::change_parent_observation($change,$inventory)];
+				}
 				if(($change['removed']??null)===true)++$evidence['removed_count'];
 			}
 			return new WP_Error('mad4b_scan_provider_changed','Drive reported a change; source relevance requires independent review.',$evidence);
@@ -1532,7 +1562,7 @@ final class MAD4B_SCP_Google_Drive_Context {
 						return is_wp_error($result)?$result:($result['startPageToken']??'');
 					}
 					$params+=array('pageToken'=>$data['change_token'],'pageSize'=>1,'includeItemsFromAllDrives'=>'true',
-						'fields'=>'kind,nextPageToken,newStartPageToken,changes(fileId,removed)');
+						'fields'=>'kind,nextPageToken,newStartPageToken,changes(fileId,removed,file(id,parents,mimeType,trashed))');
 					$result=self::api_get(self::DRIVE_API.'/changes?'.http_build_query($params,'','&',PHP_QUERY_RFC3986));
 					return self::classify_scan_change_response($result,$data);
 				}
