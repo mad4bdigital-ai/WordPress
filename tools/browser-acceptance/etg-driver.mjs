@@ -33,6 +33,13 @@ export function validatePlan(plan) {
   if (!/^[a-f0-9]{64}$/.test(String(plan.plan_signature || ""))) throw new Error("browser_plan_signature_invalid");
   const origin = ensureHttpsOrigin(plan.origin);
   resolveObserverAsset(plan);
+  // Historical plans retain their historical route; current neutral plans
+  // carry the canonical route as part of the server-signed execution plan.
+  const endpoint = plan.execution?.ajax_endpoint_path;
+  if (endpoint !== undefined && endpoint !== "/wp-json/etg-dfsb/v1/ajax-presentation" &&
+      !(endpoint === "/wp-json/dfsb/v1/ajax-presentation" && plan.execution?.observer_asset)) {
+    throw new Error("browser_plan_ajax_endpoint_invalid");
+  }
   const challenge = plan.challenge || {};
   if (challenge.contract !== "etg.dfsb.browser-acceptance-challenge.v1") throw new Error("browser_plan_challenge_missing");
   if (!/^[a-f0-9]{32}$/.test(String(challenge.nonce || ""))) throw new Error("browser_plan_challenge_nonce_invalid");

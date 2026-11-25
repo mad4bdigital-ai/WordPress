@@ -90,3 +90,11 @@ for (const mutation of [{layout:"../other"},{sha256:"bad"},{bytes:262145},{url:"
  assert.throws(()=>validatePlan(bad),/browser_plan_observer_asset_invalid/);
 }
 console.log("Neutral observer asset boundary PASS");
+
+const canonicalRoute = structuredClone(neutral);
+canonicalRoute.execution.ajax_endpoint_path = "/wp-json/dfsb/v1/ajax-presentation";
+assert.equal(validatePlan(canonicalRoute).execution.ajax_endpoint_path, canonicalRoute.execution.ajax_endpoint_path);
+const oldRoute = structuredClone(base);oldRoute.execution={ajax_endpoint_path:"/wp-json/etg-dfsb/v1/ajax-presentation"};validatePlan(oldRoute);
+for(const endpoint of ["https://example.invalid/wp-json/dfsb/v1/ajax-presentation","/wp-json/dfsb/v1/ajax-presentation-extra","/wp-json/other/v1/ajax-presentation"]){const bad=structuredClone(canonicalRoute);bad.execution.ajax_endpoint_path=endpoint;assert.throws(()=>validatePlan(bad),/browser_plan_ajax_endpoint_invalid/);}
+const unbound=structuredClone(base);unbound.execution={ajax_endpoint_path:canonicalRoute.execution.ajax_endpoint_path};assert.throws(()=>validatePlan(unbound),/browser_plan_ajax_endpoint_invalid/);
+console.log("Neutral REST plan boundary PASS");
