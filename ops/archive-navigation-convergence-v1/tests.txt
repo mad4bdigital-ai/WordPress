@@ -22,4 +22,6 @@ PASS other navigation service unchanged
 PASS cache separated by site UUID
 PASS cache separated by locale
 PASS canonical v2 asset fallback
+PASS canonical navigation assets
+PASS legacy navigation asset precedence
 PASS foreign request host denied

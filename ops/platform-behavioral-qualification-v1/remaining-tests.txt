@@ -1,0 +1,34 @@
+PASS central original
+PASS central wrong profile
+PASS central wrong environment
+PASS tenant production
+PASS tenant staging
+PASS tenant native match
+PASS tenant native mismatch
+PASS tenant native unconfigured
+PASS tenant brand mismatch
+PASS tenant request host mismatch
+PASS tenant environment mismatch
+PASS tenant owner absent
+PASS foreign report rejected
+PASS contrast disabled
+PASS admin no contrast
+PASS unknown language no passport
+PASS unbound site denied
+PASS original hook priority etg
+PASS actual owner etg
+PASS original hook priority mad4b
+PASS actual owner mad4b
+PASS original hook priority registered
+PASS registered owner preserved
+PASS original hook priority absent
+PASS no guessed asset absent
+PASS original hook priority missing
+PASS no guessed asset missing
+PASS original hook priority outside
+PASS no guessed asset outside
+PASS original hook priority admin
+PASS no guessed asset admin
+PASS astra disabled
+PASS astra missing
+PASS astra enabled

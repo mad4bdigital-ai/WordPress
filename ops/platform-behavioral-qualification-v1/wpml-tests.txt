@@ -1,0 +1,22 @@
+PASS 301 tenant eligible non-six-language locale
+PASS 301 central eligible
+PASS 301 preview
+PASS 301 policy absent
+PASS 301 master disabled
+PASS 301 source excluded
+PASS 301 target excluded
+PASS 301 wrong target trid
+PASS 301 wrong target language
+PASS 301 wrong target type
+PASS 301 bad backup readback
+PASS 305 tenant eligible non-six-language locale
+PASS 305 central eligible
+PASS 305 preview
+PASS 305 policy absent
+PASS 305 master disabled
+PASS 305 source excluded
+PASS 305 target excluded
+PASS 305 wrong target trid
+PASS 305 wrong target language
+PASS 305 wrong target type
+PASS 305 bad backup readback

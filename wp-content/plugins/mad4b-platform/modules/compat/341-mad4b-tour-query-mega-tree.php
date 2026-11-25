@@ -405,11 +405,17 @@ final class MAD4B_Tour_Query_Mega_Tree {
  }
  public static function assets():void {
   if(!self::scope()||is_admin())return;
-  $root=WP_CONTENT_DIR.'/mu-plugins/assets/';
-  $url=content_url('/mu-plugins/assets/');
-  $css=$root.'mad4b-tour-query-tree.css';$js=$root.'mad4b-tour-query-tree.js';
-  if(is_readable($css))wp_enqueue_style('mad4b-tour-query-tree',$url.'mad4b-tour-query-tree.css',[],(string)filemtime($css));
-  if(is_readable($js))wp_enqueue_script('mad4b-tour-query-tree',$url.'mad4b-tour-query-tree.js',[],(string)filemtime($js),['in_footer'=>true,'strategy'=>'defer']);
+  foreach(['css','js'] as $type){
+   $name='mad4b-tour-query-tree.'.$type;
+   foreach(['mu-plugins/assets/','plugins/mad4b-platform/legacy-mu-tree/assets/'] as $root){
+    $relative=$root.$name;$file=WP_CONTENT_DIR.'/'.$relative;
+    if(!is_file($file)||!is_readable($file))continue;
+    $url=content_url($relative);$version=(string)filemtime($file);
+    if($type==='css')wp_enqueue_style('mad4b-tour-query-tree',$url,[],$version);
+    else wp_enqueue_script('mad4b-tour-query-tree',$url,[],$version,['in_footer'=>true,'strategy'=>'defer']);
+    break;
+   }
+  }
  }
  public static function invalidate_public_tree_cache():void {
   // Only this module's language-aware 30-second menu projections are invalidated.

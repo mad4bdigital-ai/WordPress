@@ -1,8 +1,6 @@
 import pathlib,sys,base64,json
 d=pathlib.Path(sys.argv[1]);print('<?php')
-s=(d/'349-mad4b-wpml-design-reconciliation.php').read_text()
-policy='<?php\n'+s[s.index('function mad4b_wpml_auto_sync_allowed_v1'):s.index('final class MAD4B_WPML_Design_Reconciliation_V1')]
-(d/'policy.php').write_text(policy)
+(d/'policy.php').write_bytes((d/'wpml-design-sync-policy.php').read_bytes())
 paths={'test.php':'test.php','policy.php':'policy.php','portable-tenant-loader.php':'portable-tenant-loader.php','plugins/mad4b-platform/includes/class-mad4b-portable-module-scope.php':'class-mad4b-portable-module-scope.php','plugins/mad4b-experience/src/shared/class-mad4b-experience-site-scope.php':'class-mad4b-experience-site-scope.php'}
 for n in ['301-mad4b-elementor-localization.php','305-mad4b-elementor-style-parity.php']:paths['plugins/mad4b-platform/modules/presentation/'+n]=n
 for n,f in paths.items():print('$files["'+n+'"]=base64_decode("'+base64.b64encode((d/f).read_bytes()).decode()+'");')

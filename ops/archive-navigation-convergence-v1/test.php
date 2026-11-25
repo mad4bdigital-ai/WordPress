@@ -68,4 +68,8 @@ $k=$key->invoke(null,'en');$GLOBALS['uuid']='22345678-1234-1234-1234-123456789ab
 ck($k!==$key->invoke(null,'pt-br'),'cache separated by locale');
 $asset=$root.'legacy-mu-tree/assets/';mkdir($asset,0700,true);file_put_contents($asset.'mad4b-archive-compact-price-context-v2.js','test');file_put_contents($asset.'mad4b-archive-compact-price.css','test');
 $c::assets();ck(str_contains($GLOBALS['js'],'legacy-mu-tree/assets/mad4b-archive-compact-price-context-v2.js'),'canonical v2 asset fallback');
+file_put_contents($asset.'mad4b-tour-query-tree.css','test');file_put_contents($asset.'mad4b-tour-query-tree.js','test');
+$m::assets();ck(str_contains($GLOBALS['css'],'legacy-mu-tree/assets/mad4b-tour-query-tree.css')&&str_contains($GLOBALS['js'],'legacy-mu-tree/assets/mad4b-tour-query-tree.js'),'canonical navigation assets');
+mkdir(WP_CONTENT_DIR.'/mu-plugins/assets',0700,true);file_put_contents(WP_CONTENT_DIR.'/mu-plugins/assets/mad4b-tour-query-tree.js','test');
+$m::assets();ck(str_contains($GLOBALS['js'],'/mu-plugins/assets/mad4b-tour-query-tree.js'),'legacy navigation asset precedence');
 $_SERVER['HTTP_HOST']='other.example';ck(!$c::scope(),'foreign request host denied');
