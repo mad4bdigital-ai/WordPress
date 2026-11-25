@@ -1,0 +1,22 @@
+# Original pinned Hostinger resource inventory candidate
+
+Source-only integration with the existing root-owned Unified Execution Router.
+The patch is against the exact base digest in manifest.json. Its fixed
+inventory-read.php payload is shared with the existing local/staging reader.
+The scalar option path remains unchanged; resource reads use a typed interface.
+
+A reviewed original release must install the exact router, provider and probe,
+and explicitly admit wordpress.resource.inventory.read in the original read
+policy and in each exact registered target's resource_inventory_read entry
+(operation, enabled, probe_sha256). Neither site identity nor home.read grants
+this capability. No policy or runtime installation is performed by this candidate.
+No arbitrary WP-CLI command, remote PHP argument, caller-supplied host/path or
+new general shell permission is introduced.
+
+The original scope and SSH pin checks apply before and after one structural
+probe. Errors never fall back or replay. Results have a bounded structural JSON
+contract and reject duplicate keys, extra top-level fields and identity drift.
+This is not independent semantic reconciliation, a signed execution receipt,
+or proof that WordPress/plugin initialization has no incidental side effects.
+Actual Production probe coverage, bounded process output enforcement, catalog
+registration and original release acceptance remain to be verified.

@@ -96,6 +96,22 @@ def source_snapshot():
     php=(HERE/'inventory-read.php').read_text().removeprefix('<?php')
     return central(php)
 
+def pinned_resource_available(identity,scope):
+    if not isinstance(scope,dict) or scope.get('allow_pinned_wpcli_read') is not True:
+        return False
+    original=local_operator().original_router()
+    if not callable(getattr(original,'resource_inventory_status',None)) or not callable(getattr(original,'resource_inventory',None)):
+        return False
+    key=identity['company']+':'+identity['environment']
+    result=original.resource_inventory_status(key)
+    return (isinstance(result,dict) and result.get('state')=='RESOURCE_OPERATION_ADMITTED'
+            and result.get('operation')=='wordpress.resource.inventory.read'
+            and result.get('target')==key and result.get('provider')=='hostinger_pinned_read'
+            and result.get('authorizing') is False
+            and result.get('site_uuid')==identity['site_uuid']
+            and result.get('canonical_origin')==identity['origin']
+            and result.get('environment')==identity['environment'])
+
 def collect(company, previous=None, *, environment='staging', source=None, registry=None):
     m, policy=host_reader()
     if not m.CNAME.fullmatch(company):
@@ -112,6 +128,9 @@ def collect(company, previous=None, *, environment='staging', source=None, regis
     elif selected=='PINNED_STAGING_READ':
         php=(HERE/'inventory-read.php').read_text().removeprefix('<?php')
         target,_=m.remote_wordpress_read(scope,company,environment,php)
+    elif selected=='NATIVE_ENVIRONMENT_RESOURCE_READER_NOT_QUALIFIED' and pinned_resource_available(identity,scope):
+        original=local_operator().original_router()
+        target=original.resource_inventory(company+':'+environment)
     else:
         raise ValueError(selected)
     if source is None:source=source_snapshot()
@@ -168,11 +187,18 @@ def collect_fleet(staging_only=False):
             continue
         if state=='NATIVE_ENVIRONMENT_RESOURCE_READER_NOT_QUALIFIED' and scope.get('allow_pinned_wpcli_read') is True:
             try:
+                if pinned_resource_available(identity,scope):
+                    state='ORIGINAL_PINNED_RESOURCE_READ'
+                    coverage[key]['reader_state']=state
+            except (ValueError,RuntimeError,OSError,KeyError) as exc:
+                coverage[key]['resource_admission_error']=type(exc).__name__
+        if state=='NATIVE_ENVIRONMENT_RESOURCE_READER_NOT_QUALIFIED' and scope.get('allow_pinned_wpcli_read') is True:
+            try:
                 coverage[key]['identity_readback']=original_pinned_identity_read(identity)
             except Exception as exc:
                 # Keep bounded identity observation failure separate from inventory coverage.
                 coverage[key]['identity_readback']={'state':'ORIGINAL_PINNED_READ_UNAVAILABLE','identity_verified':False,'error_type':type(exc).__name__}
-        if state not in ('PINNED_STAGING_READ','ORIGINAL_LOCAL_WPCLI_READ'):continue
+        if state not in ('PINNED_STAGING_READ','ORIGINAL_LOCAL_WPCLI_READ','ORIGINAL_PINNED_RESOURCE_READ'):continue
         try:
             reports[key]=collect(identity['company'],environment=identity['environment'],source=source,registry=registry)
             coverage[key]['comparison_completed']=True

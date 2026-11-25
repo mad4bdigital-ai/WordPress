@@ -81,10 +81,17 @@ class EnvironmentCoverage(unittest.TestCase):
     def test_fleet_preserves_identity_only_as_unresolved_inventory(self):
         scope=dict(self.scope,allow_pinned_wpcli_read=True)
         registry={'example:production':self.identity}
-        with patch.object(live,'host_reader',return_value=(None,{'scopes':{'example:production':scope}})),patch.object(live,'local_bindings',return_value={}),patch.object(live,'registered_environments',return_value=registry),patch.object(live,'source_snapshot',return_value=self.a),patch.object(live,'original_pinned_identity_read',return_value={'identity_verified':True,'resource_inventory_authorized':False}) as read,patch.object(live,'collect') as collect:
+        with patch.object(live,'host_reader',return_value=(None,{'scopes':{'example:production':scope}})),patch.object(live,'local_bindings',return_value={}),patch.object(live,'registered_environments',return_value=registry),patch.object(live,'source_snapshot',return_value=self.a),patch.object(live,'pinned_resource_available',return_value=False),patch.object(live,'original_pinned_identity_read',return_value={'identity_verified':True,'resource_inventory_authorized':False}) as read,patch.object(live,'collect') as collect:
             r=live.collect_fleet()
         self.assertTrue(r['complete_identity_coverage'])
         self.assertFalse(r['complete_environment_coverage'])
         self.assertEqual(r['unresolved_environments'],['example:production'])
         read.assert_called_once()
         collect.assert_not_called()
+
+    def test_source_candidate_is_not_runtime_admission(self):
+        from unittest.mock import Mock
+        original=Mock(spec=[])
+        worker=Mock();worker.original_router.return_value=original
+        with patch.object(live,'local_operator',return_value=worker):
+            self.assertFalse(live.pinned_resource_available(self.identity,dict(self.scope,allow_pinned_wpcli_read=True)))
