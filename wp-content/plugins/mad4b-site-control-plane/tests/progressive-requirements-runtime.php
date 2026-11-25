@@ -430,4 +430,23 @@ check($restgraph['results'][0]['identity_edges'][0]['authorizing']===false&&!$re
 unset($GLOBALS['fixture_rest_exposed']);
 $restgraph=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'vendor/create-cruise','filters'=>array('source'=>'rest_routes')));
 check($restgraph['match_count']===0,'Hidden REST ability must not be linked');
+if(true){
+class MAD4B_SCP_Capability_Descriptor_Registry {
+ public static function describe($name){return array('ability_name'=>$name,'authority_snapshot_is_grant'=>false,'execution_lane'=>'read','readonly'=>true);}
+}
+class MAD4B_SCP_Unified_Capability_Gateway {
+ public static function describe_execution($d){return array('state'=>'governed_dispatch','dispatch_tool'=>'mad4b/read-execute');}
+}
+class MAD4B_SCP_Capability_Transport_Routing {
+ public static function current_request(){return array('http_mcp_authenticated_current_request'=>false);}
+ public static function choose($effect,$state){if($effect!=='read'||$state['http_read_authenticated'])throw new RuntimeException('unexpected proof');return array('status'=>'HOLD_NO_VERIFIED_TRANSPORT','selected_transport'=>null);}
+}
+}
+$preview=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'vendor/create-cruise','include_routing'=>true));
+foreach($preview['results'] as $row){
+ $r=$row['routing_preview'];
+ check($r['authorizing']===false&&!$r['execution_performed']&&$r['selected_transport']===null,'Routing preview cannot authorize');
+ check($r['state']===(!empty($row['discovery_only'])?'DISCOVERY_ONLY':'HOLD_NO_VERIFIED_TRANSPORT'),'Routing evidence classification');
+}
+check(is_wp_error(MAD4B_SCP_Progressive_Requirements::discover(array('include_routing'=>true))),'Routing preview requires exact identity');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";

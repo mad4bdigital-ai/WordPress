@@ -72,6 +72,7 @@ final class MAD4B_SCP_Progressive_Requirements {
 					'limit' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => MAD4B_SCP_Progressive_Operation_Discovery::MAX_PAGE_SIZE ),
 					'offset' => array( 'type' => 'integer', 'minimum' => 0 ),
 					'include_descriptor' => array('type'=>'boolean'),
+					'include_routing' => array('type'=>'boolean'),
 					'federated' => array('type'=>'boolean'),
 					'identity' => array('type'=>'string','minLength'=>1,'maxLength'=>512),
 					'group_by' => array('type'=>'string','enum'=>MAD4B_SCP_Progressive_Operation_Discovery::facet_fields()),
@@ -106,7 +107,7 @@ final class MAD4B_SCP_Progressive_Requirements {
 	/** Enumerate the live registry and registered provider contracts; no execution. */
 	public static function discover( $input = array() ) {
 		if ( ! is_array( $input ) || array_diff( array_keys( $input ),
-			array( 'intent', 'limit', 'offset', 'operation_id', 'filters', 'group_by', 'include_descriptor', 'hierarchy', 'primary_filters', 'federated', 'identity' ) ) )
+			array( 'intent', 'limit', 'offset', 'operation_id', 'filters', 'group_by', 'include_descriptor', 'hierarchy', 'primary_filters', 'federated', 'identity', 'include_routing' ) ) )
 			return new WP_Error( 'mad4b_progressive_discovery_invalid',
 				'Only bounded discovery intent and pagination may be supplied.' );
 		$fields=MAD4B_SCP_Progressive_Operation_Discovery::facet_fields();
@@ -128,6 +129,9 @@ final class MAD4B_SCP_Progressive_Requirements {
         $identity=$input['identity']??'';
         if(!is_string($identity)||strlen($identity)>512||($identity!==''&&true!==($input['federated']??false)))
             return new WP_Error('mad4b_progressive_identity_invalid','Exact identity lookup requires federated discovery.');
+        $routing=true===($input['include_routing']??false);
+        if($routing&&($identity===''||$group!==''||$hierarchy))
+            return new WP_Error('mad4b_progressive_routing_identity_required','Routing preview requires exact identity lookup without grouping.');
 		$catalog = MAD4B_SCP_Progressive_Operation_Discovery::catalog( self::$providers );
 		if ( is_wp_error( $catalog ) ) return $catalog;
 		if (true===($input['federated']??false)) $catalog=MAD4B_SCP_Progressive_Operation_Discovery::federated_catalog($catalog);
@@ -135,16 +139,24 @@ final class MAD4B_SCP_Progressive_Requirements {
 		$result = MAD4B_SCP_Progressive_Operation_Discovery::select(
 			$catalog, $query, $input['limit'] ?? null, $input['offset'] ?? 0, $filters, $group, $hierarchy, $primary, $identity );
 		foreach ( $result['results'] as &$row ) {
-			if ( '' !== $group || $hierarchy || !empty($row['discovery_only']) ) continue;
-			if (true===($input['include_descriptor']??false)) {
+            if ( '' !== $group || $hierarchy ) continue;
+            if(!empty($row['discovery_only'])){
+                if($routing)$row['routing_preview']=self::routing_preview($row,null);
+                continue;
+            }
+            $descriptor=null;
+			if ($routing||true===($input['include_descriptor']??false)) {
 				$name=(string)($row['executor']??'');
 				$row['descriptor_evidence']=array('state'=>'UNAVAILABLE','authorizing'=>false);
 				if($name!==''&&class_exists('MAD4B_SCP_Capability_Descriptor_Registry',false)) try {
 					$d=MAD4B_SCP_Capability_Descriptor_Registry::describe($name);
-					if(is_array($d)&&($d['ability_name']??'')===$name&&($d['authority_snapshot_is_grant']??null)===false)
+					if(is_array($d)&&($d['ability_name']??'')===$name&&($d['authority_snapshot_is_grant']??null)===false) {
+                    $descriptor=$d;
 						$row['descriptor_evidence']=array('state'=>'STRUCTURAL_DESCRIPTOR_OBSERVED','execution_provider'=>$d['execution_provider']??'','execution_lane'=>$d['execution_lane']??'','descriptor_sha256'=>$d['descriptor_sha256']??'','authorizing'=>false);
+                }
 				} catch(Throwable $e) {}
 			}
+            if($routing)$row['routing_preview']=self::routing_preview($row,$descriptor);
 			$row['planner_inputs'] = MAD4B_SCP_Progressive_Operation_Discovery::planner_variables(
 				(string) ( $row['planner'] ?? '' ) );
 		}
@@ -156,6 +168,42 @@ final class MAD4B_SCP_Progressive_Requirements {
 		$result['authorizing'] = false;
 		return $result;
 	}
+
+    /** Structural dispatch and current-request transport evidence are separate.
+     * This preview never prepares an execution receipt or evaluates a target's permission.
+     */
+    private static function routing_preview(array $row,$descriptor) {
+        $out=array('state'=>'DESCRIPTOR_UNAVAILABLE','authorizing'=>false,'execution_performed'=>false,
+            'selected_transport'=>null,'exact_dispatch_revalidation_required'=>true);
+        if(!empty($row['discovery_only'])) {
+            $out['state']='DISCOVERY_ONLY';return $out;
+        }
+        if(!is_array($descriptor)||!class_exists('MAD4B_SCP_Unified_Capability_Gateway',false)||
+            !class_exists('MAD4B_SCP_Capability_Transport_Routing',false))return $out;
+        try {
+            $dispatch=MAD4B_SCP_Unified_Capability_Gateway::describe_execution($descriptor);
+            $out['dispatch_state']=$dispatch['state']??'blocked';
+            $out['dispatch_blocker']=$dispatch['blocker']??'';
+            $out['dispatch_tool']=$dispatch['dispatch_tool']??null;
+            $out['execution_lane']=$descriptor['execution_lane']??'';
+            if($out['dispatch_state']!=='governed_dispatch'){
+                $out['state']='DISPATCH_NOT_READY';return $out;
+            }
+            if($out['execution_lane']!=='read'||($descriptor['readonly']??null)!==true){
+                $out['state']='EXACT_EXECUTION_PROOF_REQUIRED';return $out;
+            }
+            $request=MAD4B_SCP_Capability_Transport_Routing::current_request();
+            // Only the existing authenticated MCP request observation is used here.
+            // Other transports need their own exact evidence at preparation time.
+            $choice=MAD4B_SCP_Capability_Transport_Routing::choose('read',array(
+                'http_read_authenticated'=>($request['http_mcp_authenticated_current_request']??null)===true));
+            $out['state']=$choice['status']??'HOLD_NO_VERIFIED_TRANSPORT';
+            $out['selected_transport']=$choice['selected_transport']??null;
+            $out['ranked_channels']=$choice['ranked_channels']??array();
+            $out['transport_observation_only']=true;
+        }catch(Throwable $e){$out['state']='ROUTING_OBSERVATION_UNAVAILABLE';$out['selected_transport']=null;}
+        return $out;
+    }
 
 	/** A blocker is always a non-waivable gate unless registered by source as advisory. */
 	private static function gate( $name, $ready, $policy, $phase, $dependencies = array() ) {
