@@ -8,7 +8,15 @@ function sanitize_text_field($v){return trim(strip_tags((string)$v));}
 function wp_parse_url($v,$component=-1){return parse_url($v,$component);}
 class WP_Term {public function __construct(public int $term_id,public string $taxonomy,public string $slug){}}
 function get_term($id,$tax){return $GLOBALS['terms'][$id]??null;}
-function get_post_type($id){return in_array($id,[17,18],true)?'elementor_library':'';}
+function get_post_type($id){return in_array($id,[17,18],true)?'elementor_library':(in_array($id,[101,102,103],true)?'attachment':'');}
+function wp_attachment_is_image($id){return $id!==103;}
+function get_attached_file($id){return $id===102?__DIR__.'/missing-image.jpg':$GLOBALS['imageFile'];}
+function wp_get_attachment_url($id){return 'https://company.example.com/uploads/'.$id.'.png';}
+function wp_get_attachment_image_url($id,$size){return wp_get_attachment_url($id);}
+function wp_upload_dir($time=null,$create=false){return ['baseurl'=>'https://company.example.com/uploads'];}
+function wp_get_attachment_metadata($id){return ['width'=>1800,'height'=>900];}
+function absint($v){return abs((int)$v);}
+
 function get_post_meta($id,$key,$single){$GLOBALS['postReads'][]=[$id,$key];return ['shared:'.($id===17?'template.jpg':'other-template.jpg')];}
 function get_term_meta($id,$key,$single){$GLOBALS['reads'][]=[$id,$key];return $GLOBALS['meta'][$id][$key]??[];}
 function check($v,$m){if(!$v)throw new RuntimeException($m);}
@@ -42,5 +50,16 @@ $reads=[];$postReads=[];
 check(array_column($method->invoke($bg,$element,$s,8,2),'url')===['https://media.example.com/template.jpg'],'rendered template fallback');
 check(array_column($method->invoke($bg,$other,$s,8,2),'url')===['https://media.example.com/other-template.jpg'],'separate template owner');
 check($postReads===[[17,'Gallery_Case'],[18,'Gallery_Case']]&&!$reads,'template fallback reads only exact document field');
+$imageFile=tempnam(sys_get_temp_dir(),'dfsb-image-');file_put_contents($imageFile,base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP0cAAAAASUVORK5CYII='));
+try {
+    $s['dfsb_background_gallery_media_policy']='mixed';$meta[1]['Gallery_Case']=[101,102,103,'shared:a.jpg'];$meta[2]['Gallery_Case']=[];
+    $options[ContentSlotRegistry::OPTION_NAME]['exact']['term_gallery']=ContentSlotRegistry::termGalleryDefinition($s);
+    $initial=$r->configuredTermGallery($s,$c,5);$ajax=$c;$ajax['state_transport']='ajax';$ajax['provider_observation_matches_state']=true;$ajax['presentation_state_complete']=true;
+    $live=$r->slotGallery('exact',$ajax,5);check($initial===$live&&count($live)===2,'exact initial AJAX media parity');
+    check($live[0]['id']===101&&$live[0]['url']==='/uploads/101.png'&&$live[0]['width']===1800&&$live[0]['height']===900&&$live[0]['aspect_ratio']===2.0&&$live[0]['dimensions_source']==='attachment_metadata','local measured dimensions');
+    check($live[1]['width']===0&&$live[1]['height']===0&&$live[1]['dimensions_source']==='unknown','unverified shared dimensions explicit');
+    $normalize=(new ReflectionClass($bg))->getMethod('normalizeImage');check($normalize->invoke($bg,$initial[0])===$live[0],'Elementor uses same local descriptor');
+    $policy=['name'=>'wide','min_width'=>1200,'min_height'=>0,'min_ratio'=>1.5];$suitable=(new ReflectionClass($bg))->getMethod('filterSuitableItems');check($suitable->invoke($bg,$live,$policy)===[$live[0]],'wide hero rejects unknown dimensions');
+}finally{unlink($imageFile);}
 echo "PASS: configured taxonomy/key, selected terms, balanced dedup, source policy, evidence and template isolation\n";
 }

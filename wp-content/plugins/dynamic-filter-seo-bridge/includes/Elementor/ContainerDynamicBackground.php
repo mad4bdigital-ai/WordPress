@@ -5,7 +5,6 @@ use DynamicFilterSEOBridge\Presentation\PortableMediaGallery;
 
 use DynamicFilterSEOBridge\Elementor\DynamicTags\DynamicTagRuntime;
 use DynamicFilterSEOBridge\Presentation\ContentSlotRegistry;
-use DynamicFilterSEOBridge\Presentation\MediaAssetValidator;
 use DynamicFilterSEOBridge\Presentation\PresentationResolver;
 
 final class ContainerDynamicBackground {
@@ -541,16 +540,9 @@ final class ContainerDynamicBackground {
         }
 
         if ($id > 0) {
-            $health = MediaAssetValidator::inspect($id);
-            if (empty($health['valid'])) { return array('id' => 0, 'url' => '', 'width' => 0, 'height' => 0, 'aspect_ratio' => 0.0, 'dimensions_source' => 'invalid'); }
-            $url = isset($health['url']) && is_scalar($health['url']) ? trim((string)$health['url']) : '';
-            $width = max(0, (int)($health['width'] ?? $width));
-            $height = max(0, (int)($health['height'] ?? $height));
-            $ratio = isset($health['aspect_ratio']) && is_numeric($health['aspect_ratio']) ? max(0.0, (float)$health['aspect_ratio']) : ($height > 0 ? round($width / $height, 4) : $ratio);
-            $dimensionsSource = sanitize_key((string)($health['dimensions_source'] ?? $dimensionsSource));
-            // Always honor the current tenant's media library, never the
-            // original site's saved background URL or a static Lab origin.
-            $url = PortableMediaGallery::attachmentUrl($id);
+            $item=PortableMediaGallery::attachmentItem($id);
+            if(null===$item)return array('id'=>0,'url'=>'','width'=>0,'height'=>0,'aspect_ratio'=>0.0,'dimensions_source'=>'invalid');
+            return $item;
         }
 
         if ('' !== $url && function_exists('esc_url_raw')) { $url = (string)esc_url_raw($url); }

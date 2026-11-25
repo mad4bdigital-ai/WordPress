@@ -26,4 +26,10 @@ const rc={ensureStage:()=>state,configure(){},intValue:(v,f)=>f,backgroundAttrib
 vm.runInNewContext(code.slice(start,end),rc);
 rc.render(frame,[{url:'/selected.jpg'}],{});assert.equal(frame.style.backgroundImage,'url("/selected.jpg")');rc.render(frame,[],{});assert.equal(frame.style.backgroundImage,'none');
 frame.setAttribute('data-dfsb-background-frame-scope','first_child');rc.render(frame,[{url:'/template.jpg'}],{});assert.equal(frame.style.values['--dfsb-first-frame'],'url("/template.jpg")');rc.render(frame,[],{});assert.equal(frame.style.values['--dfsb-first-frame'],'none');
+const suitabilityStart=code.indexOf('    function imageSuitable('),suitabilityEnd=code.indexOf('    function suitableGallery(',suitabilityStart);
+vm.runInNewContext(code.slice(suitabilityStart,suitabilityEnd),rc);
+const wide={name:'wide',minWidth:1200,minHeight:0,minRatio:1.5};
+assert.equal(rc.imageSuitable({url:'/uploads/101.png',width:1800,height:900,aspect_ratio:2},wide),true);
+assert.equal(rc.imageSuitable({url:'https://media.example.com/a.jpg',width:0,height:0,aspect_ratio:0},wide),false);
+assert.equal(rc.imageSuitable({url:'/portrait.png',width:900,height:1800,aspect_ratio:0.5},wide),false);
 console.log('DFSB_NEUTRAL_BACKGROUND_AND_EVENTS: PASS');

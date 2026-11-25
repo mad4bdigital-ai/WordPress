@@ -283,6 +283,19 @@ final class PortableMediaGallery {
         return $modified ? ($single?($result[0]??''):$result) : $override;
     }
 
+    /** Same portable attachment and verified dimensions for initial render and AJAX. */
+    public static function attachmentItem(int $id): ?array {
+        if($id<=0)return null;
+        $url=self::attachmentUrl($id);
+        if($url==='')return null;
+        $health=MediaAssetValidator::inspect($id);
+        if(empty($health['valid']))return null;
+        $width=max(0,(int)($health['width']??0));$height=max(0,(int)($health['height']??0));
+        return array('id'=>$id,'url'=>$url,'source'=>'local','width'=>$width,'height'=>$height,
+            'aspect_ratio'=>$width>0&&$height>0?round($width/$height,4):0.0,
+            'dimensions_source'=>$width>0&&$height>0?(string)($health['dimensions_source']??'unknown'):'unknown');
+    }
+
     public static function attachmentUrl(int $id): string {
         if($id<=0 || !function_exists('wp_get_attachment_url') || !function_exists('get_attached_file'))return '';
         $file=get_attached_file($id);
