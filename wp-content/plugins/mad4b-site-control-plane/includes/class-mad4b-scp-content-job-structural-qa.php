@@ -12,10 +12,11 @@ final class MAD4B_SCP_Content_Job_Structural_QA {
   return $base+['state'=>'HOLD','reason'=>$reason,'eligible'=>false,'mutation_performed'=>false];
  }
  private static function nodes($nodes,&$map,$depth=0):bool {
-  if(!is_array($nodes)||$depth>10||count($map)>250)return false;
+  if(!is_array($nodes)||array_values($nodes)!==$nodes||$depth>10||count($map)>250)return false;
   foreach($nodes as $node){
-   if(!is_array($node)||empty($node['id']))return false;
-   $id=(string)$node['id'];
+   if(!is_array($node)||!is_string($node['id']??null)||$node['id']===''||count($map)>=250||
+      !is_array($node['settings']??[])||!is_string($node['settings']['_element_id']??''))return false;
+   $id=$node['id'];
    if(isset($map[$id]))return false;
    $map[$id]=[
     'anchor'=>(string)($node['settings']['_element_id']??''),
@@ -26,23 +27,42 @@ final class MAD4B_SCP_Content_Job_Structural_QA {
   }
   return true;
  }
+ /** Compare document structure using actual path components, not substrings
+  * of arbitrary JSON keys. Only a node's own settings can be structural.
+  * A detached subtree is immutable even when its descendants inherit. */
  private static function diff($before,$after,$path,&$changes):bool {
   if($before===$after)return true;
+  if(preg_match('#^(?:/[0-9]+/elements)*/[0-9]+$#D',$path) &&
+     (is_array($before)&&($before['settings']['mad4b_wpml_sync_mode']??'')==='detach' ||
+      is_array($after)&&($after['settings']['mad4b_wpml_sync_mode']??'')==='detach'))return false;
+  // Do not allow nested values masquerading as scalar anchor/class controls.
+  if(preg_match('#^(?:/[0-9]+/elements)*/[0-9]+/settings/(_element_id|_css_classes|animation|_animation)$#D',$path) &&
+     ((!is_string($before)&&$before!==null)||(!is_string($after)&&$after!==null)))return false;
   if(is_array($before)&&is_array($after)){
    foreach(array_unique(array_merge(array_keys($before),array_keys($after))) as $key){
-    if(!self::diff($before[$key]??null,$after[$key]??null,
-       $path.'/'.(string)$key,$changes))return false;
+    $hasBefore=array_key_exists($key,$before);$hasAfter=array_key_exists($key,$after);
+    if($hasBefore&&$hasAfter&&$before[$key]===$after[$key])continue;
+    if(strpos((string)$key,'/')!==false||strpos((string)$key,'~')!==false)return false;
+    $next=$path.'/'.(string)$key;
+    // An absent key is not equivalent to an explicit null. Do not silently
+    // certify a presence change which the original leaf test cannot express.
+    if($hasBefore!==$hasAfter&&($before[$key]??null)===null&&($after[$key]??null)===null)return false;
+    if(!self::diff($before[$key]??null,$after[$key]??null,$next,$changes))return false;
    }
+   // Order-only changes in a JSON list or settings map are not a reviewed
+   // structural delta. Preserve the exact existing key order when values
+   // and key membership match.
+   if(count($before)===count($after)&&array_diff_key($before,$after)===[]&&
+      array_diff_key($after,$before)===[]&&array_keys($before)!==array_keys($after))return false;
    return true;
   }
   if(count($changes)>=64)return false;
-  // The only permitted delta is a known, non-content Elementor settings key.
-  $parts=explode('/settings/',$path);
-  if(count($parts)!==2)return false;
-  $field=explode('/',$parts[1])[0];
+  if(!preg_match('#^(?:/[0-9]+/elements)*/[0-9]+/settings/([^/]+)(/.*)?$#D',$path,$parts))return false;
+  $field=$parts[1];
   if(!in_array($field,self::ALLOWED,true))return false;
+  if(in_array($field,['_element_id','_css_classes','animation','_animation'],true)&&!empty($parts[2]))return false;
   if($field==='_element_id') {
-   if($before!==null&&$before!==''||!is_string($after)||
+   if(($before!==null&&$before!=='')||!is_string($after)||
        !preg_match('/^[a-zA-Z][a-zA-Z0-9_-]{0,79}$/D',$after))return false;
   }
   if($field==='_css_classes' && is_string($before) &&
@@ -67,7 +87,16 @@ final class MAD4B_SCP_Content_Job_Structural_QA {
      ($saved['state']??'')!=='STRUCTURAL_DOCUMENT_ATTESTED'||
      !hash_equals((string)($saved['evidence_sha256']??''),$current['evidence_sha256'])||
      (int)($saved['target_post_id']??0)!==$current['target_post_id']||
-     (int)($saved['job_revision']??0)!==$current['job_revision'])
+     (int)($saved['job_revision']??0)!==$current['job_revision']||
+     ($saved['job_id']??null)!==$jobId||($saved['site_uuid']??null)!==$current['site_uuid']||
+     ($saved['source_post_id']??null)!==$current['source_post_id']||
+     ($saved['source_sha256']??null)!==$current['source_sha256']||
+     ($saved['target_sha256']??null)!==$current['target_sha256']||
+     ($saved['planned_sha256']??null)!==$current['planned_sha256']||
+     ($saved['no_rights_bearing_delta']??null)!==true||
+     ($saved['editorial_review_completed']??null)!==false||
+     ($saved['browser_render_verified']??null)!==false||
+     ($saved['cwa_write_authorized']??null)!==false)
    return self::hold('original_structural_attestation_missing_or_stale');
   return $saved+['mutation_performed'=>false];
  }
