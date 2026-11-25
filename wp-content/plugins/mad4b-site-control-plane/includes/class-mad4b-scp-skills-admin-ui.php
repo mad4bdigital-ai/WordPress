@@ -46,39 +46,54 @@ final class MAD4B_SCP_Skills_Admin_UI {
 	 * This is non-authorizing advisory evidence; optional company packs are not
 	 * forced onto every tenant and a missing package is not a write grant.
 	 */
-	public static function coverage_plan( array $skills, array $manifest, $cruise_applicable = false ) {
-		$catalog = array();
-		foreach ( $skills as $row ) {
-			if ( ! is_array( $row ) ) continue;
-			$key = (string)( $row['level'] ?? '' ) . ':' . (string)( $row['target'] ?? '' ) . ':' . (string)( $row['name'] ?? '' );
-			$catalog[ $key ] = ! empty( $row['enabled'] );
-		}
-		$required = array();
-		$optional = array();
-		$present = 0;
-		foreach ( $manifest as $item ) {
-			if ( ! is_array( $item ) ) continue;
-			$name = (string)( $item['name'] ?? '' );
-			$key = (string)( $item['level'] ?? '' ) . ':' . (string)( $item['target'] ?? '' ) . ':' . $name;
-			$specialist = 0 === strpos( $name, 'nile-' );
-			$needed = ! empty( $item['enabled'] ) && ( ! $specialist || $cruise_applicable );
-			if ( ! $needed && ! empty( $catalog[ $key ] ) ) { ++$present; continue; }
-			if ( ! empty( $catalog[ $key ] ) ) { ++$present; continue; }
-			if ( $needed ) $required[] = $key;
-			else $optional[] = $key;
-		}
-		return array(
-			'contract' => 'mad4b.skill-company-coverage-plan.v1',
-			'read_only' => true,
-			'execution_allowed' => false,
-			'manifest_rows' => count( $manifest ),
-			'available_rows' => $present,
-			'missing_required' => $required,
-			'missing_optional' => $optional,
-			'cruise_applicable' => (bool)$cruise_applicable,
-			'next_action' => $required ? 'inspect_exact_seed_pack_before_governed_reconcile' : 'none',
-		);
-	}
+    private static function coverage_identity($row) {
+        if (!is_array($row)) return null;
+        foreach (array('level','target','name') as $field) {
+            if (!is_string($row[$field]??null) || !preg_match('/^[a-z0-9_-]+$/D',$row[$field])) return null;
+        }
+        if (!in_array($row['level'],MAD4B_SCP_Skill_Registry::levels(),true)
+            || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D',$row['name'])) return null;
+        return $row['level'].':'.$row['target'].':'.$row['name'];
+    }
+
+    public static function coverage_plan( array $skills, array $manifest, $cruise_applicable = false ) {
+        $catalog=array();$duplicates=array();$invalid_catalog=0;
+        foreach ($skills as $row) {
+            $key=self::coverage_identity($row);
+            if ($key===null || !is_bool($row['enabled']??null)) {++$invalid_catalog;continue;}
+            if (array_key_exists($key,$catalog)) $duplicates[$key]=true;
+            $catalog[$key]=$row['enabled'];
+        }
+        $required=array();$optional=array();$present=0;$seen=array();
+        $manifest_duplicates=array();$invalid_manifest=0;
+        foreach ($manifest as $item) {
+            $key=self::coverage_identity($item);
+            if ($key===null || (array_key_exists('enabled',$item)&&!is_bool($item['enabled']))) {
+                ++$invalid_manifest;continue;
+            }
+            if (isset($seen[$key])) {$manifest_duplicates[$key]=true;continue;}
+            $seen[$key]=true;
+            // Match the original seed default: omitted enabled means true.
+            $needed=($item['enabled']??true) && (strpos($item['name'],'nile-')!==0 || $cruise_applicable);
+            if (!isset($duplicates[$key]) && !empty($catalog[$key])) {++$present;continue;}
+            if ($needed) $required[]=$key;else $optional[]=$key;
+        }
+        $complete=!empty($manifest)&&!$invalid_manifest&&!$invalid_catalog&&!$manifest_duplicates&&!$duplicates;
+        return array(
+            'contract'=>'mad4b.skill-company-coverage-plan.v1',
+            'read_only'=>true,'execution_allowed'=>false,
+            'manifest_rows'=>count($manifest),'available_rows'=>$present,
+            'missing_required'=>$required,'missing_optional'=>$optional,
+            'cruise_applicable'=>(bool)$cruise_applicable,
+            'coverage_observation_complete'=>$complete,
+            'coverage_state'=>!$complete?'INVENTORY_REVIEW_REQUIRED':($required?'REQUIRED_SKILLS_MISSING':'REQUIRED_LOGICAL_IDS_OBSERVED'),
+            'duplicate_catalog_ids'=>array_keys($duplicates),
+            'duplicate_manifest_ids'=>array_keys($manifest_duplicates),
+            'invalid_catalog_rows'=>$invalid_catalog,'invalid_manifest_rows'=>$invalid_manifest,
+            'content_digest_parity_verified'=>false,
+            'next_action'=>!$complete?'inspect_original_manifest_and_catalog':($required?'inspect_exact_seed_pack_before_governed_reconcile':'none'),
+        );
+    }
 
 	/** Company-scoped, read-only operational view: never a replacement for a grant. */
 	public static function operations_snapshot( $offset = 0, $limit = 50 ) {
@@ -101,10 +116,12 @@ final class MAD4B_SCP_Skills_Admin_UI {
 		$manifest = array();
 		if ( defined( 'MAD4B_SCP_DIR' ) ) {
 			$path = MAD4B_SCP_DIR . 'config/skill-seed-manifest.json';
-			if ( is_file( $path ) ) {
+			if ( is_file( $path ) && ! is_link( $path ) && is_readable( $path ) ) {
 				$data = json_decode( (string) file_get_contents( $path ), true );
 				if ( is_array( $data ) && 'mad4b.skill-seed-manifest.v1' === ( $data['contract'] ?? '' )
-					&& is_array( $data['skills'] ?? null ) ) $manifest = $data['skills'];
+					&& is_array( $data['skills'] ?? null )
+                    && class_exists('MAD4B_SCP_Skill_Seeder',false)
+                    && ($data['seed_version']??null)===MAD4B_SCP_Skill_Seeder::SEED_VERSION ) $manifest = $data['skills'];
 			}
 		}
 		$coverage = self::coverage_plan( $skills, $manifest,
@@ -192,6 +209,12 @@ final class MAD4B_SCP_Skills_Admin_UI {
 		}
 		echo '</tbody></table>';
 		$coverage = $view['coverage'];
+        if (empty($coverage['coverage_observation_complete'])) {
+            echo '<div class="notice notice-warning inline"><p>'.esc_html__(
+                'Skill coverage is incomplete or ambiguous. Inspect the original seed manifest and installed catalog; no parity or execution readiness is inferred.',
+                'mad4b-site-control-plane').'</p></div>';
+        }
+
 		if ( ! empty( $coverage['missing_required'] ) ) {
 			echo '<div class="notice notice-warning inline"><p>' .
 				esc_html( sprintf( '%d company-relevant managed Skills require source-pack review; no files were copied or enabled.', count( $coverage['missing_required'] ) ) ) .

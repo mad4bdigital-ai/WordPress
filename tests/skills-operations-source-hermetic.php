@@ -12,7 +12,8 @@ function add_menu_page(...$args){$GLOBALS['menus'][]=$args;}
 function add_submenu_page(...$args){$GLOBALS['menus'][]=$args;}
 class MAD4B_SCP_Admin_UI{const PAGE_SLUG='mad4b-control-plane';}
 class MAD4B_SCP_Admin_Route_Registry{public static function register(...$args){$GLOBALS['routes'][$args[0]]=$args[1];}}
-class MAD4B_SCP_Skill_Registry{public static $enrolled=true;public static $reads=0;public static function catalog_enabled(){return self::$enrolled;}public static function list_skills(){self::$reads++;return $GLOBALS['skills'];}public static function status(){return ['catalog_enabled'=>true];}}
+class MAD4B_SCP_Skill_Registry{public static $enrolled=true;public static $reads=0;public static function catalog_enabled(){return self::$enrolled;}public static function levels(){return ['site','connection','provider','adapter','workflow'];}public static function list_skills(){self::$reads++;return $GLOBALS['skills'];}public static function status(){return ['catalog_enabled'=>true];}}
+class MAD4B_SCP_Skill_Seeder{const SEED_VERSION=30;}
 class MAD4B_SCP_Skill_Runtime_Certification{public static function current_status(){return ['checks'=>[],'blockers'=>['profile_app_mapping_mismatch']];}public static function persisted_status(){return ['ready'=>true,'build_identity_current'=>false];}public static function capability_readiness($c){return ['local_operations_ready'=>true,'external_app_projection_ready'=>false];}}
 class MAD4B_SCP_Site_Profile{public static function status(){return ['skills_enabled'=>true];}}
 function ck($ok,$why){if(!$ok)throw new RuntimeException($why);echo 'PASS '.$why."\n";}
@@ -33,3 +34,14 @@ ck($coverage['manifest_rows']===233&&$coverage['available_rows']===231&&$coverag
 ck(!$coverage['execution_allowed']&&$coverage['read_only'],'advisory coverage cannot execute');
 $c::register_menu();ck($GLOBALS['menus'][0][2]==='mad4b_manage_company_operations'&&$GLOBALS['menus'][1][3]==='manage_options','separate menu permissions preserved');
 ck($GLOBALS['routes'][$c::OPERATIONS_PAGE_SLUG]==='mad4b_manage_company_operations'&&$GLOBALS['routes'][$c::PAGE_SLUG]==='manage_options','exact admin route policy preserved');
+
+ck($coverage['coverage_observation_complete']&&!$coverage['content_digest_parity_verified'],'logical coverage never proves package bytes');
+$missing=$c::coverage_plan($GLOBALS['skills'],[],false);
+ck(!$missing['coverage_observation_complete']&&$missing['next_action']==='inspect_original_manifest_and_catalog','empty manifest cannot indicate clean coverage');
+$default=$c::coverage_plan([], [['level'=>'site','target'=>'_site','name'=>'default-enabled']],false);
+ck($default['missing_required']===['site:_site:default-enabled'],'omitted enabled follows native seed default');
+$one=['level'=>'site','target'=>'_site','name'=>'duplicate','enabled'=>true];
+$dupe=$c::coverage_plan([$one,$one],[$one,$one],false);
+ck(!$dupe['coverage_observation_complete']&&$dupe['available_rows']===0&&count($dupe['duplicate_manifest_ids'])===1&&count($dupe['duplicate_catalog_ids'])===1,'ambiguous identities do not count as available');
+$invalid=$c::coverage_plan([array_replace($one,['enabled'=>'false'])],[array_replace($one,['name'=>[]])],false);
+ck(!$invalid['coverage_observation_complete']&&$invalid['invalid_catalog_rows']===1&&$invalid['invalid_manifest_rows']===1,'malformed rows do not fabricate readiness');
