@@ -1,0 +1,117 @@
+"""Fixed schema-only local observation through existing registered reader.
+
+No new transport, policy mutation, arbitrary SQL, or change to the pinned
+remote inventory payload. Reports structural metadata, not table row data.
+"""
+import argparse
+import json
+from pathlib import Path
+import live_inventory as live
+from compare import digest
+
+CONTRACT = 'mad4b.database.structural-census.v1'
+HERE = Path(__file__).resolve().parent
+FAMILIES = ('table','columns','indexes','constraints','keys')
+
+
+class CensusDeferred(RuntimeError):
+    pass
+
+
+def validate(snapshot, identity):
+    if (not isinstance(snapshot,dict) or snapshot.get('contract')!=CONTRACT
+            or snapshot.get('enrolled') is not True or snapshot.get('read_only') is not True
+            or snapshot.get('authorizing') is not False
+            or snapshot.get('complete_schema_verified') is not False
+            or any(snapshot.get(k)!=identity.get(k) for k in ('site_uuid','origin','environment'))
+            or not isinstance(snapshot.get('tables'),dict)):
+        raise ValueError('SCHEMA_CENSUS_IDENTITY_OR_CONTRACT_MISMATCH')
+    for name,row in snapshot['tables'].items():
+        if (not isinstance(name,str) or not name or not isinstance(row,dict)
+                or set(row)!=set(FAMILIES) or not isinstance(row['table'],dict)
+                or any(not isinstance(row[k],list) for k in FAMILIES[1:])
+                or not row['columns']):
+            raise ValueError('SCHEMA_CENSUS_METADATA_INVALID')
+    return snapshot
+
+
+def local_snapshot(identity,policy,binding):
+    key=identity['company']+':'+identity['environment']
+    scope=policy['scopes'].get(key)
+    selected=live.reader_selection(identity,scope,binding)
+    if selected not in ('CENTRAL_SOURCE','ORIGINAL_LOCAL_WPCLI_READ'):
+        raise ValueError('ORIGINAL_LOCAL_SCHEMA_READER_NOT_QUALIFIED')
+    # Central source also requires an exact local runtime binding and the
+    # existing host operator scope; no central-name shortcut.
+    if (not isinstance(scope,dict) or scope.get('allow_operator') is not True
+            or not isinstance(binding,dict) or binding.get('transport_kind')
+            or binding.get('site_uuid')!=identity['site_uuid']
+            or binding.get('canonical_origin')!=identity['origin']):
+        raise ValueError('EXACT_LOCAL_SCHEMA_BINDING_REQUIRED')
+    if any(scope.get(k) not in (None,'',identity[v])
+           for k,v in (('site_uuid','site_uuid'),('canonical_origin','origin'))):
+        raise ValueError('LOCAL_SCHEMA_SCOPE_IDENTITY_CONFLICT')
+    m=live.local_operator()
+    row={'site_uuid':identity['site_uuid'],'canonical_origin':identity['origin'],'environment':identity['environment']}
+    try:
+        container,before=m.exact_container(row)
+        snapshot=m.wp(container,['eval',(HERE/'database-schema-read.php').read_text().removeprefix('<?php')],75)
+        after=m.origin_proof(container)
+    except m.Deferred as exc:
+        raise CensusDeferred('ORIGINAL_SCHEMA_READER_DEFERRED') from exc
+    except m.Blocked as exc:
+        raise ValueError('ORIGINAL_SCHEMA_READER_BLOCKED') from exc
+    if after!=before:
+        raise ValueError('SCHEMA_PROFILE_CHANGED_DURING_READ')
+    return validate(snapshot,identity)
+
+
+def compare(source,target):
+    a,b=source['tables'],target['tables']
+    rows=[]
+    for name in sorted(a.keys()|b.keys()):
+        l,r=a.get(name),b.get(name)
+        differences=[] if l is None or r is None else [k for k in FAMILIES if l[k]!=r[k]]
+        state=('SOURCE_ONLY_PROVIDER_REVIEW' if r is None else
+               'PRESERVE_TARGET_ONLY' if l is None else
+               'METADATA_DIFFERENCE_REVIEW' if differences else 'OBSERVED_METADATA_MATCH')
+        rows.append({'table':name,'state':state,'different_families':differences,
+                     'source_sha256':digest(l) if l is not None else None,
+                     'target_sha256':digest(r) if r is not None else None,
+                     'ddl_ready':False})
+    return {'contract':'mad4b.database.structural-census-comparison.v1',
+            'source_site_uuid':source['site_uuid'],'target_site_uuid':target['site_uuid'],
+            'target_origin':target['origin'],'target_environment':target['environment'],
+            'source_inventory_sha256':digest(source),'target_inventory_sha256':digest(target),
+            'source_count':len(a),'target_count':len(b),'tables':rows,
+            'complete_schema_verified':False,'provider_ownership_verified':False,
+            'read_only':True,'authorizing':False,'mutation_performed':False}
+
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--company',required=True)
+    parser.add_argument('--environment',choices=('staging','production'),required=True)
+    args=parser.parse_args()
+    registry=live.registered_environments()
+    m,policy=live.host_reader()
+    bindings=live.local_bindings(m)
+    target=args.company+':'+args.environment
+    source='tours-central:staging'
+    if target==source or target not in registry:
+        raise ValueError('EXACT_DISTINCT_REGISTERED_TARGET_REQUIRED')
+    try:
+        a=local_snapshot(registry[source],policy,bindings.get(source))
+        b=local_snapshot(registry[target],policy,bindings.get(target))
+    except CensusDeferred:
+        print(json.dumps({'contract':'mad4b.database.structural-census-comparison.v1',
+                          'state':'DEFERRED','reason':'ORIGINAL_SCHEMA_READER_DEFERRED',
+                          'target':target,'read_only':True,'authorizing':False,
+                          'complete_schema_verified':False,'mutation_performed':False}))
+        return 75
+    print(json.dumps(compare(a,b),ensure_ascii=False,indent=2))
+    return 0
+
+
+if __name__=='__main__':
+    raise SystemExit(main())

@@ -45,3 +45,16 @@ constraints, engines and ownership still require native provider evidence.
 Neither review emits DDL, writes records or authorizes a migration. Table
 creation or changes require a qualified provider migration, a protected
 backup, exact target preflight and independent post-migration readback.
+
+### Local database structural census
+
+The separate fixed metadata reader discovers all site-prefixed tables and
+views via information_schema, using the original local WP-CLI resolver and
+profile checks before and after collection. It compares observed column
+attributes, hashed defaults, index components, constraints and key usage,
+and table engine/collation without reading business rows. Scope conflicts
+fail closed; a busy WP-CLI slot defers the entire observation. A deferred or
+incomplete result is not a successful snapshot. This is not full DDL parity:
+check expressions, generated expressions, triggers, referential actions
+and provider ownership still require separate proof. The original pinned
+remote resource probe is unchanged. No new remote operation or SQL grant.
