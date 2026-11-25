@@ -135,7 +135,46 @@ def attach_review_records(repo, observation, records):
             else 'NOT_EVIDENCE_ONLY_EXACT')
     observation['evidence_preservation_states']=dict(Counter(row['evidence_preservation_state'] for row in known.values()))
     observation['review_record_states']=dict(Counter(row.get('review_record_state','UNREVIEWED') for row in known.values()))
+    observation['semantic_queue']=semantic_queue(observation)
     return observation
+
+def semantic_queue(observation):
+    """Group open work by shared non-evidence paths. Never assign a disposition."""
+    closed={'INTEGRATED','FUNCTIONALLY_EQUIVALENT','SUPERSEDED','RETIRED'}
+    def resolved(row):
+        return row.get('review_record_state')=='RECORDED_BOUND_REVIEW' and row.get('semantic_disposition') in closed
+    pending=[row for row in observation['commits'] if not resolved(row)
+             and row.get('evidence_preservation_state')!='EXACT_REVIEW_ARTIFACTS_PRESERVED']
+    by_path=defaultdict(set)
+    open_rows={row['commit']:row for row in pending}
+    for row in pending:
+        for p in row['paths']:
+            if not evidence_only(p['path']):by_path[p['path']].add(row['commit'])
+    groups=[]
+    unseen=set(open_rows)
+    while unseen:
+        stack=[min(unseen)];members=set();paths=set()
+        while stack:
+            sha=stack.pop()
+            if sha in members:continue
+            members.add(sha);unseen.discard(sha)
+            for p in open_rows[sha]['paths']:
+                path=p['path'];paths.add(path)
+                stack.extend(by_path.get(path,set())-members)
+        groups.append({'commits':sorted(members),'paths':sorted(paths),
+                       'conflicting_paths':sorted(k for k in paths if observation['net_paths'].get(k,{}).get('state')=='CONFLICT_REVIEW_REQUIRED'),
+                       'stale_review_count':sum(open_rows[k].get('review_record_state')=='STALE_TARGET_BINDING' for k in members)})
+    conflict_paths={k for k,v in observation['net_paths'].items() if v['state']=='CONFLICT_REVIEW_REQUIRED'}
+    reviewed_paths={p['path'] for row in observation['commits'] if resolved(row) for p in row['paths']}
+    # A divergence is covered only if all touching commits are resolved,
+    # not merely if one of several historical changes was reviewed.
+    unresolved_paths={p['path'] for row in observation['commits'] if not resolved(row) for p in row['paths']}
+    covered=conflict_paths & reviewed_paths - unresolved_paths
+    return {'groups':sorted(groups,key=lambda g:(-len(g['commits']),g['commits'])),
+            'pending_commit_count':len(pending),
+            'record_covered_divergences':sorted(covered),
+            'unresolved_divergences':sorted(conflict_paths-covered),
+            'authorizing':False,'retirement_authorized':False}
 
 def main():
     parser=argparse.ArgumentParser()

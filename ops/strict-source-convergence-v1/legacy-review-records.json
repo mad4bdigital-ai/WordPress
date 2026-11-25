@@ -2567,6 +2567,822 @@
           "oid": "890859aa7b39df6d1f9bafe323d101c2868913c7"
         }
       }
+    },
+    "1747c5d3793defeb2bf441255de47cdfed5f5f77": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "The 129-test coordinator suite passed. Current advisory action queue preserves exact transition identity and independent owner, no dispatch. New source receipt is never artifact readiness; optional scheduler state is supplied rather than invoked. Source 695da331a85214809197bba57670b897c72d8811.",
+      "target_paths": {
+        "ops/central-execution-coordinator/diagnostic_execution_contract.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c5cf8003c971db93d50c224b8da713e86c21941b"
+        },
+        "ops/central-execution-coordinator/execution_dependency_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b1af1281351fd4d5d406f201b81ff45677bfc22d"
+        },
+        "ops/central-execution-coordinator/original_execution_observations.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9696edd2a1e1d854ef801f606eef4cbf35584d90"
+        },
+        "ops/central-execution-coordinator/registry_transition_observation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "02e1e3724aa1729f835efa3f8251ea8f4991ec46"
+        },
+        "ops/central-execution-coordinator/test_execution_dependency_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a3b94c1191a95ff508881b8d6221c9d0f0e8aab"
+        },
+        "ops/central-execution-coordinator/test_original_execution_observations.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "49c16b6f48320f38dd144eef9d1d46d2b48ef157"
+        },
+        "ops/central-execution-coordinator/test_registry_transition_observation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "57a385635dc19bad04459ae626ecf4ae8f52cdee"
+        },
+        "ops/central-execution-coordinator/unified_source_inventory.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5e48f772b847799a26b46e7ed43c8aad218be023"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/test_execution_dependency_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a3b94c1191a95ff508881b8d6221c9d0f0e8aab"
+        },
+        "ops/central-execution-coordinator/test_registry_transition_observation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "57a385635dc19bad04459ae626ecf4ae8f52cdee"
+        },
+        "ops/central-execution-coordinator/test_original_execution_observations.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "49c16b6f48320f38dd144eef9d1d46d2b48ef157"
+        }
+      }
+    },
+    "6177ee8a792b9548ceab035bf7a846dad91dc391": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "The 129-test coordinator suite passed. Current advisory action queue preserves exact transition identity and independent owner, no dispatch. New source receipt is never artifact readiness; optional scheduler state is supplied rather than invoked. Source 695da331a85214809197bba57670b897c72d8811.",
+      "target_paths": {
+        "ops/central-execution-coordinator/diagnostic_execution_contract.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c5cf8003c971db93d50c224b8da713e86c21941b"
+        },
+        "ops/central-execution-coordinator/execution_dependency_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b1af1281351fd4d5d406f201b81ff45677bfc22d"
+        },
+        "ops/central-execution-coordinator/original_execution_observations.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9696edd2a1e1d854ef801f606eef4cbf35584d90"
+        },
+        "ops/central-execution-coordinator/registry_transition_observation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "02e1e3724aa1729f835efa3f8251ea8f4991ec46"
+        },
+        "ops/central-execution-coordinator/test_execution_dependency_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a3b94c1191a95ff508881b8d6221c9d0f0e8aab"
+        },
+        "ops/central-execution-coordinator/test_original_execution_observations.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "49c16b6f48320f38dd144eef9d1d46d2b48ef157"
+        },
+        "ops/central-execution-coordinator/test_registry_transition_observation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "57a385635dc19bad04459ae626ecf4ae8f52cdee"
+        },
+        "ops/central-execution-coordinator/unified_source_inventory.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5e48f772b847799a26b46e7ed43c8aad218be023"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/test_execution_dependency_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a3b94c1191a95ff508881b8d6221c9d0f0e8aab"
+        },
+        "ops/central-execution-coordinator/test_registry_transition_observation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "57a385635dc19bad04459ae626ecf4ae8f52cdee"
+        },
+        "ops/central-execution-coordinator/test_original_execution_observations.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "49c16b6f48320f38dd144eef9d1d46d2b48ef157"
+        }
+      }
+    },
+    "45527627f9a63bef7ff7d9f644f2e06ea74529fd": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "129-test coordinator suite passed, including generation-bound guard proposal, exact site/dependency evidence, typed structural candidate rejection, no authority from catalog presence, and separate current selection and historical artifact. No actual transition applied. Source 695da331a85214809197bba57670b897c72d8811.",
+      "target_paths": {
+        "ops/central-execution-coordinator/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6e474e98469a96976873543a18807cdcd6136a2f"
+        },
+        "ops/central-execution-coordinator/guard_baseline_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "50119713f76dbeb3068643c8f6129f1fdf753508"
+        },
+        "ops/central-execution-coordinator/protected_configuration_resource.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ad1f659746cd188f7de457a4a9abdf08ab9e617"
+        },
+        "ops/central-execution-coordinator/release_review_plan.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1971f7b114c7f9f6b6dd2c4ea103ad010388dde1"
+        },
+        "ops/central-execution-coordinator/release_snapshot_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "89f58401c6927baf4c0eb6fc82fee4918b0a862d"
+        },
+        "ops/central-execution-coordinator/test_guard_baseline_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "48eb2185d302180a317eaf81b84a07aa9f3c4989"
+        },
+        "ops/central-execution-coordinator/test_protected_configuration_resource.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61a20d3084f467b24298b6874850a880ed53100a"
+        },
+        "ops/central-execution-coordinator/test_release_review_plan.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3b5cf8681283aa5ef981525934803e14eb1d5351"
+        },
+        "ops/central-execution-coordinator/test_release_snapshot_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e5f6e2050c2b6556b9b80b0f67761b63ccd6bc62"
+        },
+        "ops/central-execution-coordinator/test_unified_source_inventory.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fffed605e17a75ec6ea2a534460d2e19893c58cb"
+        },
+        "ops/central-execution-coordinator/unified_source_inventory.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5e48f772b847799a26b46e7ed43c8aad218be023"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/test_guard_baseline_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "48eb2185d302180a317eaf81b84a07aa9f3c4989"
+        },
+        "ops/central-execution-coordinator/test_protected_configuration_resource.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61a20d3084f467b24298b6874850a880ed53100a"
+        },
+        "ops/central-execution-coordinator/test_release_review_plan.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3b5cf8681283aa5ef981525934803e14eb1d5351"
+        },
+        "ops/central-execution-coordinator/test_unified_source_inventory.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fffed605e17a75ec6ea2a534460d2e19893c58cb"
+        },
+        "ops/central-execution-coordinator/test_release_snapshot_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e5f6e2050c2b6556b9b80b0f67761b63ccd6bc62"
+        }
+      }
+    },
+    "18cf8487c57f1d2524f3f53a7ef8924c909bf864": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "129-test coordinator suite passed, including generation-bound guard proposal, exact site/dependency evidence, typed structural candidate rejection, no authority from catalog presence, and separate current selection and historical artifact. No actual transition applied. Source 695da331a85214809197bba57670b897c72d8811.",
+      "target_paths": {
+        "ops/central-execution-coordinator/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6e474e98469a96976873543a18807cdcd6136a2f"
+        },
+        "ops/central-execution-coordinator/guard_baseline_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "50119713f76dbeb3068643c8f6129f1fdf753508"
+        },
+        "ops/central-execution-coordinator/protected_configuration_resource.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ad1f659746cd188f7de457a4a9abdf08ab9e617"
+        },
+        "ops/central-execution-coordinator/release_review_plan.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1971f7b114c7f9f6b6dd2c4ea103ad010388dde1"
+        },
+        "ops/central-execution-coordinator/release_snapshot_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "89f58401c6927baf4c0eb6fc82fee4918b0a862d"
+        },
+        "ops/central-execution-coordinator/test_guard_baseline_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "48eb2185d302180a317eaf81b84a07aa9f3c4989"
+        },
+        "ops/central-execution-coordinator/test_protected_configuration_resource.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61a20d3084f467b24298b6874850a880ed53100a"
+        },
+        "ops/central-execution-coordinator/test_release_review_plan.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3b5cf8681283aa5ef981525934803e14eb1d5351"
+        },
+        "ops/central-execution-coordinator/test_release_snapshot_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e5f6e2050c2b6556b9b80b0f67761b63ccd6bc62"
+        },
+        "ops/central-execution-coordinator/test_unified_source_inventory.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fffed605e17a75ec6ea2a534460d2e19893c58cb"
+        },
+        "ops/central-execution-coordinator/unified_source_inventory.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5e48f772b847799a26b46e7ed43c8aad218be023"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/test_guard_baseline_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "48eb2185d302180a317eaf81b84a07aa9f3c4989"
+        },
+        "ops/central-execution-coordinator/test_protected_configuration_resource.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61a20d3084f467b24298b6874850a880ed53100a"
+        },
+        "ops/central-execution-coordinator/test_release_review_plan.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3b5cf8681283aa5ef981525934803e14eb1d5351"
+        },
+        "ops/central-execution-coordinator/test_unified_source_inventory.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fffed605e17a75ec6ea2a534460d2e19893c58cb"
+        },
+        "ops/central-execution-coordinator/test_release_snapshot_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e5f6e2050c2b6556b9b80b0f67761b63ccd6bc62"
+        }
+      }
+    },
+    "275407cb39d83966cef7c677c96242f4d3a88770": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "129-test coordinator suite passed, including generation-bound guard proposal, exact site/dependency evidence, typed structural candidate rejection, no authority from catalog presence, and separate current selection and historical artifact. No actual transition applied. Source 695da331a85214809197bba57670b897c72d8811.",
+      "target_paths": {
+        "ops/central-execution-coordinator/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6e474e98469a96976873543a18807cdcd6136a2f"
+        },
+        "ops/central-execution-coordinator/guard_baseline_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "50119713f76dbeb3068643c8f6129f1fdf753508"
+        },
+        "ops/central-execution-coordinator/protected_configuration_resource.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ad1f659746cd188f7de457a4a9abdf08ab9e617"
+        },
+        "ops/central-execution-coordinator/release_review_plan.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1971f7b114c7f9f6b6dd2c4ea103ad010388dde1"
+        },
+        "ops/central-execution-coordinator/release_snapshot_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "89f58401c6927baf4c0eb6fc82fee4918b0a862d"
+        },
+        "ops/central-execution-coordinator/test_guard_baseline_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "48eb2185d302180a317eaf81b84a07aa9f3c4989"
+        },
+        "ops/central-execution-coordinator/test_protected_configuration_resource.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61a20d3084f467b24298b6874850a880ed53100a"
+        },
+        "ops/central-execution-coordinator/test_release_review_plan.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3b5cf8681283aa5ef981525934803e14eb1d5351"
+        },
+        "ops/central-execution-coordinator/test_release_snapshot_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e5f6e2050c2b6556b9b80b0f67761b63ccd6bc62"
+        },
+        "ops/central-execution-coordinator/test_unified_source_inventory.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fffed605e17a75ec6ea2a534460d2e19893c58cb"
+        },
+        "ops/central-execution-coordinator/unified_source_inventory.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5e48f772b847799a26b46e7ed43c8aad218be023"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/test_guard_baseline_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "48eb2185d302180a317eaf81b84a07aa9f3c4989"
+        },
+        "ops/central-execution-coordinator/test_protected_configuration_resource.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61a20d3084f467b24298b6874850a880ed53100a"
+        },
+        "ops/central-execution-coordinator/test_release_review_plan.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3b5cf8681283aa5ef981525934803e14eb1d5351"
+        },
+        "ops/central-execution-coordinator/test_unified_source_inventory.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fffed605e17a75ec6ea2a534460d2e19893c58cb"
+        },
+        "ops/central-execution-coordinator/test_release_snapshot_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e5f6e2050c2b6556b9b80b0f67761b63ccd6bc62"
+        }
+      }
+    },
+    "226c2888e26a59af7dffb063be42e70fd8920e14": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "129-test coordinator suite passed, including generation-bound guard proposal, exact site/dependency evidence, typed structural candidate rejection, no authority from catalog presence, and separate current selection and historical artifact. No actual transition applied. Source 695da331a85214809197bba57670b897c72d8811.",
+      "target_paths": {
+        "ops/central-execution-coordinator/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6e474e98469a96976873543a18807cdcd6136a2f"
+        },
+        "ops/central-execution-coordinator/guard_baseline_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "50119713f76dbeb3068643c8f6129f1fdf753508"
+        },
+        "ops/central-execution-coordinator/protected_configuration_resource.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ad1f659746cd188f7de457a4a9abdf08ab9e617"
+        },
+        "ops/central-execution-coordinator/release_review_plan.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1971f7b114c7f9f6b6dd2c4ea103ad010388dde1"
+        },
+        "ops/central-execution-coordinator/release_snapshot_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "89f58401c6927baf4c0eb6fc82fee4918b0a862d"
+        },
+        "ops/central-execution-coordinator/test_guard_baseline_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "48eb2185d302180a317eaf81b84a07aa9f3c4989"
+        },
+        "ops/central-execution-coordinator/test_protected_configuration_resource.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61a20d3084f467b24298b6874850a880ed53100a"
+        },
+        "ops/central-execution-coordinator/test_release_review_plan.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3b5cf8681283aa5ef981525934803e14eb1d5351"
+        },
+        "ops/central-execution-coordinator/test_release_snapshot_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e5f6e2050c2b6556b9b80b0f67761b63ccd6bc62"
+        },
+        "ops/central-execution-coordinator/test_unified_source_inventory.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fffed605e17a75ec6ea2a534460d2e19893c58cb"
+        },
+        "ops/central-execution-coordinator/unified_source_inventory.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5e48f772b847799a26b46e7ed43c8aad218be023"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/test_guard_baseline_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "48eb2185d302180a317eaf81b84a07aa9f3c4989"
+        },
+        "ops/central-execution-coordinator/test_protected_configuration_resource.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61a20d3084f467b24298b6874850a880ed53100a"
+        },
+        "ops/central-execution-coordinator/test_release_review_plan.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3b5cf8681283aa5ef981525934803e14eb1d5351"
+        },
+        "ops/central-execution-coordinator/test_unified_source_inventory.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fffed605e17a75ec6ea2a534460d2e19893c58cb"
+        },
+        "ops/central-execution-coordinator/test_release_snapshot_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e5f6e2050c2b6556b9b80b0f67761b63ccd6bc62"
+        }
+      }
+    },
+    "e6a395c6cec7bec472656dca4c9cd6d2f296438f": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archived endpoint source retained; 11 isolated native package admission and atomic transaction tests passed. No live swap or deployment. Source 695da331a85214809197bba57670b897c72d8811.",
+      "target_paths": {
+        "ops/native-atomic-package-v1/package_admission.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e8470ff48bd7e59f99dcfff0640eb0943342edac"
+        },
+        "ops/native-atomic-package-v1/package_transaction.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bbe7eee441d31dcdb7248980af20618abe4916cf"
+        },
+        "tests/test_native_atomic_package_admission.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2a94fa2d8cea92f03a03465504238944f1159db9"
+        },
+        "tests/test_native_atomic_package_transaction.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "570263f77ff51567c6a8a2b0fce0a4a2da52a72d"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_native_atomic_package_admission.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2a94fa2d8cea92f03a03465504238944f1159db9"
+        },
+        "tests/test_native_atomic_package_transaction.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "570263f77ff51567c6a8a2b0fce0a4a2da52a72d"
+        }
+      }
+    },
+    "ea2621fa963577335e5422c40c414bc08e18e69c": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archived endpoint source retained; 11 isolated native package admission and atomic transaction tests passed. No live swap or deployment. Source 695da331a85214809197bba57670b897c72d8811.",
+      "target_paths": {
+        "ops/native-atomic-package-v1/package_admission.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e8470ff48bd7e59f99dcfff0640eb0943342edac"
+        },
+        "ops/native-atomic-package-v1/package_transaction.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bbe7eee441d31dcdb7248980af20618abe4916cf"
+        },
+        "tests/test_native_atomic_package_admission.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2a94fa2d8cea92f03a03465504238944f1159db9"
+        },
+        "tests/test_native_atomic_package_transaction.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "570263f77ff51567c6a8a2b0fce0a4a2da52a72d"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_native_atomic_package_admission.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2a94fa2d8cea92f03a03465504238944f1159db9"
+        },
+        "tests/test_native_atomic_package_transaction.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "570263f77ff51567c6a8a2b0fce0a4a2da52a72d"
+        }
+      }
+    },
+    "97a50cb238d280bf31928cf5aacbd3baff0c076a": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact endpoint source retained; all 23 resolver tests passed, including scoped external evidence, refusal of conflicting site identity, bounded reads and CLI arguments. Fixture file mode corrected to satisfy original root-owned non-writable guard; no guard altered or live dispatch. Source 695da331a85214809197bba57670b897c72d8811.",
+      "target_paths": {
+        "ops/dynamic-site-binding-v1/host_cli_candidate.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55b814f898b5e48044923c8100ace88d6d4a6377"
+        },
+        "ops/dynamic-site-binding-v1/host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3f51f736a44b3f9f5b9573ca426a302d90902a4"
+        },
+        "ops/dynamic-site-binding-v1/read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55e1d5e769b1fd704560169e0f30fdf7337697b0"
+        },
+        "ops/dynamic-site-binding-v1/resolver.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "3273af80255a7f0f414d3064a56c1c7afe9f912f"
+        },
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        }
+      },
+      "evidence_paths": {
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        }
+      }
+    },
+    "4ad5f106c0acb568e08d9da50e27fed458567fe3": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact endpoint source retained; all 23 resolver tests passed, including scoped external evidence, refusal of conflicting site identity, bounded reads and CLI arguments. Fixture file mode corrected to satisfy original root-owned non-writable guard; no guard altered or live dispatch. Source 695da331a85214809197bba57670b897c72d8811.",
+      "target_paths": {
+        "ops/dynamic-site-binding-v1/host_cli_candidate.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55b814f898b5e48044923c8100ace88d6d4a6377"
+        },
+        "ops/dynamic-site-binding-v1/host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3f51f736a44b3f9f5b9573ca426a302d90902a4"
+        },
+        "ops/dynamic-site-binding-v1/read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55e1d5e769b1fd704560169e0f30fdf7337697b0"
+        },
+        "ops/dynamic-site-binding-v1/resolver.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "3273af80255a7f0f414d3064a56c1c7afe9f912f"
+        },
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        }
+      },
+      "evidence_paths": {
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        }
+      }
+    },
+    "75a3944ea1fc5af7c4a9aa7a38c6fdce28961a37": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archived endpoint retained; 8 typed resource qualification tests passed. No owner admission or original operation authorization inferred. Source 695da331a85214809197bba57670b897c72d8811.",
+      "target_paths": {
+        "ops/dynamic-operation-registry-v1/RESOURCE-QUALIFICATION.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "270241e5119fefa0ba03fd0d133b878e00f62868"
+        },
+        "ops/dynamic-operation-registry-v1/registry.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d77230e3fc127bb814a0add092bc13e0509ee242"
+        },
+        "ops/dynamic-operation-registry-v1/test_resource_qualification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "737a3d182dfb33ec1d92313e954438c550245bd5"
+        }
+      },
+      "evidence_paths": {
+        "ops/dynamic-operation-registry-v1/test_resource_qualification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "737a3d182dfb33ec1d92313e954438c550245bd5"
+        }
+      }
+    },
+    "84fbaa0c85f604b92966b10c6521bdbee8173922": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archived integration fixture retained; six isolated lifecycle tests with test keys passed. No original trust store, registration or deployment changed. Source 695da331a85214809197bba57670b897c72d8811.",
+      "target_paths": {
+        "ops/native-v3-registrar/HOSTED-SIGNER.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+        },
+        "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0d113e92a3ebda62f7f0d2f5a405ca55341e1921"
+        },
+        "ops/native-v3-registrar/global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35797e3aefc9d0db4b10377135ac16dface1347a"
+        },
+        "ops/native-v3-registrar/hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1675138080e4fbe20af9daf966f7326701da76a4"
+        },
+        "ops/native-v3-registrar/hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b36641b218534c030eb748a96b3d026b46792ed4"
+        },
+        "ops/native-v3-registrar/hosted_signer_status.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "41324b07a7640028d73763d5c78a363dd01267b2"
+        },
+        "ops/native-v3-registrar/mad4b-delegated-signer-init.service": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3e380e26eda8a7cd3a349ed2529f9b0f3a5a8a06"
+        },
+        "ops/native-v3-registrar/native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32"
+        },
+        "ops/native-v3-registrar/owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d2720f71a40e698ac02901c46b802c79d53daffa"
+        },
+        "ops/native-v3-registrar/owner_signer_enrollment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+        },
+        "ops/native-v3-registrar/owner_site_runtime.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3086c9f616246d63d8dd211375b0259a8459483b"
+        },
+        "ops/native-v3-registrar/registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ebc18acdfd8d2c4435a519b7d7e5295c04423a7"
+        },
+        "ops/native-v3-registrar/registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3fd5d295f190e868debe3cd4f888a50fa0edc319"
+        },
+        "ops/native-v3-registrar/remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "055a77ee618334406f0c05589d065637264f1433"
+        },
+        "ops/native-v3-registrar/root_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "79a20da17241c05d0cc56c81d14599da28dd6782"
+        },
+        "ops/native-v3-registrar/site_binding_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a586c99ad03c3e5255b4b5171678b53ba6dfa0c2"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        }
+      }
     }
   }
 }

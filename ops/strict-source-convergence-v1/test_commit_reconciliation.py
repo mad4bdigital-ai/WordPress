@@ -87,4 +87,28 @@ class LedgerTests(unittest.TestCase):
         self.assertIsNone(x['commits'][0]['semantic_disposition'])
         self.assertFalse(x['retirement_authorized'])
 
+    def test_batch_queue_shared_paths_and_pending_disposition(self):
+        base=self.commit('base',{'one':'x','two':'x'})
+        a=self.commit('first',{'one':'y'})
+        b=self.commit('second',{'one':'z','two':'y'})
+        c=self.commit('evidence',{'review/fixture':'evidence'})
+        d=self.commit('separate',{'three':'value'})
+        self.g('checkout','-q','--detach',base)
+        t=self.commit('target',{'one':'new','two':'y','three':'value','review/fixture':'evidence','tests/proof':'fixture'})
+        x=attach_review_records(self.r,inspect(self.r,base,d,t),
+            {'contract':'mad4b.commit-reconciliation-review.v1','archive_head':d,'decisions':{}})
+        q=x['semantic_queue']
+        self.assertEqual(q['pending_commit_count'],3)
+        self.assertEqual(set(q['groups'][0]['commits']),{a,b})
+        self.assertEqual(q['unresolved_divergences'],['one'])
+        identities=tree(self.r,t)
+        record={'disposition':'CONFLICT','rationale':'Open review',
+            'target_paths':{'one':identity(identities['one'])},
+            'evidence_paths':{'tests/proof':identity(identities['tests/proof'])}}
+        x=attach_review_records(self.r,inspect(self.r,base,d,t),
+            {'contract':'mad4b.commit-reconciliation-review.v1','archive_head':d,'decisions':{a:record}})
+        self.assertEqual(x['semantic_queue']['pending_commit_count'],3)
+        self.assertEqual(x['semantic_queue']['record_covered_divergences'],[])
+        self.assertFalse(x['semantic_queue']['retirement_authorized'])
+
 if __name__=='__main__':unittest.main()

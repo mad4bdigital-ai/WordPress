@@ -32,3 +32,10 @@ from semantic decisions. All touched paths must be in recognized review-only
 locations, present and byte-identical at the target. Mixed source/evidence
 commits and intermediate drift remain unreviewed. This observation neither
 certifies runtime behavior nor authorizes repository retirement.
+
+The semantic queue derives connected review batches from shared non-evidence
+paths and current bound dispositions. A divergence is separately reported as
+record-covered only when every historical commit touching that path has a
+current closed disposition; an open or stale review never closes it. Exact
+review-only artifacts remain distinct from source acceptance. This queue
+does not itself assign equivalence or authorize deployment/retirement.
