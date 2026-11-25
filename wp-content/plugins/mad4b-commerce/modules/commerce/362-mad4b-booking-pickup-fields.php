@@ -2,9 +2,15 @@
 /**
  * Plugin Name: MAD4B Booking Pickup Location
  * Description: Source-aware Fluent Form #6 and WooCommerce per-booking hotel pickup fields.
- * Version: 0.2.0
+ * Version: 0.3.0
  */
 defined('ABSPATH') || exit;
+require_once WPMU_PLUGIN_DIR.'/shared-product-core/adapters/presentation-form6-date-normalization-v1.php';
+// The ordered-mu original loader may include this file before plugins_loaded.
+// Make the policy provider available in THAT lane, not only in commerce boot.
+$pickupPolicyFile=__DIR__.'/362-mad4b-booking-pickup-policy.php';
+if(!is_readable($pickupPolicyFile))return;
+require_once $pickupPolicyFile;
 final class MAD4B_Booking_Pickup_Fields {
   const CONTRACT='mad4b.booking-pickup.v1';
   const FORM_ID=6;
@@ -16,28 +22,44 @@ final class MAD4B_Booking_Pickup_Fields {
     return !defined('MAD4B_BOOKING_PICKUP_DISABLED') ||
       MAD4B_BOOKING_PICKUP_DISABLED!==true;
   }
+  static function pickup_policy($tour,$rate=0,$program=''):array {
+    if(!self::enabled() || !class_exists('MAD4B_Booking_Pickup_Policy',false))
+      return ['mode'=>'none','eligible'=>false,'source'=>'disabled_or_missing_policy'];
+    return MAD4B_Booking_Pickup_Policy::resolve(absint($tour),absint($rate),
+      sanitize_title((string)$program));
+  }
+  static function selected_rate($tour,$fields=[]):int {
+    $posted=[];
+    if(is_string($_POST['data']??null) && strlen($_POST['data'])<90000)
+      parse_str(wp_unslash($_POST['data']),$posted);
+    $raw=$posted['shared_tour_selection_v2']??
+         $_POST['shared_tour_selection_v2']??
+         $fields['shared_tour_selection_v2']??null;
+    if(!is_string($raw)||strlen($raw)>4096)return 0;
+    $selection=json_decode(wp_unslash($raw),true);
+    if(!is_array($selection) || ($selection['source']??'')!=='rate' ||
+       (int)($selection['tour_id']??0)!==absint($tour))return 0;
+    $rate=absint($selection['rate_id']??0);
+    return MAD4B_Booking_Pickup_Policy::rateFor(absint($tour),$rate);
+  }
+  static function stay_context_for_rate($tour,$rate):string {
+    $tour=absint($tour);$rate=absint($rate);
+    if(!$rate||!class_exists('MAD4B_Booking_Pickup_Policy',false)||
+       !MAD4B_Booking_Pickup_Policy::rateFor($tour,$rate)||
+       !function_exists('BookingExperience\\tour_stay_rate_plan'))return '';
+    $plan=BookingExperience\tour_stay_rate_plan($rate);
+    if(is_wp_error($plan)||!is_array($plan))return '';
+    if(($plan['mode']??'')==='simple_or'&&!empty($plan['properties']))
+      return 'rate_stay_options';
+    if(($plan['mode']??'')==='multi_stage'&&!empty($plan['stages']))
+      return 'multi_stage_accommodation';
+    return '';
+  }
   static function requires_hotel($tour) {
-    $tour=absint($tour);
-    if(!self::enabled() || get_post_type($tour)!=='tours-and-activities'
-       || get_post_status($tour)!=='publish')return false;
-    $explicit=(string)get_post_meta($tour,'tour_pickup_mode',true);
-    if($explicit==='hotel_pickup')return true;
-    if(in_array($explicit,['fixed','not_included','meeting_point','none'],true))return false;
-    $h=get_post_meta($tour,'tour_highlights_content',true);
-    if(is_string($h) &&
-       preg_match('/\bhotel\s+pick[ -]?up\b/i',$h)===1 &&
-       !preg_match('/\b(?:no|not|without|excluded|not included)\b.{0,36}\bhotel\s+pick[ -]?up\b/i',$h))
-       return true;
-    // English source is the default policy authority for translated tours,
-    // unless a translated tour sets an explicit pickup mode override.
-    if(has_filter('wpml_object_id')){
-      $ref=(string)apply_filters('wpml_default_language','en');
-      $canonical=absint(apply_filters('wpml_object_id',$tour,
-         'tours-and-activities',false,$ref));
-      if($canonical && $canonical!==$tour && get_post_status($canonical)==='publish')
-        return self::requires_hotel($canonical);
-    }
-    return false;
+    // Compatibility facade for existing Fluent #6 and Woo native hooks.
+    // Hotel-only terminology is legacy; eligible now includes pickup and
+    // meeting-point coordination from the same authoritative policy.
+    return (bool)(self::pickup_policy($tour)['eligible']??false);
   }
   /**
    * Accommodation coordination is NOT Woo physical shipping and does NOT
@@ -86,6 +108,10 @@ final class MAD4B_Booking_Pickup_Fields {
     $manual=strtoupper((string)get_post_meta($tour,'tour_pickup_country_code',true));
     if(preg_match('/^[A-Z]{2}$/D',$manual))return $manual;
     $terms=wp_get_object_terms($tour,'destinations');
+    if(is_array($terms) && !$terms && class_exists('MAD4B_Booking_Pickup_Policy',false)){
+      $canonical=MAD4B_Booking_Pickup_Policy::canonical($tour);
+      if($canonical!==$tour)$terms=wp_get_object_terms($canonical,'destinations');
+    }
     if(is_wp_error($terms))return '';
     $mapping=['egypt'=>'EG','jordan'=>'JO','saudi-arabia'=>'SA',
       'saudi-arabia-ksa'=>'SA','united-arab-emirates'=>'AE','uae'=>'AE'];
@@ -171,7 +197,8 @@ final class MAD4B_Booking_Pickup_Fields {
     if(is_string($raw)&&strlen($raw)<90000)parse_str(wp_unslash($raw),$posted);
     $id=absint($posted['__fluent_form_embded_post_id']??
         $_POST['__fluent_form_embded_post_id']??($data['__fluent_form_embded_post_id']??0));
-    if(!self::requires_hotel($id) && !self::stay_context($id))return 0;
+    $rate=$id?self::selected_rate($id,$data):0;
+    if(!(self::pickup_policy($id,$rate)['eligible']??false))return 0;
     // When a tour selection is supplied, it must refer to exactly this tour.
     $rawSelection=$posted['shared_tour_selection_v2']??$_POST['shared_tour_selection_v2']??null;
     if(is_string($rawSelection)){
@@ -180,9 +207,10 @@ final class MAD4B_Booking_Pickup_Fields {
     }
     return $id;
   }
-  static function clean($input,$tour) {
-    if(!self::requires_hotel($tour) && !self::stay_context($tour))
+  static function clean($input,$tour,$rate=0) {
+    if(!(self::pickup_policy($tour,$rate)['eligible']??false))
       return new WP_Error('pickup_tour_not_eligible');
+    $policy=self::pickup_policy($tour,$rate);
     $status=sanitize_key((string)($input['mad4b_pickup_booking_status']??''));
     if(!in_array($status,['booked','not_booked'],true))
       return new WP_Error('pickup_booking_status_required');
@@ -195,36 +223,30 @@ final class MAD4B_Booking_Pickup_Fields {
       return new WP_Error('pickup_hotel_and_city_required');
     if($status==='not_booked')$name=$city=$address='';
     return ['contract'=>self::CONTRACT,'tour_id'=>(int)$tour,
-      'status'=>$status==='booked'?'HOTEL_SUPPLIED':'PICKUP_LOCATION_PENDING',
+      'status'=>$status==='booked'?
+        (in_array($policy['mode']??'', ['hotel_pickup','hotel_or_cruise'],true)?
+          'HOTEL_SUPPLIED':'LOCATION_SUPPLIED'):'PICKUP_LOCATION_PENDING',
       'hotel_name'=>$name,'hotel_city'=>$city,'hotel_address'=>$address,
       'tour_origin_post_meta_untouched'=>true];
   }
   static function validate($errors,$data,$form,$fields){
     if(!self::enabled()||(int)($form->id??0)!==self::FORM_ID)return $errors;
     $tour=self::submission_tour(is_array($data)?$data:[]);
-    $stay=$tour?self::stay_context($tour):'';
-    if(!$tour || (!$stay && !self::pickup_country($tour)))return $errors;
-    $country=self::effective_location_country((array)$data,$tour);
-    if(!$stay && !$country){
-      $errors['mad4b_pickup_current_country']=[
-        apply_filters('mad4b/booking_pickup/validation_message',
-          'Please select your current location country (this is not your nationality).',
-          'location_required')];
-      return $errors;
-    }
-    if(!$stay && !self::visitor_requires_hotel($tour,$country))return $errors;
-    // Inclusive/optional accommodation never forces a traveler to invent a
-    // separately booked hotel. Only explicitly supplied private hotel details
-    // trigger hotel name/city validation.
+    if(!$tour)return $errors;
+    $rate=self::selected_rate($tour,is_array($data)?$data:[]);
+    if(!(self::pickup_policy($tour,$rate)['eligible']??false))return $errors;
+    // Booking country is the destination; current physical location is not
+    // an eligibility requirement. Only an explicitly entered meeting/hotel
+    // location must pass source-bound validation.
     $status=sanitize_key((string)($data['mad4b_pickup_booking_status']??''));
-    if($stay && $status==='')return $errors;
-    $result=self::clean((array)$data,$tour);
+    if($status==='')return $errors;
+    $result=self::clean((array)$data,$tour,$rate);
     if(!is_wp_error($result))return $errors;
     $key=$result->get_error_code()==='pickup_booking_status_required'
        ?'mad4b_pickup_booking_status':'mad4b_pickup_hotel_name';
     $errors[$key]=[apply_filters('mad4b/booking_pickup/validation_message',
-      'Please confirm any independently booked pickup hotel and its city.',
-      'hotel_required')];
+      'Please provide a valid pickup location and city, or request coordination.',
+      'location_details_required')];
     return $errors;
   }
   static function persist($insert){
@@ -233,13 +255,12 @@ final class MAD4B_Booking_Pickup_Fields {
     $response=json_decode((string)($insert['response']??''),true);
     if(!is_array($response))return $insert;
     $tour=self::submission_tour($response);
-    $stay=$tour?self::stay_context($tour):'';
-    $country=$tour?self::effective_location_country($response,$tour):'';
-    if(!$tour || (!$stay && !self::visitor_requires_hotel($tour,$country))){
-      // Global Form #6 serves multiple tour modes. Never retain stale hidden
-      // pickup fields for a route whose own service policy did not require them.
+    $rate=$tour?self::selected_rate($tour,$response):0;
+    $stay=$tour?self::stay_context_for_rate($tour,$rate):'';
+    $policy=$tour?self::pickup_policy($tour,$rate):['eligible'=>false];
+    if(!$tour || !($policy['eligible']??false)){
+      // Explicitly disabled route, invalid Tour or no service evidence.
       foreach(self::FIELDS as $field)unset($response[$field]);
-      unset($response['mad4b_pickup_current_country']);
       unset($response['_mad4b_booking_pickup_v1']);
       $insert['response']=wp_json_encode($response,JSON_UNESCAPED_UNICODE);
       return $insert;
@@ -247,23 +268,27 @@ final class MAD4B_Booking_Pickup_Fields {
     $intent=$response['_shared_tour_booking_intent_v2']??null;
     if(is_array($intent) && (int)($intent['tour_id']??0)!==$tour)return $insert;
     $status=sanitize_key((string)($response['mad4b_pickup_booking_status']??''));
-    if($stay && $status===''){
+    if($status===''){
       $location=['contract'=>self::CONTRACT,'tour_id'=>$tour,
-        'status'=>'ACCOMMODATION_COORDINATION_PENDING',
+        'status'=>$stay?'ACCOMMODATION_COORDINATION_PENDING':'PICKUP_LOCATION_PENDING',
         'hotel_name'=>'','hotel_city'=>'','hotel_address'=>'',
         'tour_origin_post_meta_untouched'=>true];
     }else{
-      $location=self::clean($response,$tour);
+      $location=self::clean($response,$tour,$rate);
       if(is_wp_error($location))return $insert;
     }
-    $location['scope']=$stay?'stay_coordination':'hotel_pickup';
+    $location['rate_id']=$rate;
+    $location['policy_mode']=$policy['mode']??'none';
+    $location['policy_source']=$policy['source']??'unverified';
+    $location['service_included']=$policy['included']??null;
+    $location['scope']=$stay?'stay_coordination':
+      (in_array($policy['mode']??'', ['hotel_pickup','hotel_or_cruise'],true)?
+       'hotel_pickup':'pickup_coordination');
     $location['stay_context']=$stay;
     $location['form_id']=self::FORM_ID;
-    $location['visitor_location_country']=$stay?'':$country;
-    $location['pickup_destination_country']=$stay?'':self::pickup_country($tour);
-    $location['country_context_source']=$stay?'not_required_for_stay_coordination':
-      (self::location_country()?'woo_geoip_or_signed_location_country':
-       'guest_current_location_declaration');
+    $location['visitor_location_country']='not_used_for_pickup_eligibility';
+    $location['pickup_destination_country']=self::pickup_country($tour);
+    $location['country_context_source']='tour_destination_policy';
     $location['source']='fluent_forms_native_submission';
     $location['recorded_at']=gmdate('c');
     $response['_mad4b_booking_pickup_v1']=$location;
@@ -271,30 +296,114 @@ final class MAD4B_Booking_Pickup_Fields {
     return $insert;
   }
   /**
+   * Source-verified accommodation preference for the same original Fluent
+   * Form #6 record. A preferred hotel is not a payable line, room allocation,
+   * inventory reservation, or supplier confirmation. This read-only
+   * preference is independent of whether Pickup happens to be included.
+   */
+  static function persist_stay_review($insert){
+    // Accommodation preference and pickup are independent services.
+    // Require the original, server-signed Fluent source context (priority 35)
+    // rather than inferring Tour identity or eligibility from Pickup.
+    if(!is_array($insert)||(int)($insert['form_id']??0)!==self::FORM_ID||
+       !function_exists('shared_form6_review_stays')||
+       !function_exists('shared_form6_source_context_v1'))return $insert;
+    $response=json_decode((string)($insert['response']??''),true);
+    if(!is_array($response))return $insert;
+    $existing=$response['_shared_tour_booking_intent_v2']??null;
+    if(is_array($existing)&&is_array($existing['stay_stages']??null))
+      return $insert; // Full Commerce is the original verified stay owner.
+    $context=$response['_request_advance_context']??null;
+    if(!is_array($context)||array_diff(array_keys($context),
+         ['source_id','form_id','seal'])||
+       !is_int($context['source_id']??null)||
+       (int)($context['form_id']??0)!==self::FORM_ID||
+       !is_string($context['seal']??null))return $insert;
+    $tour=(int)$context['source_id'];
+    $verified=['source_id'=>$tour,'form_id'=>self::FORM_ID];
+    $correct=hash_hmac('sha256',wp_json_encode($verified),wp_salt('secure_auth'));
+    if($tour<1||!hash_equals($correct,$context['seal'])||
+       get_post_type($tour)!=='tours-and-activities'||
+       get_post_status($tour)!=='publish')return $insert;
+    $posted=[];
+    if(is_string($_POST['data']??null) && strlen($_POST['data'])<90000)
+      parse_str(wp_unslash($_POST['data']),$posted);
+    $raw=$posted['shared_tour_selection_v2']??$response['shared_tour_selection_v2']??null;
+    if(!is_string($raw)||strlen($raw)>4096)return $insert;
+    $selection=json_decode(wp_unslash($raw),true);
+    if(!is_array($selection)||($selection['source']??null)!=='rate'||
+       (int)($selection['tour_id']??0)!==$tour ||
+       !is_array($selection['stay_stages']??null)||
+       !array_is_list($selection['stay_stages'])||
+       count($selection['stay_stages'])>20 ||
+       !$selection['stay_stages'])return $insert;
+    $rate=absint($selection['rate_id']??0);
+    if(!$rate)return $insert;
+    $adults=absint($selection['adults']??0);
+    if($adults<1||$adults>100 ||
+       !isset($response['no_of_adults'])||
+       (string)$response['no_of_adults']!==(string)$adults)return $insert;
+    $date=(string)($selection['travel_date']??'');
+    if(!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',$date))return $insert;
+    $when=$response['datetime']??null;
+    if(!shared_form6_dates_equal_v1($when,$date,self::FORM_ID,'datetime'))return $insert;
+    $resolved=shared_form6_source_context_v1($tour,$date);
+    if(is_wp_error($resolved)||($resolved['source']??'')!=='rate'||
+       !in_array($rate,array_map('intval',
+         (array)($resolved['eligible_rate_ids']??[])),true))return $insert;
+    $review=shared_form6_review_stays($tour,$rate,$date,$adults,$selection['stay_stages']);
+    if(is_wp_error($review)||!is_array($review)||!$review['rows'])return $insert;
+    $response['_mad4b_stay_preference_review_v1']=[
+      'contract'=>'mad4b.form6-source-stay-preference.v1',
+      'tour_id'=>$tour,'rate_id'=>$rate,'price_source'=>'rate',
+      'travel_date'=>$date,'status'=>'staff_review_only',
+      'preferences'=>$review['rows'],
+      'pending_count'=>(int)($review['pending_count']??0),
+      'additional_amount_authorized'=>false,
+      'supplier_confirmation'=>false,
+      'inventory_checked'=>false,
+      'not_shipping'=>true
+    ];
+    $insert['response']=wp_json_encode($response,JSON_UNESCAPED_UNICODE);
+    return $insert;
+  }
+  /**
    * Trust a persisted Fluent Forms record only when its source matches the
    * Woo request's already verified source. No shipping or price mutations.
    */
-  static function order_payload($raw,$source):array {
+  static function order_payload($raw,$source,$rate=0):array {
     $source=absint($source);
     if(!is_array($raw)||$source<1 || (int)($raw['tour_id']??0)!==$source ||
        ($raw['contract']??'')!==self::CONTRACT || (int)($raw['form_id']??0)!==self::FORM_ID ||
        !in_array((string)($raw['status']??''),[
-         'HOTEL_SUPPLIED','PICKUP_LOCATION_PENDING','ACCOMMODATION_COORDINATION_PENDING'],true))
+         'HOTEL_SUPPLIED','LOCATION_SUPPLIED','PICKUP_LOCATION_PENDING',
+         'ACCOMMODATION_COORDINATION_PENDING'],true))
       return [];
+    $rate=MAD4B_Booking_Pickup_Policy::rateFor($source,absint($rate));
+    $originalRate=absint($raw['rate_id']??0);
+    if($originalRate!==$rate)return [];
     $scope=(string)($raw['scope']??'');
-    $stay=self::stay_context($source);
-    if($scope==='stay_coordination' && !$stay)return [];
-    if($scope==='hotel_pickup' && !self::requires_hotel($source))return [];
-    if(!in_array($scope,['stay_coordination','hotel_pickup'],true))return [];
+    $stay=self::stay_context_for_rate($source,$rate);
+    $policy=self::pickup_policy($source,$rate);
+    if($scope==='stay_coordination' && (!$stay || !($policy['eligible']??false)))
+      return [];
+    if(in_array($scope,['hotel_pickup','pickup_coordination'],true)
+       && !($policy['eligible']??false))return [];
+    if(!in_array($scope,['stay_coordination','hotel_pickup','pickup_coordination'],true))
+        return [];
     $name=sanitize_text_field((string)($raw['hotel_name']??''));
     $city=sanitize_text_field((string)($raw['hotel_city']??''));
     $address=sanitize_text_field((string)($raw['hotel_address']??''));
     if(mb_strlen($name)>180 || mb_strlen($city)>100 || mb_strlen($address)>500)return [];
-    if($raw['status']==='HOTEL_SUPPLIED' && (mb_strlen($name)<2 || mb_strlen($city)<2))return [];
-    if($raw['status']!=='HOTEL_SUPPLIED')$name=$city=$address='';
+    $hasLocation=in_array($raw['status'],['HOTEL_SUPPLIED','LOCATION_SUPPLIED'],true);
+    if($hasLocation && (mb_strlen($name)<2 || mb_strlen($city)<2))return [];
+    if(!$hasLocation)$name=$city=$address='';
     return [
       'contract'=>self::CONTRACT,'tour_id'=>$source,
       'scope'=>$scope,'stay_context'=>$stay,
+      'rate_id'=>$rate,'policy_mode'=>$policy['mode']??'none',
+      'policy_source'=>$policy['source']??'unknown',
+      'service_included'=>$policy['included']??null,
       'status'=>$raw['status'],
       'hotel_name'=>$name,'hotel_city'=>$city,'hotel_address'=>$address,
       'source'=>'verified_fluent_form6',
@@ -303,9 +412,32 @@ final class MAD4B_Booking_Pickup_Fields {
   }
   static function frontend(){
     $tour=get_queried_object_id();
+    $policy=self::pickup_policy($tour);
     $pickup=self::pickup_country($tour);
-    $stay=self::stay_context($tour);
-    if(!self::enabled()||(!$pickup&&!$stay))return;
+    $stay=''; // The selected Rate, not another Rate, owns accommodation copy.
+    if(!self::enabled() || get_post_type($tour)!=='tours-and-activities')return;
+    $ratePolicies=[];
+    // Reuse linked published Rates, not another rate/pricing provider. Every
+    // frontend decision is a lightweight source-backed option, not a quote.
+    $siblings=class_exists('ETG_Tour_Rate_Display',false)
+      ?ETG_Tour_Rate_Display::language_ids($tour):[$tour];
+    $rates=get_posts(['post_type'=>'tour-rates','post_status'=>'publish',
+      'posts_per_page'=>100,'fields'=>'ids','suppress_filters'=>true,
+      'meta_query'=>[['key'=>'related_tour_id','value'=>array_map('strval',(array)$siblings),'compare'=>'IN']]]);
+    foreach($rates as $rate){
+      $rate=(int)$rate;
+      if(MAD4B_Booking_Pickup_Policy::rateFor($tour,$rate)!==$rate)continue;
+      $specific=self::pickup_policy($tour,$rate);
+      $ratePolicies[(string)$rate]=[
+        'mode'=>$specific['mode']??'none',
+        'source'=>$specific['source']??'unknown',
+        'included'=>$specific['included']??null,
+        'stay_context'=>self::stay_context_for_rate($tour,$rate),
+      ];
+    }
+    $anyRateEligible=false;
+    foreach($ratePolicies as $row)if(($row['mode']??'none')!=='none')$anyRateEligible=true;
+    if(!($policy['eligible']??false) && !$anyRateEligible)return;
     $endpoint=admin_url('admin-ajax.php?action=mad4b_pickup_location_state');
     $countries=function_exists('WC') && WC()->countries ? WC()->countries->get_countries():[];
     $destinationName=sanitize_text_field((string)($countries[$pickup]??$pickup));
@@ -317,24 +449,64 @@ final class MAD4B_Booking_Pickup_Fields {
   var pickupCountry=<?php echo wp_json_encode($pickup); ?>;
   var pickupCountryName=<?php echo wp_json_encode($destinationName); ?>;
   var stayContext=<?php echo wp_json_encode($stay); ?>;
+  var pickupMode=<?php echo wp_json_encode($policy['mode']??'none'); ?>;
+  var serviceIncluded=<?php echo wp_json_encode($policy['included']??null); ?>;
+  var tourId=<?php echo wp_json_encode((int)$tour); ?>;
+  var ratePolicies=<?php echo wp_json_encode($ratePolicies); ?>;
   var language=<?php echo wp_json_encode(substr((string)apply_filters('wpml_current_language','en'),0,2)); ?>;
   var stayCopy={
-    en:['Accommodation and pickup coordination (optional)','Independent hotel already booked','No independent hotel / agree pickup with our team'],
-    es:['Alojamiento y recogida (opcional)','Ya he reservado un hotel por mi cuenta','Sin hotel independiente / coordinar recogida'],
-    fr:['Hébergement et prise en charge (facultatif)','Mon hôtel est déjà réservé séparément','Pas d’hôtel séparé / organiser la prise en charge'],
-    de:['Unterkunft und Abholung (optional)','Eigenes Hotel bereits gebucht','Kein eigenes Hotel / Abholung vereinbaren'],
-    it:['Alloggio e prelievo (facoltativo)','Hotel prenotato autonomamente','Nessun hotel separato / concordare il prelievo'],
-    ar:['تنسيق الإقامة والاستقبال (اختياري)','حجزت فندقًا بشكل مستقل','لا يوجد فندق مستقل / يتم تنسيق الاستقبال']
+    en:['Pickup arrangement (optional)','Pickup from another hotel I booked','Coordinate pickup with our team','Choose pickup arrangement'],
+    es:['Recogida (opcional)','Recogida desde otro hotel reservado por mí','Coordinar recogida con el equipo','Elegir recogida'],
+    fr:['Prise en charge (facultatif)','Depuis un autre hôtel que j’ai réservé','Coordonner la prise en charge','Choisir la prise en charge'],
+    de:['Abholung (optional)','Abholung von meinem separat gebuchten Hotel','Abholung mit dem Team abstimmen','Abholung wählen'],
+    it:['Prelievo (facoltativo)','Da un altro hotel prenotato da me','Coordinare il prelievo','Scegliere il prelievo'],
+    ar:['تنسيق الاستقبال (اختياري)','الاستقبال من فندق آخر حجزته بنفسي','تنسيق الاستقبال مع فريق الرحلة','اختر طريقة الاستقبال']
   };
-  var geoCountry='',geoLoaded=false,version=0,stopped=false;
+  var pickupCopy={
+    en:['Pickup / meeting point (optional)','I have a hotel or pickup address','Please coordinate a pickup / meeting point','Choose pickup arrangement'],
+    es:['Recogida / punto de encuentro (opcional)','Tengo hotel o dirección de recogida','Coordinar recogida / encuentro','Elegir recogida'],
+    fr:['Prise en charge / rendez-vous (facultatif)','J’ai un hôtel ou une adresse','Organiser la prise en charge','Choisir la prise en charge'],
+    de:['Abholung / Treffpunkt (optional)','Ich habe ein Hotel oder eine Adresse','Abholung / Treffpunkt abstimmen','Abholung wählen'],
+    it:['Prelievo / incontro (facoltativo)','Ho un hotel o un indirizzo','Coordinare il prelievo','Scegliere il prelievo'],
+    ar:['تنسيق الاستقبال أو نقطة اللقاء (اختياري)','لدي فندق أو عنوان للاستقبال','يرجى تنسيق نقطة الاستقبال','اختر طريقة الاستقبال']
+  };
+  var geoCountry='',geoLoaded=true,version=0,stopped=false;
+  function selectedPolicy(form){
+    var rate=0;
+    var broker=window.SharedPresentationSelectionV1;
+    var snapshot=broker&&typeof broker.getSnapshot==='function'?
+      broker.getSnapshot():null;
+    if(snapshot&&Number(snapshot.tourId)===tourId)
+      rate=Number(snapshot.selectedRateId)||0;
+    else {
+      var input=form.querySelector('[name="mad4b_route_rate_id"]');
+      if(input)rate=Number(input.value)||0;
+    }
+    if(!rate && !(snapshot&&Number(snapshot.tourId)===tourId)){
+      var src=form.querySelector('[name="shared_tour_selection_v2"]');
+      if(src && src.value){
+        try {
+          var item=JSON.parse(src.value);
+          if(Number(item.tour_id)===tourId && item.source==='rate')
+            rate=Number(item.rate_id)||0;
+        }catch(e){}
+      }
+    }
+    return (ratePolicies[String(rate)]||{mode:pickupMode,
+      included:serviceIncluded,source:'tour_or_service_policy',stay_context:''});
+  }
   function updateFields(){
     document.querySelectorAll('form.fluent_form_6').forEach(function(form){
       var location=form.querySelector('[name="mad4b_pickup_current_country"]');
       var status=form.querySelector('[name="mad4b_pickup_booking_status"]');
       if(!status)return;
-      var unknown=!stayContext && geoLoaded && !geoCountry;
-      if(stayContext && !status.dataset.mad4bStayCopy){
-        var copy=stayCopy[language]||stayCopy.en;
+      var currentPolicy=selectedPolicy(form);
+      var currentMode=currentPolicy.mode||'none';
+      var selectedStay=String(currentPolicy.stay_context||'');
+      var copyMode=selectedStay?'stay':'pickup';
+      if(status.dataset.mad4bCopyMode!==copyMode){
+        var copy=selectedStay?(stayCopy[language]||stayCopy.en):
+          (pickupCopy[language]||pickupCopy.en);
         status.setAttribute('aria-label',copy[0]);
         var row=status.closest('.mad4b-pickup-field');
         if(row){
@@ -342,34 +514,23 @@ final class MAD4B_Booking_Pickup_Fields {
           if(prompt)prompt.textContent=copy[0];
         }
         Array.prototype.forEach.call(status.options,function(option){
-          if(option.value==='booked')option.textContent=copy[1];
+          if(option.value==='')option.textContent=copy[3]||'Choose pickup arrangement';
+          else if(option.value==='booked')option.textContent=copy[1];
           else if(option.value==='not_booked')option.textContent=copy[2];
         });
-        status.dataset.mad4bStayCopy='1';
+        status.dataset.mad4bCopyMode=copyMode;
       }
       if(location){
-        if(!stayContext && pickupCountry && !location.dataset.mad4bDestinationBound){
-          Array.prototype.forEach.call(location.options,function(option){
-            if(option.value==='EG' || option.value===pickupCountry){
-              option.value=pickupCountry;
-              option.textContent='Currently in '+pickupCountryName;
-            }else if(option.value==='OTHER'){
-              option.textContent='Currently outside '+pickupCountryName;
-            }
-          });
-          location.dataset.mad4bDestinationBound='1';
-        }
         var locationRow=location.closest('.mad4b-pickup-country-field');
-        if(locationRow)locationRow.style.display=unknown?'block':'none';
-        location.disabled=!unknown;
-        location.required=unknown;
+        if(locationRow)locationRow.style.display='none';
+        location.disabled=true;
+        location.required=false;
       }
-      var choice=unknown && location ? location.value.toUpperCase() : geoCountry;
-      var eligible=!!stayContext||(geoLoaded && choice===pickupCountry);
+      var eligible=currentMode!=='none';
       var statusRow=status.closest('.mad4b-pickup-field');
       if(statusRow)statusRow.style.display=eligible?'block':'none';
       status.disabled=!eligible;
-      status.required=eligible&&!stayContext;
+      status.required=false;
       var booked=eligible&&status.value==='booked';
       ['mad4b_pickup_hotel_name','mad4b_pickup_hotel_city',
         'mad4b_pickup_hotel_address'].forEach(function(key){
@@ -391,27 +552,26 @@ final class MAD4B_Booking_Pickup_Fields {
     });
   }
   function refresh(){
-    var seq=++version;
-    if(stayContext){geoCountry='';geoLoaded=true;updateFields();return;}
-    geoLoaded=false;updateFields();
-    fetch(endpoint,{credentials:'same-origin',cache:'no-store',
-      headers:{Accept:'application/json'}}).then(function(response){
-      if(!response.ok)throw Error('location_read_failed');
-      return response.json();
-    }).then(function(payload){
-      if(seq!==version)return;
-      geoCountry=payload && payload.success && payload.data &&
-        payload.data.contract==='mad4b.pickup-location-state.v1'?
-        String(payload.data.country||'').toUpperCase():'';
-      geoLoaded=true;updateFields();
-    }).catch(function(){
-      if(seq!==version)return;
-      geoCountry='';geoLoaded=true;updateFields();
-    });
+    ++version;
+    // Pickup is at the travel destination; current visitor country must
+    // not hide the fields or be used as booking eligibility.
+    geoCountry='';geoLoaded=true;updateFields();
   }
   if(document.readyState==='loading')
     document.addEventListener('DOMContentLoaded',refresh,{once:true});
   else refresh();
+  document.addEventListener('change',function(event){
+    if(event.target && event.target.matches &&
+      event.target.matches('[name="mad4b_route_rate_id"],[name="shared_tour_selection_v2"]'))
+      updateFields();
+  },true);
+  document.addEventListener('input',function(event){
+    if(event.target && event.target.matches &&
+      event.target.matches('[name="mad4b_route_rate_id"],[name="shared_tour_selection_v2"]'))
+      updateFields();
+  },true);
+  document.addEventListener('shared-presentation-selection-changed',updateFields);
+  document.addEventListener('mad4b:tour-rate-changed',updateFields);
   window.addEventListener('visitor-market:changed',refresh);
   document.addEventListener('header-preferences:state',refresh);
   window.addEventListener('pageshow',refresh);
@@ -449,7 +609,7 @@ final class MAD4B_Booking_Pickup_Fields {
       if(get_post_type($product)==='tours-and-activities')$tour=$product;
       elseif(get_post_type($product)==='tour-rates')
          $tour=absint(get_post_meta($product,'related_tour_id',true));
-      if($tour&&(self::stay_context($tour)||self::visitor_requires_hotel($tour)))
+      if($tour&&(self::stay_context($tour)||self::requires_hotel($tour)))
         $ids[$tour]=true;
     }
     return array_keys($ids);
@@ -462,7 +622,7 @@ final class MAD4B_Booking_Pickup_Fields {
         'type'=>'select','label'=>sprintf(
           self::stay_context($tour)?'Accommodation / arrival coordination for %s':'Hotel pickup for %s',
           get_the_title($tour)),
-        'required'=>!self::stay_context($tour),
+        'required'=>false,
         'options'=>[''=>self::stay_context($tour)?
           'Optional: tell us about any independent hotel before the tour':'Select your hotel status',
           'booked'=>'I have booked a hotel','not_booked'=>'Hotel not booked yet'],
@@ -485,7 +645,7 @@ final class MAD4B_Booking_Pickup_Fields {
         'hotel_city'=>'mad4b_pickup_hotel_city',
         'hotel_address'=>'mad4b_pickup_hotel_address'] as $key=>$name)
         $raw[$name]=$data[$prefix.$key]??'';
-      if(self::stay_context($tour) && empty($raw['mad4b_pickup_booking_status']))continue;
+      if(empty($raw['mad4b_pickup_booking_status']))continue;
       $check=self::clean($raw,$tour);
       if(is_wp_error($check))$errors->add($check->get_error_code(),
         'Please provide valid hotel pickup details for '.get_the_title($tour));
@@ -501,7 +661,7 @@ final class MAD4B_Booking_Pickup_Fields {
         'hotel_city'=>'mad4b_pickup_hotel_city',
         'hotel_address'=>'mad4b_pickup_hotel_address'] as $key=>$name)
         $raw[$name]=$data[$prefix.$key]??'';
-      if(self::stay_context($tour) && empty($raw['mad4b_pickup_booking_status'])){
+      if(empty($raw['mad4b_pickup_booking_status'])){
         $v=['contract'=>self::CONTRACT,'tour_id'=>$tour,
           'status'=>'ACCOMMODATION_COORDINATION_PENDING',
           'hotel_name'=>'','hotel_city'=>'','hotel_address'=>''];
@@ -520,6 +680,7 @@ final class MAD4B_Booking_Pickup_Fields {
     add_action('wp_ajax_nopriv_mad4b_pickup_location_state',[__CLASS__,'location_state']);
     add_filter('fluentform/validation_errors',[__CLASS__,'validate'],30,4);
     add_filter('fluentform/filter_insert_data',[__CLASS__,'persist'],45,1);
+    add_filter('fluentform/filter_insert_data',[__CLASS__,'persist_stay_review'],48,1);
     add_filter('fluentform/rendering_field_html_select',[__CLASS__,'native_hide'],80,3);
     add_filter('fluentform/rendering_field_html_input_text',[__CLASS__,'native_hide'],80,3);
     add_action('wp_head',[__CLASS__,'global_css'],100);

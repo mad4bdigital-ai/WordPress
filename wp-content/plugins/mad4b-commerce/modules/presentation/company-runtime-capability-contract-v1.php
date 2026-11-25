@@ -92,6 +92,13 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return 'not_applicable';
     }
 
+    /** Existing operational fallback eligibility only; not write authorization.
+     * Preserve legacy OR semantics until these operations are separately qualified.
+     */
+    public static function operational_provider_fallback_enabled(): bool {
+        return self::runtime_mode() !== 'disabled';
+    }
+
     public static function snapshot(): array {
         $mode = self::runtime_mode();
         $active = in_array($mode, ['commerce', 'presentation'], true);
