@@ -1,0 +1,176 @@
+{
+  "contract": "mad4b.runtime-owner-discovery.v1",
+  "source_commit": "dc7b2fa6db4630384e2f07804a8a344cdc8a6d17",
+  "map_digest": "b3eb6e5c50c2b7d7418af9810dce273ae76f07611937c3ed92af45a4433959e1",
+  "map_count": 379,
+  "experience_count": 20,
+  "portable_count": 18,
+  "portable_original_sha256": "1cfba45be6bbaa04468d3adabd717ca3c165b592282cc43dda53ed6cff607bd2",
+  "portable": [
+    {
+      "portable_ordinal": 1,
+      "module": "frontend-first-paint-styles.php",
+      "owner": "ordered_map",
+      "ordinal": 284,
+      "path": "wp-content/plugins/mad4b-platform/modules/presentation/frontend-first-paint-styles.php",
+      "sha256": "5f5d1477e80effca284a0b067c47cd602d80a3740aec846ac5b50e89aa458099",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 2,
+      "module": "je-fix-missing-deps.php",
+      "owner": "ordered_map",
+      "ordinal": 289,
+      "path": "wp-content/plugins/mad4b-platform/modules/services/je-fix-missing-deps.php",
+      "sha256": "a19eb1017e817587b7b41f5984a2cc924e28d440b66e1c214218f7341d350570",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 3,
+      "module": "astra-elementor-action-compatibility.php",
+      "owner": "ordered_map",
+      "ordinal": 248,
+      "path": "wp-content/plugins/mad4b-platform/modules/compat/astra-elementor-action-compatibility.php",
+      "sha256": "c1971156c5eaac54b5a6f0b94dae95971cb9e9d5f8896efa331223f451225efa",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 4,
+      "module": "portable-elementor-font-assets.php",
+      "owner": "ordered_map",
+      "ordinal": 325,
+      "path": "wp-content/plugins/mad4b-platform/modules/presentation/portable-elementor-font-assets.php",
+      "sha256": "6ec9dc48c43145a2a5b55ef1c4b3b5153520c14beaab757f102c3113a94db8f4",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 5,
+      "module": "301-mad4b-elementor-localization.php",
+      "owner": "ordered_map",
+      "ordinal": 124,
+      "path": "wp-content/plugins/mad4b-platform/modules/presentation/301-mad4b-elementor-localization.php",
+      "sha256": "bab2fe5284052c897de561f5d404ea88caa76485edb65fc3340d950f7c801e10",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 6,
+      "module": "305-mad4b-elementor-style-parity.php",
+      "owner": "ordered_map",
+      "ordinal": 133,
+      "path": "wp-content/plugins/mad4b-platform/modules/presentation/305-mad4b-elementor-style-parity.php",
+      "sha256": "7f1123c31e447ff48b98df2cb4e6da5eda729e6c435d6a3d7c033d766928d3c8",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 7,
+      "module": "311-mad4b-explore-global-contrast.php",
+      "owner": "ordered_map",
+      "ordinal": 144,
+      "path": "wp-content/plugins/mad4b-platform/modules/services/311-mad4b-explore-global-contrast.php",
+      "sha256": "264071be60877e6cc0235756e7d419ef548465f54490d2b130a2daec0cb6c930",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 8,
+      "module": "327-mad4b-fluent-passport-locale.php",
+      "owner": "ordered_map",
+      "ordinal": 172,
+      "path": "wp-content/plugins/mad4b-platform/modules/presentation/327-mad4b-fluent-passport-locale.php",
+      "sha256": "7e316b11dfe5214c382721950a39210955cedf0707fcf8c8b369c54037a872eb",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 9,
+      "module": "347-mad4b-tour-inquiry-sidebar-sticky.php",
+      "owner": "experience_presentation",
+      "feature": "tour-inquiry-sidebar",
+      "path": "wp-content/plugins/mad4b-experience/src/presentation/modules/347-mad4b-tour-inquiry-sidebar-sticky.php",
+      "sha256": "8b123ffa4b282fa6854beb06046f30c0c4f2aacecaf45c1234400db8ffdc4868",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 10,
+      "module": "350-mad4b-visitor-switchers-locale.php",
+      "owner": "experience_visitor",
+      "feature": "visitor-switchers-locale",
+      "path": "wp-content/plugins/mad4b-experience/src/visitor/modules/350-mad4b-visitor-switchers-locale.php",
+      "sha256": "29da4f16e7d6823f4a4a96e091e352a42a3eb66fc0031a7d9cb3c985ad9a662b",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 11,
+      "module": "336-mad4b-litespeed-local-provider.php",
+      "owner": "ordered_map",
+      "ordinal": 184,
+      "path": "wp-content/plugins/mad4b-platform/modules/integrations/336-mad4b-litespeed-local-provider.php",
+      "sha256": "afff96d873f3446c2467a4b63b62c1f4c5dc88b1a2c2be1663b03eebe69dace1",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 12,
+      "module": "341-mad4b-tour-query-mega-tree.php",
+      "owner": "ordered_map",
+      "ordinal": 189,
+      "path": "wp-content/plugins/mad4b-platform/modules/compat/341-mad4b-tour-query-mega-tree.php",
+      "sha256": "ddf73f8230a8089daa08e0011ae15a283bb306ca89d7e2feb502445917a85148",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 13,
+      "module": "338-mad4b-js-cpu-intelligence.php",
+      "owner": "ordered_map",
+      "ordinal": 186,
+      "path": "wp-content/plugins/mad4b-platform/modules/compat/338-mad4b-js-cpu-intelligence.php",
+      "sha256": "34bc82fb55738ae058ebb4310aed89d4be32d3ef1a2c9d11ea8645d3756d074c",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 14,
+      "module": "340-mad4b-critical-front-scripts.php",
+      "owner": "ordered_map",
+      "ordinal": 187,
+      "path": "wp-content/plugins/mad4b-platform/modules/compat/340-mad4b-critical-front-scripts.php",
+      "sha256": "12b7856ae0b8fa2804ab14a60635c1437632a41444d65e23ec04b2ae5c481500",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 15,
+      "module": "342-mad4b-archive-compact-hero-price.php",
+      "owner": "ordered_map",
+      "ordinal": 190,
+      "path": "wp-content/plugins/mad4b-platform/modules/compat/342-mad4b-archive-compact-hero-price.php",
+      "sha256": "30fd70feb0c4b513c277c3bf266f687087e22e8898eb5757bd80de019b07d0bf",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 16,
+      "module": "343-mad4b-chatbotx-elementor-kit.php",
+      "owner": "experience_presentation",
+      "feature": "chatbotx-elementor-kit",
+      "path": "wp-content/plugins/mad4b-experience/src/presentation/modules/343-mad4b-chatbotx-elementor-kit.php",
+      "sha256": "101893ce5b3201d426458a8f71bb9e223d853f0b5b9988d729a3abb4c8a8cf4f",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 17,
+      "module": "344-mad4b-mobile-scroll-action.php",
+      "owner": "experience_presentation",
+      "feature": "mobile-scroll-action",
+      "path": "wp-content/plugins/mad4b-experience/src/presentation/modules/344-mad4b-mobile-scroll-action.php",
+      "sha256": "041b08928ee9b5b834c518313b3676fe98d8d666ee8e9643a49ab8543bc255a2",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    },
+    {
+      "portable_ordinal": 18,
+      "module": "348-mad4b-fluent-phone-brand-and-dial.php",
+      "owner": "experience_visitor",
+      "feature": "fluent-phone-brand-and-dial",
+      "path": "wp-content/plugins/mad4b-experience/src/visitor/modules/348-mad4b-fluent-phone-brand-and-dial.php",
+      "sha256": "04a6933bf0e0fbee958ada08b19b9034c35bc0ac307ff8028cbf211acbbdd346",
+      "migration_state": "SOURCE_OWNER_DISCOVERED_NOT_ADMITTED"
+    }
+  ],
+  "multiple_owner_names": [],
+  "activation_authorized": false,
+  "release_authorized": false
+}

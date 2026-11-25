@@ -1,0 +1,34 @@
+PASS original parity cli
+PASS exact full map cli
+PASS original parity rest
+PASS exact full map rest
+PASS original parity unknown
+PASS exact full map unknown
+PASS original parity auth
+PASS exact full map auth
+PASS original parity cookie
+PASS exact full map cookie
+PASS original parity query
+PASS exact full map query
+PASS original parity post
+PASS exact full map post
+PASS original parity repeat
+PASS exact full map repeat
+PASS original parity legacy
+PASS legacy precedence without duplicate
+PASS original parity public
+PASS original public defer public
+PASS original parity head
+PASS original public defer head
+PASS original parity registry
+PASS original public defer registry
+PASS original parity invalid_map
+PASS tampered map rejected before load
+PASS previous preflight rejects missing module
+PASS candidate missing module rejected before any module load
+MAP_COUNT=379
+PASS portable valid
+PASS portable missing
+PASS portable host
+PASS portable origin
+PASS portable environment

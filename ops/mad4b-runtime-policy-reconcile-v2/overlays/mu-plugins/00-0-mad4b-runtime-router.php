@@ -82,26 +82,8 @@ $mad4b_public_defer = [
     '327-mad4b-company-native-host-proof.php'=>true,
 ];
 // Resolve every selected file before loading any module. PHP includes are not reversible.
-$mad4b_load_plan=[];
-foreach($mad4b_ordered as $mad4b_item){
- if(!is_array($mad4b_item)||count($mad4b_item)!==2)throw new RuntimeException('MAD4B_MODULE_RECORD_INVALID');
- $mad4b_name=$mad4b_item[0];$mad4b_relative=$mad4b_item[1];
- if($mad4b_public_control_slice && isset($mad4b_public_defer[$mad4b_name]))continue;
- if(!is_string($mad4b_name)||!preg_match('/^[a-zA-Z0-9._-]+\.php$/D',$mad4b_name))
-  throw new RuntimeException('MAD4B_MODULE_BASENAME_INVALID');
- if($mad4b_relative===null){
-  $mad4b_path=WPMU_PLUGIN_DIR.'/'.$mad4b_name;
- }else{
-  if(!is_string($mad4b_relative)||!preg_match('~^mad4b-(?:commerce|platform)/modules/[a-z-]+/[a-zA-Z0-9._-]+\.php$~D',$mad4b_relative))
-   throw new RuntimeException('MAD4B_PLUGIN_MODULE_PATH_INVALID');
-  // Zero-downtime migration: prefer the original, byte-verified MU file
-  // until the release executor atomically retires that exact filename.
-  $mad4b_original=WPMU_PLUGIN_DIR.'/'.$mad4b_name;
-  $mad4b_path=is_file($mad4b_original)?$mad4b_original:WP_CONTENT_DIR.'/plugins/'.$mad4b_relative;
- }
- if(!is_file($mad4b_path)||!is_readable($mad4b_path))throw new RuntimeException('MAD4B_ORDERED_MODULE_MISSING:'.$mad4b_name);
- $mad4b_load_plan[]=$mad4b_path;
-}
+require_once WP_CONTENT_DIR.'/plugins/mad4b-platform/includes/class-mad4b-runtime-load-plan.php';
+$mad4b_load_plan=MAD4B_Runtime_Load_Plan_V1::ordered($mad4b_ordered,$mad4b_public_control_slice?$mad4b_public_defer:[]);
 foreach($mad4b_load_plan as $mad4b_path){
  require_once $mad4b_path;
 }
