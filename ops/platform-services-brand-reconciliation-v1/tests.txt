@@ -1,0 +1,15 @@
+PASS 23 marketing fields
+PASS 14 visual tokens
+PASS brand_promise
+PASS creative_platform
+PASS logo_artwork_signoff
+PASS home_why_us_headline
+PASS newsletter_supporting_copy
+PASS brand_logo_inverse_media
+PASS brand_emblem_media
+PASS no duplicate fields
+PASS preserve existing field
+PASS idempotent fields
+PASS scope to original options page
+PASS WPML config idempotent
+PASS original hook registrations
