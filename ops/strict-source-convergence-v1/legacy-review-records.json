@@ -1,0 +1,49 @@
+{
+  "contract": "mad4b.commit-reconciliation-review.v1",
+  "archive_head": "6112ae72adf3d0231b18814653329f8cee900dc4",
+  "decisions": {
+    "d61a6d2d463dbcab00e9b8bc6652d37d5713ab6e": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Original regression fixture differs only by trailing whitespace. All 13 assertions passed on exact isolated target source 03fa4e656b59b88109c8f88a3aab90b204ab109b. Scope: regression fixture, not commercial or live runtime acceptance.",
+      "target_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/dynamic-cost-link-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35d17da920297c0550d5a1d2ea72966a39c3b6b1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7df661262c7b6592a86557babfdffab6e44cf64e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d6305fb675f7962c38763790063be25fbab4352e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23f4d0b27726d2afadb0c294ebd759a60dc00cd6"
+        },
+        "wp-content/mu-plugins/mad4b-dynamic-cost-alerts-v1.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2caec587d3c480da67847798b671967b882eefe5"
+        },
+        "wp-content/mu-plugins/mad4b-generic-cost-composition-v1.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4eb11f68dc54c69e2325b9afec72897057f922ff"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/dynamic-cost-link-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35d17da920297c0550d5a1d2ea72966a39c3b6b1"
+        }
+      }
+    }
+  }
+}
