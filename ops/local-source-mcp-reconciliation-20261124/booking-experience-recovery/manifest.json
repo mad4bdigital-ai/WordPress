@@ -1,0 +1,197 @@
+[
+  {
+    "path": "wp-content/plugins/booking-experience/booking-experience.php",
+    "sha256": "fadb7cb4ee4aedcedede52a83cd1e25ac9c9accd390c85ec69e28ce0ab8e9a5e",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/admin.php",
+    "sha256": "8f733650e9a5cef3e55196a389a65829b7932ebcc83d1778328ed3f46a292f94",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/commercial-tier-preset-admin.php",
+    "sha256": "4225dbb0324013c3af8bdfffcbe48ff9d2fd3b7e254242a6c19d3df6a2071aea",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/commercial-tier-presets.php",
+    "sha256": "4263c0133fa77c7e279ddec81b32fe24023e4e7f45334da6af69bb3fcba7b98d",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/cpt-products.php",
+    "sha256": "83944bd9cf58f7a2d7622ef9c118ce725ddfcc81224530be319bb6c93b74af66",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/destination-discovery.php",
+    "sha256": "3d83a7886216882be9809b346955cd32110d19c1e7622979faab4d12f5ba25f7",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/discovery-settings.php",
+    "sha256": "1378323ec4ffaaea24bc997c1fba12103fbd718ccd0b94f0120b03ea787f3562",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/elementor-rate-template-context.php",
+    "sha256": "4c9edd153ed0bc83fa4ceb42564360926b2aef0cb3683b83c37b758426c968bc",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/external-supplier-catalog.php",
+    "sha256": "0e7a9fc7c0435cc8d928e7406ed2da6431a4d51da9d08da0544e819f68a7d785",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/guide-language-tier-editor.php",
+    "sha256": "5e6a139e3e92d95e79aab5f9c2ff3ba43f0d33768744d0d8175523a84295296b",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/local-qa-visibility.php",
+    "sha256": "59365cc8b5a960f94c4bc8be4a7016f925580fd87f9cba272f75ad788dd48d1c",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/market-pricing.php",
+    "sha256": "9d36646526b3237b2244e962457bdc230f1659c779a147f247a11b8fd98fa6b7",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/market-product-preview.php",
+    "sha256": "08beeb2070fe6e05c0cf6575f574e7bfedbd1ce40957d2ccccda672c3a043e0c",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/panel.php",
+    "sha256": "598eaf0914bd08b11fc137681eab620d97621820ce06373f07053e9e82a489b6",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/policy.php",
+    "sha256": "90d4dbf7cc6b161d96356273db8d65b36deea86f33fdddf28b02feba11914ed7",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/pricing-sources-status.php",
+    "sha256": "86622a8e8178d50775963da8ebaf27af7755181582b2d4673d84c17a96eed004",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/product-coverage.php",
+    "sha256": "c4089662d3704047914f6704cf670b361d8b273b92d1d9d49870a73adf92a9a8",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/strategy-preset-admin.php",
+    "sha256": "7dfde0c3e68e9090af4eb2959d9daccf580bdf7035df70f80bd9f995a05806b1",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/strategy-presets.php",
+    "sha256": "ea99fa9a6a16d88d6133fa30b4ae815cdf68ec2fff5a83797eab5f2f4b134e2b",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/supplier-product-adapter.php",
+    "sha256": "8ad7fa26cb37b91a3f60163a0eef23db29686ec2b3b35dd2c6e61ce9c12adc8e",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/tour-stay-admin.php",
+    "sha256": "495ec946dafb96fd2e3f09206402557dd5f70fa38f8f177a35e831efef81f36c",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/tour-stay-catalog.php",
+    "sha256": "bf9dec2ae3ab96e8f09305f61ff9a71e700e1c1f903331a16df1549d8f0d1697",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/tour-stay-fields.php",
+    "sha256": "80ced2f19196578fa4bf593983afee0a09538f9f7c6fa5e2ffc5bc99ad30f5ec",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/tour-stay-quote.php",
+    "sha256": "f6bd6dc1edd58f1645c87dc73a326326917916c7574caa1f7ddae62a6363c4e9",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/tour-stay-rest.php",
+    "sha256": "4aad2fea5b9dbc12f2c657af725e60a0d50e966d3414ff6245cec9c4bfda2da8",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/tour-stay-shortcode.php",
+    "sha256": "da4a237d67c9e1410712f8183e3f0a47e61a5207cb42aa6a8370e10f49807f45",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/tour-stay-stages.php",
+    "sha256": "886ddbcfee193b3358134e20a3a5b72fabed65bde3141c1ad8ee2e5127da6ae8",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/transport-extras-v1.php",
+    "sha256": "053f6e62d0bc3f4c1a8761830c8f6d36a0fbf3ec6bcc4d0100b102ba8e0c240d",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/transport-fare-sources.php",
+    "sha256": "09c2e3dea09fbba48b106b95fdca63482dd5d416e49392b5095e1719a195255e",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/transport-itinerary.php",
+    "sha256": "96811f4d8864e19a4a9a37339dfd43457da1623d89ac0fb1d9647d8ec85e2894",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/transport-price-approval-admin.php",
+    "sha256": "db70181406f80358c92f59b6dff62688368773667e6a635593bbf8c95640986f",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/transport-rate-cpt.php",
+    "sha256": "ba77b8bb887fcb6069a436f0db7283698afca5b92412ccaf1e55412d03672470",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/transport-route-readiness-v1.php",
+    "sha256": "b5191e88f9e897e3217c6b1eacff7e739eeb4657fff86a8053c0fdd30c596ab3",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/unified-domain-pricing.php",
+    "sha256": "500a53635193cfb246e143e2b21e9279b4c342389bdf7b42b38a49ceecfb5e62",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/unified-quote-rest.php",
+    "sha256": "746c4a1ae91358d67f634d6152f0ca958fd4b08055124d549dccd17e643553fb",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/unified-quote-shortcodes.php",
+    "sha256": "224caf3429ed66f6f3866ac589b6cdbaa57389f1bc256b372f7672503c5b371d",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/includes/woocommerce.php",
+    "sha256": "ce3f31bb984dba97587267f9cdefdc7548b0bc215aebb2869563470c801b41dc",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/wpml-config.xml",
+    "sha256": "0ac637bdfd8c936a86a529af1dba84bc642af3e7b74c07808a82c6d454cbf452",
+    "origin": "dual_live_exact_archived_no_historical_match"
+  },
+  {
+    "path": "wp-content/plugins/booking-experience/readme.txt",
+    "sha256": "101383f8d7c5da49bfa345ae620a513046b285442dd29f5c68104e9bfddf1ced",
+    "origin": "dual_live_exact_documentation"
+  }
+]

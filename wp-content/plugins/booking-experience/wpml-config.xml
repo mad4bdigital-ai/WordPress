@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wpml-config>
+ <custom-types><custom-type translate="1">transport-rates</custom-type></custom-types>
+ <custom-fields>
+  <custom-field action="copy">station_iata_code</custom-field>
+  <custom-field action="copy">source_post_id</custom-field>
+  <custom-field action="copy">currency</custom-field>
+  <custom-field action="copy">valid_from</custom-field>
+  <custom-field action="copy">valid_to</custom-field>
+  <custom-field action="copy">base_amount</custom-field>
+  <custom-field action="copy">stop_sale</custom-field>
+  <custom-field action="copy">rate_code</custom-field>
+  <custom-field action="copy">pricing_type</custom-field>
+  <custom-field action="copy">is_on_sale</custom-field>
+  <custom-field action="copy">sale_price</custom-field>
+  <custom-field action="copy">prices_for_egyptian</custom-field>
+  <custom-field action="copy">egyptians_currency</custom-field>
+  <custom-field action="copy">base_price_egyptian</custom-field>
+  <custom-field action="copy">sale_price_egyptian</custom-field>
+  <custom-field action="copy">allotment_inevntory</custom-field>
+  <custom-field action="copy">inevntory_quantity</custom-field>
+  <custom-field action="copy">trans_mode_term_id</custom-field>
+  <custom-field action="copy">trans_type_term_id</custom-field>
+  <custom-field action="copy">trans_from_term_id</custom-field>
+  <custom-field action="copy">trans_to_term_id</custom-field>
+  <custom-field action="copy">rate_scope</custom-field>
+  <custom-field action="copy">rate_provider</custom-field>
+  <custom-field action="copy">source_cct_id</custom-field>
+  <custom-field action="copy">trans_extra_km_price_base</custom-field>
+  <custom-field action="copy">trans_overtime_price_per_hour_base</custom-field>
+  <custom-field action="copy">_transport_rate_migration_cct_id</custom-field>
+  <custom-field action="copy">_booking_experience_verified_transport_rate_v1</custom-field>
+  <custom-field action="translate">note</custom-field>
+ </custom-fields>
+</wpml-config>
