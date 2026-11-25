@@ -1,0 +1,268 @@
+[
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/accommodation-booking-core.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "b57e3ee324eabd89a2d6a8acfb41f12d15757045d650e6a299b4785686f2e917",
+    "site_sha256": {
+      "toursdev": "b57e3ee324eabd89a2d6a8acfb41f12d15757045d650e6a299b4785686f2e917",
+      "wayfa": "b57e3ee324eabd89a2d6a8acfb41f12d15757045d650e6a299b4785686f2e917"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/assets/js/context-filter-bridge.js",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "bdaf8acce501c9a3f52dabfd5e124add7d6f481a14e59ffaa1f633b27fe0bdf3",
+    "site_sha256": {
+      "toursdev": "bdaf8acce501c9a3f52dabfd5e124add7d6f481a14e59ffaa1f633b27fe0bdf3",
+      "wayfa": "bdaf8acce501c9a3f52dabfd5e124add7d6f481a14e59ffaa1f633b27fe0bdf3"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/assets/localized-dates.js",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "68c3b4370438c1dfe324e266d18ebbe9d8b82a1cedfb39194bab63cdecba79b1",
+    "site_sha256": {
+      "toursdev": "68c3b4370438c1dfe324e266d18ebbe9d8b82a1cedfb39194bab63cdecba79b1",
+      "wayfa": "68c3b4370438c1dfe324e266d18ebbe9d8b82a1cedfb39194bab63cdecba79b1"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/093-selling-basis-policy.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "aaba44e6b6d1c1e556a33d771af2fbbac7ab04ac6284d558686b8fca3d178b2b",
+    "site_sha256": {
+      "toursdev": "aaba44e6b6d1c1e556a33d771af2fbbac7ab04ac6284d558686b8fca3d178b2b",
+      "wayfa": "aaba44e6b6d1c1e556a33d771af2fbbac7ab04ac6284d558686b8fca3d178b2b"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/094-date-formats.php",
+    "selected": "wayfa",
+    "reason": "safe_missing_option_defaults",
+    "sha256": "52936615144bbc9834e96aca829e0d05657a418d9a4e93a29417751e25140eef",
+    "site_sha256": {
+      "toursdev": "4ed3093bebb55b9f85ca87e47f775d43901e069bff0424df883bca0456a46d67",
+      "wayfa": "52936615144bbc9834e96aca829e0d05657a418d9a4e93a29417751e25140eef"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/095-jet-query-guard.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "f8ff54dcdec5d3f7ae6cbb5320a2e360ed1005615b1be41b76088e2d8860b1e9",
+    "site_sha256": {
+      "toursdev": "f8ff54dcdec5d3f7ae6cbb5320a2e360ed1005615b1be41b76088e2d8860b1e9",
+      "wayfa": "f8ff54dcdec5d3f7ae6cbb5320a2e360ed1005615b1be41b76088e2d8860b1e9"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/096-unit-rate-listings.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "b4a8305a30d8feaa00ae569a9ff5248275c11a3fc1c0040f6d5a001bdf1d878d",
+    "site_sha256": {
+      "toursdev": "b4a8305a30d8feaa00ae569a9ff5248275c11a3fc1c0040f6d5a001bdf1d878d",
+      "wayfa": "b4a8305a30d8feaa00ae569a9ff5248275c11a3fc1c0040f6d5a001bdf1d878d"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/097-price-display-tag.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "04b065622c5fc4ef18986260dd3df7e04b7c5ef5bd8fd0c23e5d8a36bc6c315d",
+    "site_sha256": {
+      "toursdev": "04b065622c5fc4ef18986260dd3df7e04b7c5ef5bd8fd0c23e5d8a36bc6c315d",
+      "wayfa": "04b065622c5fc4ef18986260dd3df7e04b7c5ef5bd8fd0c23e5d8a36bc6c315d"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/098-price-unit-margin.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "0d7dd6756561e15b01a21c679f5285f1373e637c337faded67a581e574140aa7",
+    "site_sha256": {
+      "toursdev": "0d7dd6756561e15b01a21c679f5285f1373e637c337faded67a581e574140aa7",
+      "wayfa": "0d7dd6756561e15b01a21c679f5285f1373e637c337faded67a581e574140aa7"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/099-entity-map.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "7a47756902710bc181699bf1236f9d4de897401c61511c19a6ae476dda6fb9a3",
+    "site_sha256": {
+      "toursdev": "7a47756902710bc181699bf1236f9d4de897401c61511c19a6ae476dda6fb9a3",
+      "wayfa": "7a47756902710bc181699bf1236f9d4de897401c61511c19a6ae476dda6fb9a3"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/104-accommodation-shadow-quote.php",
+    "selected": "wayfa",
+    "reason": "strict_published_only_no_staging_fixture_exception",
+    "sha256": "2c01d6b932d30f8c5308384d34f5cfba596caefe475026616a2f8bc653bcf7f7",
+    "site_sha256": {
+      "toursdev": "f1ae5580a7dde18d3d47199a6fb79d662a309528226a73e8fdb84b175f377b69",
+      "wayfa": "2c01d6b932d30f8c5308384d34f5cfba596caefe475026616a2f8bc653bcf7f7"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/105-accommodation-inventory.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "e78e524dada54f37fc1f5ebf60be53f292534f101e0d3ead0cf8984f85506286",
+    "site_sha256": {
+      "toursdev": "e78e524dada54f37fc1f5ebf60be53f292534f101e0d3ead0cf8984f85506286",
+      "wayfa": "e78e524dada54f37fc1f5ebf60be53f292534f101e0d3ead0cf8984f85506286"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/106-accommodation-policy-registry.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "58446400238b59ddea97690ceadf74dfb2482a4c55a77c0812620c23715d9572",
+    "site_sha256": {
+      "toursdev": "58446400238b59ddea97690ceadf74dfb2482a4c55a77c0812620c23715d9572",
+      "wayfa": "58446400238b59ddea97690ceadf74dfb2482a4c55a77c0812620c23715d9572"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/107-accommodation-services.php",
+    "selected": "toursdev",
+    "reason": "shared_extra_and_amenity_contract",
+    "sha256": "5d7d9a10b6ac718e611f5b4e419034d9089160d331d7b92e8fc5e0d0d4250398",
+    "site_sha256": {
+      "toursdev": "5d7d9a10b6ac718e611f5b4e419034d9089160d331d7b92e8fc5e0d0d4250398",
+      "wayfa": "a97ebcd19cb009c23a1d491973d4de99f4bdc42fa8dcaf969f82d5a2bbacca70"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/108-accommodation-addons.php",
+    "selected": "toursdev",
+    "reason": "shared_quote_basis_quantity_duplicate_guard_and_tax_child_review",
+    "sha256": "fe1c0342290001d3c0a8fe8c4c93a00e315aebc02017d0d9a0baac47775c11f1",
+    "site_sha256": {
+      "toursdev": "fe1c0342290001d3c0a8fe8c4c93a00e315aebc02017d0d9a0baac47775c11f1",
+      "wayfa": "d3aa316bc1dca691cfac263a1d6034d5d45a9b9a232af4a1c228c7db8809abe9"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/109-sailing-availability.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "8c57bd91f82b0852fe7878f2416405921db30b59ee4ddae69951007a87c20a98",
+    "site_sha256": {
+      "toursdev": "8c57bd91f82b0852fe7878f2416405921db30b59ee4ddae69951007a87c20a98",
+      "wayfa": "8c57bd91f82b0852fe7878f2416405921db30b59ee4ddae69951007a87c20a98"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/110-inventory-ledger.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "99273e85cbf58461e7c9252c6066d7d48c75afe4cb1c79fd0ebb9e31eccc82bc",
+    "site_sha256": {
+      "toursdev": "99273e85cbf58461e7c9252c6066d7d48c75afe4cb1c79fd0ebb9e31eccc82bc",
+      "wayfa": "99273e85cbf58461e7c9252c6066d7d48c75afe4cb1c79fd0ebb9e31eccc82bc"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/111-inventory-expiry-worker.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "011a72d601013c60f57ada0b3993129a4bf3b7acc9574945febb1b038b9db2ee",
+    "site_sha256": {
+      "toursdev": "011a72d601013c60f57ada0b3993129a4bf3b7acc9574945febb1b038b9db2ee",
+      "wayfa": "011a72d601013c60f57ada0b3993129a4bf3b7acc9574945febb1b038b9db2ee"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/112-woocommerce-inventory-readiness.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "871bbc9d789a5ee47afd36c00b26be90820a5eb67455cdf071ed07a6cd3335f4",
+    "site_sha256": {
+      "toursdev": "871bbc9d789a5ee47afd36c00b26be90820a5eb67455cdf071ed07a6cd3335f4",
+      "wayfa": "871bbc9d789a5ee47afd36c00b26be90820a5eb67455cdf071ed07a6cd3335f4"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/113-woocommerce-booking-binding.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "dfc174ad81ec68c24521bae5713bcf2a611287c546b02817ca672f5697276161",
+    "site_sha256": {
+      "toursdev": "dfc174ad81ec68c24521bae5713bcf2a611287c546b02817ca672f5697276161",
+      "wayfa": "dfc174ad81ec68c24521bae5713bcf2a611287c546b02817ca672f5697276161"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/114-tour-context-resolver.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "82a01e6b909860bcde71a4f337f7f15616398e517446ca8ff1e1ee6400520653",
+    "site_sha256": {
+      "toursdev": "82a01e6b909860bcde71a4f337f7f15616398e517446ca8ff1e1ee6400520653",
+      "wayfa": "82a01e6b909860bcde71a4f337f7f15616398e517446ca8ff1e1ee6400520653"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/115-context-registry.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "a81de01819a2468341a7c865dc2dd77a48b6bf4261f1787f25726e7e57c7c4fc",
+    "site_sha256": {
+      "toursdev": "a81de01819a2468341a7c865dc2dd77a48b6bf4261f1787f25726e7e57c7c4fc",
+      "wayfa": "a81de01819a2468341a7c865dc2dd77a48b6bf4261f1787f25726e7e57c7c4fc"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/116-context-api.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "047a64a3f9655e78fe860fdf75362aa52ae1e113a9fc9129294db75003bebde1",
+    "site_sha256": {
+      "toursdev": "047a64a3f9655e78fe860fdf75362aa52ae1e113a9fc9129294db75003bebde1",
+      "wayfa": "047a64a3f9655e78fe860fdf75362aa52ae1e113a9fc9129294db75003bebde1"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/117-filter-contracts.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "e3901cce2039ccd856420906711dffc0597bf04e896aad85d8c3f5ce2b8b980e",
+    "site_sha256": {
+      "toursdev": "e3901cce2039ccd856420906711dffc0597bf04e896aad85d8c3f5ce2b8b980e",
+      "wayfa": "e3901cce2039ccd856420906711dffc0597bf04e896aad85d8c3f5ce2b8b980e"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/118-context-browser.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "4af61b5b82e474740867524f421c66cf4b5449ff8b5d04bdcd57bb5d85f3bed3",
+    "site_sha256": {
+      "toursdev": "4af61b5b82e474740867524f421c66cf4b5449ff8b5d04bdcd57bb5d85f3bed3",
+      "wayfa": "4af61b5b82e474740867524f421c66cf4b5449ff8b5d04bdcd57bb5d85f3bed3"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/includes/119-tour-stay-adapter.php",
+    "selected": "toursdev",
+    "reason": "exact_dual_site",
+    "sha256": "d8910bbcf09ba0f244a620b3544d3e3255d397f1b0ad3a5b3214d8ffea6c9752",
+    "site_sha256": {
+      "toursdev": "d8910bbcf09ba0f244a620b3544d3e3255d397f1b0ad3a5b3214d8ffea6c9752",
+      "wayfa": "d8910bbcf09ba0f244a620b3544d3e3255d397f1b0ad3a5b3214d8ffea6c9752"
+    }
+  },
+  {
+    "path": "wp-content/plugins/accommodation-booking-core/README.md",
+    "selected": "both",
+    "reason": "documentation",
+    "sha256": "74e16821229f53525cd583ac5f1cf730bb834097bed0198f254ab8d09af7f971"
+  }
+]
