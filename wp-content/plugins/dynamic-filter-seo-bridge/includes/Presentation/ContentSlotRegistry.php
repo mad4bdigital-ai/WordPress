@@ -53,7 +53,7 @@ final class ContentSlotRegistry {
     private function backgroundSlot(string$id):array{
         if(!preg_match('/\Aetg_background_(image|gallery)_([a-z0-9_-]+)\z/',$id,$match)){return array();}
         $type=(string)$match[1];$mode=sanitize_key((string)$match[2]);$modes=self::mediaModes();if(!isset($modes[$mode])){return array();}
-        $slot=$this->normalize(array('id'=>$id,'label'=>'ETG Container Background — '.$modes[$mode],'enabled'=>true,'type'=>$type,'template'=>'{{resolved}}','fallback'=>'','prefix'=>'','suffix'=>'','max_length'=>0,'media_mode'=>$mode),$id);
+        $slot=$this->normalize(array('id'=>$id,'label'=>'DFSB Container Background — '.$modes[$mode],'enabled'=>true,'type'=>$type,'template'=>'{{resolved}}','fallback'=>'','prefix'=>'','suffix'=>'','max_length'=>0,'media_mode'=>$mode),$id);
         $slot['origin']='virtual';$slot['internal']=true;return$slot;
     }
 

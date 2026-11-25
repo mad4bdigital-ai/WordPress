@@ -6,7 +6,7 @@ function sanitize_title($value){$value=strtolower(trim((string)$value));return t
 function wp_json_encode($value){return json_encode($value);}
 function add_filter($hook,$callback,$priority=10,$acceptedArgs=1){$GLOBALS['etg_acceptance_filters'][$hook][]=$callback;return true;}
 function wp_get_environment_type(){return 'staging';}
-function home_url($path='/'){return 'https://staging.egypttourgates.com'.('/'===substr($path,0,1)?$path:'/'.$path);}
+function home_url($path='/'){return 'https://staging.example.test'.('/'===substr($path,0,1)?$path:'/'.$path);}
 function etg_acceptance_expect($condition,string $message):void{if(!$condition){fwrite(STDERR,"FAIL: $message\n");exit(1);}}
 function etg_acceptance_same($expected,$actual,string $message):void{if($expected!==$actual){fwrite(STDERR,"FAIL: $message\nEXPECTED ".var_export($expected,true)."\nACTUAL ".var_export($actual,true)."\n");exit(1);}}
 

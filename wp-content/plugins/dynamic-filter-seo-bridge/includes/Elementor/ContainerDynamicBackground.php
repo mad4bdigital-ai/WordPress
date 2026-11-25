@@ -69,13 +69,13 @@ final class ContainerDynamicBackground {
         $mediaModes = ContentSlotRegistry::mediaModes();
 
         $element->start_controls_section(self::SECTION_ID, array(
-            'label' => 'ETG Dynamic Background',
+            'label' => 'DFSB Dynamic Background',
             'tab' => $controls::TAB_STYLE,
         ));
         $element->add_control('etg_dfsb_background_mode', array(
             'label' => 'Background Mode',
             'type' => $controls::SELECT,
-            'options' => array('off' => 'Elementor Default', 'image' => 'ETG Dynamic Image', 'slideshow' => 'ETG Dynamic Slideshow'),
+            'options' => array('off' => 'Elementor Default', 'image' => 'DFSB Dynamic Image', 'slideshow' => 'DFSB Dynamic Slideshow'),
             'default' => 'off',
             'render_type' => 'template',
         ));
@@ -97,7 +97,7 @@ final class ContainerDynamicBackground {
             ),
             'default' => 'any',
             'condition' => array('etg_dfsb_background_mode!' => 'off'),
-            'description' => 'Filters ETG media before rendering. Wide Hero requires at least 1200px width and 1.5 aspect ratio.',
+            'description' => 'Filters DFSB media before rendering. Wide Hero requires at least 1200px width and 1.5 aspect ratio.',
         ));
         $element->add_control('etg_dfsb_background_min_width', array(
             'label' => 'Minimum Width (px)', 'type' => $controls::NUMBER, 'min' => 0, 'max' => 10000, 'step' => 10, 'default' => 1200,
@@ -115,7 +115,7 @@ final class ContainerDynamicBackground {
         $element->add_control('etg_dfsb_background_no_suitable', array(
             'label' => 'When No Suitable Image Exists',
             'type' => $controls::SELECT,
-            'options' => array('fallback' => 'Use configured fallback', 'hide' => 'Hide ETG background'),
+            'options' => array('fallback' => 'Use configured fallback', 'hide' => 'Hide DFSB background'),
             'default' => 'fallback',
             'condition' => array('etg_dfsb_background_mode!' => 'off', 'etg_dfsb_background_suitability!' => 'any'),
         ));
@@ -131,13 +131,13 @@ final class ContainerDynamicBackground {
             'label' => 'Slideshow Source',
             'type' => $controls::SELECT,
             'options' => array(
-                'collection' => 'ETG Collection (Recommended)',
+                'collection' => 'DFSB Collection (Recommended)',
                 'dynamic_gallery' => 'External Dynamic Gallery (Initial only)',
                 'meta_field' => 'WordPress / JetEngine Meta Field (Portable)',
             ),
             'default' => 'collection',
             'condition' => array('etg_dfsb_background_mode' => 'slideshow'),
-            'description' => 'ETG Collection resolves Collection Mode directly. Use External only for a separate Gallery Dynamic Tag.',
+            'description' => 'DFSB Collection resolves Collection Mode directly. Use External only for a separate Gallery Dynamic Tag.',
         ));
         $element->add_control('dfsb_background_gallery_meta_key', array(
             'label' => 'Gallery Meta Field Key', 'type' => $controls::TEXT,
@@ -171,7 +171,7 @@ final class ContainerDynamicBackground {
             'type' => $controls::MEDIA,
             'dynamic' => array('active' => true),
             'condition' => array('etg_dfsb_background_mode' => 'image'),
-            'description' => 'Optional. Dynamic Tags are supported. ETG live filtering still uses the selected Collection Mode.',
+            'description' => 'Optional. Dynamic Tags are supported. DFSB live filtering still uses the selected Collection Mode.',
         ));
         $element->add_control('etg_dfsb_background_gallery', array(
             'label' => 'External Dynamic Gallery',
@@ -293,14 +293,14 @@ final class ContainerDynamicBackground {
             'condition' => array('etg_dfsb_background_mode' => 'slideshow', 'etg_dfsb_background_playback' => 'animated'),
         ));
         $element->add_control('etg_dfsb_background_overlay_color', array(
-            'label' => 'ETG Overlay Color',
+            'label' => 'DFSB Overlay Color',
             'type' => $controls::COLOR,
             'default' => '',
             'condition' => array('etg_dfsb_background_mode!' => 'off'),
             'description' => 'Optional. Elementor Background Overlay remains supported independently.',
         ));
         $element->add_control('etg_dfsb_background_overlay_opacity', array(
-            'label' => 'ETG Overlay Opacity',
+            'label' => 'DFSB Overlay Opacity',
             'type' => $controls::NUMBER,
             'min' => 0,
             'max' => 1,

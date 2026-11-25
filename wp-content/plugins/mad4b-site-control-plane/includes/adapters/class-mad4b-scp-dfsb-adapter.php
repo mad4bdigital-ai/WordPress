@@ -5,9 +5,9 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 /**
  * Read-only MCP adapter for Dynamic Filter SEO Bridge.
  *
- * This adapter intentionally consumes ETG's non-authorizing service layer rather
+ * This adapter intentionally consumes DFSB's non-authorizing service layer rather
  * than proxying browser AJAX endpoints or creating a second write plane. It does
- * not enable the ETG bridge, mutate profiles, publish SEO state, alter Elementor
+ * not enable the DFSB bridge, mutate profiles, publish SEO state, alter Elementor
  * documents, or grant any authority.
  */
 if ( ! class_exists( 'MAD4B_SCP_Object_Cache_Diagnostics' ) ) {
@@ -67,9 +67,9 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 	}
 
 	/**
-	 * ETG owns the canonical EvidenceProvider abilities. MAD4B only declares
+	 * DFSB owns the canonical EvidenceProvider abilities. MAD4B only declares
 	 * projection ownership after proving the native abilities are present and
-	 * remain bounded read-only callables. Older/drifted ETG packages therefore do
+	 * remain bounded read-only callables. Older/drifted DFSB packages therefore do
 	 * not create dead MCP tools, and no duplicate ability implementation is added.
 	 */
 	private function native_evidence_read_abilities() {
@@ -143,14 +143,14 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 
 	public function register_abilities() {
 		$read = array( 'MAD4B_SCP_Policy', 'can_read' );
-		$this->add_ability( 'etg-dfsb/status', 'Get ETG DFSB MCP Integration Status', 'status', $read );
-		$this->add_ability( 'etg-dfsb/build-identity', 'Read ETG DFSB Exact Build Identity', 'build_identity', $read );
-		$this->add_ability( 'etg-dfsb/configuration', 'Read ETG DFSB Configuration', 'configuration', $read );
-		$this->add_ability( 'etg-dfsb/runtime-inventory', 'Read ETG DFSB Runtime Inventory', 'runtime_inventory', $read );
-		$this->add_ability( 'etg-dfsb/profiles', 'Read ETG DFSB Surface Profiles', 'profiles', $read );
+		$this->add_ability( 'etg-dfsb/status', 'Get DFSB MCP Integration Status', 'status', $read );
+		$this->add_ability( 'etg-dfsb/build-identity', 'Read DFSB Exact Build Identity', 'build_identity', $read );
+		$this->add_ability( 'etg-dfsb/configuration', 'Read DFSB Configuration', 'configuration', $read );
+		$this->add_ability( 'etg-dfsb/runtime-inventory', 'Read DFSB Runtime Inventory', 'runtime_inventory', $read );
+		$this->add_ability( 'etg-dfsb/profiles', 'Read DFSB Surface Profiles', 'profiles', $read );
 		$this->add_ability(
 			'etg-dfsb/profile-blueprint',
-			'Build ETG DFSB Non-Authorizing Profile Blueprint',
+			'Build DFSB Non-Authorizing Profile Blueprint',
 			'profile_blueprint',
 			$read,
 			$this->schema(
@@ -162,19 +162,19 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 				array( 'post_type', 'taxonomies' )
 			)
 		);
-		$this->add_ability( 'etg-dfsb/profile-plan', 'Plan ETG DFSB Profiles from Runtime Inventory', 'profile_plan', $read );
+		$this->add_ability( 'etg-dfsb/profile-plan', 'Plan DFSB Profiles from Runtime Inventory', 'profile_plan', $read );
 		$this->add_ability(
-			'etg-dfsb/profile-diff', 'Compare ETG Profile Against Verified Runtime Plan',
+			'etg-dfsb/profile-diff', 'Compare DFSB Profile Against Verified Runtime Plan',
 			'profile_diff', $read,
 			$this->schema( array( 'profile_id' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 64 ) ), array( 'profile_id' ) )
 		);
 		$this->add_ability(
-			'etg-dfsb/slot-plan', 'Preview ETG Dynamic Content Slot Without Saving',
+			'etg-dfsb/slot-plan', 'Preview DFSB Dynamic Content Slot Without Saving',
 			'slot_plan', $read,
 			$this->schema( array( 'slot' => array( 'type' => 'object', 'maxProperties' => 24, 'additionalProperties' => true ) ), array( 'slot' ) )
 		);
-		$this->add_ability( 'etg-dfsb/object-cache-status', 'Read ETG Object Cache Preconditions (Memcached/LSMCD)', 'object_cache_status', $read, $this->schema( array() ) );
-		$this->add_ability( 'etg-dfsb/content-catalog', 'Read ETG DFSB Dynamic Content Catalog', 'content_catalog', $read );
+		$this->add_ability( 'etg-dfsb/object-cache-status', 'Read DFSB Object Cache Preconditions (Memcached/LSMCD)', 'object_cache_status', $read, $this->schema( array() ) );
+		$this->add_ability( 'etg-dfsb/content-catalog', 'Read DFSB Dynamic Content Catalog', 'content_catalog', $read );
         // New provider-neutral read abilities. Identical methods and permission
         // policy; existing ETG-prefixed names remain registered for consumers
         // whose MCP tool or workflow identifiers are already persisted.
@@ -407,12 +407,12 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 
 	private function guard_runtime() {
 		if ( ! defined( 'DFSB_VERSION' ) || ! class_exists( '\\DynamicFilterSEOBridge\\Bootstrap' ) ) {
-			return new WP_Error( 'mad4b_etg_dfsb_unavailable', 'ETG Dynamic Filter SEO Bridge is not active.' );
+			return new WP_Error( 'mad4b_etg_dfsb_unavailable', 'Dynamic Filter SEO Bridge is not active.' );
 		}
 		if ( self::SUPPORTED_VERSION !== (string) DFSB_VERSION ) {
 			return new WP_Error(
 				'mad4b_etg_dfsb_version_drift',
-				'ETG DFSB read adapter is pinned to the certified Alpha 13 service contract.',
+				'DFSB read adapter is pinned to the certified Alpha 13 service contract.',
 				array( 'supported_version' => self::SUPPORTED_VERSION, 'installed_version' => (string) DFSB_VERSION )
 			);
 		}
@@ -421,7 +421,7 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 	}
 
 	private function runtime_error( $code ) {
-		return new WP_Error( 'mad4b_etg_dfsb_' . sanitize_key( (string) $code ), 'ETG DFSB read service is unavailable for this request.' );
+		return new WP_Error( 'mad4b_etg_dfsb_' . sanitize_key( (string) $code ), 'DFSB read service is unavailable for this request.' );
 	}
 }
 
