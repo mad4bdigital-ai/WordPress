@@ -3288,6 +3288,15 @@ final class MAD4B_SCP_Context_Authority {
             // Low confidence blocks approval only; AI may still document
             // defects using needs_changes or reject without changing classification.
             $requested_decision = sanitize_key( isset( $input['decision'] ) ? (string) $input['decision'] : 'approve' );
+            if ('approve' === $requested_decision && 'automatic_heuristic' === $classification_source
+                && 'brand_authority' === ($asset['authority_class']??'')) {
+                $fresh=self::classify_asset((string)($asset['title']??''),(string)($asset['path']??''));
+                if (($asset['category']??'')!==$fresh['category']
+                    || ($asset['authority_class']??'')!==$fresh['authority_class']
+                    || !empty($asset['required'])!==$fresh['required'])
+                    return new WP_Error('mad4b_context_auto_classification_stale_requires_reindex',
+                        'Automatic Brand classification differs from current title evidence. Reinspect the original source before approval.');
+            }
             if ( $low_confidence_classification && 'approve' === $requested_decision ) {
 				$actor_type = isset( $actor['actor_type'] ) ? sanitize_key( (string) $actor['actor_type'] ) : '';
 				if ( 'ai_agent' === $actor_type ) {
@@ -3964,13 +3973,18 @@ final class MAD4B_SCP_Context_Authority {
 		);
 	}
 	public static function classify_asset( $name, $path = '', $content = '' ) {
-		$haystack = strtolower( trim( (string) $name . ' ' . (string) $path . ' ' . substr( (string) $content, 0, 6000 ) ) );
+		// Only the document's own name may establish automatic authority.
+		// A folder such as 00 Brand Core contains kits, fonts, scripts, and
+		// reference data; its path is provenance, never a document category.
+		// Body mentions are contextual evidence for later review, not an
+		// implicit owner-issued Brand Strategy or required-scope assignment.
+		$haystack = mb_strtolower( trim( (string) $name ), 'UTF-8' );
 		$rules = array(
 			 'brand_strategy' => array( 'brand strategy', 'brand core', 'core brand identity', 'brand identity', 'brand plan', 'استراتيجية العلامة', 'استراتيجية البراند', 'جوهر العلامة' ),
 			 'brand_positioning' => array( 'positioning', 'brand position', 'تموضع العلامة', 'التموضع' ),
 			 'audience_persona' => array( 'persona', 'audience', 'customer profile', 'buyer profile', 'الجمهور', 'شخصية العميل', 'العميل المثالي' ),
 			 'tone_of_voice' => array( 'tone of voice', 'tone-of-voice', 'brand voice', 'tov', 'نبرة الصوت', 'نبرة العلامة', 'أسلوب الكتابة' ),
-			'messaging' => array( 'messaging', 'message framework', 'key messages' ),
+			'messaging' => array( 'messaging', 'message framework', 'key messages', 'message map', 'message maps' ),
 			 'editorial_guidelines' => array( 'editorial', 'writing guideline', 'style guide', 'content guideline', 'دليل التحرير', 'إرشادات الكتابة', 'قواعد المحتوى' ),
 			 'terminology' => array( 'terminology', 'naming rule', 'glossary', 'vocabulary', 'المصطلحات', 'قاموس', 'التسمية' ),
 			'claim_policy' => array( 'prohibited claim', 'claim policy', 'restriction', 'legal claim' ),
@@ -3980,7 +3994,7 @@ final class MAD4B_SCP_Context_Authority {
 			'product_knowledge' => array( 'product knowledge', 'product guide', 'product catalog' ),
 			'service_knowledge' => array( 'service knowledge', 'service guide', 'services' ),
 			'destination_knowledge' => array( 'destination guide', 'destination knowledge', 'travel guide' ),
-			 'market_research' => array( 'market research', 'market report', 'research report', 'market insight', 'بحث السوق', 'دراسة السوق', 'تقرير السوق' ),
+			 'market_research' => array( 'market research', 'market report', 'research report', 'market insight', 'keyword planner', 'بحث السوق', 'دراسة السوق', 'تقرير السوق' ),
 			 'writer_reference' => array( 'writer reference', 'author reference', 'journalist', 'writing sample', 'style profile', 'مرجع كاتب', 'نموذج كتابة', 'أسلوب الكاتب' ),
 			'content_example' => array( 'content example', 'sample article', 'sample blog', 'example copy' ),
 		);
@@ -3988,7 +4002,7 @@ final class MAD4B_SCP_Context_Authority {
 		$best_hits = 0;
 		foreach ( $rules as $category => $needles ) {
 			$hits = 0;
-			foreach ( $needles as $needle ) if ( false !== strpos( $haystack, $needle ) ) ++$hits;
+			foreach ( $needles as $needle ) if ( false !== strpos( $haystack, mb_strtolower( $needle, 'UTF-8' ) ) ) ++$hits;
 			if ( $hits > $best_hits ) { $best = $category; $best_hits = $hits; }
 		}
 		// Authoritative document titles are stronger evidence of document type
@@ -3996,15 +4010,15 @@ final class MAD4B_SCP_Context_Authority {
 		// Brand Strategy and Tone of Voice without becoming a strategy asset.
 		// Use only explicit multi-word authority identifiers in title or path;
 		// do not infer Brand authority from arbitrary content mentions.
-		$title_path = strtolower( trim( (string) $name . ' ' . (string) $path ) );
+		$title_path = mb_strtolower( trim( (string) $name ), 'UTF-8' );
 		$named_authority_rules = array(
 			'editorial_guidelines' => array( 'editorial guideline', 'style guide', 'دليل التحرير', 'قواعد المحتوى' ),
 			'tone_of_voice' => array( 'tone of voice', 'tone-of-voice', 'نبرة الصوت', 'نبرة العلامة' ),
-			'brand_strategy' => array( 'brand strategy', 'core brand identity', 'استراتيجية العلامة', 'استراتيجية البراند' ),
+			'brand_strategy' => array( 'brand strategy', 'brand core', 'core brand identity', 'استراتيجية العلامة', 'استراتيجية البراند', 'جوهر العلامة' ),
 		);
 		foreach ( $named_authority_rules as $category => $names ) {
 			foreach ( $names as $named_phrase ) {
-				if ( false === strpos( $title_path, $named_phrase ) ) continue;
+				if ( false === strpos( $title_path, mb_strtolower( $named_phrase, 'UTF-8' ) ) ) continue;
 				$best = $category;
 				$best_hits = max( 2, $best_hits );
 				break 2;
@@ -4017,10 +4031,10 @@ final class MAD4B_SCP_Context_Authority {
 		// An explicit human-classified asset is preserved by the caller and can
 		// still be reviewed via the separate Context review authority surface.
 		if ( in_array( $best, array( 'brand_strategy', 'tone_of_voice', 'editorial_guidelines' ), true ) ) {
-			$title_path = strtolower( trim( (string) $name . ' ' . (string) $path ) );
+			$title_path = mb_strtolower( trim( (string) $name ), 'UTF-8' );
 			$named_authority = false;
 			foreach ( $rules[ $best ] as $needle ) {
-				if ( false !== strpos( $title_path, $needle ) ) { $named_authority = true; break; }
+				if ( false !== strpos( $title_path, mb_strtolower( $needle, 'UTF-8' ) ) ) { $named_authority = true; break; }
 			}
 			$operational_title = 1 === preg_match(
 				'/\\b(wordpress|wp-json|connector|mcp|configuration|snapshot|workflow|import|export|api|operational|operations|publish preparation|data store|database)\\b/i',
@@ -4049,6 +4063,7 @@ final class MAD4B_SCP_Context_Authority {
 			'priority' => $priority,
 		);
 	}
+
 
 	public static function score_asset( array $metadata, $content = '' ) {
 		$content = trim( (string) $content );
