@@ -128,7 +128,35 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
    return is_wp_error( $saved ) ? $saved : self::result( $next, $scope_sha );
   } finally { MAD4B_SCP_Distributed_Lock::release( $lock ); }
  }
+ /** Legacy local SVG/drawing markup is not verified text evidence. */
+ private static function legacy_visual_asset($asset): bool {
+  if(!is_array($asset))return false;
+  $mime=strtolower((string)($asset['mimeType']??''));
+  $reason=(string)($asset['normalization_reason']??'');
+  return ($mime==='image/svg+xml' && $reason==='markup_local')
+    || ($mime==='application/vnd.google-apps.drawing' && $reason==='google_drawing_svg_export');
+ }
+ private static function quarantine_legacy_visual_assets(array $state): array {
+  $kept=[];$deferred=is_array($state['deferred']??null)?$state['deferred']:[];
+  $ids=[];
+  foreach($deferred as $row)if(is_array($row)&&is_string($row['file_id']??null))$ids[$row['file_id']]=true;
+  foreach($state['assets'] as $asset){
+   if(!self::legacy_visual_asset($asset)){$kept[]=$asset;continue;}
+   $id=$asset['file_id']??null;
+   if(!is_string($id)||!preg_match('/^[A-Za-z0-9_-]{1,255}$/D',$id))return $state;
+   if(!isset($ids[$id])){
+    $deferred[]=['file_id'=>$id,'title'=>(string)($asset['title']??''),
+     'mime_type'=>strtolower((string)$asset['mimeType']),
+     'normalization_reason'=>'visual_media_extraction_required','content_complete'=>false,
+     'status'=>'deferred_review_required'];
+    $ids[$id]=true;
+   }
+  }
+  $state['assets']=$kept;$state['deferred']=$deferred;
+  return $state;
+ }
  private static function advance( array $state, $recursive, $provider ) {
+  $state=self::quarantine_legacy_visual_assets($state);
   if ( $state['pending'] ) {
    $file = $state['pending'][0];
    // Content fetch is bounded to 16 MiB. Advertised larger binary files
@@ -179,6 +207,7 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
      return self::error('file_normalization_incomplete');
     if ( $file['id'] !== ($asset['file_id']??'') ) return self::error('file_identity_changed');
     $state['assets'][]=$asset; array_shift($state['pending']);
+    $state=self::quarantine_legacy_visual_assets($state);
    }
   } elseif ( $state['queue'] ) {
    $folder = $state['queue'][0];
@@ -222,6 +251,7 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
   return self::result($state,$scope_sha);
  }
  private static function result( array $state, $scope_sha ) {
+  $state=self::quarantine_legacy_visual_assets($state);
   $deferred=is_array($state['deferred']??null)?$state['deferred']:array();
   $inventory_complete=!empty($state['complete']);
   $all_normalized=$inventory_complete && !$deferred;

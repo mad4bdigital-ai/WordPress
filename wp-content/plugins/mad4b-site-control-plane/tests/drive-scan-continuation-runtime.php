@@ -150,3 +150,44 @@ assert_scan(is_wp_error(MAD4B_SCP_Brand_Context_Builder::source_scan_apply($inpu
 echo "DRIVE_SCAN_PLAN_APPLY_PARITY: PASS; exact plan/registry and native confirmation\n";
 
 echo "DRIVE_SCAN_PLAN_APPLY_PARITY: PASS\n";
+
+// Historical sealed checkpoints must not represent legacy visual markup as text.
+// Reuse the actual crypto, provider verification and readback, not a new registry.
+$legacyScope=$scope;$legacyScope['checkpoint_owner']='legacy-visual-fixture';
+$GLOBALS['store']=array();
+$initial=$c::run($legacyScope,$root,true,'',false,$provider);
+$legacyName=$c::option_name($legacyScope);
+$legacySha=$digest->invoke(null,$legacyScope);
+$state=$open->invoke(null,$GLOBALS['store'][$legacyName],$legacySha);
+$text=['file_id'=>'text-fixture','mimeType'=>'text/plain','title'=>'Text','content_hash'=>str_repeat('a',64),'content_complete'=>true];
+$svg=['file_id'=>'svg-fixture','mimeType'=>'image/svg+xml','title'=>'SVG','normalization_reason'=>'markup_local','content_hash'=>str_repeat('b',64),'content_complete'=>true];
+$drawing=['file_id'=>'drawing-fixture','mimeType'=>'application/vnd.google-apps.drawing','title'=>'Drawing','normalization_reason'=>'google_drawing_svg_export','content_hash'=>str_repeat('c',64),'content_complete'=>true];
+$state['assets']=[$text,$svg,$drawing];$state['queue']=[];$state['pending']=[];$state['complete']=true;
+$state['completed_at']=gmdate('c');
+$GLOBALS['store'][$legacyName]=$seal->invoke(null,$state,$legacySha);
+$before=$GLOBALS['store'];$events=count(MAD4B_SCP_Audit::$events);$normalBefore=$normalizations;
+$observed=$c::run($legacyScope,$root,true,$initial['scan_cursor'],true,$provider);
+assert_scan(is_array($observed)&&$observed['inventory_complete']===true&&$observed['complete']===false,'legacy visual checkpoint falsely complete');
+assert_scan($observed['assets']===[$text]&&$observed['deferred_count']===2,'legacy visual quarantine removed valid text or missed visual asset');
+assert_scan($observed['deferred_files'][0]['normalization_reason']==='visual_media_extraction_required','legacy visual reason not normalized');
+assert_scan($GLOBALS['store']===$before&&count(MAD4B_SCP_Audit::$events)===$events&&$normalizations===$normalBefore,'legacy checkpoint readback mutated or rescanned');
+$again=$c::run($legacyScope,$root,true,$initial['scan_cursor'],true,$provider);
+assert_scan($again===$observed,'legacy checkpoint readback is not idempotent');
+$changed=true;
+assert_scan(is_wp_error($c::run($legacyScope,$root,true,$initial['scan_cursor'],true,$provider)),'quarantine bypassed provider freshness check');
+$changed=false;
+// A newly normalized legacy visual is deferred in the same bounded step.
+$newScope=$scope;$newScope['checkpoint_owner']='new-legacy-visual-fixture';
+$visualProvider=static function($action,$data)use($svg){
+ if($action==='begin')return 'fixture-token';
+ if($action==='revalidate'||$action==='verify')return true;
+ if($action==='list')return ['files'=>[['id'=>'svg-fixture','name'=>'SVG','mimeType'=>'image/svg+xml','parents'=>['folder-root']]],'nextPageToken'=>''];
+ if($action==='normalize')return $svg;
+ return new WP_Error('unexpected');
+};
+$first=$c::run($newScope,$root,true,'',false,$visualProvider);
+$last=$c::run($newScope,$root,true,$first['scan_cursor'],false,$visualProvider);
+assert_scan(is_array($last)&&$last['inventory_complete']===true&&$last['complete']===false&&$last['asset_count']===0&&$last['deferred_count']===1,'new legacy visual not deferred immediately');
+$stored=$open->invoke(null,$GLOBALS['store'][$c::option_name($newScope)],$digest->invoke(null,$newScope));
+assert_scan(is_array($stored)&&$stored['assets']===[]&&count($stored['deferred'])===1,'new checkpoint stored legacy visual as qualified text');
+echo "DRIVE_LEGACY_VISUAL_CHECKPOINT: PASS 8 readback and normalization checks\n";
