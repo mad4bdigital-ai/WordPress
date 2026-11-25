@@ -78,6 +78,7 @@ foreach(['rest','delegation_rest'] as $method){
 }
 MAD4B_Host_V3_Owner_Console::$record=['request_id'=>str_repeat('c',32),'created_epoch'=>time()-901];
 $d=$c::delegation_preview();check($d['review_already_recorded'] && $d['review_record_freshness']==='EXPIRED_REPORTED_WINDOW' && !$d['authorization_conferred'],'historical review not current');
+check($d['original_review_request_id']===MAD4B_Host_V3_Owner_Console::$record['request_id'] && !$d['repeat_review_recommended'],'expired review retains original tracking identity');
 MAD4B_Host_V3_Owner_Console::$record['created_epoch']=time();
 $d=$c::delegation_preview();check($d['review_record_freshness']==='WITHIN_REPORTED_WINDOW' && !$d['authorization_conferred'],'reported freshness not authority');
 MAD4B_Host_V3_Owner_Console::$plan_state='CHANGED';

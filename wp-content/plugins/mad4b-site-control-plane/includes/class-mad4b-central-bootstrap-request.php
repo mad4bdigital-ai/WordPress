@@ -61,6 +61,8 @@ final class MAD4B_Central_Bootstrap_Request {
         });
         add_action('admin_footer',static function () {
             if (($_GET['page'] ?? '') !== 'mad4b-host-v3-owner-review' || self::permission() !== true) return;
+            $review = MAD4B_Authority_Enrollment_Read_Interface::delegation_preview();
+            if (is_wp_error($review) || $review['review_already_recorded']) return;
             echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="mad4b_request_owner_enrollment">';
             wp_nonce_field('mad4b_request_owner_enrollment');
             submit_button('Record central enrollment request');
