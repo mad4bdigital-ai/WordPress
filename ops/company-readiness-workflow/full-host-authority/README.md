@@ -61,3 +61,12 @@ flag. The observation is not a grant, does not expose an SQL endpoint, and
 never routes caller-supplied SQL to an executor. The existing native operator
 must verify the real runtime target and exact command/readback; mutations
 still require the original backup, rollback and execution admission.
+
+### Unified identity provenance
+
+Original Core, root-protected Host Scope and the original Runtime Bindings
+registry are compared per discovered company/environment. A matching runtime
+binding is reported separately when legacy scope identity is incomplete.
+This observation does not fill missing authorization fields, certify live
+runtime identity, override conflicting evidence, or enable SQL. Existing
+exact-scope enforcement is unchanged.

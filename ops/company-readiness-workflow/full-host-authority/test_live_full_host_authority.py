@@ -152,6 +152,28 @@ class LiveAuthorityTests(unittest.TestCase):
         self.assertFalse(row["read_scope_observed"])
         self.assertFalse(row["mutation_scope_observed"])
 
+    def test_runtime_binding_observed_without_promoting_legacy_scope(self):
+        scope=self.policies["host-a"]["scopes"]["alpha:staging"]
+        uuid=scope.pop("site_uuid");origin=scope.pop("canonical_origin")
+        bindings={"host-a":{"contract":"mad4b.company-native-target-runtime-bindings.v1",
+            "host_id":"host-a","targets":{"alpha:staging":{"site_uuid":uuid,"canonical_origin":origin}}}}
+        row=reconcile(self.core,self.policies,bindings)["targets"][0]
+        self.assertEqual(row["identity_sources"]["state"],"EXACT_RUNTIME_IDENTITY_HOST_SCOPE_INCOMPLETE")
+        self.assertTrue(row["identity_sources"]["runtime_identity_observed"])
+        self.assertTrue(row["identity_sources"]["sources"][0]["raw_sql_policy_flag_observed"])
+        self.assertFalse(row["native_sql"]["read_scope_observed"])
+        self.assertFalse(row["identity_sources"]["authorizing"])
+    def test_runtime_binding_conflict_visible(self):
+        bindings={"host-a":{"contract":"mad4b.company-native-target-runtime-bindings.v1",
+            "host_id":"host-a","targets":{"alpha:staging":{"site_uuid":"foreign","canonical_origin":"https://foreign.test"}}}}
+        row=reconcile(self.core,self.policies,bindings)["targets"][0]
+        self.assertEqual(row["identity_sources"]["state"],"IDENTITY_SOURCE_CONFLICT_REVIEW")
+        self.assertFalse(row["identity_sources"]["runtime_identity_observed"])
+    def test_bindings_require_original_contract_and_host(self):
+        for bindings in ({"foreign":{}},{"host-a":{"contract":"foreign","host_id":"host-a","targets":{}}}):
+            with self.assertRaises(InvalidAuthoritySource):
+                reconcile(self.core,self.policies,bindings)
+
     def test_core_cannot_report_grants_issued(self):
         self.core["grants_created"]=True
         with self.assertRaisesRegex(InvalidAuthoritySource,"LIVE_ORIGINAL_CORE_PROJECTION_REQUIRED"):
