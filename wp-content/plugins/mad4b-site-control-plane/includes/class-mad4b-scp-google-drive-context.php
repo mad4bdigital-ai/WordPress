@@ -1479,6 +1479,26 @@ final class MAD4B_SCP_Google_Drive_Context {
 		}
 		return $unknown;
 	}
+	/** Advisory scope of review, not a content-change proof or execution plan. */
+	private static function scan_change_impact(array $change,array $inventory,array $files): string {
+		$id=$change['fileId'];
+		if($id===($inventory['root']['id']??null))return 'source_root_review';
+		$folders=is_array($inventory['folder_parents']??null)?$inventory['folder_parents']:[];
+		if(isset($folders[$id]))return 'subtree_inventory_review';
+		$known=$files[$id]??null;
+		if(($change['removed']??null)===true)
+			return $known?'removed_member_review':'membership_review';
+		$file=$change['file']??null;
+		if(self::change_parent_observation($change,$inventory)==='parent_membership_unresolved_count')
+			return 'membership_review';
+		if($known){
+			$parent=reset($file['parents']);
+			if(($known['parent_folder_id']??null)!==$parent||($known['mimeType']??null)!==$file['mimeType'])
+				return 'membership_review';
+		}
+		if($file['mimeType']==='application/vnd.google-apps.folder')return 'subtree_inventory_review';
+		return 'file_content_review';
+	}
 	private static function classify_scan_change_response($result, array $inventory=[]) {
 		if(is_wp_error($result))return $result;
 		$invalid=static function(){return new WP_Error('mad4b_scan_change_response_invalid','Drive change observation has an invalid envelope.');};
@@ -1504,7 +1524,13 @@ final class MAD4B_SCP_Google_Drive_Context {
 				'outside_source_proven'=>false,'inventory_freshness_verified'=>false,
 				'selective_rescan_authorized'=>false,
 				'direct_parent_match_count'=>0,'historical_parent_chain_match_count'=>0,
-				'parent_membership_unresolved_count'=>0];
+				'parent_membership_unresolved_count'=>0,
+				'impact_review_counts'=>['source_root_review'=>0,'subtree_inventory_review'=>0,
+				 'file_content_review'=>0,'removed_member_review'=>0,'membership_review'=>0],
+				'impact_scope_advisory_only'=>true];
+			$files=[];
+			foreach((array)($inventory['assets']??[]) as $asset)
+				if(is_array($asset)&&is_string($asset['file_id']??null))$files[$asset['file_id']]=$asset;
 			foreach($changes as $change){
 				$id=$change['fileId'];
 				if($id===$root)++$evidence['observed_root_count'];
@@ -1514,6 +1540,7 @@ final class MAD4B_SCP_Google_Drive_Context {
 					++$evidence[self::change_parent_observation($change,$inventory)];
 				}
 				if(($change['removed']??null)===true)++$evidence['removed_count'];
+				++$evidence['impact_review_counts'][self::scan_change_impact($change,$inventory,$files)];
 			}
 			return new WP_Error('mad4b_scan_provider_changed','Drive reported a change; source relevance requires independent review.',$evidence);
 		}

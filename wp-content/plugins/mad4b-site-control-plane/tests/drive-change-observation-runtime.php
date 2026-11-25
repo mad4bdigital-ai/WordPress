@@ -94,3 +94,33 @@ $state['recursive']=true;$state['folder_parents']=['fixture-folder'=>'fixture-ne
 $got=$m->invoke(null,['kind'=>'drive#changeList','changes'=>[['fileId'=>'new-file','file'=>['id'=>'new-file','parents'=>['fixture-folder'],'mimeType'=>'text/plain']]],'newStartPageToken'=>'fixture-terminal'],$state);
 if(($got->get_error_data()['parent_membership_unresolved_count']??null)!==1){fwrite(STDERR,"FAIL parent cycle\n");exit(1);}
 echo "PASS parent cycle\n";
+
+// Recommendations must distinguish topology from content, never authorize apply.
+$state=['root'=>['id'=>'fixture-root'],'seen'=>['fixture-root'=>true,'fixture-folder'=>true,'fixture-doc'=>true],
+ 'recursive'=>true,'folder_parents'=>['fixture-folder'=>'fixture-root'],'complete'=>true,
+ 'assets'=>[['file_id'=>'fixture-doc','mimeType'=>'text/plain','parent_folder_id'=>'fixture-folder','content_complete'=>true]]];
+$cases=[
+ ['root','fixture-root',false,null,'source_root_review'],
+ ['known folder','fixture-folder',false,null,'subtree_inventory_review'],
+ ['removed folder','fixture-folder',true,null,'subtree_inventory_review'],
+ ['removed file','fixture-doc',true,null,'removed_member_review'],
+ ['known file missing metadata','fixture-doc',false,null,'membership_review'],
+ ['known file unchanged parent','fixture-doc',false,['id'=>'fixture-doc','parents'=>['fixture-folder'],'mimeType'=>'text/plain'],'file_content_review'],
+ ['known file moved','fixture-doc',false,['id'=>'fixture-doc','parents'=>['fixture-root'],'mimeType'=>'text/plain'],'membership_review'],
+ ['new direct file','new-doc',false,['id'=>'new-doc','parents'=>['fixture-root'],'mimeType'=>'text/plain'],'file_content_review'],
+ ['new nested folder','new-folder',false,['id'=>'new-folder','parents'=>['fixture-folder'],'mimeType'=>'application/vnd.google-apps.folder'],'subtree_inventory_review'],
+ ['unknown removed','new-doc',true,null,'membership_review'],
+ ['new shortcut','new-doc',false,['id'=>'new-doc','parents'=>['fixture-root'],'mimeType'=>'application/vnd.google-apps.shortcut'],'membership_review'],
+ ['changed type','fixture-doc',false,['id'=>'fixture-doc','parents'=>['fixture-folder'],'mimeType'=>'application/vnd.google-apps.folder'],'membership_review'],
+];
+foreach($cases as [$label,$id,$removed,$file,$expected]){
+ $change=['fileId'=>$id,'removed'=>$removed];if($file!==null)$change['file']=$file;
+ $got=$m->invoke(null,['kind'=>'drive#changeList','changes'=>[$change],'newStartPageToken'=>'fixture-terminal'],$state);
+ $data=$got->get_error_data();
+ if(($data['impact_review_counts'][$expected]??null)!==1||array_sum($data['impact_review_counts'])!==1
+ ||($data['selective_rescan_authorized']??null)!==false||($data['inventory_freshness_verified']??null)!==false
+ ||strpos(json_encode($data),$id)!==false){
+  fwrite(STDERR,'FAIL impact '.$label.PHP_EOL);exit(1);
+ }
+ echo 'PASS impact '.$label.PHP_EOL;
+}
