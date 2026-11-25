@@ -910,6 +910,12 @@ jobs:
           php -l wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adaptive-runtime-convergence.php
           php -l wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php
           php wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php
+          php -l wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php
+          php -l wp-content/plugins/mad4b-site-control-plane/tests/skill-provider-noop-status-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/skill-provider-noop-status-runtime.php
+          php -l wp-content/plugins/mad4b-site-control-plane/tests/staging-schema-manual-resume-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/staging-schema-manual-resume-runtime.php
 
       - name: Recovery lifecycle and owner authority / PHP ${{ matrix.php }}
         shell: bash
