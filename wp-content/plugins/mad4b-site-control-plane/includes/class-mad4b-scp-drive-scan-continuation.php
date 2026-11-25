@@ -332,7 +332,7 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
    'complete'=>$all_normalized, 'inventory_complete'=>$inventory_complete,
    'truncated'=>!$all_normalized,
    'partial_scan_requires_complete_rescan'=>!$all_normalized,
-   'truncation_reasons'=>!$inventory_complete?array('scan_page_pending')
+   'truncation_reasons'=>!$inventory_complete?array(isset($state['change_observation'])?'change_observation_pending':'scan_page_pending')
      : ($deferred?array('file_normalization_deferred'):array()),
    'deferred_files'=>$deferred,'deferred_count'=>count($deferred),
    'assets'=>$state['assets'], 'asset_count'=>count($state['assets']),

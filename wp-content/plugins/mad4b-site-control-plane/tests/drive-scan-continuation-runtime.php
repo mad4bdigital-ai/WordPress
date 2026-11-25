@@ -1,7 +1,7 @@
 <?php
 /** Exercise actual sealed checkpoint/CAS and provider traversal across many requests. */
 define('ABSPATH',__DIR__.'/');
-class WP_Error { private $code; function __construct($c,$m=''){ $this->code=$c; } function get_error_code(){return $this->code;} }
+class WP_Error { private $code;private $data; function __construct($c,$m='',$data=[]){ $this->code=$c;$this->data=$data; } function get_error_code(){return $this->code;} function get_error_data(){return $this->data;} }
 function is_wp_error($x){return $x instanceof WP_Error;}
 // Native WordPress sanitization for synthetic provider reason codes only.
 function sanitize_key($s){return preg_replace('/[^a-z0-9_-]/','',strtolower((string)$s));}
@@ -198,3 +198,49 @@ assert_scan(is_array($last)&&$last['inventory_complete']===true&&$last['complete
 $stored=$open->invoke(null,$GLOBALS['store'][$c::option_name($newScope)],$digest->invoke(null,$newScope));
 assert_scan(is_array($stored)&&$stored['assets']===[]&&count($stored['deferred'])===1,'new checkpoint stored legacy visual as qualified text');
 echo "DRIVE_LEGACY_VISUAL_CHECKPOINT: PASS 8 readback and normalization checks\n";
+
+// Actual provider classifier plus encrypted checkpoint, original plan and Apply.
+// Synthetic pages only: no network, live database or credentials.
+require dirname(__DIR__).'/includes/class-mad4b-scp-google-drive-context.php';
+$method=new ReflectionMethod('MAD4B_SCP_Google_Drive_Context','observe_scan_change_pages');$method->setAccessible(true);
+$pages=[];for($i=0;$i<18;$i++){
+ $items=[];for($j=0;$j<25;$j++)$items[]=['fileId'=>'fixture-change-'.$i.'-'.$j];
+ $pages['private-batch-'.$i]=['kind'=>'drive#changeList','changes'=>$items]+
+  ($i===17?['newStartPageToken'=>'private-terminal']:['nextPageToken'=>'private-batch-'.($i+1)]);
+}
+$fetchCalls=[];$extractCalls=0;$listCalls=0;$permit=true;
+$fetch=static function($token)use(&$pages,&$fetchCalls){$fetchCalls[]=$token;return $pages[$token]??new WP_Error('missing_fixture');};
+$provider=static function($action,$data)use($method,$fetch,&$extractCalls,&$listCalls,&$permit){
+ if($action==='begin')return 'private-batch-0';
+ if($action==='revalidate')return $permit;
+ if($action==='list'){++$listCalls;return ['files'=>[['id'=>'doc-one','name'=>'Doc','mimeType'=>'text/plain','parents'=>['folder-root']]],'nextPageToken'=>''];}
+ if($action==='normalize'){++$extractCalls;return ['file_id'=>'doc-one','normalized_text'=>'private evidence','content_hash'=>hash('sha256','private evidence'),'content_complete'=>true];}
+ if($action==='verify')return $method->invoke(null,$data['change_token'],$data,$fetch,8,($data['complete']??null)===false);
+ return new WP_Error('unexpected');
+};
+$GLOBALS['store']=[];MAD4B_SCP_Context_Authority::$revision=6;MAD4B_SCP_Context_Authority::$writes=0;
+$plan=MAD4B_SCP_Drive_Scan_Admin::step(['source_id'=>$id]);
+$next=MAD4B_SCP_Brand_Context_Builder::source_scan_plan(['source_id'=>$id,'scan_cursor'=>$plan['continuation']['scan_cursor']]);
+assert_scan(($next['continuation']['change_observation_pending']??null)===true
+ &&($next['continuation']['observed_change_pages']??null)===8&&!$next['scan_complete']
+ &&!$next['inventory_complete']&&!$next['missing_files_certified'],'native plan fails to expose pending change observation');
+$expiry=$next['continuation']['expires_at'];$stored=$GLOBALS['store'];$calls=count($fetchCalls);
+assert_scan($extractCalls===1&&$listCalls===1&&$calls===8,'first batch repeated extraction');
+assert_scan(strpos(json_encode($stored),'private-batch-')===false&&strpos(json_encode($next),'private-batch-')===false,'pending token leaked');
+$replay=MAD4B_SCP_Brand_Context_Builder::source_scan_plan(['source_id'=>$id,'scan_cursor'=>$plan['continuation']['scan_cursor']]);
+assert_scan($replay===$next&&$GLOBALS['store']===$stored&&count($fetchCalls)===$calls,'pending replay repeated provider work');
+$apply=['source_id'=>$id,'scan_operation'=>'apply','confirm_complete_scan'=>'1','scan_cursor'=>$next['continuation']['scan_cursor'],
+ 'expected_plan_sha256'=>$next['plan_sha256'],'expected_provider_inventory_digest'=>$next['provider_inventory_digest'],'expected_registry_revision'=>6];
+assert_scan(is_wp_error(MAD4B_SCP_Drive_Scan_Admin::step($apply))&&MAD4B_SCP_Context_Authority::$writes===0,'pending changes admitted full apply');
+$apply['scan_operation']='apply_partial';$apply['confirm_verified_subset']='1';
+assert_scan(is_wp_error(MAD4B_SCP_Drive_Scan_Admin::step($apply))&&MAD4B_SCP_Context_Authority::$writes===0,'pending changes admitted partial apply');
+$third=MAD4B_SCP_Brand_Context_Builder::source_scan_plan(['source_id'=>$id,'scan_cursor'=>$next['continuation']['scan_cursor']]);
+assert_scan(($third['continuation']['observed_change_pages']??null)===16&&$third['continuation']['expires_at']===$expiry
+ &&$extractCalls===1&&$listCalls===1&&count($fetchCalls)===16,'second batch failed to preserve original scan and expiry');
+$stored=$GLOBALS['store'];$last=MAD4B_SCP_Brand_Context_Builder::source_scan_plan(['source_id'=>$id,'scan_cursor'=>$third['continuation']['scan_cursor']]);
+assert_scan(is_wp_error($last)&&$last->get_error_code()==='mad4b_scan_provider_changed'
+ &&($last->get_error_data()['observed_change_count']??null)===450
+ &&($last->get_error_data()['observed_page_count']??null)===18,'terminal change summary lost accumulated observations');
+assert_scan($GLOBALS['store']===$stored&&$extractCalls===1&&$listCalls===1&&MAD4B_SCP_Context_Authority::$writes===0,
+ 'terminal change failure rewrote checkpoint or reprocessed content');
+echo "PASS sealed change observation: 450 changes, 18 pages, three batches, 9 integration checks\n";

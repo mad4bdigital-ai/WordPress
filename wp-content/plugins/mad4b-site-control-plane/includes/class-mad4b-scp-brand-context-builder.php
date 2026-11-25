@@ -1621,6 +1621,10 @@ final class MAD4B_SCP_Brand_Context_Builder {
 		if ( isset( $scan['scan_cursor'] ) ) $basis['continuation'] = array(
 			'scan_cursor'=>$scan['scan_cursor'], 'expires_at'=>$scan['expires_at'],
 			'checkpoint_revision'=>$scan['checkpoint_revision'], 'next_action'=>$scan['next_action'] );
+		if(isset($basis['continuation'])&&($scan['change_observation_pending']??null)===true){
+			$basis['continuation']['change_observation_pending']=true;
+			$basis['continuation']['observed_change_pages']=max(0,(int)($scan['observed_change_pages']??0));
+		}
 		$basis['plan_sha256'] = hash( 'sha256', self::stable_json( $basis ) );
 		return array( 'plan' => $basis, 'scan' => $scan );
 	}
