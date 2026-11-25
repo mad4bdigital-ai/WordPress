@@ -144,3 +144,17 @@ before receipt history exceeds practical linear scan costs.
 5. **Original enrollment:** review/merge PRs in order; reconcile against the
 latest enrolled source; sign and roll out through the authorized original
 Broker and independent 313, then certify Wayfatours separately.
+
+### Private transaction staging
+
+Apply, automatic rollback and separately signed rollback now stage target-file
+bytes in the original private receipt directory, using the transaction nonce
+in the temporary filename. The directory must be outside the enrolled site,
+and each target parent must be on its filesystem. There is no cross-device
+copy or in-site fallback. Both directories are synced after atomic replace.
+Existing owner/mode, intent, CAS, grant and readback checks remain unchanged.
+An interrupted process can leave a private temporary file, but it cannot
+introduce that file into WordPress inventory. A leftover is not evidence of a
+completed write and must not be automatically replayed or deleted; the existing
+intent and separate recovery authority still govern recovery. This change is
+source-only until the original host runtime is independently qualified.

@@ -866,8 +866,26 @@ def fsync_parent_directory(path: Path) -> None:
         os.close(dir_fd)
 
 
+def transaction_workspace(plan: dict, receipt_dir: Path) -> Path:
+    """Use only the already-validated private receipt store, outside the site."""
+    no_link(receipt_dir)
+    root = Path(plan["target_root"]).resolve(strict=True)
+    workspace = receipt_dir.resolve(strict=True)
+    fail_if(workspace == root or root in workspace.parents,
+            "TRANSACTION_WORKSPACE_INSIDE_SITE")
+    device = workspace.stat().st_dev
+    for row in plan["files"]:
+        path = root / row["target"]
+        no_link(path)
+        fail_if(not path.parent.is_dir() or path.parent.stat().st_dev != device,
+                "TRANSACTION_WORKSPACE_DEVICE_MISMATCH")
+    return workspace
+
+
 def atomic_write(path: Path, data: bytes, mode: int = 0o644,
-                 *, preserve_existing_mode: bool = False) -> None:
+                 *, preserve_existing_mode: bool = False,
+                 workspace: Path | None = None,
+                 transaction_nonce: str | None = None) -> None:
     """Atomic replacement without silently changing tenant file ownership.
 
     Existing company-owned plugin files often belong to www-data, while the
@@ -882,7 +900,20 @@ def atomic_write(path: Path, data: bytes, mode: int = 0o644,
     previous = path.stat() if path.is_file() else None
     desired_mode = (stat.S_IMODE(previous.st_mode)
                     if preserve_existing_mode and previous is not None else mode)
-    fd, name = tempfile.mkstemp(prefix=".mad4b-code-release-", dir=path.parent)
+    stage = path.parent if workspace is None else workspace
+    prefix = ".mad4b-code-release-"
+    if workspace is not None:
+        no_link(stage)
+        fail_if(not isinstance(transaction_nonce, str) or not NONCE.fullmatch(transaction_nonce),
+                "TRANSACTION_WORKSPACE_NONCE_INVALID")
+        info = stage.stat()
+        fail_if(not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid()
+                or stat.S_IMODE(info.st_mode) & 0o077,
+                "TRANSACTION_WORKSPACE_NOT_PRIVATE")
+        fail_if(info.st_dev != path.parent.stat().st_dev,
+                "TRANSACTION_WORKSPACE_DEVICE_MISMATCH")
+        prefix += transaction_nonce + "-"
+    fd, name = tempfile.mkstemp(prefix=prefix, dir=stage)
     try:
         with os.fdopen(fd, "wb") as stream:
             if previous is not None:
@@ -896,6 +927,8 @@ def atomic_write(path: Path, data: bytes, mode: int = 0o644,
             os.fsync(stream.fileno())
         os.replace(name, path)
         fsync_parent_directory(path)
+        if stage != path.parent:
+            fsync_parent_directory(Path(name))
     finally:
         if os.path.exists(name):
             os.unlink(name)
@@ -1158,7 +1191,8 @@ def load_backup(plan: dict, receipt_dir: Path) -> dict:
     return backup
 
 
-def restore_backup(plan: dict, backup: dict) -> None:
+def restore_backup(plan: dict, backup: dict, *, workspace: Path,
+                   transaction_nonce: str) -> None:
     root = Path(plan["target_root"])
     records = {entry["target"]: entry for entry in backup["files"]}
     for row in plan["files"]:
@@ -1194,7 +1228,8 @@ def restore_backup(plan: dict, backup: dict) -> None:
                 path.unlink()
                 fsync_parent_directory(path)
         else:
-            atomic_write(path, content, backup_item["mode"])
+            atomic_write(path, content, backup_item["mode"], workspace=workspace,
+                         transaction_nonce=transaction_nonce)
 
 def apply_intent_path(receipt_dir: Path, nonce: str) -> Path:
     fail_if(not NONCE.fullmatch(nonce), "INVALID_APPLY_NONCE")
@@ -1434,6 +1469,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
             # dispatcher. Never start writing if this is not wired.
             fail_if(produce_capabilities is None,
                     "CAPABILITY_ACCEPTANCE_PRODUCER_DISPATCH_NOT_ENROLLED")
+        workspace = transaction_workspace(plan, receipt_dir)
         # Durable write-ahead evidence exists *before* the first file change.
         # An interrupted process cannot be confused with a clean Apply.
         intent = {
@@ -1465,7 +1501,8 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                 # never claim ABORTED_NO_MUTATION after an ambiguous rename.
                 changed.append(row["target"])
                 atomic_write(path, data, row["source_mode"],
-                             preserve_existing_mode=True)
+                             preserve_existing_mode=True, workspace=workspace,
+                             transaction_nonce=grant["nonce"])
             confirm_plan(plan, policy, expect_preimage=False)
             validate_code(plan)
             # An attestation from before the complete postimage/bootstrap
@@ -1522,7 +1559,8 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
             if changed:
                 failure = type(exc).__name__ + ":" + str(exc)[:160]
                 try:
-                    restore_backup(plan, backup)
+                    restore_backup(plan, backup, workspace=workspace,
+                                   transaction_nonce=grant["nonce"])
                     confirm_plan(plan, policy, expect_preimage=True)
                     state = "ROLLED_BACK"
                 except Exception as rollback_exc:
@@ -1595,6 +1633,7 @@ def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                                 max_size=100_000_000)
             fail_if(pending[0].get("backup_sha256") != digest(blob),
                     "APPLY_INTENT_BACKUP_CHANGED")
+        workspace = transaction_workspace(plan, receipt_dir)
         # The signed rollback itself can be interrupted while restoring a
         # multi-file release. Persist a private intent before modifying any
         # target so a *fresh separately signed rollback* can resume it.
@@ -1612,7 +1651,8 @@ def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
             fail_if(earlier.get("backup_sha256") != intent["backup_sha256"],
                     "ROLLBACK_INTENT_BACKUP_CHANGED")
         atomic_write(intent_path,canonical(intent)+b"\n",0o600)
-        restore_backup(plan, backup)
+        restore_backup(plan, backup, workspace=workspace,
+                       transaction_nonce=grant["nonce"])
         confirm_plan(plan, policy, expect_preimage=True)
         result = {"contract": RECEIPT_CONTRACT,
                   "state": ("RECOVERY_ROLLBACK_VERIFIED" if pending

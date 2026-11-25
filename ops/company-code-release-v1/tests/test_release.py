@@ -346,6 +346,63 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertIn('OLD',self.target.read_text())
         self.assertFalse(release.open_apply_intents(self.plan,self.receipts))
 
+    def test_target_writes_use_private_transaction_workspace(self):
+        from unittest.mock import patch
+        original=release.os.replace
+        observed=[]
+        def record(src,dst):
+            if Path(dst)==self.target:
+                observed.append(Path(src))
+                self.assertEqual(Path(src).parent,self.receipts)
+                self.assertTrue(Path(src).name.startswith(".mad4b-code-release-"+self.grant()["nonce"]+"-"))
+                self.assertFalse(list(self.site.rglob(".mad4b-code-release-*")))
+            return original(src,dst)
+        with patch.object(release.os,"replace",side_effect=record):
+            result=self.authorized_apply()
+        self.assertEqual(result["state"],"APPLIED_VERIFIED")
+        self.assertEqual(len(observed),1)
+        self.assertFalse(list(self.receipts.glob(".mad4b-code-release-*")))
+
+    def test_signed_rollback_uses_same_private_workspace(self):
+        from unittest.mock import patch
+        self.authorized_apply()
+        grant=self.signed_grant_with_nonce("rollback","fixture_workspace_rollback")
+        original=release.os.replace
+        observed=[]
+        def record(src,dst):
+            if Path(dst)==self.target:
+                observed.append(Path(src))
+                self.assertEqual(Path(src).parent,self.receipts)
+                self.assertTrue(Path(src).name.startswith(".mad4b-code-release-"+grant["nonce"]+"-"))
+            return original(src,dst)
+        with patch.object(release.os,"replace",side_effect=record):
+            result=release.rollback_release(self.plan,self.policy,grant,self.receipts,runtime_check=lambda p,c:None)
+        self.assertEqual(result["state"],"ROLLBACK_VERIFIED")
+        self.assertEqual(len(observed),1)
+        self.assertIn("OLD",self.target.read_text())
+        self.assertFalse(list(self.site.rglob(".mad4b-code-release-*")))
+
+    def test_workspace_real_cross_device_rejected(self):
+        other=Path("/dev/shm")
+        if not other.is_dir() or other.stat().st_dev==self.site.stat().st_dev:
+            self.skipTest("independent filesystem unavailable")
+        with tempfile.TemporaryDirectory(dir=other) as path:
+            with self.assertRaisesRegex(release.Denied,"TRANSACTION_WORKSPACE_DEVICE_MISMATCH"):
+                release.transaction_workspace(self.plan,Path(path))
+        self.assertIn("OLD",self.target.read_text())
+
+    def test_workspace_rejects_inside_site(self):
+        with self.assertRaisesRegex(release.Denied,"TRANSACTION_WORKSPACE_INSIDE_SITE"):
+            release.transaction_workspace(self.plan,self.site)
+
+    def test_workspace_requires_same_device_before_apply(self):
+        from unittest.mock import patch
+        with patch.object(release,"transaction_workspace",side_effect=release.Denied("TRANSACTION_WORKSPACE_DEVICE_MISMATCH")):
+            with self.assertRaisesRegex(release.Denied,"TRANSACTION_WORKSPACE_DEVICE_MISMATCH"):
+                self.authorized_apply()
+        self.assertIn("OLD",self.target.read_text())
+        self.assertFalse(list(self.receipts.glob("*.intent.json")))
+
     def test_durable_atomic_write_syncs_file_and_parent_directory(self):
         from unittest.mock import patch
         target=Path(self.tmp.name)/'durable-test-receipt.json'
