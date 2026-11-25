@@ -44,6 +44,793 @@
           "oid": "35d17da920297c0550d5a1d2ea72966a39c3b6b1"
         }
       }
+    },
+    "982734e1276ce31284e103d790ba8a5659ae5e90": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd.",
+      "target_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/docs/PROVIDER-SCOPED-READINESS.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e4a0ab3b47465ea9c6f63efbba668f973364d50c"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli-readiness.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a22b918896cc33b8ee3eeef1929dd6879197a4a7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7df661262c7b6592a86557babfdffab6e44cf64e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23f4d0b27726d2afadb0c294ebd759a60dc00cd6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d6305fb675f7962c38763790063be25fbab4352e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/isolated-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76f0f380be8c300bb169aa8f02dbd736eb681cb1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-closure-scope-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a011acef3590192c7e9b49a285e454cc97d3acbd"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ef7bd46b3f744d8491bb261f939a24d5334ab8b8"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ef7bd46b3f744d8491bb261f939a24d5334ab8b8"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/isolated-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76f0f380be8c300bb169aa8f02dbd736eb681cb1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-closure-scope-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a011acef3590192c7e9b49a285e454cc97d3acbd"
+        }
+      }
+    },
+    "d6aedc8c68390b1954a469013d4cdc1d81943d7e": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd.",
+      "target_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/docs/PROVIDER-SCOPED-READINESS.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e4a0ab3b47465ea9c6f63efbba668f973364d50c"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli-readiness.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a22b918896cc33b8ee3eeef1929dd6879197a4a7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7df661262c7b6592a86557babfdffab6e44cf64e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23f4d0b27726d2afadb0c294ebd759a60dc00cd6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d6305fb675f7962c38763790063be25fbab4352e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/isolated-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76f0f380be8c300bb169aa8f02dbd736eb681cb1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-closure-scope-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a011acef3590192c7e9b49a285e454cc97d3acbd"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ef7bd46b3f744d8491bb261f939a24d5334ab8b8"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ef7bd46b3f744d8491bb261f939a24d5334ab8b8"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/isolated-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76f0f380be8c300bb169aa8f02dbd736eb681cb1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-closure-scope-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a011acef3590192c7e9b49a285e454cc97d3acbd"
+        }
+      }
+    },
+    "485a4842fc7ac94de8072015d2c8623962f57046": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd.",
+      "target_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/docs/PROVIDER-SCOPED-READINESS.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e4a0ab3b47465ea9c6f63efbba668f973364d50c"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli-readiness.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a22b918896cc33b8ee3eeef1929dd6879197a4a7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7df661262c7b6592a86557babfdffab6e44cf64e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23f4d0b27726d2afadb0c294ebd759a60dc00cd6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d6305fb675f7962c38763790063be25fbab4352e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/isolated-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76f0f380be8c300bb169aa8f02dbd736eb681cb1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-closure-scope-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a011acef3590192c7e9b49a285e454cc97d3acbd"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ef7bd46b3f744d8491bb261f939a24d5334ab8b8"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ef7bd46b3f744d8491bb261f939a24d5334ab8b8"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/isolated-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76f0f380be8c300bb169aa8f02dbd736eb681cb1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-closure-scope-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a011acef3590192c7e9b49a285e454cc97d3acbd"
+        }
+      }
+    },
+    "0777e132593c5d3f4d2dc42a81b4616f4a69397d": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd.",
+      "target_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/docs/PROVIDER-SCOPED-READINESS.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e4a0ab3b47465ea9c6f63efbba668f973364d50c"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli-readiness.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a22b918896cc33b8ee3eeef1929dd6879197a4a7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7df661262c7b6592a86557babfdffab6e44cf64e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23f4d0b27726d2afadb0c294ebd759a60dc00cd6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d6305fb675f7962c38763790063be25fbab4352e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/isolated-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76f0f380be8c300bb169aa8f02dbd736eb681cb1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-closure-scope-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a011acef3590192c7e9b49a285e454cc97d3acbd"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ef7bd46b3f744d8491bb261f939a24d5334ab8b8"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ef7bd46b3f744d8491bb261f939a24d5334ab8b8"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/isolated-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76f0f380be8c300bb169aa8f02dbd736eb681cb1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-closure-scope-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a011acef3590192c7e9b49a285e454cc97d3acbd"
+        }
+      }
+    },
+    "2a18da069aaeb38b6d5ea5c5fd4ac974a8f5199f": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Restored scoped scanning/reconciliation traits and exact CLI plan. 50 provider-scoped, 77 ledger and 9 closure assertions passed in isolated PHP. No live scheduled mutation accepted. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd.",
+      "target_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/docs/PROVIDER-SCOPED-READINESS.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e4a0ab3b47465ea9c6f63efbba668f973364d50c"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli-readiness.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a22b918896cc33b8ee3eeef1929dd6879197a4a7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7df661262c7b6592a86557babfdffab6e44cf64e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23f4d0b27726d2afadb0c294ebd759a60dc00cd6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d6305fb675f7962c38763790063be25fbab4352e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/isolated-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76f0f380be8c300bb169aa8f02dbd736eb681cb1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-closure-scope-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a011acef3590192c7e9b49a285e454cc97d3acbd"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ef7bd46b3f744d8491bb261f939a24d5334ab8b8"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ef7bd46b3f744d8491bb261f939a24d5334ab8b8"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/isolated-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76f0f380be8c300bb169aa8f02dbd736eb681cb1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-closure-scope-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a011acef3590192c7e9b49a285e454cc97d3acbd"
+        }
+      }
+    },
+    "060e996004320a34dfed3905ed035c2223aa9d95": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Recovered resource compiler and native writer binding; 42 focused assertions plus migration/resource/CLI suites and 9 real isolated WordPress 7.1.3/MariaDB assertions passed (30 tables, idempotence, nested transaction rejection, synthetic v13 to v14 repair). No historical production dataset or live mutation tested. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd.",
+      "target_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/docs/MUTATION-ACCEPTANCE-SEQUENCE.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9d5a0b5eeb7eaa911879b460a5ef4812d65a37f"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bac9e0ab5c6e706520b762c9acd81baae82a8814"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-database-topology.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "efae6d403adde0eec452e1f5cd481dd1cd40e658"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-database-transaction-guard.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3b69ece4cb2317cde9227ac2f372bcbfd25b8512"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-constraint-set.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "67aa82c62f02715e23866a6909c85dee411f7971"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9cfc6066ec9842981165b775fdfea01d8b964c6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/database-resource-scope-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "52b5b781bbb4dfda7d2f97a8d5e802aafdd3f8e7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-constraint-set-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "16e5f2fcad5292024b5ec29a54c86f429bee7c62"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-schema-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "552386322b7297ea8429770b5631e6e82f09693b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-diagnostic-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7e19f73257c25cb51baea7f917d2583198656255"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-execution-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ad6f9fd087eba3af7f807fc860b149dd91675391"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-migration-runtime-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c796a42b0753d0918f3a63a490d105f57427ae91"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fb8cbbdd64649a33d2d63e45abec0479c8be17b2"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/wp-cli-readonly-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9a3769a9e032c3a821eac4096bf2fd3f6abb9055"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/database-resource-scope-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "52b5b781bbb4dfda7d2f97a8d5e802aafdd3f8e7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-diagnostic-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7e19f73257c25cb51baea7f917d2583198656255"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-execution-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ad6f9fd087eba3af7f807fc860b149dd91675391"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-migration-runtime-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c796a42b0753d0918f3a63a490d105f57427ae91"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-constraint-set-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "16e5f2fcad5292024b5ec29a54c86f429bee7c62"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/wp-cli-readonly-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9a3769a9e032c3a821eac4096bf2fd3f6abb9055"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-schema-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "552386322b7297ea8429770b5631e6e82f09693b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fb8cbbdd64649a33d2d63e45abec0479c8be17b2"
+        }
+      }
+    },
+    "35beea620153906840a9e74a08f72abddd8d0d9e": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Recovered resource compiler and native writer binding; 42 focused assertions plus migration/resource/CLI suites and 9 real isolated WordPress 7.1.3/MariaDB assertions passed (30 tables, idempotence, nested transaction rejection, synthetic v13 to v14 repair). No historical production dataset or live mutation tested. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd.",
+      "target_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/docs/MUTATION-ACCEPTANCE-SEQUENCE.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9d5a0b5eeb7eaa911879b460a5ef4812d65a37f"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bac9e0ab5c6e706520b762c9acd81baae82a8814"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-database-topology.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "efae6d403adde0eec452e1f5cd481dd1cd40e658"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-database-transaction-guard.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3b69ece4cb2317cde9227ac2f372bcbfd25b8512"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-constraint-set.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "67aa82c62f02715e23866a6909c85dee411f7971"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9cfc6066ec9842981165b775fdfea01d8b964c6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/database-resource-scope-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "52b5b781bbb4dfda7d2f97a8d5e802aafdd3f8e7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-constraint-set-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "16e5f2fcad5292024b5ec29a54c86f429bee7c62"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-schema-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "552386322b7297ea8429770b5631e6e82f09693b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-diagnostic-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7e19f73257c25cb51baea7f917d2583198656255"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-execution-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ad6f9fd087eba3af7f807fc860b149dd91675391"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-migration-runtime-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c796a42b0753d0918f3a63a490d105f57427ae91"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fb8cbbdd64649a33d2d63e45abec0479c8be17b2"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/wp-cli-readonly-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9a3769a9e032c3a821eac4096bf2fd3f6abb9055"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/database-resource-scope-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "52b5b781bbb4dfda7d2f97a8d5e802aafdd3f8e7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-diagnostic-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7e19f73257c25cb51baea7f917d2583198656255"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-execution-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ad6f9fd087eba3af7f807fc860b149dd91675391"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-migration-runtime-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c796a42b0753d0918f3a63a490d105f57427ae91"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-constraint-set-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "16e5f2fcad5292024b5ec29a54c86f429bee7c62"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/wp-cli-readonly-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9a3769a9e032c3a821eac4096bf2fd3f6abb9055"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-schema-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "552386322b7297ea8429770b5631e6e82f09693b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fb8cbbdd64649a33d2d63e45abec0479c8be17b2"
+        }
+      }
+    },
+    "488cb50482eb641b4ea59356e986496d9babf289": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Recovered resource compiler and native writer binding; 42 focused assertions plus migration/resource/CLI suites and 9 real isolated WordPress 7.1.3/MariaDB assertions passed (30 tables, idempotence, nested transaction rejection, synthetic v13 to v14 repair). No historical production dataset or live mutation tested. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd.",
+      "target_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/docs/MUTATION-ACCEPTANCE-SEQUENCE.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9d5a0b5eeb7eaa911879b460a5ef4812d65a37f"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bac9e0ab5c6e706520b762c9acd81baae82a8814"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-database-topology.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "efae6d403adde0eec452e1f5cd481dd1cd40e658"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-database-transaction-guard.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3b69ece4cb2317cde9227ac2f372bcbfd25b8512"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-constraint-set.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "67aa82c62f02715e23866a6909c85dee411f7971"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9cfc6066ec9842981165b775fdfea01d8b964c6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/database-resource-scope-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "52b5b781bbb4dfda7d2f97a8d5e802aafdd3f8e7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-constraint-set-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "16e5f2fcad5292024b5ec29a54c86f429bee7c62"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-schema-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "552386322b7297ea8429770b5631e6e82f09693b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-diagnostic-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7e19f73257c25cb51baea7f917d2583198656255"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-execution-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ad6f9fd087eba3af7f807fc860b149dd91675391"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-migration-runtime-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c796a42b0753d0918f3a63a490d105f57427ae91"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fb8cbbdd64649a33d2d63e45abec0479c8be17b2"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/wp-cli-readonly-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9a3769a9e032c3a821eac4096bf2fd3f6abb9055"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/database-resource-scope-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "52b5b781bbb4dfda7d2f97a8d5e802aafdd3f8e7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-diagnostic-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7e19f73257c25cb51baea7f917d2583198656255"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-execution-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ad6f9fd087eba3af7f807fc860b149dd91675391"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-migration-runtime-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c796a42b0753d0918f3a63a490d105f57427ae91"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-constraint-set-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "16e5f2fcad5292024b5ec29a54c86f429bee7c62"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/wp-cli-readonly-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9a3769a9e032c3a821eac4096bf2fd3f6abb9055"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-schema-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "552386322b7297ea8429770b5631e6e82f09693b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fb8cbbdd64649a33d2d63e45abec0479c8be17b2"
+        }
+      }
+    },
+    "437776b1b831456158f539d0bd5ef0d7e6ecb500": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Recovered resource compiler and native writer binding; 42 focused assertions plus migration/resource/CLI suites and 9 real isolated WordPress 7.1.3/MariaDB assertions passed (30 tables, idempotence, nested transaction rejection, synthetic v13 to v14 repair). No historical production dataset or live mutation tested. Requalified source 1311572c2369be53a1cf7edbdd7c166142b936cd.",
+      "target_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/docs/MUTATION-ACCEPTANCE-SEQUENCE.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9d5a0b5eeb7eaa911879b460a5ef4812d65a37f"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bac9e0ab5c6e706520b762c9acd81baae82a8814"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-database-topology.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "efae6d403adde0eec452e1f5cd481dd1cd40e658"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-database-transaction-guard.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3b69ece4cb2317cde9227ac2f372bcbfd25b8512"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-constraint-set.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "67aa82c62f02715e23866a6909c85dee411f7971"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e9cfc6066ec9842981165b775fdfea01d8b964c6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/database-resource-scope-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "52b5b781bbb4dfda7d2f97a8d5e802aafdd3f8e7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-constraint-set-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "16e5f2fcad5292024b5ec29a54c86f429bee7c62"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-schema-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "552386322b7297ea8429770b5631e6e82f09693b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-diagnostic-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7e19f73257c25cb51baea7f917d2583198656255"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-execution-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ad6f9fd087eba3af7f807fc860b149dd91675391"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-migration-runtime-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c796a42b0753d0918f3a63a490d105f57427ae91"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fb8cbbdd64649a33d2d63e45abec0479c8be17b2"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/wp-cli-readonly-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9a3769a9e032c3a821eac4096bf2fd3f6abb9055"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/database-resource-scope-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "52b5b781bbb4dfda7d2f97a8d5e802aafdd3f8e7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-diagnostic-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7e19f73257c25cb51baea7f917d2583198656255"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-execution-binding-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ad6f9fd087eba3af7f807fc860b149dd91675391"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-migration-runtime-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c796a42b0753d0918f3a63a490d105f57427ae91"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-constraint-set-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "16e5f2fcad5292024b5ec29a54c86f429bee7c62"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/wp-cli-readonly-contract.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9a3769a9e032c3a821eac4096bf2fd3f6abb9055"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-schema-wordpress-mariadb-fixture.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "552386322b7297ea8429770b5631e6e82f09693b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-wordpress-mariadb-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fb8cbbdd64649a33d2d63e45abec0479c8be17b2"
+        }
+      }
     }
   }
 }
