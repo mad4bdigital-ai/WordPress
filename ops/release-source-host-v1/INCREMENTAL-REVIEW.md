@@ -8,3 +8,10 @@ python3 -B incremental_source_review.py --base EXACT_COMMIT --ref SELECTED_BRANC
 ```
 
 This is a review-only session, not a persistent cross-process cache. The CLI initializes its baseline on each invocation. No cache or observation replaces the original full source preflight, attestation, signing, deployment or approval. The current candidate is not installed in the live worker. Future worker integration should retain a private bounded session or independently qualified persistent cache and refresh component progress separately from certification.
+
+Persistent candidate: private per-site cache slots, atomic replacement, nonblocking locks,
+repository/policy/implementation identity, exact previous Git tree rediscovery and a
+24-hour idle validity window. The host worker publishes a request-bound advisory
+observation outside the document root. It does not use cached hashes for signing,
+release admission or the original full preflight. Corruption and expiry rebuild the
+cache. This change has not been deployed. WordPress component display is not yet wired.

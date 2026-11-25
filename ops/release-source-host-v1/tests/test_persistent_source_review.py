@@ -1,0 +1,53 @@
+import json,sys,tempfile,unittest
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import test_incremental_source_review as fixture
+import persistent_source_review as cache
+import source_preflight as pre
+
+class PersistentTests(unittest.TestCase):
+    git=fixture.IncrementalReviewTests.git
+    write=fixture.IncrementalReviewTests.write
+    commit=fixture.IncrementalReviewTests.commit
+    def setUp(self):
+        fixture.IncrementalReviewTests.setUp(self)
+        self.ref=self.git('branch','--show-current')
+        self.reports=self.repo.parent/(self.repo.name+'-reports')
+        self.reports.mkdir(mode=0o700)
+        import shutil
+        self.addCleanup(shutil.rmtree,self.reports)
+        self.config={'repo':str(self.repo),'reports_dir':str(self.reports)}
+    def observe(self,head,now=100):
+        return cache.observe(self.config,self.policy,self.ref,head,'toursdev',now)
+    def test_restart_reuses_hashes(self):
+        first=self.observe(self.base)
+        self.write('wp-content/plugins/mad4b-site-control-plane/a.php','new')
+        second=self.observe(self.commit(),101)
+        self.assertEqual(first['cache_state'],'COLD')
+        self.assertEqual((second['cache_state'],second['blobs_hashed'],second['blobs_reused']),('RESTORED',1,1))
+        self.assertFalse(second['authorizing']);self.assertTrue(second['full_preflight_required'])
+    def test_corrupt_cache_rebuilt(self):
+        self.observe(self.base)
+        (self.reports/'incremental-review-cache/toursdev.json').write_text('bad')
+        self.assertEqual(self.observe(self.base)['cache_state'],'REBUILT_INVALID')
+    def test_expired_cache_rebuilt(self):
+        self.observe(self.base)
+        self.assertEqual(self.observe(self.base,100+cache.MAX_AGE+1)['cache_state'],'REBUILT_EXPIRED')
+    def test_wrong_head_rejected(self):
+        with self.assertRaises(pre.Blocked):self.observe('a'*40)
+    def test_symlink_cache_rebuilt(self):
+        self.observe(self.base); p=self.reports/'incremental-review-cache/toursdev.json'
+        p.unlink();p.symlink_to(self.repo/'not-cache')
+        self.assertEqual(self.observe(self.base)['cache_state'],'REBUILT_INVALID')
+        self.assertFalse(p.is_symlink())
+
+class WorkerProjectionTests(unittest.TestCase):
+    def test_request_bound_projection(self):
+        from unittest.mock import patch
+        import host_worker as w
+        expected={'authorizing':False,'full_preflight_required':True}
+        with patch('persistent_source_review.observe',return_value=expected.copy()) as m:
+            result=w.incremental_observation('toursdev',{}, {'reference':'fix/actual'},'request','a'*40)
+        self.assertEqual(result['request_sha'],'request')
+        self.assertFalse(result['authorizing'])
+        self.assertEqual(m.call_args.args[2:],('fix/actual','a'*40,'toursdev'))

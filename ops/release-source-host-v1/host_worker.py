@@ -145,17 +145,18 @@ def branch_catalog(config, now=None):
     return {'contract':'mad4b.local-source-branch-catalog.v1','observed_at':int(time.time()) if now is None else now,
             'branches':rows,'observation_only':True,'authorizing':False}
 
-def publish_branch_catalog(container, data):
+def publish_private_observation(container, data, name):
+    if name not in ('branches.json','incremental-review.json'):raise WorkerBlocked('private_observation_name_invalid')
     # Keep internal branch names outside the HTTP document root. The existing
     # authenticated PHP presentation reads this bounded root-owned file.
     with tempfile.TemporaryDirectory(prefix='mad4b-branch-catalog-') as td:
-        f=Path(td)/'branches.json'; f.write_bytes(pre.canonical(data)); f.chmod(0o600)
+        f=Path(td)/name; f.write_bytes(pre.canonical(data)); f.chmod(0o600)
         directory=BRANCH_CATALOG_DIR
         run(['docker','exec','-u','root',container,'install','-d','-m','0750','-o','0','-g','33',directory],timeout=12)
         # Root-only parent; never accept a caller-supplied destination.
         actual=run(['docker','exec','-u','root',container,'stat','-c','%F:%u:%g:%a',directory],timeout=12).decode().strip()
         if actual!='directory:0:33:750':raise WorkerBlocked('branch_catalog_directory_untrusted')
-        dest=directory+'/branches.json'; tmp=dest+'.'+Path(td).name
+        dest=directory+'/'+name; tmp=dest+'.'+Path(td).name
         run(['docker','cp',str(f),container+':'+tmp],timeout=16)
         try:
             run(['docker','exec','-u','root',container,'chown','0:33',tmp],timeout=12)
@@ -163,6 +164,16 @@ def publish_branch_catalog(container, data):
             run(['docker','exec','-u','root',container,'mv','-fT',tmp,dest],timeout=12)
         finally:
             run(['docker','exec','-u','root',container,'rm','-f',tmp],timeout=12)
+
+def publish_branch_catalog(container,data):
+    publish_private_observation(container,data,'branches.json')
+
+def incremental_observation(site,config,request,request_sha,head):
+    from persistent_source_review import observe
+    policy=json.loads((Path(__file__).parent/'policy.json').read_text())
+    result=observe(config,policy,request['reference'],head,site)
+    result['request_sha']=request_sha
+    return result
 
 def observe_local_source(request, config):
     """Read the actual selected ref. No signing, selection change or deployment."""
@@ -213,6 +224,12 @@ def process(site, config, force=False):
     head=observe_local_source(request,config)
     if head is not None:
         publish(container,config,source_observation(request,request_sha,head,previous,now),'source-observation.json')
+        try:
+            data=incremental_observation(site,config,request,request_sha,head)
+            publish_private_observation(container,data,'incremental-review.json')
+        except (WorkerBlocked,pre.Blocked,OSError,ValueError,subprocess.SubprocessError):
+            pass  # Advisory failure never changes original preflight.
+
     if reuse_previous(previous,request_sha,head,now,force):
         return {'site':site,'state':'UNCHANGED','last_preflight':previous.get('status'),
                 'signed':bool(previous.get('signed'))}
