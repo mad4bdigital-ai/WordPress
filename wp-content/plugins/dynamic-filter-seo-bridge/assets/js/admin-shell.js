@@ -7,7 +7,7 @@ var pages={
     'etg-dfsb-jetengine-inspector':{label:'JetEngine Inspector',description:'Read-only Query Builder, Relations, CCT, field and listing-context diagnostics.'},
     'etg-dfsb-inventory-control':{label:'Inventory Control',description:'Fail-closed structural profile planning from current Runtime Inventory evidence.'},
     'etg-filter-seo-publication':{label:'SEO Publication',description:'Candidate, evidence and publication governance kept separate from dark validation.'},
-    'etg-dfsb-usage-guide':{label:'Usage Guide',description:'In-product reference for ETG, Elementor, JetEngine and JetSmartFilters workflows.'}
+    'etg-dfsb-usage-guide':{label:'Usage Guide',description:'In-product reference for DFSB, Elementor, JetEngine and JetSmartFilters workflows.'}
 };
 function qsa(selector,root){return Array.prototype.slice.call((root||document).querySelectorAll(selector));}
 function normalize(value){return String(value||'').toLowerCase().replace(/\s+/g,' ').trim();}
