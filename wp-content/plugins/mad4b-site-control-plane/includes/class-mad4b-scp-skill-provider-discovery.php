@@ -113,7 +113,17 @@ final class MAD4B_SCP_Skill_Provider_Discovery {
 		$record['refreshed_managed'] = array_values( array_unique( $refreshed ) );
 		$record['catalog_limits'] = $limits;
 		$record['updated_at'] = gmdate( 'c' );
-		update_option( self::OPTION, $record, false );
+		// Reconcile real files on every requested pass, but avoid writing an
+		// identical status merely because its observation timestamp advanced.
+		$stored = get_option( self::OPTION, array() );
+		$previous = is_array( $stored ) ? $stored : array();
+		$current = $record;
+		unset( $previous['updated_at'], $current['updated_at'] );
+		if ( $previous !== $current || empty( $stored['updated_at'] )
+			|| $record['created'] || $record['activated'] || $record['deactivated'] || $record['refreshed_managed']
+			|| $record['skipped_conflict'] ) {
+			update_option( self::OPTION, $record, false );
+		}
 		self::$runtime_status = $record;
 		return $record;
 	}
