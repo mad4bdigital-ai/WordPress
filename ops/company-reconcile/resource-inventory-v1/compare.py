@@ -132,19 +132,34 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
                 x[k][0]['definition_sha256']!=y[k][0]['definition_sha256']
                 for k in x.keys() & y.keys() if len(x[k])==len(y[k])==1)
             review['meta_field_types']=field_type_drift(x,y)
-            review['identity_kind']='slug' if family in ('post_type','options_page') else 'candidate_label_only'
-            if family in ('post_type','options_page'):
+            review['identity_kind']='slug' if family in ('post_type','options_page','content_type') else 'candidate_label_only'
+            if family in ('post_type','options_page','content_type'):
                 fields=review['meta_field_types']
                 fields['ownership_review']=schema_review(fields['differences'],policy)
             observations['jet_definition_families'][family]=review
     else:
         observations['jet_definition_families']={'state':'NOT_OBSERVED'}
+    for family in ('jet_meta_boxes','fluent_form_definitions'):
+        left,right=source.get(family),target.get(family)
+        if not isinstance(left,list) or not isinstance(right,list):
+            observations[family]={'state':'NOT_OBSERVED'}
+            continue
+        review=resources(left,right,('identity',))
+        x,y=index(left,('identity',)),index(right,('identity',))
+        review['raw_definition_hash_different']=sum(
+            x[k][0]['definition_sha256']!=y[k][0]['definition_sha256']
+            for k in x.keys() & y.keys() if len(x[k])==len(y[k])==1)
+        review['meta_field_types']=field_type_drift(x,y)
+        review['identity_kind']='candidate_label_only'
+        observations[family]=review
     # Existing policy is authoritative for scope; missing adapters are explicit.
     mapping={'target_identity':['identity'],'plugin_activation':['plugins'],'provider_dependency_graph':['plugins','registered_widgets'],'post_taxonomy_schema':['post_types','taxonomies','jet_definitions','definition_tables'],'tenant_field_mapping':['selected_definition_options','jet_definitions'],'wpml_translations':['languages','default_language','wpml_policy_maps'],'jetengine_queries_options':['resources','definition_option_names','selected_definition_options'],'jetsmartfilters_target_index':['resources','definition_tables'],'elementor_theme_conditions':['resources','registered_widgets'],'brand_kit_page_options':['resources','selected_definition_options'],'dynamic_tag_bindings':['registered_widgets'],}
+    mapping['fluent_form_definitions']=['fluent_form_definitions']
+    mapping['tenant_field_mapping'].append('jet_meta_boxes')
     checks=[]
     for stage,items in policy['stages'].items():
         for k in items:
-            checks.append({'stage':stage,'check':k,'owner':policy.get('provider_owners',{}).get(k),'ownership':policy.get('reconcile_ownership_by_check',{}).get(k,'unclassified'),'observation_keys':mapping.get(k,[]),'state':'PARTIAL_INVENTORY_ONLY' if k in mapping else 'NOT_OBSERVED','write_ready':False})
+            checks.append({'stage':stage,'check':k,'owner':policy.get('provider_owners',{}).get(k),'ownership':policy.get('reconcile_ownership_by_check',{}).get(k,'unclassified'),'observation_keys':mapping.get(k,[]),'state':'PARTIAL_INVENTORY_ONLY' if k in mapping and (k!='fluent_form_definitions' or isinstance(source.get(k),list) and isinstance(target.get(k),list)) else 'NOT_OBSERVED','write_ready':False})
     # Fingerprint inputs, not difference counts: equal-sized edits must invalidate.
     inputs = {'identity': ('origin','site_uuid','environment','enrolled'),
               'wpml_policy_maps': ('wpml_translation_policy',)}
@@ -157,12 +172,14 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
         'brand_kit_page_options': ('elementor_library',),
     }
     definition_kinds={
-        'post_taxonomy_schema':('post_type',),
-        'tenant_field_mapping':('post_type','options_page','relation'),
+        'post_taxonomy_schema':('post_type','content_type'),
+        'tenant_field_mapping':('post_type','options_page','relation','content_type'),
         'jetengine_queries_options':('query','options_page','relation'),
     }
     for check in definition_kinds:
         mapping[check].append('jet_definition_families')
+    for row in checks:
+        row['observation_keys']=mapping.get(row['check'],[])
     def observation(inventory, field, check):
         if field == 'jet_definition_families':
             value=inventory.get(field)
@@ -180,6 +197,9 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
             meta=inventory.get('resource_meta_keys') or {}
             return {'rows':sorted(rows,key=digest),
                     'meta_keys':{k:sorted(meta[k]) if isinstance(meta.get(k),list) else None for k in kinds}}
+        if field in ('jet_meta_boxes','fluent_form_definitions'):
+            value=inventory.get(field)
+            return sorted(value,key=digest) if isinstance(value,list) else None
         if field in ('registered_widgets','definition_option_names','languages'):
             value=inventory.get(field)
             return sorted(value) if isinstance(value,list) else value

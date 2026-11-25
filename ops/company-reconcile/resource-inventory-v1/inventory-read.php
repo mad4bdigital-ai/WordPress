@@ -38,17 +38,18 @@ function mad4b_inventory_jet_families(array $rows): array {
             'page' => 'options_page',
             'query' => 'query',
             'relation' => 'relation',
+            'content-type' => 'content_type',
             default => 'unclassified:'.$status
         };
         $labels = mad4b_inventory_definition_array($row['labels'] ?? null);
         $args = mad4b_inventory_definition_array($row['args'] ?? null);
-        $identity = in_array($family, ['post_type','options_page'], true)
+        $identity = in_array($family, ['post_type','options_page','content_type'], true)
             ? ($row['slug'] ?? null)
             : ($family === 'query' ? ($labels['name'] ?? null)
                 : ($family === 'relation' ? ($args['name'] ?? null) : null));
         $families[$family][] = [
             'identity'=>is_string($identity) && trim($identity)!=='' ? $identity : null,
-            'identity_kind'=>in_array($family,['post_type','options_page'],true)?'slug':'candidate_label_only',
+            'identity_kind'=>in_array($family,['post_type','options_page','content_type'],true)?'slug':'candidate_label_only',
             'field_types'=>mad4b_inventory_field_types($row['meta_fields']??null),
             'definition_sha256'=>hash('sha256',wp_json_encode($row))
         ];
@@ -56,9 +57,71 @@ function mad4b_inventory_jet_families(array $rows): array {
     ksort($families);
     return $families;
 }
+function mad4b_inventory_meta_boxes($raw): ?array {
+    if (!is_array($raw)) return null;
+    $out=[];
+    foreach ($raw as $box) {
+        if (!is_array($box)) return null;
+        $name=$box['args']['name']??null;
+        $out[]=['identity'=>is_string($name)&&trim($name)!==''?$name:null,
+            'identity_kind'=>'candidate_label_only',
+            'field_types'=>mad4b_inventory_field_types($box['meta_fields']??null),
+            'definition_sha256'=>hash('sha256',wp_json_encode($box))];
+    }
+    return $out;
+}
+function mad4b_inventory_fluent_fields($raw): ?object {
+    $form=mad4b_inventory_definition_array($raw);
+    if (!is_array($form['fields']??null)) return null;
+    $out=[];$visited=0;
+    $walk=static function($rows,$prefix,$depth) use (&$walk,&$out,&$visited) {
+        if (!is_array($rows)||$depth>12) return false;
+        foreach ($rows as $row) {
+            if (++$visited>10000 || !is_array($row)) return false;
+            $element=$row['element']??null;
+            if (!is_string($element)||$element==='') return false;
+            $name=$row['attributes']['name']??null;
+            if (is_string($name)&&$name!=='') {
+                $key=$prefix.str_replace(['~','/'],['~0','~1'],$name);
+                if (isset($out[$key])) return false;
+                $out[$key]=$element;
+            } else {
+                $key=$prefix;
+            }
+            if (isset($row['columns'])) {
+                if (!is_array($row['columns'])) return false;
+                foreach ($row['columns'] as $column) {
+                    if (!is_array($column)||!$walk($column['fields']??null,$prefix,$depth+1)) return false;
+                }
+            }
+            if (isset($row['fields']) && !$walk($row['fields'],$key===$prefix?$prefix:$key.'/',$depth+1)) return false;
+        }
+        return true;
+    };
+    if (!$walk($form['fields'],'',0)) return null;
+    ksort($out);
+    return (object)$out;
+}
 global $wpdb;require_once ABSPATH.'wp-admin/includes/plugin.php';$plugins=[];foreach(get_plugins() as $name=>$p){$plugins[$name]=['version'=>$p['Version'],'active'=>is_plugin_active($name)];}$pts=[];foreach(get_post_types([], 'objects') as $k=>$p){if(!$p->_builtin)$pts[$k]=['public'=>$p->public,'hierarchical'=>$p->hierarchical,'show_in_rest'=>$p->show_in_rest];}$tax=[];foreach(get_taxonomies([], 'objects') as $k=>$t){if(!$t->_builtin){$types=$t->object_type;sort($types);$tax[$k]=['object_types'=>$types,'hierarchical'=>$t->hierarchical,'public'=>$t->public];}}$tables=[];foreach($wpdb->get_col('SHOW TABLES') as $t){if(strpos($t,$wpdb->prefix)!==0)continue;$key=substr($t,strlen($wpdb->prefix));if(!preg_match('/^(jet_|jetengine_|jet_cct_|icl_)/',$key))continue;if(!preg_match('/^[A-Za-z0-9_]+$/D',$t))continue;$cols=$wpdb->get_results('SHOW COLUMNS FROM `'.$t.'`',ARRAY_A);$tables[$key]=array_map(static function($r){return [$r['Field'],$r['Type'],$r['Null'],$r['Key']];},$cols);}$templates=[];$rows=$wpdb->get_results("SELECT ID,post_name,post_status FROM {$wpdb->posts} WHERE post_type IN ('elementor_library','jet-engine','jet-smart-filters','jet-form-builder') AND post_status IN ('publish','draft') ORDER BY ID LIMIT 1501",ARRAY_A);if(count($rows)>1500)WP_CLI::error('bounded resource inventory exceeded');foreach($rows as $row){$id=(int)$row['ID'];$p=get_post($id);$kind=get_post_meta($id,'_elementor_template_type',true);$lang=apply_filters('wpml_element_language_code',null,['element_id'=>$id,'element_type'=>'post_'.$p->post_type]);$data=get_post_meta($id,'_elementor_data',true);$templates[]=['id'=>$id,'slug'=>$row['post_name'],'type'=>$p->post_type,'kind'=>$kind,'lang'=>$lang,'status'=>$row['post_status'],'data_bytes'=>is_string($data)?strlen($data):0,'data_sha256'=>is_string($data)?hash('sha256',$data):null];}$languages=[];if(isset($GLOBALS['sitepress'])&&is_callable([$GLOBALS['sitepress'],'get_active_languages']))$languages=array_keys($GLOBALS['sitepress']->get_active_languages());sort($languages);$options=$wpdb->get_col("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'jet\\_%' OR option_name LIKE 'jetengine%' OR option_name LIKE 'elementor\\_%' ORDER BY option_name LIMIT 1001");if(count($options)>1000)WP_CLI::error('option inventory exceeded');$options=array_values(array_filter($options,static function($k){return !preg_match('/token|secret|key|license|password|credential|cache|transient|session|log/i',$k);}));$jet=[];$jet_families=null;foreach(['jet_post_types','jet_taxonomies'] as $name){$jet[$name]=null;if(!isset($tables[$name]))continue;$cols=array_column($tables[$name],0);$allowed=array_values(array_intersect(['slug','status','object_type','labels','args','meta_fields'],$cols));if(!in_array('slug',$allowed,true))continue;$rows=$wpdb->get_results('SELECT '.implode(',',array_map(static function($k){return '`'.$k.'`';},$allowed)).' FROM `'.$wpdb->prefix.$name.'` LIMIT 501',ARRAY_A);if(count($rows)>500)WP_CLI::error('definition inventory exceeded');$jet[$name]=[];if($name==='jet_post_types'&&in_array('status',$allowed,true))$jet_families=(object)mad4b_inventory_jet_families($rows);foreach($rows as $row){$slug=$row['slug'];unset($row['slug']);$jet[$name][]=['slug'=>$slug,'field_types'=>mad4b_inventory_field_types($row['meta_fields']??null),'definition_sha256'=>hash('sha256',wp_json_encode($row))];}}
+// Read only native form definitions. Never query submissions or form metadata values.
+$ff=null;
+$ff_table=$wpdb->prefix.'fluentform_forms';
+if (in_array($ff_table,$wpdb->get_col('SHOW TABLES'),true) &&
+    preg_match('/^[A-Za-z0-9_]+$/D',$ff_table)) {
+    $ff_rows=$wpdb->get_results('SELECT title,status,form_fields FROM '.$ff_table.' ORDER BY id LIMIT 501',ARRAY_A);
+    if (is_array($ff_rows)&&count($ff_rows)<=500&&$wpdb->last_error==='') {
+        $ff=[];
+        foreach ($ff_rows as $row) {
+            $ff[]=['identity'=>is_string($row['title']??null)&&trim($row['title'])!==''?$row['title']:null,
+                'identity_kind'=>'candidate_label_only','status'=>$row['status']??null,
+                'field_types'=>mad4b_inventory_fluent_fields($row['form_fields']??null),
+                'definition_sha256'=>hash('sha256',wp_json_encode($row))];
+        }
+    }
+}
+$boxes=mad4b_inventory_meta_boxes(get_option('jet_engine_meta_boxes',null));
 $widgets=null;if(class_exists('Elementor\Plugin')){$manager=\Elementor\Plugin::$instance->widgets_manager??null;if(is_object($manager)&&is_callable([$manager,'get_widget_types'])){$widgets=array_keys($manager->get_widget_types());sort($widgets);}}
 $translatable=[];$settings=get_option('icl_sitepress_settings',[]);foreach(['custom_posts_sync_option','taxonomies_sync_option'] as $name){$v=$settings[$name]??null;$translatable[$name]=is_array($v)?array_filter($v,'is_scalar'):null;}
 $definitions=[];foreach(['jet_engine_meta_boxes','jet_engine_modules','elementor_cpt_support','elementor_disabled_elements'] as $name){$v=get_option($name,null);$definitions[$name]=$v===null?null:['sha256'=>hash('sha256',wp_json_encode($v)),'count'=>is_array($v)?count($v):null];}
 $resource_meta=[];foreach(['jet-engine','jet-smart-filters','jet-form-builder','elementor_library'] as $type){$query=$wpdb->prepare("SELECT DISTINCT m.meta_key FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID=m.post_id WHERE p.post_type=%s ORDER BY m.meta_key LIMIT 501",$type);$keys=$wpdb->get_col($query);if(count($keys)>500)WP_CLI::error('resource meta inventory exceeded');$resource_meta[$type]=array_values(array_filter($keys,static function($k){return !preg_match('/token|secret|password|credential|license|session|log/i',$k);}));}
-echo wp_json_encode(['contract'=>'mad4b.company.resource.inventory.readonly.v1','site_uuid'=>MAD4B_SCP_Site_Profile::site_uuid(),'profile_digest'=>MAD4B_SCP_Site_Profile::profile_digest(),'enrolled'=>MAD4B_SCP_Site_Profile::site_urls_match_enrollment(),'origin'=>untrailingslashit(home_url()),'environment'=>wp_get_environment_type(),'plugins'=>$plugins,'theme'=>get_stylesheet(),'post_types'=>$pts,'taxonomies'=>$tax,'definition_tables'=>$tables,'resources'=>$templates,'languages'=>$languages,'default_language'=>apply_filters('wpml_default_language',null),'definition_option_names'=>$options,'jet_definitions'=>$jet,'jet_definition_families'=>$jet_families,'registered_widgets'=>$widgets,'wpml_translation_policy'=>$translatable,'selected_definition_options'=>$definitions,'resource_meta_keys'=>$resource_meta]);
+echo wp_json_encode(['contract'=>'mad4b.company.resource.inventory.readonly.v1','site_uuid'=>MAD4B_SCP_Site_Profile::site_uuid(),'profile_digest'=>MAD4B_SCP_Site_Profile::profile_digest(),'enrolled'=>MAD4B_SCP_Site_Profile::site_urls_match_enrollment(),'origin'=>untrailingslashit(home_url()),'environment'=>wp_get_environment_type(),'plugins'=>$plugins,'theme'=>get_stylesheet(),'post_types'=>$pts,'taxonomies'=>$tax,'definition_tables'=>$tables,'resources'=>$templates,'languages'=>$languages,'default_language'=>apply_filters('wpml_default_language',null),'definition_option_names'=>$options,'jet_definitions'=>$jet,'jet_definition_families'=>$jet_families,'jet_meta_boxes'=>$boxes,'fluent_form_definitions'=>$ff,'registered_widgets'=>$widgets,'wpml_translation_policy'=>$translatable,'selected_definition_options'=>$definitions,'resource_meta_keys'=>$resource_meta]);
