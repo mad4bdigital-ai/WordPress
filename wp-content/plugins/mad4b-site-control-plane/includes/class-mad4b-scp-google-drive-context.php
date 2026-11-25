@@ -1696,14 +1696,6 @@ final class MAD4B_SCP_Google_Drive_Context {
 		$truncation_reasons = array();
 		$reused_asset_count = 0;
 		$fetched_asset_count = 0;
-		$prior_assets = array();
-		if ( class_exists( 'MAD4B_SCP_Context_Authority' ) && method_exists( 'MAD4B_SCP_Context_Authority', 'assets' ) ) {
-			foreach ( MAD4B_SCP_Context_Authority::assets() as $prior_asset ) {
-				if ( ! is_array( $prior_asset ) || 'google_drive' !== ( isset( $prior_asset['provider'] ) ? (string) $prior_asset['provider'] : '' ) ) continue;
-				$file_id = isset( $prior_asset['file_id'] ) ? (string) $prior_asset['file_id'] : '';
-				if ( '' !== $file_id ) $prior_assets[ $file_id ] = $prior_asset;
-			}
-		}
 
 		while ( $queue ) {
 			if ( microtime( true ) >= $deadline ) {
@@ -1778,44 +1770,21 @@ final class MAD4B_SCP_Google_Drive_Context {
 					break;
 				}
 
-				$child_id = isset( $child['id'] ) ? (string) $child['id'] : '';
-				$child_version = isset( $child['modifiedTime'] ) ? (string) $child['modifiedTime'] : '';
-				$prior = '' !== $child_id && isset( $prior_assets[ $child_id ] ) ? $prior_assets[ $child_id ] : array();
-				$reuse_existing = ! empty( $prior )
-					&& ! empty( $prior['content_complete'] )
-					&& ! empty( $prior['content_hash'] )
-					&& '' !== $child_version
-					&& isset( $prior['version'] )
-					&& hash_equals( (string) $prior['version'], $child_version );
-
-				if ( $reuse_existing ) {
+				// The folder-only legacy scanner has no exact source-bound prior
+				// identity. A timestamp alone cannot certify content reuse.
+				$reuse_existing = false;
+				$content_record = self::fetch_text_content_record( $child );
+				++$fetched_asset_count;
+				if ( self::is_scan_budget_exhaustion( $content_record ) ) {
+					$complete = false;
+					$truncation_reasons[] = 'scan_time_budget';
+					break;
+				}
+				if ( is_wp_error( $content_record ) ) {
 					$content_record = array(
-						'content' => '',
-						'complete' => true,
-						'bytes' => isset( $prior['content_bytes'] ) ? (int) $prior['content_bytes'] : 0,
-						'normalization_status' => 'reused',
-						'normalization_reason' => 'unchanged_provider_version',
-						'content_hash' => (string) $prior['content_hash'],
+						'content'=>'','complete'=>false,'bytes'=>0,'normalization_status'=>'error',
+						'normalization_reason'=>$content_record->get_error_code(),
 					);
-					++$reused_asset_count;
-				} else {
-					$content_record = self::fetch_text_content_record( $child );
-					++$fetched_asset_count;
-					if ( self::is_scan_budget_exhaustion( $content_record ) ) {
-						// A timed-out file must not become a complete inventory member.
-						$complete = false;
-						$truncation_reasons[] = 'scan_time_budget';
-						break;
-					}
-					if ( is_wp_error( $content_record ) ) {
-						$content_record = array(
-							'content' => '',
-							'complete' => false,
-							'bytes' => 0,
-							'normalization_status' => 'error',
-							'normalization_reason' => $content_record->get_error_code(),
-						);
-					}
 				}
 				$content_complete = ! empty( $content_record['complete'] );
 				if ( ! $content_complete ) {

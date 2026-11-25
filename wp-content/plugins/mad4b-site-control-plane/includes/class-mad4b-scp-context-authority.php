@@ -2068,6 +2068,12 @@ final class MAD4B_SCP_Context_Authority {
 						&& '' !== (string) $asset['modifiedTime']
 						&& hash_equals( (string) $reuse_prior['version'], (string) $asset['modifiedTime'] );
 
+					if(($source['provider']??null)==='google_drive'){
+						$reuse_prior=$previous[$candidate_asset_id]??array();
+						$reuse_exact=self::google_drive_reuse_exact($reuse_prior,$asset);
+						if(!empty($asset['reuse_existing'])&&!$reuse_exact)
+							return new WP_Error('mad4b_context_drive_reuse_evidence_mismatch','Drive reuse requires freshly normalized matching content and stable metadata.');
+					}
 					if ( $reuse_exact ) {
 						$normalized = $reuse_prior;
 						$normalized['parent_folder_id'] = isset( $asset['parent_folder_id'] ) ? self::bounded_external_id( $asset['parent_folder_id'] ) : ( isset( $normalized['parent_folder_id'] ) ? (string) $normalized['parent_folder_id'] : '' );
@@ -2079,7 +2085,7 @@ final class MAD4B_SCP_Context_Authority {
 						$normalized['content_complete'] = true;
 						$normalized['content_bytes'] = isset( $reuse_prior['content_bytes'] ) ? (int) $reuse_prior['content_bytes'] : 0;
 						$normalized['normalization_status'] = 'reused';
-						$normalized['normalization_reason'] = 'unchanged_provider_version';
+						$normalized['normalization_reason'] = ($source['provider']??null)==='google_drive'?'unchanged_verified_content':'unchanged_provider_version';
 						$normalized['status'] = 'ready';
 						$normalized['last_synced_at'] = $scan_completed_at;
 						++$reused_asset_count;
@@ -4224,6 +4230,23 @@ final class MAD4B_SCP_Context_Authority {
 		usort( $rows, static function ( $a, $b ) { return strcmp( $a['asset_id'], $b['asset_id'] ); } );
 		$json = wp_json_encode( $rows, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 		return hash( 'sha256', is_string( $json ) ? $json : '[]' );
+	}
+
+	/** Exact freshly normalized content plus stable registry metadata. */
+	private static function google_drive_reuse_exact(array $prior,array $asset): bool {
+		$text=$asset['normalized_text']??null;$hash=$asset['content_hash']??null;
+		if(($prior['provider']??null)!=='google_drive'||($prior['status']??null)!=='ready'
+		 ||($prior['content_complete']??null)!==true||($asset['content_complete']??null)!==true
+		 ||!is_string($text)||$text===''||!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash)
+		 ||!hash_equals($hash,hash('sha256',$text))||($prior['content_hash']??null)!==$hash
+		 ||!empty($prior['provider_identity'])||!empty($asset['appProperties']))return false;
+		foreach(['file_id'=>'file_id','parent_folder_id'=>'parent_folder_id','title'=>'title',
+		 'path'=>'path','mime_type'=>'mimeType','version'=>'modifiedTime'] as $stored=>$observed){
+			if(!is_string($prior[$stored]??null)||$prior[$stored]===''||($asset[$observed]??null)!==$prior[$stored])return false;
+		}
+		$mime=$asset['mimeType'];
+		if($mime==='image/svg+xml'||$mime==='application/vnd.google-apps.drawing')return false;
+		return true;
 	}
 
 	private static function normalize_asset( array $source, array $asset ) {
