@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 final class MAD4B_SCP_Progressive_Operation_Discovery {
 	const CONTRACT = 'mad4b.progressive-operation-discovery.v1';
-	const MAX_OPERATIONS = 2048;
+	const MAX_PAGE_SIZE = 50;
 	const MAX_VARIABLES = 80;
 
 	private static function normalize( $value ) {
@@ -28,9 +28,6 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			! is_array( $registry['operations'] ) )
 			return new WP_Error( 'mad4b_progressive_operation_registry_invalid',
 				'Registry metadata unavailable or incomplete.' );
-		if ( count( $registry['operations'] ) + count( $internal ) > self::MAX_OPERATIONS )
-			return new WP_Error( 'mad4b_progressive_operation_registry_overflow',
-				'Dynamic operation inventory exceeds the bounded secure discovery limit.' );
 		$items = array();
 		foreach ( $registry['operations'] as $item ) {
 			if ( ! is_array( $item ) ) continue;
@@ -87,9 +84,6 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 				);
 			}
 		}
-		if ( count( $items ) + count( $internal ) > self::MAX_OPERATIONS )
-			return new WP_Error( 'mad4b_progressive_abilities_overflow',
-				'Runtime Ability inventory exceeded the bounded catalog; do not truncate and auto-select.' );
 		foreach ( $internal as $id => $callback ) {
 			if ( ! is_string( $id ) || ! preg_match( '/^[a-z][a-z0-9._-]{1,79}$/D', $id ) )
 				continue;
@@ -124,10 +118,12 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	/** Deterministic matching. An ambiguous match is never silently chosen. */
 	public static function select( array $catalog, $query, $limit = 30, $offset = 0 ) {
 		$q = self::normalize( $query );
-		$limit = max( 1, min( 50, (int) $limit ) );
+		$limit = max( 1, min( self::MAX_PAGE_SIZE, (int) $limit ) );
 		// Do not silently rewind a valid cursor when the catalog grows.
 		$offset = max( 0, (int) $offset );
-		$matches = array();
+		$page = array();
+		$match_count = 0;
+		$first_match = null;
 		foreach ( $catalog['operations'] ?? array() as $row ) {
 			if ( ! is_array( $row ) ) continue;
 			$id = self::normalize( $row['id'] ?? '' );
@@ -139,18 +135,20 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 				$q !== $id && strpos( $id, $q ) === false &&
 				strpos( $planner, $q ) === false && strpos( $kind, $q ) === false &&
 				strpos( $supports, $q ) === false ) continue;
-			$matches[] = $row;
+			if ( 0 === $match_count ) $first_match = $row;
+			if ( $match_count >= $offset && count( $page ) < $limit ) $page[] = $row;
+			++$match_count;
 		}
 		return array(
 			'contract' => self::CONTRACT,
 			'query' => $q,
-			'match_count' => count( $matches ),
-			'count' => count( array_slice( $matches, $offset, $limit ) ),
-			'results' => array_slice( $matches, $offset, $limit ),
-			'next_offset' => $offset + $limit < count( $matches ) ? $offset + $limit : null,
-			'unambiguous' => 1 === count( $matches ),
-			'auto_selection' => 1 === count( $matches ) ? $matches[0] : null,
-			'ambiguous_selection_rejected' => count( $matches ) > 1,
+			'match_count' => $match_count,
+			'count' => count( $page ),
+			'results' => $page,
+			'next_offset' => $offset < $match_count && $match_count - $offset > $limit ? $offset + $limit : null,
+			'unambiguous' => 1 === $match_count,
+			'auto_selection' => 1 === $match_count ? $first_match : null,
+			'ambiguous_selection_rejected' => $match_count > 1,
 			'executor_invoked' => false,
 			'read_only' => true,
 			'mutation_performed' => false,

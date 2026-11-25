@@ -111,6 +111,7 @@ class MAD4B_SCP_Operation_Registry {
 		$operations=array($a);
 		if(!empty($GLOBALS['extra_operation']))
 			$operations[]=array_merge($a,array('id'=>'content.update_draft'));
+		for($i=0;$i<($GLOBALS['extra_catalog_count']??0);$i++) $operations[]=array_merge($a,array('id'=>sprintf('fixture.operation-%04d',$i)));
 		return array('operations'=>$operations,'catalog_sha256'=>str_repeat('d',64));
 	}
 	public static function operation($id) {
@@ -280,9 +281,16 @@ $pure=MAD4B_SCP_Progressive_Requirements::decide(
 check($pure['remaining_hard_requirements']===array('external_rights') &&
 	!$pure['conditions_satisfied'] && !$pure['policy_downgrade_permitted'],
 	'soft optional work improperly relaxed mandatory external rights');
+$GLOBALS['extra_catalog_count']=4096;
+$large=MAD4B_SCP_Progressive_Operation_Discovery::catalog();
+check(!is_wp_error($large)&&$large['count']>4096,'Real registry expansion must not hit a fixed ceiling');
+$tail=MAD4B_SCP_Progressive_Operation_Discovery::select($large,'fixture.operation',50,4050);
+check($tail['count']===46 && $tail['next_offset']===null && $tail['match_count']===4096,'Expanded registry tail missing');
+check(!$tail['executor_invoked'] && !$tail['mutation_performed'],'Discovery must never execute');
+unset($GLOBALS['extra_catalog_count']);
 // Pagination must cover the whole admitted catalog, not rewind at offset 1000.
 $full = array('operations'=>array());
-for($i=0;$i<MAD4B_SCP_Progressive_Operation_Discovery::MAX_OPERATIONS;$i++){
+for($i=0;$i<4096;$i++){
     $full['operations'][]=array('id'=>sprintf('fixture.%04d',$i));
 }
 $seen=array();$cursor=0;

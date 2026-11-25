@@ -52,7 +52,7 @@ final class MAD4B_SCP_Progressive_Requirements {
 				'target_ability_name'=>array('type'=>'string','maxLength'=>191),
 				'intent'=>array('type'=>'string','maxLength'=>160),
 				'limit'=>array('type'=>'integer','minimum'=>1,'maximum'=>50),
-				'offset'=>array('type'=>'integer','minimum'=>0,'maximum'=>MAD4B_SCP_Progressive_Operation_Discovery::MAX_OPERATIONS),
+				'offset'=>array('type'=>'integer','minimum'=>0),
 			) );
 	}
 	public static function register_abilities() {
@@ -70,7 +70,7 @@ final class MAD4B_SCP_Progressive_Requirements {
 					'intent' => array( 'type' => 'string', 'maxLength' => 160 ),
 					'operation_id' => array( 'type' => 'string', 'maxLength' => 120 ),
 					'limit' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 50 ),
-					'offset' => array( 'type' => 'integer', 'minimum' => 0, 'maximum' => MAD4B_SCP_Progressive_Operation_Discovery::MAX_OPERATIONS ),
+					'offset' => array( 'type' => 'integer', 'minimum' => 0 ),
 				);
 			}
 			if ( ! $item[3] ) {
