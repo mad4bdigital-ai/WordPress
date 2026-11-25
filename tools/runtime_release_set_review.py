@@ -55,8 +55,10 @@ def header(repo,commit,name):
 def next_version(v):
     m=re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)',v)
     if m:return f'{m[1]}.{m[2]}.{int(m[3])+1}'
-    m=re.fullmatch(r'(\d+\.\d+\.\d+-rc\.)(0|[1-9]\d*)',v)
-    if m:return m[1]+str(int(m[2])+1)
+    # Legacy zero-patch RC sequences migrate to a fresh numeric successor.
+    # Other prerelease families need explicit review to avoid collisions.
+    m=re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.0-rc\.(0|[1-9]\d*)',v)
+    if m:return f'{m[1]}.{m[2]}.{int(m[3])+1}'
     return None
 
 def version_decision(before,after,changed):

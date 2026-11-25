@@ -13,7 +13,7 @@ class ReleaseReview(unittest.TestCase):
   self.plugin('mad4b-one','1.2.3');self.plugin('mad4b-two','0.4.0-rc.129');self.plugin('mad4b-three','2.0.1')
   a=self.commit();self.plugin('mad4b-one','1.2.3',body='// change');self.plugin('mad4b-two','0.4.0-rc.129',body='// change')
   b=self.commit();x=prepare(self.repo,a,b);r={v['plugin']:v for v in x['components']}
-  self.assertEqual(r['mad4b-one']['proposed_version'],'1.2.4');self.assertEqual(r['mad4b-two']['proposed_version'],'0.4.0-rc.130');self.assertEqual(r['mad4b-three']['state'],'UNCHANGED_REUSE_VERSION')
+  self.assertEqual(r['mad4b-one']['proposed_version'],'1.2.4');self.assertEqual(r['mad4b-two']['proposed_version'],'0.4.130');self.assertEqual(r['mad4b-three']['state'],'UNCHANGED_REUSE_VERSION')
   self.assertFalse(x['release_certified']);self.assertEqual(x,prepare(self.repo,a,b))
  def test_constants_and_contract(self):
   self.plugin('mad4b-a','0.1.3',"class A {const VERSION='0.1.1';}")
@@ -57,4 +57,8 @@ class ReleaseReview(unittest.TestCase):
   self.assertFalse(r['seo-filter-bridge']['ownership_verified'])
  def test_scheme(self):
   self.assertIsNone(next_version('0.1.0-dev'));self.assertEqual(next_version('1.0.0'),'1.0.1')
+  self.assertEqual(next_version('0.4.0-rc.129'),'0.4.130')
+  self.assertEqual(next_version('0.4.130'),'0.4.131')
+  self.assertIsNone(next_version('0.4.7-rc.129'))
+  self.assertIsNone(next_version('0.4.0-alpha.1-rc.129'))
 if __name__=='__main__':unittest.main(verbosity=2)
