@@ -66,6 +66,8 @@ jobs:
           for test in profile-blueprint-smoke.php runtime-inventory-smoke.php runtime-inventory-availability-smoke.php alpha12-inventory-control-smoke.php inventory-reconciliation-smoke.php indexflow-configuration-smoke.php content-slot-persistence-smoke.php; do
             php "wp-content/plugins/dynamic-filter-seo-bridge/tests/$test"
           done
+      - name: Verify neutral background and event compatibility
+        run: node wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-background-events.test.js
       - name: Build two byte-identical unsigned review packages from exact HEAD
         shell: bash
         run: |

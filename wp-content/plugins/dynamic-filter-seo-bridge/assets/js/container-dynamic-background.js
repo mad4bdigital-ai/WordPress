@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    var selector = '.etg-dfsb-dynamic-background';
+    var selector = '.dfsb-dynamic-background, .etg-dfsb-dynamic-background';
     var states = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
     var resizeTimer = null;
     var viewportObserver = null;
@@ -130,7 +130,7 @@
     function ensureStage(el) {
         var scope = el.getAttribute('data-etg-dfsb-background-frame-scope') || 'self';
         var frame = scope === 'first_child' ? Array.prototype.find.call(el.children, function (node) {
-            return node.nodeType === 1 && node.classList.contains('elementor-element') && node !== el.querySelector('.etg-dfsb-background-stage');
+            return node.nodeType === 1 && node.classList.contains('elementor-element') && node !== el.querySelector('.dfsb-background-stage, .etg-dfsb-background-stage');
         }) : el;
         if (!frame) { frame = el; }
         var state = states && states.get(el);
@@ -146,10 +146,10 @@
         }
 
         var stage = document.createElement('div');
-        stage.className = 'etg-dfsb-background-stage';
+        stage.className = 'dfsb-background-stage etg-dfsb-background-stage';
         stage.setAttribute('aria-hidden', 'true');
         var overlay = document.createElement('div');
-        overlay.className = 'etg-dfsb-background-stage__overlay';
+        overlay.className = 'dfsb-background-stage__overlay etg-dfsb-background-stage__overlay';
         stage.appendChild(overlay);
         if (frame.firstChild) { frame.insertBefore(stage, frame.firstChild); } else { frame.appendChild(stage); }
         state.stage = stage;
@@ -212,7 +212,7 @@
         state.slides = [];
         items.forEach(function (item) {
             var slide = document.createElement('div');
-            slide.className = 'etg-dfsb-background-stage__slide';
+            slide.className = 'dfsb-background-stage__slide etg-dfsb-background-stage__slide';
             slide.setAttribute('data-etg-dfsb-attachment-id', String(item.id || 0));
             slide.setAttribute('data-etg-dfsb-hydrated', '0');
             stage.insertBefore(slide, state.overlay);
@@ -319,7 +319,9 @@
             usedFallback = eligible.length > 0;
         }
         var items = effectiveItems(state, eligible);
-        document.dispatchEvent(new CustomEvent('etg-dfsb/background-policy-applied', { detail: { element: el, policy: rule.name, source_count: sourceItems.length, eligible_count: eligible.length, used_fallback: usedFallback } }));
+        var policyDetail = { element: el, policy: rule.name, source_count: sourceItems.length, eligible_count: eligible.length, used_fallback: usedFallback };
+        document.dispatchEvent(new CustomEvent('dfsb/background-policy-applied', { detail: policyDetail }));
+        document.dispatchEvent(new CustomEvent('etg-dfsb/background-policy-applied', { detail: policyDetail }));
         clearTimer(state);
         state.items = items;
         if (!items.length) {

@@ -376,7 +376,8 @@ final class ContainerDynamicBackground {
         if ('auto' !== $group && !preg_match('/\A[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\z/', $group)) { $group = 'auto'; }
 
         $attrs = array(
-            'class' => array('etg-dfsb-dynamic-background', 'etg-dfsb-dynamic-background--' . $mode,
+            'class' => array('dfsb-dynamic-background', 'dfsb-dynamic-background--' . $mode, 'dfsb-dynamic-background--frame-' . $frameScope,
+                'etg-dfsb-dynamic-background', 'etg-dfsb-dynamic-background--' . $mode,
                 'etg-dfsb-dynamic-background--frame-' . $frameScope),
             'data-etg-dfsb-background-frame-scope' => $frameScope,
             'data-etg-dfsb-background-mode' => $mode,
