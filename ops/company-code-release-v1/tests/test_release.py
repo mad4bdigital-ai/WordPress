@@ -392,6 +392,60 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertEqual(report["residue"][0]["state"],"JOURNAL_EVIDENCE_INVALID_REVIEW")
         self.assertTrue(residue.is_file())
 
+    def test_workspace_reuses_exact_recovery_receipt_for_interrupted_apply(self):
+        self.crash_after_first_written()
+        nonce=self.grant()["nonce"]
+        residue=self.receipts/(".mad4b-code-release-"+nonce+"-abcd1234")
+        residue.write_bytes(b"interrupted")
+        grant=self.signed_grant_with_nonce("rollback","fixture_recovery_workspace")
+        outcome=release.rollback_release(self.plan,self.policy,grant,self.receipts,runtime_check=lambda p,c:None)
+        self.assertEqual(outcome["state"],"RECOVERY_ROLLBACK_VERIFIED")
+        row=release.transaction_workspace_status(self.policy,self.receipts)["residue"][0]
+        self.assertEqual(row["state"],"RECOVERED_BY_LATER_RECEIPT_REVIEW")
+        self.assertEqual(row["recovery_nonce"],grant["nonce"])
+        self.assertFalse(row["cleanup_authorized"])
+        self.assertEqual(residue.read_bytes(),b"interrupted")
+        backup=release.backup_path(self.receipts,self.plan)
+        backup.write_bytes(backup.read_bytes()+b" ")
+        row=release.transaction_workspace_status(self.policy,self.receipts)["residue"][0]
+        self.assertEqual(row["state"],"JOURNAL_EVIDENCE_INVALID_REVIEW")
+
+    def test_workspace_reuses_recovery_for_interrupted_rollback(self):
+        _,previous=self.crash_during_signed_rollback()
+        residue=self.receipts/(".mad4b-code-release-"+previous["nonce"]+"-abcd1234")
+        residue.write_bytes(b"interrupted rollback")
+        grant=self.signed_grant_with_nonce("rollback","fixture_recovery_rollback")
+        outcome=release.rollback_release(self.plan,self.policy,grant,self.receipts,runtime_check=lambda p,c:None)
+        self.assertEqual(outcome["state"],"ROLLBACK_VERIFIED")
+        row=release.transaction_workspace_status(self.policy,self.receipts)["residue"][0]
+        self.assertEqual(row["state"],"RECOVERED_BY_LATER_RECEIPT_REVIEW")
+        self.assertEqual(row["recovery_nonce"],grant["nonce"])
+
+    def test_recovery_archives_only_exact_known_staging_bytes(self):
+        self.crash_after_first_written()
+        nonce=self.grant()["nonce"]
+        exact=self.receipts/(".mad4b-code-release-"+nonce+"-abcd1234")
+        unknown=self.receipts/(".mad4b-code-release-"+nonce+"-abcd1235")
+        exact.write_bytes(self.source.read_bytes())
+        unknown.write_bytes(b"unknown bytes")
+        expected=exact.read_bytes()
+        grant=self.signed_grant_with_nonce("rollback","fixture_archive_recovery")
+        result=release.rollback_release(self.plan,self.policy,grant,self.receipts,runtime_check=lambda p,c:None)
+        self.assertEqual(result["state"],"RECOVERY_ROLLBACK_VERIFIED")
+        self.assertFalse(exact.exists())
+        self.assertEqual(unknown.read_bytes(),b"unknown bytes")
+        archives=list(self.receipts.glob(".workspace-archive-*"))
+        self.assertEqual(len(archives),1)
+        archive=archives[0]
+        self.assertEqual((archive/"staged-bytes").read_bytes(),expected)
+        proof=json.loads((archive/"archive-receipt.json").read_text())
+        self.assertEqual(proof["state"],"ARCHIVED_VERIFIED")
+        self.assertEqual(proof["sha256"],release.digest(expected))
+        self.assertEqual(proof["recovery_nonce"],grant["nonce"])
+        self.assertFalse(proof["authorizing"])
+        self.assertEqual(release.transaction_workspace_status(self.policy,self.receipts)["residue_count"],1)
+        self.assertFalse(list(self.site.rglob(".workspace-archive-*")))
+
     def test_target_writes_use_private_transaction_workspace(self):
         from unittest.mock import patch
         original=release.os.replace

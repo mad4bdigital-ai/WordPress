@@ -165,3 +165,13 @@ snapshot, not an inferred active nonce. A leftover can be linked to an exact
 intent and matching terminal record, or reported as interrupted, unbound or
 invalid. Even terminal records are observations, not cleanup permission. No
 file contents are returned and no files are deleted or replayed by this mode.
+
+A later verified rollback receipt resolves an older interrupted staging
+observation only if the original and recovery intents agree on plan, site,
+company, environment, file set and the exact retained backup digest.
+After a separately signed successful recovery, the original executor archives
+only nonce-linked regular single-link staging files whose bytes match a planned
+source or preimage digest. The archive stays in the private receipt directory;
+an archive intent precedes the move, and a readback receipt follows it. Unknown
+bytes and failed archive attempts are preserved for review. No new authorization,
+replay, or automatic deletion is introduced.

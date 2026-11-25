@@ -1592,6 +1592,64 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
 
 
 
+def archive_recovered_workspace(plan: dict, receipt_dir: Path, recovery: dict,
+                                prior_intents: list[dict]) -> None:
+    """Archive only known private staging bytes after durable verified rollback.
+
+    Called under the original exclusive release lock, after the terminal
+    receipt exists. Unknown bytes remain for review. This is not a release
+    or rollback authority and never writes a target file.
+    """
+    allowed = {row[key] for row in plan["files"]
+               for key in ("source_sha256", "expected_before_sha256")
+               if isinstance(row.get(key), str)}
+    for intent in prior_intents:
+        nonce = intent["nonce"]
+        operation = ("rollback" if intent["state"] == "ROLLBACK_STARTED" else "apply")
+        for path in sorted(receipt_dir.glob(".mad4b-code-release-" + nonce + "-*")):
+            try:
+                if not re.fullmatch(r"\.mad4b-code-release-" + re.escape(nonce) + r"-[a-z0-9_]{8}", path.name):
+                    continue
+                info = path.lstat()
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    continue
+                observed = digest(safe_regular(path))
+                if observed not in allowed:
+                    continue
+                # Confirm exact original recovery linkage, not only the name.
+                bound = workspace_recovery_match(receipt_dir, intent, operation,
+                                                 {(operation, nonce): [recovery]})
+                stable = lambda current: all(getattr(current, field) == getattr(info, field)
+                    for field in ("st_dev", "st_ino", "st_mode", "st_nlink", "st_uid",
+                                  "st_gid", "st_size", "st_mtime_ns", "st_ctime_ns"))
+                if bound is None or not stable(path.lstat()):
+                    continue
+                # Unique private directory: no overwrite and no deletion of
+                # evidence. Persist the archive intent before moving bytes.
+                archive = Path(tempfile.mkdtemp(prefix=".workspace-archive-", dir=receipt_dir))
+                fsync_parent_directory(archive)
+                record = {"contract": "mad4b.company-code-release.workspace-archive.v1",
+                          "source_name": path.name, "sha256": observed,
+                          "plan_sha256": plan["plan_sha256"], "original_nonce": nonce,
+                          "recovery_nonce": recovery["nonce"], "authorizing": False}
+                atomic_write(archive / "archive-intent.json", canonical(record) + b"\n", 0o600)
+                if not stable(path.lstat()):
+                    continue
+                destination = archive / "staged-bytes"
+                os.rename(path, destination)
+                fsync_parent_directory(path)
+                fsync_parent_directory(destination)
+                fail_if(digest(safe_regular(destination)) != observed,
+                        "WORKSPACE_ARCHIVE_READBACK_MISMATCH")
+                atomic_write(archive / "archive-receipt.json",
+                             canonical({**record, "state": "ARCHIVED_VERIFIED"}) + b"\n", 0o600)
+            except (Denied, OSError, ValueError, TypeError, KeyError):
+                # The durable original rollback receipt remains truthful.
+                # Preserve remaining files/partial archive intent for review;
+                # never retry a release or unlink a residue on this path.
+                continue
+
+
 def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                      *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding) -> dict:
     """Separate signed Broker rollback. Reject a conflicting live edit."""
@@ -1667,6 +1725,7 @@ def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                   "original_313_receipt": False,
                   "at": dt.datetime.now(dt.timezone.utc).isoformat()}
         atomic_write(nonce_path, canonical(result) + b"\n", 0o600)
+        archive_recovered_workspace(plan, receipt_dir, result, pending + interrupted_rollbacks)
         return result
 
 def check_sha_readback(plan: dict, policy: dict) -> dict:
@@ -1676,6 +1735,59 @@ def check_sha_readback(plan: dict, policy: dict) -> dict:
             "plan_sha256": plan["plan_sha256"],
             "company": plan["company"], "environment": plan["environment"]}
 
+
+
+def workspace_recovery_index(receipt_dir: Path) -> dict:
+    """Index existing terminal recovery links once; no replay or new grant."""
+    index = {}
+    for path in sorted(receipt_dir.glob("*.json")):
+        if path.name.endswith((".backup.json", ".intent.json", ".rollback-intent.json")):
+            continue
+        receipt = parse_json(path, 100_000)
+        if receipt.get("contract") != RECEIPT_CONTRACT or receipt.get("state") not in (
+                "ROLLBACK_VERIFIED", "RECOVERY_ROLLBACK_VERIFIED"):
+            continue
+        nonce = receipt.get("nonce")
+        fail_if(not isinstance(nonce, str) or not NONCE.fullmatch(nonce)
+                or path.name != nonce + ".json", "RECOVERY_RECEIPT_IDENTITY_INVALID")
+        apply_nonce = receipt.get("recovered_apply_nonce")
+        rollback_nonces = receipt.get("recovered_rollback_nonces", [])
+        fail_if(not isinstance(rollback_nonces, list)
+                or any(not isinstance(n, str) or not NONCE.fullmatch(n)
+                       for n in rollback_nonces)
+                or (apply_nonce is not None and (not isinstance(apply_nonce, str)
+                    or not NONCE.fullmatch(apply_nonce))), "RECOVERY_RECEIPT_LINK_INVALID")
+        links = [("rollback", n) for n in rollback_nonces]
+        if receipt["state"] == "RECOVERY_ROLLBACK_VERIFIED" and apply_nonce is not None:
+            links.append(("apply", apply_nonce))
+        for key in links:
+            index.setdefault(key, []).append(receipt)
+    return index
+
+
+def workspace_recovery_match(receipt_dir: Path, intent: dict, operation: str,
+                             index: dict) -> dict | None:
+    """Require exact scope, recovery intent and original backup before reuse."""
+    scope = ("plan_sha256", "company", "environment", "site_uuid", "files")
+    matched = []
+    for receipt in index.get((operation, intent["nonce"]), []):
+        fail_if(any(receipt.get(key) != intent.get(key) for key in scope)
+                or receipt["nonce"] == intent["nonce"], "RECOVERY_RECEIPT_SCOPE_DRIFT")
+        rollback = parse_json(rollback_intent_path(receipt_dir, receipt["nonce"]), 100_000)
+        fail_if(rollback.get("contract") != "mad4b.company-code-release.rollback-intent.v1"
+                or rollback.get("state") != "ROLLBACK_STARTED"
+                or rollback.get("nonce") != receipt["nonce"]
+                or any(rollback.get(key) != intent.get(key) for key in scope)
+                or rollback.get("backup_sha256") != intent.get("backup_sha256"),
+                "RECOVERY_INTENT_SCOPE_DRIFT")
+        backup_sha = intent.get("backup_sha256")
+        fail_if(not isinstance(backup_sha, str) or not HEX_SHA.fullmatch(backup_sha)
+                or digest(safe_regular(receipt_dir / (intent["plan_sha256"] + ".backup.json"),
+                                       max_size=100_000_000)) != backup_sha,
+                "RECOVERY_BACKUP_IDENTITY_DRIFT")
+        matched.append(receipt)
+    fail_if(len(matched) > 1, "AMBIGUOUS_RECOVERY_RECEIPTS")
+    return matched[0] if matched else None
 
 
 def transaction_workspace_status(policy: dict, receipt_dir: Path) -> dict:
@@ -1704,6 +1816,7 @@ def transaction_workspace_status(policy: dict, receipt_dir: Path) -> dict:
         result["lock_state"] = "OBSERVATION_LOCK_HELD"
         # mkstemp appends eight characters from a-z, 0-9, underscore.
         pattern = re.compile(r"^\.mad4b-code-release-([A-Za-z0-9_-]{16,96})-([a-z0-9_]{8})$")
+        recovery_index = None
         for path in sorted(receipt_dir.glob(".mad4b-code-release-*")):
             row = {"name": path.name, "state": "UNBOUND_RESIDUE_REVIEW",
                    "cleanup_authorized": False}
@@ -1753,6 +1866,15 @@ def transaction_workspace_status(policy: dict, receipt_dir: Path) -> dict:
                     row["state"] = ("TERMINAL_RECEIPT_PRESENT_REVIEW"
                                     if terminal.get("state") in terminal_states
                                     else "UNRESOLVED_TERMINAL_REVIEW")
+                if row["state"] in ("INTERRUPTED_TRANSACTION_REVIEW", "UNRESOLVED_TERMINAL_REVIEW"):
+                    if recovery_index is None:
+                        recovery_index = workspace_recovery_index(receipt_dir)
+                    recovered = workspace_recovery_match(receipt_dir, intent, row["operation"],
+                                                          recovery_index)
+                    if recovered is not None:
+                        row["state"] = "RECOVERED_BY_LATER_RECEIPT_REVIEW"
+                        row["recovery_nonce"] = recovered["nonce"]
+                        row["recovery_receipt_state"] = recovered["state"]
             except (Denied, OSError, ValueError, TypeError, KeyError):
                 row["state"] = "JOURNAL_EVIDENCE_INVALID_REVIEW"
         result["residue_count"] = len(result["residue"])
