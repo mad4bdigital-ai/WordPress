@@ -338,6 +338,43 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
     }
 
 	/** Metadata projection only. Never promote a supplemental record to a planner. */
+    /** Administrative census of registry entries omitted by the filtered WP API.
+     * Keep these as observations, not selectable planners, descriptors or mounts.
+     * Ordinary read callers retain exactly the filtered WordPress visibility.
+     */
+    private static function raw_registration_gaps(array $items) {
+        $out=array('state'=>'SOURCE_PERMISSION_REQUIRED','rows'=>array(),'authorizing'=>false);
+        if (!class_exists('MAD4B_SCP_Policy',false) || MAD4B_SCP_Policy::can_admin()!==true) return $out;
+        $out['state']='RAW_REGISTRY_UNAVAILABLE';
+        if (!class_exists('WP_Abilities_Registry',false) || !method_exists('WP_Abilities_Registry','get_instance')) return $out;
+        try {
+            $registry=WP_Abilities_Registry::get_instance();
+            if (!is_object($registry) || !method_exists($registry,'get_all_registered')) return $out;
+            $raw=$registry->get_all_registered();
+            if (!is_array($raw)) return $out;
+            $visible=array();
+            foreach($items as $row) if (($row['capability_family']??null)==='wordpress_abilities_runtime')
+                $visible[$row['target_ability_name']]=true;
+            $seen=array();$invalid=0;$shared=0;
+            foreach($raw as $key=>$ability) {
+                if (!is_string($key)||!preg_match('#^[a-z][a-z0-9._-]*/[a-z][a-z0-9._-]+$#D',$key)
+                    ||!is_object($ability)||!method_exists($ability,'get_name')||$ability->get_name()!==$key) {++$invalid;continue;}
+                $seen[$key]=true;
+                if(isset($visible[$key])) {++$shared;continue;}
+                $out['rows'][]=array('id'=>'registration-gap:'.hash('sha256',$key),'source_identity'=>$key,
+                    'target_ability_name'=>$key,'selector'=>'','planner'=>'','executor'=>'',
+                    'kind'=>'raw_registration_observation','capability_family'=>'wordpress_ability_registration_gaps',
+                    'available'=>false,'capability_verified'=>false,'discovery_only'=>true,
+                    'registration_visibility'=>'RAW_ONLY','native_execution_policy_required'=>true,'authorizing'=>false,
+                    'classification_overrides'=>array('classification_basis'=>'raw_registry_not_filtered_projection'));
+            }
+            $out['state']=$invalid?'PARTIAL_INVALID_ROWS':'OBSERVED_RAW_REGISTRY';
+            $out['raw_count']=count($raw);$out['valid_raw_count']=count($seen);$out['invalid_count']=$invalid;
+            $out['shared_count']=$shared;$out['filtered_only_count']=count(array_diff_key($visible,$seen));
+        } catch(Throwable $e) { $out=array('state'=>'RAW_REGISTRY_OBSERVATION_FAILED','rows'=>array(),'authorizing'=>false); }
+        return $out;
+    }
+
 	public static function federated_catalog(array $catalog) {
 		$items=$catalog['operations']??array();
 		$coverage=array();
@@ -345,6 +382,10 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			$source=$item['capability_family']??'unclassified';
 			$coverage[$source]=array('state'=>'OBSERVED_LOCAL_REGISTRY','count'=>($coverage[$source]['count']??0)+1);
 		}
+		$gaps=self::raw_registration_gaps($items);
+		$items=array_merge($items,$gaps['rows']);
+		$gaps['count']=count($gaps['rows']);unset($gaps['rows']);
+		$coverage['wordpress_ability_registration_gaps']=$gaps;
 		$coverage['managed_skills']=array('state'=>'UNAVAILABLE','count'=>0);
 		if(class_exists('MAD4B_SCP_Skill_Registry',false)) try {
 			$skills=MAD4B_SCP_Skill_Registry::list_skills();
@@ -488,20 +529,22 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 					? (string) $ability->get_name() : ( is_string( $key ) ? $key : '' );
 				if ( ! preg_match( '#^[a-z][a-z0-9._-]*/[a-z][a-z0-9._-]+$#D', $name ) )
 					continue;
-				if ( 0 === strpos( $name, 'mad4b/progressive-requirements-' ) ) continue;
+				$self_observer = 0 === strpos( $name, 'mad4b/progressive-requirements-' );
 				$meta = method_exists( $ability, 'get_meta' ) ? $ability->get_meta() : array();
 				$annotations = is_array( $meta ) &&
 					is_array( $meta['annotations'] ?? null ) ? $meta['annotations'] : array();
 				$items[] = array(
 					'id' => 'ability.' . str_replace( '/', '.', $name ),
-					'selector' => 'registry.ability',
+					'selector' => $self_observer ? '' : 'registry.ability',
 					'target_operation_id' => '',
 					'target_ability_name' => $name,
 					'planner' => $name,
 					'executor' => $name,
 					'provider_declarations' => $provider_index[$name]??array(),
 					'kind' => 'runtime_registered_ability',
-					'available' => method_exists( $ability, 'get_input_schema' ),
+					'available' => !$self_observer && method_exists( $ability, 'get_input_schema' ),
+				'discovery_only' => $self_observer,
+				'registration_visibility' => 'FILTERED_WP_API',
 					'capability_verified' => false,
 					'capability_family' => 'wordpress_abilities_runtime',
 					'registered_category' => method_exists( $ability, 'get_category' ) ? (string) $ability->get_category() : 'unclassified',
@@ -537,7 +580,8 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			'count' => count( $items ),
 			'provider_metadata_only' => true,
 			'read_only' => true,
-			'autorizing' => false,
+			'autorizing' => false, // Legacy spelling retained for existing consumers.
+			'authorizing' => false,
 			'mutation_performed' => false,
 		);
 	}
