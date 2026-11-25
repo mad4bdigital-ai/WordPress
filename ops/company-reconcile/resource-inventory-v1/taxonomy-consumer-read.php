@@ -20,7 +20,32 @@ $templates = $wpdb->get_var($wpdb->prepare(
     '%good-for%', '%excerpt%'
 ));
 if ($wpdb->last_error || $templates === null) WP_CLI::error('template_read_failed');
+$query_count = null;
+$query_candidates = null;
+if (class_exists('Jet_Engine\Query_Builder\Manager')) {
+    $manager = \Jet_Engine\Query_Builder\Manager::instance();
+    if (isset($manager->data) && is_callable([$manager->data,'get_items'])) {
+        $items = $manager->data->get_items();
+        if (is_array($items)) {
+            $query_count = count($items);
+            $query_candidates = 0;
+            foreach ($items as $item) {
+                $args = $item['args'] ?? null;
+                if (!is_string($args) && !is_array($args)) {
+                    $query_candidates = null;
+                    break;
+                }
+                $text = is_array($args) ? wp_json_encode($args) : $args;
+                if (stripos($text,'good-for') !== false && stripos($text,'excerpt') !== false) ++$query_candidates;
+            }
+        }
+    }
+}
+$terms = get_terms(['taxonomy'=>'good-for','hide_empty'=>true,'number'=>1,'orderby'=>'term_id']);
+$link = !is_wp_error($terms) && $terms ? get_term_link($terms[0]) : null;
 echo wp_json_encode([
+    'nonempty_term_url'=>is_string($link) ? $link : null,
+    'query_count'=>$query_count, 'query_argument_candidates'=>$query_candidates,
     'site_uuid'=>MAD4B_SCP_Site_Profile::site_uuid(), 'origin'=>untrailingslashit(home_url()),
     'environment'=>wp_get_environment_type(), 'taxonomy_registered'=>(bool)$taxonomy,
     'admin_ui'=>$taxonomy ? (bool)$taxonomy->show_ui : null,
