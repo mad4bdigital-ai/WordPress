@@ -126,7 +126,8 @@
     }
 
     function readGallery(el) {
-        var raw = el.getAttribute('data-etg-dfsb-gallery') || '[]';
+        var legacy = el.getAttribute('data-etg-dfsb-gallery');
+        var raw = (legacy !== null ? legacy : el.getAttribute('data-dfsb-gallery')) || '[]';
         try { return uniqueGallery(JSON.parse(raw), 30); } catch (error) { return []; }
     }
 

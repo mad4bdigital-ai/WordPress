@@ -386,6 +386,7 @@ final class ContainerDynamicBackground {
             'data-etg-dfsb-media-target' => 'gallery',
             'data-etg-dfsb-group' => $group,
             'data-etg-dfsb-gallery' => $this->encode($items),
+            'data-dfsb-gallery' => $this->encode($items),
             'data-etg-dfsb-background-fallback' => $this->encode($fallbackItems),
             'data-etg-dfsb-background-max-slides' => (string)$limit,
             'data-etg-dfsb-background-min-slides' => (string)$minimum,

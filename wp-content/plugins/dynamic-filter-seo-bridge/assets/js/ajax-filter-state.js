@@ -158,13 +158,24 @@
         return currentQuery;
     }
 
+    // The historic value wins on conflicting cached markup. Both names are
+    // updated together and reset from the same initial snapshot.
+    function readGalleryAttribute(el) {
+        return el.hasAttribute('data-etg-dfsb-gallery') ? el.getAttribute('data-etg-dfsb-gallery') : el.getAttribute('data-dfsb-gallery');
+    }
+    function writeGalleryAttribute(el, value) {
+        ['data-dfsb-gallery','data-etg-dfsb-gallery'].forEach(function (name) {
+            if (value === null) { el.removeAttribute(name); }
+            else { el.setAttribute(name, value); }
+        });
+    }
     function remember(el) {
         if (!initialValues || initialValues.has(el)) { return; }
-        initialValues.set(el, { html: el.innerHTML, text: el.textContent, href: el.hasAttribute('href') ? el.getAttribute('href') : null, src: el.hasAttribute('src') ? el.getAttribute('src') : null, srcset: el.hasAttribute('srcset') ? el.getAttribute('srcset') : null, gallery: el.hasAttribute('data-etg-dfsb-gallery') ? el.getAttribute('data-etg-dfsb-gallery') : null, backgroundImage: el.style && typeof el.style.backgroundImage !== 'undefined' ? el.style.backgroundImage : null });
+        initialValues.set(el, { html: el.innerHTML, text: el.textContent, href: el.hasAttribute('href') ? el.getAttribute('href') : null, src: el.hasAttribute('src') ? el.getAttribute('src') : null, srcset: el.hasAttribute('srcset') ? el.getAttribute('srcset') : null, gallery: readGalleryAttribute(el), backgroundImage: el.style && typeof el.style.backgroundImage !== 'undefined' ? el.style.backgroundImage : null });
     }
     function restoreAttribute(el, name) { if (!initialValues) { return; } var original = initialValues.get(el); if (!original) { return; } var value = original[name]; if (value === null || typeof value === 'undefined') { el.removeAttribute(name); } else { el.setAttribute(name, value); } }
     function syncSectionVisibility(el) { if (!el || typeof el.closest !== 'function') { return; } var section = el.closest('[data-etg-dfsb-live-section]'); if (!section) { return; } var text = (section.textContent || '').replace(/\s+/g, ' ').trim(); if (text) { section.removeAttribute('hidden'); } else { section.setAttribute('hidden', 'hidden'); } }
-    function restoreElement(el) { if (!initialValues) { return; } var original = initialValues.get(el); if (!original) { return; } el.innerHTML = original.html; restoreAttribute(el, 'href'); restoreAttribute(el, 'src'); restoreAttribute(el, 'srcset'); restoreAttribute(el, 'data-etg-dfsb-gallery'); if (el.style && original.backgroundImage !== null) { el.style.backgroundImage = original.backgroundImage; } el.removeAttribute('data-etg-dfsb-live-content'); el.removeAttribute('data-etg-dfsb-live-html'); if (boundGroups) { boundGroups.delete(el); } syncSectionVisibility(el); }
+    function restoreElement(el) { if (!initialValues) { return; } var original = initialValues.get(el); if (!original) { return; } el.innerHTML = original.html; restoreAttribute(el, 'href'); restoreAttribute(el, 'src'); restoreAttribute(el, 'srcset'); writeGalleryAttribute(el, original.gallery); if (el.style && original.backgroundImage !== null) { el.style.backgroundImage = original.backgroundImage; } el.removeAttribute('data-etg-dfsb-live-content'); el.removeAttribute('data-etg-dfsb-live-html'); if (boundGroups) { boundGroups.delete(el); } syncSectionVisibility(el); }
     function elementGroup(el) { var own = (el.getAttribute('data-etg-dfsb-group') || '').trim(); if (own) { return own; } if (typeof el.closest === 'function') { var parent = el.closest('[data-etg-dfsb-group]'); if (parent) { return (parent.getAttribute('data-etg-dfsb-group') || '').trim(); } } return 'auto'; }
     function elementsFor(selector, key) { var auto = autoGroupKey(); return Array.prototype.filter.call(document.querySelectorAll(selector), function (el) { var group = elementGroup(el); if (!group || group === 'auto') { return !!auto && auto === key; } return group === key; }); }
 
@@ -172,7 +183,7 @@
     // the historic value is absent. Existing Elementor templates stay intact.
     function normalizeNeutralBindings() {
         var props = ['token','slot','media-slot','group','target','media-target',
-            'fallback','gallery','attachment-id','live-content','live-html'];
+            'fallback','attachment-id','live-content','live-html'];
         props.forEach(function (prop) {
             var modern = 'data-dfsb-' + prop, legacy = 'data-etg-dfsb-' + prop;
             document.querySelectorAll('[' + modern + ']').forEach(function (element) {
@@ -221,7 +232,7 @@
             if (mediaTarget === 'auto') { mediaTarget = String(el.tagName || '').toLowerCase() === 'img' ? 'src' : 'background'; }
             if (mediaTarget === 'src') { el.removeAttribute('src'); el.removeAttribute('srcset'); el.removeAttribute('data-etg-dfsb-attachment-id'); }
             else if (mediaTarget === 'background') { if (el.style) { el.style.backgroundImage = ''; } }
-            else if (mediaTarget === 'gallery') { el.setAttribute('data-etg-dfsb-gallery', '[]'); }
+            else if (mediaTarget === 'gallery') { writeGalleryAttribute(el, '[]'); }
             emitDFSBEvent('dfsb/media-updated', { group: key, slot: mediaSlot, target: mediaTarget, image: { id: 0, url: '' }, gallery: [], element: el });
         } else {
             var target = (el.getAttribute('data-etg-dfsb-target') || '').trim().toLowerCase();
@@ -267,7 +278,7 @@
         if (target === 'auto') { target = String(el.tagName || '').toLowerCase() === 'img' ? 'src' : 'background'; }
         if (target === 'src') { if (url) { el.setAttribute('src', url); el.removeAttribute('srcset'); if (image.id) { el.setAttribute('data-etg-dfsb-attachment-id', String(image.id)); } } else { restoreAttribute(el, 'src'); restoreAttribute(el, 'srcset'); } }
         else if (target === 'background') { if (el.style) { el.style.backgroundImage = url ? 'url("' + url.replace(/"/g, '%22') + '")' : ''; } }
-        else if (target === 'gallery') { var json = JSON.stringify(gallery); el.setAttribute('data-etg-dfsb-gallery', json); }
+        else if (target === 'gallery') { var json = JSON.stringify(gallery); writeGalleryAttribute(el, json); }
         if (boundGroups) { boundGroups.set(el, key); }
         emitDFSBEvent('dfsb/media-updated', { group: key, slot: slot, target: target, image: image || { id: 0, url: '' }, gallery: gallery, element: el });
     }

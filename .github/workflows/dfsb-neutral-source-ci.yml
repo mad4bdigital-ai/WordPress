@@ -73,6 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           node wp-content/plugins/dynamic-filter-seo-bridge/tests/native-hydration-coalescing.test.js
+          node wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-gallery-state.test.js
           node wp-content/plugins/dynamic-filter-seo-bridge/tests/editorial-lifecycle.test.js
           node wp-content/plugins/dynamic-filter-seo-bridge/tests/wpml-language-switch-early.test.js
       - name: Build two byte-identical unsigned review packages from exact HEAD

@@ -220,7 +220,7 @@ final class Shortcodes {
         if (!is_string($json)) { $json = '[]'; }
         $class = $this->classList((string) $atts['class'], 'etg-dfsb-dynamic-gallery');
         $binding = $this->truthy($atts['live']) ? $this->mediaBindingAttributes($id, 'gallery', (string) $atts['group']) : '';
-        return '<div class="' . esc_attr($class) . '" data-etg-dfsb-gallery="' . esc_attr($json) . '"' . $binding . '></div>';
+        return '<div class="' . esc_attr($class) . '" data-dfsb-gallery="' . esc_attr($json) . '" data-etg-dfsb-gallery="' . esc_attr($json) . '"' . $binding . '></div>';
     }
 
     private function liveWrap(string $kind, string $id, string $rendered, string $group = ''): string {

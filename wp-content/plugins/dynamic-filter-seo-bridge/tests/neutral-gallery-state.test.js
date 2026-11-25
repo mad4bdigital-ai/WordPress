@@ -1,0 +1,21 @@
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname,'../assets/js/ajax-filter-state.js'),'utf8');
+const start = source.indexOf('    function readGalleryAttribute(');
+const end = source.indexOf('    function elementGroup(',start);
+assert.ok(start>=0&&end>start);
+const ctx={initialValues:new WeakMap(),boundGroups:new WeakMap()};
+vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);
+function el(attrs){return {attrs:{...attrs},innerHTML:'initial',textContent:'initial',style:{backgroundImage:''},hasAttribute(k){return Object.hasOwn(this.attrs,k);},getAttribute(k){return this.attrs[k]??null;},setAttribute(k,v){this.attrs[k]=v;},removeAttribute(k){delete this.attrs[k];}};}
+const old='data-etg-dfsb-gallery',modern='data-dfsb-gallery';
+for(const [attrs,expected] of [[{[old]:'[1]'},'[1]'],[{[modern]:'[2]'},'[2]'],[{[old]:'[3]',[modern]:'[4]'},'[3]'],[{},null]]){
+ const node=el(attrs);assert.equal(ctx.readGalleryAttribute(node),expected);ctx.remember(node);
+ ctx.writeGalleryAttribute(node,'[5]');assert.equal(node.getAttribute(old),'[5]');assert.equal(node.getAttribute(modern),'[5]');
+ ctx.writeGalleryAttribute(node,'[]');assert.equal(node.getAttribute(old),'[]');assert.equal(node.getAttribute(modern),'[]');
+ ctx.restoreElement(node);assert.equal(node.getAttribute(old),expected);assert.equal(node.getAttribute(modern),expected);
+}
+const bg=fs.readFileSync(path.join(__dirname,'../assets/js/container-dynamic-background.js'),'utf8');const a=bg.indexOf('    function readGallery(el)'),b=bg.indexOf('    function safeBackgroundUrl',a);const bctx={uniqueGallery:x=>x};vm.createContext(bctx);vm.runInContext(bg.slice(a,b),bctx);assert.equal(JSON.stringify(bctx.readGallery(el({[modern]:'[2]'}))),'[2]');assert.equal(JSON.stringify(bctx.readGallery(el({[old]:'[]',[modern]:'[2]'}))),'[]');
+assert.ok(!source.includes("'fallback','gallery','attachment-id'"),'mutable state must not be resurrected by normalization');
+console.log('DFSB_NEUTRAL_GALLERY_STATE: PASS (legacy, neutral, conflict, absent, update, clear, reset)');
