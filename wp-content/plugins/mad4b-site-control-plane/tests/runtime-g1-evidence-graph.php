@@ -435,6 +435,23 @@ check($artifact_drift_proposals['proposals'][0]['auto_classification_eligible']=
 check($artifact_drift_proposals['proposals'][0]['conformance']['reason']==='conformance_artifact_fingerprint_binding_mismatch','artifact conformance drift denial reason missing');
 $GLOBALS['g1_conformance_receipt']=$receipt;
 
+foreach(['observed_writes','observed_external_effects'] as $field){
+    foreach([null,false,'0','unknown',0.5,[], -1, 1] as $value){
+        $invalid=$receipt;$invalid[$field]=$value;unset($invalid['receipt_sha256']);
+        $invalid['receipt_sha256']=MAD4B_SCP_Ability_Contract_Inspector::digest(MAD4B_SCP_Runtime_Policy_Classifier::CONFORMANCE_CONTRACT,$invalid);
+        $GLOBALS['g1_conformance_receipt']=$invalid;
+        $projection=MAD4B_SCP_Runtime_Policy_Classifier::proposals(['ability_name'=>'mad4b/example-read']);
+        $row=$projection['proposals'][0];
+        check(!$row['conformance']['verified']&&!$row['auto_classification_eligible'],'invalid or nonzero effect measurement cannot pass');
+        check($row['conformance']['reason']===($value===1?'conformance_effects_observed':'conformance_effect_measurement_invalid:'.$field),'effect measurement diagnostic');
+    }
+    $invalid=$receipt;unset($invalid[$field],$invalid['receipt_sha256']);
+    $invalid['receipt_sha256']=MAD4B_SCP_Ability_Contract_Inspector::digest(MAD4B_SCP_Runtime_Policy_Classifier::CONFORMANCE_CONTRACT,$invalid);
+    $GLOBALS['g1_conformance_receipt']=$invalid;
+    $projection=MAD4B_SCP_Runtime_Policy_Classifier::proposals(['ability_name'=>'mad4b/example-read']);
+    check(!$projection['proposals'][0]['conformance']['verified'],'missing measurement cannot pass');
+}
+$GLOBALS['g1_conformance_receipt']=$receipt;
 $proposals=MAD4B_SCP_Runtime_Policy_Classifier::proposals(array('ability_name'=>'mad4b/example-read'));
 check(!is_wp_error($proposals) && count($proposals['proposals'])===1,'runtime policy proposal missing');
 $proposal=$proposals['proposals'][0];
