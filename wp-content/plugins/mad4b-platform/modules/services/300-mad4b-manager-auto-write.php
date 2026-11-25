@@ -50,7 +50,7 @@ final class MAD4B_Manager_Auto_Write_V1 {
  }
  // Resolve the actual company environment. The central controller's own
  // Staging environment must never be imposed on a company site.
- static function company_target($company):array {
+ static function company_target($company,$environment=null):array {
   if(!self::site() || !class_exists('MAD4B_Company_Execution_Resolver_V1'))
    return ['state'=>'RESOLVER_UNAVAILABLE','blockers'=>['execution_resolver_missing']];
   $targets=MAD4B_Company_Execution_Resolver_V1::discover();
@@ -79,7 +79,10 @@ final class MAD4B_Manager_Auto_Write_V1 {
   }
   if(!$verified)return ['state'=>'TARGET_IDENTITY_NOT_VERIFIED',
      'blockers'=>['no_verified_company_environment_site_identity']];
-  if(isset($verified[$preferred]))$selected=$preferred;
+  if($environment!==null && !isset($verified[$environment]))
+   return ['state'=>'TARGET_IDENTITY_NOT_VERIFIED','blockers'=>['requested_environment_not_verified']];
+  if($environment!==null)$selected=$environment;
+  elseif(isset($verified[$preferred]))$selected=$preferred;
   elseif(isset($verified['staging']))$selected='staging';
   elseif(isset($verified['production']))$selected='production';
   else $selected=array_key_first($verified);
