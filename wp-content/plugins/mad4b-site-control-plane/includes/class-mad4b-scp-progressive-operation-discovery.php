@@ -19,7 +19,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	}
 
 	public static function facet_fields() {
-		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis');
+		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis','company','environment','rest_method');
 	}
 	private static function provider_index() {
 		$index=array();
@@ -83,11 +83,57 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	// in a single "multiple" bucket when a client drills down.
 	private static function matches_facet(array $row,array $tags,$field,$value) {
 		if (($tags[$field]??null)===$value) return true;
+		if($field==='rest_method') return in_array($value,$row['rest_methods']??array(),true);
 		$map=array('provider'=>'providers','adapter'=>'adapters','capability'=>'capabilities');
 		if(isset($map[$field])) return in_array($value,$row['provider_declarations'][$map[$field]]??array(),true);
 		if($field==='semantic_family') foreach($row['provider_declarations']['capabilities']??array() as $cap)
 			if(explode('.',$cap,2)[0]===$value) return true;
 		return false;
+	}
+
+	/** Read the indexed local route declarations, not callbacks or live responses. */
+	private static function indexed_rest_rows(array $routes) {
+		$items=array();$methods_count=0;
+		foreach($routes as $route=>$handlers) {
+			if(!is_string($route)||strlen($route)>2048||strpos($route,'/')!==0||!is_array($handlers)) continue;
+			$methods=array();
+			foreach($handlers as $handler) {
+				if(!is_array($handler)||($handler['show_in_index']??false)!==true||!is_array($handler['methods']??null))continue;
+				foreach($handler['methods'] as $method=>$enabled)
+					if(is_string($method)&&$enabled&&preg_match('/^[A-Z]{1,20}$/D',$method))$methods[$method]=$method;
+			}
+			if(!$methods)continue;
+			$methods=array_values($methods);sort($methods,SORT_STRING);$methods_count+=count($methods);
+			$namespace=explode('/',ltrim($route,'/'),2)[0];
+			$items[]=array('id'=>'rest:'.hash('sha256',$route),'source_identity'=>$route,'selector'=>'','planner'=>'','executor'=>'',
+				'kind'=>'rest_route_metadata','capability_family'=>'rest_routes','available'=>false,'capability_verified'=>false,'discovery_only'=>true,
+				'rest_methods'=>$methods,'supports'=>$methods,'callbacks_executed'=>false,'permission_evaluated'=>false,
+				'classification_overrides'=>array('family'=>'rest','semantic_family'=>$namespace?:'unclassified','namespace'=>$namespace?:'unclassified',
+					'function'=>'rest_route','rest_method'=>self::single_tag($methods),'classification_basis'=>'wordpress_indexed_route_declaration'));
+		}
+		return array('rows'=>$items,'method_count'=>$methods_count);
+	}
+	/** Company declarations remain administrative inventory, not fleet attestation. */
+	private static function company_capability_rows(array $companies) {
+		$items=array();$scopes=array();$invalid=0;
+		foreach($companies as $id=>$company) {
+			if(!is_string($id)||!preg_match('/^[a-z][a-z0-9-]{2,47}$/D',$id)||!is_array($company)||($company['company_id']??null)!==$id){++$invalid;continue;}
+			foreach($company['environments']??array() as $env=>$entry) {
+				if(!is_string($env)||!preg_match('/^[a-z][a-z0-9_-]{1,47}$/D',$env)||!is_array($entry)||($entry['company_id']??null)!==$id||($entry['environment']??null)!==$env){++$invalid;continue;}
+				$scopes[$id.':'.$env]=true;
+				foreach($entry['capabilities']??array() as $cap=>$state) {
+					if(!is_string($cap)||!preg_match('/^[a-z0-9_.-]{1,160}$/D',$cap)||!is_array($state)){++$invalid;continue;}
+					$key=$id.':'.$env.':'.$cap;
+					$items[]=array('id'=>'company:'.$key,'source_identity'=>$key,'selector'=>'','planner'=>'','executor'=>'',
+						'kind'=>'company_capability_metadata','capability_family'=>'company_environments','available'=>false,'capability_verified'=>false,'discovery_only'=>true,
+						'company_id'=>$id,'environment'=>$env,'candidate_reported'=>($state['candidate_available']??null)===true,
+						'connection_state'=>(string)($entry['connection_state']??''),'remote_site_queried'=>false,
+						'classification_overrides'=>array('family'=>'company','semantic_family'=>explode('.',$cap,2)[0],'capability'=>$cap,
+							'company'=>$id,'environment'=>$env,'classification_basis'=>'central_company_registry_declaration'));
+				}
+			}
+		}
+		return array('rows'=>$items,'scope_count'=>count($scopes),'invalid_count'=>$invalid);
 	}
 
 	/** Metadata projection only. Never promote a supplemental record to a planner. */
@@ -135,6 +181,26 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 				}
 				$rejected=(int)($remote['rejected_registration_count']??0);
 				$coverage['remote_operation_parity']=array('state'=>($invalid||$rejected)?'PARTIAL_OR_REJECTED':'OBSERVED_LOCAL_REGISTRY','count'=>count($seen),'invalid_count'=>$invalid,'rejected_count'=>$rejected,'complete_external_coverage_proven'=>false);
+			}
+		} catch(Throwable $e) {}
+		$coverage['rest_routes']=array('state'=>'UNAVAILABLE','count'=>0);
+		if(function_exists('rest_get_server')) try {
+			$server=rest_get_server();$routes=$server->get_routes();
+			if(is_array($routes)){
+				$rest=self::indexed_rest_rows($routes);$items=array_merge($items,$rest['rows']);
+				$coverage['rest_routes']=array('state'=>'OBSERVED_INDEXED_ROUTES','count'=>count($rest['rows']),
+					'registry_route_count'=>count($routes),'method_count'=>$rest['method_count'],'non_indexed_routes_excluded'=>true,'callbacks_executed'=>false);
+			}
+		} catch(Throwable $e) {}
+		$coverage['company_environments']=array('state'=>'UNAVAILABLE','count'=>0);
+		if(class_exists('MAD4B_Company_Environment_Registry_V2',false)) try {
+			if(MAD4B_Company_Environment_Registry_V2::admin()!==true) {
+				$coverage['company_environments']['state']='SOURCE_PERMISSION_REQUIRED';
+			} else {
+				$company=self::company_capability_rows(MAD4B_Company_Environment_Registry_V2::discover());
+				$items=array_merge($items,$company['rows']);
+				$coverage['company_environments']=array('state'=>$company['invalid_count']?'PARTIAL_INVALID_ROWS':'OBSERVED_CENTRAL_DECLARATIONS',
+					'count'=>count($company['rows']),'scope_count'=>$company['scope_count'],'invalid_count'=>$company['invalid_count'],'remote_sites_queried'=>false);
 			}
 		} catch(Throwable $e) {}
 		usort($items,static function($a,$b){return strcmp($a['id'],$b['id']);});
@@ -257,6 +323,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			if ( ! is_array( $row ) ) continue;
 			$tags = self::tags( $row );
 			if(!empty($row['discovery_only'])) $tags=array_replace($tags,$row['classification_overrides']??array());
+			$tags+=array_fill_keys(self::facet_fields(),'unclassified');
 			foreach($primary_filters as $field=>$value) if(($tags[$field]??null)!==$value) continue 2;
 			foreach ( $filters as $field => $value ) {
 				if ( !self::matches_facet($row,$tags,$field,$value) ) continue 2;

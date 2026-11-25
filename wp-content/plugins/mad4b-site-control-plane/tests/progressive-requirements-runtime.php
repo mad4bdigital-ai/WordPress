@@ -361,4 +361,22 @@ $one=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filte
 check($one['match_count']===1&&!$one['unambiguous']&&$one['auto_selection']===null&&$one['results'][0]['skill_enabled']&&!$one['results'][0]['available'],'Skill must remain non-executable metadata');
 $one=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'remote_operation_parity')));
 check($one['match_count']===1&&!$one['results'][0]['capability_verified']&&$one['results'][0]['remote_parity_reported']&&$one['auto_selection']===null,'Remote record cannot confer execution');
+if(true){
+function rest_get_server(){return new class {
+ public function get_routes(){return array('/fixture/v1/x'=>array(array('show_in_index'=>true,'methods'=>array('GET'=>true,'POST'=>true),'callback'=>function(){throw new RuntimeException('must not execute');}),array('show_in_index'=>false,'methods'=>array('DELETE'=>true))),'/fixture/v1/hidden'=>array(array('show_in_index'=>false,'methods'=>array('GET'=>true))));}
+};}
+class MAD4B_Company_Environment_Registry_V2 {
+ public static function admin(){return !empty($GLOBALS['company_fixture_admin']);}
+ public static function discover(){return array('fixture'=>array('company_id'=>'fixture','environments'=>array('staging'=>array('company_id'=>'fixture','environment'=>'staging','capabilities'=>array('content.read'=>array('candidate_available'=>true,'execute_authorized'=>true))))));}
+}
+}
+$fed=MAD4B_SCP_Progressive_Operation_Discovery::federated_catalog($base);
+check($fed['source_coverage']['company_environments']['state']==='SOURCE_PERMISSION_REQUIRED','Company source permission cannot be bypassed');
+check($fed['source_coverage']['rest_routes']['count']===1&&$fed['source_coverage']['rest_routes']['method_count']===2,'Only indexed route methods included');
+$rest=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'rest_routes','rest_method'=>'POST')));
+check($rest['match_count']===1&&!$rest['results'][0]['permission_evaluated']&&!$rest['results'][0]['available']&&$rest['auto_selection']===null,'REST metadata not invocation');
+$GLOBALS['company_fixture_admin']=true;
+$c=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('company'=>'fixture','environment'=>'staging')));
+check($c['match_count']===1&&$c['results'][0]['candidate_reported']&&!$c['results'][0]['capability_verified']&&!isset($c['results'][0]['execute_authorized']),'Company declaration cannot convey grants');
+unset($GLOBALS['company_fixture_admin']);
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
