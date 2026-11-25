@@ -19,3 +19,13 @@ class MetaFields(unittest.TestCase):
             result = field_type_drift(a,{('tour',):row})
             self.assertEqual(result['differences'],[])
             self.assertEqual(result['matched_definitions_unresolved'],1)
+
+    def test_ownership_review_never_proposes_deleting_local_fields(self):
+        from compare import schema_review
+        def change(source, target):
+            return {'definition':'tour','field':'days','source_type':source,'target_type':target}
+        rows = [change(None,'text'),change('number',None),change('number','text')]
+        policy = {'ownership_rules':{'shareable':['provider_definitions']}}
+        self.assertEqual([x['decision'] for x in schema_review(rows,policy)],
+                         ['PRESERVE_TARGET_ONLY','REVIEW_ADDITIVE_DEFINITION','REVIEW_TYPE_MIGRATION'])
+        self.assertEqual(schema_review(rows[1:],{})[0]['decision'],'SOURCE_OWNERSHIP_UNCLASSIFIED')

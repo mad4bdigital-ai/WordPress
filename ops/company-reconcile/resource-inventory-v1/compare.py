@@ -49,6 +49,24 @@ def field_type_drift(source, target):
     return {'matched_definitions_compared': compared, 'matched_definitions_unresolved': unavailable,
             'differences': changes, 'mutation_eligible': False}
 
+def schema_review(differences, policy):
+    """Only field descriptors were observed. Local values and overrides are unknown."""
+    rules = policy.get('ownership_rules', {})
+    shareable = 'provider_definitions' in rules.get('shareable', [])
+    review = []
+    for change in differences:
+        if change['source_type'] is None:
+            decision = 'PRESERVE_TARGET_ONLY'
+        elif not shareable:
+            decision = 'SOURCE_OWNERSHIP_UNCLASSIFIED'
+        elif change['target_type'] is None:
+            decision = 'REVIEW_ADDITIVE_DEFINITION'
+        else:
+            decision = 'REVIEW_TYPE_MIGRATION'
+        review.append({**change, 'decision': decision})
+    return review
+
+
 def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
     if policy.get('contract')!='mad4b.company-start-reconcile-completeness.v1':raise ValueError('POLICY_CONTRACT_INVALID')
     if source.get('contract')!=CONTRACT or target.get('contract')!=CONTRACT:raise ValueError('INVENTORY_CONTRACT_INVALID')
@@ -78,6 +96,8 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
         if not isinstance(a,list) or not isinstance(b,list):observations['jet_definitions'][k]={'state':'NOT_OBSERVED'};continue
         x,y=index(a,('slug',)),index(b,('slug',))
         observations['jet_definitions'][k]={'source_count':len(a),'target_count':len(b),'unresolved_source_identity':len(a)-sum(len(v) for v in x.values()),'unresolved_target_identity':len(b)-sum(len(v) for v in y.values()),'ambiguous_keys':sum(len(v)!=1 for v in x.values())+sum(len(v)!=1 for v in y.values()),'source_only':sorted(k[0] for k in x.keys()-y.keys()),'target_only':sorted(k[0] for k in y.keys()-x.keys()),'meta_field_types':field_type_drift(x,y),'raw_definition_hash_different':sum(x[k][0]['definition_sha256']!=y[k][0]['definition_sha256'] for k in x.keys()&y.keys() if len(x[k])==len(y[k])==1)}
+        fields = observations['jet_definitions'][k]['meta_field_types']
+        fields['ownership_review'] = schema_review(fields['differences'], policy)
     # Existing policy is authoritative for scope; missing adapters are explicit.
     mapping={'target_identity':['identity'],'plugin_activation':['plugins'],'provider_dependency_graph':['plugins','registered_widgets'],'post_taxonomy_schema':['post_types','taxonomies','jet_definitions','definition_tables'],'tenant_field_mapping':['selected_definition_options','jet_definitions'],'wpml_translations':['languages','default_language','wpml_policy_maps'],'jetengine_queries_options':['resources','definition_option_names','selected_definition_options'],'jetsmartfilters_target_index':['resources','definition_tables'],'elementor_theme_conditions':['resources','registered_widgets'],'brand_kit_page_options':['resources','selected_definition_options'],'dynamic_tag_bindings':['registered_widgets'],}
     checks=[]
