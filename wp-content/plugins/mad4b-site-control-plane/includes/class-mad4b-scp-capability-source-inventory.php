@@ -24,7 +24,7 @@ final class MAD4B_SCP_Capability_Source_Inventory {
         // Summary never traverses expensive provider registries. Detail is
         // explicit and limited to one trusted source per call.
         $known = array( 'wordpress_abilities', 'operation_registry', 'managed_skills',
-            'remote_operation_parity', 'host_authorized_external_federation' );
+            'remote_operation_parity', 'runtime_adapter_declarations', 'host_authorized_external_federation' );
         $selected = isset( $input['source_id'] ) ? $input['source_id'] : '';
         if ( ! is_string( $selected ) || ( '' !== $selected && ! in_array( $selected, $known, true ) ) )
             return new WP_Error( 'mad4b_capability_inventory_source_invalid', 'Unknown capability source.' );
@@ -73,6 +73,48 @@ final class MAD4B_SCP_Capability_Source_Inventory {
             $operations_ready ? 'REGISTERED_NOT_AUTHORIZED' : 'PARTIAL_OR_UNAVAILABLE',
             is_array( $operations ) && isset( $operations['count'] ) ? (int) $operations['count'] : null,
             is_array( $operations ) ? (string) ( $operations['state'] ?? 'unknown' ) : 'unavailable' );
+
+        // Observe the existing runtime candidate graph, not a second list of providers.
+        // Candidates are metadata only and never become registered or executable here.
+        if ( 'runtime_adapter_declarations' === $selected ) {
+            $graph = null;
+            try {
+                if ( class_exists( 'MAD4B_SCP_Provider_Compatibility_Certification' )
+                    && function_exists( 'wp_has_ability' ) )
+                    $graph = MAD4B_SCP_Provider_Compatibility_Certification::runtime_candidate_graph();
+            } catch ( Throwable $error ) { $graph = null; }
+            $valid = is_array( $graph ) && is_array( $graph['candidates'] ?? null )
+                && (int) ( $graph['candidate_count'] ?? -1 ) === count( $graph['candidates'] );
+            $missing = array(); $names = array(); $unclassified = array();
+            if ( $valid ) foreach ( $graph['candidates'] as $candidate ) {
+                if ( ! is_array( $candidate ) || ! is_string( $candidate['ability'] ?? null )
+                    || '' === $candidate['ability'] ) { $valid = false; break; }
+                $name = $candidate['ability'];
+                $names[$name] = true;
+                if ( ! wp_has_ability( $name ) ) $missing[$name] = true;
+                if ( 'REVIEWED_POLICY_OVERLAY' !== ( $candidate['policy_state'] ?? '' ) )
+                    $unclassified[$name] = true;
+            }
+            $sources[0] = self::source( 'runtime_adapter_declarations',
+                ! $valid ? 'UNAVAILABLE' : ( $missing || $unclassified ? 'PARTIAL_OR_UNCLASSIFIED' : 'INVENTORIED_NOT_CERTIFIED' ),
+                $valid ? count( $names ) : null,
+                'Adapter declarations only; missing registration and policy classification are not execution grants.' );
+            if ( $valid ) {
+                $sources[0]['unregistered_abilities'] = array_keys( $missing );
+                $sources[0]['unclassified_abilities'] = array_keys( $unclassified );
+                sort( $sources[0]['unregistered_abilities'], SORT_STRING );
+                sort( $sources[0]['unclassified_abilities'], SORT_STRING );
+                $sources[0]['unregistered_count'] = count( $missing );
+                $sources[0]['unclassified_count'] = count( $unclassified );
+            }
+        }
+        if ( 'operation_registry' === $selected && is_array( $operations ) ) {
+            foreach ( array( 'missing_registered_abilities', 'projection_missing_registered_abilities',
+                'capability_descriptor_blockers', 'optional_unavailable_operations' ) as $key ) {
+                $sources[0][$key] = array_values( array_unique( array_filter( (array) ( $operations[$key] ?? array() ), 'is_string' ) ) );
+                sort( $sources[0][$key], SORT_STRING );
+            }
+        }
 
         $skills = null;
         if ( 'managed_skills' === $selected ) {
