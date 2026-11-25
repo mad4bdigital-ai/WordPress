@@ -1,0 +1,15 @@
+{
+  "contract": "mad4b.strict-source-convergence-policy.v1",
+  "source_parity": "strict_byte_identity",
+  "stable_release_parity": "same_immutable_release",
+  "company_variation": "configuration_only",
+  "runtime_source_drift_allowed": false,
+  "semantic_equivalence_closes_physical_drift": false,
+  "configuration_domains": ["feature_flags", "company_settings", "commercial_policies", "tenant_data", "credentials", "cache", "generated_runtime_files"],
+  "known_third_party_components": ["cpt-woo-integration"],
+  "retired_component_candidates": ["mad4b-jetengine-hub-addon"],
+  "scope_targets": ["toursdev", "wayfa"],
+  "release_authority": "original_existing_preflight_and_execution",
+  "auto_deploy": false,
+  "auto_delete": false
+}
