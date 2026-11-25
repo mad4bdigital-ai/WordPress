@@ -67,9 +67,10 @@ migration authority. Computed table names and untracked third-party plugins
 remain unresolved. Target-only tables are preserved.
 
 Native declaration observation complements source references using the existing
-local identity reader. Reviewed table-name accessors are invoked only when the
-loaded source file matches its reviewed digest; drift is explicit and unknown
-accessors are never executed. WordPress core table names are also observed.
+local identity reader. Known provider table-name methods are parsed as narrow static PHP declarations,
+without executing the accessor or its helper. Whole-file digest drift is
+reported independently; a matching declaration is not package or migration
+parity. Unsupported syntax remains unresolved. WordPress core table names are also observed.
 Plugin activation is recorded for matching loaded declarations, not inferred
 from physical presence. These observations do not prove migration readiness,
 provider ownership for arbitrary tables, or authorize DDL. The currently

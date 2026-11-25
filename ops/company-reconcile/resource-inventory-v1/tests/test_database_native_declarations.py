@@ -23,3 +23,17 @@ class DeclarationTests(unittest.TestCase):
     def test_unobserved_cannot_supply_tables(self):
         self.b['providers'][0]['declaration_observed']=False
         with self.assertRaises(ValueError):d.validate(self.b,self.b)
+
+    def test_same_provider_name_cannot_hide_declaration_drift(self):
+        self.a['providers'][0]['declaration_sha256']='a'*64
+        self.b['providers'][0]['declaration_sha256']='b'*64
+        row=d.review(self.c,self.a,self.b)['tables'][0]
+        self.assertEqual(row['state'],'NATIVE_DECLARATION_DIFFERENCE_REVIEW')
+        self.assertEqual(row['declaration_identity_state'],'STATIC_DECLARATION_DIFFERS')
+        self.assertFalse(row['full_provider_source_parity_verified'])
+    def test_exact_static_declaration_not_full_source_parity(self):
+        self.a['providers'][0]['declaration_sha256']='a'*64
+        self.b['providers'][0]['declaration_sha256']='a'*64
+        row=d.review(self.c,self.a,self.b)['tables'][0]
+        self.assertEqual(row['declaration_identity_state'],'EXACT_STATIC_DECLARATION_MATCH')
+        self.assertFalse(row['full_provider_source_parity_verified'])

@@ -63,13 +63,21 @@ def review(census,source,target):
     a,b=index(source),index(target);rows=[]
     for t in census['tables']:
         name=t['table'];left,right=a.get(name,[]),b.get(name,[])
+        exact_pair=len(left)==len(right)==1 and left[0]['provider']==right[0]['provider']
+        ah=left[0].get('declaration_sha256') if exact_pair else None
+        bh=right[0].get('declaration_sha256') if exact_pair else None
+        declaration_identity=('EXACT_STATIC_DECLARATION_MATCH' if ah and ah==bh else
+                              'STATIC_DECLARATION_DIFFERS' if ah and bh else
+                              'PROVIDER_NAME_ONLY_MATCH' if exact_pair else 'NOT_COMPARABLE')
         state=('PRESERVE_TARGET_ONLY' if t['state']=='PRESERVE_TARGET_ONLY' else
                'DECLARATION_CONFLICT_REVIEW' if len(left)>1 or len(right)>1 else
-               'NATIVE_DECLARATION_MATCH' if left and right and left[0]['provider']==right[0]['provider'] else
+               'NATIVE_DECLARATION_MATCH' if exact_pair and declaration_identity!='STATIC_DECLARATION_DIFFERS' else
                'NATIVE_DECLARATION_DIFFERENCE_REVIEW' if left or right else 'NATIVE_DECLARATION_UNOBSERVED')
         rows.append({'table':name,'schema_state':t['state'],'state':state,
                      'source_providers':[x['provider'] for x in left],'target_providers':[x['provider'] for x in right],
                      'target_activation_observations':[x['plugin_entries'] for x in right],
+                     'declaration_identity_state':declaration_identity,
+                     'full_provider_source_parity_verified':False,
                      'migration_eligible':False,'owner_verified':False})
     return {'contract':'mad4b.database.native-declaration-review.v1','source_sha256':digest(source),
             'target_sha256':digest(target),'census_sha256':digest(census),'tables':rows,
