@@ -56,6 +56,18 @@ def load_module(path:Path,label:str):
     spec.loader.exec_module(m)
     return m
 
+def observe_canonical_plan_source(plan:dict)->dict:
+    here=Path(__file__).resolve()
+    if here.parent.name=='scripts':
+        helper=here.parents[1]/'ops/release-source-host-v1/canonical_source_read.py'
+    else:
+        helper=Path('/opt/mad4b-company-provisioning/bin/release-source-preflight-v1/canonical_source_read.py')
+    reader=load_module(helper,'mad4b_historical_canonical_source_reader')
+    try:
+        return reader.historical_plan_source(plan)
+    except (ValueError,OSError,KeyError,TypeError) as exc:
+        raise Denied('CANONICAL_PLAN_SOURCE_UNVERIFIED') from exc
+
 def utc(value:str)->dt.datetime:
     x=dt.datetime.fromisoformat(value.replace('Z','+00:00'))
     need(x.tzinfo is not None,'HISTORICAL_TIME_MISSING_TZ')
@@ -77,7 +89,12 @@ def evaluate(*,job:str,plan_sha:str,plan_file:Path,grant_file:Path,
     plan=file_json(plan_file)
     need(plan.get('contract')==module.PLAN_CONTRACT and
          plan.get('plan_sha256')==plan_sha,'EXACT_RELEASE_PLAN_NOT_MATCHED')
-    module.confirm_plan(plan,policy,expect_preimage=False)
+    source = observe_canonical_plan_source(plan)
+    try:
+        module.confirm_plan(plan,policy,expect_preimage=False)
+    except module.Denied as exc:
+        # Preserve native refusal as a structured observer result.
+        raise Denied(str(exc)) from exc
     need(plan['company']=='wayfatours' and plan['environment']=='production'
          and plan['site_uuid']=='a3a7cc36-db7e-4a14-8456-b41857def05c',
          'COMPANY_RELEASE_SCOPE_MISMATCH')
@@ -156,6 +173,7 @@ def evaluate(*,job:str,plan_sha:str,plan_file:Path,grant_file:Path,
       'company':plan['company'],'environment':plan['environment'],
       'site_uuid':plan['site_uuid'],'job_id':job,'plan_sha256':plan_sha,
       'git_commit':plan['git_commit'],'files_verified':len(plan['files']),
+      'canonical_source_observation':source,
       'broker_grant_historical_signature_verified':True,
       'host_apply_within_original_signed_window':True,
       'signed_original306_reservation_verified':True,
