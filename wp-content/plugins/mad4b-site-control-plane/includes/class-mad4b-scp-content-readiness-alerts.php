@@ -42,12 +42,18 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
     }
     public static function summary($issues=null) {
         $issues=is_array($issues)?$issues:(array)get_option(self::STORE,array());
-        $summary=array('open'=>0,'critical'=>0,'high'=>0,'medium'=>0,'resolved'=>0,'board_linked'=>0);
+        // Summarize the current ledger only. Resolved archive history has
+        // a separate lifecycle; it is not included in these counters.
+        $summary=array('open'=>0,'critical'=>0,'high'=>0,'medium'=>0,'low'=>0,
+            'unclassified'=>0,'invalid_records'=>0,'resolved'=>0,'board_linked'=>0);
         foreach($issues as $issue) {
+            if(!is_array($issue)){$summary['invalid_records']++;continue;}
             if(($issue['status']??'')==='resolved'){$summary['resolved']++;continue;}
             $summary['open']++;
-            $priority=$issue['severity']??'medium';
-            if(isset($summary[$priority]))$summary[$priority]++;
+            $priority=$issue['severity']??null;
+            if(is_string($priority)&&in_array($priority,array('critical','high','medium','low'),true))
+                $summary[$priority]++;
+            else $summary['unclassified']++;
             if(!empty($issue['board_task_id']))$summary['board_linked']++;
         }
         return $summary;
@@ -503,7 +509,12 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         echo '<p>Source-backed issue ledger. Approved local scheduler reconciles issues; external tasks and messages remain governed separately.</p>';
         echo '<p><a class="button button-secondary" href="'.esc_url(admin_url('admin.php?page='.MAD4B_SCP_Readiness_Workflow_Options::PAGE)).'">Follow-up &amp; Notifications Settings</a></p>';
         if($flash)echo '<div class="notice notice-info"><pre>'.esc_html(wp_json_encode($flash)).'</pre></div>';
-        echo '<h2>Open: '.(int)$counts['open'].' | Critical: '.(int)$counts['critical'].' | High: '.(int)$counts['high'].' | Resolved: '.(int)$counts['resolved'].'</h2>';
+        echo '<h2>Open: '.(int)$counts['open'].' | Critical: '.(int)$counts['critical'].' | High: '.(int)$counts['high']
+            .' | Medium: '.(int)$counts['medium'].' | Low: '.(int)$counts['low']
+            .' | Resolved (current ledger): '.(int)$counts['resolved'].'</h2>';
+        if($counts['unclassified']||$counts['invalid_records'])
+            echo '<p class="description">Unclassified open issues: '.(int)$counts['unclassified']
+                .' | Invalid ledger records: '.(int)$counts['invalid_records'].'</p>';
         if(class_exists('MAD4B_Listing_Media_Diagnostics',false)) {
             $mediaEvidence=MAD4B_Listing_Media_Diagnostics::verification_evidence();
             echo '<h2>Listing media verification (read-only)</h2>';
