@@ -29,3 +29,14 @@ class MetaFields(unittest.TestCase):
         self.assertEqual([x['decision'] for x in schema_review(rows,policy)],
                          ['PRESERVE_TARGET_ONLY','REVIEW_ADDITIVE_DEFINITION','REVIEW_TYPE_MIGRATION'])
         self.assertEqual(schema_review(rows[1:],{})[0]['decision'],'SOURCE_OWNERSHIP_UNCLASSIFIED')
+
+    def test_inherit_definition_even_for_tenant_switch(self):
+        from compare import schema_review
+        policy = {'ownership_rules':{'shareable':['provider_definitions']},
+                  'field_inheritance':{'missing_shared_definition':'inherit','company_text':'preserve',
+                                        'company_option_activation':'preserve','stored_value':'preserve'}}
+        change = {'definition':'package_levels','field':'package_pricing_enabled',
+                  'source_type':'switcher','target_type':None}
+        self.assertEqual(schema_review([change],policy)[0]['decision'],'INHERIT_DEFINITION_ONLY')
+        del policy['field_inheritance']['company_option_activation']
+        self.assertEqual(schema_review([change],policy)[0]['decision'],'REVIEW_ADDITIVE_DEFINITION')

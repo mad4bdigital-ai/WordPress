@@ -53,6 +53,10 @@ def schema_review(differences, policy):
     """Only field descriptors were observed. Local values and overrides are unknown."""
     rules = policy.get('ownership_rules', {})
     shareable = 'provider_definitions' in rules.get('shareable', [])
+    inheritance = policy.get('field_inheritance', {})
+    local = ('company_text', 'company_option_activation', 'stored_value')
+    inherit = (inheritance.get('missing_shared_definition') == 'inherit'
+               and all(inheritance.get(key) == 'preserve' for key in local))
     review = []
     for change in differences:
         if change['source_type'] is None:
@@ -60,7 +64,7 @@ def schema_review(differences, policy):
         elif not shareable:
             decision = 'SOURCE_OWNERSHIP_UNCLASSIFIED'
         elif change['target_type'] is None:
-            decision = 'REVIEW_ADDITIVE_DEFINITION'
+            decision = 'INHERIT_DEFINITION_ONLY' if inherit else 'REVIEW_ADDITIVE_DEFINITION'
         else:
             decision = 'REVIEW_TYPE_MIGRATION'
         review.append({**change, 'decision': decision})

@@ -85,6 +85,12 @@
     "elementor_visual_css_source_readback": "Elementor Kit + Template Custom CSS",
     "elementor_initial_ajax_css_parity": "Elementor + JetEngine + Browser Acceptance"
   },
+  "field_inheritance": {
+    "missing_shared_definition": "inherit",
+    "company_text": "preserve",
+    "company_option_activation": "preserve",
+    "stored_value": "preserve"
+  },
   "ownership_rules": {
     "shareable": [
       "provider_definitions",
