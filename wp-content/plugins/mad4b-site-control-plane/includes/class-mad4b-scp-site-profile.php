@@ -447,15 +447,17 @@ final class MAD4B_SCP_Site_Profile {
 		if ( ! defined( 'ICL_SITEPRESS_VERSION' ) || ! class_exists( 'SitePress', false )
 			|| ! function_exists( 'site_url' ) || ! function_exists( 'apply_filters' )
 			|| ! hash_equals( $stored, self::normalize_origin( site_url( '/' ) ) ) ) return $observed;
-		$code = (string) apply_filters( 'wpml_current_language', '' );
-		if ( 1 !== preg_match( '/^[a-z]{2,8}(?:[-_][a-z0-9]{2,8})?$/Di', $code ) ) return $observed;
+		$code = apply_filters( 'wpml_current_language', '' );
+		if ( ! is_string( $code ) || 1 !== preg_match( '/^[a-z]{2,8}(?:[-_][a-z0-9]{2,8})?$/Di', $code ) ) return $observed;
 		// WPML's active-languages filter can call wp_reset_query(), changing
 		// the currently rendered JetEngine/Elementor listing item on AJAX.
 		// Use WPML's own current-language identity instead. This is read-only
 		// and remains guarded by the exact canonical origin, scheme and host.
 		$sitepress = $GLOBALS['sitepress'] ?? null;
 		if ( ! ( $sitepress instanceof \SitePress ) ) return $observed;
-		if ( ! hash_equals( $code, (string) $sitepress->get_this_lang() )
+		$native_code = $sitepress->get_this_lang();
+		if ( ! is_string( $native_code ) || 1 !== preg_match( '/^[a-z]{2,8}(?:[-_][a-z0-9]{2,8})?$/Di', $native_code ) ) return $observed;
+		if ( ! hash_equals( $code, $native_code )
 			|| ! hash_equals( $stored . '/' . $code, $observed ) ) {
 			// WPML may localize home_url() to /es/ from a same-origin Referer
 			// while both SitePress and wpml_current_language still report en
@@ -470,14 +472,17 @@ final class MAD4B_SCP_Site_Profile {
 			$localized = substr( $observed, strlen( $prefix ) );
 			if ( 1 !== preg_match( '/^[a-z]{2,8}(?:[-_][a-z0-9]{2,8})?$/Di', $localized ) )
 				return $observed;
-			$settings = get_option( 'icl_sitepress_settings', array() );
-			$active = is_array( $settings ) ? (array) ( $settings['active_languages'] ?? array() ) : array();
-			$hidden = is_array( $settings ) ? (array) ( $settings['hidden_languages'] ?? array() ) : array();
-			if ( ! in_array( $localized, $active, true ) || in_array( $localized, $hidden, true ) )
-				return $observed;
 			$code = $localized;
 		}
-		if ( ! hash_equals( $stored . '/' . $code, $observed ) ) return $observed;
+		// Apply the same exact registered-language test to synchronous and
+		// asynchronous requests. Do not call wpml_active_languages, which
+		// can reset the current Elementor/JetEngine listing query.
+		$settings = get_option( 'icl_sitepress_settings', array() );
+		$active = is_array( $settings ) ? ( $settings['active_languages'] ?? null ) : null;
+		$hidden = is_array( $settings ) ? ( $settings['hidden_languages'] ?? array() ) : null;
+		if ( ! is_array( $active ) || ! is_array( $hidden )
+			|| ! in_array( $code, $active, true ) || in_array( $code, $hidden, true )
+			|| ! hash_equals( $stored . '/' . $code, $observed ) ) return $observed;
 		if ( ! empty( $_SERVER['HTTP_HOST'] ) ) {
 			$expected_host = strtolower( (string) wp_parse_url( $stored, PHP_URL_HOST ) );
 			$request_host = strtolower( rtrim( (string) preg_replace( '/:[0-9]+$/', '', (string) $_SERVER['HTTP_HOST'] ), '.' ) );

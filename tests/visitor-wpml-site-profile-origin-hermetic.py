@@ -29,7 +29,7 @@ function get_option($key, $fallback = null) {
     );
     return $fallback;
 }
-function apply_filters($name, $fallback = '') { return $GLOBALS['case']['wpml_code']; }
+function apply_filters($name, $fallback = '') { if ($name === 'wpml_active_languages') throw new RuntimeException('Query-resetting filter must not run'); return $GLOBALS['case']['wpml_code']; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_doing_ajax() { return $GLOBALS['case']['ajax']; }
 function absint($value) { return abs((int) $value); }
@@ -41,10 +41,18 @@ $defaults = array('observed'=>$base, 'siteurl'=>$base, 'wpml_code'=>'en',
 $cases = REST_REQUEST ? array(
   array('rest-localized-language', array('observed'=>$base.'/es/'), $base),
   array('rest-hidden-locale-denied', array('observed'=>$base.'/es/', 'hidden'=>array('es')), $base.'/es'),
+  array('rest-hidden-exact-native-code-denied', array('observed'=>$base.'/en/', 'hidden'=>array('en')), $base.'/en'),
+  array('rest-unregistered-exact-native-code-denied', array('observed'=>$base.'/fr/', 'wpml_code'=>'fr','sitepress_code'=>'fr'), $base.'/fr'),
   array('rest-foreign-host-denied', array('observed'=>$base.'/es/', 'host'=>'other.example.test'), $base.'/es'),
 ) : array(
   array('canonical-home', array(), $base),
   array('synchronous-native-language', array('observed'=>$base.'/en/'), $base),
+  array('sync-hidden-native-language-denied', array('observed'=>$base.'/en/', 'hidden'=>array('en')), $base.'/en'),
+  array('sync-inactive-native-language-denied', array('observed'=>$base.'/en/', 'active'=>array('es')), $base.'/en'),
+  array('sync-invalid-active-list-denied', array('observed'=>$base.'/en/', 'active'=>'en'), $base.'/en'),
+  array('sync-invalid-hidden-list-denied', array('observed'=>$base.'/en/', 'hidden'=>'es'), $base.'/en'),
+  array('sync-invalid-native-code-denied', array('observed'=>$base.'/en/', 'sitepress_code'=>array('en')), $base.'/en'),
+  array('sync-invalid-filter-code-denied', array('observed'=>$base.'/en/', 'wpml_code'=>array('en')), $base.'/en'),
   array('synchronous-mismatched-language-denied', array('observed'=>$base.'/es/'), $base.'/es'),
   array('ajax-localized-language', array('observed'=>$base.'/es/', 'ajax'=>true), $base),
   array('ajax-hidden-language-denied', array('observed'=>$base.'/es/', 'ajax'=>true, 'hidden'=>array('es')), $base.'/es'),
@@ -88,7 +96,7 @@ def main():
             if "PASS: " not in result.stdout:
                 raise SystemExit("FAIL: " + mode + " PHP assertions lack PASS")
             print(result.stdout.strip())
-    print("PASS: 14 original Site Profile normal/AJAX/REST positive and denial assertions")
+    print("PASS: 22 original Site Profile normal/AJAX/REST positive and denial assertions")
 
 if __name__ == "__main__":
     main()
