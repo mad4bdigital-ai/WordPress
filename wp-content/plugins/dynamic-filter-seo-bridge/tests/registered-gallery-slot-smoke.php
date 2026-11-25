@@ -17,7 +17,8 @@ $initial=$ref->getMethod('initialGalleryItems');check($initial->invoke($bg,new s
 $definition=['dfsb_background_gallery_meta_taxonomy'=>'custom-place','dfsb_background_gallery_meta_key'=>'Gallery_Case','dfsb_background_gallery_media_policy'=>'shared_only','dfsb_background_gallery_meta_scope'=>'term'];
 $options[$opt]['exact']=['id'=>'exact','type'=>'gallery','term_gallery'=>$definition];
 check($slots->matchingTermGallerySlot($definition)==='exact','unique exact match');
-foreach(['dfsb_background_gallery_meta_key'=>'gallery_case','dfsb_background_gallery_media_policy'=>'mixed','dfsb_background_gallery_meta_taxonomy'=>'other','dfsb_background_gallery_meta_scope'=>'term_then_template'] as $k=>$v){$bad=$definition;$bad[$k]=$v;check($slots->matchingTermGallerySlot($bad)==='','reject mismatched '.$k);}
+$withTemplate=$definition;$withTemplate['dfsb_background_gallery_meta_scope']='term_then_template';check($slots->matchingTermGallerySlot($withTemplate)==='exact','template fallback retains matching term source');
+foreach(['dfsb_background_gallery_meta_key'=>'gallery_case','dfsb_background_gallery_media_policy'=>'mixed','dfsb_background_gallery_meta_taxonomy'=>'other','dfsb_background_gallery_meta_scope'=>'template'] as $k=>$v){$bad=$definition;$bad[$k]=$v;check($slots->matchingTermGallerySlot($bad)==='','reject mismatched '.$k);}
 $options[$opt]['second']=['id'=>'second','type'=>'gallery','term_gallery'=>$definition];check($slots->matchingTermGallerySlot($definition)==='','ambiguous match');$options[$opt]['second']['enabled']=false;check($slots->matchingTermGallerySlot($definition)==='exact','disabled duplicate excluded');
 $options[$opt]['broken']=['id'=>'broken','type'=>'gallery','term_gallery'=>['invalid'=>true]];check(!$slots->get('broken')['enabled'],'invalid definition does not use generic fallback');
 echo "PASS: registered gallery discovery, disabled/type/unknown/virtual rejection, empty fallback\n";

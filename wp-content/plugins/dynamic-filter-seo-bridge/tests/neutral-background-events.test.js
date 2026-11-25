@@ -19,4 +19,11 @@ assert.equal(container.children[0].children[0].className,'dfsb-background-stage_
 const vars=container.children[0].style.values;assert.equal(vars['--dfsb-background-fit'],'contain');assert.equal(vars['--etg-dfsb-background-fit'],'contain');assert.equal(vars['--dfsb-background-position'],'right bottom');assert.equal(vars['--etg-dfsb-background-position'],'right bottom');
 assert.deepEqual(seen.map(e=>e.type),['dfsb/background-policy-applied','etg-dfsb/background-policy-applied']);assert.equal(seen[0].detail,seen[1].detail);
 const css=read('css/container-dynamic-background.css');for(const id of ['dynamic-background','dynamic-background--frame-first_child','background-stage','background-stage__slide','background-stage__overlay'])assert.ok(css.includes(':is(.dfsb-'+id+', .etg-dfsb-'+id+')'));
+// Execute the actual render function with isolated rendering dependencies.
+const code=read('js/container-dynamic-background.js');const start=code.indexOf('    function render(el, incoming, options)'),end=code.indexOf('    function init(el)',start);
+const frame=element(),state={stage:element(),items:[]};frame.setAttribute('data-dfsb-background-template-gallery','[]');frame.setAttribute('data-dfsb-background-source','registered_slot');
+const rc={ensureStage:()=>state,configure(){},intValue:(v,f)=>f,backgroundAttribute:(el,k)=>el.getAttribute('data-dfsb-background-'+k),uniqueGallery:items=>items,suitabilityPolicy:()=>({name:'any',empty:'hide'}),suitableGallery:(el,items)=>items,readFallback:()=>[],effectiveItems:(st,items)=>items,document:{dispatchEvent(){}},CustomEvent,clearTimer(){},buildSlides(){},safeBackgroundUrl:url=>'url("'+url+'")',playback:()=> 'static',activate(){},schedule(){}};
+vm.runInNewContext(code.slice(start,end),rc);
+rc.render(frame,[{url:'/selected.jpg'}],{});assert.equal(frame.style.backgroundImage,'url("/selected.jpg")');rc.render(frame,[],{});assert.equal(frame.style.backgroundImage,'none');
+frame.setAttribute('data-dfsb-background-frame-scope','first_child');rc.render(frame,[{url:'/template.jpg'}],{});assert.equal(frame.style.values['--dfsb-first-frame'],'url("/template.jpg")');rc.render(frame,[],{});assert.equal(frame.style.values['--dfsb-first-frame'],'none');
 console.log('DFSB_NEUTRAL_BACKGROUND_AND_EVENTS: PASS');

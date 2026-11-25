@@ -123,8 +123,8 @@ final class ContentSlotRegistry {
         return array('dfsb_background_gallery_meta_taxonomy'=>$taxonomy,'dfsb_background_gallery_meta_key'=>$field,'dfsb_background_gallery_media_policy'=>$policy,'dfsb_background_gallery_meta_scope'=>'term');
     }
     public function matchingTermGallerySlot(array $settings):string {
-        // Template fallback is a separate owner and cannot be inferred from a term slot.
-        if(($settings['dfsb_background_gallery_meta_scope']??'term_then_template')!=='term')return '';
+        // The term slot resolves only selected terms. The rendered template retains its own fallback.
+        if(!in_array($settings['dfsb_background_gallery_meta_scope']??'term_then_template',array('term','term_then_template'),true))return '';
         $definition=self::termGalleryDefinition($settings);if(!$definition)return '';
         $matches=array();foreach($this->all() as $id=>$slot){
             if(!empty($slot['enabled'])&&($slot['type']??'')==='gallery'&&($slot['term_gallery']??array())===$definition)$matches[]=$id;

@@ -340,6 +340,13 @@
         document.dispatchEvent(new CustomEvent('etg-dfsb/background-policy-applied', { detail: policyDetail }));
         clearTimer(state);
         state.items = items;
+        // The server's first-paint image must not outlive the selected gallery.
+        // Only manage inline first-frame styling for an explicitly template-bound gallery.
+        if (backgroundAttribute(el, 'template-gallery') !== null && el.style) {
+            var firstFrame = items.length ? safeBackgroundUrl(items[0].url) : 'none';
+            if (backgroundAttribute(el, 'frame-scope') === 'first_child') { el.style.setProperty('--dfsb-first-frame', firstFrame); }
+            else { el.style.backgroundImage = firstFrame; }
+        }
         if (!items.length) {
             state.stage.setAttribute('hidden', 'hidden');
             buildSlides(state, []);

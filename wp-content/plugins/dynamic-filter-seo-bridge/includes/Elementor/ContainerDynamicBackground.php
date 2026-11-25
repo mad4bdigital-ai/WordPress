@@ -432,6 +432,10 @@ final class ContainerDynamicBackground {
             'data-etg-dfsb-background-tablet' => $this->behavior((string)($settings['etg_dfsb_background_tablet_behavior'] ?? 'inherit')),
             'data-etg-dfsb-background-mobile' => $this->behavior((string)($settings['etg_dfsb_background_mobile_behavior'] ?? 'inherit')),
         );
+        if(!empty($matched)&&($settings['dfsb_background_gallery_meta_scope']??'term_then_template')==='term_then_template'){
+            // This owner is the rendered Elementor document, never an ID or key from AJAX.
+            $attrs['data-etg-dfsb-background-template-gallery']=$this->encode($this->templateGalleryItems($element,$settings,$limit,$minimum));
+        }
         // Mirror only immutable background settings, not mutable AJAX gallery data.
         foreach ($attrs as $name => $value) {
             if (0 === strpos($name, 'data-etg-dfsb-background-')) {
@@ -490,6 +494,13 @@ final class ContainerDynamicBackground {
 
         if ($items && count($items) < $minimum) { $items = array($items[0]); }
         return array_slice($this->normalizeGallery($items, $limit), 0, $limit);
+    }
+
+    private function templateGalleryItems($element,array $settings,int $limit,int $minimum):array {
+        $settings['dfsb_background_gallery_meta_scope']='template';
+        $items=PortableMediaGallery::fromConfiguredMeta($element,$settings);
+        if($items&&count($items)<$minimum)$items=array($items[0]);
+        return $this->normalizeGallery($items,$limit);
     }
 
     private function fallbackItems($element, string $mode): array {

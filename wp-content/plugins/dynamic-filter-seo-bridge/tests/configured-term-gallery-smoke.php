@@ -8,8 +8,8 @@ function sanitize_text_field($v){return trim(strip_tags((string)$v));}
 function wp_parse_url($v,$component=-1){return parse_url($v,$component);}
 class WP_Term {public function __construct(public int $term_id,public string $taxonomy,public string $slug){}}
 function get_term($id,$tax){return $GLOBALS['terms'][$id]??null;}
-function get_post_type($id){return $id===17?'elementor_library':'';}
-function get_post_meta($id,$key,$single){$GLOBALS['postReads'][]=[$id,$key];return ['shared:template.jpg'];}
+function get_post_type($id){return in_array($id,[17,18],true)?'elementor_library':'';}
+function get_post_meta($id,$key,$single){$GLOBALS['postReads'][]=[$id,$key];return ['shared:'.($id===17?'template.jpg':'other-template.jpg')];}
 function get_term_meta($id,$key,$single){$GLOBALS['reads'][]=[$id,$key];return $GLOBALS['meta'][$id][$key]??[];}
 function check($v,$m){if(!$v)throw new RuntimeException($m);}
 define('ABSPATH',__DIR__);$root=dirname(__DIR__);require $root.'/includes/Runtime/LegacyOptionMirror.php';foreach(['ContentSlotRegistry','PresentationResolver','PortableMediaGallery','SharedMediaSources'] as $class)require $root.'/includes/Presentation/'.$class.'.php';
@@ -34,5 +34,13 @@ $options=[ContentSlotRegistry::OPTION_NAME=>['exact'=>['id'=>'exact','type'=>'ga
 check($r->slotGallery('exact',$c,5)===$r->configuredTermGallery($s,$c,5),'registered gallery and initial resolver parity');
 check($r->slot('exact',$c)==='','shared gallery does not expose unrelated local IDs');
 $missing=$c;$missing['term_sets']['place']=[];check($r->slotGallery('exact',$missing,5)===[],'no unrelated media fallback');
+require $root.'/includes/Elementor/ContainerDynamicBackground.php';
+$bg=new \DynamicFilterSEOBridge\Elementor\ContainerDynamicBackground($r,new ContentSlotRegistry());
+$method=(new ReflectionClass($bg))->getMethod('templateGalleryItems');
+$other=new class {public function get_document(){return new class {public function get_main_id(){return 18;}};}};
+$reads=[];$postReads=[];
+check(array_column($method->invoke($bg,$element,$s,8,2),'url')===['https://media.example.com/template.jpg'],'rendered template fallback');
+check(array_column($method->invoke($bg,$other,$s,8,2),'url')===['https://media.example.com/other-template.jpg'],'separate template owner');
+check($postReads===[[17,'Gallery_Case'],[18,'Gallery_Case']]&&!$reads,'template fallback reads only exact document field');
 echo "PASS: configured taxonomy/key, selected terms, balanced dedup, source policy, evidence and template isolation\n";
 }

@@ -226,15 +226,20 @@
     function isBackgroundContainer(el) {
         return readPresentationAttribute(el, 'background-source') !== null;
     }
+    function templateGallery(el) {
+        var raw = readPresentationAttribute(el, 'background-template-gallery');
+        if (raw === null) return null;
+        try { var items = JSON.parse(raw); return Array.isArray(items) ? items : []; } catch (error) { return []; }
+    }
     function remember(el) {
         if (!initialValues || initialValues.has(el)) { return; }
         initialValues.set(el, { html: isBackgroundContainer(el) ? null : el.innerHTML, text: isBackgroundContainer(el) ? null : el.textContent, href: el.hasAttribute('href') ? el.getAttribute('href') : null, src: el.hasAttribute('src') ? el.getAttribute('src') : null, srcset: el.hasAttribute('srcset') ? el.getAttribute('srcset') : null, gallery: readGalleryAttribute(el), attachmentId: readPresentationAttribute(el, 'attachment-id'), backgroundImage: el.style && typeof el.style.backgroundImage !== 'undefined' ? el.style.backgroundImage : null });
     }
     function restoreAttribute(el, name) { if (!initialValues) { return; } var original = initialValues.get(el); if (!original) { return; } var value = original[name]; if (value === null || typeof value === 'undefined') { el.removeAttribute(name); } else { el.setAttribute(name, value); } }
     function syncSectionVisibility(el) { if (!el || typeof el.closest !== 'function') { return; } var section = el.closest('[data-dfsb-live-section],[data-etg-dfsb-live-section]'); if (!section) { return; } var text = (section.textContent || '').replace(/\s+/g, ' ').trim(); if (text) { section.removeAttribute('hidden'); } else { section.setAttribute('hidden', 'hidden'); } }
-    function restoreElement(el) { if (!initialValues) { return; } var original = initialValues.get(el); if (!original) { return; } if (original.html !== null) { el.innerHTML = original.html; } restoreAttribute(el, 'href'); restoreAttribute(el, 'src'); restoreAttribute(el, 'srcset'); writeGalleryAttribute(el, original.gallery); writePresentationAttribute(el, 'attachment-id', original.attachmentId); if (el.style && original.backgroundImage !== null) { el.style.backgroundImage = original.backgroundImage; } writePresentationAttribute(el, 'live-content', null); writePresentationAttribute(el, 'live-html', null); if (boundGroups) { boundGroups.delete(el); } if (isBackgroundContainer(el)) {
+    function restoreElement(el) { if (!initialValues) { return; } var original = initialValues.get(el); if (!original) { return; } if (original.html !== null) { el.innerHTML = original.html; } restoreAttribute(el, 'href'); restoreAttribute(el, 'src'); restoreAttribute(el, 'srcset'); var template = templateGallery(el); var restoredGallery = template === null ? original.gallery : JSON.stringify(template); writeGalleryAttribute(el, restoredGallery); writePresentationAttribute(el, 'attachment-id', original.attachmentId); if (el.style && original.backgroundImage !== null) { el.style.backgroundImage = original.backgroundImage; } writePresentationAttribute(el, 'live-content', null); writePresentationAttribute(el, 'live-html', null); if (boundGroups) { boundGroups.delete(el); } if (isBackgroundContainer(el)) {
         el.removeAttribute('data-dfsb-media-last-applied');
-        var gallery = []; try { gallery = JSON.parse(original.gallery || '[]'); } catch (error) { gallery = []; }
+        var gallery = []; try { gallery = JSON.parse(restoredGallery || '[]'); } catch (error) { gallery = []; }
         emitDFSBEvent('dfsb/media-updated', { source: 'archive_fallback', target: 'gallery', gallery: Array.isArray(gallery) ? gallery : [], element: el, slot: readPresentationAttribute(el, 'media-slot') || '' });
     } else { syncSectionVisibility(el); } }
     function elementGroup(el) { var own = (el.getAttribute('data-etg-dfsb-group') || '').trim(); if (own) { return own; } if (typeof el.closest === 'function') { var parent = el.closest('[data-etg-dfsb-group]'); if (parent) { return (parent.getAttribute('data-etg-dfsb-group') || '').trim(); } } return 'auto'; }
@@ -291,6 +296,8 @@
             remember(el);
             var fallback = []; try { fallback = JSON.parse(readPresentationAttribute(el, 'background-fallback') || '[]'); } catch (error) { fallback = []; }
             if (!Array.isArray(fallback)) { fallback = []; }
+            var template = templateGallery(el);
+            if (template !== null) { fallback = template; }
             writeGalleryAttribute(el, JSON.stringify(fallback));
             if (boundGroups) { boundGroups.delete(el); }
             emitDFSBEvent('dfsb/media-updated', { group: key, target: 'gallery', gallery: fallback, element: el });
@@ -348,7 +355,7 @@
         if (target === 'auto') { target = String(el.tagName || '').toLowerCase() === 'img' ? 'src' : 'background'; }
         if (target === 'src') { if (url) { el.setAttribute('src', url); el.removeAttribute('srcset'); writePresentationAttribute(el, 'attachment-id', image && image.id ? String(image.id) : null); } else { restoreAttribute(el, 'src'); restoreAttribute(el, 'srcset'); var initial = initialValues && initialValues.get(el); writePresentationAttribute(el, 'attachment-id', initial ? initial.attachmentId : null); } }
         else if (target === 'background') { if (el.style) { el.style.backgroundImage = url ? 'url("' + url.replace(/"/g, '%22') + '")' : ''; } }
-        else if (target === 'gallery') { var json = JSON.stringify(gallery); writeGalleryAttribute(el, json); }
+        else if (target === 'gallery') { var template = templateGallery(el); if (!gallery.length && template !== null) { gallery = template; } var json = JSON.stringify(gallery); writeGalleryAttribute(el, json); }
         if (boundGroups) { boundGroups.set(el, key); }
         emitDFSBEvent('dfsb/media-updated', { group: key, slot: slot, target: target, image: image || { id: 0, url: '' }, gallery: gallery, element: el });
     }
