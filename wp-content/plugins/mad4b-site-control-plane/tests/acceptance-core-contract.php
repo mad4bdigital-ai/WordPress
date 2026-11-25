@@ -84,6 +84,11 @@ $semantic_other = ( new MAD4B_SCP_Acceptance_Verdict_Reducer() )->reduce( array(
 ) );
 expect_true( 'INCOMPLETE_EVIDENCE' === $semantic_other['overall_evidence_status'],
     'missing genuinely required semantic/server evidence still blocks' );
+foreach (array(array(),array('semantic_parity_verified'=>false),array('semantic_parity_verified'=>'true')) as $verification) {
+    $missing = (new MAD4B_SCP_Acceptance_Verdict_Reducer())->reduce(array('requested_suite'=>'semantic','verdict'=>'PASS','verification'=>$verification,'incomplete_evidence'=>array('browser_runtime_not_observed')));
+    expect_true('PASS'===$missing['verdict']&&'INCOMPLETE_EVIDENCE'===$missing['overall_evidence_status']&&in_array('semantic_parity_not_verified',$missing['incomplete_evidence'],true)&&false===$missing['authorizing'],'reported PASS cannot replace measured semantic verification');
+}
+
 expect_true( false === $run['result']['browser_evidence_required_for_this_suite']
  && 'NOT_APPLICABLE' === $run['result']['verification']['browser_evidence_status'],
  'unrequested browser evidence is NOT_APPLICABLE rather than a global blocker' );
