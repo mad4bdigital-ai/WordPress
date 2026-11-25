@@ -1,0 +1,8 @@
+assets/fluent-ages-20261103-r2.css
+assets/fluent-ages.css
+assets/fluent-ages.js
+includes/admin.php
+includes/age-aware-stay.php
+includes/fluent-age-policy.php
+includes/fluent-forms.php
+mad4b-age-occupancy-registry.php

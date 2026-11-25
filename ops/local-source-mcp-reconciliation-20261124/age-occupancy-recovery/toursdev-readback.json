@@ -1,0 +1,1 @@
+{"checks":{"valid_0":true,"valid_2.99":true,"valid_3":true,"valid_120":true,"invalid_0":true,"invalid_1":true,"invalid_2":true,"invalid_3":true,"invalid_4":true,"invalid_5":true,"invalid_6":true,"decimal_cents":true,"neutral_collect_only":true,"count_limit":true,"ages_count_mismatch":true,"decimal_age_collection":true},"passed":16,"total":16}
