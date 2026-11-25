@@ -78,10 +78,10 @@ def schema_review(differences, policy):
     return review
 
 
-def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
+def plan(source,target,policy,expected_uuid,expected_origin,previous=None,*,expected_environment="staging"):
     if policy.get('contract')!='mad4b.company-start-reconcile-completeness.v1':raise ValueError('POLICY_CONTRACT_INVALID')
     if source.get('contract')!=CONTRACT or target.get('contract')!=CONTRACT:raise ValueError('INVENTORY_CONTRACT_INVALID')
-    if source.get('origin')!='https://tours.dev.mad4b.com' or source.get('enrolled') is not True or target.get('enrolled') is not True or target.get('site_uuid')!=expected_uuid or target.get('origin')!=expected_origin or target.get('environment')!='staging':raise ValueError('TARGET_OR_SOURCE_IDENTITY_MISMATCH')
+    if source.get('origin')!='https://tours.dev.mad4b.com' or source.get('enrolled') is not True or target.get('enrolled') is not True or target.get('site_uuid')!=expected_uuid or target.get('origin')!=expected_origin or target.get('environment')!=expected_environment or not isinstance(expected_environment,str) or not expected_environment or expected_uuid==source.get('site_uuid'):raise ValueError('TARGET_OR_SOURCE_IDENTITY_MISMATCH')
     observations={}
     for k in ('plugins','post_types','taxonomies','definition_tables','wpml_translation_policy','selected_definition_options'):
         observations[k]=compare_map(source[k],target[k])
@@ -232,14 +232,16 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
         fields = sorted({field for lane in lanes for field in inputs.get(lane,(lane,))})
         fingerprints[check] = digest([[field,observation(source,field,check),
                                       observation(target,field,check)] for field in fields])
-    scope = digest([source['site_uuid'],target['site_uuid'],expected_origin,digest(policy)])
+    scope_parts=[source['site_uuid'],target['site_uuid'],expected_origin,digest(policy)]
+    if expected_environment!='staging':scope_parts.append(expected_environment)
+    scope=digest(scope_parts)
     baseline = None
     if previous is not None:
         if previous.get('scope') != scope or not isinstance(previous.get('fingerprints'),dict):
             raise ValueError('INVENTORY_BASELINE_SCOPE_MISMATCH')
         baseline = previous['fingerprints']
     affected = schedule(checks,policy.get('check_dependencies',{}),fingerprints,baseline)
-    return {'contract':'mad4b.company.resource.reconcile.observation.v1','source_site_uuid':source['site_uuid'],'target_site_uuid':target['site_uuid'],'target_origin':expected_origin,'source_inventory_sha256':digest(source),'target_inventory_sha256':digest(target),'policy_sha256':digest(policy),'observations':observations,'checks':checks,'reinspection_order':affected,'inventory_baseline':{'scope':scope,'fingerprints':fingerprints},'read_only':True,'authorizing':False,'mutation_performed':False,'reconcile_closure_accepted':False}
+    return {'contract':'mad4b.company.resource.reconcile.observation.v1','source_site_uuid':source['site_uuid'],'target_site_uuid':target['site_uuid'],'target_origin':expected_origin,'target_environment':expected_environment,'source_inventory_sha256':digest(source),'target_inventory_sha256':digest(target),'policy_sha256':digest(policy),'observations':observations,'checks':checks,'reinspection_order':affected,'inventory_baseline':{'scope':scope,'fingerprints':fingerprints},'read_only':True,'authorizing':False,'mutation_performed':False,'reconcile_closure_accepted':False}
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True);p.add_argument('--target',type=Path,required=True);p.add_argument('--policy',type=Path,required=True);p.add_argument('--target-uuid',required=True);p.add_argument('--target-origin',required=True);a=p.parse_args()
     print(json.dumps(plan(*[json.loads(x.read_text()) for x in (a.source,a.target,a.policy)],a.target_uuid,a.target_origin),ensure_ascii=False,indent=2))
