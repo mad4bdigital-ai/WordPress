@@ -26,3 +26,9 @@ A recorded decision is not independent validation of test execution.
 No report grants deployment or retirement authority. Do not import the
 generated report or turn an archived snapshot into executable code merely
 to increase matching counts.
+
+The report also classifies exact evidence-only review artifacts independently
+from semantic decisions. All touched paths must be in recognized review-only
+locations, present and byte-identical at the target. Mixed source/evidence
+commits and intermediate drift remain unreviewed. This observation neither
+certifies runtime behavior nor authorizes repository retirement.

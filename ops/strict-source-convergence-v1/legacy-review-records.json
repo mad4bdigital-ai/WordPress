@@ -2334,6 +2334,120 @@
           "oid": "eda47bf7349863af659ee30cb8e3ec6be911e0d1"
         }
       }
+    },
+    "373d3151d75c421760aeb1273943737323a46c3d": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Recovered exact installed recovery source. Fourteen original tests passed, including routing against current enrolled read-only policy, scoped ambiguous hold isolation, no legacy remote fallback, and mocked retry. No issuer or host proof dispatched. Source fc94d24a9563cf16de346207fc70d927a3b3f0de.",
+      "target_paths": {
+        "ops/central-execution-coordinator/host-principal-v2-recovery/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0961da8bcaab84c1d876eec97da190f174dfd57c"
+        },
+        "ops/central-execution-coordinator/host-principal-v2-recovery/company-original-authority-auto-recovery.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bd0c2616c0d65ed86d8ea35448e691182e49dbe0"
+        },
+        "ops/central-execution-coordinator/host-principal-v2-recovery/test_hold_isolation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "450981c461e15ba5808df2265cbbafb2953ba29e"
+        },
+        "ops/central-execution-coordinator/host-principal-v2-recovery/test_routing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7600be329aee2c0dc82efd103758090fca4b9bf6"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/host-principal-v2-recovery/test_hold_isolation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "450981c461e15ba5808df2265cbbafb2953ba29e"
+        },
+        "ops/central-execution-coordinator/host-principal-v2-recovery/test_routing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7600be329aee2c0dc82efd103758090fca4b9bf6"
+        }
+      }
+    },
+    "a0282d3676824a98e021650e357cbf020e89665d": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Recovered exact installed recovery source. Fourteen original tests passed, including routing against current enrolled read-only policy, scoped ambiguous hold isolation, no legacy remote fallback, and mocked retry. No issuer or host proof dispatched. Source fc94d24a9563cf16de346207fc70d927a3b3f0de.",
+      "target_paths": {
+        "ops/central-execution-coordinator/host-principal-v2-recovery/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0961da8bcaab84c1d876eec97da190f174dfd57c"
+        },
+        "ops/central-execution-coordinator/host-principal-v2-recovery/company-original-authority-auto-recovery.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "bd0c2616c0d65ed86d8ea35448e691182e49dbe0"
+        },
+        "ops/central-execution-coordinator/host-principal-v2-recovery/test_hold_isolation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "450981c461e15ba5808df2265cbbafb2953ba29e"
+        },
+        "ops/central-execution-coordinator/host-principal-v2-recovery/test_routing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7600be329aee2c0dc82efd103758090fca4b9bf6"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/host-principal-v2-recovery/test_hold_isolation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "450981c461e15ba5808df2265cbbafb2953ba29e"
+        },
+        "ops/central-execution-coordinator/host-principal-v2-recovery/test_routing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7600be329aee2c0dc82efd103758090fca4b9bf6"
+        }
+      }
+    },
+    "72ba94efb061d17a9c1eca00183921802b493dc3": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Seven normalization cases passed through both restored fixture entrypoints. Existing stricter REST true-only policy and request-generation proof retained. Fixtures stop before authority preparation; no live dispatch. Source fc94d24a9563cf16de346207fc70d927a3b3f0de.",
+      "target_paths": {
+        "tests/gateway-singular-preparation-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2ac6d260e7c47cbbcecd71ac19b185b6bfbf9d65"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-transport-routing.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7130a660b9f6dc10156ed53b9e4abaa4f4f2dc8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unified-capability-gateway.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "adf75f8faf7676f1202b06f96e8ccd163cfe63ba"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/gateway-singular-preparation-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "890859aa7b39df6d1f9bafe323d101c2868913c7"
+        }
+      },
+      "evidence_paths": {
+        "tests/gateway-singular-preparation-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2ac6d260e7c47cbbcecd71ac19b185b6bfbf9d65"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/gateway-singular-preparation-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "890859aa7b39df6d1f9bafe323d101c2868913c7"
+        }
+      }
     }
   }
 }

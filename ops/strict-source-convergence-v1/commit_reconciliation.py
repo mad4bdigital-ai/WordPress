@@ -125,6 +125,15 @@ def attach_review_records(repo, observation, records):
         row['semantic_disposition']=record['disposition']
         row['review_rationale']=record['rationale']
         row['review_evidence_paths']=sorted(evidence)
+    # Evidence-only endpoint preservation is a separate observation, not a
+    # semantic review record. Never infer execution or deployment from it.
+    for row in known.values():
+        row['evidence_preservation_state'] = (
+            'EXACT_REVIEW_ARTIFACTS_PRESERVED' if row['paths']
+            and all(evidence_only(p['path']) and p['matches_target']
+                    and p['commit_entry'] is not None for p in row['paths'])
+            else 'NOT_EVIDENCE_ONLY_EXACT')
+    observation['evidence_preservation_states']=dict(Counter(row['evidence_preservation_state'] for row in known.values()))
     observation['review_record_states']=dict(Counter(row.get('review_record_state','UNREVIEWED') for row in known.values()))
     return observation
 

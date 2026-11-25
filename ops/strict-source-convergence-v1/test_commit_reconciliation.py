@@ -75,4 +75,16 @@ class LedgerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'incomplete_review_path_coverage'):
             attach_review_records(self.r,inspect(self.r,base,a,b),record)
 
+    def test_evidence_preservation_separate_from_semantic_review(self):
+        base=self.commit('base',{'one':'x'})
+        a=self.commit('review',{'review/fixture':'artifact'})
+        b=self.commit('mixed',{'review/other':'artifact','one':'changed'})
+        x=attach_review_records(self.r,inspect(self.r,base,b,b),
+             {'contract':'mad4b.commit-reconciliation-review.v1','archive_head':b,'decisions':{}})
+        self.assertEqual(x['evidence_preservation_states']['EXACT_REVIEW_ARTIFACTS_PRESERVED'],1)
+        self.assertEqual(x['review_record_states']['UNREVIEWED'],2)
+        self.assertEqual(x['commits'][0]['evidence_preservation_state'],'EXACT_REVIEW_ARTIFACTS_PRESERVED')
+        self.assertIsNone(x['commits'][0]['semantic_disposition'])
+        self.assertFalse(x['retirement_authorized'])
+
 if __name__=='__main__':unittest.main()
