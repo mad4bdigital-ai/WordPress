@@ -4237,6 +4237,2277 @@
           "oid": "4aeaac87b6cce35fe9d83131aa81d1319be8c759"
         }
       }
+    },
+    "01a5a66e1d9fd674d50cefce02f36d894d610f06": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/native-v3-registrar/HOSTED-SIGNER.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+        },
+        "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0d113e92a3ebda62f7f0d2f5a405ca55341e1921"
+        },
+        "ops/native-v3-registrar/global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35797e3aefc9d0db4b10377135ac16dface1347a"
+        },
+        "ops/native-v3-registrar/hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1675138080e4fbe20af9daf966f7326701da76a4"
+        },
+        "ops/native-v3-registrar/hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b36641b218534c030eb748a96b3d026b46792ed4"
+        },
+        "ops/native-v3-registrar/hosted_signer_status.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "41324b07a7640028d73763d5c78a363dd01267b2"
+        },
+        "ops/native-v3-registrar/mad4b-delegated-signer-init.service": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3e380e26eda8a7cd3a349ed2529f9b0f3a5a8a06"
+        },
+        "ops/native-v3-registrar/native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32"
+        },
+        "ops/native-v3-registrar/owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d2720f71a40e698ac02901c46b802c79d53daffa"
+        },
+        "ops/native-v3-registrar/owner_signer_enrollment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+        },
+        "ops/native-v3-registrar/owner_site_runtime.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3086c9f616246d63d8dd211375b0259a8459483b"
+        },
+        "ops/native-v3-registrar/registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ebc18acdfd8d2c4435a519b7d7e5295c04423a7"
+        },
+        "ops/native-v3-registrar/registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3fd5d295f190e868debe3cd4f888a50fa0edc319"
+        },
+        "ops/native-v3-registrar/remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "055a77ee618334406f0c05589d065637264f1433"
+        },
+        "ops/native-v3-registrar/root_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "79a20da17241c05d0cc56c81d14599da28dd6782"
+        },
+        "ops/native-v3-registrar/site_binding_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a586c99ad03c3e5255b4b5171678b53ba6dfa0c2"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      }
+    },
+    "90424bb3300e979008be144e933fb5e3a5fcf1c8": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/native-v3-registrar/HOSTED-SIGNER.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+        },
+        "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0d113e92a3ebda62f7f0d2f5a405ca55341e1921"
+        },
+        "ops/native-v3-registrar/global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35797e3aefc9d0db4b10377135ac16dface1347a"
+        },
+        "ops/native-v3-registrar/hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1675138080e4fbe20af9daf966f7326701da76a4"
+        },
+        "ops/native-v3-registrar/hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b36641b218534c030eb748a96b3d026b46792ed4"
+        },
+        "ops/native-v3-registrar/hosted_signer_status.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "41324b07a7640028d73763d5c78a363dd01267b2"
+        },
+        "ops/native-v3-registrar/mad4b-delegated-signer-init.service": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3e380e26eda8a7cd3a349ed2529f9b0f3a5a8a06"
+        },
+        "ops/native-v3-registrar/native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32"
+        },
+        "ops/native-v3-registrar/owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d2720f71a40e698ac02901c46b802c79d53daffa"
+        },
+        "ops/native-v3-registrar/owner_signer_enrollment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+        },
+        "ops/native-v3-registrar/owner_site_runtime.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3086c9f616246d63d8dd211375b0259a8459483b"
+        },
+        "ops/native-v3-registrar/registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ebc18acdfd8d2c4435a519b7d7e5295c04423a7"
+        },
+        "ops/native-v3-registrar/registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3fd5d295f190e868debe3cd4f888a50fa0edc319"
+        },
+        "ops/native-v3-registrar/remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "055a77ee618334406f0c05589d065637264f1433"
+        },
+        "ops/native-v3-registrar/root_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "79a20da17241c05d0cc56c81d14599da28dd6782"
+        },
+        "ops/native-v3-registrar/site_binding_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a586c99ad03c3e5255b4b5171678b53ba6dfa0c2"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      }
+    },
+    "a7276de6896c39549a26146528b6935fea0b2e7e": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/native-v3-registrar/HOSTED-SIGNER.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+        },
+        "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0d113e92a3ebda62f7f0d2f5a405ca55341e1921"
+        },
+        "ops/native-v3-registrar/global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35797e3aefc9d0db4b10377135ac16dface1347a"
+        },
+        "ops/native-v3-registrar/hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1675138080e4fbe20af9daf966f7326701da76a4"
+        },
+        "ops/native-v3-registrar/hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b36641b218534c030eb748a96b3d026b46792ed4"
+        },
+        "ops/native-v3-registrar/hosted_signer_status.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "41324b07a7640028d73763d5c78a363dd01267b2"
+        },
+        "ops/native-v3-registrar/mad4b-delegated-signer-init.service": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3e380e26eda8a7cd3a349ed2529f9b0f3a5a8a06"
+        },
+        "ops/native-v3-registrar/native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32"
+        },
+        "ops/native-v3-registrar/owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d2720f71a40e698ac02901c46b802c79d53daffa"
+        },
+        "ops/native-v3-registrar/owner_signer_enrollment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+        },
+        "ops/native-v3-registrar/owner_site_runtime.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3086c9f616246d63d8dd211375b0259a8459483b"
+        },
+        "ops/native-v3-registrar/registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ebc18acdfd8d2c4435a519b7d7e5295c04423a7"
+        },
+        "ops/native-v3-registrar/registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3fd5d295f190e868debe3cd4f888a50fa0edc319"
+        },
+        "ops/native-v3-registrar/remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "055a77ee618334406f0c05589d065637264f1433"
+        },
+        "ops/native-v3-registrar/root_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "79a20da17241c05d0cc56c81d14599da28dd6782"
+        },
+        "ops/native-v3-registrar/site_binding_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a586c99ad03c3e5255b4b5171678b53ba6dfa0c2"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      }
+    },
+    "d1301c7505697346ef6fda9f7539b0313d31d726": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/native-v3-registrar/HOSTED-SIGNER.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+        },
+        "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0d113e92a3ebda62f7f0d2f5a405ca55341e1921"
+        },
+        "ops/native-v3-registrar/global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35797e3aefc9d0db4b10377135ac16dface1347a"
+        },
+        "ops/native-v3-registrar/hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1675138080e4fbe20af9daf966f7326701da76a4"
+        },
+        "ops/native-v3-registrar/hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b36641b218534c030eb748a96b3d026b46792ed4"
+        },
+        "ops/native-v3-registrar/hosted_signer_status.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "41324b07a7640028d73763d5c78a363dd01267b2"
+        },
+        "ops/native-v3-registrar/mad4b-delegated-signer-init.service": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3e380e26eda8a7cd3a349ed2529f9b0f3a5a8a06"
+        },
+        "ops/native-v3-registrar/native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32"
+        },
+        "ops/native-v3-registrar/owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d2720f71a40e698ac02901c46b802c79d53daffa"
+        },
+        "ops/native-v3-registrar/owner_signer_enrollment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+        },
+        "ops/native-v3-registrar/owner_site_runtime.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3086c9f616246d63d8dd211375b0259a8459483b"
+        },
+        "ops/native-v3-registrar/registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ebc18acdfd8d2c4435a519b7d7e5295c04423a7"
+        },
+        "ops/native-v3-registrar/registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3fd5d295f190e868debe3cd4f888a50fa0edc319"
+        },
+        "ops/native-v3-registrar/remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "055a77ee618334406f0c05589d065637264f1433"
+        },
+        "ops/native-v3-registrar/root_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "79a20da17241c05d0cc56c81d14599da28dd6782"
+        },
+        "ops/native-v3-registrar/site_binding_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a586c99ad03c3e5255b4b5171678b53ba6dfa0c2"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      }
+    },
+    "db1301e0773ce840e111c4c0f48bf2c866f2be6a": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archived endpoint retained. All 60 V3 tests passed including new CLI boundary fixtures: retired device prepare denied before original pins loaded, route qualification independently non-authorizing, private input guard, exact scope and adaptive read. No live owner registration or proof issuance. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/native-v3-registrar/HOSTED-SIGNER.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+        },
+        "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0d113e92a3ebda62f7f0d2f5a405ca55341e1921"
+        },
+        "ops/native-v3-registrar/global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35797e3aefc9d0db4b10377135ac16dface1347a"
+        },
+        "ops/native-v3-registrar/hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1675138080e4fbe20af9daf966f7326701da76a4"
+        },
+        "ops/native-v3-registrar/hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b36641b218534c030eb748a96b3d026b46792ed4"
+        },
+        "ops/native-v3-registrar/hosted_signer_status.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "41324b07a7640028d73763d5c78a363dd01267b2"
+        },
+        "ops/native-v3-registrar/mad4b-delegated-signer-init.service": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3e380e26eda8a7cd3a349ed2529f9b0f3a5a8a06"
+        },
+        "ops/native-v3-registrar/native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32"
+        },
+        "ops/native-v3-registrar/owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d2720f71a40e698ac02901c46b802c79d53daffa"
+        },
+        "ops/native-v3-registrar/owner_signer_enrollment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+        },
+        "ops/native-v3-registrar/owner_site_runtime.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3086c9f616246d63d8dd211375b0259a8459483b"
+        },
+        "ops/native-v3-registrar/registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ebc18acdfd8d2c4435a519b7d7e5295c04423a7"
+        },
+        "ops/native-v3-registrar/registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3fd5d295f190e868debe3cd4f888a50fa0edc319"
+        },
+        "ops/native-v3-registrar/remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "055a77ee618334406f0c05589d065637264f1433"
+        },
+        "ops/native-v3-registrar/root_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "79a20da17241c05d0cc56c81d14599da28dd6782"
+        },
+        "ops/native-v3-registrar/site_binding_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a586c99ad03c3e5255b4b5171678b53ba6dfa0c2"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      }
+    },
+    "5a4830462d616a8807ef6eb992947e72640dde37": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archived hosted signer, signed certificate journal and original registry provenance endpoint retained. 60 V3 tests include distinct signed roles, revocation, tamper and rollback refusal, no self-approval, certificate not a grant. No signer initialized or live certificate registered. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/native-v3-registrar/HOSTED-SIGNER.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+        },
+        "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0d113e92a3ebda62f7f0d2f5a405ca55341e1921"
+        },
+        "ops/native-v3-registrar/global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35797e3aefc9d0db4b10377135ac16dface1347a"
+        },
+        "ops/native-v3-registrar/hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1675138080e4fbe20af9daf966f7326701da76a4"
+        },
+        "ops/native-v3-registrar/hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b36641b218534c030eb748a96b3d026b46792ed4"
+        },
+        "ops/native-v3-registrar/hosted_signer_status.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "41324b07a7640028d73763d5c78a363dd01267b2"
+        },
+        "ops/native-v3-registrar/mad4b-delegated-signer-init.service": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3e380e26eda8a7cd3a349ed2529f9b0f3a5a8a06"
+        },
+        "ops/native-v3-registrar/native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32"
+        },
+        "ops/native-v3-registrar/owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d2720f71a40e698ac02901c46b802c79d53daffa"
+        },
+        "ops/native-v3-registrar/owner_signer_enrollment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+        },
+        "ops/native-v3-registrar/owner_site_runtime.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3086c9f616246d63d8dd211375b0259a8459483b"
+        },
+        "ops/native-v3-registrar/registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ebc18acdfd8d2c4435a519b7d7e5295c04423a7"
+        },
+        "ops/native-v3-registrar/registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3fd5d295f190e868debe3cd4f888a50fa0edc319"
+        },
+        "ops/native-v3-registrar/remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "055a77ee618334406f0c05589d065637264f1433"
+        },
+        "ops/native-v3-registrar/root_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "79a20da17241c05d0cc56c81d14599da28dd6782"
+        },
+        "ops/native-v3-registrar/site_binding_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a586c99ad03c3e5255b4b5171678b53ba6dfa0c2"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      }
+    },
+    "714b16635e6e0c1276ff21314e2126bca126fe55": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archived hosted signer, signed certificate journal and original registry provenance endpoint retained. 60 V3 tests include distinct signed roles, revocation, tamper and rollback refusal, no self-approval, certificate not a grant. No signer initialized or live certificate registered. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/native-v3-registrar/HOSTED-SIGNER.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+        },
+        "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0d113e92a3ebda62f7f0d2f5a405ca55341e1921"
+        },
+        "ops/native-v3-registrar/global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35797e3aefc9d0db4b10377135ac16dface1347a"
+        },
+        "ops/native-v3-registrar/hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1675138080e4fbe20af9daf966f7326701da76a4"
+        },
+        "ops/native-v3-registrar/hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b36641b218534c030eb748a96b3d026b46792ed4"
+        },
+        "ops/native-v3-registrar/hosted_signer_status.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "41324b07a7640028d73763d5c78a363dd01267b2"
+        },
+        "ops/native-v3-registrar/mad4b-delegated-signer-init.service": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3e380e26eda8a7cd3a349ed2529f9b0f3a5a8a06"
+        },
+        "ops/native-v3-registrar/native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32"
+        },
+        "ops/native-v3-registrar/owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d2720f71a40e698ac02901c46b802c79d53daffa"
+        },
+        "ops/native-v3-registrar/owner_signer_enrollment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+        },
+        "ops/native-v3-registrar/owner_site_runtime.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3086c9f616246d63d8dd211375b0259a8459483b"
+        },
+        "ops/native-v3-registrar/registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ebc18acdfd8d2c4435a519b7d7e5295c04423a7"
+        },
+        "ops/native-v3-registrar/registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3fd5d295f190e868debe3cd4f888a50fa0edc319"
+        },
+        "ops/native-v3-registrar/remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "055a77ee618334406f0c05589d065637264f1433"
+        },
+        "ops/native-v3-registrar/root_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "79a20da17241c05d0cc56c81d14599da28dd6782"
+        },
+        "ops/native-v3-registrar/site_binding_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a586c99ad03c3e5255b4b5171678b53ba6dfa0c2"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      }
+    },
+    "7c1d734e76c21200b93db4f7e87ba0e55b1a406d": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archived hosted signer, signed certificate journal and original registry provenance endpoint retained. 60 V3 tests include distinct signed roles, revocation, tamper and rollback refusal, no self-approval, certificate not a grant. No signer initialized or live certificate registered. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/native-v3-registrar/HOSTED-SIGNER.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+        },
+        "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0d113e92a3ebda62f7f0d2f5a405ca55341e1921"
+        },
+        "ops/native-v3-registrar/global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35797e3aefc9d0db4b10377135ac16dface1347a"
+        },
+        "ops/native-v3-registrar/hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1675138080e4fbe20af9daf966f7326701da76a4"
+        },
+        "ops/native-v3-registrar/hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b36641b218534c030eb748a96b3d026b46792ed4"
+        },
+        "ops/native-v3-registrar/hosted_signer_status.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "41324b07a7640028d73763d5c78a363dd01267b2"
+        },
+        "ops/native-v3-registrar/mad4b-delegated-signer-init.service": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3e380e26eda8a7cd3a349ed2529f9b0f3a5a8a06"
+        },
+        "ops/native-v3-registrar/native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32"
+        },
+        "ops/native-v3-registrar/owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d2720f71a40e698ac02901c46b802c79d53daffa"
+        },
+        "ops/native-v3-registrar/owner_signer_enrollment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+        },
+        "ops/native-v3-registrar/owner_site_runtime.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3086c9f616246d63d8dd211375b0259a8459483b"
+        },
+        "ops/native-v3-registrar/registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ebc18acdfd8d2c4435a519b7d7e5295c04423a7"
+        },
+        "ops/native-v3-registrar/registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3fd5d295f190e868debe3cd4f888a50fa0edc319"
+        },
+        "ops/native-v3-registrar/remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "055a77ee618334406f0c05589d065637264f1433"
+        },
+        "ops/native-v3-registrar/root_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "79a20da17241c05d0cc56c81d14599da28dd6782"
+        },
+        "ops/native-v3-registrar/site_binding_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a586c99ad03c3e5255b4b5171678b53ba6dfa0c2"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      }
+    },
+    "c25209b78d083c553002e72aac6de2fa930e372a": {
+      "disposition": "SUPERSEDED",
+      "rationale": "Historical device-specific CLI prepare was explicitly retired by 90424bb330. Historical verifier and tests retained; new boundary test confirms no active prepare route, independent original role pins and signed registration intact. No replacement authority issued. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/native-v3-registrar/HOSTED-SIGNER.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d0edee54627a44c9ecca9e58ccfad675526e109a"
+        },
+        "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0d113e92a3ebda62f7f0d2f5a405ca55341e1921"
+        },
+        "ops/native-v3-registrar/global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35797e3aefc9d0db4b10377135ac16dface1347a"
+        },
+        "ops/native-v3-registrar/hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1675138080e4fbe20af9daf966f7326701da76a4"
+        },
+        "ops/native-v3-registrar/hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b36641b218534c030eb748a96b3d026b46792ed4"
+        },
+        "ops/native-v3-registrar/hosted_signer_status.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "41324b07a7640028d73763d5c78a363dd01267b2"
+        },
+        "ops/native-v3-registrar/mad4b-delegated-signer-init.service": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3e380e26eda8a7cd3a349ed2529f9b0f3a5a8a06"
+        },
+        "ops/native-v3-registrar/native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32"
+        },
+        "ops/native-v3-registrar/owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d2720f71a40e698ac02901c46b802c79d53daffa"
+        },
+        "ops/native-v3-registrar/owner_signer_enrollment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "dc8eb68d6caa65ff4cf568be9baf028d02b369b2"
+        },
+        "ops/native-v3-registrar/owner_site_runtime.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3086c9f616246d63d8dd211375b0259a8459483b"
+        },
+        "ops/native-v3-registrar/registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1ebc18acdfd8d2c4435a519b7d7e5295c04423a7"
+        },
+        "ops/native-v3-registrar/registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3fd5d295f190e868debe3cd4f888a50fa0edc319"
+        },
+        "ops/native-v3-registrar/remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "055a77ee618334406f0c05589d065637264f1433"
+        },
+        "ops/native-v3-registrar/root_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "79a20da17241c05d0cc56c81d14599da28dd6782"
+        },
+        "ops/native-v3-registrar/site_binding_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a586c99ad03c3e5255b4b5171678b53ba6dfa0c2"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_hosted_certificate_store.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a1d5d7a864b22807a7427568ef8a518830dff93e"
+        },
+        "tests/test_native_v3_hosted_signer.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988a54c54f8e90efa209cb1c682376539c56dab6"
+        },
+        "tests/test_native_v3_lifecycle_integration.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b4948904c676877e118520747681daf596642705"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_owner_public_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "854c50bc8f6050132a3a39f46608cb3842c0e07b"
+        },
+        "tests/test_native_v3_registrar.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53cae6c8b7dfbf83d74515dde3474f8b9da1a631"
+        },
+        "tests/test_native_v3_registry_provenance.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa9e14da40b1751ec5cd527eedfde2f35fbaffc"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_route_boundary.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "53b7e0e6a852117efac63313a0dc86da16c51d24"
+        }
+      }
+    },
+    "7d76d7e99446062656d8143e5084502ba116ed24": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archive endpoint retained; 23 site binding tests passed for canonical inventory, targeted scope, conflicting identities and adaptive reads. Root-owned fixture mode corrected without changing original guard. No live execution. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/dynamic-site-binding-v1/host_cli_candidate.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55b814f898b5e48044923c8100ace88d6d4a6377"
+        },
+        "ops/dynamic-site-binding-v1/host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3f51f736a44b3f9f5b9573ca426a302d90902a4"
+        },
+        "ops/dynamic-site-binding-v1/read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55e1d5e769b1fd704560169e0f30fdf7337697b0"
+        },
+        "ops/dynamic-site-binding-v1/resolver.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "3273af80255a7f0f414d3064a56c1c7afe9f912f"
+        },
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        }
+      },
+      "evidence_paths": {
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        }
+      }
+    },
+    "8a9d393ada61c42529ba79cbda10f4b28a71ff3c": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archive endpoint retained; 23 site binding tests passed for canonical inventory, targeted scope, conflicting identities and adaptive reads. Root-owned fixture mode corrected without changing original guard. No live execution. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/dynamic-site-binding-v1/host_cli_candidate.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55b814f898b5e48044923c8100ace88d6d4a6377"
+        },
+        "ops/dynamic-site-binding-v1/host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3f51f736a44b3f9f5b9573ca426a302d90902a4"
+        },
+        "ops/dynamic-site-binding-v1/read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55e1d5e769b1fd704560169e0f30fdf7337697b0"
+        },
+        "ops/dynamic-site-binding-v1/resolver.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "3273af80255a7f0f414d3064a56c1c7afe9f912f"
+        },
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        }
+      },
+      "evidence_paths": {
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        }
+      }
+    },
+    "95592bf13ac2f1bcdf5202f4fbed9f943a7a7180": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archive endpoint retained; 23 site binding tests passed for canonical inventory, targeted scope, conflicting identities and adaptive reads. Root-owned fixture mode corrected without changing original guard. No live execution. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/dynamic-site-binding-v1/host_cli_candidate.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55b814f898b5e48044923c8100ace88d6d4a6377"
+        },
+        "ops/dynamic-site-binding-v1/host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3f51f736a44b3f9f5b9573ca426a302d90902a4"
+        },
+        "ops/dynamic-site-binding-v1/read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55e1d5e769b1fd704560169e0f30fdf7337697b0"
+        },
+        "ops/dynamic-site-binding-v1/resolver.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "3273af80255a7f0f414d3064a56c1c7afe9f912f"
+        },
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        }
+      },
+      "evidence_paths": {
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        }
+      }
+    },
+    "b3ae6b6c5c6c439c3b18bdd0864b18847e75de51": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archive endpoint retained; 23 site binding tests passed for canonical inventory, targeted scope, conflicting identities and adaptive reads. Root-owned fixture mode corrected without changing original guard. No live execution. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/dynamic-site-binding-v1/host_cli_candidate.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55b814f898b5e48044923c8100ace88d6d4a6377"
+        },
+        "ops/dynamic-site-binding-v1/host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3f51f736a44b3f9f5b9573ca426a302d90902a4"
+        },
+        "ops/dynamic-site-binding-v1/read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55e1d5e769b1fd704560169e0f30fdf7337697b0"
+        },
+        "ops/dynamic-site-binding-v1/resolver.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "3273af80255a7f0f414d3064a56c1c7afe9f912f"
+        },
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        }
+      },
+      "evidence_paths": {
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        }
+      }
+    },
+    "fbfacf3364a5ff41dcc50cea8ad892d7806d938e": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact archive endpoint retained; 23 site binding tests passed for canonical inventory, targeted scope, conflicting identities and adaptive reads. Root-owned fixture mode corrected without changing original guard. No live execution. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/dynamic-site-binding-v1/host_cli_candidate.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55b814f898b5e48044923c8100ace88d6d4a6377"
+        },
+        "ops/dynamic-site-binding-v1/host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3f51f736a44b3f9f5b9573ca426a302d90902a4"
+        },
+        "ops/dynamic-site-binding-v1/read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55e1d5e769b1fd704560169e0f30fdf7337697b0"
+        },
+        "ops/dynamic-site-binding-v1/resolver.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "3273af80255a7f0f414d3064a56c1c7afe9f912f"
+        },
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        }
+      },
+      "evidence_paths": {
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        }
+      }
+    },
+    "d29c6e9d3fd95c0eabddce07d7639d1be45357ba": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact resolver endpoint and cache epoch observer preserved. 23 resolver tests pass and all six host runtime manifest files byte-match installed sources; cache observer syntax parsed, not executed. No cache mutation. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/dynamic-site-binding-v1/host_cli_candidate.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55b814f898b5e48044923c8100ace88d6d4a6377"
+        },
+        "ops/dynamic-site-binding-v1/host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a3f51f736a44b3f9f5b9573ca426a302d90902a4"
+        },
+        "ops/dynamic-site-binding-v1/read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "55e1d5e769b1fd704560169e0f30fdf7337697b0"
+        },
+        "ops/dynamic-site-binding-v1/resolver.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "3273af80255a7f0f414d3064a56c1c7afe9f912f"
+        },
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        },
+        "ops/host-service-runtime/SHA256SUMS": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76b48d9d3e0a510a204d47712a16a75b3b72e92e"
+        },
+        "ops/host-service-runtime/bin/company-cache-control-readiness-v1.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61d2204b15c8ffb5614c2c417afb733fc1c926ef"
+        },
+        "ops/host-service-runtime/bin/company-form6-asset-cache-reconciler-v1.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "c9c75982483428d4c6acf829e865a43b87731c5c"
+        },
+        "ops/host-service-runtime/bin/company-optional-authorization-worker.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "a9372866cc88c95ea4a8d51155cffb6a3525e95d"
+        },
+        "ops/host-service-runtime/bin/host-visitor-stability-slo.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "64172ef26ab6b49c83d43bd72521864dae016e87"
+        },
+        "ops/host-service-runtime/diagnostics/run-native-lazy-renew.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "3c3cbfb3620872256e0401f4e727277b54c35734"
+        },
+        "ops/host-service-runtime/retirement-20261124.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9dc76458252adb13cfe53f726e87bca0644c7c69"
+        },
+        "ops/host-service-runtime/systemd/mad4b-host-visitor-stability.service.d/50-stable-runtime-path.conf": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a9729745602433eb724b94c0782660c44e062630"
+        }
+      },
+      "evidence_paths": {
+        "ops/dynamic-site-binding-v1/test_execution_targets.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "133cdec3a7d5208d33125e7f4b4a8d742d74ad46"
+        },
+        "ops/dynamic-site-binding-v1/test_host_cli_identity.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "988c146cc387b34e3649c18acbc57aac496827a3"
+        },
+        "ops/dynamic-site-binding-v1/test_read_timing.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "cb5b0b5b39acaf59e855ac93ed150a6a6d5ab67c"
+        },
+        "ops/dynamic-site-binding-v1/test_targeted_reconcile.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0a9df3da23cbdd0227186feb670ad5edf8f560e8"
+        },
+        "ops/host-service-runtime/SHA256SUMS": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76b48d9d3e0a510a204d47712a16a75b3b72e92e"
+        }
+      }
+    },
+    "3de153165997f8253afac0a5422925fead635117": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Historical runtime repair and pricing review source preserved at exact archive endpoint; all six tracked runtime manifest hashes and live installed bytes independently matched. Historical pricing review is evidence, not current browser certification. No service restart, cache change or live browser run. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/host-service-runtime/SHA256SUMS": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76b48d9d3e0a510a204d47712a16a75b3b72e92e"
+        },
+        "ops/host-service-runtime/bin/company-cache-control-readiness-v1.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61d2204b15c8ffb5614c2c417afb733fc1c926ef"
+        },
+        "ops/host-service-runtime/bin/company-form6-asset-cache-reconciler-v1.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "c9c75982483428d4c6acf829e865a43b87731c5c"
+        },
+        "ops/host-service-runtime/bin/company-optional-authorization-worker.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "a9372866cc88c95ea4a8d51155cffb6a3525e95d"
+        },
+        "ops/host-service-runtime/bin/host-visitor-stability-slo.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "64172ef26ab6b49c83d43bd72521864dae016e87"
+        },
+        "ops/host-service-runtime/diagnostics/run-native-lazy-renew.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "3c3cbfb3620872256e0401f4e727277b54c35734"
+        },
+        "ops/host-service-runtime/retirement-20261124.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9dc76458252adb13cfe53f726e87bca0644c7c69"
+        },
+        "ops/host-service-runtime/systemd/mad4b-host-visitor-stability.service.d/50-stable-runtime-path.conf": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a9729745602433eb724b94c0782660c44e062630"
+        }
+      },
+      "evidence_paths": {
+        "ops/host-service-runtime/SHA256SUMS": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76b48d9d3e0a510a204d47712a16a75b3b72e92e"
+        },
+        "ops/host-service-runtime/retirement-20261124.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9dc76458252adb13cfe53f726e87bca0644c7c69"
+        }
+      }
+    },
+    "00c2a4349366e4e5529a714a4f4c2c1b557fa805": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Historical runtime repair and pricing review source preserved at exact archive endpoint; all six tracked runtime manifest hashes and live installed bytes independently matched. Historical pricing review is evidence, not current browser certification. No service restart, cache change or live browser run. Source de73ba00a9f74366d1ad11fa81c49fdd1232784f.",
+      "target_paths": {
+        "ops/host-service-runtime/SHA256SUMS": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76b48d9d3e0a510a204d47712a16a75b3b72e92e"
+        },
+        "ops/host-service-runtime/bin/company-cache-control-readiness-v1.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "61d2204b15c8ffb5614c2c417afb733fc1c926ef"
+        },
+        "ops/host-service-runtime/bin/company-form6-asset-cache-reconciler-v1.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "c9c75982483428d4c6acf829e865a43b87731c5c"
+        },
+        "ops/host-service-runtime/bin/company-optional-authorization-worker.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "a9372866cc88c95ea4a8d51155cffb6a3525e95d"
+        },
+        "ops/host-service-runtime/bin/host-visitor-stability-slo.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "64172ef26ab6b49c83d43bd72521864dae016e87"
+        },
+        "ops/host-service-runtime/diagnostics/run-native-lazy-renew.sh": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "3c3cbfb3620872256e0401f4e727277b54c35734"
+        },
+        "ops/host-service-runtime/retirement-20261124.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9dc76458252adb13cfe53f726e87bca0644c7c69"
+        },
+        "ops/host-service-runtime/systemd/mad4b-host-visitor-stability.service.d/50-stable-runtime-path.conf": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a9729745602433eb724b94c0782660c44e062630"
+        },
+        "review/pricing-cache-live-reconciliation-20261124/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "de577a3eccb3071381fcd963705b475b37f54f2b"
+        },
+        "review/pricing-cache-live-reconciliation-20261124/mad4b-pricing-cache-inheritance.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f417e124c3ef0ee915e4a128797b367b8de329bd"
+        }
+      },
+      "evidence_paths": {
+        "ops/host-service-runtime/SHA256SUMS": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "76b48d9d3e0a510a204d47712a16a75b3b72e92e"
+        },
+        "ops/host-service-runtime/retirement-20261124.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9dc76458252adb13cfe53f726e87bca0644c7c69"
+        }
+      }
     }
   }
 }
