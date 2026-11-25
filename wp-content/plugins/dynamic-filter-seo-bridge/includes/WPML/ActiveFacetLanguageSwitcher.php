@@ -9,13 +9,16 @@ final class ActiveFacetLanguageSwitcher {
     public function enqueue(): void {
         if (is_admin() || !function_exists('jet_smart_filters') ||
             !function_exists('shared_presentation_catalog_url_context_v1') ||
-            !has_filter('wpml_current_language')) { return; }
+            !has_filter('wpml_current_language') ||
+            !wp_script_is('etg-dfsb-ajax-filter-state','enqueued')) { return; }
         $uri = isset($_SERVER['REQUEST_URI']) ? (string) wp_unslash($_SERVER['REQUEST_URI']) : '';
         if (!$uri || !shared_presentation_catalog_url_context_v1($uri)) { return; }
         $language = sanitize_key((string) apply_filters('wpml_current_language', null));
         if (!$language) { return; }
         $contract = function_exists('shared_presentation_catalog_contract_v1')
             ? shared_presentation_catalog_contract_v1() : [];
+        $provider = (string)($contract['provider'] ?? '');
+        if (!preg_match('/^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/D', $provider)) { return; }
         $taxonomies = array_values(array_filter(array_unique(array_map('sanitize_key',
             (array)($contract['taxonomies'] ?? []))), 'taxonomy_exists'));
         if (!$taxonomies || count($taxonomies)>12) { return; }
@@ -32,7 +35,7 @@ final class ActiveFacetLanguageSwitcher {
             'window.DFSB_WPML_FILTER_SWITCHER='.wp_json_encode([
                 'contract'=>'dfsb.wpml-native-language-switch.v1',
                 'sourceLanguage'=>$language,
-                'provider'=>(string)($contract['provider'] ?? 'jet-engine/tours_query_archive'),
+                'provider'=>$provider,
                 'map'=>$mapping,
             ],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE).';', 'before');
     }
