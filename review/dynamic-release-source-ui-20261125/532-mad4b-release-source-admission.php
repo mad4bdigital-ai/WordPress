@@ -16,6 +16,7 @@ final class MAD4B_Release_Source_Admission {
     public static function boot() {
         add_action('admin_post_'.self::ACTION,array(__CLASS__,'handle_request'));
         add_action('wp_abilities_api_init',array(__CLASS__,'register_ability'),69);
+        add_action('rest_api_init',array(__CLASS__,'register_read_route'));
     }
     private static function dir() {return WP_CONTENT_DIR.'/mu-plugins/'.self::EVIDENCE_SUBDIR.'/';}
     public static function request() {
@@ -191,7 +192,7 @@ final class MAD4B_Release_Source_Admission {
     }
     public static function ability_status($input=array()) {
         if(!self::can_read())return new WP_Error('mad4b_source_preflight_admin_required','Admin permission required');
-        return array('selection'=>self::request(),'admission'=>self::check(),'source_observation'=>self::dynamic_source_status());
+        return array('selection'=>self::request(),'admission'=>self::check(),'source_observation'=>self::dynamic_source_status(),'presentation'=>self::presentation_status());
     }
     public static function host_report_status() {
         $path=self::dir().'status.json';
@@ -234,6 +235,48 @@ final class MAD4B_Release_Source_Admission {
             'observed_at'=>$at,'signed_current_preflight'=>$current&&!empty($signed['preflight_ready']),
             'blockers'=>$signed['blockers']??array(),'authorizing'=>false);
     }
+    /** One display contract for server render, REST and the existing Ability. */
+    public static function presentation_status() {
+        $r=self::request();$type=(string)($r['type']??'');$ref=(string)($r['reference']??'');
+        if($type==='local_integration'){
+            $d=self::dynamic_source_status();
+            $state=$d['state'];
+            $host=$d['host_reconciliation']??$state;
+            $head=$d['current_head']??'';
+            $report=$d['report_source_sha']??'';
+            $conflicts=$d['conflicts']??null;
+            $ready=($d['signed_current_preflight']??false)===true;
+            $blockers=$d['blockers']??array('current_source_observation_unavailable');
+        }else{
+            $h=self::host_report_status();$signed=self::check();
+            $state='LOCAL_SOURCE_OBSERVATION_NOT_APPLICABLE';$host=$h['state'];
+            $head='';$report=$h['source_sha']??'';
+            $conflicts=$h['conflicts']??null;$ready=!empty($signed['preflight_ready']);
+            $blockers=$signed['blockers']??array();
+        }
+        return array('contract'=>'mad4b.release-source-presentation.v1','source_type'=>$type,
+            'source_reference'=>$ref,'current_head'=>$head,'report_source_sha'=>$report,
+            'source_state'=>$state,'host_reconciliation'=>$host,'conflicts'=>$conflicts,
+            'signed_current_preflight'=>$ready,'blockers'=>$blockers,
+            'authorizing'=>false,'observation_only'=>true);
+    }
+    public static function register_read_route() {
+        register_rest_route('mad4b-source-preflight/v1','/status',array(
+            'methods'=>'GET','permission_callback'=>array(__CLASS__,'can_read'),
+            'callback'=>array(__CLASS__,'rest_status')));
+    }
+    public static function rest_status($request) {
+        if(!self::can_read())return new WP_Error('mad4b_source_preflight_admin_required','Admin permission required',array('status'=>403));
+        if($request->get_method()!=='GET'||$request->get_body()!==''
+           ||array_diff(array_keys($request->get_query_params()),array('_wpnonce','rest_route')))
+            return new WP_Error('mad4b_source_status_read_only','Only the existing local source status can be read.',array('status'=>422));
+        $response=rest_ensure_response(self::presentation_status());
+        $response->header('Cache-Control','private, no-store, max-age=0');
+        return $response;
+    }
+    private static function status_field($label,$field,$value) {
+        echo '<p><strong>'.esc_html($label).':</strong> <span data-source-field="'.esc_attr($field).'">'.esc_html($value).'</span></p>';
+    }
     public static function render_selector() {
         if(!self::can_read())return;
         $r=self::request();$type=(string)($r['type']??'');$ref=(string)($r['reference']??'');
@@ -248,23 +291,18 @@ final class MAD4B_Release_Source_Admission {
         echo '</select></label></p><p><label>Branch (only for local/candidate) <input class="regular-text" name="source_ref" maxlength="120" value="'.esc_attr($ref).'" placeholder="integration/... or feature/..."></label></p>';
         if(current_user_can('update_plugins'))echo '<button type="submit" class="button button-secondary">Select &amp; request preflight</button>';
         echo '</form>';
-        $status=self::check();$host=self::host_report_status();
-        $dynamic=self::dynamic_source_status();
-        if($type==='local_integration'){
-            $host['state']=$dynamic['host_reconciliation']??$dynamic['state'];
-            unset($host['conflicts']);
-            if(is_int($dynamic['conflicts']??null))$host['conflicts']=$dynamic['conflicts'];
-            $status['preflight_ready']=!empty($dynamic['signed_current_preflight']);
-            if(isset($dynamic['blockers']))$status['blockers']=$dynamic['blockers'];
-            echo '<p><strong>Current Git HEAD:</strong> '.esc_html($dynamic['current_head']??'Awaiting observation').'</p>';
-            echo '<p><strong>Report commit:</strong> '.esc_html($dynamic['report_source_sha']??'Unavailable').'</p>';
-            echo '<p><strong>Source synchronization:</strong> '.esc_html($dynamic['state']).'</p>';
-        }
-        echo '<p><strong>Source status:</strong> '.esc_html($type?:'UNSELECTED').($ref?' / <code>'.esc_html($ref).'</code>':'').'</p>';
-        echo '<p><strong>Host reconciliation:</strong> '.esc_html($host['state']).'</p>';
-        if(isset($host['conflicts']))echo '<p><strong>Differences awaiting review:</strong> '.(int)$host['conflicts'].'</p>';
-        echo '<p><strong>Signed Host preflight:</strong> '.esc_html(!empty($status['preflight_ready'])?'QUALIFIED FOR RELEASE REVIEW':'NOT QUALIFIED').'</p>';
-        if(!empty($status['blockers']))echo '<p><small>Blockers: '.esc_html(implode(', ',$status['blockers'])).'</small></p>';
+        $view=self::presentation_status();
+        echo '<div data-mad4b-source-status data-url="'.esc_url(rest_url('mad4b-source-preflight/v1/status')).'" data-nonce="'.esc_attr(wp_create_nonce('wp_rest')).'">';
+        self::status_field('Source status','selection',($view['source_type']?:'UNSELECTED').($view['source_reference']?' / '.$view['source_reference']:''));
+        self::status_field('Current Git HEAD','current_head',$view['current_head']?:'Unavailable');
+        self::status_field('Report commit','report_source_sha',$view['report_source_sha']?:'Unavailable');
+        self::status_field('Source synchronization','source_state',$view['source_state']);
+        self::status_field('Host reconciliation','host_reconciliation',$view['host_reconciliation']);
+        self::status_field('Differences awaiting review','conflicts',is_int($view['conflicts'])?(string)$view['conflicts']:'Awaiting current report');
+        self::status_field('Signed Host preflight','signed_current_preflight',$view['signed_current_preflight']?'QUALIFIED FOR RELEASE REVIEW':'NOT QUALIFIED');
+        self::status_field('Blockers','blockers',implode(', ',$view['blockers'])?:'None reported');
+        echo '<p><button type="button" class="button button-secondary" data-source-refresh>Refresh status</button> <span role="status" aria-live="polite" data-source-feedback>Automatic status refresh enabled when this page is visible.</span></p></div>';
+        wp_enqueue_script('mad4b-source-preflight-ui',plugin_dir_url(__FILE__).'mad4b-source-preflight-ui.js',array(),'1.0.0',true);
         echo '<p><em>This screen does not approve or execute a release. Original signed package, owner, grant and rollback gates remain mandatory.</em></p></section>';
     }
 }

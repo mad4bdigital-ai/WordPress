@@ -4,6 +4,17 @@ define('ABSPATH', __DIR__.'/');
 define('WP_CONTENT_DIR', sys_get_temp_dir().'/mad4b-source-ui-fixture-'.getmypid());
 function add_action(...$args){}
 function get_option($key,$default=[]){return $GLOBALS['request'];}
+function current_user_can($cap){return $cap==='manage_options' && ($GLOBALS['allowed']??true);}
+function register_rest_route($ns,$path,$args){$GLOBALS['route']=[$ns,$path,$args];}
+class WP_Error {public $code;public function __construct($code,...$args){$this->code=$code;}}
+class FixtureRequest {
+ function __construct(private $method='GET',private $query=[],private $body=''){}
+ function get_method(){return $this->method;}function get_query_params(){return $this->query;}
+ function get_body(){return $this->body;}
+}
+class FixtureResponse {public $headers=[];function __construct(public $data){} function header($key,$value){$this->headers[$key]=$value;}}
+function rest_ensure_response($data){return new FixtureResponse($data);}
+
 function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
 function check_fixture($ok,$msg){if(!$ok)throw new RuntimeException($msg);echo "PASS ".$msg.PHP_EOL;}
 class MAD4B_SCP_Site_Profile {
@@ -25,6 +36,19 @@ try {
  write_fixture($dir,$obs,$status);
  $r=MAD4B_Release_Source_Admission::dynamic_source_status();
  check_fixture($r['state']==='CURRENT_SOURCE_REPORT'&&$r['conflicts']===22&&!$r['signed_current_preflight'],'current report shows exact count, no signed qualification');
+ MAD4B_Release_Source_Admission::register_read_route();
+ check_fixture($GLOBALS['route'][0]==='mad4b-source-preflight/v1'&&$GLOBALS['route'][2]['methods']==='GET','read-only REST registration');
+ $response=MAD4B_Release_Source_Admission::rest_status(new FixtureRequest());
+ check_fixture($response instanceof FixtureResponse&&$response->data===MAD4B_Release_Source_Admission::presentation_status(),'REST shares presentation contract');
+ check_fixture($response->headers['Cache-Control']==='private, no-store, max-age=0','REST response private no store');
+ $GLOBALS['allowed']=false;
+ check_fixture(MAD4B_Release_Source_Admission::rest_status(new FixtureRequest())->code==='mad4b_source_preflight_admin_required','REST original admin permission enforced');
+ $GLOBALS['allowed']=true;
+ check_fixture(MAD4B_Release_Source_Admission::rest_status(new FixtureRequest('POST'))->code==='mad4b_source_status_read_only','REST POST rejected');
+ check_fixture(MAD4B_Release_Source_Admission::rest_status(new FixtureRequest('GET',['target'=>'other']))->code==='mad4b_source_status_read_only','REST target override rejected');
+ check_fixture(MAD4B_Release_Source_Admission::rest_status(new FixtureRequest('GET',[],'{}'))->code==='mad4b_source_status_read_only','REST body rejected');
+ check_fixture(MAD4B_Release_Source_Admission::rest_status(new FixtureRequest('GET',['_wpnonce'=>'fixture'])) instanceof FixtureResponse,'REST transport parameter accepted');
+
  $old=$status;$old['source_sha']=str_repeat('b',40);write_fixture($dir,$obs,$old);
  $r=MAD4B_Release_Source_Admission::dynamic_source_status();
  check_fixture($r['state']==='SOURCE_PREFLIGHT_REFRESH_REQUIRED'&&$r['conflicts']===null,'old report count suppressed');
