@@ -34,7 +34,7 @@ final class MAD4B_Staging_Manager_Admission_Bridge_V1 {
            || !preg_match('/^[a-f0-9]{64}$/D',(string)($r['portfolio_binding_sha256']??''))
            || !filter_var((string)($r['canonical_origin']??''),FILTER_VALIDATE_URL))
             return self::deny('signed_staging_identity_not_current');
-        $target=MAD4B_Manager_Auto_Write_V1::company_target($company);
+        $target=MAD4B_Manager_Auto_Write_V1::company_target($company,$environment);
         if(($target['state']??'')!=='REGISTERED'
            || ($target['environment']??'')!=='staging'
            || ($target['site_uuid']??'')!==$r['site_uuid']
