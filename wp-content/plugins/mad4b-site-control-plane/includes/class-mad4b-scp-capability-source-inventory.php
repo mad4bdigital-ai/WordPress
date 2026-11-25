@@ -49,6 +49,60 @@ final class MAD4B_SCP_Capability_Source_Inventory {
                 'read_only' => true, 'mutation_performed' => false, 'authority_effect' => 'none',
             );
         }
+        // Optional, bounded structural reinspection using the canonical descriptor
+        // registry. No execution callbacks, write grants, or certification are created.
+        if ( 'runtime_adapter_declarations' === $selected && isset( $input['ability_names'] ) ) {
+            $requested = $input['ability_names'];
+            if ( ! is_array( $requested ) || ! $requested || count( $requested ) > 16 )
+                return new WP_Error( 'mad4b_capability_reinspection_scope_invalid', 'Select a bounded set of exact ability names.' );
+            if ( ! class_exists( 'MAD4B_SCP_Canonicalization' ) ) require_once __DIR__ . '/class-mad4b-scp-canonicalization.php';
+            foreach ( $requested as $name ) {
+                if ( ! is_string( $name ) || strlen( $name ) > 180 || MAD4B_SCP_Canonicalization::ability_name( $name ) !== $name )
+                    return new WP_Error( 'mad4b_capability_reinspection_name_invalid', 'Exact ability identity is required.' );
+            }
+            $requested = array_values( array_unique( $requested ) );
+            sort( $requested, SORT_STRING );
+            $rows = array(); $ready = 0;
+            foreach ( $requested as $name ) {
+                $row = array( 'ability_name' => $name, 'state' => 'DESCRIPTOR_UNAVAILABLE', 'execution_authorized' => false );
+                try {
+                    if ( ! function_exists( 'wp_has_ability' ) ) {
+                        $row['state'] = 'REGISTRY_UNAVAILABLE';
+                    } elseif ( true !== wp_has_ability( $name ) ) {
+                        $row['state'] = 'REGISTRATION_MISSING';
+                    } elseif ( class_exists( 'MAD4B_SCP_Capability_Descriptor_Registry' ) ) {
+                        $binding = MAD4B_SCP_Capability_Descriptor_Registry::binding( $name, 'capability_coverage_reinspection' );
+                        if ( is_wp_error( $binding ) ) {
+                            $row['reason'] = $binding->get_error_code();
+                        } elseif ( is_array( $binding ) && ( $binding['ability_name'] ?? '' ) === $name
+                            && ( $binding['authorizing'] ?? null ) === false
+                            && ( $binding['authority_snapshot_is_grant'] ?? null ) === false
+                            && ( $binding['authority_revalidation_required'] ?? null ) === true
+                            && preg_match( '/^[a-f0-9]{64}$/D', (string) ( $binding['descriptor_sha256'] ?? '' ) )
+                            && preg_match( '/^[a-f0-9]{64}$/D', (string) ( $binding['input_schema_sha256'] ?? '' ) )
+                            && preg_match( '/^[a-f0-9]{64}$/D', (string) ( $binding['classification_sha256'] ?? '' ) ) ) {
+                            $row['state'] = 'STRUCTURAL_BINDING_OBSERVED';
+                            $row['binding'] = $binding;
+                            ++$ready;
+                        }
+                    }
+                } catch ( Throwable $error ) { $row['state'] = 'DESCRIPTOR_UNAVAILABLE'; }
+                $rows[] = $row;
+            }
+            $sources[0] = self::source( 'runtime_adapter_declarations',
+                $ready === count( $requested ) ? 'INVENTORIED_NOT_CERTIFIED' : 'PARTIAL_OR_UNCLASSIFIED',
+                count( $requested ), 'Selected capability structural reinspection, not complete provider coverage.' );
+            $sources[0]['reinspection_scope'] = 'selected_abilities_only';
+            $sources[0]['structural_binding_count'] = $ready;
+            $sources[0]['capabilities'] = $rows;
+            return array(
+                'contract' => self::CONTRACT, 'source_count' => 1, 'registered_source_count' => count( $known ),
+                'mode' => 'selected_reinspection', 'sources' => $sources,
+                'uncertain_sources' => $ready === count( $requested ) ? array() : array( $selected ),
+                'complete_federation_proven' => false, 'current_runtime_execution_authority_evaluated' => false,
+                'read_only' => true, 'mutation_performed' => false, 'authority_effect' => 'none',
+            );
+        }
         $ability_names = null;
         if ( 'wordpress_abilities' === $selected ) {
             try {

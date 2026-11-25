@@ -6,6 +6,7 @@ class WP_Error {
     public function __construct( $code, $message = '' ) { $this->code = $code; }
     public function get_error_code() { return $this->code; }
 }
+function sanitize_key( $v ) { return preg_replace('/[^a-z0-9_-]/','',strtolower((string)$v)); }
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 class MAD4B_SCP_Policy {
     public static function can_read() { return ! empty( $GLOBALS['fixture_can_read'] ); }
@@ -20,6 +21,16 @@ class MAD4B_SCP_Provider_Compatibility_Certification {
         $rows = array( array('ability'=>'fixture/a','policy_state'=>'REVIEWED_POLICY_OVERLAY'),
             array('ability'=>'fixture/new','policy_state'=>'UNCLASSIFIED_FAIL_CLOSED') );
         return array('candidate_count'=>count($rows),'candidates'=>$rows);
+    }
+}
+class MAD4B_SCP_Capability_Descriptor_Registry {
+    public static function binding( $name, $consumer ) {
+        ++$GLOBALS['binding_reads'];
+        if ( 'fixture/fault' === $name ) throw new RuntimeException('temporary');
+        return array('ability_name'=>$name, 'consumer'=>$consumer,
+            'descriptor_sha256'=>str_repeat('a',64), 'input_schema_sha256'=>str_repeat('b',64),
+            'classification_sha256'=>str_repeat('c',64),
+            'authorizing'=>false, 'authority_snapshot_is_grant'=>false, 'authority_revalidation_required'=>true);
     }
 }
 class MAD4B_SCP_Operation_Registry {
@@ -77,6 +88,20 @@ $assert( $lookup['remote_operation_parity']['coverage_state'] === 'PARTIAL_OR_RE
 $assert( $lookup['host_authorized_external_federation']['coverage_state'] === 'EXTERNAL_ATTESTATION_REQUIRED', 'Unconnected external federation was invented' );
 $assert( !$x['complete_federation_proven'] && !$x['mutation_performed'], 'Source inventory claimed authorization' );
 $assert( is_wp_error( MAD4B_SCP_Capability_Source_Inventory::inspect( array( 'source_id' => 'unknown' ) ) ), 'Unknown source was silently accepted' );
+$GLOBALS['binding_reads'] = 0;
+$scans_before = $GLOBALS['adapter_scans'];
+$selected = MAD4B_SCP_Capability_Source_Inventory::inspect( array(
+    'source_id'=>'runtime_adapter_declarations', 'ability_names'=>array('fixture/new','fixture/a','fixture/fault','fixture/a') ) );
+$assert( 'selected_reinspection' === $selected['mode'] && 3 === $selected['sources'][0]['observed_count']
+    && 1 === $selected['sources'][0]['structural_binding_count'] && 2 === $GLOBALS['binding_reads']
+    && $scans_before === $GLOBALS['adapter_scans'], 'Selective reinspection must isolate faults and avoid full graph scan' );
+$assert( 'PARTIAL_OR_UNCLASSIFIED' === $selected['sources'][0]['coverage_state']
+    && false === $selected['complete_federation_proven'] && false === $selected['mutation_performed'], 'Partial reinspection misreported' );
+$rows = array_column( $selected['sources'][0]['capabilities'], 'state', 'ability_name' );
+$assert( $rows === array('fixture/a'=>'STRUCTURAL_BINDING_OBSERVED','fixture/fault'=>'DESCRIPTOR_UNAVAILABLE','fixture/new'=>'REGISTRATION_MISSING'), 'Exact reasons lost' );
+$assert( is_wp_error( MAD4B_SCP_Capability_Source_Inventory::inspect( array('source_id'=>'runtime_adapter_declarations','ability_names'=>array_fill(0,17,'fixture/a')) ) ), 'Oversized reinspection accepted' );
+$assert( is_wp_error( MAD4B_SCP_Capability_Source_Inventory::inspect( array('source_id'=>'runtime_adapter_declarations','ability_names'=>array('../bad')) ) ), 'Invalid identity accepted' );
+echo "PASS selected structural reinspection; no full graph rescan; fault containment; missing registration\n";
 $GLOBALS['fixture_can_read'] = false;
 $assert( is_wp_error( MAD4B_SCP_Capability_Source_Inventory::inspect() ), 'Unauthenticated source census succeeded' );
 echo "PASS unified source inventory: lazy summary, per-source details, partial/rejected/unknown coverage and policy gate\\n";
