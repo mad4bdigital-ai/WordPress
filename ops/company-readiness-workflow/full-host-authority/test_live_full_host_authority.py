@@ -118,6 +118,40 @@ class LiveAuthorityTests(unittest.TestCase):
         self.assertTrue(p["full_host_scope_observed"])
         self.assertIn("SEPARATE_PRODUCTION_OPERATION_APPROVAL_REQUIRED",p["blockers"])
         self.assertFalse(p["production_mutated"])
+    def test_sql_read_independent_of_shell_and_mutation(self):
+        policy=self.policies["host-a"]
+        policy["allow_general_shell"]=False
+        policy["scopes"]["alpha:staging"]["allow_mutation"]=False
+        row=reconcile(self.core,self.policies)["targets"][0]
+        self.assertFalse(row["full_host_scope_observed"])
+        self.assertTrue(row["native_sql"]["read_scope_observed"])
+        self.assertFalse(row["native_sql"]["mutation_scope_observed"])
+        self.assertFalse(row["native_sql"]["authorizing"])
+        self.assertFalse(row["native_sql"]["broker_dispatch_authorized_by_projection"])
+        self.assertFalse(row["native_sql"]["wordpress_breakglass_authorized_by_projection"])
+    def test_sql_needs_exact_scope_and_global_flag(self):
+        self.policies["host-a"]["allow_raw_sql"]=False
+        row=reconcile(self.core,self.policies)["targets"][0]["native_sql"]
+        self.assertFalse(row["read_scope_observed"])
+        self.assertFalse(row["mutation_scope_observed"])
+    def test_sql_production_read_is_not_production_write(self):
+        site=self.sites[1]
+        site["site_uuid"]="bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+        self.policies["host-a"]["scopes"]["beta:production"]={
+            "site_uuid":site["site_uuid"],"canonical_origin":site["canonical_origin"],
+            "allow_operator":True,"allow_sql":True,"allow_mutation":True,
+            "allow_production_mutation":False}
+        row=reconcile(self.core,self.policies)["targets"][1]["native_sql"]
+        self.assertTrue(row["read_scope_observed"])
+        self.assertFalse(row["mutation_scope_observed"])
+        self.assertFalse(row["execution_verified_by_projection"])
+    def test_unbound_target_never_inherits_sql(self):
+        self.policies["host-a"]["scopes"]["alpha:staging"].pop("site_uuid")
+        row=reconcile(self.core,self.policies)["targets"][0]["native_sql"]
+        self.assertFalse(row["host_scope_bound"])
+        self.assertFalse(row["read_scope_observed"])
+        self.assertFalse(row["mutation_scope_observed"])
+
     def test_core_cannot_report_grants_issued(self):
         self.core["grants_created"]=True
         with self.assertRaisesRegex(InvalidAuthoritySource,"LIVE_ORIGINAL_CORE_PROJECTION_REQUIRED"):

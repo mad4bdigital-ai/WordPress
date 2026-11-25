@@ -103,6 +103,30 @@ def reconcile(core: dict, policies: dict) -> dict:
             and scope.get("allow_mutation") is True
             and scope.get("allow_sql") is True
             and scope.get("allow_production_mutation") is (env == "production"))
+        # SQL is a distinct native operator lane. Do not conflate it with
+        # WordPress breakglass, full shell, or an Original 305 transport pair.
+        sql_read_scope = bool(hosts and policy.get("allow_raw_sql") is True
+                              and scope.get("allow_operator") is True
+                              and scope.get("allow_sql") is True)
+        sql_mutation_scope = bool(sql_read_scope and scope.get("allow_mutation") is True
+                                  and (env != "production" or
+                                       scope.get("allow_production_mutation") is True))
+        sql_observation = {
+            "contract": "mad4b.native-sql-scope-observation.v1",
+            "provider": "native_vps_operator",
+            "host_scope_bound": bool(hosts),
+            "read_scope_observed": sql_read_scope,
+            "mutation_scope_observed": sql_mutation_scope,
+            "state": ("NATIVE_SQL_SCOPE_OBSERVED" if sql_read_scope
+                      else "NATIVE_SQL_SCOPE_NOT_OBSERVED"),
+            "runtime_target_verified_by_projection": False,
+            "execution_verified_by_projection": False,
+            "wordpress_breakglass_authorized_by_projection": False,
+            "broker_dispatch_authorized_by_projection": False,
+            "requires_exact_command_and_readback": True,
+            "requires_backup_and_rollback_for_mutation": True,
+            "authorizing": False,
+        }
         original_305 = site.get("original_305_native_ssh_active_pair_present") is True
         admitted = all(operations[op].get("eligible_for_native_wordpress_operation") is True
                        for op in REQUIRED_OPERATIONS)
@@ -128,6 +152,7 @@ def reconcile(core: dict, policies: dict) -> dict:
             "default_capability_preset": "full_host_authority",
             "site_identity_registered": site.get("identity_registered_by_original_305") is True,
             "full_host_scope_observed": host_full,
+            "native_sql": sql_observation,
             "original_305_active_pair_observed": original_305,
             "native_operations_admitted_by_original_core": admitted,
             "state": "PENDING_SITE_SPECIFIC_AUTHORITY",

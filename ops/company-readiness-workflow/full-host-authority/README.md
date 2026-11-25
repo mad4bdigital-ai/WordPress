@@ -51,3 +51,13 @@ python3 live_full_host_authority.py once
 ```
 
 Source-only CI exercises the reconciler with deterministic fixtures. Successful tests do not certify live execution or signed owner/manager issuance.
+
+### Native SQL scope observation
+
+The existing live authority projection now reports native SQL independently
+of full shell and WordPress breakglass. It distinguishes exact host scope,
+read and mutation policy flags, including the production-specific mutation
+flag. The observation is not a grant, does not expose an SQL endpoint, and
+never routes caller-supplied SQL to an executor. The existing native operator
+must verify the real runtime target and exact command/readback; mutations
+still require the original backup, rollback and execution admission.
