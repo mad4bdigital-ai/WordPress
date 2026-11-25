@@ -1,0 +1,11 @@
+test_ancestry (__main__.ReleaseReview.test_ancestry) ... ok
+test_constants_and_contract (__main__.ReleaseReview.test_constants_and_contract) ... ok
+test_explicit_and_removal (__main__.ReleaseReview.test_explicit_and_removal) ... ok
+test_increment_and_reuse (__main__.ReleaseReview.test_increment_and_reuse) ... ok
+test_new_and_incomplete (__main__.ReleaseReview.test_new_and_incomplete) ... ok
+test_scheme (__main__.ReleaseReview.test_scheme) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.150s
+
+OK

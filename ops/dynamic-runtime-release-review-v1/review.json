@@ -1,0 +1,229 @@
+{
+  "contract": "mad4b.runtime-release-set-component-review.v1",
+  "baseline_certified": false,
+  "baseline_commit": "49ef2eac8f89500354651ade50fbe8555af86465",
+  "source_commit": "09cccc0aaf4429c02dbc5cd6797a372db84c10cc",
+  "components": [
+    {
+      "plugin": "mad4b-adaptive-asset-intelligence",
+      "baseline_tree": "42e2c9c73f787bba39fec5223e2c43a9e6087451",
+      "source_tree": "42e2c9c73f787bba39fec5223e2c43a9e6087451",
+      "changed": false,
+      "baseline_version": "0.2.0",
+      "source_version": "0.2.0",
+      "proposed_version": "0.2.0",
+      "state": "UNCHANGED_REUSE_VERSION",
+      "declared_dependencies": [
+        "mad4b-site-control-plane"
+      ],
+      "entry_version_constants": [],
+      "other_version_constants": [],
+      "dependency_certified": false,
+      "release_authorized": false
+    },
+    {
+      "plugin": "mad4b-age-occupancy-registry",
+      "baseline_tree": "d2b45b44fb11994844041ebc0d2634d0dea2a503",
+      "source_tree": "d2b45b44fb11994844041ebc0d2634d0dea2a503",
+      "changed": false,
+      "baseline_version": "0.1.0",
+      "source_version": "0.1.0",
+      "proposed_version": "0.1.0",
+      "state": "UNCHANGED_REUSE_VERSION",
+      "declared_dependencies": [],
+      "entry_version_constants": [],
+      "other_version_constants": [
+        "age-occupancy.v1"
+      ],
+      "dependency_certified": false,
+      "release_authorized": false
+    },
+    {
+      "plugin": "mad4b-cache-lifecycle",
+      "baseline_tree": "29c5afac4ecf2fefeb56e1d2698abfb9aeda65a5",
+      "source_tree": "29c5afac4ecf2fefeb56e1d2698abfb9aeda65a5",
+      "changed": false,
+      "baseline_version": "1.0.2",
+      "source_version": "1.0.2",
+      "proposed_version": "1.0.2",
+      "state": "UNCHANGED_REUSE_VERSION",
+      "declared_dependencies": [],
+      "entry_version_constants": [],
+      "other_version_constants": [],
+      "dependency_certified": false,
+      "release_authorized": false
+    },
+    {
+      "plugin": "mad4b-commerce",
+      "baseline_tree": "1af5f7828eaf969ad23212a5573beeec2a6a8d4a",
+      "source_tree": "1af5f7828eaf969ad23212a5573beeec2a6a8d4a",
+      "changed": false,
+      "baseline_version": "0.1.3",
+      "source_version": "0.1.3",
+      "proposed_version": null,
+      "state": "VERSION_CONSTANT_MISMATCH",
+      "declared_dependencies": [],
+      "entry_version_constants": [
+        "0.1.1"
+      ],
+      "other_version_constants": [],
+      "dependency_certified": false,
+      "release_authorized": false
+    },
+    {
+      "plugin": "mad4b-commerce-suite",
+      "baseline_tree": "0791523b60ed15923232070b4f3cb41657b3e4be",
+      "source_tree": "0791523b60ed15923232070b4f3cb41657b3e4be",
+      "changed": false,
+      "baseline_version": "0.1.0-dev",
+      "source_version": "0.1.0-dev",
+      "proposed_version": "0.1.0-dev",
+      "state": "UNCHANGED_REUSE_VERSION",
+      "declared_dependencies": [],
+      "entry_version_constants": [],
+      "other_version_constants": [],
+      "dependency_certified": false,
+      "release_authorized": false
+    },
+    {
+      "plugin": "mad4b-country-switcher",
+      "baseline_tree": "4cda6ce9f36ca6202ec319335a96f89b34cced86",
+      "source_tree": "4cda6ce9f36ca6202ec319335a96f89b34cced86",
+      "changed": false,
+      "baseline_version": "0.1.0-local",
+      "source_version": "0.1.0-local",
+      "proposed_version": "0.1.0-local",
+      "state": "UNCHANGED_REUSE_VERSION",
+      "declared_dependencies": [
+        "woocommerce",
+        "mad4b-site-control-plane"
+      ],
+      "entry_version_constants": [],
+      "other_version_constants": [],
+      "dependency_certified": false,
+      "release_authorized": false
+    },
+    {
+      "plugin": "mad4b-experience",
+      "baseline_tree": "a3dfb955febb6aa76ced52297c4a8999113d11b5",
+      "source_tree": "fc36599a26101e5e5e5514fcfd4c765fdd86e815",
+      "changed": true,
+      "baseline_version": "1.2.7",
+      "source_version": "1.2.7",
+      "proposed_version": "1.2.8",
+      "state": "PATCH_OR_RC_INCREMENT_PROPOSED",
+      "declared_dependencies": [],
+      "entry_version_constants": [
+        "1.2.7"
+      ],
+      "other_version_constants": [],
+      "dependency_certified": false,
+      "release_authorized": false
+    },
+    {
+      "plugin": "mad4b-google-measurement-bridge",
+      "baseline_tree": "31ab8c894f7d5be450078e0456bca9b518851ce2",
+      "source_tree": "31ab8c894f7d5be450078e0456bca9b518851ce2",
+      "changed": false,
+      "baseline_version": "0.1.3",
+      "source_version": "0.1.3",
+      "proposed_version": "0.1.3",
+      "state": "UNCHANGED_REUSE_VERSION",
+      "declared_dependencies": [],
+      "entry_version_constants": [],
+      "other_version_constants": [],
+      "dependency_certified": false,
+      "release_authorized": false
+    },
+    {
+      "plugin": "mad4b-jetengine",
+      "baseline_tree": "51f2a8281fb2b6811cbd69142f00f5b8d2a1bf23",
+      "source_tree": "51f2a8281fb2b6811cbd69142f00f5b8d2a1bf23",
+      "changed": false,
+      "baseline_version": "1.0.0",
+      "source_version": "1.0.0",
+      "proposed_version": "1.0.0",
+      "state": "UNCHANGED_REUSE_VERSION",
+      "declared_dependencies": [
+        "jet-engine"
+      ],
+      "entry_version_constants": [],
+      "other_version_constants": [],
+      "dependency_certified": false,
+      "release_authorized": false
+    },
+    {
+      "plugin": "mad4b-platform",
+      "baseline_tree": "f9a99c96837efba0aee037156ff279aa42e233cf",
+      "source_tree": "d3451ab920dbce9089021d26d72207db168a2d17",
+      "changed": true,
+      "baseline_version": "0.2.2",
+      "source_version": "0.2.2",
+      "proposed_version": "0.2.3",
+      "state": "PATCH_OR_RC_INCREMENT_PROPOSED",
+      "declared_dependencies": [],
+      "entry_version_constants": [
+        "0.2.2"
+      ],
+      "other_version_constants": [],
+      "dependency_certified": false,
+      "release_authorized": false
+    },
+    {
+      "plugin": "mad4b-pricing-registry",
+      "baseline_tree": "a13b45ed639064f43a6eda2ee9bb5b1231ebc20c",
+      "source_tree": "a13b45ed639064f43a6eda2ee9bb5b1231ebc20c",
+      "changed": false,
+      "baseline_version": "0.1.0",
+      "source_version": "0.1.0",
+      "proposed_version": "0.1.0",
+      "state": "UNCHANGED_REUSE_VERSION",
+      "declared_dependencies": [],
+      "entry_version_constants": [],
+      "other_version_constants": [],
+      "dependency_certified": false,
+      "release_authorized": false
+    },
+    {
+      "plugin": "mad4b-site-control-plane",
+      "baseline_tree": "4646bb06a09134ae2e07807403bde06dfb9b6b5f",
+      "source_tree": "288cf6974a8548eb8ea12eca9f217966ca28b7df",
+      "changed": true,
+      "baseline_version": "0.4.0-rc.129",
+      "source_version": "0.4.0-rc.129",
+      "proposed_version": "0.4.0-rc.130",
+      "state": "PATCH_OR_RC_INCREMENT_PROPOSED",
+      "declared_dependencies": [],
+      "entry_version_constants": [
+        "0.4.0-rc.129"
+      ],
+      "other_version_constants": [],
+      "dependency_certified": false,
+      "release_authorized": false
+    },
+    {
+      "plugin": "mad4b-tenant-sync",
+      "baseline_tree": "d62aec9958f81c6010cc5782b63c3cc1bacb76fb",
+      "source_tree": "d62aec9958f81c6010cc5782b63c3cc1bacb76fb",
+      "changed": false,
+      "baseline_version": null,
+      "source_version": null,
+      "proposed_version": null,
+      "state": "ENTRY_OR_VERSION_REVIEW_REQUIRED",
+      "declared_dependencies": [],
+      "entry_version_constants": [],
+      "other_version_constants": [],
+      "dependency_certified": false,
+      "release_authorized": false
+    }
+  ],
+  "mcp_adapter_archive_sha256": "1c3cd47c32e99b4e7d8690a44a7890256e92a8b96f61776cbe1894e5483cf676",
+  "candidate_set_sha256": "32b34749c8c0574b91c2dbb2951b1b02ddc0be71751a9c097d02f20f9bdc3f1c",
+  "discovery_scope": "canonical mad4b-* plugin directories; review candidates, not admitted components",
+  "dependency_scope": "declared WordPress plugin headers only; original runtime contracts and cross-package behavioral acceptance required",
+  "original_pair_certification_required": true,
+  "release_registered": false,
+  "release_certified": false,
+  "installation_authorized": false,
+  "mutation_performed": false
+}

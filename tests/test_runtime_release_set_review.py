@@ -1,0 +1,39 @@
+import unittest,tempfile,pathlib,subprocess
+from runtime_release_set_review import prepare,next_version,version_decision,SourceReviewError
+class ReleaseReview(unittest.TestCase):
+ def setUp(self):
+  self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.repo=pathlib.Path(self.tmp.name)
+  self.git('init','-q');self.git('config','user.name','Fixture');self.git('config','user.email','fixture@example.invalid')
+ def git(self,*args):return subprocess.check_output(['git','-C',str(self.repo),*args],stderr=subprocess.PIPE).decode().strip()
+ def plugin(self,name,v,constant='',dep='',body=''):
+  p=self.repo/'wp-content/plugins'/name;p.mkdir(parents=True,exist_ok=True)
+  (p/(name+'.php')).write_text('<?php\n/**\n * Plugin Name: '+name+'\n * Version: '+v+'\n'+(' * Requires Plugins: '+dep+'\n' if dep else '')+' */\n'+constant+'\n'+body)
+ def commit(self):self.git('add','.');self.git('commit','-qm','fixture');return self.git('rev-parse','HEAD')
+ def test_increment_and_reuse(self):
+  self.plugin('mad4b-one','1.2.3');self.plugin('mad4b-two','0.4.0-rc.129');self.plugin('mad4b-three','2.0.1')
+  a=self.commit();self.plugin('mad4b-one','1.2.3',body='// change');self.plugin('mad4b-two','0.4.0-rc.129',body='// change')
+  b=self.commit();x=prepare(self.repo,a,b);r={v['plugin']:v for v in x['components']}
+  self.assertEqual(r['mad4b-one']['proposed_version'],'1.2.4');self.assertEqual(r['mad4b-two']['proposed_version'],'0.4.0-rc.130');self.assertEqual(r['mad4b-three']['state'],'UNCHANGED_REUSE_VERSION')
+  self.assertFalse(x['release_certified']);self.assertEqual(x,prepare(self.repo,a,b))
+ def test_constants_and_contract(self):
+  self.plugin('mad4b-a','0.1.3',"class A {const VERSION='0.1.1';}")
+  self.plugin('mad4b-b','0.1.0',"class B {const VERSION='age-occupancy.v1';}")
+  self.plugin('mad4b-c','0.4.0-rc.129',"define('MAD4B_SCP_VERSION','0.4.0-rc.128');")
+  a=self.commit();r={v['plugin']:v for v in prepare(self.repo,a,a)['components']}
+  self.assertEqual(r['mad4b-a']['state'],'VERSION_CONSTANT_MISMATCH');self.assertEqual(r['mad4b-b']['state'],'UNCHANGED_REUSE_VERSION');self.assertEqual(r['mad4b-c']['state'],'VERSION_CONSTANT_MISMATCH')
+ def test_new_and_incomplete(self):
+  self.plugin('mad4b-a','1.0.0');a=self.commit()
+  self.plugin('mad4b-b','1.0.0',dep='mad4b-a');p=self.repo/'wp-content/plugins/mad4b-incomplete';p.mkdir();(p/'partial.php').write_text('<?php')
+  b=self.commit();r={v['plugin']:v for v in prepare(self.repo,a,b)['components']}
+  self.assertEqual(r['mad4b-b']['state'],'NEW_COMPONENT_BASELINE_REQUIRED');self.assertEqual(r['mad4b-b']['declared_dependencies'],['mad4b-a']);self.assertEqual(r['mad4b-incomplete']['state'],'ENTRY_OR_VERSION_REVIEW_REQUIRED')
+ def test_explicit_and_removal(self):
+  self.plugin('mad4b-a','1.0.0');self.plugin('mad4b-b','1.0.0');a=self.commit()
+  self.plugin('mad4b-a','1.1.0');self.git('rm','-r','wp-content/plugins/mad4b-b');b=self.commit()
+  r={v['plugin']:v for v in prepare(self.repo,a,b)['components']}
+  self.assertEqual(r['mad4b-a']['state'],'EXPLICIT_VERSION_CHANGE_REVIEW_REQUIRED');self.assertEqual(r['mad4b-b']['state'],'REMOVAL_REVIEW_REQUIRED')
+ def test_ancestry(self):
+  self.plugin('mad4b-a','1.0.0');a=self.commit();self.plugin('mad4b-a','1.0.0',body='// edit');b=self.commit()
+  with self.assertRaisesRegex(SourceReviewError,'BASELINE_NOT_ANCESTOR'):prepare(self.repo,b,a)
+ def test_scheme(self):
+  self.assertIsNone(next_version('0.1.0-dev'));self.assertEqual(next_version('1.0.0'),'1.0.1')
+if __name__=='__main__':unittest.main(verbosity=2)

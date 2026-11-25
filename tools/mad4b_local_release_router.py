@@ -574,7 +574,7 @@ def broker_plan_candidate(plan, source, rehearsal_id):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('status', 'plan', 'stage', 'snapshot-review', 'verify-existing-handoff', 'resolve-install-target', 'broker-plan', 'plugin-source-review', 'plugin-build-preview', 'plugin-contract-review'))
+    parser.add_argument('action', choices=('status', 'plan', 'stage', 'snapshot-review', 'verify-existing-handoff', 'resolve-install-target', 'broker-plan', 'plugin-source-review', 'plugin-build-preview', 'plugin-contract-review', 'runtime-component-review'))
     parser.add_argument('--site', choices=tuple(SITES))
     parser.add_argument('--source', default='local-git', help='Local Git only; no implicit GitHub fallback')
     parser.add_argument('--target', help='Registered company:environment')
@@ -584,7 +584,16 @@ def main() -> int:
     parser.add_argument('--preimage-receipt-id')
     parser.add_argument('--plugin', help='Exact plugin slug for non-authorizing source review')
     parser.add_argument('--review-version', help='Inspect an existing Git review snapshot, not an admitted release')
+    parser.add_argument('--baseline-commit', help='Exact ancestor for non-authorizing component version review')
     args = parser.parse_args()
+    if args.action == 'runtime-component-review':
+        ensure(args.commit and args.baseline_commit and args.source == 'local-git'
+               and not any((args.plugin,args.review_version,args.site,args.target,args.site_uuid,args.artifact_sha256,args.preimage_receipt_id)),
+               'runtime_component_review_arguments_required')
+        from runtime_release_set_review import prepare
+        print(json.dumps(prepare(canonical_repo(CANONICAL_REPO),args.baseline_commit,args.commit),sort_keys=True,indent=2))
+        return 0
+    ensure(args.baseline_commit is None,'unexpected_baseline_commit')
     if args.action == 'plugin-contract-review':
         ensure(args.plugin and args.commit and args.target and args.site_uuid
                and args.source == 'local-git' and not any((args.site,args.artifact_sha256,args.preimage_receipt_id)),
