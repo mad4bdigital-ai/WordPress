@@ -4,3 +4,25 @@ Policy: identical managed runtime code and immutable stable release across enrol
 
 ## Repository convergence (migration)
 The repository identity policy and read-only guard distinguish the canonical Git object store (including its linked worktrees) from the standalone legacy Control Plane tree. The guard reports upstream ancestry independently of runtime parity, and does not authorize release. The archived legacy history remains available as refs/archive/local-control-plane-20261125; archive retention is not functional integration. The legacy tree remains present pending reconciliation of active variants, dirty worktrees and dependencies. No timer, deployment pipeline or enforcement hook is changed by this candidate.
+
+## Commit-level legacy reconciliation
+
+Run `python3 commit_reconciliation.py --repo <canonical-repository>` from
+this directory. The base and archived main ref are governed by the same
+repository policy as the integration ref. Output resolves immutable commit
+IDs, tracks each legacy commit and all changed path identities, and rejects
+a moving source or target ref. Archived review evidence is not active runtime
+code. An exact older blob at another path is a relocation candidate, not
+proof that the new location is loaded. Intermediate changes replaced in the
+legacy history remain subject to review.
+
+Optional `--reviews <json>` accepts explicit review records with contract
+`mad4b.commit-reconciliation-review.v1`, archive_head and decisions keyed
+by original commit SHA. Each entry records disposition, rationale,
+target_paths covering every touched path (including null for absent files),
+and evidence_paths. Each identity is {mode,kind,oid}. Bindings are checked
+against the current target; changed files invalidate the recorded decision.
+A recorded decision is not independent validation of test execution.
+No report grants deployment or retirement authority. Do not import the
+generated report or turn an archived snapshot into executable code merely
+to increase matching counts.

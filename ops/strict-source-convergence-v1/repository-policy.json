@@ -10,5 +10,9 @@
   "separate_development_repositories_allowed": false,
   "automatic_merge_allowed": false,
   "automatic_delete_allowed": false,
-  "runtime_mutation_allowed": false
+  "runtime_mutation_allowed": false,
+  "legacy_reconciliation": {
+    "base_commit": "4736e0e8c3735d5e77029118add6e9a5fd425ec3",
+    "archive_main_ref": "refs/archive/local-control-plane-20261125/heads/main"
+  }
 }
