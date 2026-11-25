@@ -14,5 +14,12 @@ foreach($map as $old=>$new){
   check($row['state']===$expected,'state '.$expected);check($report['read_only']===true&&$report['authorizing']===false&&$report['cutover_authorized']===false,'non-authorizing');check($state===$before&&$writes===0,'no observation writes');check(count($row)===2,'no values exposed');
  }
  $state=[$new=>['stale'=>true]];check(Mirror::read($old,[])===[],'no resurrection');
+ check(Mirror::readNeutral($new,[])===[],'neutral caller does not resurrect stale storage');
+ $state=[$old=>['value'=>'current'],$new=>['value'=>'stale']];check(Mirror::readNeutral($new,[])===Mirror::read($old,[]),'conflict preserves original authority');
+ $state=[$old=>['value'=>'current']];check(Mirror::readNeutral($new,[])===['value'=>'current'],'neutral caller resolves original-only storage');
+ $state[$new]=$state[$old];check(Mirror::readNeutral($new,[])===$state[$old],'equal snapshot');
+ check(Mirror::readNeutral($old,'fallback')==='fallback','strict neutral identity');
+ check(Mirror::readNeutral('unknown','fallback')==='fallback','unknown identity rejected');
+ check($writes===0,'neutral reads never write');
 }
 echo 'DFSB_OPTION_MIRROR_OBSERVATION: PASS (18 cases, no writes, no cutover)'.PHP_EOL;

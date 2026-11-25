@@ -25,6 +25,11 @@ final class LegacyOptionMirror {
         $new = get_option(self::MAP[$legacy], null);
         return ($new !== null && $new === $old) ? $new : $old;
     }
+    /** Neutral logical read name, resolved through the existing source policy. */
+    public static function readNeutral(string $neutral, $fallback = array()) {
+        $legacy = array_search($neutral, self::MAP, true);
+        return $legacy === false ? $fallback : self::read($legacy, $fallback);
+    }
     /** Observe storage parity without exposing values or granting cutover. */
     public static function observe(): array {
         $rows = array();

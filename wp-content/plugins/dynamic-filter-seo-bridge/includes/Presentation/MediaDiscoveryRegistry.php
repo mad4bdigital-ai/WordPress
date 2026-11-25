@@ -12,7 +12,7 @@ final class MediaDiscoveryRegistry {
     const MAX_TAXONOMIES = 50;
 
     public function all(): array {
-        $stored = function_exists('get_option') ? \DynamicFilterSEOBridge\Runtime\LegacyOptionMirror::read(self::OPTION_NAME, array()) : array();
+        $stored = function_exists('get_option') ? \DynamicFilterSEOBridge\Runtime\LegacyOptionMirror::readNeutral(self::NEUTRAL_OPTION_NAME, array()) : array();
         return $this->sanitize(is_array($stored) ? $stored : array());
     }
 
