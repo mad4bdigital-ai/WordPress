@@ -68,7 +68,7 @@ def firstparty_pins():
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('action',choices=('status','bootstrap-preflight','bootstrap-prepare','register','resolve-site','register-site','qualify-site','intent-catalog','intent-plan','verify-intent','native-intent-plan','verify-native-intent','hosted-signer-plan','register-hosted-certificate'))
+    parser.add_argument('action',choices=('status','bootstrap-preflight','bootstrap-prepare','bootstrap-reconcile','register','resolve-site','register-site','qualify-site','intent-catalog','intent-plan','verify-intent','native-intent-plan','verify-native-intent','hosted-signer-plan','register-hosted-certificate'))
     parser.add_argument('--target')
     parser.add_argument('--site-uuid')
     parser.add_argument('--operation')
@@ -108,20 +108,34 @@ def main():
                           'revision': current['revision'], 'authorization_conferred': False},
                          sort_keys=True))
         return
-    if a.action == 'register' and a.operation == 'owner.identity.enroll':
+    if a.action == 'bootstrap-reconcile' or (a.action == 'register' and a.operation == 'owner.identity.enroll'):
         need(all(value is None for value in (a.target, a.site_uuid, a.review_digest, a.receipt_sha256)),
              'UNEXPECTED_ENROLLMENT_SELECTOR')
+        if a.action=='bootstrap-reconcile':
+            need(a.operation is None,'UNEXPECTED_BOOTSTRAP_SELECTOR')
+            if current is None and not INTAKE.exists():
+                print(json.dumps({'operation':'owner.identity.enroll','scope':SCOPE,
+                    'state':'SIGNED_FOUNDATIONAL_REGISTRATION_REQUIRED',
+                    'authorization_conferred':False,'registration_written':False,
+                    'job_dispatched':False},sort_keys=True))
+                return
+        expected_digest=digest(current) if current is not None else None
         if current is None:
             need(INTAKE.exists(), 'SIGNED_FOUNDATIONAL_REGISTRATION_REQUIRED')
             doc = json.loads(root_blob(INTAKE, 16384))
             need(doc.get('revision') == 1 and doc.get('state') == 'ACTIVE', 'ACTIVE_GENESIS_REQUIRED')
+            validate(doc,pins,SCOPE)
+            expected_digest=digest(doc)
             register(STORE, doc, pins, SCOPE)
         verified = load_history(STORE, pins, SCOPE)
+        need(bool(verified) and digest(verified[-1])==expected_digest,
+             'REGISTRATION_READBACK_CHANGED')
         subject = identity(verified[0], verified[-1])
         need(subject['state'] == 'OWNER_IDENTITY_VERIFIED', 'ACTIVE_OWNER_REQUIRED')
         print(json.dumps({'operation': a.operation, 'scope': SCOPE, 'owner': subject,
                           'revision': verified[-1]['revision'], 'reused': current is not None,
-                          'job_dispatched': False}, sort_keys=True))
+                          'registration_sha256':expected_digest,'registration_readback_verified':True,
+                          'authorization_conferred':False,'job_dispatched':False}, sort_keys=True))
         return
     if a.action in ("hosted-signer-plan","register-hosted-certificate"):
         need(a.target and a.site_uuid and UUID.fullmatch(a.site_uuid),"EXACT_OWNER_SITE_REQUIRED")
@@ -244,7 +258,9 @@ def main():
         'roles_verified':sorted(pins),'registration_store_ready':True,
         'global_owner':owner,
         'site_binding_store_ready':SITE_BINDINGS.is_dir(),
-        'signed_registration_received':INTAKE.exists(),
+        'signed_registration_received':current is not None or INTAKE.exists(),
+        'signed_registration_intake_present':INTAKE.exists(),
+        'registration_history_verified':current is not None,
         'signed_registration_state':current['state'] if current else 'NOT_REGISTERED',
         'registration_revision':current['revision'] if current else None,
         'registration_expires_epoch':None,

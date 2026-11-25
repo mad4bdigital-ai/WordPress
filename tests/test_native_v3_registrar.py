@@ -37,6 +37,42 @@ class Registrar(unittest.TestCase):
     revoke=self.doc(d,'REVOKED');self.assertEqual(register(self.root,revoke,self.pins,self.scope),revoke)
     with self.assertRaisesRegex(ValueError,'REVISION'):register(self.root,d,self.pins,self.scope)
 
+ def test_bootstrap_reconciliation_and_durable_readback(self):
+    import contextlib, io, json
+    from unittest.mock import patch
+    import root_intake as intake
+    if os.geteuid()!=0:self.skipTest('root-owned store')
+    store=self.root/'journal'
+    store.mkdir(mode=0o700)
+    path=self.root/'registration.json'
+    def call(action,*args):
+        output=io.StringIO()
+        with patch.object(sys,'argv',['registrar',action,*args]),contextlib.redirect_stdout(output):
+            intake.main()
+        return json.loads(output.getvalue())
+    def deliver(doc):
+        path.write_text(json.dumps(doc));path.chmod(0o600)
+    with patch.multiple(intake,STORE=store,INTAKE=path),patch.object(intake,'firstparty_pins',return_value=self.pins):
+        self.assertEqual(call('bootstrap-reconcile')['state'],'SIGNED_FOUNDATIONAL_REGISTRATION_REQUIRED')
+        doc=self.doc()
+        deliver(dict(doc,signatures={}))
+        with self.assertRaisesRegex(ValueError,'SIGNATURE_SET'):call('bootstrap-reconcile')
+        self.assertFalse(list(store.glob('revision-*')))
+        deliver(doc)
+        result=call('bootstrap-reconcile')
+        self.assertTrue(result['registration_readback_verified'])
+        self.assertEqual(result['registration_sha256'],digest(doc))
+        self.assertFalse(result['authorization_conferred'])
+        path.unlink()
+        self.assertTrue(call('bootstrap-reconcile')['reused'])
+        status=call('status')
+        self.assertTrue(status['signed_registration_received'])
+        self.assertTrue(status['registration_history_verified'])
+        self.assertFalse(status['signed_registration_intake_present'])
+        self.assertEqual(len(list(store.glob('revision-*'))),1)
+        register(store,self.doc(doc,'REVOKED'),self.pins,self.scope)
+        with self.assertRaisesRegex(ValueError,'ACTIVE_OWNER_REQUIRED'):call('bootstrap-reconcile')
+
  def test_host_enrollment_entrypoint_lifecycle(self):
     import contextlib, io, json
     from unittest.mock import patch
