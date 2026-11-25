@@ -20,5 +20,11 @@ $single=$c;$single['term_sets']['place']=[$one];check(str_contains($r->value('ed
 $bad=$c;$bad['in_scope']=false;check($r->value('editorial_cards',$bad)==='','out of scope');$bad=$c;$bad['state_transport']='ajax';check($r->value('editorial_cards',$bad)==='','unverified AJAX');$bad['provider_observation_matches_state']=true;$bad['presentation_state_complete']=true;check($r->value('editorial_cards',$bad)===$html,'verified AJAX parity');
 $catalog=(new InventoryContentCatalog())->build([],[$c['profile']]);foreach(['editorial_cards','terms:place:sections'] as $token)check($catalog['tokens'][$token]['type']==='html','catalog HTML type');
 $ref=new ReflectionClass(AjaxPresentationEndpoint::class);$endpoint=$ref->newInstanceWithoutConstructor();$allowed=$ref->getMethod('tokenAllowed');check($allowed->invoke($endpoint,'editorial_cards',$c)&&$allowed->invoke($endpoint,'terms:place:sections',$c)&&!$allowed->invoke($endpoint,'terms:foreign:sections',$c),'endpoint scope');
-check(!$slots->get('editorial_cards'),'no implicit slot change');echo "PASS: opt-in cards, declared roles, escaping, duplicates, single/multi, verified AJAX and catalog parity\n";
+$slot=$slots->get('editorial_cards');check($slot['origin']==='built_in'&&$slot['enabled']&&$slot['type']==='html','built-in selectable slot');
+check($r->slot('editorial_cards',$c)===$html,'original slot renderer parity');check($r->slot('editorial_cards',$bad)===$html,'verified AJAX slot parity');
+require $root.'/includes/Elementor/DynamicTags/DynamicTagRuntime.php';
+\DynamicFilterSEOBridge\Elementor\DynamicTags\DynamicTagRuntime::configure($r,$slots,static fn()=>$catalog);
+check(isset(\DynamicFilterSEOBridge\Elementor\DynamicTags\DynamicTagRuntime::slotOptionsByTypes(['html'])['editorial_cards']),'Elementor HTML selector');
+check(!isset(\DynamicFilterSEOBridge\Elementor\DynamicTags\DynamicTagRuntime::slotOptionsByTypes(['image'])['editorial_cards']),'not an image slot');
+echo "PASS: opt-in cards, declared roles, escaping, duplicates, single/multi, verified AJAX and catalog parity\n";
 }

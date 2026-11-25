@@ -37,6 +37,7 @@ final class ContentSlotRegistry {
             'hero_image'=>array('id'=>'hero_image','label'=>'Hero Image','enabled'=>true,'type'=>'image','template'=>'{{resolved}}','fallback'=>'','prefix'=>'','suffix'=>'','max_length'=>0,'media_mode'=>'priority'),
             'hero_gallery'=>array('id'=>'hero_gallery','label'=>'Hero Gallery','enabled'=>true,'type'=>'gallery','template'=>'{{resolved}}','fallback'=>'','prefix'=>'','suffix'=>'','max_length'=>0,'media_mode'=>'combined'),
             'results_summary'=>array('id'=>'results_summary','label'=>'Results Summary','enabled'=>true,'type'=>'text','template'=>'{{result_summary}}','fallback'=>'','prefix'=>'','suffix'=>'','max_length'=>300),
+            'editorial_cards'=>array('id'=>'editorial_cards','label'=>'Selected Term Cards','enabled'=>true,'type'=>'html','template'=>'{{editorial_cards}}','fallback'=>'','prefix'=>'','suffix'=>'','max_length'=>0),
         );
         if($this->legacyCompatibility){
             $definitions['location_section']=array('id'=>'location_section','label'=>'Location Section','enabled'=>true,'type'=>'html','template'=>'<section class="etg-filter-term-section etg-filter-term-section--location"><h2>{{term:location:name}}</h2><div>{{term:location:description}}</div></section>','fallback'=>'','prefix'=>'','suffix'=>'','max_length'=>8000);
@@ -46,7 +47,10 @@ final class ContentSlotRegistry {
         $out=array();foreach($definitions as$id=>$slot){$n=$this->normalize($slot,$id);$n['origin']='built_in';$out[$id]=$n;}return$out;
     }
 
-    public function all():array{$out=$this->defaults();foreach($this->stored()as$id=>$slot){$n=$this->normalize($slot,(string)$id);if(''===$n['id']){continue;}$n['origin']=isset($out[$n['id']])?'override':'custom';$out[$n['id']]=$n;}ksort($out,SORT_STRING);return array_slice($out,0,self::MAX_SLOTS,true);}
+    public function all():array{$out=$this->defaults();$stored=$this->stored();foreach($stored as$id=>$slot){$n=$this->normalize($slot,(string)$id);if(''===$n['id']){continue;}$n['origin']=isset($out[$n['id']])?'override':'custom';$out[$n['id']]=$n;}
+        // An additive built-in must not displace any existing slot at capacity.
+        if(count($out)>self::MAX_SLOTS&&!isset($stored['editorial_cards'])){unset($out['editorial_cards']);}
+        ksort($out,SORT_STRING);return array_slice($out,0,self::MAX_SLOTS,true);}
     public function get(string$id):array{$id=sanitize_key($id);$virtual=$this->backgroundSlot($id);if($virtual){return$virtual;}$slots=$this->all();return isset($slots[$id])?(array)$slots[$id]:array();}
     public function isDefault(string$id):bool{$id=sanitize_key($id);return isset($this->defaults()[$id]);}
 
