@@ -1,0 +1,10 @@
+{
+  "parent": "c3e62a3aa42f5a512a14a20af4c5236e844ef074",
+  "path": "wp-content/plugins/mad4b-commerce/mad4b-commerce.php",
+  "before_sha256": "ac85fb6be4ef42c799d11e04a540fbf20073a2438c00bffb5dddf2f95c9a8b52",
+  "after_sha256": "2e6d7e101363ffa54da89ec81edb5bce021909d5d4fe969904100533ec0cd70d",
+  "provider_sha256": "cc7d6e8b3d685fefa6527852abd20c8e0b91983391ebe3c9ed3c8aae37c38ed4",
+  "exact_live_input": true,
+  "live_mutation": false,
+  "release_authorized": false
+}
