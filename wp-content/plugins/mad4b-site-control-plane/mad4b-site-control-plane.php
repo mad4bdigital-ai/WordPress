@@ -18,6 +18,8 @@ require_once __DIR__ . '/includes/class-mad4b-scp-ai-only-early-auth-guard.php';
 // PR813's early privacy fence must survive foreign REST/CLI zero-touch routes.
 // Its source is already present; preserve all newer PR814 security hooks.
 require_once __DIR__ . '/includes/class-mad4b-scp-private-operations-boundary.php';
+// Register only original Fluent lifecycle callbacks, including portable sites.
+require_once __DIR__ . '/bootstrap/mad4b-fluent-native-abilities.php';
 
 // Request-local, O(1) bootstrap timing markers. No persistent cache, DB
 // writes, user context, file hashing or authority changes. The registration

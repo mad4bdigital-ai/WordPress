@@ -1,38 +1,14 @@
 <?php
 /**
- * Local staging compatibility for FluentCRM 3.2.6 + WordPress Abilities API.
- * FluentCRM registers its callbacks at init priority 5, after the Abilities
- * API already dispatched init. Register only the category and abilities early;
- * leave FluentCRM's normal MCP server registration and permission checks alone.
- * The pinned version prevents applying the workaround after a vendor fix.
+ * Compatibility bridge to the single Control Plane source. No second
+ * provider bootstrap and no fallback which enables a disabled plugin.
  */
-if ( ! defined( 'ABSPATH' ) ) { exit; }
-
-add_action( 'plugins_loaded', static function () {
-    if ( ! defined( 'FLUENTCRM_PLUGIN_VERSION' )
-        || '3.2.6' !== (string) FLUENTCRM_PLUGIN_VERSION
-        || ! function_exists( 'fluentcrm_get_option' )
-        || 'yes' !== (string) fluentcrm_get_option( 'mcp_enabled', 'yes' )
-        || ! class_exists( '\FluentCrm\App\Modules\MCP\MCPInit' ) ) {
-        return;
-    }
-
-    $init = new \FluentCrm\App\Modules\MCP\MCPInit();
-    add_action( 'wp_abilities_api_categories_init', array( $init, 'registerCategory' ), 10 );
-    add_action( 'wp_abilities_api_init', array( $init, 'registerAbilities' ), 10 );
-}, 20 );
-
-// Fluent Boards 2.2.2 has the same late-API-bootstrap behavior. Register its
-// native abilities before the WordPress registry lifecycle has fired.
-add_action( 'plugins_loaded', static function () {
-    if ( ! defined( 'FLUENT_BOARDS_PLUGIN_VERSION' )
-        || '2.2.2' !== (string) FLUENT_BOARDS_PLUGIN_VERSION
-        || ! function_exists( 'fluent_boards_get_option' )
-        || 'yes' !== (string) fluent_boards_get_option( 'mcp_enabled', 'yes' )
-        || ! class_exists( '\FluentBoards\App\Modules\MCP\MCPInit' ) ) {
-        return;
-    }
-    $init = new \FluentBoards\App\Modules\MCP\MCPInit();
-    add_action( 'wp_abilities_api_categories_init', array( $init, 'registerCategory' ), 10 );
-    add_action( 'wp_abilities_api_init', array( $init, 'registerAbilities' ), 10 );
-}, 20 );
+if (!defined('ABSPATH')) exit;
+$mad4b_fluent_sources=[];
+foreach((array)get_option('active_plugins',[]) as $file){
+    if(!is_string($file)||!preg_match('#^[a-z0-9-]+/mad4b-site-control-plane\\.php$#D',$file))continue;
+    $candidate=WP_PLUGIN_DIR.'/'.dirname($file).'/bootstrap/mad4b-fluent-native-abilities.php';
+    if(is_file($candidate)&&is_readable($candidate)&&!is_link($candidate))$mad4b_fluent_sources[$file]=$candidate;
+}
+if(count($mad4b_fluent_sources)===1)require_once reset($mad4b_fluent_sources);
+unset($mad4b_fluent_sources,$file,$candidate);
