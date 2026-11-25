@@ -306,4 +306,18 @@ MAD4B_SCP_Provider_Compatibility_Certification::clear_request_cache();
 $restored=MAD4B_SCP_Provider_Compatibility_Certification::assess_provider('jetengine',$adapter);
 expect_same(true,$restored['capabilities']['post_meta.bounded-write']['write_eligible'],
  'verified original exact runtime should retain existing bounded write compatibility');
+class MAD4B_SCP_Capability_Descriptor_Registry {
+    public static $calls=0;public static $drift=false;
+    public static function describe($name){++self::$calls;return ['ability_name'=>$name,'execution_provider'=>'jetengine','descriptor_sha256'=>str_repeat(self::$drift&&self::$calls>1?'b':'a',64)];}
+}
+$review=['provider_id'=>'jetengine','ability'=>'jetengine/get-post-meta','expected_descriptor_sha256'=>str_repeat('a',64)];
+$bound=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($review);
+expect_same(true,$bound['review_descriptor_binding_verified'],'graph review binds to current descriptor');
+expect_same(false,$bound['authorizing'],'bound plan is not authority');
+$bad=$review;$bad['expected_descriptor_sha256']=str_repeat('b',64);
+expect_same('blocked',MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($bad)['state'],'stale review rejected');
+$bad=$review;unset($bad['ability']);expect_same('blocked',MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($bad)['state'],'review cannot select whole provider');
+$bad=$review;$bad['provider_id']='rank_math';expect_same('blocked',MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($bad)['state'],'review provider mismatch rejected');
+MAD4B_SCP_Capability_Descriptor_Registry::$calls=0;MAD4B_SCP_Capability_Descriptor_Registry::$drift=true;
+expect_same('blocked',MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($review)['state'],'descriptor drift during assessment rejected');
 echo "PASS: MAD4B provider compatibility engine original assertions\n";

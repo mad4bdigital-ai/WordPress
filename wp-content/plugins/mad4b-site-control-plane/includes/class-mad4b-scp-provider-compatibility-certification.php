@@ -63,7 +63,7 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
 		self::register_read_ability( 'mad4b/provider-compatibility-inventory', 'Provider Compatibility Inventory', array( __CLASS__, 'inventory' ) );
 		self::register_read_ability( 'mad4b/provider-capability-certification', 'Provider Capability Certification', array( __CLASS__, 'capability_certification' ), self::selector_schema( false ) );
 		self::register_read_ability( 'mad4b/provider-behavioral-evidence-status', 'Provider Behavioral Evidence Status', array( __CLASS__, 'behavioral_evidence_status' ), self::selector_schema( true ) );
-		self::register_read_ability( 'mad4b/provider-recertification-plan', 'Provider Recertification Plan', array( __CLASS__, 'recertification_plan' ), self::selector_schema( true ) );
+		self::register_read_ability( 'mad4b/provider-recertification-plan', 'Provider Recertification Plan', array( __CLASS__, 'recertification_plan' ), self::selector_schema( true, true ) );
 		self::register_read_ability( 'mad4b/provider-mcp-mount-plan', 'Provider MCP Mount Plan', array( __CLASS__, 'mcp_mount_plan' ) );
 	}
 
@@ -87,7 +87,7 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
 		wp_register_ability( $name, $args );
 	}
 
-	private static function selector_schema( $provider_required ) {
+	private static function selector_schema( $provider_required, $review_binding = false ) {
 		$schema = array(
 			'type' => 'object',
 			'properties' => array(
@@ -98,6 +98,7 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
 			'additionalProperties' => false,
 		);
 		if ( $provider_required ) $schema['required'] = array( 'provider_id' );
+        if ($review_binding) $schema['properties']['expected_descriptor_sha256']=array('type'=>'string','pattern'=>'^[a-f0-9]{64}$');
 		return $schema;
 	}
 
@@ -311,11 +312,20 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
 		);
 	}
 
+    /** A graph review is an advisory selector, never a current capability receipt. */
+    private static function review_descriptor_matches($provider,$ability,$expected) {
+        if(!is_string($ability)||$ability===''||!is_string($expected)||!preg_match('/^[a-f0-9]{64}$/D',$expected)||!class_exists('MAD4B_SCP_Capability_Descriptor_Registry',false))return false;
+        $row=MAD4B_SCP_Capability_Descriptor_Registry::describe($ability);
+        return is_array($row)&&($row['ability_name']??null)===$ability&&($row['execution_provider']??null)===$provider&&is_string($row['descriptor_sha256']??null)&&hash_equals($expected,$row['descriptor_sha256']);
+    }
+
 	public static function recertification_plan( $input = array() ) {
 		$input = is_array( $input ) ? $input : array();
 		$provider = isset( $input['provider_id'] ) ? sanitize_key( (string) $input['provider_id'] ) : '';
 		if ( '' === $provider ) return self::blocked_selector( 'provider_id_required' );
 		if ( ! self::supports_provider( $provider ) ) return self::blocked_selector( 'provider_not_cataloged', $provider );
+        $review_bound=array_key_exists('expected_descriptor_sha256',$input);
+        if($review_bound&&(($input['provider_id']??null)!==$provider||!self::review_descriptor_matches($provider,$input['ability']??null,$input['expected_descriptor_sha256'])))return self::blocked_selector('qualification_review_descriptor_changed_or_unverified',$provider);
 		$assessment = self::assess_provider( $provider, self::adapter_for_provider( $provider ) );
         // The public selector already accepts capability_id and ability. Apply both
         // to the original assessment, not an unrelated provider-wide work plan.
@@ -331,6 +341,7 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
             $selected[$id]=$capability;
         }
         if ($scoped && !$selected) return self::blocked_selector('exact_capability_selector_not_found',$provider);
+        if ($review_bound&&count($selected)!==1) return self::blocked_selector('qualification_review_capability_ambiguous',$provider);
         $reused=array();$unmounted=false;$selected_read_compatible=false;$selected_not_ready=false;
 		$steps = array();
 		$owner_review = false;
@@ -402,6 +413,7 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
             elseif ($selected_read_compatible) $classification='AUTO_CERTIFIABLE_READ_COMPATIBILITY';
             else $classification='CERTIFIED';
         }
+        if($review_bound&&!self::review_descriptor_matches($provider,$ability_selector,$input['expected_descriptor_sha256']))return self::blocked_selector('qualification_review_descriptor_changed_or_unverified',$provider);
 		return array(
 			'contract' => 'mad4b.provider-recertification-plan.v1',
 			'provider_id' => $provider,
@@ -413,6 +425,8 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
             'selection_scope'=>$scoped?'exact_capability':'provider',
             'selected_capability_ids'=>array_keys($selected),
             'selected_ability'=>$ability_selector,
+            'review_descriptor_binding_verified'=>$review_bound,
+            'review_descriptor_sha256'=>$review_bound?$input['expected_descriptor_sha256']:'',
             'reused_current_certification'=>$reused,
             'reused_count'=>count($reused),
 			'owner_review_required' => $owner_review,

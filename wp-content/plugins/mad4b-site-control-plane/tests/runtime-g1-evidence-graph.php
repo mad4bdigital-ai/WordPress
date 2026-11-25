@@ -316,7 +316,7 @@ $plugin_delta=MAD4B_SCP_Runtime_Evidence_Graph::diff(['before'=>$plugin_before])
 check(!is_wp_error($plugin_delta)&&in_array('mad4b/example-read',$plugin_delta['affected_abilities'],true)&&in_array('content.inspect',$plugin_delta['affected_operations'],true),'plugin version drift did not reach dependent capability');
 check($plugin_delta['dependency_impact_coverage']['provider_count']===1&&$plugin_delta['dependency_impact_coverage']['plugin_count']===1&&$plugin_delta['dependency_impact_coverage']['complete']&&!$plugin_delta['dependency_impact_coverage']['authorizing'],'dependency impact coverage missing');
 $review=$plugin_delta['qualification_review'];
-check($review['count']===1&&$review['items'][0]['planner_selector']===['provider_id'=>'demo','ability'=>'mad4b/example-read']&&!$review['planner_invoked']&&!$review['authorizing'],'exact review selector must be advisory only');
+check($review['count']===1&&$review['items'][0]['planner_selector']===['provider_id'=>'demo','ability'=>'mad4b/example-read','expected_descriptor_sha256'=>str_repeat('c',64)]&&!$review['planner_invoked']&&!$review['authorizing'],'exact review selector must be advisory only');
 $method=new ReflectionMethod('MAD4B_SCP_Runtime_Evidence_Collectors','qualification_review');
 $unmapped=$plugin_before;$unmapped['nodes']['providers']=[];
 $review=$method->invoke(null,$plugin_before,$unmapped,['mad4b/example-read']);

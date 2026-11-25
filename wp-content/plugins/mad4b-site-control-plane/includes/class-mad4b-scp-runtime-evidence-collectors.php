@@ -268,7 +268,7 @@ final class MAD4B_SCP_Runtime_Evidence_Collectors {
             if(!is_array($node)) $state=!empty($after['collection_status']['abilities']['trustworthy_for_absence'])?'NO_CURRENT_ABILITY_OBSERVED':'CURRENT_ABILITY_OBSERVATION_INCOMPLETE';
             elseif(!is_string($provider)||!isset($providers[$provider])||!preg_match('/^[a-z][a-z0-9_-]{0,63}$/D',$provider)) $state='PROVIDER_MAPPING_UNRESOLVED';
             elseif(!is_string($node['descriptor_generation_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$node['descriptor_generation_sha256'])) $state='DESCRIPTOR_IDENTITY_UNVERIFIED';
-            else $selector=array('provider_id'=>$provider,'ability'=>$name);
+            else $selector=array('provider_id'=>$provider,'ability'=>$name,'expected_descriptor_sha256'=>$node['descriptor_generation_sha256']);
             $counts[$state]=($counts[$state]??0)+1;
             $rows[]=array('ability'=>$name,'state'=>$state,'planner_selector'=>$selector,
                 'previous_provider'=>$old[$name]['execution_provider']??'',
