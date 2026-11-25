@@ -492,4 +492,14 @@ check($op['results'][0]['routing_preview']['selected_transport']===null,'Plannin
 unset($GLOBALS['company_fixture_admin']);
 $ops=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'company_router_operations')));
 check($ops['match_count']===0&&$ops['source_coverage']['company_router_operations']['state']==='SOURCE_PERMISSION_REQUIRED','Router scope census permission');
+$GLOBALS['company_fixture_admin']=true;
+$matrix=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'company_router_operations'),'include_routing'=>true));
+check($matrix['routing_matrix']['evaluated_count']===2&&$matrix['routing_matrix']['complete_for_query'],'All matched scoped operations planned');
+check($matrix['routing_matrix']['state_counts']['ROUTE_READY_REQUIRES_ORIGINAL_READ_ADMISSION']===2,'Matrix derives original route states');
+check(!$matrix['routing_matrix']['authorizing']&&!$matrix['routing_matrix']['execution_performed']&&$matrix['auto_selection']===null,'Matrix not execution admission');
+$matrix=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'company_router_operations'),'limit'=>1,'include_routing'=>true));
+check($matrix['routing_matrix']['evaluated_count']===1&&!$matrix['routing_matrix']['complete_for_query'],'Page coverage must be explicit');
+unset($GLOBALS['company_fixture_admin']);
+$matrix=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'company_router_operations'),'include_routing'=>true));
+check($matrix['routing_matrix']['evaluated_count']===0&&$matrix['source_coverage']['company_router_operations']['state']==='SOURCE_PERMISSION_REQUIRED','Matrix preserves scope permission');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";

@@ -130,18 +130,34 @@ final class MAD4B_SCP_Progressive_Requirements {
         if(!is_string($identity)||strlen($identity)>512||($identity!==''&&true!==($input['federated']??false)))
             return new WP_Error('mad4b_progressive_identity_invalid','Exact identity lookup requires federated discovery.');
         $routing=true===($input['include_routing']??false);
-        if($routing&&($identity===''||$group!==''||$hierarchy))
-            return new WP_Error('mad4b_progressive_routing_identity_required','Routing preview requires exact identity lookup without grouping.');
+        $batch_routing=$routing&&$identity===''&&true===($input['federated']??false)&&
+            ($filters['source']??'')==='company_router_operations';
+        if($routing&&((!$batch_routing&&$identity==='')||$group!==''||$hierarchy))
+            return new WP_Error('mad4b_progressive_routing_identity_required','Routing preview requires exact identity or the original company operation source, without grouping.');
 		$catalog = MAD4B_SCP_Progressive_Operation_Discovery::catalog( self::$providers );
 		if ( is_wp_error( $catalog ) ) return $catalog;
 		if (true===($input['federated']??false)) $catalog=MAD4B_SCP_Progressive_Operation_Discovery::federated_catalog($catalog);
 		$query = (string) ( $input['intent'] ?? $input['operation_id'] ?? '' );
 		$result = MAD4B_SCP_Progressive_Operation_Discovery::select(
 			$catalog, $query, $input['limit'] ?? null, $input['offset'] ?? 0, $filters, $group, $hierarchy, $primary, $identity );
+        $routing_counts=array();
+        $routing_transports=array();
+        $routing_epochs=array();
 		foreach ( $result['results'] as &$row ) {
             if ( '' !== $group || $hierarchy ) continue;
             if(!empty($row['discovery_only'])){
-                if($routing)$row['routing_preview']=self::routing_preview($row,null);
+                if($routing){
+                    $row['routing_preview']=self::routing_preview($row,null);
+                    if($batch_routing){
+                        $plan=$row['routing_preview']['original_route_plan']??array();
+                        $state=$plan['state']??'ORIGINAL_ROUTER_PREFLIGHT_REQUIRED';
+                        $routing_counts[$state]=($routing_counts[$state]??0)+1;
+                        $lane=$plan['transport_candidate']??'none';
+                        $routing_transports[$lane]=($routing_transports[$lane]??0)+1;
+                        if(is_int($plan['projection_expires_epoch']??null))
+                            $routing_epochs[$plan['projection_expires_epoch']]=true;
+                    }
+                }
                 continue;
             }
             $descriptor=null;
@@ -161,6 +177,15 @@ final class MAD4B_SCP_Progressive_Requirements {
 				(string) ( $row['planner'] ?? '' ) );
 		}
 		unset( $row );
+        if($batch_routing){
+            $result['auto_selection']=null;$result['unambiguous']=false;
+            ksort($routing_counts);ksort($routing_transports);
+            $result['routing_matrix']=array('scope'=>'returned_page','match_count'=>$result['match_count'],
+                'evaluated_count'=>array_sum($routing_counts),'state_counts'=>$routing_counts,
+                'transport_candidate_counts'=>$routing_transports,'complete_for_query'=>array_sum($routing_counts)===$result['match_count'],
+                'projection_expiry_count'=>count($routing_epochs),'authorizing'=>false,
+                'execution_performed'=>false,'operation_admission_required'=>true);
+        }
 		$result['canonical_registry_sha256'] = $catalog['catalog_sha256'];
 		if(isset($catalog['source_coverage'])) { $result['source_coverage']=$catalog['source_coverage'];$result['complete_external_coverage_proven']=false; }
 		if(isset($catalog['identity_graph'])) $result['identity_graph']=$catalog['identity_graph'];
