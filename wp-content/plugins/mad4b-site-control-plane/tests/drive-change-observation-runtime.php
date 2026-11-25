@@ -164,3 +164,38 @@ $pages=['start'=>$first,'page-two'=>array_replace($second,['changes'=>null])];$c
 $got=$observe->invoke(null,'start',$state,$fetch,4);
 if($got->get_error_code()!=='mad4b_scan_change_response_invalid'){fwrite(STDERR,"FAIL malformed later page\n");exit(1);}
 echo "PASS malformed later page\n";
+
+// A larger feed is observed in batches without retaining raw changed identities.
+$pages=[];for($i=0;$i<10;$i++){
+ $items=[];for($j=0;$j<25;$j++)$items[]=['fileId'=>'private-file-'.$i.'-'.$j];
+ $pages['batch-'.$i]=['kind'=>'drive#changeList','changes'=>$items]+
+  ($i===9?['newStartPageToken'=>'private-terminal']:['nextPageToken'=>'batch-'.($i+1)]);
+}
+$calls=[];$got=$observe->invoke(null,'batch-0',$state,$fetch,8,true);
+if(!is_array($got)||($got['contract']??null)!=='mad4b.drive-change-observation-continuation.v1'
+ ||($got['summary']['observed_change_count']??null)!==200||count($calls)!==8
+ ||strpos(json_encode($got),'private-file-')!==false){
+ fwrite(STDERR,"FAIL bounded resumable change summary\n");exit(1);
+}
+echo "PASS bounded resumable change summary\n";
+$state['change_observation']=$got;
+$got=$observe->invoke(null,'batch-0',$state,$fetch,8,true);
+$data=$got->get_error_data();
+if($got->get_error_code()!=='mad4b_scan_provider_changed'||$data['observed_change_count']!==250
+ ||$data['observed_page_count']!==10||$data['change_feed_terminal']!==true
+ ||$data['selective_rescan_authorized']!==false||count($calls)!==10
+ ||strpos(json_encode($data),'batch-')!==false){
+ fwrite(STDERR,"FAIL change summary resumes past former total ceiling\n");exit(1);
+}
+echo "PASS change summary resumes past former total ceiling\n";
+$got=$observe->invoke(null,'different-origin',$state,$fetch,8,true);
+if(!is_wp_error($got)||$got->get_error_code()!=='mad4b_scan_change_response_invalid'){
+ fwrite(STDERR,"FAIL continuation origin mismatch\n");exit(1);
+}
+echo "PASS continuation origin mismatch\n";
+$pages['batch-8']['nextPageToken']='batch-0';
+$got=$observe->invoke(null,'batch-0',$state,$fetch,8,true);
+if($got->get_error_code()!=='mad4b_scan_change_response_invalid'){
+ fwrite(STDERR,"FAIL cycle across batches\n");exit(1);
+}
+echo "PASS cycle across batches\n";

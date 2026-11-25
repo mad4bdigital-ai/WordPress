@@ -174,7 +174,7 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
    if ( $next['expires_at'] <= time() ) return self::error( 'checkpoint_expired' );
    // Keep active large folders resumable. TTL is idle time between
    // successful bounded steps, never unlimited unattended authority.
-   $next['expires_at']=time()+self::TTL;
+   if(!isset($next['change_observation']))$next['expires_at']=time()+self::TTL;
    $next['revision']++; $next['last_request'] = hash( 'sha256', $cursor );
    $sealed = self::seal( $next, $scope_sha ); if ( is_wp_error( $sealed ) ) return $sealed;
    // Append-only intent precedes exact CAS. A failed CAS never claims completion.
@@ -298,7 +298,17 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
   }
   if ( ! $state['pending'] && ! $state['queue'] ) {
    $verified=call_user_func($provider,'verify',$state);
+   if(is_array($verified)&&($verified['contract']??null)==='mad4b.drive-change-observation-continuation.v1'
+    &&($verified['origin_sha256']??null)===hash('sha256',$state['change_token'])
+    &&is_string($verified['next_token']??null)&&$verified['next_token']!==''
+    &&is_int($verified['observed_page_count']??null)
+    &&$verified['observed_page_count']>(int)($state['change_observation']['observed_page_count']??0)){
+    // Diagnostic state only, under the original sealed CAS and scope revalidation.
+    $state['change_observation']=$verified;
+    return $state;
+   }
    if ( true !== $verified ) return is_wp_error($verified)?$verified:self::error('provider_changed');
+   if(isset($state['change_observation']))return self::error('change_observation_incomplete');
    $state['complete']=true; $state['completed_at']=gmdate('c');
   }
   return $state;
@@ -328,6 +338,8 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
    'assets'=>$state['assets'], 'asset_count'=>count($state['assets']),
    'scan_cursor'=>self::cursor($state,$scope_sha), 'expires_at'=>$state['expires_at'],
    'checkpoint_revision'=>$state['revision'], 'registry_mutation_performed'=>false,
+   'change_observation_pending'=>isset($state['change_observation']),
+   'observed_change_pages'=>(int)($state['change_observation']['observed_page_count']??0),
    'next_action'=>$inventory_complete?($deferred?'review_deferred_and_apply_verified_subset':'prepare_exact_source_scan_apply'):'continue_with_scan_cursor' );
  }
 }
