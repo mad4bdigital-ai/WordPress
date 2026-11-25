@@ -180,6 +180,34 @@ final class MAD4B_SCP_Central_Company_Rollout {
                 $blockers[] = 'company_schema_migration_rollback_unverified';
         }
 
+        // Expose exact, verified central target identity separately from
+        // compatibility and deployment authority. Never infer installed
+        // artifact parity from a matching WordPress plugin version header.
+        $release_identity = array();
+        $version_observation = 'TARGET_IDENTITY_UNAVAILABLE';
+        $identity_blockers = array(
+            'release_identity_invalid', 'trusted_central_release_readback_unavailable',
+            'central_staging_identity_unverified', 'central_release_artifact_mismatch',
+            'central_release_manifest_missing', 'immutable_source_identity_missing',
+            'central_staging_tests_not_passed', 'central_staging_evidence_stale',
+            'release_requirements_invalid',
+        );
+        if ( $requirements && ! array_intersect( $identity_blockers, $blockers ) ) {
+            $release_identity = array(
+                'plugin_file' => $requirements['target_plugin_file'],
+                'version' => $requirements['target_version'],
+                'source_commit_sha' => $receipt['source_commit'],
+                'archive_sha256' => $receipt['artifact_sha256'],
+                'file_manifest_sha256' => $receipt['file_manifest_sha256'],
+                'tested_at' => $receipt['tested_at'],
+                'rollout_scope' => (string) ( $receipt['rollout_scope'] ?? '' ),
+            );
+            $installed = $site['plugins'][$release_identity['plugin_file']] ?? null;
+            $installed_version = is_array( $installed ) ? ( $installed['version'] ?? null ) : null;
+            $version_observation = ! is_array( $installed ) ? 'TARGET_PLUGIN_NOT_OBSERVED'
+                : ( ! self::version_ok( $installed_version ) ? 'INSTALLED_VERSION_UNOBSERVED'
+                    : ( $installed_version === $release_identity['version'] ? 'VERSION_HEADER_MATCH' : 'VERSION_DIFFERS' ) );
+        }
         $blockers = array_values( array_unique( $blockers ) );
         sort( $blockers, SORT_STRING );
         return array(
@@ -194,6 +222,13 @@ final class MAD4B_SCP_Central_Company_Rollout {
             'company_compatibility_preflight' => true,
             'package_certification_required' => false,
             'central_release_readback_verified' => true === $provider_readback_verified,
+            'release_identity_observation' => array(
+                'contract' => 'mad4b.company-rollout.release-identity-observation.v1',
+                'verified_central_target' => $release_identity ?: null,
+                'state' => $version_observation,
+                'installed_artifact_parity_verified' => false,
+                'authorizing' => false,
+            ),
             'ready_for_separate_owner_authorization' => empty( $blockers ),
             'blockers' => $blockers,
             'read_only' => true,

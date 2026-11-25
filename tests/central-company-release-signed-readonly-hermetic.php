@@ -174,6 +174,25 @@ rcheck($plan['ready_for_separate_owner_authorization']===true
  && $plan['authorizing']===false
  && $plan['executor']==='',
  'Successful RSA and compatibility check must still require a separate Owner authority');
+$identity=$plan['release_identity_observation'];
+rcheck($identity['verified_central_target']['version']==='2.0.0'
+ && $identity['verified_central_target']['source_commit_sha']===$receipt['source_commit']
+ && $identity['verified_central_target']['archive_sha256']===$hash
+ && $identity['verified_central_target']['file_manifest_sha256']===$receipt['file_manifest_sha256']
+ && $identity['state']==='VERSION_DIFFERS' && !$identity['authorizing'],
+ 'Exact verified target exposed independently of installed version');
+rcheck($notverified['release_identity_observation']['verified_central_target']===null,
+ 'Unverified receipt cannot expose a verified target');
+$sameVersion=$site;$sameVersion['plugins']['company/sample.php']['version']='2.0.0';
+$same=$rollout::assess($hash,$checked,$sameVersion,true)['release_identity_observation'];
+rcheck($same['state']==='VERSION_HEADER_MATCH' && !$same['installed_artifact_parity_verified'],
+ 'Matching header is not installed artifact parity');
+$absent=$site;unset($absent['plugins']['company/sample.php']);
+rcheck($rollout::assess($hash,$checked,$absent,true)['release_identity_observation']['state']==='TARGET_PLUGIN_NOT_OBSERVED',
+ 'Missing plugin is an observation, not an installation grant');
+$stale=$checked;$stale['tested_at']=time()-700000;
+rcheck($rollout::assess($hash,$stale,$site,true)['release_identity_observation']['verified_central_target']===null,
+ 'Expired target evidence cannot qualify');
 $noScope=$checked;$noScope['rollout_scope']='staging_only';
 $notpromotable=$rollout::assess($hash,$noScope,$site,true);
 rcheck(in_array('central_release_promotion_scope_not_granted',$notpromotable['blockers'],true),
