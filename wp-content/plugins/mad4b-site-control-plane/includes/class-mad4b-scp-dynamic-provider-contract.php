@@ -3,22 +3,37 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 final class MAD4B_SCP_Dynamic_Provider_Contract {
 	const CONTRACT='mad4b.dynamic-provider-manifest.v1';
-	const MAX_PROVIDERS=64;
+    const MAX_PROVIDERS=64; // Legacy informational constant; not an inventory ceiling.
 
-	public static function manifests(){
-		try {
-			$raw=apply_filters('mad4b_scp_dynamic_provider_manifests',array());
-		} catch (\Throwable $error) {
-			return array(); // Provider discovery never grants execution.
-		}
-		$out=array();
-		foreach(array_slice(is_array($raw)?$raw:array(),0,self::MAX_PROVIDERS) as $manifest){
-			$n=self::normalize($manifest);
-			if(!is_wp_error($n)) $out[$n['provider_id']]=$n;
-		}
-		ksort($out,SORT_STRING);
-		return array_values($out);
-	}
+    public static function manifests(){
+        return self::observe()['manifests'];
+    }
+
+    /** Inventory only; never an execution grant. Quarantine conflicting identities. */
+    public static function observe(){
+        $result=array('state'=>'UNAVAILABLE','manifests'=>array(),'raw_count'=>0,'invalid_count'=>0,
+            'duplicate_count'=>0,'conflicting_provider_ids'=>array(),'authorizing'=>false);
+        try { $raw=apply_filters('mad4b_scp_dynamic_provider_manifests',array()); }
+        catch (\Throwable $error) { return $result; }
+        if(!is_array($raw))return $result;
+        $result['raw_count']=count($raw);$out=array();$conflicts=array();
+        foreach($raw as $manifest){
+            $n=self::normalize($manifest);
+            if(is_wp_error($n)){++$result['invalid_count'];continue;}
+            $id=$n['provider_id'];
+            if(isset($conflicts[$id])){++$result['duplicate_count'];continue;}
+            if(isset($out[$id])){
+                ++$result['duplicate_count'];
+                if($out[$id]!==$n){unset($out[$id]);$conflicts[$id]=true;}
+                continue;
+            }
+            $out[$id]=$n;
+        }
+        ksort($out,SORT_STRING);ksort($conflicts,SORT_STRING);
+        $result['manifests']=array_values($out);$result['conflicting_provider_ids']=array_keys($conflicts);
+        $result['state']=$result['invalid_count']||$conflicts?'PARTIAL_OR_CONFLICTED':'OBSERVED_DECLARATIONS';
+        return $result;
+    }
 
 	public static function normalize($manifest){
 		if(!is_array($manifest)) return new WP_Error('mad4b_dynamic_provider_manifest_invalid','Provider manifest must be an array.');
@@ -34,7 +49,7 @@ final class MAD4B_SCP_Dynamic_Provider_Contract {
 		if(isset($manifest['supports'])&&!is_array($manifest['supports']))
 			return new WP_Error('mad4b_dynamic_provider_support_invalid','Provider capabilities must be an array.');
 		$supports=array();
-		foreach(array_slice($manifest['supports']??array(),0,100) as $support) {
+		foreach(($manifest['supports']??array()) as $support) {
 			if(!is_string($support)||!preg_match('/^[a-z][a-z0-9_-]{0,63}$/D',$support))
 				return new WP_Error('mad4b_dynamic_provider_support_invalid','Provider capability identity is invalid.');
 			$supports[]=$support;
@@ -47,7 +62,7 @@ final class MAD4B_SCP_Dynamic_Provider_Contract {
 					&&preg_match('/^[0-9]{1,8}$/D',$manifest['soft_elapsed_budget_ms']))))
 			return new WP_Error('mad4b_dynamic_provider_budget_invalid','Provider elapsed budget must be numeric.');
 		$effects=array();
-		foreach(array_slice($manifest['side_effects']??array(),0,100) as $effect){
+		foreach(($manifest['side_effects']??array()) as $effect){
 			if(!is_array($effect)) return new WP_Error('mad4b_dynamic_provider_effects_invalid','Invalid provider side effect.');
 			foreach(array('effect_scope','ownership','reversibility','compensation_support','externality') as $field) {
 				if(isset($effect[$field])&&!is_string($effect[$field]))

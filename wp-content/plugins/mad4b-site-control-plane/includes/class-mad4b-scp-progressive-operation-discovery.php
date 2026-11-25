@@ -462,6 +462,26 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		$adapter=self::adapter_declaration_rows();
 		$items=array_merge($items,$adapter['rows']);
 		$coverage['runtime_adapter_declarations']=array('state'=>$adapter['state'],'count'=>count($adapter['rows']),'invalid_count'=>$adapter['invalid_count']);
+        // Declarations describe provider intent, not verified executable abilities.
+        $coverage['dynamic_provider_manifests']=array('state'=>'UNAVAILABLE','count'=>0,'authorizing'=>false);
+        if(class_exists('MAD4B_SCP_Dynamic_Provider_Contract',false)) {
+            $observed=MAD4B_SCP_Dynamic_Provider_Contract::observe();
+            $declared=$observed['manifests'];unset($observed['manifests']);
+            $observed['count']=count($declared);$observed['capability_count']=0;
+            foreach($declared as $manifest) {
+                $provider=$manifest['provider_id'];
+                foreach($manifest['supports'] as $capability) {
+                    ++$observed['capability_count'];
+                    $items[]=array('id'=>'provider-manifest:'.hash('sha256',$provider.':'.$capability),
+                        'source_identity'=>$capability,'selector'=>'','planner'=>'','executor'=>'',
+                        'kind'=>'provider_manifest_declaration','capability_family'=>'dynamic_provider_manifests',
+                        'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'authorizing'=>false,
+                        'supports'=>array($capability),'provider_implementation_version'=>$manifest['implementation_version'],
+                        'classification_overrides'=>array('provider'=>$provider,'provider_basis'=>'provider_manifest_declaration','semantic_family'=>$capability));
+                }
+            }
+            $coverage['dynamic_provider_manifests']=$observed;
+        }
 		$coverage['host_authorized_external_federation']=array('state'=>'EXTERNAL_ATTESTATION_REQUIRED','count'=>0,'complete_external_coverage_proven'=>false);
 		// A local handshake observer is evidence of our own MCP endpoint only.
 		// Never use it to fabricate external connector tool rows.

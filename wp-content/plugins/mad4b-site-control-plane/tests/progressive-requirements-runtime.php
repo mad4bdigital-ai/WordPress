@@ -138,6 +138,9 @@ class MAD4B_SCP_Context_Authority {
 function check($truth,$label){
 	if(!$truth){fwrite(STDERR,'FAIL: '.$label.PHP_EOL);exit(1);}
 }
+function sanitize_text_field($s){return trim((string)$s);}
+function apply_filters($tag,$value){return $tag==='mad4b_scp_dynamic_provider_manifests'?($GLOBALS['provider_manifest_fixture']??$value):$value;}
+require dirname(__DIR__).'/includes/class-mad4b-scp-dynamic-provider-contract.php';
 require dirname(__DIR__).'/includes/class-mad4b-scp-progressive-requirements.php';
 MAD4B_SCP_Progressive_Requirements::boot();
 MAD4B_SCP_Progressive_Requirements::register_abilities();
@@ -354,6 +357,14 @@ class MAD4B_SCP_Skill_Registry { public static function list_skills(){return arr
 class MAD4B_SCP_Remote_Operation_Parity { public static function status(){return array('operations'=>array(array('operation_id'=>'demo_remote','provider'=>'fixture','feature_id'=>'demo','remote_ability'=>'vendor/create-cruise','remote_parity_ready'=>true,'capability_tags'=>array('demo'))),'rejected_registration_count'=>1);}}
 }
 $base=MAD4B_SCP_Progressive_Operation_Discovery::catalog();
+$GLOBALS['provider_manifest_fixture']=[['provider_id'=>'fixture-provider','existing_registry_identity'=>'fixture','implementation_version'=>'2.0','supports'=>['fixture_read','fixture_write']]];
+$manifest_view=MAD4B_SCP_Progressive_Operation_Discovery::federated_catalog($base);
+$manifest_rows=array_values(array_filter($manifest_view['operations'],static function($r){return ($r['capability_family']??'')==='dynamic_provider_manifests';}));
+if(count($manifest_rows)!==2||$manifest_view['source_coverage']['dynamic_provider_manifests']['capability_count']!==2)throw new RuntimeException('manifest coverage incomplete');
+foreach($manifest_rows as $row)if(!$row['discovery_only']||$row['available']||$row['authorizing']||$row['capability_verified']||$row['executor']!=='')throw new RuntimeException('manifest unexpectedly executable');
+$manifest_page=MAD4B_SCP_Progressive_Requirements::discover(['federated'=>true,'filters'=>['source'=>'dynamic_provider_manifests','provider'=>'fixture-provider'],'limit'=>1]);
+if(($manifest_page['match_count']??null)!==2)throw new RuntimeException('manifest filter/paging not complete: '.json_encode(array_keys($manifest_page)));
+unset($GLOBALS['provider_manifest_fixture']);
 $fed=MAD4B_SCP_Progressive_Operation_Discovery::federated_catalog($base);
 check($fed['count']===$base['count']+3+$fed['source_coverage']['native_host_registry']['count'],'Federation must preserve source records without duplicates');
 check($fed['source_coverage']['managed_skills']['invalid_count']===1&&$fed['source_coverage']['remote_operation_parity']['state']==='PARTIAL_OR_REJECTED','Source gaps hidden');

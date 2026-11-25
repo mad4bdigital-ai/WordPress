@@ -1548,7 +1548,7 @@ add_filter('mad4b_scp_dynamic_provider_manifests', static function ($items) {
     $items[]=[
         'provider_id'=>'company_management_addon',
         'existing_registry_identity'=>'central_company_management',
-        'implementation_version'=>'0.4.0-company-addon',
+        'implementation_version'=>function_exists('get_file_data') ? (string)(get_file_data(__FILE__, ['version'=>'Version'])['version']??'') : '',
         'supports'=>[
             'company_portfolio_read',
             'company_migration_planning',
