@@ -142,6 +142,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		foreach($items as $row) if(($row['capability_family']??'')==='wordpress_abilities_runtime' && is_string($row['target_ability_name']??null))
 			$registered[$row['target_ability_name']]=$row['id'];
 		$counts=array();$unresolved=0;$linked=0;
+		$missing_by_requirement=array('optional'=>0,'required'=>0,'unspecified'=>0);
 		foreach($items as &$row){
 			$refs=array();
 			if(($row['capability_family']??'')==='canonical_operation_registry')$refs=array('declared_planner'=>$row['planner']??'','declared_executor'=>$row['executor']??'');
@@ -151,12 +152,18 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 				if(!is_string($name)||!preg_match('#^[a-z][a-z0-9._-]*/[a-z][a-z0-9._-]+$#D',$name))continue;
 				$target=$registered[$name]??null;
 				$edges[]=array('relation'=>$kind,'ability_name'=>$name,'target_id'=>$target,'state'=>$target===null?'UNRESOLVED':'EXACT_LOCAL_REGISTRATION','authorizing'=>false);
-				if($target===null)++$unresolved;else{++$linked;$counts[$kind]=($counts[$kind]??0)+1;}
+				if($target===null){
+					++$unresolved;
+					$requirement=$row['required_runtime']??null;
+					$classification=$requirement===false?'optional':($requirement===true?'required':'unspecified');
+					++$missing_by_requirement[$classification];
+					$edges[count($edges)-1]['runtime_requirement']=$classification;
+				}else{++$linked;$counts[$kind]=($counts[$kind]??0)+1;}
 			}
 			if($edges)$row['identity_edges']=$edges;
 		}
 		unset($row);
-		return array('rows'=>$items,'registered_identity_count'=>count($registered),'resolved_edge_count'=>$linked,'unresolved_edge_count'=>$unresolved,'relation_counts'=>$counts,'equivalence_inferred'=>false,'authorizing'=>false);
+		return array('rows'=>$items,'registered_identity_count'=>count($registered),'resolved_edge_count'=>$linked,'unresolved_edge_count'=>$unresolved,'unresolved_by_requirement'=>$missing_by_requirement,'relation_counts'=>$counts,'equivalence_inferred'=>false,'authorizing'=>false);
 	}
 	private static function adapter_declaration_rows() {
 		$out=array('state'=>'UNAVAILABLE','rows'=>array(),'invalid_count'=>0);
@@ -303,6 +310,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 				'kind' => (string) ( $item['target_kind'] ?? '' ),
 				'available' => $ready,
 				'capability_verified' => $ready,
+				'required_runtime' => is_bool($item['required_runtime']??null)?$item['required_runtime']:null,
 				'capability_family' => 'canonical_operation_registry',
 				'supports' => array_values( array_slice(
 					is_array( $item['supports'] ?? null ) ? $item['supports'] : array(), 0, 20 ) ),

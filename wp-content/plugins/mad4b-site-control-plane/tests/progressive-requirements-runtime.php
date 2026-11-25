@@ -388,4 +388,11 @@ $r=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters
 check($r['results'][0]['identity_edges'][0]['target_id']==='ability.vendor.create-cruise','Exact remote identity edge missing');
 check(!$r['identity_graph']['equivalence_inferred']&&!$r['identity_graph']['authorizing'],'Identity relation must not infer equivalence or authority');
 check($r['source_coverage']['host_authorized_external_federation']['state']==='EXTERNAL_ATTESTATION_REQUIRED','External federation cannot be inferred locally');
+$diagnostic=$base;
+$diagnostic['operations'][]=array('id'=>'fixture.optional','capability_family'=>'canonical_operation_registry','executor'=>'vendor/missing-optional','required_runtime'=>false);
+$diagnostic['operations'][]=array('id'=>'fixture.required','capability_family'=>'canonical_operation_registry','executor'=>'vendor/missing-required','required_runtime'=>true);
+$g=MAD4B_SCP_Progressive_Operation_Discovery::federated_catalog($diagnostic);
+check($g['identity_graph']['unresolved_by_requirement']['optional']===1,'Optional registration gap classification');
+check($g['identity_graph']['unresolved_by_requirement']['required']===1,'Required registration gap classification');
+check(array_sum($g['identity_graph']['unresolved_by_requirement'])===$g['identity_graph']['unresolved_edge_count'],'Gap counts must reconcile');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
