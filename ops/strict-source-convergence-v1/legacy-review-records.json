@@ -1202,12 +1202,12 @@
     },
     "21fc7bc98a0eebc71310c77dfc3b46b3a2a0d9cf": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: 26 Host router tests, eight Selected Head scenarios (143 checks), all 12 standalone native fixtures and complete isolated PHP 8.3 lint passed.",
+      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: 26 Host router tests, eight Selected Head scenarios (143 checks), all 12 standalone native fixtures and complete isolated PHP 8.3 lint passed. Requalified changed bindings at 52e7436b7694ee21a32e6adf89445a2c5c56e3d2: 28 router and five PHP environment tests passed; builder change is additive non-authorizing report metadata only, PHP sources unchanged.",
       "target_paths": {
         "tests/test_local_release_router.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "e3526d221ab937440d13ef8c03363543a1adbdda"
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
         },
         "tools/generic_plugin_contract_preflight.py": {
           "mode": "100644",
@@ -1232,7 +1232,7 @@
         "tools/mad4b_standalone_build.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "60eedd00904b6fda4c34bf7dc691ae4770f85206"
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
         },
         "tools/selected_plugin_source_review.py": {
           "mode": "100644",
@@ -1329,18 +1329,18 @@
         "tests/test_local_release_router.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "e3526d221ab937440d13ef8c03363543a1adbdda"
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
         }
       }
     },
     "455b663bdf269d8c6b1e9c97a1b5a6e3e17e987b": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: 26 Host router tests, eight Selected Head scenarios (143 checks), all 12 standalone native fixtures and complete isolated PHP 8.3 lint passed.",
+      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: 26 Host router tests, eight Selected Head scenarios (143 checks), all 12 standalone native fixtures and complete isolated PHP 8.3 lint passed. Requalified changed bindings at 52e7436b7694ee21a32e6adf89445a2c5c56e3d2: 28 router and five PHP environment tests passed; builder change is additive non-authorizing report metadata only, PHP sources unchanged.",
       "target_paths": {
         "tests/test_local_release_router.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "e3526d221ab937440d13ef8c03363543a1adbdda"
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
         },
         "tools/generic_plugin_contract_preflight.py": {
           "mode": "100644",
@@ -1365,7 +1365,7 @@
         "tools/mad4b_standalone_build.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "60eedd00904b6fda4c34bf7dc691ae4770f85206"
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
         },
         "tools/selected_plugin_source_review.py": {
           "mode": "100644",
@@ -1462,18 +1462,18 @@
         "tests/test_local_release_router.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "e3526d221ab937440d13ef8c03363543a1adbdda"
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
         }
       }
     },
     "22178fb52a74e37739b9485f63eb492654a91ace": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: 26 Host router tests, eight Selected Head scenarios (143 checks), all 12 standalone native fixtures and complete isolated PHP 8.3 lint passed.",
+      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: 26 Host router tests, eight Selected Head scenarios (143 checks), all 12 standalone native fixtures and complete isolated PHP 8.3 lint passed. Requalified changed bindings at 52e7436b7694ee21a32e6adf89445a2c5c56e3d2: 28 router and five PHP environment tests passed; builder change is additive non-authorizing report metadata only, PHP sources unchanged.",
       "target_paths": {
         "tests/test_local_release_router.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "e3526d221ab937440d13ef8c03363543a1adbdda"
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
         },
         "tools/generic_plugin_contract_preflight.py": {
           "mode": "100644",
@@ -1498,7 +1498,7 @@
         "tools/mad4b_standalone_build.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "60eedd00904b6fda4c34bf7dc691ae4770f85206"
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
         },
         "tools/selected_plugin_source_review.py": {
           "mode": "100644",
@@ -1595,7 +1595,7 @@
         "tests/test_local_release_router.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "e3526d221ab937440d13ef8c03363543a1adbdda"
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
         }
       }
     },
@@ -2527,7 +2527,7 @@
     },
     "91eb1852db106f01a82f76e89a4f75d936b5b2c2": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Restored pinned PHP 8.3 readonly networkless container and exact per-file batch lint; preserved newer exact-byte Adapter selector. Five isolated builder tests, 1558 PHP files linted, and 12 native PHP fixtures passed. No package published or target certified. Source 2daad5167917cabe5703e5b3250e57d40316e2ed.",
+      "rationale": "Restored pinned PHP 8.3 readonly networkless container and exact per-file batch lint; preserved newer exact-byte Adapter selector. Five isolated builder tests, 1558 PHP files linted, and 12 native PHP fixtures passed. No package published or target certified. Source 2daad5167917cabe5703e5b3250e57d40316e2ed. Requalified changed bindings at 52e7436b7694ee21a32e6adf89445a2c5c56e3d2: 28 router and five PHP environment tests passed; builder change is additive non-authorizing report metadata only, PHP sources unchanged.",
       "target_paths": {
         "tests/test_standalone_php_environment.py": {
           "mode": "100644",
@@ -2537,7 +2537,7 @@
         "tools/mad4b_standalone_build.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "60eedd00904b6fda4c34bf7dc691ae4770f85206"
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
         },
         "wp-content/plugins/mad4b-site-control-plane/config/certified-provider-profiles.json": {
           "mode": "100644",
@@ -3381,6 +3381,860 @@
           "mode": "100644",
           "kind": "blob",
           "oid": "b4948904c676877e118520747681daf596642705"
+        }
+      }
+    },
+    "edcde8e39f1b1439fc23d6a0406354e47d19c49c": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Archived snapshot and existing handoff contracts retained through canonical common-dir and archived tag validation. 28 router tests and eight source-selection tests passed; detached lock and exact immutable artifact are required, old development checkout refused. Source 52e7436b7694ee21a32e6adf89445a2c5c56e3d2.",
+      "target_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        }
+      }
+    },
+    "a45fe7101b77a7110a38cad6d79fed3b87dfc328": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Archived snapshot and existing handoff contracts retained through canonical common-dir and archived tag validation. 28 router tests and eight source-selection tests passed; detached lock and exact immutable artifact are required, old development checkout refused. Source 52e7436b7694ee21a32e6adf89445a2c5c56e3d2.",
+      "target_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        }
+      }
+    },
+    "9e4da5864826dce181ce31bbb93d6efad1782063": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Archived snapshot and existing handoff contracts retained through canonical common-dir and archived tag validation. 28 router tests and eight source-selection tests passed; detached lock and exact immutable artifact are required, old development checkout refused. Source 52e7436b7694ee21a32e6adf89445a2c5c56e3d2.",
+      "target_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        }
+      }
+    },
+    "2d32248e6724fd0ef3ca95714feef6f08bb7d0a8": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Existing exact artifact, dynamic destination and private handoff/Broker plan contracts preserved. 28 router tests cover target/UUID mismatch, unregistered artifact, tampered private handoff, preimage binding, production and preview preparation without execution, and no fallback. Restored explicit NOT_EVALUATED target certification field in build report; five isolated builder tests passed. No actual handoff or Broker dispatch. Source 52e7436b7694ee21a32e6adf89445a2c5c56e3d2.",
+      "target_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        }
+      }
+    },
+    "f2fbf3f6c798119aeba202640ecfa82173142249": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Existing exact artifact, dynamic destination and private handoff/Broker plan contracts preserved. 28 router tests cover target/UUID mismatch, unregistered artifact, tampered private handoff, preimage binding, production and preview preparation without execution, and no fallback. Restored explicit NOT_EVALUATED target certification field in build report; five isolated builder tests passed. No actual handoff or Broker dispatch. Source 52e7436b7694ee21a32e6adf89445a2c5c56e3d2.",
+      "target_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        }
+      }
+    },
+    "5bd09f3e2234256464382e4692790ea38eae2555": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Existing exact artifact, dynamic destination and private handoff/Broker plan contracts preserved. 28 router tests cover target/UUID mismatch, unregistered artifact, tampered private handoff, preimage binding, production and preview preparation without execution, and no fallback. Restored explicit NOT_EVALUATED target certification field in build report; five isolated builder tests passed. No actual handoff or Broker dispatch. Source 52e7436b7694ee21a32e6adf89445a2c5c56e3d2.",
+      "target_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        }
+      }
+    },
+    "b535257779d20d3c2681842381ee4f603f134853": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Existing exact artifact, dynamic destination and private handoff/Broker plan contracts preserved. 28 router tests cover target/UUID mismatch, unregistered artifact, tampered private handoff, preimage binding, production and preview preparation without execution, and no fallback. Restored explicit NOT_EVALUATED target certification field in build report; five isolated builder tests passed. No actual handoff or Broker dispatch. Source 52e7436b7694ee21a32e6adf89445a2c5c56e3d2.",
+      "target_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        }
+      }
+    },
+    "cde5b7b291ff6785c8cceca65956c98a27372ed9": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Existing exact artifact, dynamic destination and private handoff/Broker plan contracts preserved. 28 router tests cover target/UUID mismatch, unregistered artifact, tampered private handoff, preimage binding, production and preview preparation without execution, and no fallback. Restored explicit NOT_EVALUATED target certification field in build report; five isolated builder tests passed. No actual handoff or Broker dispatch. Source 52e7436b7694ee21a32e6adf89445a2c5c56e3d2.",
+      "target_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        }
+      }
+    },
+    "d70c3eda61f1fa3743c3a026f2a07589575cc5af": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Existing exact artifact, dynamic destination and private handoff/Broker plan contracts preserved. 28 router tests cover target/UUID mismatch, unregistered artifact, tampered private handoff, preimage binding, production and preview preparation without execution, and no fallback. Restored explicit NOT_EVALUATED target certification field in build report; five isolated builder tests passed. No actual handoff or Broker dispatch. Source 52e7436b7694ee21a32e6adf89445a2c5c56e3d2.",
+      "target_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        }
+      }
+    },
+    "643dd05323be76141fccc1a195ceb81ab9ca94d4": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Immutable source review and deterministic unsigned preview retained; separate bounded review/build policies checked, restored missing no-dispatch CLI regression. Nine generic source tests and 25 contract suite executions passed (including inherited source cases). Exact state/archive comparison and missing destination refusal tested. No registration or installation. Source 52e7436b7694ee21a32e6adf89445a2c5c56e3d2.",
+      "target_paths": {
+        "tests/test_generic_plugin_contract_preflight.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5d1178176637d8e207851559e28c98512116aa9d"
+        },
+        "tests/test_generic_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4798cc1c96d35b07352b41378ebb9ec32cea1114"
+        },
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tools/GENERIC-PLUGIN-SOURCE-REVIEW.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "51e8e51341c60b2925243b583c47ba1140deb5bb"
+        },
+        "tools/generic_plugin_contract_preflight.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "39c588edb8f3b42dd7d4e42520e066d875f14ad0"
+        },
+        "tools/generic_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "29434d2fa0fee81eb979016f55367efd217b475c"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tests/test_generic_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4798cc1c96d35b07352b41378ebb9ec32cea1114"
+        },
+        "tests/test_generic_plugin_contract_preflight.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5d1178176637d8e207851559e28c98512116aa9d"
+        }
+      }
+    },
+    "60c604d0bc893bb1f8b1332153ae6ee51bcfbfd8": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Immutable source review and deterministic unsigned preview retained; separate bounded review/build policies checked, restored missing no-dispatch CLI regression. Nine generic source tests and 25 contract suite executions passed (including inherited source cases). Exact state/archive comparison and missing destination refusal tested. No registration or installation. Source 52e7436b7694ee21a32e6adf89445a2c5c56e3d2.",
+      "target_paths": {
+        "tests/test_generic_plugin_contract_preflight.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5d1178176637d8e207851559e28c98512116aa9d"
+        },
+        "tests/test_generic_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4798cc1c96d35b07352b41378ebb9ec32cea1114"
+        },
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tools/GENERIC-PLUGIN-SOURCE-REVIEW.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "51e8e51341c60b2925243b583c47ba1140deb5bb"
+        },
+        "tools/generic_plugin_contract_preflight.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "39c588edb8f3b42dd7d4e42520e066d875f14ad0"
+        },
+        "tools/generic_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "29434d2fa0fee81eb979016f55367efd217b475c"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tests/test_generic_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4798cc1c96d35b07352b41378ebb9ec32cea1114"
+        },
+        "tests/test_generic_plugin_contract_preflight.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5d1178176637d8e207851559e28c98512116aa9d"
+        }
+      }
+    },
+    "48a4f64313e536909c1fc14d9bca306298693000": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Immutable source review and deterministic unsigned preview retained; separate bounded review/build policies checked, restored missing no-dispatch CLI regression. Nine generic source tests and 25 contract suite executions passed (including inherited source cases). Exact state/archive comparison and missing destination refusal tested. No registration or installation. Source 52e7436b7694ee21a32e6adf89445a2c5c56e3d2.",
+      "target_paths": {
+        "tests/test_generic_plugin_contract_preflight.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5d1178176637d8e207851559e28c98512116aa9d"
+        },
+        "tests/test_generic_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4798cc1c96d35b07352b41378ebb9ec32cea1114"
+        },
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tools/GENERIC-PLUGIN-SOURCE-REVIEW.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "51e8e51341c60b2925243b583c47ba1140deb5bb"
+        },
+        "tools/generic_plugin_contract_preflight.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "39c588edb8f3b42dd7d4e42520e066d875f14ad0"
+        },
+        "tools/generic_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "29434d2fa0fee81eb979016f55367efd217b475c"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b40c6383746acb273a963f1d075c126d9e4db1be"
+        },
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tests/test_generic_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4798cc1c96d35b07352b41378ebb9ec32cea1114"
+        },
+        "tests/test_generic_plugin_contract_preflight.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5d1178176637d8e207851559e28c98512116aa9d"
+        }
+      }
+    },
+    "5856518fd63ad5b8a6662dee3707db3506586f2d": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Original standing policy projection and independent refresh helper retained. Seven refresh tests plus new router manifest/digest tests passed; policy is not current entitlement and stale read may be retried, revocation or denied operation cannot. The helper is not claimed connected to a live verifier; router explicitly reports automatic highwater refresh unavailable. Source 52e7436b7694ee21a32e6adf89445a2c5c56e3d2.",
+      "target_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_standing_refresh.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4aeaac87b6cce35fe9d83131aa81d1319be8c759"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5c5e0a5231ede88b0e136598c7bcc06747ec7e86"
+        },
+        "tools/mad4b_standing_refresh.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e01992e2bc92bcd8615dfe3c568250db83c7fa67"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "23bd8146f130ea5ef9e0b985d838e8818480f95f"
+        },
+        "tests/test_standing_refresh.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4aeaac87b6cce35fe9d83131aa81d1319be8c759"
         }
       }
     }
