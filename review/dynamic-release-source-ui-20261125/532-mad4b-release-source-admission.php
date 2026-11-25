@@ -235,6 +235,29 @@ final class MAD4B_Release_Source_Admission {
             'observed_at'=>$at,'signed_current_preflight'=>$current&&!empty($signed['preflight_ready']),
             'blockers'=>$signed['blockers']??array(),'authorizing'=>false);
     }
+    public static function validate_branch_catalog($row,$now) {
+        $empty=array('state'=>'AWAITING_BRANCH_DISCOVERY','branches'=>array());
+        if(!is_array($row)||($row['contract']??'')!=='mad4b.local-source-branch-catalog.v1'
+           ||($row['observation_only']??null)!==true||($row['authorizing']??null)!==false
+           ||!is_int($row['observed_at']??null)||$row['observed_at']>$now+30||$now-$row['observed_at']>660
+           ||!is_array($row['branches']??null)||count($row['branches'])>1000)return $empty;
+        $branches=array();$seen=array();
+        foreach($row['branches'] as $item){
+            if(!is_array($item)||!is_string($item['reference']??null)||!is_string($item['head']??null)
+               ||is_wp_error(self::validate_selection('local_integration',$item['reference']))
+               ||!preg_match('/^[a-f0-9]{40}$/D',$item['head'])||isset($seen[$item['reference']]))return $empty;
+            $seen[$item['reference']]=true;
+            $branches[]=array('reference'=>$item['reference'],'head'=>$item['head']);
+        }
+        return array('state'=>'CURRENT_BRANCH_CATALOG','branches'=>$branches,'observed_at'=>$row['observed_at']);
+    }
+    public static function local_branch_catalog() {
+        $path='/run/mad4b-source-discovery/branches.json';
+        $empty=array('state'=>'AWAITING_BRANCH_DISCOVERY','branches'=>array());
+        if(!self::can_read()||!is_file($path)||is_link($path)||filesize($path)>262144
+           ||fileowner($path)!==0||filegroup($path)!==33||(fileperms($path)&0777)!==0640)return $empty;
+        return self::validate_branch_catalog(json_decode((string)file_get_contents($path),true),time());
+    }
     /** One display contract for server render, REST and the existing Ability. */
     public static function presentation_status() {
         $r=self::request();$type=(string)($r['type']??'');$ref=(string)($r['reference']??'');
@@ -258,7 +281,7 @@ final class MAD4B_Release_Source_Admission {
             'source_reference'=>$ref,'current_head'=>$head,'report_source_sha'=>$report,
             'source_state'=>$state,'host_reconciliation'=>$host,'conflicts'=>$conflicts,
             'signed_current_preflight'=>$ready,'blockers'=>$blockers,
-            'authorizing'=>false,'observation_only'=>true);
+            'authorizing'=>false,'observation_only'=>true,'branch_catalog'=>self::local_branch_catalog());
     }
     public static function register_read_route() {
         register_rest_route('mad4b-source-preflight/v1','/status',array(
@@ -288,7 +311,11 @@ final class MAD4B_Release_Source_Admission {
         echo '<p><label>Release source <select name="source_kind">';
         $types=array('local_integration'=>'Local Git branch / master','live_toursdev'=>'Live Tours.dev code','github_master'=>'GitHub master','github_candidate'=>'GitHub candidate branch');
         foreach($types as $key=>$title)echo '<option value="'.esc_attr($key).'" '.selected($type,$key,false).'>'.esc_html($title).'</option>';
-        echo '</select></label></p><p><label>Branch (only for local/candidate) <input class="regular-text" name="source_ref" maxlength="120" value="'.esc_attr($ref).'" placeholder="integration/... or feature/..."></label></p>';
+        echo '</select></label></p><p><label>Branch (only for local/candidate) <input class="regular-text" name="source_ref" '.($type==='local_integration'?'list="mad4b-source-local-branches" ':'').'maxlength="120" value="'.esc_attr($ref).'" placeholder="Search or enter a branch"></label></p>';
+        $catalog=self::local_branch_catalog();
+        echo '<datalist id="mad4b-source-local-branches">';
+        foreach($catalog['branches'] as $branch)echo '<option value="'.esc_attr($branch['reference']).'" label="'.esc_attr(substr($branch['head'],0,10)).'"></option>';
+        echo '</datalist><p class="description" data-source-branch-feedback>'.esc_html($catalog['state']==='CURRENT_BRANCH_CATALOG'?count($catalog['branches']).' local branches discovered.':'Branch discovery unavailable; enter an exact branch manually.').'</p>';
         if(current_user_can('update_plugins'))echo '<button type="submit" class="button button-secondary">Select &amp; request preflight</button>';
         echo '</form>';
         $view=self::presentation_status();

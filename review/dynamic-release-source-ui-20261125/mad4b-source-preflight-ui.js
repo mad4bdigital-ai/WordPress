@@ -24,6 +24,19 @@
             blockers: view.blockers.join(', ') || 'None reported'
         };
     }
+    function branchChoices(catalog) {
+        if (!catalog || catalog.state !== 'CURRENT_BRANCH_CATALOG' ||
+            !Array.isArray(catalog.branches) || catalog.branches.length > 1000) return [];
+        const seen = new Set(), result = [];
+        for (const item of catalog.branches) {
+            if (!item || typeof item.reference !== 'string' || !/^[A-Za-z0-9_][A-Za-z0-9._/-]{0,119}$/.test(item.reference) ||
+                item.reference.includes('..') || item.reference.includes('//') || item.reference.endsWith('/') ||
+                item.reference.endsWith('.') || item.reference.endsWith('.lock') ||
+                typeof item.head !== 'string' || !/^[a-f0-9]{40}$/.test(item.head) || seen.has(item.reference)) return [];
+            seen.add(item.reference); result.push(item);
+        }
+        return result;
+    }
     function mount(root) {
         const button = root.querySelector('[data-source-refresh]');
         const feedback = root.querySelector('[data-source-feedback]');
@@ -31,6 +44,34 @@
         const url = new URL(root.dataset.url, window.location.href);
         if (url.origin !== window.location.origin) return;
         let busy = false, timer = null, paused = false, lastFields = null;
+        const section = root.closest('section');
+        const kind = section && section.querySelector('[name="source_kind"]');
+        const input = section && section.querySelector('[name="source_ref"]');
+        const list = section && section.querySelector('#mad4b-source-local-branches');
+        const branchFeedback = section && section.querySelector('[data-source-branch-feedback]');
+        let lastBranches = null;
+        function syncInput() {
+            if (!kind || !input) return;
+            if (kind.value === 'local_integration') input.setAttribute('list', 'mad4b-source-local-branches');
+            else input.removeAttribute('list');
+        }
+        function updateBranches(catalog) {
+            if (!list || !branchFeedback) return;
+            const rows = branchChoices(catalog), key = JSON.stringify(rows);
+            if (lastBranches !== key) {
+                const frag = document.createDocumentFragment();
+                for (const row of rows) {
+                    const opt = document.createElement('option');
+                    opt.value = row.reference; opt.label = row.head.slice(0,10); frag.appendChild(opt);
+                }
+                list.replaceChildren(frag); lastBranches = key;
+            }
+            branchFeedback.textContent = rows.length ? rows.length+' local branches discovered.' :
+                'Branch discovery unavailable; enter an exact branch manually.';
+        }
+        if (kind) kind.addEventListener('change', syncInput);
+        syncInput();
+
         function write(values) {
             Object.keys(values).forEach(key => {
                 const el = root.querySelector('[data-source-field="' + key + '"]');
@@ -58,12 +99,15 @@
                     if (res.status === 401 || res.status === 403) paused = true;
                     throw new Error('Status read failed');
                 }
-                const next = fields(await res.json());
+                const view = await res.json();
+                const next = fields(view);
+                updateBranches(view.branch_catalog);
                 const changed = !lastFields || JSON.stringify(next) !== JSON.stringify(lastFields);
                 write(next); lastFields = next;
                 if (changed) message('Status refreshed.');
             } catch (_) {
                 lastFields = null;
+                updateBranches(null);
                 write({current_head: unavailable, report_source_sha: unavailable, source_state: unavailable,
                     host_reconciliation: unavailable, conflicts: unavailable,
                     signed_current_preflight: 'NOT VERIFIED', blockers: unavailable});
@@ -80,7 +124,7 @@
         });
         schedule();
     }
-    if (typeof module !== 'undefined' && module.exports) module.exports = {fields, mount};
+    if (typeof module !== 'undefined' && module.exports) module.exports = {fields, branchChoices, mount};
     if (typeof document !== 'undefined') {
         const start = () => document.querySelectorAll('[data-mad4b-source-status]').forEach(mount);
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

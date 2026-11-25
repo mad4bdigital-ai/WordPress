@@ -40,3 +40,21 @@ class RefreshTests(unittest.TestCase):
   self.assertFalse(w.source_observation(self.req,'other',self.sha,self.prev,101)['report_current'])
  def test_other_source_unchanged(self):
   self.assertIsNone(w.observe_local_source({'type':'github_master'},{}))
+
+class BranchCatalogTests(unittest.TestCase):
+ def test_discovered_actual_local_refs(self):
+  with patch.object(w.pre,'command',return_value=('fix/actual\t'+'a'*40+'\tcommit\n').encode()) as cmd:
+   x=w.branch_catalog({'repo':'/fixture/repo'},100)
+   self.assertEqual(x['branches'],[{'reference':'fix/actual','head':'a'*40}])
+   self.assertFalse(x['authorizing']);self.assertIn('refs/heads',cmd.call_args.args[0])
+ def test_bad_rows_filtered(self):
+  with patch.object(w.pre,'command',return_value=('fix/../bad\t'+'a'*40+'\tcommit\nother\t'+'b'*40+'\tblob').encode()):
+   self.assertEqual(w.branch_catalog({'repo':'/fixture/repo'},100)['branches'],[])
+ def test_duplicate_rejected(self):
+  line=('fix/actual\t'+'a'*40+'\tcommit\n')
+  with patch.object(w.pre,'command',return_value=(line*2).encode()):
+   with self.assertRaises(w.WorkerBlocked):w.branch_catalog({'repo':'/fixture/repo'},100)
+ def test_bound(self):
+  rows='\n'.join('fix/ref'+str(i)+'\t'+'a'*40+'\tcommit' for i in range(1001))
+  with patch.object(w.pre,'command',return_value=rows.encode()):
+   with self.assertRaises(w.WorkerBlocked):w.branch_catalog({'repo':'/fixture/repo'},100)

@@ -7,6 +7,7 @@ function get_option($key,$default=[]){return $GLOBALS['request'];}
 function current_user_can($cap){return $cap==='manage_options' && ($GLOBALS['allowed']??true);}
 function register_rest_route($ns,$path,$args){$GLOBALS['route']=[$ns,$path,$args];}
 class WP_Error {public $code;public function __construct($code,...$args){$this->code=$code;}}
+function is_wp_error($x){return $x instanceof WP_Error;}
 class FixtureRequest {
  function __construct(private $method='GET',private $query=[],private $body=''){}
  function get_method(){return $this->method;}function get_query_params(){return $this->query;}
@@ -33,6 +34,14 @@ $obs=['contract'=>'mad4b.host-source-observation.v1','request_sha'=>hash('sha256
 $status=['status'=>'NEEDS_RECONCILIATION','source_sha'=>$sha,'processed_at'=>time(),'conflicts'=>22,'signed'=>false];
 function write_fixture($dir,$obs,$status){file_put_contents($dir.'/source-observation.json',json_encode($obs));file_put_contents($dir.'/status.json',json_encode($status));}
 try {
+ $catalog=['contract'=>'mad4b.local-source-branch-catalog.v1','observation_only'=>true,'authorizing'=>false,'observed_at'=>time(),'branches'=>[['reference'=>'fix/actual','head'=>$sha]]];
+ check_fixture(count(MAD4B_Release_Source_Admission::validate_branch_catalog($catalog,time())['branches'])===1,'catalog exact branch');
+ $oldCatalog=$catalog;$oldCatalog['observed_at']=time()-700;
+ check_fixture(MAD4B_Release_Source_Admission::validate_branch_catalog($oldCatalog,time())['branches']===[],'catalog expired');
+ $badCatalog=$catalog;$badCatalog['branches'][0]['reference']='fix/../bad';
+ check_fixture(MAD4B_Release_Source_Admission::validate_branch_catalog($badCatalog,time())['branches']===[],'catalog unsafe reference');
+ $badCatalog=$catalog;$badCatalog['branches'][]=$badCatalog['branches'][0];
+ check_fixture(MAD4B_Release_Source_Admission::validate_branch_catalog($badCatalog,time())['branches']===[],'catalog duplicate rejected');
  write_fixture($dir,$obs,$status);
  $r=MAD4B_Release_Source_Admission::dynamic_source_status();
  check_fixture($r['state']==='CURRENT_SOURCE_REPORT'&&$r['conflicts']===22&&!$r['signed_current_preflight'],'current report shows exact count, no signed qualification');

@@ -18,3 +18,9 @@ const tests = [
     ['source text retained',()=>assert.equal(fields(base).selection,'local_integration / fix/actual')]
 ];
 for (const [name,test] of tests) { test(); console.log('PASS '+name); }
+const {branchChoices} = require('./mad4b-source-preflight-ui.js');
+const catalog = {state:'CURRENT_BRANCH_CATALOG',branches:[{reference:'fix/actual',head:sha}]};
+assert.equal(branchChoices(catalog).length,1); console.log('PASS dynamic local choices');
+assert.equal(branchChoices({...catalog,state:'AWAITING_BRANCH_DISCOVERY'}).length,0); console.log('PASS stale catalog suppressed');
+assert.equal(branchChoices({...catalog,branches:[{reference:'fix/../unsafe',head:sha}]}).length,0); console.log('PASS unsafe branch suppressed');
+assert.equal(branchChoices({...catalog,branches:[...catalog.branches,...catalog.branches]}).length,0); console.log('PASS duplicate rejected');

@@ -124,6 +124,46 @@ def attest(report,site,request,site_data,config,key):
             'payload_b64':base64.b64encode(body).decode('ascii'),
             'signature_b64':base64.b64encode(signature).decode('ascii')}
 
+BRANCH_CATALOG_LIMIT=1000
+BRANCH_CATALOG_DIR='/run/mad4b-source-discovery'
+
+def branch_catalog(config, now=None):
+    """Bounded observational list from the configured local repository only."""
+    raw=pre.command(['git','-C',str(Path(config['repo'])),'for-each-ref',
+                     '--sort=refname','--format=%(refname:strip=2)%09%(objectname)%09%(objecttype)','refs/heads'])
+    if len(raw)>256*1024:raise WorkerBlocked('branch_catalog_budget_exceeded')
+    rows=[]
+    for line in raw.decode('utf-8').splitlines():
+        parts=line.split('\t')
+        if len(parts)!=3:raise WorkerBlocked('branch_catalog_row_invalid')
+        ref,sha,kind=parts
+        if kind!='commit' or not pre.SHA.fullmatch(sha):continue
+        if not pre.REV.fullmatch(ref) or '..' in ref or '//' in ref or '@{' in ref or ref.endswith(('/', '.', '.lock')):continue
+        rows.append({'reference':ref,'head':sha})
+    if len(rows)>BRANCH_CATALOG_LIMIT:raise WorkerBlocked('branch_catalog_limit_exceeded')
+    if len({x['reference'] for x in rows})!=len(rows):raise WorkerBlocked('branch_catalog_duplicate_ref')
+    return {'contract':'mad4b.local-source-branch-catalog.v1','observed_at':int(time.time()) if now is None else now,
+            'branches':rows,'observation_only':True,'authorizing':False}
+
+def publish_branch_catalog(container, data):
+    # Keep internal branch names outside the HTTP document root. The existing
+    # authenticated PHP presentation reads this bounded root-owned file.
+    with tempfile.TemporaryDirectory(prefix='mad4b-branch-catalog-') as td:
+        f=Path(td)/'branches.json'; f.write_bytes(pre.canonical(data)); f.chmod(0o600)
+        directory=BRANCH_CATALOG_DIR
+        run(['docker','exec','-u','root',container,'install','-d','-m','0750','-o','0','-g','33',directory],timeout=12)
+        # Root-only parent; never accept a caller-supplied destination.
+        actual=run(['docker','exec','-u','root',container,'stat','-c','%F:%u:%g:%a',directory],timeout=12).decode().strip()
+        if actual!='directory:0:33:750':raise WorkerBlocked('branch_catalog_directory_untrusted')
+        dest=directory+'/branches.json'; tmp=dest+'.'+Path(td).name
+        run(['docker','cp',str(f),container+':'+tmp],timeout=16)
+        try:
+            run(['docker','exec','-u','root',container,'chown','0:33',tmp],timeout=12)
+            run(['docker','exec','-u','root',container,'chmod','0640',tmp],timeout=12)
+            run(['docker','exec','-u','root',container,'mv','-fT',tmp,dest],timeout=12)
+        finally:
+            run(['docker','exec','-u','root',container,'rm','-f',tmp],timeout=12)
+
 def observe_local_source(request, config):
     """Read the actual selected ref. No signing, selection change or deployment."""
     if request['type'] != 'local_integration':
@@ -159,6 +199,12 @@ def process(site, config, force=False):
     if state is None:
         return {'site':site,'state':'UNSELECTED','signed':False}
     request=state['request'];request_sha=pre.digest(pre.canonical(request))
+    # A discovery failure cannot change admission or dispatch behavior.
+    try:
+        publish_branch_catalog(container,branch_catalog(config))
+    except (WorkerBlocked,pre.Blocked,OSError,ValueError,subprocess.SubprocessError):
+        pass
+
     records=Path(config['reports_dir'])
     records.mkdir(parents=True,exist_ok=True,mode=0o700)
     marker=records/('last-'+site+'.json')
