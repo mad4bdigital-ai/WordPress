@@ -273,7 +273,7 @@ final class MAD4B_SCP_Progressive_Requirements {
             'selected_transport'=>null,'exact_dispatch_revalidation_required'=>true);
         if(!empty($row['discovery_only'])) {
             $out['state']='DISCOVERY_ONLY';
-            if(($row['capability_family']??'')==='company_environments'){
+            if(in_array($row['capability_family']??'',array('company_environments','company_router_operations'),true)){
                 $out['state']='COMPANY_SCOPE_REQUIRES_EXACT_OPERATION_PROOF';
                 $out['scope']=array('company'=>$row['company_id'],'environment'=>$row['environment'],
                     'capability'=>$row['scope_capability']);

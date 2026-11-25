@@ -483,4 +483,13 @@ check($cmp['sources']['wordpress_abilities_runtime']===array('wp_cli_count'=>2,'
 check(!$cmp['authorizing']&&!$cmp['cross_context_completeness_proven']&&!isset($cmp['identities']),'Comparison must not disclose isolated identities or authorize');
 $snapshot['observed_at']=time()-1201;
 check(MAD4B_SCP_Progressive_Requirements::compare_context_observation(array(),$snapshot)['state']==='STALE_OBSERVATION','Stale context evidence must fail closed');
+$GLOBALS['company_fixture_admin']=true;
+$ops=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'company_router_operations')));
+check($ops['match_count']===2&&$ops['auto_selection']===null,'All original router declarations must be visible without auto selection');
+$op=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'company-operation:fixture:staging:site.identity.read','include_routing'=>true));
+check($op['match_count']===1&&!$op['results'][0]['available']&&$op['results'][0]['routing_preview']['original_route_plan']['operation']==='site.identity.read','Exact scoped router operation');
+check($op['results'][0]['routing_preview']['selected_transport']===null,'Planning does not select execution');
+unset($GLOBALS['company_fixture_admin']);
+$ops=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'company_router_operations')));
+check($ops['match_count']===0&&$ops['source_coverage']['company_router_operations']['state']==='SOURCE_PERMISSION_REQUIRED','Router scope census permission');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";

@@ -170,6 +170,37 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		return array('rows'=>$items,'scope_count'=>count($scopes),'invalid_count'=>$invalid);
 	}
 
+    /** Project exact operation declarations, not a capability grant or a route decision. */
+    private static function company_router_rows(array $company_rows) {
+        $out=array('state'=>'UNAVAILABLE','rows'=>array(),'invalid_count'=>0);
+        if(!class_exists('MAD4B_Company_Central_Preferred_Router_V1',false))return $out;
+        if(!MAD4B_Company_Central_Preferred_Router_V1::permitted()){
+            $out['state']='SOURCE_PERMISSION_REQUIRED';return $out;
+        }
+        $scopes=array();
+        foreach($company_rows as $row)$scopes[$row['company_id'].':'.$row['environment']]=$row;
+        foreach(MAD4B_Company_Central_Preferred_Router_V1::ALLOWED_OPERATIONS as $op=>$effect){
+            if(!is_string($op)||!preg_match('/^[a-z0-9_.-]{1,160}$/D',$op)||!in_array($effect,array('read','write'),true)){
+                $out['invalid_count']++;continue;
+            }
+            foreach($scopes as $key=>$scope){
+                $id=$key.':'.$op;
+                $out['rows'][]=array('id'=>'company-operation:'.$id,'source_identity'=>$id,
+                    'selector'=>'','planner'=>'','executor'=>'','kind'=>'company_operation_declaration',
+                    'capability_family'=>'company_router_operations','available'=>false,'capability_verified'=>false,
+                    'discovery_only'=>true,'company_id'=>$scope['company_id'],'environment'=>$scope['environment'],
+                    'scope_capability'=>$op,'operation_class'=>$effect,'candidate_reported'=>false,
+                    'connection_state'=>$scope['connection_state'],'scope_channel_observations'=>$scope['scope_channel_observations'],
+                    'remote_site_queried'=>false,'classification_overrides'=>array('family'=>'company',
+                    'semantic_family'=>explode('.',$op,2)[0],'capability'=>$op,'function'=>$effect,
+                    'company'=>$scope['company_id'],'environment'=>$scope['environment'],
+                    'classification_basis'=>'original_company_router_declaration'));
+            }
+        }
+        $out['state']=$out['invalid_count']?'PARTIAL_INVALID_ROWS':'OBSERVED_ORIGINAL_ROUTER_DECLARATIONS';
+        return $out;
+    }
+
 	/** Identity edges are exact registered references, not equivalence or grants. */
 	private static function attach_identity_edges(array $items) {
 		$registered=array();
@@ -331,12 +362,19 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			}
 		} catch(Throwable $e) {}
 		$coverage['company_environments']=array('state'=>'UNAVAILABLE','count'=>0);
+        $coverage['company_router_operations']=array('state'=>'UNAVAILABLE','count'=>0);
 		if(class_exists('MAD4B_Company_Environment_Registry_V2',false)) try {
 			if(MAD4B_Company_Environment_Registry_V2::admin()!==true) {
 				$coverage['company_environments']['state']='SOURCE_PERMISSION_REQUIRED';
+                $coverage['company_router_operations']['state']='SOURCE_PERMISSION_REQUIRED';
 			} else {
 				$company=self::company_capability_rows(MAD4B_Company_Environment_Registry_V2::discover());
 				$items=array_merge($items,$company['rows']);
+                $router=self::company_router_rows($company['rows']);
+                $items=array_merge($items,$router['rows']);
+                $coverage['company_router_operations']=array('state'=>$router['state'],'count'=>count($router['rows']),
+                    'invalid_count'=>$router['invalid_count'],'authorizing'=>false);
+
 				$coverage['company_environments']=array('state'=>$company['invalid_count']?'PARTIAL_INVALID_ROWS':'OBSERVED_CENTRAL_DECLARATIONS',
 					'count'=>count($company['rows']),'scope_count'=>$company['scope_count'],'invalid_count'=>$company['invalid_count'],'remote_sites_queried'=>false);
 			}
