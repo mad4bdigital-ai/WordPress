@@ -14,8 +14,7 @@ final class MAD4B_Pricing_Contextual_Help_V1 {
     private const WPML_CONTEXT = 'MAD4B Pricing Contextual Help';
 
     public static function permitted(): bool {
-        return current_user_can('commerce_manage_pricing')
-            && current_user_can('manage_woocommerce');
+        return MAD4B_JetEngine_Pricing_Controls_Access_V1::authorized();
     }
 
     private static function language(): string {

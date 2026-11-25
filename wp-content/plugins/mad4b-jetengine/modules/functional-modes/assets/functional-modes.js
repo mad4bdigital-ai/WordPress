@@ -12,6 +12,13 @@
   const top = form?.querySelector('#settings_top');
   const nativeSubmit = form?.querySelector('button[type="submit"]');
   if (!form || !top || !nativeSubmit) return;
+  // The vendor form remains the sole writer; its scoped save must be a
+  // verified POST even when the optional pricing dimension panel is closed.
+  if(cfg.slug==='etg-dynamic-pricing-controls' && cfg.nativePricingSaveNonce){
+    const nonce=document.createElement('input');
+    nonce.type='hidden';nonce.name='mad4b_native_pricing_controls_nonce';
+    nonce.value=cfg.nativePricingSaveNonce;form.append(nonce);
+  }
 
   const make = (tag, cls, text) => {
     const node = document.createElement(tag);

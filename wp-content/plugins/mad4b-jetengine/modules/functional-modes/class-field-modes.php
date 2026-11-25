@@ -316,6 +316,8 @@ final class MAD4B_JetEngine_Field_Modes_V1 {
             ['mad4b-jetengine-published-tours'], (string)filemtime(self::$dir.'/assets/price-group-controller.js'), true);
         wp_add_inline_script('mad4b-jetengine-functional-modes','window.MAD4BJetModePage='.wp_json_encode([
             'slug'=>$slug,'pageLabel'=>$pages[$slug]['label'],'fields'=>$fields,
+            'nativePricingSaveNonce'=>$slug==='etg-dynamic-pricing-controls'
+                ?wp_create_nonce(MAD4B_JetEngine_Pricing_Controls_Access_V1::SAVE_ACTION):null,
             'pageRecipe'=>class_exists('MAD4B_JetEngine_Page_Recipes_V1')
                 ?MAD4B_JetEngine_Page_Recipes_V1::config($slug):null,
             'dimensions'=>$slug==='etg-dynamic-pricing-controls'

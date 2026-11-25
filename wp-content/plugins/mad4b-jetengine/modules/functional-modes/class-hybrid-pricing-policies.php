@@ -86,8 +86,7 @@ final class MAD4B_Hybrid_Pricing_Policies_V1 {
         return $read+['status'=>'saved','live_prices_changed'=>false];
     }
     public static function permitted():bool {
-        return current_user_can('commerce_manage_pricing')
-            && current_user_can('manage_woocommerce');
+        return MAD4B_JetEngine_Pricing_Controls_Access_V1::authorized();
     }
     public static function taxonomies():array {
         $bridge='MAD4B_JetEngine_Strategy_Schema_Bridge_V1';

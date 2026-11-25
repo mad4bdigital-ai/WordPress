@@ -15,8 +15,7 @@ final class MAD4B_Pricing_Currency_Configuration_V1 {
     public const SAVE='mad4b_pricing_currency_configuration_save_v1';
 
     public static function permitted():bool {
-        return current_user_can('commerce_manage_pricing')
-            &&current_user_can('manage_woocommerce');
+        return MAD4B_JetEngine_Pricing_Controls_Access_V1::authorized();
     }
     public static function boot():void {
         if(!is_admin())return;

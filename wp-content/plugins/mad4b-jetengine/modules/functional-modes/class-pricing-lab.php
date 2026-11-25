@@ -20,8 +20,7 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
     private static function permitted(): bool {
         // MAD4B Master Admins can manage company pricing without broad
         // WordPress settings access. Do not require manage_options.
-        return current_user_can('commerce_manage_pricing')
-            && current_user_can('manage_woocommerce');
+        return MAD4B_JetEngine_Pricing_Controls_Access_V1::authorized();
     }
     public static function boot(): void {
         if (!is_admin()) return;
@@ -277,8 +276,8 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
                         return new WP_Error('lab_group_invalid');
                     if(!isset($group['title'])||!is_string($group['title']))
                         return new WP_Error('lab_group_title_required');
-                    $title=substr(sanitize_text_field($group['title']),0,90);
-                    if(strlen($title)<2)
+                    $groupTitle=substr(sanitize_text_field($group['title']),0,90);
+                    if(strlen($groupTitle)<2)
                         return new WP_Error('lab_group_title_required');
                     $display=$group['display_languages']??[];
                     $countries=$group['markets']??[];
@@ -301,7 +300,7 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
                         return new WP_Error('lab_unrestricted_target_group',
                             'Choose display languages or markets, or use default inheritance');
                     $groups[]=[
-                        'title'=>$title,
+                        'title'=>$groupTitle,
                         'display_languages'=>array_values($locales),
                         'markets'=>$countryIds,
                     ];
@@ -372,7 +371,19 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
         if(count($history)>120)$history=array_slice($history,-120);
         update_option(self::HISTORY,$history,false);
     }
+    private static function withLibraryLock(callable $work) {
+        if(!self::permitted())return new WP_Error('lab_forbidden');
+        global $wpdb;
+        $lock='mad4b_pricing_lab_'.substr(hash('sha256',$wpdb->prefix),0,40);
+        if((string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$lock))!=='1')
+            return new WP_Error('lab_library_busy');
+        try {return $work();}
+        finally {$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
+    }
     public static function save($raw,string $id='',int $expected=0) {
+        return self::withLibraryLock(static fn()=>self::saveLocked($raw,$id,$expected));
+    }
+    private static function saveLocked($raw,string $id,int $expected) {
         $valid=self::valid_config($raw);
         if(is_wp_error($valid))return $valid;
         $rows=self::presets();
@@ -398,6 +409,7 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
         $valid['stage_scope_hash']='';
         if($i>=0)$rows[$i]=$valid;else $rows[]=$valid;
         if(!update_option(self::OPTION,$rows,false))return new WP_Error('lab_save_failed');
+        if(self::presets()!==$rows)return new WP_Error('lab_save_readback_mismatch');
         self::record($i>=0?'update_draft':'create_draft',$valid);
         return $valid;
     }
@@ -610,6 +622,9 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
         ];
     }
     public static function stage(string $id,int $revision,string $digest) {
+        return self::withLibraryLock(static fn()=>self::stageLocked($id,$revision,$digest));
+    }
+    private static function stageLocked(string $id,int $revision,string $digest) {
         $rows=self::presets();$index=self::find_index($rows,$id);
         if($index<0)return new WP_Error('lab_unknown_preset');
         $preset=$rows[$index];
@@ -659,6 +674,9 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
             'native_assignments_enabled'=>false,'published_prices_changed'=>false];
     }
     public static function rollback(string $id,int $revision) {
+        return self::withLibraryLock(static fn()=>self::rollbackLocked($id,$revision));
+    }
+    private static function rollbackLocked(string $id,int $revision) {
         $rows=self::presets();$index=self::find_index($rows,$id);
         if($index<0)return new WP_Error('lab_unknown_preset');
         $preset=$rows[$index];

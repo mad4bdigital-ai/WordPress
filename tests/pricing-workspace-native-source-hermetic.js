@@ -17,4 +17,4 @@ ck('optional Recipe module guarded before enqueue',()=>assert.match(read('class-
 ck('native Pricing Lab package inspector hook retained',()=>assert.ok(read('class-pricing-lab.php').includes("do_action('mad4b/pricing-lab/before-root')")));
 ck('quote testing remains admin-scoped',()=>assert.match(read('class-pricing-lab.php'),/if\(current_user_can\('manage_options'\)\)\{\s*wp_enqueue_style\('mad4b-pricing-lab-quote-testing'/));
 ck('workspace preserves property and pickup discovery',()=>{const s=read('class-pricing-workspace.php');assert.ok(s.includes('mad4b_property_rate_source_audit_v1'));assert.ok(s.includes("self::registered('mad4b-pickup-meeting-policy')"));});
-ck('prior financial UI permission boundary preserved',()=>{for(const f of ['class-pricing-lab.php','class-pricing-workspace.php'])assert.match(read(f),/current_user_can\('commerce_manage_pricing'\)\s*&& current_user_can\('manage_woocommerce'\)/);});
+ck('pricing UI uses common native access policy',()=>{for(const f of ['class-pricing-lab.php','class-pricing-workspace.php'])assert.ok(read(f).includes('MAD4B_JetEngine_Pricing_Controls_Access_V1::authorized()'));});

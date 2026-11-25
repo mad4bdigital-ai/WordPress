@@ -20,8 +20,7 @@ final class MAD4B_Provider_Price_Sources_V1 {
     private const LEVELS=['company'=>10,'provider'=>20,'group'=>30,'tour'=>40,'rate'=>50];
 
     public static function permitted():bool {
-        return current_user_can('commerce_manage_pricing')
-            && current_user_can('manage_woocommerce');
+        return MAD4B_JetEngine_Pricing_Controls_Access_V1::authorized();
     }
     public static function boot():void {
         if(!is_admin())return;

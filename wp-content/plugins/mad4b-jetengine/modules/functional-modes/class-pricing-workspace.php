@@ -10,8 +10,7 @@ defined('ABSPATH') || exit;
 final class MAD4B_Pricing_Workspace_V1 {
     public const SLUG='mad4b-pricing-workspace';
     public static function permitted():bool {
-        return current_user_can('commerce_manage_pricing')
-            && current_user_can('manage_woocommerce');
+        return MAD4B_JetEngine_Pricing_Controls_Access_V1::authorized();
     }
     public static function boot():void {
         if(!is_admin())return;
