@@ -22,7 +22,7 @@ ROUTER = ROOT / "includes" / "class-mad4b-scp-package-route-resolver.php"
 router = ROUTER.read_text(encoding="utf-8")
 require_route = [
     "class MAD4B_SCP_Package_Route_Resolver",
-    "control_plane_exact_head",
+    "control_plane_host_local_git",
     "certified_provider_package",
     "staging_required",
     "auto_apply_allowed",

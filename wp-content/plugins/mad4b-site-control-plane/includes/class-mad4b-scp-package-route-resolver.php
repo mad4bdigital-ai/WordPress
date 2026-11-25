@@ -12,8 +12,12 @@ final class MAD4B_SCP_Package_Route_Resolver {
         if ( '' === $target ) {
             $blockers[] = 'target_required';
         } elseif ( $self ) {
-            $route = 'control_plane_exact_head';
-            $ability = 'mad4b/control-plane-selected-head-plan';
+            // Local-first Host release router: the Host is the source resolver,
+            // WordPress remains a non-authorizing consumer of signed handoffs.
+            // No user path, direct archive, or unsigned Git receipt is accepted.
+            $route = 'control_plane_host_local_git';
+            // A Host operation is not a registered WordPress Ability.
+            $ability = '';
         } elseif ( is_array( $certified_providers ) && array_key_exists( $target, $certified_providers ) ) {
             $route = 'certified_provider_package';
             $ability = 'mad4b/plugin-package-plan';
@@ -21,6 +25,7 @@ final class MAD4B_SCP_Package_Route_Resolver {
             $blockers[] = 'uncertified_provider';
         }
         if ( 'staging' !== $environment ) $blockers[] = 'staging_required';
+        if ( $self ) $blockers[] = 'independent_host_signed_release_required';
         return array(
             'contract' => 'mad4b.package-route-resolution.v1',
             'target' => $target,
@@ -29,6 +34,15 @@ final class MAD4B_SCP_Package_Route_Resolver {
             'plan_ability' => $ability,
             'blockers' => $blockers,
             'eligible_to_plan' => '' !== $ability && empty( $blockers ),
+            'source_provider' => $self ? 'host_pinned_local_git' : 'certified_provider_registry',
+            'host_operation_id' => $self ? 'host.source.release' : '',
+            'host_route_is_external' => $self,
+            'remote_git_required' => false,
+            'github_fallback_automatic' => false,
+            'host_release_signed_required' => $self,
+            'host_release_certified' => false,
+            'site_write_authorized' => false,
+            'route_is_authority' => false,
             'auto_apply_allowed' => false,
             'caller_supplied_package_allowed' => false,
             'mutation_performed' => false,
