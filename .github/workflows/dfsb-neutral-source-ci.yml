@@ -48,6 +48,8 @@ jobs:
           set -euo pipefail
           find wp-content/plugins/dynamic-filter-seo-bridge -type f -name '*.php' -print0 | sort -z | xargs -0 -n1 php -l
           php -l tools/dfsb-neutral/verify_candidate.php
+      - name: Verify standalone neutral semantic acceptance
+        run: php wp-content/plugins/dynamic-filter-seo-bridge/tests/live-acceptance-provider-smoke.php
       - name: Build two byte-identical unsigned review packages from exact HEAD
         shell: bash
         run: |

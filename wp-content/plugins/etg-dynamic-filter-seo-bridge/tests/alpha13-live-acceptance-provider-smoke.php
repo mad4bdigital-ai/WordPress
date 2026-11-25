@@ -246,9 +246,8 @@ etg_acceptance_same('PRODUCT_DEFECT',$mismatch['classification'],'semantic misma
 
 fwrite(STDOUT,"PASS: alpha13 live acceptance provider bounded full-dataset collection and pagination reinitialization\n");
 
-// Both original provider source layouts use the same measurement contract.
-require_once dirname($root).'/dynamic-filter-seo-bridge/includes/Acceptance/VerdictReducer.php';
-foreach([new \ETG\DynamicFilterSEOBridge\Acceptance\VerdictReducer(),new \DynamicFilterSEOBridge\Acceptance\VerdictReducer()] as $reducer){
+// Exercise the local provider measurement contract without another plugin layout.
+foreach([new \ETG\DynamicFilterSEOBridge\Acceptance\VerdictReducer()] as $reducer){
  $empty=$reducer->reduce([]);etg_acceptance_same('INCOMPLETE_EVIDENCE',$empty['verdict'],'empty cases cannot pass');
  $positive=$result['cases'][0];etg_acceptance_same('PASS',$reducer->reduce([$positive])['verdict'],'complete case remains PASS');
  foreach(['provider_binding_parity','state_parity','result_count_parity','ids_parity','order_parity','seo_non_authority'] as $field){
