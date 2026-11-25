@@ -1952,6 +1952,248 @@
           "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
         }
       }
+    },
+    "c7d5aac080498d5fd9afe17bfd5262f9c4d02faa": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Original archived qualification class and live central bootstrap byte-matched. Fourteen isolated tree/manifest assertions passed; exact version only, partial coverage distinguished from full tree, symlink and artifact drift rejected. No live catalog admission or behavioral write probe performed. Source 47a374ea64f4185c43ac4d669f19cfa276bc834e.",
+      "target_paths": {
+        "tests/provider-original-manifest-comparison.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d06ef81c8f9505f54a10c213a94c444a6ab7288d"
+        },
+        "tests/provider-release-tree-observation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "134b7bb69409e94f373cdc7bc8042bb0e98c06a1"
+        },
+        "wp-content/plugins/mad4b-provider-qualification-bridge/includes/class-mad4b-scp-provider-auto-qualification.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "292568cd2a078e87974855827562bbf1cd376dc3"
+        },
+        "wp-content/plugins/mad4b-provider-qualification-bridge/mad4b-provider-qualification-bridge.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4265cab62d083f40ea11b32c5e328caadfc163ed"
+        }
+      },
+      "evidence_paths": {
+        "tests/provider-original-manifest-comparison.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d06ef81c8f9505f54a10c213a94c444a6ab7288d"
+        },
+        "tests/provider-release-tree-observation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "134b7bb69409e94f373cdc7bc8042bb0e98c06a1"
+        }
+      }
+    },
+    "285a96f584f05a5c36704f59319e42e4b56d01f3": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Original archived qualification class and live central bootstrap byte-matched. Fourteen isolated tree/manifest assertions passed; exact version only, partial coverage distinguished from full tree, symlink and artifact drift rejected. No live catalog admission or behavioral write probe performed. Source 47a374ea64f4185c43ac4d669f19cfa276bc834e.",
+      "target_paths": {
+        "tests/provider-original-manifest-comparison.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d06ef81c8f9505f54a10c213a94c444a6ab7288d"
+        },
+        "tests/provider-release-tree-observation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "134b7bb69409e94f373cdc7bc8042bb0e98c06a1"
+        },
+        "wp-content/plugins/mad4b-provider-qualification-bridge/includes/class-mad4b-scp-provider-auto-qualification.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "292568cd2a078e87974855827562bbf1cd376dc3"
+        },
+        "wp-content/plugins/mad4b-provider-qualification-bridge/mad4b-provider-qualification-bridge.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4265cab62d083f40ea11b32c5e328caadfc163ed"
+        }
+      },
+      "evidence_paths": {
+        "tests/provider-original-manifest-comparison.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d06ef81c8f9505f54a10c213a94c444a6ab7288d"
+        },
+        "tests/provider-release-tree-observation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "134b7bb69409e94f373cdc7bc8042bb0e98c06a1"
+        }
+      }
+    },
+    "6a1fa048994516a5fc0398902c8a37c637d92bd6": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Five archived service manifest files matched installed bytes; six missing runtime dependencies recovered from original project. Twelve isolated service and lineage tests passed including observation lock release, rechecked priority, exact scope, receipt dedup and retry. No live reconcile dispatch or new receipt; service currently deferred by existing resource admission condition. Source 47a374ea64f4185c43ac4d669f19cfa276bc834e.",
+      "target_paths": {
+        "ops/central-execution-coordinator/native-auto-certification/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c6d681260a44f6636fc2e84880c8cd78dd8ce76a"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/SOURCE-MANIFEST.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7223675b385ea9271f532f9ab92a7326eb52c621"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/scripts/check_company_native_write_bridge.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "aeab64dbb82cb65044d17d73e957af2f7825247c"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/scripts/company_native_auto_certify.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3d9011799be96838f173f5b4b5c896461142438a"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/scripts/php/observe_original_native_domain_jobs.php.inc": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a93777826dd3aa03ee06b4b5ce0be234739f032d"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/src/reconcile/__init__.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e0e84a32fdd5ce59e072b8fbc788b31f64650946"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/src/reconcile/company_native_write_bridge.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "144dcba436f6cfd2aa3dd10acfd3b361acd4462d"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/src/reconcile/native_auto_certification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3ae320fc4d68e75bceb022a298e7ce0cb322535d"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/src/reconcile/native_scoped_write_contract.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "8b4201b99b5724619ccea0d1fda1b2f3d0ce2ca6"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/src/reconcile/signed_wpcli.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b9fc564573540163f6f27a6639e2a2a4be48fdf5"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/systemd/60-observation-lock-scope.conf": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7fe55014c068de89b93041bef78b478bcb017b0"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/tests/test_company_native_auto_certify_service.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5cd29de9a767a94ec5cc81581c2de2e912e83daf"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/tests/test_native_bridge_scope_lineage.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2ad989b993bb2cd59c59eb340d5c9bd6e506d5c9"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/native-auto-certification/tests/test_company_native_auto_certify_service.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5cd29de9a767a94ec5cc81581c2de2e912e83daf"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/tests/test_native_bridge_scope_lineage.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2ad989b993bb2cd59c59eb340d5c9bd6e506d5c9"
+        }
+      }
+    },
+    "04402a0049ffa362a8ba4edee213015ff22dc714": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Five archived service manifest files matched installed bytes; six missing runtime dependencies recovered from original project. Twelve isolated service and lineage tests passed including observation lock release, rechecked priority, exact scope, receipt dedup and retry. No live reconcile dispatch or new receipt; service currently deferred by existing resource admission condition. Source 47a374ea64f4185c43ac4d669f19cfa276bc834e.",
+      "target_paths": {
+        "ops/central-execution-coordinator/native-auto-certification/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c6d681260a44f6636fc2e84880c8cd78dd8ce76a"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/SOURCE-MANIFEST.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7223675b385ea9271f532f9ab92a7326eb52c621"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/scripts/check_company_native_write_bridge.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "aeab64dbb82cb65044d17d73e957af2f7825247c"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/scripts/company_native_auto_certify.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3d9011799be96838f173f5b4b5c896461142438a"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/scripts/php/observe_original_native_domain_jobs.php.inc": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a93777826dd3aa03ee06b4b5ce0be234739f032d"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/src/reconcile/__init__.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e0e84a32fdd5ce59e072b8fbc788b31f64650946"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/src/reconcile/company_native_write_bridge.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "144dcba436f6cfd2aa3dd10acfd3b361acd4462d"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/src/reconcile/native_auto_certification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3ae320fc4d68e75bceb022a298e7ce0cb322535d"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/src/reconcile/native_scoped_write_contract.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "8b4201b99b5724619ccea0d1fda1b2f3d0ce2ca6"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/src/reconcile/signed_wpcli.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b9fc564573540163f6f27a6639e2a2a4be48fdf5"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/systemd/60-observation-lock-scope.conf": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e7fe55014c068de89b93041bef78b478bcb017b0"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/tests/test_company_native_auto_certify_service.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5cd29de9a767a94ec5cc81581c2de2e912e83daf"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/tests/test_native_bridge_scope_lineage.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2ad989b993bb2cd59c59eb340d5c9bd6e506d5c9"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/native-auto-certification/tests/test_company_native_auto_certify_service.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "5cd29de9a767a94ec5cc81581c2de2e912e83daf"
+        },
+        "ops/central-execution-coordinator/native-auto-certification/tests/test_native_bridge_scope_lineage.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2ad989b993bb2cd59c59eb340d5c9bd6e506d5c9"
+        }
+      }
     }
   }
 }
