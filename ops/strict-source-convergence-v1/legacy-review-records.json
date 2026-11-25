@@ -834,7 +834,7 @@
     },
     "e96223f0053c5e9e9daee7468ed5c8b46f73d12c": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Recovered shared REST/MCP read callbacks with enrolled administrator permission, exact AI preflight, original decision revalidation and incident capability gap. Isolated remote status/preflight and handoff fixtures passed; Original305 incident provider and live MCP registration still require independent acceptance. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored.",
+      "rationale": "Recovered shared REST/MCP read callbacks with enrolled administrator permission, exact AI preflight, original decision revalidation and incident capability gap. Isolated remote status/preflight and handoff fixtures passed; Original305 incident provider and live MCP registration still require independent acceptance. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: remote status and AI preflight, handoff, Original305 read provider and approval decision fixtures passed. No ticket creation restored.",
       "target_paths": {
         "tests/approval-ux/remote-approval-status.php": {
           "mode": "100644",
@@ -859,7 +859,7 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-decision-admin.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "f930646024402f5331e277f26d51a542443e9099"
+          "oid": "84e9650d077fe071a74eee47148f3f2aa61e4947"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php": {
           "mode": "100644",
@@ -907,7 +907,7 @@
     },
     "cade1a1d63d56325edad049a92184e298d5cfe2c": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Recovered shared REST/MCP read callbacks with enrolled administrator permission, exact AI preflight, original decision revalidation and incident capability gap. Isolated remote status/preflight and handoff fixtures passed; Original305 incident provider and live MCP registration still require independent acceptance. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored.",
+      "rationale": "Recovered shared REST/MCP read callbacks with enrolled administrator permission, exact AI preflight, original decision revalidation and incident capability gap. Isolated remote status/preflight and handoff fixtures passed; Original305 incident provider and live MCP registration still require independent acceptance. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: remote status and AI preflight, handoff, Original305 read provider and approval decision fixtures passed. No ticket creation restored.",
       "target_paths": {
         "tests/approval-ux/remote-approval-status.php": {
           "mode": "100644",
@@ -932,7 +932,7 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-decision-admin.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "f930646024402f5331e277f26d51a542443e9099"
+          "oid": "84e9650d077fe071a74eee47148f3f2aa61e4947"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php": {
           "mode": "100644",
@@ -1202,7 +1202,7 @@
     },
     "21fc7bc98a0eebc71310c77dfc3b46b3a2a0d9cf": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f.",
+      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: 26 Host router tests, eight Selected Head scenarios (143 checks), all 12 standalone native fixtures and complete isolated PHP 8.3 lint passed.",
       "target_paths": {
         "tests/test_local_release_router.py": {
           "mode": "100644",
@@ -1232,7 +1232,7 @@
         "tools/mad4b_standalone_build.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "4f2039774d979ef1ffefaeba0458bf236e5fc5fe"
+          "oid": "60eedd00904b6fda4c34bf7dc691ae4770f85206"
         },
         "tools/selected_plugin_source_review.py": {
           "mode": "100644",
@@ -1335,7 +1335,7 @@
     },
     "455b663bdf269d8c6b1e9c97a1b5a6e3e17e987b": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f.",
+      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: 26 Host router tests, eight Selected Head scenarios (143 checks), all 12 standalone native fixtures and complete isolated PHP 8.3 lint passed.",
       "target_paths": {
         "tests/test_local_release_router.py": {
           "mode": "100644",
@@ -1365,7 +1365,7 @@
         "tools/mad4b_standalone_build.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "4f2039774d979ef1ffefaeba0458bf236e5fc5fe"
+          "oid": "60eedd00904b6fda4c34bf7dc691ae4770f85206"
         },
         "tools/selected_plugin_source_review.py": {
           "mode": "100644",
@@ -1468,7 +1468,7 @@
     },
     "22178fb52a74e37739b9485f63eb492654a91ace": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f.",
+      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f. Requalified at 2daad5167917cabe5703e5b3250e57d40316e2ed: 26 Host router tests, eight Selected Head scenarios (143 checks), all 12 standalone native fixtures and complete isolated PHP 8.3 lint passed.",
       "target_paths": {
         "tests/test_local_release_router.py": {
           "mode": "100644",
@@ -1498,7 +1498,7 @@
         "tools/mad4b_standalone_build.py": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "4f2039774d979ef1ffefaeba0458bf236e5fc5fe"
+          "oid": "60eedd00904b6fda4c34bf7dc691ae4770f85206"
         },
         "tools/selected_plugin_source_review.py": {
           "mode": "100644",
@@ -2441,6 +2441,125 @@
           "mode": "100644",
           "kind": "blob",
           "oid": "2ac6d260e7c47cbbcecd71ac19b185b6bfbf9d65"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/gateway-singular-preparation-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "890859aa7b39df6d1f9bafe323d101c2868913c7"
+        }
+      }
+    },
+    "898f425ec7fb5767a89f1bd0830ae887712dd16e": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Restored exact read/plan REST extension; eight isolated checks and 24 original grant-mode checks passed. No live grant issued or REST deployment. Source 2daad5167917cabe5703e5b3250e57d40316e2ed.",
+      "target_paths": {
+        "tests/approval-ux/ai-grant-rest-review.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f20021239a7a8a38c079fa74c632958ce1006d12"
+        },
+        "wp-content/mu-plugins/mad4b-ai-grant-rest-review.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "45e6b646fc390ad023924ac20bca193ab3c77bf0"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-grant-mode.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ac22bf3c154a14384cd1012bc6f976f2ddf44a54"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "511317c6d76a1b19e155aab05c0c6bb581b7fa14"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/ai-grant-mode-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7ccf6b66b31412f8f0a3b2adb87ebed745580bc"
+        }
+      },
+      "evidence_paths": {
+        "tests/approval-ux/ai-grant-rest-review.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f20021239a7a8a38c079fa74c632958ce1006d12"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/ai-grant-mode-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7ccf6b66b31412f8f0a3b2adb87ebed745580bc"
+        }
+      }
+    },
+    "183f9b3aa0e3668214d5bd5f430895b0e43c638b": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Restored original UI-only navigation and source-blocked explanation. Original decision and admin-post lifecycle tests passed. No authority checks changed. Source 2daad5167917cabe5703e5b3250e57d40316e2ed.",
+      "target_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-decision-admin.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "84e9650d077fe071a74eee47148f3f2aa61e4947"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "009704f54b734f773eecb470224a83c6ffbaecbe"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "849dfd866731b682e1c936b1bba6bf2b99fc8078"
+        }
+      }
+    },
+    "91eb1852db106f01a82f76e89a4f75d936b5b2c2": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Restored pinned PHP 8.3 readonly networkless container and exact per-file batch lint; preserved newer exact-byte Adapter selector. Five isolated builder tests, 1558 PHP files linted, and 12 native PHP fixtures passed. No package published or target certified. Source 2daad5167917cabe5703e5b3250e57d40316e2ed.",
+      "target_paths": {
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "60eedd00904b6fda4c34bf7dc691ae4770f85206"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/config/certified-provider-profiles.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ca8d8d258694487dffb1834c77201612007fca9a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/config/runtime-release-policy.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "22c4823ee56f1bc95fc226486fec9904f7c8cbe0"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/gateway-singular-preparation-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "890859aa7b39df6d1f9bafe323d101c2868913c7"
+        }
+      },
+      "evidence_paths": {
+        "tests/test_standalone_php_environment.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d985e79de630c7ea55b2e6fae5542cd78fc5e1b7"
         },
         "wp-content/plugins/mad4b-site-control-plane/tests/gateway-singular-preparation-runtime.php": {
           "mode": "100644",
