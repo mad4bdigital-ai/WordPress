@@ -55,33 +55,65 @@
       } else if (kind === 'reset' && !groups.length) globalError = false;
       schedule();
     }
+    // Only hide exact native card duplicates within a resolved group and role.
+    // Text prefixes alone cannot establish identity of a different term.
+    var hiddenCards = new WeakSet();
+    function suppressNativeCards(seen) {
+      Array.prototype.forEach.call(panel.querySelectorAll('.dfsb-term-detail[data-term-id]'), function (card) {
+        if (hiddenCards.has(card)) { card.hidden = false; hiddenCards.delete(card); }
+        if (card.hidden) return;
+        var roleNode = card.closest('[data-dfsb-role]');
+        var role = roleNode && roleNode.getAttribute('data-dfsb-role');
+        var id = card.getAttribute('data-term-id');
+        var group = declaredGroup(card);
+        if (group === 'auto') group = autoGroup;
+        if (!group || !role || !id) return;
+        var signature = JSON.stringify([group, role, id, normalize(card.textContent)]);
+        if (seen.has(signature)) { card.hidden = true; hiddenCards.add(card); }
+        else seen.add(signature);
+      });
+    }
     function update() {
       if (running) return;
       running = true;
       scheduled = false;
       var intro = panel.querySelector('.seo-readmore-content');
       var introText = bodyOf(intro);
-      var populated = !!introText, previously = [];
-      if (introText.length > 100) previously.push(introText);
+      var populated = !!introText, previously = Object.create(null);
+      var introGroup = intro ? declaredGroup(intro) : 'auto';
+      if (introGroup === 'auto') introGroup = autoGroup;
+      if (introGroup && introText.length > 100) previously[introGroup] = [introText];
+      suppressNativeCards(new Set());
       Array.prototype.forEach.call(panel.querySelectorAll('.elementor-widget-jet-listing-dynamic-field'), function (field) {
         var source = field.querySelector('.etg-filter-term-section > div') ||
           field.querySelector('.etg-dfsb-live-slot, [data-dfsb-slot]') || field;
+        var cards = field.querySelectorAll('.dfsb-term-detail[data-term-id]');
+        if (cards.length) {
+          // Preserve custom surrounding copy and closed <details> bodies.
+          // Whole-field hiding is safe only when all content is duplicate cards.
+          var visible = Array.prototype.some.call(cards, function (card) { return !card.hidden; });
+          var cardText = Array.prototype.map.call(cards, function (card) { return normalize(card.textContent); }).join('').replace(/\s/g, '');
+          var onlyCards = normalize(source.textContent).replace(/\s/g, '') === cardText;
+          field.hidden = !visible && onlyCards;
+          if (!field.hidden) populated = true;
+          return;
+        }
+        var group = declaredGroup(source);
+        if (group === 'auto') group = autoGroup;
+        var prior = group ? (previously[group] || (previously[group] = [])) : [];
         var text = bodyOf(source);
         var bodies = Array.prototype.slice.call(field.querySelectorAll(
           '.dfsb-term-detail > p, .dfsb-term-detail__body, .etg-filter-term-section__content'
         )).map(bodyOf).filter(function (body) { return body.length > 80; });
         var matchesPrior = function (value) {
-          return previously.some(function (prior) {
-            return prior.indexOf(value.slice(0, 110)) !== -1 ||
-              value.indexOf(prior.slice(0, 110)) !== -1;
-          });
+          return prior.indexOf(value) !== -1;
         };
         var duplicate = bodies.length ? bodies.every(matchesPrior) :
           text.length > 100 && matchesPrior(text);
         field.hidden = !text || duplicate;
         if (text && !duplicate) {
           populated = true;
-          if (text.length > 100) previously.push(text);
+          if (text.length > 100 && group) prior.push(text);
         }
       });
       var relevant = relevantGroups().map(function (key) { return states[key] || {}; });

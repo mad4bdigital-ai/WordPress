@@ -116,3 +116,5 @@
 .dfsb-archive-editorial .dfsb-term-detail summary:focus-visible { outline: 3px solid var(--e-global-color-accent, currentColor); outline-offset: -3px; }
 .dfsb-archive-editorial .dfsb-term-detail > p, .dfsb-archive-editorial .dfsb-term-detail__body { padding: 0 14px 14px; margin: 0; }
 @media (max-width: 767px) { .dfsb-archive-editorial .dfsb-term-set { grid-template-columns: minmax(0, 1fr); } }
+
+.dfsb-archive-editorial .dfsb-term-detail[hidden] { display: none !important; }
