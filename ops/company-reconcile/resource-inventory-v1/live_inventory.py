@@ -118,6 +118,34 @@ def collect(company, previous=None, *, environment='staging', source=None, regis
     completeness=json.loads((ROOT/'wp-content/plugins/mad4b-platform/legacy-mu-tree/company-start-reconcile/policy.json').read_text())
     return plan(source,target,completeness,identity['site_uuid'],identity['origin'],previous,expected_environment=environment)
 
+def original_pinned_identity_read(identity):
+    """Observe the existing narrow read route, not a resource inventory grant."""
+    original=local_operator().original_router()
+    key=identity['company']+':'+identity['environment']
+    policy=original.load()
+    scope=policy.get('targets',{}).get(key)
+    if not isinstance(scope,dict) or any(scope.get(k)!=v for k,v in (
+        ('site_uuid',identity['site_uuid']),('canonical_origin',identity['origin']),
+        ('environment',identity['environment']))):
+        return {'state':'ORIGINAL_ROUTE_SCOPE_MISSING_OR_MISMATCHED','identity_verified':False}
+    decision=original.plan(key,policy=policy,operation='wordpress.home.read')
+    exact=(decision.get('contract')=='mad4b.unified-execution-router.v1'
+           and decision.get('target')==key
+           and decision.get('site_uuid')==identity['site_uuid']
+           and decision.get('canonical_origin')==identity['origin']
+           and decision.get('environment')==identity['environment']
+           and decision.get('operation')=='wordpress.home.read'
+           and decision.get('state')=='READY'
+           and decision.get('selected_lane')=='hostinger_pinned_read'
+           and decision.get('binding_evidence')=='ORIGINAL_SCOPE_PINNED_HOSTINGER_LIVE_WORDPRESS'
+           and decision.get('production_mutation') is False
+           and decision.get('effect_state')=='NOT_STARTED')
+    return {'state':'PINNED_LIVE_IDENTITY_VERIFIED' if exact else 'PINNED_IDENTITY_NOT_VERIFIED',
+            'identity_verified':exact,
+            'operation':'wordpress.home.read',
+            'allowed_read_operations':sorted(op for op in policy.get('allowed_read_operations',[]) if original.operation_allowed(policy,op)),
+            'resource_inventory_authorized':False,'mutation_performed':False}
+
 def collect_fleet(staging_only=False):
     m, policy=host_reader()
     registry=registered_environments()
@@ -138,6 +166,12 @@ def collect_fleet(staging_only=False):
                 coverage[key]['reader_state']='CENTRAL_SOURCE_IDENTITY_MISMATCH'
                 errors[key]='CENTRAL_SOURCE_IDENTITY_MISMATCH'
             continue
+        if state=='NATIVE_ENVIRONMENT_RESOURCE_READER_NOT_QUALIFIED' and scope.get('allow_pinned_wpcli_read') is True:
+            try:
+                coverage[key]['identity_readback']=original_pinned_identity_read(identity)
+            except Exception as exc:
+                # Keep bounded identity observation failure separate from inventory coverage.
+                coverage[key]['identity_readback']={'state':'ORIGINAL_PINNED_READ_UNAVAILABLE','identity_verified':False,'error_type':type(exc).__name__}
         if state not in ('PINNED_STAGING_READ','ORIGINAL_LOCAL_WPCLI_READ'):continue
         try:
             reports[key]=collect(identity['company'],environment=identity['environment'],source=source,registry=registry)
@@ -148,7 +182,11 @@ def collect_fleet(staging_only=False):
             errors[key]=type(exc).__name__
             coverage[key]['reader_state']='READ_FAILED'
     unresolved=[k for k,v in coverage.items() if v['reader_state'] not in ('INVENTORY_COMPARED','SOURCE_VERIFIED')]
+    identity_verified=[k for k,v in coverage.items() if v['reader_state'] in ('INVENTORY_COMPARED','SOURCE_VERIFIED')
+                       or v.get('identity_readback',{}).get('identity_verified') is True]
     return {'reports':reports,'errors':errors,'coverage':coverage,'unresolved_environments':unresolved,
+            'identity_verified_environments':identity_verified,
+            'complete_identity_coverage':bool(coverage) and len(identity_verified)==len(coverage),
             'complete_environment_coverage':bool(coverage) and not unresolved and not errors,
             'read_only':True,'mutation_performed':False,'authorizing':False}
 

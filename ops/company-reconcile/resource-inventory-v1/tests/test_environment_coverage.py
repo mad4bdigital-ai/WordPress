@@ -64,3 +64,27 @@ class EnvironmentCoverage(unittest.TestCase):
             original.origin_proof.return_value=dict(proof,authority_ready=False)
             with self.assertRaisesRegex(ValueError,'LOCAL_PROFILE_CHANGED'):
                 live.local_resource_read(self.identity)
+
+    def test_pinned_identity_does_not_grant_inventory(self):
+        from unittest.mock import Mock
+        original=Mock()
+        original.load.return_value={'targets':{'example:production':dict(self.identity,canonical_origin=self.identity['origin'])},'allowed_read_operations':['wordpress.home.read']}
+        original.operation_allowed.return_value=True
+        original.plan.return_value={'contract':'mad4b.unified-execution-router.v1','target':'example:production','site_uuid':'target','canonical_origin':self.identity['origin'],'environment':'production','operation':'wordpress.home.read','state':'READY','selected_lane':'hostinger_pinned_read','binding_evidence':'ORIGINAL_SCOPE_PINNED_HOSTINGER_LIVE_WORDPRESS','production_mutation':False,'effect_state':'NOT_STARTED'}
+        worker=Mock();worker.original_router.return_value=original
+        with patch.object(live,'local_operator',return_value=worker):
+            r=live.original_pinned_identity_read(self.identity)
+            self.assertTrue(r['identity_verified'])
+            self.assertFalse(r['resource_inventory_authorized'])
+            original.plan.return_value['site_uuid']='wrong'
+            self.assertFalse(live.original_pinned_identity_read(self.identity)['identity_verified'])
+    def test_fleet_preserves_identity_only_as_unresolved_inventory(self):
+        scope=dict(self.scope,allow_pinned_wpcli_read=True)
+        registry={'example:production':self.identity}
+        with patch.object(live,'host_reader',return_value=(None,{'scopes':{'example:production':scope}})),patch.object(live,'local_bindings',return_value={}),patch.object(live,'registered_environments',return_value=registry),patch.object(live,'source_snapshot',return_value=self.a),patch.object(live,'original_pinned_identity_read',return_value={'identity_verified':True,'resource_inventory_authorized':False}) as read,patch.object(live,'collect') as collect:
+            r=live.collect_fleet()
+        self.assertTrue(r['complete_identity_coverage'])
+        self.assertFalse(r['complete_environment_coverage'])
+        self.assertEqual(r['unresolved_environments'],['example:production'])
+        read.assert_called_once()
+        collect.assert_not_called()
