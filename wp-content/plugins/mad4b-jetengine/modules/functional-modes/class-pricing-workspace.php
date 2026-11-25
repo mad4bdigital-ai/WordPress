@@ -1,6 +1,6 @@
 <?php
 /**
- * MAD4B Pricing Workspace 1.0
+ * MAD4B Pricing Workspace 1.1
  *
  * A single, compact admin navigation for existing pricing engines.
  * Tabs link to their owners' native screens. No form re-parenting,
@@ -58,6 +58,9 @@ final class MAD4B_Pricing_Workspace_V1 {
         if(self::registered('mad4b-policy-bindings'))
             $items[]=['id'=>'policies','label'=>'Policy Bindings','icon'=>'dashicons-networking',
                 'href'=>admin_url('admin.php?page=mad4b-policy-bindings')];
+        if(self::registered('mad4b-pickup-meeting-policy'))
+            $items[]=['id'=>'pickup','label'=>'Pickup & Meeting','icon'=>'dashicons-location',
+                'href'=>admin_url('admin.php?page=mad4b-pickup-meeting-policy')];
         return $items;
     }
     public static function extras():array {
@@ -90,6 +93,7 @@ final class MAD4B_Pricing_Workspace_V1 {
             'etg-dynamic-pricing-controls'],true))return 'controls';
         if($slug==='mad4b-pricing-lab')return 'lab';
         if($slug==='mad4b-policy-bindings')return 'policies';
+        if($slug==='mad4b-pickup-meeting-policy')return 'pickup';
         // Configuration lives under More tools; no extra primary tab.
         if($slug==='mad4b-pricing-currencies')return 'currencies';
         if($slug==='mad4b-rate-generation'||
@@ -175,6 +179,9 @@ final class MAD4B_Pricing_Workspace_V1 {
                 ?$url('mad4b-pricing-lab'):null],
             ['Policy Bindings','Bind draft policies to Term, Tour, Rate or Global scope; set inheritance priority.',self::registered('mad4b-policy-bindings')
                 ?$url('mad4b-policy-bindings'):null],
+            ['Pickup & Meeting Policy','One source-backed arrival/pickup rule for Tours, Rate programs, Day Tours, cruises and Fluent Form #6. No payment or shipping changes.',
+                self::registered('mad4b-pickup-meeting-policy')?
+                    $url('mad4b-pickup-meeting-policy'):null],
         ];
         foreach($cards as [$title,$desc,$link]){
             echo '<article class="mad4b-pricing-unified-card"><h2>'.
