@@ -312,6 +312,19 @@ unset($GLOBALS['installed_plugins_override']);
 $pending_catalog['pending_addon_candidates'][0]['source_main_file_sha256']=str_repeat('f',64);
 file_put_contents(MAD4B_SCP_DIR.'config/wordpress-addon-catalog.json',json_encode($pending_catalog));
 $check(MAD4B_SCP_Addon_Registry::status()['pending_candidate_observations'][0]['runtime_state']==='installed_source_identity_unverified','Changed bytes cannot claim source match');
+$pending_catalog['pending_addon_candidates'][0]['source_recovery_main_file_sha256']=str_repeat('e',64);
+$pending_catalog['pending_addon_candidates'][0]['latest_source_review']=[
+ 'contract'=>'mad4b.addon-source-entry-observation.v1','source_commit'=>str_repeat('a',40),
+ 'main_file_sha256'=>hash_file('sha256',$addon_file),'version'=>$GLOBALS['addon_version']??'1.0.0','authorizing'=>false];
+$pending_catalog['pending_addon_candidates'][0]['latest_source_review']['version']=$row['runtime']['version'];
+file_put_contents(MAD4B_SCP_DIR.'config/wordpress-addon-catalog.json',json_encode($pending_catalog));
+$new=MAD4B_SCP_Addon_Registry::status();$obs=$new['pending_candidate_observations'][0];
+$check($obs['main_file_matches_latest_source_review']&&!$obs['main_file_matches_historical_observation']
+ && !$obs['main_file_matches_recovery_commit']&&!$obs['full_package_parity_verified']
+ && !$new['ready']&&!$obs['execution_eligible'],'Latest entry match is independent of historical identity and pair certification');
+$pending_catalog['pending_addon_candidates'][0]['latest_source_review']['authorizing']=true;
+file_put_contents(MAD4B_SCP_DIR.'config/wordpress-addon-catalog.json',json_encode($pending_catalog));
+$check(MAD4B_SCP_Addon_Registry::status()['pending_candidate_observations'][0]['latest_source_review']===null,'Invalid authorizing source observation ignored');
 $pending_catalog['pending_addon_candidates'][0]['plugin_file']='../foreign.php';
 file_put_contents(MAD4B_SCP_DIR.'config/wordpress-addon-catalog.json',json_encode($pending_catalog));
 $check(MAD4B_SCP_Addon_Registry::status()['pending_candidate_observations'][0]['runtime_state']==='identity_not_declared','Malformed candidate path cannot be observed');

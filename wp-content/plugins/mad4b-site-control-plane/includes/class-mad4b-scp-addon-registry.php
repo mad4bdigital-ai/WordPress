@@ -416,7 +416,30 @@ final class MAD4B_SCP_Addon_Registry {
                 $row['plugin_file']=$file;
                 $runtime=self::plugin_state($file);$expected=$candidate['source_main_file_sha256']??null;
                 $match=is_string($expected)&&preg_match('/^[a-f0-9]{64}$/D',$expected)&&hash_equals($expected,$runtime['sha256']);
-                $row['runtime']=$runtime;$row['main_file_matches_recovered_source']=(bool)$match;
+                $row['runtime']=$runtime;
+                // Legacy field refers to the historical observed source,
+                // not necessarily to the actual recovery commit.
+                $row['main_file_matches_recovered_source']=(bool)$match;
+                $row['main_file_matches_historical_observation']=(bool)$match;
+                $recovery=$candidate['source_recovery_main_file_sha256']??null;
+                $row['main_file_matches_recovery_commit']=is_string($recovery)
+                    && preg_match('/^[a-f0-9]{64}$/D',$recovery)
+                    && is_string($runtime['sha256']) && hash_equals($recovery,$runtime['sha256']);
+                $latest=$candidate['latest_source_review']??null;
+                $valid=is_array($latest)&&($latest['contract']??null)==='mad4b.addon-source-entry-observation.v1'
+                    && ($latest['authorizing']??null)===false
+                    && is_string($latest['source_commit']??null)&&preg_match('/^[a-f0-9]{40}$/D',$latest['source_commit'])
+                    && is_string($latest['main_file_sha256']??null)&&preg_match('/^[a-f0-9]{64}$/D',$latest['main_file_sha256'])
+                    && is_string($latest['version']??null)&&preg_match('/^[0-9A-Za-z._+-]{1,80}$/D',$latest['version']);
+                $row['latest_source_review']=$valid?$latest:null;
+                $row['main_file_matches_latest_source_review']=$valid&&$runtime['installed']
+                    && is_string($runtime['sha256'])&&hash_equals($latest['main_file_sha256'],$runtime['sha256'])
+                    && $runtime['version']===$latest['version'];
+                $row['full_package_parity_verified']=false;
+                $row['source_lineage_state']=!$runtime['installed']?'not_installed':
+                    ($row['main_file_matches_latest_source_review']?'latest_review_entry_match':
+                    ($match?'historical_observation_entry_match':($row['main_file_matches_recovery_commit']?'recovery_entry_match':'unmatched_runtime_entry')));
+
                 $row['runtime_state']=!$runtime['installed']?'not_installed':(!$match?'installed_source_identity_unverified':(($runtime['active']||$runtime['network_active'])?'active_pair_review_required':'inactive_pair_review_required'));
             }
             $rows[]=$row;

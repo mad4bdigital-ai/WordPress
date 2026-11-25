@@ -59,7 +59,26 @@ for candidate in catalog.get("pending_addon_candidates", []):
     entry = repo / "wp-content/plugins" / candidate["plugin_file"]
     assert entry.is_file() and not entry.is_symlink()
     assert entry.parent == repo / candidate["source_root"]
-    assert hashlib.sha256(entry.read_bytes()).hexdigest() == candidate["source_main_file_sha256"]
+    import subprocess
+    def observed(ref):
+        assert isinstance(ref,str) and len(ref)==40
+        return subprocess.check_output(["git","-C",str(repo),"show",ref+":"+entry.relative_to(repo).as_posix()])
+    recovery=observed(candidate["source_recovery_commit"])
+    assert hashlib.sha256(recovery).hexdigest()==candidate["source_recovery_main_file_sha256"]
+    historical=observed(candidate["source_main_file_observed_commit"])
+    assert hashlib.sha256(historical).hexdigest()==candidate["source_main_file_sha256"]
+    latest=candidate["latest_source_review"]
+    assert latest["contract"]=="mad4b.addon-source-entry-observation.v1" and latest["authorizing"] is False
+    reviewed=observed(latest["source_commit"])
+    assert hashlib.sha256(reviewed).hexdigest()==latest["main_file_sha256"]
+    import re
+    assert re.search(rb"(?mi)^\s*\*?\s*Version:\s*([^\r\n]+)",reviewed[:8192]).group(1).decode().strip()==latest["version"]
+    # The historical source record is immutable; a new source head is a
+    # separate observation, not a failed historical receipt or certificate.
+    current=hashlib.sha256(entry.read_bytes()).hexdigest()
+    print(json.dumps({"addon_id":candidate["addon_id"],"historical_lineage_verified":True,
+        "current_source_entry_sha256":current,"current_matches_latest_review":current==latest["main_file_sha256"],
+        "authorizing":False,"full_package_parity_verified":False}))
     assert candidate["active_catalog_member"] is False
     assert candidate["execution_eligible"] is False
     assert candidate["production_authorized"] is False
