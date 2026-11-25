@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Read-only catalogue projection of the installed first-party registry."""
 import json
+import hashlib
+import re
+import stat
 import os
 from pathlib import Path
 import sys
@@ -66,6 +69,66 @@ echo wp_json_encode($o);'''
     publish(record, OUTPUT.with_name('wpcli-catalog-context.json'))
     return record['state']
 
+def compare_site_receipts(rows, directory):
+    summary = {}
+    totals = {}
+    fields = ('request_id','company_code','environment','site_uuid','operation','state','plan_sha256','result_contract','evidence_sha256')
+    for row in rows:
+        rid = row.get('request_id','')
+        if not re.fullmatch(r'[a-f0-9-]{36}',str(rid)):
+            raise ValueError('receipt identity invalid')
+        scope = ':'.join(str(row.get(k,'')) for k in ('company_code','environment','operation'))
+        if not re.fullmatch(r'[a-z0-9-]+:[a-z0-9_-]+:[a-z0-9_.-]+',scope):
+            raise ValueError('receipt scope invalid')
+        result = 'HOST_RECEIPT_UNAVAILABLE'
+        path = directory / (rid+'.json')
+        try:
+            st = path.lstat()
+            if not stat.S_ISREG(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o022:
+                raise ValueError('untrusted host receipt')
+            host = json.loads(path.read_text())
+            digest = hashlib.sha256(json.dumps(dict(request_id=host['request_id'],state=host['state'],
+                contract=host['result_contract'],result=host['result']),sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+            if host.get('contract')!='mad4b.company.site-operations.v1.host-receipt' or digest!=host.get('evidence_sha256'):
+                result = 'HOST_RECEIPT_INTEGRITY_MISMATCH'
+            elif any(host.get(k)!=row.get(k) for k in fields):
+                result = 'CENTRAL_HOST_RECEIPT_MISMATCH'
+            elif row.get('original_313_certified') is not False or host.get('original_313_certified') is not False:
+                result = 'RECEIPT_AUTHORITY_MISMATCH'
+            else:
+                result = 'MATCHED_HISTORICAL_RECEIPT'
+        except (OSError,ValueError,KeyError,TypeError):
+            pass
+        totals[result]=totals.get(result,0)+1
+        uuid=row.get('site_uuid','')
+        if not re.fullmatch(r'[a-f0-9-]{36}',str(uuid)):
+            raise ValueError('receipt site identity invalid')
+        item=summary.setdefault(scope+':'+uuid,{'counts':{},'matched_states':{}})
+        item['counts'][result]=item['counts'].get(result,0)+1
+        if result=='MATCHED_HISTORICAL_RECEIPT':
+            state=row['state']
+            item['matched_states'][state]=item['matched_states'].get(state,0)+1
+    return totals,summary
+
+def site_receipt_observation():
+    code = '''if(home_url()!=='https://tours.dev.mad4b.com'||wp_get_environment_type()!=='staging')WP_CLI::error('central scope required');
+$r=get_option(MAD4B_Company_Site_Operations_V1::STORE,[]);
+echo wp_json_encode(array_values(array_map(fn($v)=>array_intersect_key($v,array_flip(['request_id','company_code','environment','operation','state','site_uuid','plan_sha256','evidence_sha256','result_contract','original_313_certified'])), $r)));'''
+    record={'contract':'mad4b.site-operation-receipt-observation.v1','state':'SOURCE_UNAVAILABLE',
+        'observed_at':int(time.time()),'authorizing':False,'current_execution_proven':False,'scopes':{},'totals':{}}
+    try:
+        proc=subprocess.run(['/usr/bin/docker','exec','-u','www-data','php-wkgtkzta35wkkgouwt6ruljc',
+            '/usr/local/bin/wp','--path=/var/www/html','--skip-themes','eval',code],
+            capture_output=True,text=True,timeout=45,check=True)
+        rows=json.loads(proc.stdout)
+        if not isinstance(rows,list):raise ValueError('receipt inventory shape')
+        totals, scopes=compare_site_receipts(rows,Path('/opt/mad4b-company-provisioning/reports/company-site-operations-20261108/receipts'))
+        record.update(state='OBSERVED_HISTORICAL_RECEIPTS',totals=totals,scopes=scopes,observed_at=int(time.time()))
+    except (OSError,ValueError,TypeError,KeyError,subprocess.SubprocessError):
+        pass
+    publish(record,OUTPUT.with_name('site-operation-receipts.json'))
+    return record['state']
+
 def main():
     sys.path.insert(0, str(ROOT))
     import registry
@@ -76,7 +139,7 @@ def main():
                   'observed_at': int(time.time()), 'count': 0, 'operations': [],
                   'authorizing': False, 'execution_performed': False}
     publish(record)
-    print(json.dumps({'state': record['state'], 'count': record['count'], 'catalog_context':context_observation()}))
+    print(json.dumps({'state': record['state'], 'count': record['count'], 'catalog_context':context_observation(),'site_receipts':site_receipt_observation()}))
 
 if __name__ == '__main__':
     main()

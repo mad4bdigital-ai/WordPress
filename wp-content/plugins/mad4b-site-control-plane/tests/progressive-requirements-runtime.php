@@ -520,4 +520,9 @@ check($q['match_count']===1&&$q['results'][0]['routing_preview']['site_operation
 unset($GLOBALS['company_fixture_admin']);
 $q=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'company_site_operations')));
 check($q['match_count']===0&&$q['source_coverage']['company_site_operations']['state']==='SOURCE_PERMISSION_REQUIRED','Provider permission preserved');
+$history=array('contract'=>'mad4b.site-operation-receipt-observation.v1','state'=>'OBSERVED_HISTORICAL_RECEIPTS','observed_at'=>time(),'authorizing'=>false,'current_execution_proven'=>false,'scopes'=>array('fixture:staging:content.read:11111111-2222-4333-8444-555555555555'=>array('counts'=>array('MATCHED_HISTORICAL_RECEIPT'=>1,'CENTRAL_HOST_RECEIPT_MISMATCH'=>1),'matched_states'=>array('COMPLETED'=>1))));
+$h=MAD4B_SCP_Progressive_Requirements::site_receipt_summary(array('company'=>'fixture','environment'=>'staging','capability'=>'content.read','site_uuid'=>'11111111-2222-4333-8444-555555555555'),$history);
+check($h['matched_states']['COMPLETED']===1&&!$h['current_execution_proven']&&!$h['authorizing'],'Historical receipt not current admission');
+$history['observed_at']=time()-1201;
+check(MAD4B_SCP_Progressive_Requirements::site_receipt_summary(array('company'=>'fixture','environment'=>'staging','capability'=>'content.read','site_uuid'=>'11111111-2222-4333-8444-555555555555'),$history)===null,'Stale receipt observation rejected');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";

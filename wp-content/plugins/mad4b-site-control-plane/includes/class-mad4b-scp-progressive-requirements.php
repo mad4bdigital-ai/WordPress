@@ -248,6 +248,33 @@ final class MAD4B_SCP_Progressive_Requirements {
         return $out;
     }
 
+    /** Historical receipts are never current operation admission. */
+    private static function site_receipt_observation(array $scope){
+        $path='/run/mad4b-native-abilities/site-operation-receipts.json';
+        if(!is_file($path)||is_link($path)||!is_readable($path)||fileowner($path)!==0||(fileperms($path)&0022)!==0)return null;
+        return self::site_receipt_summary($scope,json_decode(file_get_contents($path),true));
+    }
+    public static function site_receipt_summary(array $scope,$record){
+        if(!is_array($record)||($record['contract']??'')!=='mad4b.site-operation-receipt-observation.v1'||
+            ($record['state']??'')!=='OBSERVED_HISTORICAL_RECEIPTS'||($record['authorizing']??null)!==false||
+            ($record['current_execution_proven']??null)!==false||!is_int($record['observed_at']??null)||
+            $record['observed_at']>time()+60||time()-$record['observed_at']>1200)return null;
+        if(!is_string($scope['site_uuid']??null)||!preg_match('/^[a-f0-9-]{36}$/D',$scope['site_uuid']))return null;
+        $key=$scope['company'].':'.$scope['environment'].':'.$scope['capability'].':'.$scope['site_uuid'];
+        $row=$record['scopes'][$key]??array('counts'=>array(),'matched_states'=>array());
+        $out=array('state'=>'HISTORICAL_RECEIPT_OBSERVATION','authorizing'=>false,
+            'current_execution_proven'=>false,'observed_at'=>$record['observed_at']);
+        foreach(array('counts','matched_states') as $field){
+            if(!is_array($row[$field]??null))return null;
+            $out[$field]=array();
+            foreach($row[$field] as $name=>$count){
+                if(!is_string($name)||!preg_match('/^[A-Z_]{1,80}$/D',$name)||!is_int($count)||$count<0)return null;
+                $out[$field][$name]=$count;
+            }
+        }
+        return $out;
+    }
+
     /** Original provider planning is descriptive, not a request, receipt or permission. */
     private static function company_site_provider_preview(array $scope) {
         if(!class_exists('MAD4B_Company_Site_Operations_V1',false)||
@@ -268,6 +295,8 @@ final class MAD4B_SCP_Progressive_Requirements {
             $out['requires_original_site_policy']=($p['requires_original_site_policy']??null)===true;
             $out['host_local_preflight_candidate']=($p['host_local_operation_eligible_for_preflight']??null)===true;
             $out['receipt_claim']=$p['receipt_claim']??null;
+            $history=self::site_receipt_observation($scope+array('site_uuid'=>$p['site_uuid']??null));
+            if($history!==null)$out['historical_receipts']=$history;
         }catch(Throwable $e){}
         return $out;
     }
