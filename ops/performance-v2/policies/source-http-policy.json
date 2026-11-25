@@ -73,7 +73,7 @@
     "local_git_source": {
       "commit": "edb83fcac1da73a353d285debc0be8f0d953b2d9",
       "ref": "refs/mad4b/release-candidates/wpml-jetengine-native-prefetch-v1",
-      "repo": "/opt/mad4b-company-transport/worktrees/company-code-release-20261108"
+      "source_kind": "canonical_host"
     },
     "sha256": {
       "owner": "b87ee6eb43ea9a61e305d41c247558a2e32e7785251f9df825454333e6d22296",

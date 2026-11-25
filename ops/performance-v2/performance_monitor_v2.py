@@ -333,45 +333,38 @@ def wpml_jetengine_prefetch_integrity_readback(policy:dict)->dict:
         or not sha_valid(expected_vendor)
         or ("hash_equals('"+expected_vendor+"'") not in owner_text):
         reject("prefetch_native_contract_missing")
-    # The existing Code Release policy already pins an OFFLINE, local Git root.
-    # Reuse that authority: immutable Git blob + pinned candidate ref + live
-    # source SHA; no fetch, ls-remote, GitHub, remote credentials, or network.
+    # The canonical Host configuration owns repository selection. The exact
+    # candidate ref and immutable commit remain pinned to the performance policy.
     local=cfg.get("local_git_source",{})
-    repository=str(local.get("repo","")) if isinstance(local,dict) else ""
     commit=str(local.get("commit","")) if isinstance(local,dict) else ""
     candidate_ref=str(local.get("ref","")) if isinstance(local,dict) else ""
     blob_path="wp-content/mu-plugins/mad4b-elementor-wpml-schema-guard.php"
     git_blob_sha=None
     if (not re.fullmatch(r"[0-9a-f]{40}",commit)
         or candidate_ref!="refs/mad4b/release-candidates/wpml-jetengine-native-prefetch-v1"
-        or not repository.startswith("/opt/")
-        or Path(repository).is_symlink()):
+        or local.get("source_kind")!="canonical_host"
+        or "repo" in local):
         reject("local_git_pin_invalid")
     else:
         try:
-            official=json.loads(Path(
-                "/etc/mad4b/company-code-release-policy.json").read_text())
-            if official.get("source_git_root")!=repository:
-                reject("local_git_not_canonical_release_source")
-            elif not Path(repository).is_dir():
-                reject("local_git_repository_missing")
+            import importlib.util
+            # Source checkout and installed runtime each have one explicit
+            # sibling module path. Never import from a caller-provided path.
+            parent=Path(__file__).resolve().parents[1]
+            folder="release-source-host-v1" if parent.name=="ops" else "release-source-preflight-v1"
+            helper=parent/folder/"canonical_source_read.py"
+            if helper.is_symlink() or helper.stat().st_uid!=0 or helper.stat().st_mode&0o022:
+                raise ValueError("untrusted_canonical_source_reader")
+            spec=importlib.util.spec_from_file_location("mad4b_canonical_source_read",helper)
+            reader=importlib.util.module_from_spec(spec);spec.loader.exec_module(reader)
+            repository=reader.repository()
+            data=reader.pinned_blob(repository,commit,blob_path,candidate_ref)
+            if not 50<=len(data)<=110000:
+                reject("local_git_blob_missing_or_unsafe")
             else:
-                ref_res=subprocess.run(
-                    ["git","-C",repository,"rev-parse","--verify",candidate_ref],
-                    capture_output=True,timeout=7,check=False)
-                if ref_res.returncode!=0 or ref_res.stdout.decode().strip()!=commit:
-                    reject("local_git_candidate_ref_drift")
-                blob_res=subprocess.run(
-                    ["git","-C",repository,"cat-file","blob",
-                     commit+":"+blob_path],
-                    capture_output=True,timeout=7,check=False)
-                if blob_res.returncode or not 50<=len(blob_res.stdout)<=110000:
-                    reject("local_git_blob_missing_or_unsafe")
-                else:
-                    git_blob_sha=hashlib.sha256(blob_res.stdout).hexdigest()
-                    if (git_blob_sha!=expected.get("owner")
-                        or blob_res.stdout!=found["owner"]):
-                        reject("local_git_blob_not_equal_live_source")
+                git_blob_sha=hashlib.sha256(data).hexdigest()
+                if git_blob_sha!=expected.get("owner") or data!=found["owner"]:
+                    reject("local_git_blob_not_equal_live_source")
         except (OSError,ValueError,TypeError,subprocess.TimeoutExpired) as exc:
             reject("local_git_readback_error_"+type(exc).__name__)
     return {
