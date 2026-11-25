@@ -2194,6 +2194,146 @@
           "oid": "2ad989b993bb2cd59c59eb340d5c9bd6e506d5c9"
         }
       }
+    },
+    "be7318162ab4bf39e0e33abf5143c124e7038a4c": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Five archived cadence files match installed bytes. Negative observation fixture verifies exact identity, TTL, and refusal to cache positive authority. No scheduled command dispatched. Source 15dc6cc7c12858703931aa492efb2edd066846a4.",
+      "target_paths": {
+        "ops/central-execution-coordinator/observation-cadence/60-negative-observation-cadence.conf": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "7b438acf7f7842d006f9fbc96d7348fd77905534"
+        },
+        "ops/central-execution-coordinator/observation-cadence/60-receipt-events.conf": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46b989eb7e2db2a16bc291e44c08055570cdf9b0"
+        },
+        "ops/central-execution-coordinator/observation-cadence/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1d3e15bc59c1132cac7c2eb82a3c88b4723a62cf"
+        },
+        "ops/central-execution-coordinator/observation-cadence/SOURCE-MANIFEST.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9a4cf4cc61d349e666f11d23d98c9f1a11bb455d"
+        },
+        "ops/central-execution-coordinator/observation-cadence/mad4b-company-plugin-install-capability.path": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "496643465854b3e9f84c16d0aa3ec4caa462084c"
+        },
+        "ops/central-execution-coordinator/observation-cadence/mad4b-native-late-reconcile.path": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9f72089282e0cca95812c44a02a0d1a2ef480657"
+        },
+        "ops/central-execution-coordinator/observation-cadence/plugin_install_observation_cadence.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "a63acd76ce6bd3a6d4fc28e57d4ae6e3e7244de2"
+        },
+        "ops/central-execution-coordinator/observation-cadence/test_negative_observation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4ca1eb3738043b1878e3635d25493e9da2495fbc"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/observation-cadence/test_negative_observation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4ca1eb3738043b1878e3635d25493e9da2495fbc"
+        },
+        "ops/central-execution-coordinator/observation-cadence/SOURCE-MANIFEST.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "9a4cf4cc61d349e666f11d23d98c9f1a11bb455d"
+        }
+      }
+    },
+    "75a67cd71a25dcb446f9769fc6095e407401d33a": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "All 13 acceptance tests passed against pinned original runtime using ephemeral signing keys and temporary store; no live checkpoint was issued, no authorization restored. Source 15dc6cc7c12858703931aa492efb2edd066846a4.",
+      "target_paths": {
+        "ops/central-execution-coordinator/checkpoint-renewal-acceptance/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fb253e57feb62c7e9d62f87da8f30fcad1e8d867"
+        },
+        "ops/central-execution-coordinator/checkpoint-renewal-acceptance/test_checkpoint_renewal.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36a9ab8834fc82f71b87d6f66e0bb8a10b9f0206"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/checkpoint-renewal-acceptance/test_checkpoint_renewal.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36a9ab8834fc82f71b87d6f66e0bb8a10b9f0206"
+        }
+      }
+    },
+    "9c4c1416903435e55c528f96c64cf76aa2c5d3ea": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "All 13 acceptance tests passed against pinned original runtime using ephemeral signing keys and temporary store; no live checkpoint was issued, no authorization restored. Source 15dc6cc7c12858703931aa492efb2edd066846a4.",
+      "target_paths": {
+        "ops/central-execution-coordinator/checkpoint-renewal-acceptance/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fb253e57feb62c7e9d62f87da8f30fcad1e8d867"
+        },
+        "ops/central-execution-coordinator/checkpoint-renewal-acceptance/test_checkpoint_renewal.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36a9ab8834fc82f71b87d6f66e0bb8a10b9f0206"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/checkpoint-renewal-acceptance/test_checkpoint_renewal.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36a9ab8834fc82f71b87d6f66e0bb8a10b9f0206"
+        }
+      }
+    },
+    "e8873c3c27d45e22b9aa1e4eea8245622a0bb4db": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact original retirement document restored; systemctl is-enabled confirmed demo timer disabled. No timer changed. Source 15dc6cc7c12858703931aa492efb2edd066846a4.",
+      "target_paths": {
+        "ops/central-execution-coordinator/DEMO-CHECKPOINT-SCHEDULING.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "51a0f7e0ad6e93119969c2de42e32d517cfdc7aa"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/DEMO-CHECKPOINT-SCHEDULING.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "51a0f7e0ad6e93119969c2de42e32d517cfdc7aa"
+        }
+      }
+    },
+    "90cc2e7187b2e1228f7b30588bbf39416aedab58": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact historical runbook restored; shell_access, Git readback and isolated fixture execution verified this session. Historical observations are not current authority. Source 15dc6cc7c12858703931aa492efb2edd066846a4.",
+      "target_paths": {
+        "ops/central-execution-coordinator/SHELL-EXECUTION-RUNBOOK.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "eda47bf7349863af659ee30cb8e3ec6be911e0d1"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/SHELL-EXECUTION-RUNBOOK.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "eda47bf7349863af659ee30cb8e3ec6be911e0d1"
+        }
+      }
     }
   }
 }
