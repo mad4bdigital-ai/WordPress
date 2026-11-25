@@ -206,6 +206,14 @@ $delta=$unchanged['providers']['alpha']['qualification_diff'];
 check($delta['read']['state']==='UNCHANGED_CURRENT_EVIDENCE'&&$delta['read']['current_native_assessment_reused'],'unchanged current read evidence reused');
 check($delta['write']['state']==='UNCHANGED_PENDING'&&!$delta['write']['current_native_assessment_reused'],'unchanged blocked capability not promoted');
 check(!$delta['read']['authorizing'],'delta cannot authorize');
+$work=array_column($unchanged['providers']['alpha']['qualification_work']['items'],null,'capability_id');
+check($work['read']['state']==='CURRENT_NATIVE_EVIDENCE_NO_ACTION'&&$work['read']['planner_selector']===null,'current evidence does not generate duplicate work');
+check($work['write']['state']==='UNCHANGED_PENDING'&&$work['write']['planner_selector']===['provider_id'=>'alpha','capability_id'=>'write'],'pending native capability produces exact original planner selector');
+check(!$unchanged['providers']['alpha']['qualification_work']['planner_invoked']&&!$unchanged['providers']['alpha']['qualification_work']['probe_scheduled'],'work projection cannot trigger probes');
+$stale_work=$partial['providers']['gamma']['qualification_work'];
+check($stale_work['state_counts']===['AWAIT_CURRENT_OBSERVATION'=>4]&&count(array_filter(array_column($stale_work['items'],'planner_selector')))===0,'stale observation cannot produce planner selectors');
+$summary=MAD4B_SCP_Adaptive_Runtime_Convergence::status(['provider_id'=>'alpha','include_capabilities'=>false]);
+check(!isset($summary['providers']['alpha']['qualification_work']['items'])&&$summary['providers']['alpha']['qualification_work']['count']===4,'summary retains counts without detail');
 check(!isset($partial['providers']['gamma']['qualification_diff']),'stale slice does not publish current qualification');
 
 $before = $GLOBALS['writes']; MAD4B_SCP_Adaptive_Runtime_Convergence::status( array( 'include_capabilities' => true ) ); check( $before === $GLOBALS['writes'], 'Read status performed a write' );

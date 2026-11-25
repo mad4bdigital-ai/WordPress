@@ -401,6 +401,26 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
         return $out;
     }
 
+    /** Read-side work projection from the current sealed native observation only.
+     * Selectors are for the existing planner, never execution tickets. */
+    private static function qualification_work($provider,array $observation) {
+        $rows=array();$counts=array();$current=($observation['observation_current']??false)===true;
+        foreach($observation['capabilities'] as $id=>$capability) {
+            $delta=$observation['qualification_diff'][$id]??array();$selector=null;
+            if(!$current) $state='AWAIT_CURRENT_OBSERVATION';
+            elseif(!is_array($delta)||!isset($delta['state'])) $state='QUALIFICATION_DELTA_UNAVAILABLE';
+            elseif(($delta['current_native_assessment_reused']??false)===true&&in_array($delta['state'],array('UNCHANGED_CURRENT_EVIDENCE','CURRENT_EVIDENCE_NO_ACTION'),true)) $state='CURRENT_NATIVE_EVIDENCE_NO_ACTION';
+            elseif($delta['state']==='EVIDENCE_IDENTITY_UNVERIFIED') $state='EVIDENCE_IDENTITY_UNVERIFIED';
+            elseif(in_array($delta['state'],array('REVIEW_CHANGED_CAPABILITY','UNCHANGED_PENDING'),true)&&is_string($id)&&preg_match('/^[a-z0-9._-]{1,100}$/D',$id)&&is_string($provider)&&preg_match('/^[a-z0-9_-]{1,64}$/D',$provider)) {
+                $state=$delta['state'];$selector=array('provider_id'=>$provider,'capability_id'=>$id);
+            } else $state='REVIEW_MAPPING_REQUIRED';
+            $counts[$state]=($counts[$state]??0)+1;
+            $rows[]=array('capability_id'=>$id,'state'=>$state,'planner_selector'=>$selector,'next_action'=>$capability['next_action']??'', 'authorizing'=>false);
+        }
+        ksort($counts,SORT_STRING);
+        return array('scope'=>'observed_provider_capabilities','state_counts'=>$counts,'count'=>count($rows),'items'=>$rows,'planner_invoked'=>false,'probe_scheduled'=>false,'authorizing'=>false);
+    }
+
 	public static function observe() {
 		if ( ! self::eligible() || ! class_exists( 'MAD4B_SCP_Runtime_Maintenance_Lease', false ) ) return;
 		$lock = MAD4B_SCP_Runtime_Maintenance_Lease::acquire( 'adaptive_runtime_observation' );
@@ -699,7 +719,7 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			&& ( $registry['build_stamp'] ?? '' ) === self::stamp()
 			&& class_exists( 'MAD4B_SCP_Site_Profile', false ) && ( $registry['profile_digest'] ?? '' ) === MAD4B_SCP_Site_Profile::profile_digest();
 		if ( $valid && ! $current ) $registry['state'] = 'STALE_OBSERVATION';
-		foreach ( $registry['providers'] as &$observation ) {
+		foreach ( $registry['providers'] as $provider_id=>&$observation ) {
 			if ( ! is_array( $observation ) || ! is_array( $observation['capabilities'] ?? null ) ) { $observation = array( 'state' => 'ISOLATED', 'error_code' => 'malformed_provider_observation', 'capabilities' => array() ); }
 			$observation['observation_current'] = $current && ! empty( $registry['observation_epoch'] ) && ( $observation['observation_epoch'] ?? '' ) === $registry['observation_epoch'];
 			if ( ! $observation['observation_current'] && 'malformed_provider_observation' !== ( $observation['error_code'] ?? '' ) ) $observation['state'] = 'STALE_OBSERVATION';
@@ -718,6 +738,8 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			$observation['capability_state_counts'] = $counts;
 			$observation['remediation_lane_counts'] = $lane_counts;
             if (!$observation['observation_current']) unset($observation['qualification_diff']);
+            $observation['qualification_work']=self::qualification_work($provider_id,$observation);
+            if(!$details)unset($observation['qualification_work']['items']);
             if (isset($observation['qualification_diff'])) $observation['qualification_diff_counts']=array_count_values(array_column($observation['qualification_diff'],'state'));
 			if ( ! $details ) unset( $observation['capabilities'], $observation['capability_diff'], $observation['qualification_diff'] );
 		}
