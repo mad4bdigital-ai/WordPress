@@ -8,7 +8,7 @@ if (!defined('ABSPATH') || !defined('WP_CLI') || !WP_CLI) {
     return;
 }
 if (!function_exists('mad4b_company_owner_observe_v1')) {
-    function mad4b_company_owner_observe_v1(): array {
+    function mad4b_company_owner_observe_v1(array $portableDiscovery=[]): array {
         $contract='mad4b.company-runtime-owner-observation.v1';
         $relations=[];
         $profiles=glob(WP_PLUGIN_DIR.'/mad4b-*/mad4b-portability.json') ?: [];
@@ -96,10 +96,49 @@ if (!function_exists('mad4b_company_owner_observe_v1')) {
                 ];
             }
         }
+        // Additional read-only observations from the generated source owner
+        // discovery. No installed file is interpreted as activation or consent.
+        $portable=[];
+        if (count($portableDiscovery)>500) throw new RuntimeException('PORTABLE_DISCOVERY_LIMIT');
+        $seen=[];
+        foreach($portableDiscovery as $row){
+            if(!is_array($row))throw new RuntimeException('PORTABLE_DISCOVERY_INVALID');
+            $name=$row['module']??'';$path=$row['path']??'';$digest=$row['sha256']??'';
+            if(!is_string($name)||!preg_match('/^[a-zA-Z0-9._-]+\.php$/D',$name)
+                ||isset($seen[$name])||!is_string($path)||basename($path)!==$name
+                ||!preg_match('~^wp-content/plugins/(?:mad4b-platform/modules/[a-z-]+|mad4b-experience/src/(?:presentation|visitor)/modules(?:/performance)?)/[a-zA-Z0-9._-]+\.php$~D',$path)
+                ||!is_string($digest)||!preg_match('/^[a-f0-9]{64}$/D',$digest))
+                throw new RuntimeException('PORTABLE_DISCOVERY_INVALID');
+            $seen[$name]=true;
+            $paths=['root_mu'=>WPMU_PLUGIN_DIR.'/'.$name,
+                'portable_mu'=>WPMU_PLUGIN_DIR.'/portable-modules/'.$name,
+                'canonical'=>WP_PLUGIN_DIR.'/'.substr($path,strlen('wp-content/plugins/'))];
+            $observations=[];$active=[];
+            foreach($paths as $role=>$file){
+                if(is_link($file)||is_link(dirname($file))||(file_exists($file)&&!is_file($file)))
+                    throw new RuntimeException('PORTABLE_OWNER_PATH_INVALID');
+                $real=is_file($file)?realpath($file):false;
+                $root=realpath($role==='canonical'?WP_PLUGIN_DIR:WPMU_PLUGIN_DIR);
+                if($real!==false&&(!$root||!str_starts_with($real,$root.'/')))
+                    throw new RuntimeException('PORTABLE_OWNER_PATH_INVALID');
+                $hooks=$real!==false?($hooksByFile[$real]??0):0;
+                $loaded=$real!==false&&isset($included[$real]);
+                if($hooks>0)$active[]=$role;
+                $hash=$real!==false?hash_file('sha256',$real):null;
+                $observations[$role]=['file_present'=>$real!==false,'included_in_php_runtime'=>$loaded,
+                    'sha256'=>$hash,'registered_hook_callbacks'=>$hooks,
+                    'declared_classes'=>$real!==false?($classesByFile[$real]??[]):[]];
+            }
+            $portable[]=['module'=>$name,'source_path'=>$path,'source_sha256'=>$digest,
+                'state'=>count($active)>1?'MULTIPLE_HOOK_OWNERS_CONFLICT':(count($active)===1?'SINGLE_HOOK_OWNER_OBSERVED':'OWNER_UNPROVEN'),
+                'hook_owners'=>$active,'owners'=>$observations,
+                'canonical_source_matches'=>$observations['canonical']['sha256']===$digest,
+                'functional_parity_certified'=>false,'signed_transition_authority'=>false];
+        }
         usort($relations,static fn(array $a,array $b):int=>strcmp($a['plugin'].$a['legacy_file'],$b['plugin'].$b['legacy_file']));
         return [
             'contract'=>$contract,'site_url'=>home_url('/'),'observation_lane'=>'read_only_wp_cli',
-            'relations'=>$relations,'mutation_performed'=>false,
+            'relations'=>$relations,'portable_relations'=>$portable,'mutation_performed'=>false,
             'authorization_issued'=>false,'independent_313_receipt_issued'=>false,
         ];
     }
