@@ -64,6 +64,38 @@ final class MAD4B_Release_Source_Admission {
     private const MU_NESTED_ROOTS=array('assets','brand-options-tags','cart-variations-lab-assets','company-patterns','company-settings-navigator','company-start-reconcile','header-market-preferences','hybrid-native-selection-assets','includes','listing-option-selection-assets','mad4b-adaptive-media','mad4b-admin-design-assets','mad4b-company-task-origin-assets','mad4b-composite-media','mad4b-configuration-jobs','mad4b-destination-cards','mad4b-destination-unified','mad4b-extra-cards-carousel','mad4b-extra-feature-contract-v1','mad4b-extra-form6','mad4b-extra-quick-preview','mad4b-home-first-screen','mad4b-host-authority-owner-ui','mad4b-mobile-critical-css','mad4b-navigation-lazy-listings','mad4b-nile-board-bridge','mad4b-nile-program-itinerary','mad4b-page-modes','mad4b-property-units-preview-assets','mad4b-rate-program-support','mad4b-shared-render','mad4b-stay-pricing-admin','mad4b-stay-readiness','mad4b-support-assets','mad4b-tour-gallery-popup-layout','mad4b-tour-mobile-popup','mad4b-tour-photo-quality','mad4b-trip-ui-v1','mad4b-uael-gallery-viewport','mad4b-uael-home-selective','mad4b-unified-operation-authority','portable-modules','shared-product-core','templates','woo-lab-assets');
     private const MU_SOURCE_SUFFIXES=array('.css','.html','.js','.json','.php','.py','.svg');
     private const MU_LEGACY_ALIASES=array('assets'=>'mad4b-platform/legacy-mu-tree/assets','brand-options-tags'=>'mad4b-platform/legacy-mu-tree/brand-options-tags','cart-variations-lab-assets'=>'mad4b-commerce/legacy-mu-tree/cart-variations-lab-assets','company-patterns'=>'mad4b-platform/legacy-mu-assets/company-patterns','company-start-reconcile'=>'mad4b-platform/legacy-mu-tree/company-start-reconcile','header-market-preferences'=>'mad4b-platform/legacy-mu-tree/header-market-preferences','hybrid-native-selection-assets'=>'mad4b-commerce/legacy-mu-tree/hybrid-native-selection-assets','listing-option-selection-assets'=>'mad4b-commerce/legacy-mu-tree/listing-option-selection-assets','mad4b-admin-design-assets'=>'mad4b-platform/legacy-mu-tree/mad4b-admin-design-assets','mad4b-company-task-origin-assets'=>'mad4b-platform/legacy-mu-tree/mad4b-company-task-origin-assets','mad4b-support-assets'=>'mad4b-platform/legacy-mu-tree/mad4b-support-assets','mad4b-unified-operation-authority'=>'mad4b-platform/legacy-mu-tree/mad4b-unified-operation-authority','shared-product-core'=>'mad4b-commerce/legacy-mu-tree/shared-product-core','woo-lab-assets'=>'mad4b-commerce/legacy-mu-tree/woo-lab-assets');
+    private static function inventory_failure($code,$logical_path) {
+        // Report a logical release path, never an absolute server path or
+        // raw exception message. An incomplete inventory cannot be admitted.
+        return new WP_Error($code,'Cannot verify the complete release inventory.',
+            array('inventory_path'=>substr($logical_path,0,512),'inventory_complete'=>false));
+    }
+    private static function inventory_directory($path,$logical_path) {
+        if(!is_readable($path)||!is_executable($path))
+            return self::inventory_failure('mad4b_preflight_inventory_directory_unreadable',$logical_path);
+        return true;
+    }
+    private static function inventory_file($path,$name,&$items,&$total,$limit) {
+        clearstatcache(true,$path);
+        if(is_link($path))return self::inventory_failure('mad4b_preflight_inventory_symlink',$name);
+        if(!is_file($path)||!is_readable($path))
+            return self::inventory_failure('mad4b_preflight_inventory_file_unreadable',$name);
+        $before=@stat($path);
+        if(!is_array($before))return self::inventory_failure('mad4b_preflight_inventory_stat_failed',$name);
+        $size=$before['size'];
+        if(isset($items[$name])||$size>$limit||$total+$size>$limit||count($items)>=6000)
+            return self::inventory_failure('mad4b_preflight_inventory_budget',$name);
+        $hash=@hash_file('sha256',$path);
+        clearstatcache(true,$path);
+        $after=@stat($path);
+        if(!is_string($hash)||!is_array($after)||is_link($path))
+            return self::inventory_failure('mad4b_preflight_inventory_hash_failed',$name);
+        foreach(array('dev','ino','size','mtime','ctime','mode') as $key)
+            if($before[$key]!==$after[$key])
+                return self::inventory_failure('mad4b_preflight_inventory_file_changed',$name);
+        $items[$name]=$hash;$total+=$size;
+        return true;
+    }
     private static function nested_mu_inventory($mu,&$items,&$total,$limit) {
         foreach(self::MU_NESTED_ROOTS as $dirname) {
             $base=$mu.'/'.$dirname;
@@ -77,29 +109,30 @@ final class MAD4B_Release_Source_Admission {
             }
             if(!file_exists($base))continue;
             if(!is_dir($base))return new WP_Error('mad4b_preflight_mu_root_invalid','Nested MU root is not a directory.');
+            $readable=self::inventory_directory($base,'mu/'.$dirname);
+            if(is_wp_error($readable))return $readable;
             $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::SELF_FIRST);
             foreach($iterator as $file) {
-                if($file->isLink())return new WP_Error('mad4b_preflight_mu_symlink','Unexpected nested MU symlink.');
-                if(!$file->isFile())continue;
                 $path=$file->getPathname();
                 $rel=str_replace(DIRECTORY_SEPARATOR,'/',substr($path,strlen($base)+1));
+                $name='mu/'.$dirname.'/'.$rel;
+                if($file->isLink())return self::inventory_failure('mad4b_preflight_mu_symlink',$name);
+                if($file->isDir()){
+                    $readable=self::inventory_directory($path,$name);
+                    if(is_wp_error($readable))return $readable;
+                    continue;
+                }
+                if(!$file->isFile())continue;
                 $parts=explode('/',$rel);
                 foreach($parts as $part) {
                     if($part===''||$part[0]==='.')continue 2;
                     if(strpos($part,chr(92))!==false||strpos($part,chr(0))!==false)
-                        return new WP_Error('mad4b_preflight_mu_path_invalid','Unsafe nested MU path.');
+                        return self::inventory_failure('mad4b_preflight_mu_path_invalid',$name);
                 }
                 $extension='.'.strtolower(pathinfo($rel,PATHINFO_EXTENSION));
                 if(!in_array($extension,self::MU_SOURCE_SUFFIXES,true))continue;
-                $name='mu/'.$dirname.'/'.$rel;
-                $size=$file->getSize();
-                if(isset($items[$name])||$size>$limit||$total+$size>$limit||count($items)>=6000||!$file->isReadable())
-                    return new WP_Error('mad4b_preflight_mu_inventory_budget','Nested MU exceeds bounded verification.');
-                $hash=hash_file('sha256',$path);
-                clearstatcache(true,$path);
-                if($hash===false||!is_file($path)||is_link($path)||filesize($path)!==$size)
-                    return new WP_Error('mad4b_preflight_mu_hash_failed','Nested MU changed or is unreadable.');
-                $items[$name]=$hash;$total+=$size;
+                $read=self::inventory_file($path,$name,$items,$total,$limit);
+                if(is_wp_error($read))return $read;
             }
         }
         return true;
@@ -109,40 +142,43 @@ final class MAD4B_Release_Source_Admission {
         $root=WP_CONTENT_DIR.'/plugins/mad4b-site-control-plane';
         if(!is_dir($root)||is_link($root))return new WP_Error('mad4b_preflight_target_missing','Control Plane root missing');
         $items=array();$total=0;$limit=268435456;
+        $logical='plugin/';
         try {
-            $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS));
+            $readable=self::inventory_directory($root,$logical);
+            if(is_wp_error($readable))return $readable;
+            $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::SELF_FIRST);
             foreach($iterator as $file) {
-                if($file->isLink())return new WP_Error('mad4b_preflight_target_symlink','Unexpected Control Plane symlink');
-                if(!$file->isFile())continue;
                 $path=$file->getPathname();
-                $name='plugin/'.str_replace(DIRECTORY_SEPARATOR,'/',substr($path,strlen($root)+1));
-                $size=$file->getSize();$total+=$size;
-                if($total>$limit||count($items)>=6000||$size>$limit||!$file->isReadable())
-                    return new WP_Error('mad4b_preflight_target_inventory_budget','Control Plane exceeds bounded verification');
-                $hash=hash_file('sha256',$path);
-                if($hash===false)return new WP_Error('mad4b_preflight_target_hash_failed','Unreadable Control Plane file');
-                $items[$name]=$hash;
+                $logical='plugin/'.str_replace(DIRECTORY_SEPARATOR,'/',substr($path,strlen($root)+1));
+                if($file->isLink())return self::inventory_failure('mad4b_preflight_target_symlink',$logical);
+                if($file->isDir()){
+                    $readable=self::inventory_directory($path,$logical);
+                    if(is_wp_error($readable))return $readable;
+                    continue;
+                }
+                if(!$file->isFile())continue;
+                $read=self::inventory_file($path,$logical,$items,$total,$limit);
+                if(is_wp_error($read))return $read;
             }
-            $mu=WP_CONTENT_DIR.'/mu-plugins';
+            $mu=WP_CONTENT_DIR.'/mu-plugins';$logical='mu/';
             if(is_dir($mu)) {
-                $list=scandir($mu);
-                if(!is_array($list))return new WP_Error('mad4b_preflight_mu_listing_failed','Cannot inspect MU files');
+                $readable=self::inventory_directory($mu,$logical);
+                if(is_wp_error($readable))return $readable;
+                $list=@scandir($mu);
+                if(!is_array($list))return self::inventory_failure('mad4b_preflight_mu_listing_failed',$logical);
                 foreach($list as $name) {
                     if($name==='.'||$name==='..'||substr($name,-4)!=='.php'||stripos($name,'mad4b')===false)continue;
-                    $file=$mu.'/'.$name;
-                    if(is_link($file))return new WP_Error('mad4b_preflight_mu_symlink','Unexpected selected MU symlink');
+                    $file=$mu.'/'.$name;$logical='mu/'.$name;
+                    if(is_link($file))return self::inventory_failure('mad4b_preflight_mu_symlink',$logical);
                     if(!is_file($file))continue;
-                    $size=filesize($file);$total+=$size;
-                    if($total>$limit||count($items)>=6000||$size>$limit||!is_readable($file))
-                        return new WP_Error('mad4b_preflight_mu_inventory_budget','Selected MU exceeds budget');
-                    $hash=hash_file('sha256',$file);
-                    if($hash===false)return new WP_Error('mad4b_preflight_mu_hash_failed','Unreadable MU file');
-                    $items['mu/'.$name]=$hash;
+                    $read=self::inventory_file($file,$logical,$items,$total,$limit);
+                    if(is_wp_error($read))return $read;
                 }
+                $logical='mu/';
                 $nested=self::nested_mu_inventory($mu,$items,$total,$limit);
                 if(is_wp_error($nested))return $nested;
             }
-        } catch(Throwable $e) {return new WP_Error('mad4b_preflight_inventory_exception','Cannot compute exact target inventory');}
+        } catch(Throwable $e) {return self::inventory_failure('mad4b_preflight_inventory_exception',$logical);}
         ksort($items,SORT_STRING);$lines='';
         foreach($items as $name=>$hash)$lines.=$name."\0".$hash."\n";
         return array('sha256'=>hash('sha256',$lines),'files'=>count($items));
@@ -207,7 +243,15 @@ final class MAD4B_Release_Source_Admission {
             $out['blockers'][]='selected_source_sha_mismatch';return $out;
         }
         $current=self::current_site_inventory();
-        if(is_wp_error($current)||!hash_equals((string)$e['target_inventory_sha256'],(string)($current['sha256']??''))) {
+        if(is_wp_error($current)) {
+            $out['blockers'][]='target_inventory_read_failed';
+            $out['inventory_error_code']=$current->get_error_code();
+            $data=$current->get_error_data();
+            if(is_array($data)&&is_string($data['inventory_path']??null))
+                $out['inventory_error_path']=$data['inventory_path'];
+            return $out;
+        }
+        if(!hash_equals((string)$e['target_inventory_sha256'],(string)($current['sha256']??''))) {
             $out['blockers'][]='target_inventory_changed_after_preflight';return $out;
         }
         $out['target_inventory_verified']=true;
