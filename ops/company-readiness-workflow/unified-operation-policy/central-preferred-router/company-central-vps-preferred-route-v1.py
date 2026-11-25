@@ -68,6 +68,35 @@ def registry():
     if parsed.get('contract')!='mad4b.central-company-environments-route-source.v1':
         raise RuntimeError('CENTRAL_REGISTRY_CONTRACT_INVALID')
     return parsed['rows']
+def local_binding_candidate(row, registry):
+    # Discovery only: exact local route records do not confer host or WP authority.
+    company, env, uuid, origin=(row.get(k) for k in ('company_id','environment','site_uuid','origin'))
+    if registry.get('contract')!='mad4b.dynamic-infrastructure-site-binding.registry.v1':
+        return {'state':'SOURCE_UNAVAILABLE','authorizing':False}
+    bindings=[b for b in registry.get('site_bindings',[]) if
+        b.get('company_id')==company and b.get('environment')==env and
+        b.get('provider')=='docker_wpcli']
+    exact=[b for b in bindings if b.get('site_uuid')==uuid and b.get('canonical_origin')==origin]
+    if not exact:
+        return {'state':'LOCAL_BINDING_IDENTITY_MISMATCH' if bindings else 'LOCAL_BINDING_NOT_REGISTERED','authorizing':False}
+    if len(exact)!=1 or len(bindings)!=1:
+        return {'state':'AMBIGUOUS_LOCAL_BINDING','authorizing':False}
+    b=exact[0]
+    if (b.get('host_id')!='srv2030908' or b.get('wp_root')!='/var/www/html' or
+        not re.fullmatch(r'[a-zA-Z0-9_.-]{1,80}',str(b.get('binding_id','')))):
+        return {'state':'LOCAL_BINDING_SCOPE_MISMATCH','authorizing':False}
+    enrolled=b.get('registration_status')=='enrolled'
+    return {'state':'ENROLLED_LOCAL_BINDING_REQUIRES_ORIGINAL_ROUTE' if enrolled else 'LOCAL_BINDING_ENROLLMENT_REQUIRED',
+            'binding_id':b['binding_id'],'registration_status':b.get('registration_status'),
+            'provider':'docker_wpcli','authorizing':False,'execution_authorized':False}
+
+def observe_local_binding(row,original):
+    try:
+        source=original.secure_json(Path('/opt/mad4b-company-transport/dynamic-site-binding-v1/registry.json'))
+        return local_binding_candidate(row,source)
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):
+        return {'state':'SOURCE_UNAVAILABLE','authorizing':False}
+
 def route_for(row,original,policy):
     company,env,uuid,origin=(row.get(k) for k in ('company_id','environment','site_uuid','origin'))
     if not isinstance(company,str) or not SSG.fullmatch(company+':'+str(env)):
@@ -95,7 +124,7 @@ def route_for(row,original,policy):
           (('site_uuid',uuid),('canonical_origin',origin),('environment',env))):
         return prefix|{'state':'WAITING_ORIGINAL_HOST_TARGET','preferred_transport':None,
          'transport_ready':False,'transport_candidates':['vps_client_mcp_cross_ssh','company_manager_connected_api'],
-         'reason':'ORIGINAL_HOST_SCOPE_NOT_ENROLLED'}
+         'reason':'ORIGINAL_HOST_SCOPE_NOT_ENROLLED','local_binding_candidate':observe_local_binding(row,original)}
     if not original.registered_target(key,target) or original.authority(key,target)!='VERIFIED':
         return prefix|{'state':'ORIGINAL_HOST_SCOPE_NOT_AUTHORIZED','preferred_transport':None,
          'transport_ready':False,'transport_candidates':['vps_client_mcp_cross_ssh','company_manager_connected_api'],
@@ -263,7 +292,19 @@ def selftest():
     assert projected['supported_read_operations']==['site.identity.read','wordpress.home.read']
     assert not projected['permissions_granted']
     assert not route_for(row,original,{'targets':{}})['transport_ready']
-    print(json.dumps({'selftest':'PASS','checks':12,'writes_executed':0}))
+    reg={'contract':'mad4b.dynamic-infrastructure-site-binding.registry.v1','site_bindings':[
+       scope|{'company_id':'fixture','provider':'docker_wpcli','host_id':'srv2030908',
+              'wp_root':'/var/www/html','binding_id':'candidate-1','registration_status':'observed_not_enrolled'}]}
+    c=local_binding_candidate(row,reg)
+    assert c['state']=='LOCAL_BINDING_ENROLLMENT_REQUIRED' and not c['authorizing'] and not c['execution_authorized']
+    reg['site_bindings'][0]['registration_status']='enrolled'
+    assert local_binding_candidate(row,reg)['state']=='ENROLLED_LOCAL_BINDING_REQUIRES_ORIGINAL_ROUTE'
+    reg['site_bindings'].append(dict(reg['site_bindings'][0]))
+    assert local_binding_candidate(row,reg)['state']=='AMBIGUOUS_LOCAL_BINDING'
+    reg['site_bindings'].pop()
+    reg['site_bindings'][0]['site_uuid']='wrong'
+    assert local_binding_candidate(row,reg)['state']=='LOCAL_BINDING_IDENTITY_MISMATCH'
+    print(json.dumps({'selftest':'PASS','checks':16,'writes_executed':0}))
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('action',choices=('selftest','once','plan'))

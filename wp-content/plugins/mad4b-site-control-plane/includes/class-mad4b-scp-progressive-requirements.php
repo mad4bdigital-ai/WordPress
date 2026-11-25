@@ -257,6 +257,8 @@ final class MAD4B_SCP_Progressive_Requirements {
             $out['operation_class']=$declared[$op];
             $out['transport_candidate']=$plan['selected_transport']??null;
             $out['route_blocker']=$plan['route_blocker']??null;
+            $binding=$plan['local_binding_candidate']??null;
+            if(is_array($binding)&&($binding['authorizing']??null)===false)$out['local_binding_candidate']=$binding;
             $out['projection_expires_epoch']=$plan['projection_expires_epoch']??null;
             $out['requires_original_admission']=true;
         }catch(Throwable $e){$out['state']='ORIGINAL_ROUTER_PREFLIGHT_REQUIRED';$out['transport_candidate']=null;}

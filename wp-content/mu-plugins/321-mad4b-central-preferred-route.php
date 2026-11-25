@@ -129,6 +129,9 @@ final class MAD4B_Company_Central_Preferred_Router_V1 {
             'projection_expires_epoch'=>$data['expires_epoch'],
             'host_projection_sha256'=>$data['projection_sha256']);
         if(!empty($site['reason']))$response['route_blocker']=$site['reason'];
+        $candidate=$site['local_binding_candidate']??null;
+        if(is_array($candidate)&&($candidate['authorizing']??null)===false)
+            $response['local_binding_candidate']=$candidate;
         if($pinned_unsupported)$response['route_blocker']='EXACT_OPERATION_NOT_SUPPORTED_BY_READ_LANE';
         if($pinned){$response['read_only_transport']=true;$response['supported_read_operations']=array_values(array_intersect(array('site.identity.read','wordpress.home.read'),$site['supported_read_operations']??array()));}
         return $response;
