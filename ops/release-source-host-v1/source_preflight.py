@@ -421,6 +421,26 @@ def reconcile(selected: dict[str,str], target: dict[str,str], policy: dict) -> d
         'target_in_place_overwrite_allowed':False,
     }
 
+CANONICAL_HOST_REPO = Path('/opt/hostinger-migrations/hosting-3/etg-commerce-staging/source-git/wordpress')
+
+def validate_managed_repo(repo: Path) -> None:
+    resolved=repo.resolve(strict=True)
+    if resolved.as_posix().startswith('/opt/mad4b-company-provisioning/'):
+        return  # preserve the existing managed-path contract
+    # Admit only the exact canonical checkout and its real Git common directory,
+    # never a sibling hosting account, a symlink alias or a nested repository.
+    if repo != CANONICAL_HOST_REPO or resolved != CANONICAL_HOST_REPO:
+        raise Blocked('host_repo_outside_managed_root')
+    common=resolved/'.git'
+    for directory in (resolved,common):
+        st=directory.lstat()
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid!=0 or st.st_mode & (stat.S_IWGRP|stat.S_IWOTH):
+            raise Blocked('canonical_host_repo_not_root_controlled')
+    if command(['git','-C',str(resolved),'rev-parse','--show-toplevel']).decode()!=str(resolved):
+        raise Blocked('canonical_host_repo_root_mismatch')
+    if command(['git','-C',str(resolved),'rev-parse','--path-format=absolute','--git-common-dir']).decode()!=str(common):
+        raise Blocked('canonical_host_repo_common_dir_mismatch')
+
 def load_host_config(path: Path) -> dict:
     path=path.resolve(strict=True)
     # The preflight host inventory is a root-owned deployment configuration.
@@ -436,8 +456,7 @@ def load_host_config(path: Path) -> dict:
         p=Path(d.get(k,''))
         if not p.is_absolute() or not p.is_dir() or p.is_symlink():
             raise Blocked('host_config_path_invalid:'+k)
-    if Path(d['repo']).resolve().as_posix().find('/opt/mad4b-company-provisioning/')!=0:
-        raise Blocked('host_repo_outside_managed_root')
+    validate_managed_repo(Path(d['repo']))
     return d
 
 def write_receipt(report: dict, output: Path, select: bool, config: dict) -> None:
