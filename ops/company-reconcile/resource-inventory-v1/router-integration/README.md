@@ -38,3 +38,17 @@ by the current host publisher format allowlist. Operation policy registration
 is a separate authority decision, not an incidental code deployment. No
 placeholder files, synthetic preimages, owner claims or approvals are created
 to overcome those boundaries.
+
+## Single-file release alternative
+
+`build_single_router.py` deterministically combines the reviewed router,
+provider and fixed structural probe into `router.single.py`. The provider's
+symbols are isolated from the original scalar routes, and the original probe
+bytes and policy admission checks are retained. This is a packaging choice:
+only the existing router.py target needs REPLACE. No new host file or PHP
+source-publisher format admission is needed for this particular package.
+The separate CREATE lifecycle work remains available for future owners.
+The generated file is not installed. The original Host owner claim must
+explicitly cover the exact new Git source path and existing target; the
+original signed release and per-target read-operation admission remain
+mandatory. No HOLD, scope or policy is changed by building the package.

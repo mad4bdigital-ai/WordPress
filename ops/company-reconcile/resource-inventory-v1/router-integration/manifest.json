@@ -38,5 +38,14 @@
       "requires_new_file_and_format_admission": true
     }
   ],
-  "release_source_materialized": true
+  "release_source_materialized": true,
+  "single_file_release": {
+    "source": "ops/company-reconcile/resource-inventory-v1/router-integration/router.single.py",
+    "target": "router.py",
+    "sha256": "bf5f00a8b5bc6a91b75e9d2db736c07ed0085dce7b03789c8518a6c8490bf0c9",
+    "expected_before_sha256": "558abcfc8b6ab0c1e1d151fc029de293a6b456b82f68df9924e28be61fcd8759",
+    "requires_existing_owner_claim": true,
+    "policy_admission_required": true,
+    "runtime_installed": false
+  }
 }
