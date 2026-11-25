@@ -281,7 +281,7 @@ final class OperationalPage {
         ?>
         <form method="post" action="options.php" class="etg-settings-form">
             <?php settings_fields('etg_dfsb'); ?>
-            <input type="hidden" name="etg_dfsb_expected_revision" value="<?php echo esc_attr($this->config->revision()); ?>" />
+            <input type="hidden" name="dfsb_expected_revision" value="<?php echo esc_attr($this->config->revision()); ?>" />
 
             <div class="etg-card">
                 <h2>Configuration lifecycle</h2>
