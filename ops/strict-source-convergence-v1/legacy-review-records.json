@@ -1498,6 +1498,360 @@
           "oid": "e3526d221ab937440d13ef8c03363543a1adbdda"
         }
       }
+    },
+    "5c3a78abd1ccd0ed4f079567414782d96908c3b7": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Recovered original stable remote actor attribution and CLI-only signed, audited, unclaimed intent readback; existing step-up, exact operation and site scope retained. 15 actor assertions, owner intent and identity PHP fixtures, 9 native/remote intake tests and 6 global owner tests passed. Test keys only; no actual host intake, enrollment, approval, claim or grant issued. Source 256ff20eec45a84527f9e4acb467f44a427c917c.",
+      "target_paths": {
+        "ops/native-v3-registrar/global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35797e3aefc9d0db4b10377135ac16dface1347a"
+        },
+        "ops/native-v3-registrar/native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32"
+        },
+        "ops/native-v3-registrar/owner_site_runtime.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3086c9f616246d63d8dd211375b0259a8459483b"
+        },
+        "ops/native-v3-registrar/remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "055a77ee618334406f0c05589d065637264f1433"
+        },
+        "ops/native-v3-registrar/root_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "79a20da17241c05d0cc56c81d14599da28dd6782"
+        },
+        "tests/remote-owner-intent/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "18e6e1bf183310185909bf5ef9cb1ab2e29e067b"
+        },
+        "tests/remote-owner-intent/remote_actor_context_test.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0b59e4cd8eb58b0bb6451c82b1968173a67c548e"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-identity-context.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b0978792722954a5500e3ff025c9c0e7aa1d98f7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "511317c6d76a1b19e155aab05c0c6bb581b7fa14"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority-convergence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c8c539af47c40a3609dc5165129c73dff6af6cdb"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-owner-intent.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "29339706ce3edb878d8904b8de32f7054794596f"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/identity-context-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "50285920d468ef2136d21d2805132a33be6140bb"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ddbc2b5b57e5b22bcb4dddc640644134d601370f"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ddbc2b5b57e5b22bcb4dddc640644134d601370f"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/identity-context-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "50285920d468ef2136d21d2805132a33be6140bb"
+        },
+        "tests/remote-owner-intent/remote_actor_context_test.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0b59e4cd8eb58b0bb6451c82b1968173a67c548e"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        }
+      }
+    },
+    "80af2639c507e2e82fe96f1ecd6ea1d73bae5877": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Recovered original stable remote actor attribution and CLI-only signed, audited, unclaimed intent readback; existing step-up, exact operation and site scope retained. 15 actor assertions, owner intent and identity PHP fixtures, 9 native/remote intake tests and 6 global owner tests passed. Test keys only; no actual host intake, enrollment, approval, claim or grant issued. Source 256ff20eec45a84527f9e4acb467f44a427c917c.",
+      "target_paths": {
+        "ops/native-v3-registrar/global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35797e3aefc9d0db4b10377135ac16dface1347a"
+        },
+        "ops/native-v3-registrar/native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32"
+        },
+        "ops/native-v3-registrar/owner_site_runtime.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3086c9f616246d63d8dd211375b0259a8459483b"
+        },
+        "ops/native-v3-registrar/remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "055a77ee618334406f0c05589d065637264f1433"
+        },
+        "ops/native-v3-registrar/root_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "79a20da17241c05d0cc56c81d14599da28dd6782"
+        },
+        "tests/remote-owner-intent/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "18e6e1bf183310185909bf5ef9cb1ab2e29e067b"
+        },
+        "tests/remote-owner-intent/remote_actor_context_test.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0b59e4cd8eb58b0bb6451c82b1968173a67c548e"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-identity-context.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b0978792722954a5500e3ff025c9c0e7aa1d98f7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "511317c6d76a1b19e155aab05c0c6bb581b7fa14"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority-convergence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c8c539af47c40a3609dc5165129c73dff6af6cdb"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-owner-intent.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "29339706ce3edb878d8904b8de32f7054794596f"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/identity-context-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "50285920d468ef2136d21d2805132a33be6140bb"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ddbc2b5b57e5b22bcb4dddc640644134d601370f"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ddbc2b5b57e5b22bcb4dddc640644134d601370f"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/identity-context-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "50285920d468ef2136d21d2805132a33be6140bb"
+        },
+        "tests/remote-owner-intent/remote_actor_context_test.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0b59e4cd8eb58b0bb6451c82b1968173a67c548e"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        }
+      }
+    },
+    "cc4878a426462d370f48cc1e0e754b6347d45137": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Recovered original stable remote actor attribution and CLI-only signed, audited, unclaimed intent readback; existing step-up, exact operation and site scope retained. 15 actor assertions, owner intent and identity PHP fixtures, 9 native/remote intake tests and 6 global owner tests passed. Test keys only; no actual host intake, enrollment, approval, claim or grant issued. Source 256ff20eec45a84527f9e4acb467f44a427c917c.",
+      "target_paths": {
+        "ops/native-v3-registrar/global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "35797e3aefc9d0db4b10377135ac16dface1347a"
+        },
+        "ops/native-v3-registrar/native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "95ed0b86eaf2611f5c88c65cd520dfbf48491a32"
+        },
+        "ops/native-v3-registrar/owner_site_runtime.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3086c9f616246d63d8dd211375b0259a8459483b"
+        },
+        "ops/native-v3-registrar/remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "055a77ee618334406f0c05589d065637264f1433"
+        },
+        "ops/native-v3-registrar/root_intake.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "79a20da17241c05d0cc56c81d14599da28dd6782"
+        },
+        "tests/remote-owner-intent/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "18e6e1bf183310185909bf5ef9cb1ab2e29e067b"
+        },
+        "tests/remote-owner-intent/remote_actor_context_test.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0b59e4cd8eb58b0bb6451c82b1968173a67c548e"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-identity-context.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b0978792722954a5500e3ff025c9c0e7aa1d98f7"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "511317c6d76a1b19e155aab05c0c6bb581b7fa14"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority-convergence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c8c539af47c40a3609dc5165129c73dff6af6cdb"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-owner-intent.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "29339706ce3edb878d8904b8de32f7054794596f"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/identity-context-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "50285920d468ef2136d21d2805132a33be6140bb"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ddbc2b5b57e5b22bcb4dddc640644134d601370f"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ddbc2b5b57e5b22bcb4dddc640644134d601370f"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/identity-context-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "50285920d468ef2136d21d2805132a33be6140bb"
+        },
+        "tests/remote-owner-intent/remote_actor_context_test.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0b59e4cd8eb58b0bb6451c82b1968173a67c548e"
+        },
+        "tests/test_native_v3_remote_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "46acc61a397650811066db9bae834233103ab441"
+        },
+        "tests/test_native_v3_native_intent.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f4f0dfb62c950d4a209c9d0e47878047d9284aba"
+        },
+        "tests/test_native_v3_global_owner.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "83b34c753de0ae6270a9c06b17b6aedd515d84be"
+        }
+      }
     }
   }
 }
