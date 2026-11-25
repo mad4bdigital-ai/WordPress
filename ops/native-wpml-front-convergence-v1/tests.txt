@@ -1,0 +1,25 @@
+PASS tenant explicit policy
+PASS tenant missing setting held
+PASS tenant disabled
+PASS tenant source exclusion
+PASS tenant target exclusion
+PASS tenant owner absent
+PASS tenant host mismatch
+PASS tenant WPML absent
+PASS central original default
+PASS central missing provider
+PASS central canonical asset fallback
+PASS tenant canonical asset fallback
+PASS tenant legacy asset precedence
+PASS no loader preserves original
+PASS invalid ids preserve original
+PASS inline failure preserves original
+PASS checkout support unchanged
+PASS admin unchanged
+PASS ajax unchanged
+PASS foreign script and poster untouched
+PASS protocol relative foreign script untouched
+PASS wrong port untouched
+PASS root relative local script
+PASS foreign host denied
+PASS poster traversal denied

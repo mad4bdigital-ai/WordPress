@@ -34,6 +34,19 @@ final class MAD4B_Portable_Module_Scope_V1 {
     // Use the original WPML master and per-post exclusions. Missing owner is
     // not consent to write. No setting is created or changed by this adapter.
     public static function design_sync_allowed(int $source = 0, int $target = 0): bool {
+        if (self::tenant_context()) {
+            // Only an existing local master setting can admit the migrated
+            // tenant writer. The central default remains unchanged.
+            if (!defined('ICL_SITEPRESS_VERSION')
+                || get_option('mad4b_wpml_design_auto_sync_enabled_v1', false) !== 'yes'
+                || (!self::enabled('301-mad4b-elementor-localization')
+                    && !self::enabled('305-mad4b-elementor-style-parity'))) return false;
+            if (!function_exists('mad4b_wpml_auto_sync_allowed_v1')) {
+                $file = __DIR__.'/wpml-design-sync-policy.php';
+                if (!is_file($file) || !is_readable($file)) return false;
+                require_once $file;
+            }
+        }
         return function_exists('mad4b_wpml_auto_sync_allowed_v1')
             && mad4b_wpml_auto_sync_allowed_v1($source, $target);
     }

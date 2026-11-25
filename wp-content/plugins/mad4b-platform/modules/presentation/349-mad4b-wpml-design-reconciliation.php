@@ -5,14 +5,7 @@
  * Version: 0.1.0-staging
  */
 defined('ABSPATH') || exit;
-/** Shared guard for 301, 305 and 349. Defaults ON, never controls cross-company operations. */
-function mad4b_wpml_auto_sync_allowed_v1($source_id=0,$target_id=0) {
-    if(get_option('mad4b_wpml_design_auto_sync_enabled_v1','yes')!=='yes')return false;
-    foreach([(int)$source_id,(int)$target_id] as $post_id) {
-        if($post_id>0&&get_post_meta($post_id,'_mad4b_wpml_auto_sync_excluded',true)==='yes')return false;
-    }
-    return true;
-}
+require_once dirname(__DIR__,2).'/includes/wpml-design-sync-policy.php';
 final class MAD4B_WPML_Design_Reconciliation_V1 {
     const EVENT = 'mad4b_wpml_design_reconciliation_v1';
     const QUEUE = 'mad4b_wpml_design_sync_queue_v1';

@@ -5,14 +5,11 @@
  * Version: 0.1.0
  */
 defined('ABSPATH')||exit;
+require_once dirname(__DIR__,2).'/includes/class-mad4b-portable-module-scope.php';
 final class MAD4B_Critical_Front_Scripts_V1 {
- const HOST='tours.dev.mad4b.com';
- const UUID='e5e64bca-ed62-48d2-b2b3-dff693cd702a';
  private static $rendered=false;
  public static function scope():bool{
-  if(wp_get_environment_type()!=='staging'||strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST))!==self::HOST)return false;
-  $p=get_option('mad4b_scp_brand_context_profile_v1',[]);
-  return is_array($p)&&($p['site_uuid']??'')===self::UUID;
+  return MAD4B_Portable_Module_Scope_V1::enabled('340-mad4b-critical-front-scripts');
  }
  public static function frontend():bool{
   return self::scope()&&!is_admin()&&!wp_doing_ajax()&&!is_preview();
@@ -27,20 +24,26 @@ final class MAD4B_Critical_Front_Scripts_V1 {
   if(!self::chatbot_ready())return;
   // The original WP footer tag is async and requests ChatbotX immediately.
   // Only replace it when our local loader exists; never emit both.
-  $file=WP_CONTENT_DIR.'/mu-plugins/assets/mad4b-chatbotx-delay.js';
-  if(!is_readable($file))return;
-  remove_action('wp_footer',['Customer_Messaging_Bridge','render_footer'],99);
+  $asset='mu-plugins/assets/mad4b-chatbotx-delay.js';
+  $file=WP_CONTENT_DIR.'/'.$asset;
+  if(!is_file($file)||!is_readable($file)){
+   $asset='plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-chatbotx-delay.js';
+   $file=WP_CONTENT_DIR.'/'.$asset;
+   if(!is_file($file)||!is_readable($file))return;
+  }
   $s=Customer_Messaging_Bridge::settings();
   $ids=['workspaceId'=>(string)($s['workspace_id']??''),
         'webchatId'=>(string)($s['webchat_id']??''),
         'brandColor'=>(string)($s['brand_color']??'#2563eb')];
   if(!preg_match('/^[0-9]{1,20}$/D',$ids['workspaceId'])||!preg_match('/^[0-9]{1,20}$/D',$ids['webchatId']))return;
-  wp_enqueue_script('mad4b-chatbotx-delay',content_url('mu-plugins/assets/mad4b-chatbotx-delay.js'),[],(string)filemtime($file),['in_footer'=>true,'strategy'=>'defer']);
-  wp_add_inline_script('mad4b-chatbotx-delay','window.MAD4B_CHATBOTX_DELAY='.wp_json_encode([
+  wp_enqueue_script('mad4b-chatbotx-delay',content_url($asset),[],(string)filemtime($file),['in_footer'=>true,'strategy'=>'defer']);
+  $ready=wp_add_inline_script('mad4b-chatbotx-delay','window.MAD4B_CHATBOTX_DELAY='.wp_json_encode([
    'origin'=>'https://chatbotx.mad4b.com/chat-widget/plugin.js',
    'settings'=>$ids,
    'desktopMs'=>3200,'mobileMs'=>5000
   ],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).';','before');
+  if(!$ready){wp_dequeue_script('mad4b-chatbotx-delay');return;}
+  remove_action('wp_footer',['Customer_Messaging_Bridge','render_footer'],99);
  }
  public static function native_swiper():void {
   if(!self::frontend()||!is_front_page())return;
@@ -53,9 +56,19 @@ final class MAD4B_Critical_Front_Scripts_V1 {
    unset($wp_scripts->registered[$h]->extra['strategy']);
   }
  }
+ private static function local_asset(string $url):bool {
+  if(str_starts_with($url,'/')&&!str_starts_with($url,'//'))return str_starts_with($url,'/wp-content/');
+  $p=wp_parse_url($url);$h=wp_parse_url((string)get_option('home',''));
+  if(!is_array($p)||!is_array($h)||isset($p['user'])||isset($p['pass']))return false;
+  return strtolower((string)($p['scheme']??''))==='https'
+   && strtolower((string)($h['scheme']??''))==='https'
+   && strtolower((string)($p['host']??''))===strtolower((string)($h['host']??''))
+   && (int)($p['port']??443)===(int)($h['port']??443)
+   && str_starts_with((string)($p['path']??''),'/wp-content/');
+ }
  public static function script_tag(string $tag,string $handle,string $src):string {
   if(!self::frontend()||!is_front_page()||!in_array($handle,['swiper','jet-swiper','mad4b-local-swiper-a11y'],true))return $tag;
-  if(!str_contains($src,home_url())&&!str_contains($src,'/wp-content/'))return $tag;
+  if(!self::local_asset($src))return $tag;
   return (string)preg_replace('/\s(?:defer|async)(?:=(?:"[^"]*"|\x27[^\x27]*\x27|[^\s>]+))?(?=[\s>])/i','',$tag);
  }
  public static function swiper_native_excludes($excludes){
@@ -81,12 +94,13 @@ final class MAD4B_Critical_Front_Scripts_V1 {
   $url=MAD4B_Delayed_Hero_YT::poster();
   if(!$url)return;
   $parts=wp_parse_url($url);
-  if(!is_array($parts)||strtolower((string)($parts['host']??''))!==self::HOST)return;
+  if(!is_array($parts)||!self::local_asset($url)||isset($parts['query'])||isset($parts['fragment']))return;
   $path=(string)($parts['path']??'');
   if(!preg_match('#^/wp-content/uploads/[A-Za-z0-9/_~.\-]+\.(?:jpg|jpeg|png|webp|avif)$#iD',$path))return;
+  if(str_contains($path,'..')||str_contains($path,'//'))return;
   $raw=ABSPATH.ltrim($path,'/');$file=is_file($raw.'.webp')?$raw.'.webp':$raw;
   if(!is_file($file))return;
-  $href=home_url('/').ltrim($path,'/').(str_ends_with($file,'.webp')&& !str_ends_with($path,'.webp')?'.webp':'');
+  $href=rtrim((string)get_option('home',''),'/').'/'.ltrim($path,'/').(str_ends_with($file,'.webp')&& !str_ends_with($path,'.webp')?'.webp':'');
   echo '<link rel="preload" as="image" fetchpriority="high" href="'.esc_url($href).'" data-mad4b-hero-poster="true">'."\n";
  }
  public static function boot():void {
