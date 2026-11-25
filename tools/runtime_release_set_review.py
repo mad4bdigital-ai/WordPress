@@ -2,7 +2,7 @@
 The original certified Control Plane/MCP pair contract is not changed.
 """
 import hashlib,json,re,subprocess
-from generic_plugin_source_review import git_bytes, require, SourceReviewError
+from generic_plugin_source_review import git_bytes, require, SourceReviewError, plugin_entry_candidates
 
 PREFIX='wp-content/plugins/'
 def digest(value):
@@ -24,18 +24,19 @@ def discover(repo, commit):
 
 def header(repo,commit,name):
     prefix=PREFIX+name+'/'
-    candidates=[]
+    contents={}
     for record in git_bytes(repo,'ls-tree','-z',commit+':'+prefix.rstrip('/')).split(b'\0'):
         if not record:continue
         meta,filename=record.split(b'\t',1)
         mode,kind,_=meta.decode().split()
         f=filename.decode()
         if kind!='blob' or mode not in ('100644','100755') or not re.fullmatch(r'[A-Za-z0-9_.-]+\.php',f):continue
-        path=prefix+f
-        raw=git_bytes(repo,'show',commit+':'+path)[:8192].decode(errors='replace')
-        if re.search(r'(?mi)^\s*\*?\s*Plugin Name:',raw):candidates.append((path,raw))
+        contents[f]=git_bytes(repo,'show',commit+':'+prefix+f)[:8192]
+    candidates=plugin_entry_candidates(contents)
     if len(candidates)!=1:return None
-    path,raw=candidates[0]
+    entry=candidates[0]
+    path=prefix+entry
+    raw=contents[entry].decode(errors='replace')
     def field(key):
         matches=re.findall(r'(?mi)^\s*\*?\s*'+re.escape(key)+r':\s*([^\r\n]+)',raw)
         require(len(matches)<=1,'DUPLICATE_HEADER_FIELD')

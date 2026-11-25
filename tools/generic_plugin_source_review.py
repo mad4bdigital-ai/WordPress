@@ -26,6 +26,13 @@ def require(ok, reason):
 REVIEW_MAX_FILES = 4096
 BUILD_MAX_FILES = 768
 
+def plugin_entry_candidates(contents):
+    """Same bounded WordPress header discovery for source and package review."""
+    return sorted(name for name, data in contents.items()
+                  if re.fullmatch(r"[A-Za-z0-9_.-]+\.php", name)
+                  and re.search(rb"(?mi)^\s*\*?\s*Plugin Name:", data[:8192]))
+
+
 def _read_source(repo, plugin, commit, review_version=None, *, max_files=BUILD_MAX_FILES):
     require(isinstance(plugin,str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{1,79}",plugin), "PLUGIN_SLUG_INVALID")
     require(isinstance(commit,str) and re.fullmatch(r"[a-f0-9]{40}",commit), "EXACT_COMMIT_REQUIRED")
@@ -39,7 +46,7 @@ def _read_source(repo, plugin, commit, review_version=None, *, max_files=BUILD_M
     raw=git_bytes(repo,"ls-tree","-r","-z",commit,"--",prefix+"/")
     records=[r for r in raw.split(b"\0") if r]
     require(0<len(records)<=max_files, "SOURCE_TREE_EMPTY_OR_OVERSIZE")
-    files={}; contents={}; total=0; entry_data=None
+    files={}; contents={}; total=0
     for row in records:
         meta,path=row.split(b"\t",1)
         mode,kind,blob=meta.decode("ascii").split(" ")
@@ -55,18 +62,27 @@ def _read_source(repo, plugin, commit, review_version=None, *, max_files=BUILD_M
         total+=size
         files[rel]=hashlib.sha256(data).hexdigest()
         contents[rel]=data
-        if rel==plugin+".php":
-            entry_data=data[:8192]
-    require(entry_data is not None,"PLUGIN_ENTRY_MISSING")
-    version=re.search(rb"(?mi)^\s*\*?\s*Version:\s*([^\r\n]+)",entry_data)
-    require(version is not None,"PLUGIN_VERSION_MISSING")
-    ver=version.group(1).decode("utf-8").strip()
+    entries=plugin_entry_candidates(contents)
+    require(bool(entries),"PLUGIN_ENTRY_MISSING")
+    require(len(entries)==1,"PLUGIN_ENTRY_AMBIGUOUS")
+    entry=entries[0]
+    entry_data=contents[entry][:8192]
+    names=re.findall(rb"(?mi)^\s*\*?\s*Plugin Name:\s*([^\r\n]+)",entry_data)
+    require(len(names)==1 and bool(names[0].strip()),"PLUGIN_NAME_INVALID")
+    versions=re.findall(rb"(?mi)^\s*\*?\s*Version:\s*([^\r\n]+)",entry_data)
+    require(bool(versions),"PLUGIN_VERSION_MISSING")
+    require(len(versions)==1,"PLUGIN_VERSION_AMBIGUOUS")
+    try:
+        ver=versions[0].decode("utf-8").strip()
+    except UnicodeError as exc:
+        raise SourceReviewError("PLUGIN_VERSION_INVALID") from exc
     require(re.fullmatch(r"[0-9A-Za-z._+-]{1,80}",ver),"PLUGIN_VERSION_INVALID")
     require(review_version is None or ver==review_version,"REVIEW_VERSION_MISMATCH")
     tree=hashlib.sha256(json.dumps(files,sort_keys=True,separators=(",",":")).encode()).hexdigest()
     result = {"contract":"mad4b.generic-plugin-source-review.v1",
             "plugin":plugin,"source_commit_sha":commit,"source_git_path":prefix,
-            "source_version":ver,"source_tree_sha256":tree,
+            "source_version":ver,"source_entry_path":prefix+"/"+entry,
+            "plugin_file":plugin+"/"+entry,"source_tree_sha256":tree,
             "file_count":len(files),"source_bytes":total,
             "source_kind":"review_snapshot" if review_version is not None else "plugin_tree",
             "state":"SOURCE_REVIEW_COMPLETE_NOT_CERTIFIED",

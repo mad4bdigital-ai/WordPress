@@ -1,7 +1,7 @@
 """Prepare component artifact index from exact source candidate version edits.
 Uses the original generic source builder; never registers an installable release.
 """
-import hashlib,json
+import hashlib,json,re
 from generic_plugin_source_review import build_candidate,git_bytes,require
 from runtime_release_set_review import header,digest
 def build_set(repo,commit,edits):
@@ -13,13 +13,17 @@ def build_set(repo,commit,edits):
     require(changed==expected,'CANDIDATE_PLUGIN_DIFF_MISMATCH')
     for path,e in sorted(edits['edits'].items()):
         name=e['plugin']
-        require(name!='mad4b-site-control-plane' and path=='wp-content/plugins/'+name+'/'+name+'.php','CANDIDATE_SCOPE_INVALID')
+        require(isinstance(name,str) and re.fullmatch(r'[a-z0-9][a-z0-9-]{1,79}',name)
+                and name!='mad4b-site-control-plane' and isinstance(path,str)
+                and re.fullmatch(re.escape('wp-content/plugins/'+name+'/')+r'[A-Za-z0-9_.-]+\.php',path),'CANDIDATE_SCOPE_INVALID')
+        before=header(repo,edits['source_commit'],name)
+        require(before and before['entry']==path and before['version']==e['from_version'],'CANDIDATE_PREIMAGE_ENTRY_MISMATCH')
         for ref,field in [(edits['source_commit'],'preimage_sha256'),(commit,'postimage_sha256')]:
             require(hashlib.sha256(git_bytes(repo,'show',ref+':'+path)).hexdigest()==e[field],'VERSION_EDIT_DIGEST_MISMATCH')
         h=header(repo,commit,name)
-        require(h and h['version']==e['candidate_version'] and all(c==h['version'] for c in h['entry_version_constants']),'CANDIDATE_VERSION_MISMATCH')
+        require(h and h['entry']==path and h['version']==e['candidate_version'] and all(c==h['version'] for c in h['entry_version_constants']),'CANDIDATE_VERSION_MISMATCH')
         rec,archive=build_candidate(repo,name,commit)
-        require(rec['source_version']==h['version'] and rec['archive_source_match'] is True,'BUILDER_READBACK_MISMATCH')
+        require(rec['source_version']==h['version'] and rec['source_entry_path']==path and rec['archive_source_match'] is True,'BUILDER_READBACK_MISMATCH')
         rows.append(rec);archives[name]=archive
     identity={'source_commit':commit,'component_artifacts':rows,'version_review_digest':edits['review_digest']}
     return {'contract':'mad4b.runtime-component-candidate-set.v1',**identity,'candidate_set_sha256':digest(identity),

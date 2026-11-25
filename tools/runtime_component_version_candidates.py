@@ -15,7 +15,8 @@ def candidate_edits(repo,baseline,commit,selected):
         row=rows[name]
         require(row['state']=='PATCH_OR_RC_INCREMENT_PROPOSED','VERSION_REVIEW_REQUIRED')
         old,new=row['source_version'],row['proposed_version']
-        path='wp-content/plugins/'+name+'/'+name+'.php'
+        path=row['entry_path']
+        require(isinstance(path,str) and re.fullmatch(re.escape('wp-content/plugins/'+name+'/')+r'[A-Za-z0-9_.-]+\.php',path),'CANDIDATE_SCOPE_INVALID')
         raw=git_bytes(repo,'show',commit+':'+path)
         body=raw.decode('utf-8')
         pattern=r'(?m)^(\s*\*?\s*Version:\s*)'+re.escape(old)+r'(?=[ \t]*\r?$)'

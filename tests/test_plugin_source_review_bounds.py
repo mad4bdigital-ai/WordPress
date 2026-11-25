@@ -10,7 +10,7 @@ import generic_plugin_source_review as source
 class ReviewBoundsTests(unittest.TestCase):
     def fake_git(self, count):
         prefix='wp-content/plugins/sample-plugin/'
-        entry=b'<?php\n/*\n * Version: 1.2.7\n*/\n'
+        entry=b'<?php\n/*\n * Plugin Name: Sample Plugin\n * Version: 1.2.7\n*/\n'
         rows=[('100644 blob '+'a'*40+'\t'+prefix+'sample-plugin.php').encode()]
         rows.extend(('100644 blob '+'a'*40+'\t'+prefix+f'part{i}.txt').encode() for i in range(count-1))
         def run(repo,*args):

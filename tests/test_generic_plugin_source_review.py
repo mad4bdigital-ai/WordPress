@@ -22,7 +22,7 @@ class GenericSourceReviewTests(unittest.TestCase):
         self.git("config","user.name","fixture")
         self.plugin=self.repo/"wp-content/plugins/sample-plugin"
         self.plugin.mkdir(parents=True)
-        (self.plugin/"sample-plugin.php").write_text("<?php\n/*\n * Version: 1.2.7\n */\n")
+        (self.plugin/"sample-plugin.php").write_text("<?php\n/*\n * Plugin Name: Sample Plugin\n * Version: 1.2.7\n */\n")
         (self.plugin/"part.css").write_text("a{}\n")
         self.commit=self.save()
     def git(self,*args):
@@ -44,6 +44,21 @@ class GenericSourceReviewTests(unittest.TestCase):
         new=review(self.repo,"sample-plugin",self.save())
         self.assertNotEqual(old["source_tree_sha256"],new["source_tree_sha256"])
         self.assertEqual(old["source_version"],new["source_version"])
+    def test_nonstandard_entry_and_ambiguous_headers(self):
+        (self.plugin/"sample-plugin.php").rename(self.plugin/"bootstrap.php")
+        commit=self.save()
+        row,raw=build_candidate(self.repo,"sample-plugin",commit)
+        self.assertEqual(row["plugin_file"],"sample-plugin/bootstrap.php")
+        self.assertEqual(row["source_entry_path"],"wp-content/plugins/sample-plugin/bootstrap.php")
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            self.assertIn("sample-plugin/bootstrap.php",z.namelist())
+        (self.plugin/"sample-plugin.php").write_bytes((self.plugin/"bootstrap.php").read_bytes())
+        with self.assertRaisesRegex(SourceReviewError,"PLUGIN_ENTRY_AMBIGUOUS"):
+            review(self.repo,"sample-plugin",self.save())
+    def test_missing_plugin_header_is_not_entry(self):
+        (self.plugin/"sample-plugin.php").write_text("<?php\n/* Version: 1.2.7 */\n")
+        with self.assertRaisesRegex(SourceReviewError,"PLUGIN_ENTRY_MISSING"):
+            review(self.repo,"sample-plugin",self.save())
     def test_invalid_slug_and_revision(self):
         for slug,rev in (("../sample-plugin",self.commit),("sample-plugin","HEAD")):
             with self.assertRaises(SourceReviewError):review(self.repo,slug,rev)
@@ -95,7 +110,7 @@ class GenericSourceReviewTests(unittest.TestCase):
     def test_native_dfsb_renderer_exact_original_package(self):
         import importlib.util
         root=self.repo/"wp-content/plugins/dynamic-filter-seo-bridge";root.mkdir()
-        (root/"dynamic-filter-seo-bridge.php").write_text("<?php\n * Version: 0.4.16\n define( 'DFSB_VERSION', '0.4.16' );\n")
+        (root/"dynamic-filter-seo-bridge.php").write_text("<?php\n * Plugin Name: Dynamic Filter SEO Bridge\n * Version: 0.4.16\n define( 'DFSB_VERSION', '0.4.16' );\n")
         (root/"style.css").write_text("a{}")
         commit=self.save()
         record,raw=build_candidate(self.repo,"dynamic-filter-seo-bridge",commit)

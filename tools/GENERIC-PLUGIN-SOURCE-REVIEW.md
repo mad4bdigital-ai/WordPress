@@ -9,8 +9,7 @@ The command measures immutable Git blobs (not the worktree), the plugin version,
 file count, byte count and deterministic SHA256 tree digest. It rejects missing
 entries, non-regular Git entries, invalid paths and oversized trees. It does not
 accept company, environment, site UUID, arbitrary repository or archive arguments.
-The current bounded source layout requires a slug-named main PHP file and a
-conventional plugin directory (or the explicit review-snapshot convention).
+The bounded source layout discovers exactly one top-level regular PHP file with\na WordPress Plugin Name header, regardless of whether its basename equals the\nplugin directory. Missing or ambiguous entries are held for review. Source,\nversion edit and candidate archive records bind the same exact entry path.\nThe conventional plugin directory or explicit review-snapshot convention remains.
 This is source review, not a build or installation contract.
 
 Next native stage: original release candidate review. Existing signed package
