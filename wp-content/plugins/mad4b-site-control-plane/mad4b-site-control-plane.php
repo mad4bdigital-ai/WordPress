@@ -726,6 +726,8 @@ require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-write-runtime-certificati
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-live-truth.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-staging-certification.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-operational-remediation.php';
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-original305-incident-review.php';
+MAD4B_SCP_Original305_Incident_Review::boot();
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-cso01-read-foundation.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-local-transport-policy.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-cso-scope.php';

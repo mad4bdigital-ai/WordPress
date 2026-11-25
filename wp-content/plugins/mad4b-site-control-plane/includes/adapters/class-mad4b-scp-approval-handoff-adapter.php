@@ -143,7 +143,7 @@ final class MAD4B_SCP_Approval_Handoff_Adapter extends MAD4B_SCP_Adapter_Base {
             'ai_approval'=>class_exists('MAD4B_SCP_AI_Approval') ? MAD4B_SCP_AI_Approval::dashboard_projection() : array('available'=>false,'read_only'=>true),
             'routes'=>array('status'=>rest_url('mad4b-central/v1/approval-handoff/status'),
                 'incident_status'=>$incident_available ? rest_url('mad4b-central/v1/original305-incident-review/status') : '',
-                'incident_ticket_review'=>$incident_available ? rest_url('mad4b-central/v1/original305-incident-review/tickets') : '',
+                'incident_ticket_review'=>($i['ticket_review_route_available']??false)===true ? rest_url('mad4b-central/v1/original305-incident-review/tickets') : '',
                 'incident_admin'=>$incident_available ? admin_url('tools.php?page=mad4b-original305-incident-review') : '',
                 'approval_admin'=>admin_url('admin.php?page=mad4b-approval-decisions'),
                 'ai_preflight'=>rest_url('mad4b-central/v1/approval-handoff/ai/preflight'),

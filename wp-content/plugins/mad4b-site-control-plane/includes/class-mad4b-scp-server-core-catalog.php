@@ -133,7 +133,7 @@ trait MAD4B_SCP_Server_Core_Catalog {
 		// reviewed class/path trust policy correctly rejects anonymous classes.
 		if ( 'mad4b-read' === $server_id ) {
 			$tools[] = MAD4B_SCP_Admin_Remote_Parity::ABILITY;
-			foreach ( array( 'MAD4B_SCP_Acceptance_Core', 'MAD4B_SCP_Browser_Acceptance_Core', 'MAD4B_Authority_Enrollment_Read_Interface', 'MAD4B_SCP_Operational_Remediation' ) as $core ) {
+			foreach ( array( 'MAD4B_SCP_Acceptance_Core', 'MAD4B_SCP_Browser_Acceptance_Core', 'MAD4B_Authority_Enrollment_Read_Interface', 'MAD4B_SCP_Operational_Remediation', 'MAD4B_SCP_Original305_Incident_Review' ) as $core ) {
 				if ( class_exists( $core, false ) && method_exists( $core, 'read_ability_names' ) ) {
 					$tools = array_merge( $tools, $core::read_ability_names() );
 				}
