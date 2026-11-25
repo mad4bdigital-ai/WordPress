@@ -454,6 +454,23 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
         return $out;
     }
 
+    /** Report the original session-level verifier, not per-ability execution evidence. */
+    private static function protocol_evidence_view() {
+        $out=array('state'=>'OBSERVATION_UNAVAILABLE','scope'=>'session_inventory_only','server_id'=>'mad4b-chatgpt',
+            'session_inventory_verified'=>false,'per_ability_tools_list_proven'=>false,'tools_call_proven'=>false,'authorizing'=>false);
+        if(!class_exists('MAD4B_SCP_External_Handshake_Evidence',false))return $out;
+        try{$source=MAD4B_SCP_External_Handshake_Evidence::status();}catch(Throwable $e){return $out;}
+        if(!is_array($source)||($source['contract']??null)!==MAD4B_SCP_External_Handshake_Evidence::CONTRACT)return $out;
+        $out['state']='SOURCE_NOT_VERIFIED';
+        $reason=$source['status']??'';
+        $out['source_status']=is_string($reason)&&preg_match('/^[a-z0-9_]{1,100}$/D',$reason)?$reason:'unknown';
+        foreach(array('package_identity_match','runtime_surface_fingerprint_match','tool_inventory_match') as $key)$out[$key]=($source[$key]??null)===true;
+        if(($source['verified']??null)!==true||($source['server_id']??null)!=='mad4b-chatgpt'||!$out['package_identity_match']||!$out['runtime_surface_fingerprint_match']||!$out['tool_inventory_match'])return $out;
+        $out['state']='ORIGINAL_SESSION_INVENTORY_VERIFIED';$out['session_inventory_verified']=true;
+        $out['observed_tool_count']=is_int($source['tool_count']??null)?$source['tool_count']:null;
+        return $out;
+    }
+
 	public static function observe() {
 		if ( ! self::eligible() || ! class_exists( 'MAD4B_SCP_Runtime_Maintenance_Lease', false ) ) return;
 		$lock = MAD4B_SCP_Runtime_Maintenance_Lease::acquire( 'adaptive_runtime_observation' );
@@ -757,6 +774,7 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			&& class_exists( 'MAD4B_SCP_Site_Profile', false ) && ( $registry['profile_digest'] ?? '' ) === MAD4B_SCP_Site_Profile::profile_digest();
 		if ( $valid && ! $current ) $registry['state'] = 'STALE_OBSERVATION';
         $registrations=null;
+        if($include_admission)$registry['protocol_evidence_view']=self::protocol_evidence_view();
         if($include_admission&&$current&&class_exists('MAD4B_SCP_Servers',false)&&class_exists('MAD4B_SCP_Server_Registration_Evidence',false)){try{$registrations=MAD4B_SCP_Servers::registration_status();}catch(Throwable $e){}}
 		foreach ( $registry['providers'] as $provider_id=>&$observation ) {
 			if ( ! is_array( $observation ) || ! is_array( $observation['capabilities'] ?? null ) ) { $observation = array( 'state' => 'ISOLATED', 'error_code' => 'malformed_provider_observation', 'capabilities' => array() ); }

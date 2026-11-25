@@ -20,6 +20,7 @@ class MAD4B_SCP_Policy {static $admin=false;static function can_admin(){return s
 class MAD4B_SCP_Capability_Descriptor_Registry {const CONSUMER_BINDING_CONTRACT='mad4b.capability-descriptor-consumer-binding.v1';const CONTRACT='mad4b.capability-descriptor.v2';const GENERATION_CONTRACT='mad4b.capability-generation-roots.v1';}
 class MAD4B_SCP_Servers {static $calls=0;static $records=[];static function registration_status(){++self::$calls;return self::$records;}}
 require dirname(__DIR__).'/includes/class-mad4b-scp-server-registration-evidence.php';
+class MAD4B_SCP_External_Handshake_Evidence {const CONTRACT='mad4b.external-handshake-evidence.v4';static $row=[];static $calls=0;static function status(){++self::$calls;return self::$row;}}
 class MAD4B_SCP_Site_Profile {
  static $environment = 'staging'; static $digest = 'profile1';
  static function configured() { return true; } static function current_environment() { return self::$environment; }
@@ -149,6 +150,13 @@ check(!$ad['items']['read']['abilities']['alpha/latent-item']['native_mounted']&
 check(!$ad['tools_list_proven']&&!$ad['tools_call_proven']&&!$ad['authorizing']&&$writes===$GLOBALS['writes'],'admission is observation only');
 check(!isset($ready['providers']['alpha']['admission_ability_map'])&&!isset($ready['providers']['alpha']['admission_observation']),'default read does not expose admission detail');
 $summary=MAD4B_SCP_Adaptive_Runtime_Convergence::status($admission_args+['include_capabilities'=>false]);check(!isset($summary['providers']['alpha']['admission_observation']['items']),'summary does not expose admission rows');
+$protocol=['contract'=>MAD4B_SCP_External_Handshake_Evidence::CONTRACT,'verified'=>true,'server_id'=>'mad4b-chatgpt','status'=>'verified_external_chatgpt_session','package_identity_match'=>true,'runtime_surface_fingerprint_match'=>true,'tool_inventory_match'=>true,'tool_count'=>123];
+MAD4B_SCP_External_Handshake_Evidence::$row=$protocol;
+$view=MAD4B_SCP_Adaptive_Runtime_Convergence::status($admission_args)['protocol_evidence_view'];
+check($view['session_inventory_verified']&&$view['observed_tool_count']===123&&!$view['per_ability_tools_list_proven']&&!$view['tools_call_proven']&&!$view['authorizing'],'session inventory is not per-ability call proof');
+foreach(['package_identity_match','runtime_surface_fingerprint_match','tool_inventory_match','verified'] as $key){MAD4B_SCP_External_Handshake_Evidence::$row=array_merge($protocol,[$key=>false]);check(!MAD4B_SCP_Adaptive_Runtime_Convergence::status($admission_args)['protocol_evidence_view']['session_inventory_verified'],'original verifier failure preserved');}
+MAD4B_SCP_External_Handshake_Evidence::$row=[];$calls=MAD4B_SCP_External_Handshake_Evidence::$calls;
+check(!isset(MAD4B_SCP_Adaptive_Runtime_Convergence::status()['protocol_evidence_view'])&&$calls===MAD4B_SCP_External_Handshake_Evidence::$calls,'default view does not invoke verifier');
 MAD4B_SCP_Policy::$admin=false;
 
 check( 1 === MAD4B_SCP_Runtime_Convergence::$calls && 1 === MAD4B_SCP_Skill_Provider_Discovery::$calls, 'Core or Managed Skills convergence repeated across slices' );
