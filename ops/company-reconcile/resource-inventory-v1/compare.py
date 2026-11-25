@@ -26,7 +26,7 @@ def resources(a,b,keys):
             'source_only_keys':len(x.keys()-y.keys()),'target_only_keys':len(y.keys()-x.keys()),
             'unresolved_source_identity':len(a)-sum(len(v) for v in x.values()),
             'unresolved_target_identity':len(b)-sum(len(v) for v in y.values()),
-            'raw_elementor_hash_different':sum(i.get('data_sha256')!=j.get('data_sha256') for i,j in pairs) if keys[-2]=='kind' else None,
+            'raw_elementor_hash_different':sum(i.get('data_sha256')!=j.get('data_sha256') for i,j in pairs) if 'kind' in keys else None,
             'semantic_equivalence_verified':False,'mutation_eligible':False}
 def field_type_drift(source, target):
     changes = []
@@ -111,12 +111,34 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
             if isinstance(a,list) and isinstance(b,list) else {'state':'NOT_OBSERVED'})
     observations['jet_definitions']={}
     for k in sorted(source['jet_definitions'].keys()|target['jet_definitions'].keys()):
+        if k=='jet_post_types' and isinstance(source.get('jet_definition_families'),dict) and isinstance(target.get('jet_definition_families'),dict):
+            observations['jet_definitions'][k]={'state':'CLASSIFIED_BY_NATIVE_STATUS'}
+            continue
         a=source['jet_definitions'].get(k);b=target['jet_definitions'].get(k)
         if not isinstance(a,list) or not isinstance(b,list):observations['jet_definitions'][k]={'state':'NOT_OBSERVED'};continue
         x,y=index(a,('slug',)),index(b,('slug',))
         observations['jet_definitions'][k]={'source_count':len(a),'target_count':len(b),'unresolved_source_identity':len(a)-sum(len(v) for v in x.values()),'unresolved_target_identity':len(b)-sum(len(v) for v in y.values()),'ambiguous_keys':sum(len(v)!=1 for v in x.values())+sum(len(v)!=1 for v in y.values()),'source_only':sorted(k[0] for k in x.keys()-y.keys()),'target_only':sorted(k[0] for k in y.keys()-x.keys()),'meta_field_types':field_type_drift(x,y),'raw_definition_hash_different':sum(x[k][0]['definition_sha256']!=y[k][0]['definition_sha256'] for k in x.keys()&y.keys() if len(x[k])==len(y[k])==1)}
         fields = observations['jet_definitions'][k]['meta_field_types']
         fields['ownership_review'] = schema_review(fields['differences'], policy)
+    observations['jet_definition_families']={}
+    af=source.get('jet_definition_families')
+    bf=target.get('jet_definition_families')
+    if isinstance(af,dict) and isinstance(bf,dict):
+        for family in sorted(af.keys() | bf.keys()):
+            left,right=af.get(family,[]),bf.get(family,[])
+            review=resources(left,right,('identity',))
+            x,y=index(left,('identity',)),index(right,('identity',))
+            review['raw_definition_hash_different']=sum(
+                x[k][0]['definition_sha256']!=y[k][0]['definition_sha256']
+                for k in x.keys() & y.keys() if len(x[k])==len(y[k])==1)
+            review['meta_field_types']=field_type_drift(x,y)
+            review['identity_kind']='slug' if family in ('post_type','options_page') else 'candidate_label_only'
+            if family in ('post_type','options_page'):
+                fields=review['meta_field_types']
+                fields['ownership_review']=schema_review(fields['differences'],policy)
+            observations['jet_definition_families'][family]=review
+    else:
+        observations['jet_definition_families']={'state':'NOT_OBSERVED'}
     # Existing policy is authoritative for scope; missing adapters are explicit.
     mapping={'target_identity':['identity'],'plugin_activation':['plugins'],'provider_dependency_graph':['plugins','registered_widgets'],'post_taxonomy_schema':['post_types','taxonomies','jet_definitions','definition_tables'],'tenant_field_mapping':['selected_definition_options','jet_definitions'],'wpml_translations':['languages','default_language','wpml_policy_maps'],'jetengine_queries_options':['resources','definition_option_names','selected_definition_options'],'jetsmartfilters_target_index':['resources','definition_tables'],'elementor_theme_conditions':['resources','registered_widgets'],'brand_kit_page_options':['resources','selected_definition_options'],'dynamic_tag_bindings':['registered_widgets'],}
     checks=[]
@@ -134,7 +156,24 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None):
         'elementor_theme_conditions': ('elementor_library',),
         'brand_kit_page_options': ('elementor_library',),
     }
+    definition_kinds={
+        'post_taxonomy_schema':('post_type',),
+        'tenant_field_mapping':('post_type','options_page','relation'),
+        'jetengine_queries_options':('query','options_page','relation'),
+    }
+    for check in definition_kinds:
+        mapping[check].append('jet_definition_families')
     def observation(inventory, field, check):
+        if field == 'jet_definition_families':
+            value=inventory.get(field)
+            if not isinstance(value,dict):return None
+            keys=set(definition_kinds[check])
+            if check=='post_taxonomy_schema':
+                keys.update(k for k in value if k.startswith('unclassified:'))
+            return {k:sorted(value.get(k,[]),key=digest) for k in sorted(keys)}
+        if field == 'jet_definitions' and isinstance(inventory.get('jet_definition_families'),dict):
+            # Mixed native table no longer fingerprints unrelated query/page rows.
+            return {k:v for k,v in inventory.get(field,{}).items() if k!='jet_post_types'}
         if field == 'resources' and check in resource_kinds:
             kinds=resource_kinds[check]
             rows=[r for r in inventory.get('resources',[]) if r.get('type') in kinds]
