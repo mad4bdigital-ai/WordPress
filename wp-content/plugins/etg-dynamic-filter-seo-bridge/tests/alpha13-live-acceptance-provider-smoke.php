@@ -245,3 +245,17 @@ etg_acceptance_same('FAIL',$mismatch['verdict'],'real semantic divergence is cla
 etg_acceptance_same('PRODUCT_DEFECT',$mismatch['classification'],'semantic mismatch is not mislabeled as missing evidence');
 
 fwrite(STDOUT,"PASS: alpha13 live acceptance provider bounded full-dataset collection and pagination reinitialization\n");
+
+// Both original provider source layouts use the same measurement contract.
+require_once dirname($root).'/dynamic-filter-seo-bridge/includes/Acceptance/VerdictReducer.php';
+foreach([new \ETG\DynamicFilterSEOBridge\Acceptance\VerdictReducer(),new \DynamicFilterSEOBridge\Acceptance\VerdictReducer()] as $reducer){
+ $empty=$reducer->reduce([]);etg_acceptance_same('INCOMPLETE_EVIDENCE',$empty['verdict'],'empty cases cannot pass');
+ $positive=$result['cases'][0];etg_acceptance_same('PASS',$reducer->reduce([$positive])['verdict'],'complete case remains PASS');
+ foreach(['provider_binding_parity','state_parity','result_count_parity','ids_parity','order_parity','seo_non_authority'] as $field){
+  $partial=$positive;unset($partial[$field]);$verdict=$reducer->reduce([$partial]);
+  etg_acceptance_same('INCOMPLETE_EVIDENCE',$verdict['verdict'],'missing measurement cannot pass: '.$field);
+ }
+ $invalid=$positive;$invalid['verdict']='UNKNOWN';etg_acceptance_same('BLOCKED',$reducer->reduce([$invalid])['verdict'],'unknown verdict blocked');
+ etg_acceptance_same('BLOCKED',$reducer->reduce([null])['verdict'],'invalid case blocked');
+}
+echo "DFSB strict measurement coverage: PASS\n";
