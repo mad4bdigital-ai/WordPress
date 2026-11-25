@@ -90,6 +90,59 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		return false;
 	}
 
+	/** Metadata projection only. Never promote a supplemental record to a planner. */
+	public static function federated_catalog(array $catalog) {
+		$items=$catalog['operations']??array();
+		$coverage=array();
+		foreach($items as $item){
+			$source=$item['capability_family']??'unclassified';
+			$coverage[$source]=array('state'=>'OBSERVED_LOCAL_REGISTRY','count'=>($coverage[$source]['count']??0)+1);
+		}
+		$coverage['managed_skills']=array('state'=>'UNAVAILABLE','count'=>0);
+		if(class_exists('MAD4B_SCP_Skill_Registry',false)) try {
+			$skills=MAD4B_SCP_Skill_Registry::list_skills();
+			if(is_array($skills)){
+				$seen=array();$invalid=0;
+				foreach($skills as $skill){
+					$id=$skill['logical_id']??'';
+					if(!is_string($id)||!preg_match('/^[a-z0-9_.:-]{1,240}$/D',$id)||isset($seen[$id])){++$invalid;continue;}
+					$seen[$id]=true;
+					$items[]=array('id'=>'skill:'.$id,'source_identity'=>$id,'selector'=>'','planner'=>'','executor'=>'',
+						'kind'=>'managed_skill','capability_family'=>'managed_skills','available'=>false,'capability_verified'=>false,
+						'discovery_only'=>true,'skill_enabled'=>($skill['enabled']??false)===true,
+						'registered_category'=>(string)($skill['level']??''),'supports'=>array((string)($skill['target']??''),(string)($skill['name']??'')),
+						'classification_overrides'=>array('semantic_family'=>'managed_skill','function'=>'guidance'));
+				}
+				$coverage['managed_skills']=array('state'=>$invalid?'PARTIAL_INVALID_ROWS':'OBSERVED_LOCAL_REGISTRY','count'=>count($seen),'invalid_count'=>$invalid);
+			}
+		} catch(Throwable $e) {}
+		$coverage['remote_operation_parity']=array('state'=>'UNAVAILABLE','count'=>0);
+		if(class_exists('MAD4B_SCP_Remote_Operation_Parity',false)) try {
+			$remote=MAD4B_SCP_Remote_Operation_Parity::status();
+			if(is_array($remote)&&is_array($remote['operations']??null)){
+				$seen=array();$invalid=0;
+				foreach($remote['operations'] as $row){
+					$id=$row['operation_id']??'';
+					if(!is_string($id)||!preg_match('/^[a-z0-9_.-]{1,160}$/D',$id)||isset($seen[$id])){++$invalid;continue;}
+					$seen[$id]=true;
+					$provider=(string)($row['provider']??'');$feature=(string)($row['feature_id']??'');
+					$tags=array_values(array_filter((array)($row['capability_tags']??array()),'is_string'));
+					$items[]=array('id'=>'remote:'.$id,'source_identity'=>$id,'selector'=>'','planner'=>'','executor'=>'',
+						'kind'=>'remote_operation_metadata','capability_family'=>'remote_operation_parity','available'=>false,'capability_verified'=>false,'discovery_only'=>true,
+						'remote_parity_reported'=>($row['remote_parity_ready']??null)===true,'related_ability'=>(string)($row['remote_ability']??''),
+						'registered_category'=>(string)($row['authority_surface']??''),'supports'=>$tags,
+						'classification_overrides'=>array('provider'=>$provider?:'unclassified','provider_basis'=>'remote_registry_declaration','semantic_family'=>$feature?:'unclassified'));
+				}
+				$rejected=(int)($remote['rejected_registration_count']??0);
+				$coverage['remote_operation_parity']=array('state'=>($invalid||$rejected)?'PARTIAL_OR_REJECTED':'OBSERVED_LOCAL_REGISTRY','count'=>count($seen),'invalid_count'=>$invalid,'rejected_count'=>$rejected,'complete_external_coverage_proven'=>false);
+			}
+		} catch(Throwable $e) {}
+		usort($items,static function($a,$b){return strcmp($a['id'],$b['id']);});
+		$catalog['operations']=$items;$catalog['count']=count($items);$catalog['source_coverage']=$coverage;
+		$catalog['complete_external_coverage_proven']=false;
+		return $catalog;
+	}
+
 	/** The catalog is the authority; no caller-controlled definitions allowed. */
 	public static function catalog( $internal = array() ) {
 		if ( ! class_exists( 'MAD4B_SCP_Operation_Registry', false ) )
@@ -203,11 +256,12 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		foreach ( $catalog['operations'] ?? array() as $row ) {
 			if ( ! is_array( $row ) ) continue;
 			$tags = self::tags( $row );
+			if(!empty($row['discovery_only'])) $tags=array_replace($tags,$row['classification_overrides']??array());
 			foreach($primary_filters as $field=>$value) if(($tags[$field]??null)!==$value) continue 2;
 			foreach ( $filters as $field => $value ) {
 				if ( !self::matches_facet($row,$tags,$field,$value) ) continue 2;
 			}
-			$fields = array( $row['id'] ?? '', $row['planner'] ?? '', $row['executor'] ?? '', $row['kind'] ?? '' );
+			$fields = array( $row['id'] ?? '', $row['planner'] ?? '', $row['executor'] ?? '', $row['kind'] ?? '', $row['source_identity']??'', $row['related_ability']??'' );
 			$fields = array_merge( $fields, array_values( $tags ), $row['provider_declarations']['providers']??array(), $row['provider_declarations']['adapters']??array(), $row['provider_declarations']['capabilities']??array(), is_array( $row['supports'] ?? null ) ? $row['supports'] : array() );
 			$haystack = implode( ' ', array_map( array( __CLASS__, 'normalize' ), $fields ) );
 			foreach ( $terms as $term ) if ( strpos( $haystack, $term ) === false ) continue 2;
@@ -243,8 +297,8 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			'count' => count( $page ), 'page_size' => $limit, 'adaptive_page_size' => ! $explicit,
 			'results' => $page,
 			'next_offset' => $offset < $total && $total - $offset > count( $page ) ? $offset + count( $page ) : null,
-			'unambiguous' => '' === $group_by && !$hierarchy && 1 === $match_count,
-			'auto_selection' => '' === $group_by && !$hierarchy && 1 === $match_count ? $first_match : null,
+			'unambiguous' => '' === $group_by && !$hierarchy && 1 === $match_count && empty($first_match['discovery_only']),
+			'auto_selection' => '' === $group_by && !$hierarchy && 1 === $match_count && empty($first_match['discovery_only']) ? $first_match : null,
 			'ambiguous_selection_rejected' => $match_count > 1,
 			'executor_invoked' => false, 'read_only' => true, 'mutation_performed' => false,
 		);

@@ -349,4 +349,16 @@ foreach($g['results'] as $group){
 
 $canonical=MAD4B_SCP_Progressive_Operation_Discovery::select(array('operations'=>array(array('id'=>'x.y','executor'=>'vendor/execute','capability_family'=>'canonical_operation_registry'))),'',null,0);
 check($canonical['results'][0]['classification']['namespace']==='vendor'&&$canonical['results'][0]['classification']['provider_basis']==='ability_namespace_not_verified_provider','Canonical namespace must not imply provider verification');
+if(true){
+class MAD4B_SCP_Skill_Registry { public static function list_skills(){return array(array('logical_id'=>'adapter:fixture:demo','level'=>'adapter','target'=>'fixture','name'=>'demo','enabled'=>true),array('logical_id'=>'adapter:fixture:demo'));}}
+class MAD4B_SCP_Remote_Operation_Parity { public static function status(){return array('operations'=>array(array('operation_id'=>'demo_remote','provider'=>'fixture','feature_id'=>'demo','remote_ability'=>'vendor/create-cruise','remote_parity_ready'=>true,'capability_tags'=>array('demo'))),'rejected_registration_count'=>1);}}
+}
+$base=MAD4B_SCP_Progressive_Operation_Discovery::catalog();
+$fed=MAD4B_SCP_Progressive_Operation_Discovery::federated_catalog($base);
+check($fed['count']===$base['count']+2,'Federation must preserve source records without duplicates');
+check($fed['source_coverage']['managed_skills']['invalid_count']===1&&$fed['source_coverage']['remote_operation_parity']['state']==='PARTIAL_OR_REJECTED','Source gaps hidden');
+$one=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'managed_skills')));
+check($one['match_count']===1&&!$one['unambiguous']&&$one['auto_selection']===null&&$one['results'][0]['skill_enabled']&&!$one['results'][0]['available'],'Skill must remain non-executable metadata');
+$one=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'remote_operation_parity')));
+check($one['match_count']===1&&!$one['results'][0]['capability_verified']&&$one['results'][0]['remote_parity_reported']&&$one['auto_selection']===null,'Remote record cannot confer execution');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
