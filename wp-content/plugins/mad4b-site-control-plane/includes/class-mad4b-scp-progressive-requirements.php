@@ -176,10 +176,52 @@ final class MAD4B_SCP_Progressive_Requirements {
         $result['catalog_observation']=array('context'=>$context,'scope'=>'current_runtime_request',
             'cross_context_completeness_proven'=>false,'isolation_observation'=>$isolation,
             'authorizing'=>false);
+        if($context==='mcp_protocol_hotpath'&&true===($input['federated']??false)&&
+            class_exists('MAD4B_Company_Environment_Registry_V2',false)&&MAD4B_Company_Environment_Registry_V2::admin()){
+            $path='/run/mad4b-native-abilities/wpcli-catalog-context.json';
+            $record=null;
+            if(is_file($path)&&!is_link($path)&&is_readable($path)&&fileowner($path)===0&&(fileperms($path)&0022)===0)
+                $record=json_decode(file_get_contents($path),true);
+            $result['catalog_observation']['wp_cli_comparison']=self::compare_context_observation($catalog['operations'],$record);
+        }
 		$result['read_only'] = true;
 		$result['authorizing'] = false;
 		return $result;
 	}
+
+    /** Compare opaque exact identity hashes; do not expose isolated routes or grant access. */
+    public static function compare_context_observation(array $rows,$record){
+        $out=array('state'=>'UNAVAILABLE','authorizing'=>false,'cross_context_completeness_proven'=>false);
+        if(!is_array($record)||($record['contract']??'')!=='mad4b.catalog-context-observation.v1'||
+            ($record['context']??'')!=='wp_cli'||($record['authorizing']??null)!==false||
+            ($record['state']??'')!=='OBSERVED'||!is_int($record['observed_at']??null)||
+            !is_array($record['identities']??null))return $out;
+        if($record['observed_at']>time()+60||time()-$record['observed_at']>1200){
+            $out['state']='STALE_OBSERVATION';return $out;
+        }
+        $current=array('wordpress_abilities_runtime'=>array(),'rest_routes'=>array());
+        foreach($rows as $row){
+            $source=$row['capability_family']??'';
+            if(isset($current[$source])&&is_string($row['id']??null))$current[$source][hash('sha256',$row['id'])]=true;
+        }
+        $summary=array();
+        foreach($current as $source=>$now){
+            $ids=$record['identities'][$source]??null;
+            if(!is_array($ids)||array_values($ids)!==$ids)return $out;
+            $prior=array();
+            foreach($ids as $id){
+                if(!is_string($id)||!preg_match('/^[a-f0-9]{64}$/D',$id)||isset($prior[$id]))return $out;
+                $prior[$id]=true;
+            }
+            $summary[$source]=array('wp_cli_count'=>count($prior),'current_count'=>count($now),
+                'shared_count'=>count(array_intersect_key($prior,$now)),
+                'wp_cli_only_count'=>count(array_diff_key($prior,$now)),
+                'current_only_count'=>count(array_diff_key($now,$prior)),
+                'union_count'=>count($prior+$now));
+        }
+        $out['state']='EXACT_IDENTITY_COMPARISON';$out['observed_at']=$record['observed_at'];$out['sources']=$summary;
+        return $out;
+    }
 
     /** Only exact operation mappings. A central planning observation is not execution admission. */
     private static function company_original_route_preview(array $scope) {
