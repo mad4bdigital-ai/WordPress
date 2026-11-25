@@ -16,6 +16,10 @@ function wp_unschedule_event( ...$args ) { $GLOBALS['scheduled'] = 0; }
 function wp_schedule_single_event( $when, $hook ) { $GLOBALS['scheduled'] = $when; return true; }
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 class WP_Error { private $code; public function __construct( $code = 'fixture_error', $message = '' ) { $this->code = $code; } public function get_error_code() { return $this->code; } }
+class MAD4B_SCP_Policy {static $admin=false;static function can_admin(){return self::$admin;}}
+class MAD4B_SCP_Capability_Descriptor_Registry {const CONSUMER_BINDING_CONTRACT='mad4b.capability-descriptor-consumer-binding.v1';const CONTRACT='mad4b.capability-descriptor.v2';const GENERATION_CONTRACT='mad4b.capability-generation-roots.v1';}
+class MAD4B_SCP_Servers {static $calls=0;static $records=[];static function registration_status(){++self::$calls;return self::$records;}}
+require dirname(__DIR__).'/includes/class-mad4b-scp-server-registration-evidence.php';
 class MAD4B_SCP_Site_Profile {
  static $environment = 'staging'; static $digest = 'profile1';
  static function configured() { return true; } static function current_environment() { return self::$environment; }
@@ -91,7 +95,7 @@ class MAD4B_SCP_Provider_Compatibility_Certification {
   if ( self::$invalid === $id ) return new WP_Error();
   $base = array( 'risk' => 'read', 'structural_compatible' => true, 'read_eligible' => true, 'surface_exposed' => true, 'capability_contract_digest' => str_repeat( 'b', 64 ) );
   return array( 'contract' => 'mad4b.provider-capability-certification-result.v1', 'provider_id' => $id, 'artifact' => array( 'runtime_artifact_fingerprint' => hash( 'sha256', self::$version . $id ), 'installed_version' => self::$version ), 'capabilities' => array(
-   'read' => $base,
+   'read' => array_merge($base,['abilities'=>[$id.'/read-item',$id.'/latent-item'],'mounted_abilities'=>[$id.'/read-item']]),
    'write' => array_merge( $base, array( 'risk' => 'bounded_write', 'read_eligible' => false, 'write_eligible' => self::$verified, 'reversible' => true, 'behavioral_evidence' => array( 'behavioral_verified' => self::$verified, 'rollback_verified' => self::$verified ) ) ),
    'broken' => array_merge( $base, array( 'structural_compatible' => false, 'read_eligible' => false ) ),
    'malformed' => self::$malformed ? 'invalid' : array_merge( $base, array( 'read_eligible' => false ) ),
@@ -134,6 +138,19 @@ check( 'NO_OP' === $ready['providers']['alpha']['capabilities']['read']['remedia
 check( 1 === $ready['providers']['alpha']['remediation_lane_counts']['GOVERNED_CANARY_REQUIRED'], 'Per-provider operator lane counts lost high-risk separation' );
 check( 'ISOLATED' === $ready['providers']['alpha']['capabilities']['broken']['state'], 'Broken capability was not isolated' );
 check( ! $ready['authorizing'] && ! $ready['production_mutation'], 'Observation claimed authority' );
+$admission_args=['provider_id'=>'alpha','include_admission'=>true];
+check(is_wp_error(MAD4B_SCP_Adaptive_Runtime_Convergence::status($admission_args))&&MAD4B_SCP_Servers::$calls===0,'non-admin cannot observe registration evidence');
+MAD4B_SCP_Policy::$admin=true;
+$name='alpha/read-item';$binding=['contract'=>MAD4B_SCP_Capability_Descriptor_Registry::CONSUMER_BINDING_CONTRACT,'consumer'=>'servers','descriptor_contract'=>MAD4B_SCP_Capability_Descriptor_Registry::CONTRACT,'generation_contract'=>MAD4B_SCP_Capability_Descriptor_Registry::GENERATION_CONTRACT,'ability_name'=>$name,'execution_lane'=>'read','authorizing'=>false,'authority_snapshot_is_grant'=>false,'authority_revalidation_required'=>true,'input_schema_sha256'=>str_repeat('a',64),'classification_sha256'=>str_repeat('b',64),'descriptor_sha256'=>str_repeat('c',64),'generation_roots'=>['contract_root'=>str_repeat('d',64),'site_root'=>str_repeat('e',64)]];
+MAD4B_SCP_Servers::$records=['mad4b-chatgpt'=>['registered'=>true,'materialized'=>true,'capability_descriptor_evidence'=>['bindings'=>[$name=>$binding]],'catalog_evidence'=>['observed'=>true,'ready'=>true,'actual_abilities'=>[$name]]]];
+$writes=$GLOBALS['writes'];$view=MAD4B_SCP_Adaptive_Runtime_Convergence::status($admission_args);$ad=$view['providers']['alpha']['admission_observation'];
+check($ad['items']['read']['abilities'][$name]['native_mounted']&&$ad['items']['read']['abilities'][$name]['registration']['servers']['mad4b-chatgpt']['state']==='ADAPTER_INVENTORY_VERIFIED','exact mounted ability links native and catalog evidence');
+check(!$ad['items']['read']['abilities']['alpha/latent-item']['native_mounted']&&$ad['items']['read']['abilities']['alpha/latent-item']['registration']['state']==='NO_EXACT_ADMISSION_OBSERVED','latent ability is distinct from observed registration');
+check(!$ad['tools_list_proven']&&!$ad['tools_call_proven']&&!$ad['authorizing']&&$writes===$GLOBALS['writes'],'admission is observation only');
+check(!isset($ready['providers']['alpha']['admission_ability_map'])&&!isset($ready['providers']['alpha']['admission_observation']),'default read does not expose admission detail');
+$summary=MAD4B_SCP_Adaptive_Runtime_Convergence::status($admission_args+['include_capabilities'=>false]);check(!isset($summary['providers']['alpha']['admission_observation']['items']),'summary does not expose admission rows');
+MAD4B_SCP_Policy::$admin=false;
+
 check( 1 === MAD4B_SCP_Runtime_Convergence::$calls && 1 === MAD4B_SCP_Skill_Provider_Discovery::$calls, 'Core or Managed Skills convergence repeated across slices' );
 $core_registry = $GLOBALS['options'][MAD4B_SCP_Adaptive_Runtime_Convergence::OPTION];
 check( ! empty( $core_registry['core_enqueued_generation'] ), 'Core convergence generation marker was not persisted across slices' );

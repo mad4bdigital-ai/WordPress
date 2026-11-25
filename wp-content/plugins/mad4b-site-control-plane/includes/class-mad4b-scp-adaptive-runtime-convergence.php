@@ -55,6 +55,7 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			'input_schema' => array( 'type' => 'object', 'properties' => array(
 				'provider_id' => array( 'type' => 'string', 'maxLength' => 80 ),
 				'include_capabilities' => array( 'type' => 'boolean' ),
+                'include_admission' => array('type'=>'boolean'),
 				'limit' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 20 ),
 				'after_provider' => array( 'type' => 'string', 'maxLength' => 80 ),
 				'expected_receipt_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
@@ -421,6 +422,38 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
         return array('scope'=>'observed_provider_capabilities','state_counts'=>$counts,'count'=>count($rows),'items'=>$rows,'planner_invoked'=>false,'probe_scheduled'=>false,'authorizing'=>false);
     }
 
+    private static function admission_ability_map(array $row) {
+        $declared=array();$mounted=array();
+        foreach($row['abilities'] as $name)if(is_string($name)&&preg_match('#^[a-z][a-z0-9._-]*/[a-z][a-z0-9._-]+$#D',$name))$declared[$name]=true;
+        foreach($row['mounted_abilities'] as $name)if(is_string($name)&&isset($declared[$name]))$mounted[$name]=true;
+        ksort($declared);ksort($mounted);
+        return array('declared'=>array_keys($declared),'mounted'=>array_keys($mounted));
+    }
+
+    /** Joins sealed provider mapping to already observed request-local registration.
+     * Does not construct a server, invoke an ability or assert protocol acceptance. */
+    private static function qualification_admission(array $observation,$registrations,$details) {
+        $out=array('state'=>'AWAIT_CURRENT_OBSERVATION','scope'=>'current_request_registration_only','items'=>array(),'state_counts'=>array(),'authorizing'=>false,'tools_list_proven'=>false,'tools_call_proven'=>false);
+        if(!empty($observation['observation_current'])) {
+            $out['state']=is_array($registrations)?'OBSERVED':'REGISTRATION_OBSERVATION_UNAVAILABLE';
+            foreach($observation['capabilities'] as $id=>$capability) {
+                $mapping=$observation['admission_ability_map'][$id]??null;$rows=array();
+                if(!is_array($mapping))$state='ABILITY_MAPPING_UNOBSERVED';
+                elseif(!is_array($registrations))$state='REGISTRATION_OBSERVATION_UNAVAILABLE';
+                else {
+                    $state='EXACT_ABILITY_MAPPING_OBSERVED';
+                    foreach($mapping['declared'] as $name) {
+                        $rows[$name]=array('native_mounted'=>in_array($name,$mapping['mounted'],true),'registration'=>MAD4B_SCP_Server_Registration_Evidence::observe_ability_admission($name,$registrations));
+                    }
+                }
+                $out['state_counts'][$state]=($out['state_counts'][$state]??0)+1;
+                if($details)$out['items'][$id]=array('state'=>$state,'abilities'=>$rows,'authorizing'=>false);
+            }
+        }
+        if(!$details)unset($out['items']);
+        return $out;
+    }
+
 	public static function observe() {
 		if ( ! self::eligible() || ! class_exists( 'MAD4B_SCP_Runtime_Maintenance_Lease', false ) ) return;
 		$lock = MAD4B_SCP_Runtime_Maintenance_Lease::acquire( 'adaptive_runtime_observation' );
@@ -557,9 +590,10 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 						'state' => 'ISOLATED', 'error_code' => 'provider_observation_failed', 'capabilities' => array(), 'authorizing' => false, 'observed_at' => gmdate( 'c' ) );
 					continue;
 				}
-				$capabilities = array(); $diff = array();
+				$capabilities = array(); $diff = array(); $ability_map=array();
 				foreach ( $assessment['capabilities'] ?? array() as $id => $row ) {
 					$capabilities[ $id ] = self::reduce_capability( is_array( $row ) ? $row : array() );
+                    if(is_array($row)&&is_array($row['abilities']??null)&&is_array($row['mounted_abilities']??null)) $ability_map[$id]=self::admission_ability_map($row);
 					$old = $registry['providers'][ $provider ]['capabilities'][ $id ] ?? array();
 					$diff[ $id ] = empty( $old ) ? 'new_capability' : ( ( $old['contract_digest'] ?? '' ) === $capabilities[ $id ]['contract_digest'] ? 'contract_unchanged' : 'contract_changed' );
 				}
@@ -568,7 +602,7 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
                     $assessment['artifact']['runtime_artifact_fingerprint']??'',($previous['profile_digest']??null)===$profile_digest);
 				$registry['providers'][ $provider ] = array( 'contract' => self::RECEIPT_CONTRACT, 'provider_id' => $provider, 'generation' => $generation, 'observation_epoch' => $epoch,
 					'artifact_fingerprint' => $assessment['artifact']['runtime_artifact_fingerprint'] ?? '', 'installed_version' => $assessment['artifact']['installed_version'] ?? '',
-					'capabilities' => $capabilities, 'capability_diff' => $diff, 'qualification_diff' => $qualification_diff, 'observed_at' => gmdate( 'c' ), 'authorizing' => false );
+					'capabilities' => $capabilities, 'capability_diff' => $diff, 'qualification_diff' => $qualification_diff, 'admission_ability_map'=>$ability_map, 'observed_at' => gmdate( 'c' ), 'authorizing' => false );
 			}
 			$cursor += self::SLICE_SIZE; $pending = $cursor < count( $providers );
 			if ( ! $pending ) {
@@ -678,7 +712,7 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 	private static function valid_registry( $registry ) { return is_array( $registry ) && self::CONTRACT === ( $registry['contract'] ?? '' ) && is_array( $registry['providers'] ?? null ) && is_string( $registry['seal'] ?? null ) && hash_equals( self::seal( $registry ), $registry['seal'] ); }
 
 	public static function status( $input = array() ) {
-		if ( ! is_array( $input ) || array_diff( array_keys( $input ), array( 'provider_id', 'include_capabilities', 'limit', 'after_provider', 'expected_receipt_sha256' ) ) ) {
+		if ( ! is_array( $input ) || array_diff( array_keys( $input ), array( 'provider_id', 'include_capabilities', 'limit', 'after_provider', 'expected_receipt_sha256', 'include_admission' ) ) ) {
 			return new WP_Error( 'mad4b_adaptive_runtime_input_invalid', 'Unsupported adaptive runtime selector.' );
 		}
 		foreach ( array( 'provider_id', 'after_provider' ) as $selector ) {
@@ -690,6 +724,9 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 		if ( isset( $input['limit'] ) && ( ! is_int( $input['limit'] ) || $input['limit'] < 1 || $input['limit'] > 20 ) ) return new WP_Error( 'mad4b_adaptive_runtime_input_invalid', 'Invalid page limit.' );
 		if ( isset( $input['include_capabilities'] ) && ! is_bool( $input['include_capabilities'] ) ) return new WP_Error( 'mad4b_adaptive_runtime_input_invalid', 'Invalid capability selection.' );
 		if ( isset( $input['expected_receipt_sha256'] ) && ( ! is_string( $input['expected_receipt_sha256'] ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $input['expected_receipt_sha256'] ) ) ) return new WP_Error( 'mad4b_adaptive_runtime_input_invalid', 'Invalid observation digest.' );
+        if(array_key_exists('include_admission',$input)&&!is_bool($input['include_admission']))return new WP_Error('mad4b_adaptive_runtime_input_invalid','Invalid admission selection.');
+        $include_admission=($input['include_admission']??false)===true;
+        if($include_admission&&(!class_exists('MAD4B_SCP_Policy',false)||MAD4B_SCP_Policy::can_admin()!==true))return new WP_Error('mad4b_adaptive_runtime_admission_admin_required','Admission observation requires the existing administrator policy.');
 		$registry = get_option( self::OPTION, array() );
 		$valid = self::valid_registry( $registry );
 		if ( ! $valid ) $registry = array( 'state' => 'NOT_OBSERVED', 'providers' => array() );
@@ -719,6 +756,8 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 			&& ( $registry['build_stamp'] ?? '' ) === self::stamp()
 			&& class_exists( 'MAD4B_SCP_Site_Profile', false ) && ( $registry['profile_digest'] ?? '' ) === MAD4B_SCP_Site_Profile::profile_digest();
 		if ( $valid && ! $current ) $registry['state'] = 'STALE_OBSERVATION';
+        $registrations=null;
+        if($include_admission&&$current&&class_exists('MAD4B_SCP_Servers',false)&&class_exists('MAD4B_SCP_Server_Registration_Evidence',false)){try{$registrations=MAD4B_SCP_Servers::registration_status();}catch(Throwable $e){}}
 		foreach ( $registry['providers'] as $provider_id=>&$observation ) {
 			if ( ! is_array( $observation ) || ! is_array( $observation['capabilities'] ?? null ) ) { $observation = array( 'state' => 'ISOLATED', 'error_code' => 'malformed_provider_observation', 'capabilities' => array() ); }
 			$observation['observation_current'] = $current && ! empty( $registry['observation_epoch'] ) && ( $observation['observation_epoch'] ?? '' ) === $registry['observation_epoch'];
@@ -740,6 +779,8 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
             if (!$observation['observation_current']) unset($observation['qualification_diff']);
             $observation['qualification_work']=self::qualification_work($provider_id,$observation);
             if(!$details)unset($observation['qualification_work']['items']);
+            if($include_admission)$observation['admission_observation']=self::qualification_admission($observation,is_array($registrations)?$registrations:null,$details);
+            unset($observation['admission_ability_map']);
             if (isset($observation['qualification_diff'])) $observation['qualification_diff_counts']=array_count_values(array_column($observation['qualification_diff'],'state'));
 			if ( ! $details ) unset( $observation['capabilities'], $observation['capability_diff'], $observation['qualification_diff'] );
 		}
