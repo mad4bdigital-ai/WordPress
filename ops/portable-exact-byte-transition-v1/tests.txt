@@ -1,0 +1,13 @@
+PASS empty
+PASS unknown
+PASS unselected
+PASS tamper
+PASS root
+PASS missing
+PASS legacy_missing
+PASS drift
+PASS legacy_drift
+PASS symlink
+PASS loaded
+PASS selection
+PASS exact original versus canonical actual hook registration and CSS eligibility (16 hooks)
