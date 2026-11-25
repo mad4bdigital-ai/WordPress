@@ -1,0 +1,6 @@
+977dd2b55b1d45cbacfc936778935119ee672117aa97a86dac1fcb3db73b3348  bin/company-cache-control-readiness-v1.py
+d95fe745d04b661dad5a64ba65d7845bea3ca7b075b640a66cd0ce9ac81cdacb  bin/company-form6-asset-cache-reconciler-v1.py
+72f22126b82b0756c59c678cb80b79edeb6495466c88feab1e884df8ab56eb3a  bin/company-optional-authorization-worker.py
+39cb708affd3b6fd10f40fcef38ee2aba9756be27d7cd95d1b93a21f84feea5b  bin/host-visitor-stability-slo.py
+b994b3c00812ee6ebc5f9a31d9c46dbee3d3c74a14a39010464bdd8ab6bc010a  diagnostics/run-native-lazy-renew.sh
+f8337fc2fd4a5421843fa58a1e02e23b82c09bb9eace25367a89439d5c677f84  systemd/mad4b-host-visitor-stability.service.d/50-stable-runtime-path.conf

@@ -1,0 +1,83 @@
+{
+  "baseline_changed": false,
+  "checked_protected_files": 18,
+  "contract": "mad4b.supplier-admission-bound-review-evidence.v1",
+  "exact_current_dependency_hashes": {
+    "mad4b-accommodation-weight-policies-v1.php": "747cbc08a2f6009d41a2a63eb9406ba2be44ae3f5cb3f7138d56fb517f29efb6",
+    "mad4b-package-company-self-supplier-v1.php": "44580c82767d8375120ca8843923680550a87a7b072936a3ee9bf1b677ff53dd",
+    "mad4b-package-cost-receipt-gate-v1.php": "8198bd84e8a88e2b7e3ca468da8b3fe7caa569db7c17d29c27b754a159e7797d",
+    "mad4b-package-stage-sourcing-v1.php": "fe3258a09d81e3a7b3062d108fd0db2d9cc852f5858e707ecf2f480896fa338b",
+    "mad4b-package-supplier-admission-v1.php": "03f5ba93c98d1c36b0d6caddc277652003cb98a46ebd1fb9af0aef785b1651e5"
+  },
+  "guard_code_sha256": "87ad94134b88ad5b2031c80a52a3227e121401ffde16b1dcb3a2ce0fcff4731c",
+  "guard_manifest_sha256": "3dc7ebb68bf081eebad9b1a51133a25c7b8af794218bbc1daf3e95587a2f43eb",
+  "guard_proposal_sha256": "1d2db6d20127214601d8d15540d81553a3c85f5f420d9a80cbeb5e2f140d042f",
+  "guard_verdict": "DENIED_REGRESSION_OR_LIVE_DRIFT",
+  "isolated_fixture_sha256": "6a9c17b6599c4490a5e1f834c4da3f27347cf1938fdcac859264f653971a1382",
+  "isolated_negative_and_identity_cases_passed": 13,
+  "live_mutation": false,
+  "php83_source_lint_passed": 5,
+  "release_approved": false,
+  "review_evidence_sha256": "0d0735b7d6f1ba8d7a71c362c3337d9f959d0da7bacfa134e5bfdd599f114cbe",
+  "review_only": true,
+  "reviewed_development_head": "2a18da069aaeb38b6d5ea5c5fd4ac974a8f5199f",
+  "signed_transition_verified": false,
+  "site_evidence": [
+    {
+      "historical_receipt_sha256": "3ed48d613522b77bf0be9a49bfe4a2aefab85dbe60dc63c4a0e4f5b8405d9fba",
+      "historical_receipt_signed_authority_verified": false,
+      "pinned_to_intermediate_signed_transition_verified": false,
+      "recorded_at": "2026-11-23T19:52:53.553649+00:00",
+      "site": "Tours.dev",
+      "supplier_current_sha256": "03f5ba93c98d1c36b0d6caddc277652003cb98a46ebd1fb9af0aef785b1651e5",
+      "supplier_intermediate_sha256": "83d1921b73f0c0d3c0cf7c8310bd2f5b10c7c815eac8d254034b48725f095c6f",
+      "supplier_pinned_sha256": "cb0abe04aa7d269486a2bb204c73f9bff21cc8c931f2fffc9c283837a2ac9358",
+      "verified_pairs": [
+        {
+          "after_sha256": "747cbc08a2f6009d41a2a63eb9406ba2be44ae3f5cb3f7138d56fb517f29efb6",
+          "before_sha256": "e2e58fd85fc77050355e1575483b5b2ba40aa13c5f78847ae69d1305dbb30a26",
+          "name": "mad4b-accommodation-weight-policies-v1.php"
+        },
+        {
+          "after_sha256": "8198bd84e8a88e2b7e3ca468da8b3fe7caa569db7c17d29c27b754a159e7797d",
+          "before_sha256": "9f673b9424d0f01929f8753186d15305a34403bfad6bc26e51315e0410b3bbe7",
+          "name": "mad4b-package-cost-receipt-gate-v1.php"
+        },
+        {
+          "after_sha256": "03f5ba93c98d1c36b0d6caddc277652003cb98a46ebd1fb9af0aef785b1651e5",
+          "before_sha256": "83d1921b73f0c0d3c0cf7c8310bd2f5b10c7c815eac8d254034b48725f095c6f",
+          "name": "mad4b-package-supplier-admission-v1.php"
+        }
+      ]
+    },
+    {
+      "historical_receipt_sha256": "66641d5064dd8fe6589b3cb3cf8358a1c964680a4cc416fd6796825e62a8e0c6",
+      "historical_receipt_signed_authority_verified": false,
+      "pinned_to_intermediate_signed_transition_verified": false,
+      "recorded_at": "2026-11-23T19:54:21.673794+00:00",
+      "site": "Wayfatours",
+      "supplier_current_sha256": "03f5ba93c98d1c36b0d6caddc277652003cb98a46ebd1fb9af0aef785b1651e5",
+      "supplier_intermediate_sha256": "83d1921b73f0c0d3c0cf7c8310bd2f5b10c7c815eac8d254034b48725f095c6f",
+      "supplier_pinned_sha256": "cb0abe04aa7d269486a2bb204c73f9bff21cc8c931f2fffc9c283837a2ac9358",
+      "verified_pairs": [
+        {
+          "after_sha256": "747cbc08a2f6009d41a2a63eb9406ba2be44ae3f5cb3f7138d56fb517f29efb6",
+          "before_sha256": "e2e58fd85fc77050355e1575483b5b2ba40aa13c5f78847ae69d1305dbb30a26",
+          "name": "mad4b-accommodation-weight-policies-v1.php"
+        },
+        {
+          "after_sha256": "8198bd84e8a88e2b7e3ca468da8b3fe7caa569db7c17d29c27b754a159e7797d",
+          "before_sha256": "9f673b9424d0f01929f8753186d15305a34403bfad6bc26e51315e0410b3bbe7",
+          "name": "mad4b-package-cost-receipt-gate-v1.php"
+        },
+        {
+          "after_sha256": "03f5ba93c98d1c36b0d6caddc277652003cb98a46ebd1fb9af0aef785b1651e5",
+          "before_sha256": "83d1921b73f0c0d3c0cf7c8310bd2f5b10c7c815eac8d254034b48725f095c6f",
+          "name": "mad4b-package-supplier-admission-v1.php"
+        }
+      ]
+    }
+  ],
+  "state": "EVIDENCE_BOUND_AWAITING_INDEPENDENT_SIGNED_TRANSITION",
+  "test_scope": "exact observed cost validator and supplier file; no positive authority or live full inspect certification"
+}

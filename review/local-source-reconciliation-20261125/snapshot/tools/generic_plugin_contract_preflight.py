@@ -1,0 +1,81 @@
+"""Generic plugin contract preflight: pure package and state comparisons.
+Inputs are observations, not signed claims. Never dispatch or authorize.
+"""
+import hashlib
+import re
+from urllib.parse import urlsplit
+
+from generic_plugin_source_review import build_candidate
+
+class ContractError(ValueError):
+    pass
+
+def require(ok, code):
+    if not ok:
+        raise ContractError(code)
+
+def exact_digest(value):
+    return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value) is not None
+
+def validate_scope(target, uuid, resolver_result):
+    require(isinstance(target, str) and re.fullmatch(r"[a-z0-9-]+:(staging|production)",target), "TARGET_INVALID")
+    require(isinstance(uuid,str) and re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}",uuid),"SITE_UUID_INVALID")
+    require(isinstance(resolver_result,dict), "DESTINATION_OBSERVATION_INVALID")
+    dest=resolver_result.get("destination")
+    if dest is None:
+        return None
+    require(isinstance(dest,dict) and resolver_result.get("state")=="DESTINATION_VERIFIED_EXACT_RELEASE_GRANT_REQUIRED",
+            "DESTINATION_OBSERVATION_UNRECOGNIZED")
+    company,environment=target.split(":")
+    require(dest.get("company_id")==company and dest.get("environment")==environment
+            and dest.get("site_uuid")==uuid and exact_digest(dest.get("binding_fingerprint")),
+            "DESTINATION_SCOPE_MISMATCH")
+    origin=dest.get("canonical_origin")
+    require(isinstance(origin,str), "ORIGIN_INVALID")
+    u=urlsplit(origin)
+    require(u.scheme=="https" and u.hostname and not u.username and not u.password
+            and not u.query and not u.fragment and not u.path, "ORIGIN_INVALID")
+    require(dest.get("provider") in ("registry_ssh_wpcli","docker_wpcli"), "DESTINATION_PROVIDER_UNKNOWN")
+    return {k:dest.get(k) for k in ("company_id","environment","site_id","site_uuid","canonical_origin","binding_id","binding_fingerprint","provider","host_id")}
+
+def package_preflight(repo, plugin, commit, review_version=None, archive=None):
+    record, expected=build_candidate(repo,plugin,commit,review_version)
+    if archive is not None:
+        require(isinstance(archive,bytes) and len(archive)==len(expected),"ARCHIVE_SIZE_MISMATCH")
+        require(archive==expected,"ARCHIVE_SOURCE_MISMATCH")
+    return {**record,"archive_review_match":True,"stored_archive_compared":archive is not None}
+
+def contract_preflight(repo, plugin, commit, review_version, target, uuid, resolver_result, archive=None):
+    package=package_preflight(repo,plugin,commit,review_version,archive)
+    destination=validate_scope(target,uuid,resolver_result)
+    return {"contract":"mad4b.generic-plugin-install-preflight.v1",
+            "state":"PACKAGE_REVIEW_MATCHED_NOT_ADMITTED",
+            "package":package,"target":target,"site_uuid":uuid,"destination":destination,
+            "destination_observation_state":resolver_result.get("state","UNKNOWN"),
+            "blockers":(["ORIGINAL_DESTINATION_NOT_ESTABLISHED"] if destination is None else [])+
+              ["ORIGINAL_RELEASE_REGISTRATION_REQUIRED","ORIGINAL_EXECUTION_AUTHORIZATION_REQUIRED",
+               "ORIGINAL_INDEPENDENT_READBACK_REQUIRED"],
+            "release_registered":False,"execution_authorized":False,"job_verified":False,
+            "original_313_certified":False,"mutation_performed":False,"dispatch_performed":False}
+
+def compare_plugin_state(expected, observed):
+    """Compare supplied pre/post state observations; does not authenticate their origin.
+    Supports restoring an installed plugin or an originally absent plugin.
+    """
+    fields={"site_uuid","canonical_origin","environment","binding_fingerprint","plugin_slug",
+            "status","version","tree_sha256","plugin_directory_exists"}
+    def valid(row):
+        if not isinstance(row,dict) or set(row)!=fields: return False
+        if not exact_digest(row["binding_fingerprint"]): return False
+        if row["status"]=="not_installed":
+            return row["version"]=="" and row["tree_sha256"]=="" and row["plugin_directory_exists"] is False
+        return (row["status"] in ("active","inactive") and isinstance(row["version"],str)
+                and bool(row["version"]) and exact_digest(row["tree_sha256"])
+                and row["plugin_directory_exists"] is True)
+    require(valid(expected) and valid(observed),"PLUGIN_STATE_OBSERVATION_INVALID")
+    differences=sorted(k for k in fields if expected[k]!=observed[k])
+    return {"contract":"mad4b.generic-plugin-state-comparison.v1",
+            "state":"OBSERVATIONS_MATCH" if not differences else "OBSERVATIONS_DIFFER",
+            "different_fields":differences,"comparison_only":True,
+            "independent_observation_authenticated":False,"database_restoration_verified":False,
+            "original_313_certified":False,"execution_authorized":False}

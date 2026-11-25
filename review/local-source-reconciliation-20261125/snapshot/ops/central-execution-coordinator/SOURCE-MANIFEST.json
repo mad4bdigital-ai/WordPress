@@ -1,0 +1,221 @@
+{
+  "approval_created": false,
+  "code_files": [
+    {
+      "bytes": 10264,
+      "sha256": "7b81aeb48b05e0683c80b9712acccdab977664f44b182afc36038e37c774bb63",
+      "source_path": "/opt/mad4b/operations/execution-preflight/optional_wpcli_scheduler.py",
+      "tracked_path": "ops/central-execution-coordinator/optional_wpcli_scheduler.py"
+    },
+    {
+      "bytes": 6192,
+      "sha256": "7bd47ddeef968e40fe5db90cdb4d0fa858e3e0ef92d4ad7230dab716e9d2d9e4",
+      "source_path": "/opt/mad4b/operations/execution-preflight/execution_dependency_review.py",
+      "tracked_path": "ops/central-execution-coordinator/execution_dependency_review.py"
+    },
+    {
+      "bytes": 1756,
+      "sha256": "69a5083203e20fa0d6c475818359aa7b94779562d644b397301315cbe4f319ee",
+      "source_path": "/opt/mad4b/operations/execution-preflight/publish_execution_dependency_review.py",
+      "tracked_path": "ops/central-execution-coordinator/publish_execution_dependency_review.py"
+    },
+    {
+      "bytes": 6137,
+      "sha256": "643a077073ccbc2be74988255ac079de687253b7c808526fededf3cc09105a9d",
+      "source_path": "/opt/mad4b/operations/execution-preflight/unified_source_inventory.py",
+      "tracked_path": "ops/central-execution-coordinator/unified_source_inventory.py"
+    },
+    {
+      "bytes": 5625,
+      "sha256": "08549575c3764eeb138a7a41e601198cee5df1f09f9d7f99a957d7d1a38f79de",
+      "source_path": "/opt/mad4b/operations/execution-preflight/original_execution_observations.py",
+      "tracked_path": "ops/central-execution-coordinator/original_execution_observations.py"
+    },
+    {
+      "bytes": 4407,
+      "sha256": "26068d707210b758c98fa0c3f066b23624e8eb4e3358e5539d8a0ec961a334c4",
+      "source_path": "/opt/mad4b/operations/execution-preflight/release_review_plan.py",
+      "tracked_path": "ops/central-execution-coordinator/release_review_plan.py"
+    },
+    {
+      "bytes": 2437,
+      "sha256": "182bc6554ffd4193b97c6e5a42ceb54dfdb46e850ae7077bd54ea6686d70ea03",
+      "source_path": "/opt/mad4b/operations/execution-preflight/release_snapshot_review.py",
+      "tracked_path": "ops/central-execution-coordinator/release_snapshot_review.py"
+    },
+    {
+      "bytes": 3688,
+      "sha256": "186a0d944be050af12d8295d45ff62a66280b18805a5ccdea8febc5c3f5505f1",
+      "source_path": "/opt/mad4b/operations/execution-preflight/release_impact_review.py",
+      "tracked_path": "ops/central-execution-coordinator/release_impact_review.py"
+    },
+    {
+      "bytes": 4544,
+      "sha256": "f4389d54b66a89b0c817c41cf1627ae2d3fb41c7aec11f1b12116f4d62354809",
+      "source_path": "/opt/mad4b/operations/execution-preflight/test_optional_wpcli_scheduler.py",
+      "tracked_path": "ops/central-execution-coordinator/test_optional_wpcli_scheduler.py"
+    },
+    {
+      "bytes": 4557,
+      "sha256": "19688233a7c63c6abdbeb96313b40776325ba1d0b09f392fe2fcd54d87035eb4",
+      "source_path": "/opt/mad4b/operations/execution-preflight/test_execution_dependency_review.py",
+      "tracked_path": "ops/central-execution-coordinator/test_execution_dependency_review.py"
+    },
+    {
+      "bytes": 693,
+      "sha256": "926005baab59e218e200ca33e5eac3edc797dee33dfcd969c95cd1bd6c339f36",
+      "source_path": "/opt/mad4b/operations/execution-preflight/test_publish_execution_dependency_review.py",
+      "tracked_path": "ops/central-execution-coordinator/test_publish_execution_dependency_review.py"
+    },
+    {
+      "bytes": 854,
+      "sha256": "b7199a181be6dd54de1a66c15ea8aa9e0866ceb67ce99e2cf403b99365d43e7b",
+      "source_path": "/opt/mad4b/operations/execution-preflight/test_unified_source_inventory.py",
+      "tracked_path": "ops/central-execution-coordinator/test_unified_source_inventory.py"
+    },
+    {
+      "bytes": 1475,
+      "sha256": "2d40fdfb82979cc16376860188c1cfc962912d39edf6bfbc32da6496089c24a3",
+      "source_path": "/opt/mad4b/operations/execution-preflight/test_original_execution_observations.py",
+      "tracked_path": "ops/central-execution-coordinator/test_original_execution_observations.py"
+    },
+    {
+      "bytes": 1748,
+      "sha256": "9afc43db7bcc031b0042d81534c1bed25c83e7ba7d63a1c5f9e0877f1c8fa7f7",
+      "source_path": "/opt/mad4b/operations/execution-preflight/test_release_review_plan.py",
+      "tracked_path": "ops/central-execution-coordinator/test_release_review_plan.py"
+    },
+    {
+      "bytes": 950,
+      "sha256": "cd2b7431827d16ff4800baa5988fac4193a1e8bfad3a503332acff3dc21d59ae",
+      "source_path": "/opt/mad4b/operations/execution-preflight/test_release_impact_review.py",
+      "tracked_path": "ops/central-execution-coordinator/test_release_impact_review.py"
+    },
+    {
+      "bytes": 2204,
+      "sha256": "15ce0cfb4d47e2a71b5da08484f318cd8aff018596ee2c1d3a9bba73d98c9137",
+      "source_path": "/opt/mad4b/operations/execution-preflight/test_diagnostic_execution_contract.py",
+      "tracked_path": "ops/central-execution-coordinator/test_diagnostic_execution_contract.py"
+    },
+    {
+      "bytes": 2569,
+      "sha256": "46f37fba2b1e8e1003f214cc666831f4e09a64c80184428c099a76c7e69ae1ba",
+      "source_path": "/opt/mad4b-company-transport/diagnostic_execution_contract.py",
+      "tracked_path": "ops/central-execution-coordinator/diagnostic_execution_contract.py"
+    },
+    {
+      "bytes": 348,
+      "sha256": "d20bc32dc64b3468ff95b914885a28d21937d230764c521c7f6f4cacd8db840e",
+      "source_path": "/etc/systemd/system/mad4b-optional-wpcli-scheduler.service",
+      "tracked_path": "ops/central-execution-coordinator/mad4b-optional-wpcli-scheduler.service"
+    },
+    {
+      "bytes": 212,
+      "sha256": "0f30263a126ca954e8165fb4598c998219400ce15c50bed0b8df30f9cf8908c8",
+      "source_path": "/etc/systemd/system/mad4b-optional-wpcli-scheduler.timer",
+      "tracked_path": "ops/central-execution-coordinator/mad4b-optional-wpcli-scheduler.timer"
+    },
+    {
+      "bytes": 289,
+      "sha256": "2d964f24c019241ad99500e8d091dc22a0efb0d07dd985498f6836421f2173ef",
+      "source_path": "/etc/systemd/system/mad4b-optional-wpcli-scheduler.path",
+      "tracked_path": "ops/central-execution-coordinator/mad4b-optional-wpcli-scheduler.path"
+    },
+    {
+      "bytes": 211,
+      "sha256": "380f1670f866fc7765a4b8b69f9158f9cc105159d0b2481cfaf0328d7dc84df4",
+      "source_path": "/etc/systemd/system/mad4b-optional-wpcli-scheduler.service.d/98-dependency-review.conf",
+      "tracked_path": "ops/central-execution-coordinator/98-dependency-review.conf"
+    }
+  ],
+  "contract": "mad4b.central-coordinator-local-source-reconciliation.v1",
+  "guard_checks": [
+    {
+      "component": "305_intake",
+      "exact_review_bytes_match": true,
+      "observed_sha256": "24f78c1a6837b72e362574b8ceabd4307642a57eb4afe634db12fa970147dfb2",
+      "pinned_sha256": "824dabcb50a2ae7ed3a19b377be59417dfafec88890ac1ab2321b60eea6eb3f3",
+      "signed_approval_verified": false
+    },
+    {
+      "component": "313_v4",
+      "exact_review_bytes_match": true,
+      "observed_sha256": "0b15f17c578a5e4ca706cfe3c81203019f03d452312f5b176e572902ec82a685",
+      "pinned_sha256": "84e6e367d440d2a2a930cb07433bc53b439f07074eef2f70aa87fcec2bebf091",
+      "signed_approval_verified": false
+    },
+    {
+      "component": "306_broker",
+      "exact_review_bytes_match": true,
+      "observed_sha256": "ac9c89d13e31541234af8d5e072eb3bbc2b1b7f64d634f29cdd0400a74e08f4b",
+      "pinned_sha256": "d52bf4234540419c092238d17673dcce819c4f566d847eb02b878a0fa4ced4f9",
+      "signed_approval_verified": false
+    },
+    {
+      "component": "313_worker_preclaim",
+      "exact_review_bytes_match": true,
+      "observed_sha256": "fff6357ccff200b405fd60e403f2bac0dc6b868de0df79df00b37126a47f1787",
+      "pinned_sha256": "c98aa36ee312dc96589474540216cefee6831b0df4c2acd522be6083579811b8",
+      "signed_approval_verified": false
+    }
+  ],
+  "hold_reason": "ISSUER_SIGNED_RESULT_UNCONFIRMED",
+  "hold_sha256": "c9f60833f1be5bdc8813bf7e21a0f22b672491c9cc4ae2d2f14d2fdd3aa33462",
+  "original_guard_review_commit": "d0457de315161a15dc7e28b5a8578e931718ff38",
+  "original_registry_modified": false,
+  "registry_commit_references": {
+    "additional_provider_source_commit": "c8c4e3dac55da8c0c8f7c455dd70a1570e7ac406",
+    "host312_enrollment_source_commit": "e895e4709a49fd694c5ae53c3e76b1d86ff11025",
+    "host_source_provider_source_commit": "b67cc0d7c6721a860ffaac044a3cc93600d31eee",
+    "host_v2_additive_upgrade_commit": "aae7cb57663a8235912b2978b69453675e1dbc46",
+    "host_v6_additive_upgrade_commit": "b1e60e3bc3b379f11f70e7e50af2238a52a5e1a4",
+    "host_v7_additive_upgrade_commit": "fe0c842bb3b0683e7a072630fe66f3d6a08340e9",
+    "host_v8_additive_upgrade_commit": "f32983c106d9a713a97bd153c086d269bc8be6f8",
+    "installed_source_git_commit": "87321ae4b047b7921c3c6279355bc4ceaeefda4f",
+    "updated_source_git_commit": "be7394a1db00f4564c49e2d7001cc6dc45af8914",
+    "upgraded_source_git_commit": "6c6b1c80e52f210b785915bcc179443e1a6ee5d2"
+  },
+  "registry_manifest_checks": [
+    {
+      "actual_sha256": "b575579504c7e477970aba24c01925ed742ac1388ef1f324df8c42b7906cf497",
+      "declared_sha256": "b575579504c7e477970aba24c01925ed742ac1388ef1f324df8c42b7906cf497",
+      "manifest": "dynamic-operation-registry-v1/providers/company.code.release/manifest.json",
+      "state": "MATCH"
+    },
+    {
+      "actual_sha256": "6875a942b9a516e3c6761dcac7780d39170514bb7e495aff48e8241f6cbbfe4d",
+      "declared_sha256": "6875a942b9a516e3c6761dcac7780d39170514bb7e495aff48e8241f6cbbfe4d",
+      "manifest": "dynamic-operation-registry-v1/providers/plugin.license.activate/manifest.json",
+      "state": "MATCH"
+    },
+    {
+      "actual_sha256": "23a9ec88e394d258c2f8dba792f5de91e2158fdc81d41db112e40cef7bc44777",
+      "declared_sha256": "23a9ec88e394d258c2f8dba792f5de91e2158fdc81d41db112e40cef7bc44777",
+      "manifest": "dynamic-operation-registry-v1/providers/company.code.release.receipt.reconcile/manifest.json",
+      "state": "MATCH"
+    },
+    {
+      "actual_sha256": "be9457e6ea2a93f7b6ccc1083e9c68aa2cc9cd29832a7754ea23503570c248bc",
+      "declared_sha256": "be9457e6ea2a93f7b6ccc1083e9c68aa2cc9cd29832a7754ea23503570c248bc",
+      "manifest": "dynamic-operation-registry-v1/providers/host.source.release/manifest.v8.json",
+      "state": "MATCH"
+    },
+    {
+      "actual_sha256": "64f61d2b492b29c65a39e6b63bac0bb667bdbbd3397c8d2cb39dc7f71460e013",
+      "declared_sha256": "64f61d2b492b29c65a39e6b63bac0bb667bdbbd3397c8d2cb39dc7f71460e013",
+      "manifest": "dynamic-operation-registry-v1/providers/company.host-authority.anchor.issue/manifest.json",
+      "state": "MATCH"
+    },
+    {
+      "actual_sha256": "bb41f53d825ca0eda457a1ce2dad8199821a3c0ea04be7b5df6900e68d516159",
+      "declared_sha256": "bb41f53d825ca0eda457a1ce2dad8199821a3c0ea04be7b5df6900e68d516159",
+      "manifest": "dynamic-operation-registry-v1/providers/company.host-authority.anchor.revoke/manifest.json",
+      "state": "MATCH"
+    }
+  ],
+  "registry_sha256": "b5a35ba0f2879cd1c002f8b7eaf260d8a34a4cd541ae8aae1c7199e0092c5f71",
+  "release_authorized": false,
+  "release_checkout_verified": true,
+  "release_snapshot": "abb035e1ce9bd8eef14211b46f46e11b9703aef9",
+  "runtime_authority_modified": false
+}

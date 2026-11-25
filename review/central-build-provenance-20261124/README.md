@@ -1,0 +1,1 @@
+Three-way observation of manifest-listed runtime files, live bytes and local Git working tree. Not an approved manifest or release. No authority or runtime change. Local equality is not original release provenance. Additional package membership review and authorized release admission required.

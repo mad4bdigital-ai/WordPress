@@ -1,0 +1,30 @@
+/* Tour Single consultation card — native Elementor widgets, current Kit tokens. */
+body.single-tours-and-activities .mad4b-tour-consult-cta {
+  --tc-ink:var(--e-global-color-primary,#102D40);
+  --tc-secondary:var(--e-global-color-secondary,#204C50);
+  --tc-accent:var(--e-global-color-accent,#B48A46);
+  box-sizing:border-box; display:grid!important;
+  grid-template-columns:48px minmax(0,1fr);
+  grid-template-areas:"icon heading" "icon description" "button button";
+  gap:4px 14px;align-content:center;align-items:start;
+  width:100%;max-width:none;
+  margin:clamp(24px,4vw,40px) 0 8px!important;
+  padding:clamp(18px,3vw,24px)!important;
+  background:#F8F6F1;border:1px solid #E9E2D5;border-radius:16px;
+  box-shadow:0 2px 9px rgb(16 45 64 / 6%);
+}
+body.single-tours-and-activities .mad4b-tour-consult-cta > .elementor-widget {min-width:0;max-width:100%;margin:0!important;align-self:stretch;}
+body.single-tours-and-activities .mad4b-tour-consult-icon{grid-area:icon;display:grid;place-items:center;align-self:start!important;width:48px;height:48px;background:#E8E0CF;border-radius:12px;}
+body.single-tours-and-activities .mad4b-tour-consult-icon .elementor-icon{color:var(--tc-ink);font-size:22px;line-height:1;}
+body.single-tours-and-activities .mad4b-tour-consult-heading{grid-area:heading;align-self:end!important;}
+body.single-tours-and-activities .mad4b-tour-consult-heading .elementor-heading-title{color:var(--tc-ink)!important;font-size:clamp(17px,2vw,19px)!important;font-weight:700!important;line-height:1.38!important;margin:0!important;overflow-wrap:anywhere;}
+body.single-tours-and-activities .mad4b-tour-consult-description{grid-area:description;align-self:start!important;}
+body.single-tours-and-activities .mad4b-tour-consult-description .elementor-widget-container,
+body.single-tours-and-activities .mad4b-tour-consult-description p{color:#596875!important;font-size:13.5px!important;line-height:1.5!important;margin:0!important;}
+body.single-tours-and-activities .mad4b-tour-consult-button{grid-area:button;margin-top:12px!important;}
+body.single-tours-and-activities .mad4b-tour-consult-button .elementor-button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;width:100%;border-radius:10px;background:var(--tc-ink);color:#fff;border:1px solid var(--tc-ink);padding:11px 16px;text-decoration:none;font-weight:650;font-size:14px;line-height:1.4;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease;}
+body.single-tours-and-activities .mad4b-tour-consult-button .elementor-button:hover{background:var(--tc-secondary);border-color:var(--tc-secondary);color:#fff;}
+body.single-tours-and-activities .mad4b-tour-consult-button .elementor-button:focus-visible{outline:3px solid var(--tc-accent);outline-offset:3px;}
+body.single-tours-and-activities .mad4b-tour-consult-button .elementor-button .elementor-button-text{white-space:normal;overflow-wrap:anywhere;}
+@media(max-width:479px){body.single-tours-and-activities .mad4b-tour-consult-cta{grid-template-columns:42px minmax(0,1fr);gap:4px 10px;padding:16px!important;width:100%;}body.single-tours-and-activities .mad4b-tour-consult-icon{width:42px;height:42px;}body.single-tours-and-activities .mad4b-tour-consult-button{margin-top:12px!important;}}
+@media(prefers-reduced-motion:reduce){body.single-tours-and-activities .mad4b-tour-consult-button .elementor-button{transition:none;}}
