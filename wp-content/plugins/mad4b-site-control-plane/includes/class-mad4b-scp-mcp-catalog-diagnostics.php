@@ -116,6 +116,9 @@ final class MAD4B_SCP_MCP_Catalog_Diagnostics {
 				}
 				$stage = 'source_schema_read';
 				$source_fingerprint = hash( 'sha256', serialize( array( $ability->get_input_schema(), $ability->get_output_schema() ) ) );
+				// Reject malformed source text before the Adapter normalizes its wire DTO.
+				$stage = 'wire_serialization';
+				json_encode( array( $ability->get_label(), $ability->get_description() ), JSON_THROW_ON_ERROR );
 				$stage = 'official_wire_build';
 				$built = MAD4B_SCP_MCP_Adapter_Compatibility::build_ability_wire( $ability );
 				if ( is_wp_error( $built ) ) {
