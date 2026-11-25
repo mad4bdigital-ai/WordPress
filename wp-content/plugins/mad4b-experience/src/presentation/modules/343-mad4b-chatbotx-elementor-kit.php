@@ -39,7 +39,7 @@ final class MAD4B_ChatbotX_Elementor_Kit {
   if(!self::scope()||is_admin()
    ||!class_exists('Customer_Messaging_Bridge',false)
    ||!Customer_Messaging_Bridge::ready())return;
-  $file=WP_CONTENT_DIR.'/mu-plugins/assets/mad4b-chatbotx-elementor-kit.css';
+  $file=MAD4B_Presentation_Experience::asset_path('mad4b-chatbotx-elementor-kit.css');
   if(is_readable($file))
    wp_enqueue_style('mad4b-chatbotx-elementor-kit',
     MAD4B_Presentation_Experience::asset_url('mad4b-chatbotx-elementor-kit.css'),

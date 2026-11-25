@@ -1,0 +1,15 @@
+{
+  "347-mad4b-tour-inquiry-sidebar-sticky.php": "wp-content/plugins/mad4b-experience/src/presentation/modules/347-mad4b-tour-inquiry-sidebar-sticky.php",
+  "350-mad4b-visitor-switchers-locale.php": "wp-content/plugins/mad4b-experience/src/visitor/modules/350-mad4b-visitor-switchers-locale.php",
+  "343-mad4b-chatbotx-elementor-kit.php": "wp-content/plugins/mad4b-experience/src/presentation/modules/343-mad4b-chatbotx-elementor-kit.php",
+  "344-mad4b-mobile-scroll-action.php": "wp-content/plugins/mad4b-experience/src/presentation/modules/344-mad4b-mobile-scroll-action.php",
+  "348-mad4b-fluent-phone-brand-and-dial.php": "wp-content/plugins/mad4b-experience/src/visitor/modules/348-mad4b-fluent-phone-brand-and-dial.php",
+  "mad4b-chatbotx-elementor-kit.css": "wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-chatbotx-elementor-kit.css",
+  "mad4b-mobile-scroll-action-viewport-v2.js": "wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-mobile-scroll-action-viewport-v2.js",
+  "mad4b-mobile-scroll-action.css": "wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-mobile-scroll-action.css",
+  "mad4b-mobile-scroll-action.js": "wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-mobile-scroll-action.js",
+  "mad4b-sticky-hover-protection.css": "wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-sticky-hover-protection.css",
+  "mad4b-tour-inquiry-sidebar-sticky.css": "wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-tour-inquiry-sidebar-sticky.css",
+  "mad4b-fluent-phone-brand-and-dial.css": "wp-content/plugins/mad4b-experience/src/visitor/assets/mad4b-fluent-phone-brand-and-dial.css",
+  "mad4b-fluent-phone-brand-and-dial.js": "wp-content/plugins/mad4b-experience/src/visitor/assets/mad4b-fluent-phone-brand-and-dial.js"
+}

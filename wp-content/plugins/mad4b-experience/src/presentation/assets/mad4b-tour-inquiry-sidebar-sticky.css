@@ -31,3 +31,7 @@
   background:var(--e-global-color-accent,#b48a46);
  }
 }
+
+/* Source-parity: hide internal pickup metadata from public inquiry form. */
+form.fluent_form_6 .mad4b-pickup-field,
+form.fluent_form_6 .mad4b-pickup-country-field { display:none; }

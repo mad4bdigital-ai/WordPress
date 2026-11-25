@@ -50,10 +50,28 @@ final class MAD4B_Tour_Inquiry_Sidebar_Sticky {
         }
     }
 
+    public static function print_source_presentation_styles(): void {
+        if (!self::tour_page()) return;
+        // Original recovery for late Elementor rendering. Use the canonical
+        // asset owner and WordPress's printed-handle state to avoid duplication.
+        if (!wp_style_is('mad4b-tour-inquiry-sidebar-sticky','enqueued')) self::styles();
+        if (!wp_style_is('mad4b-sticky-hover-protection','enqueued')
+            && MAD4B_Presentation_Experience::enabled('sticky-hover-protection')
+            && class_exists('MAD4B_Sticky_Hover_Protection',false)) {
+            MAD4B_Sticky_Hover_Protection::enqueue();
+        }
+        $handles=[];
+        foreach (['mad4b-tour-inquiry-sidebar-sticky','mad4b-sticky-hover-protection'] as $handle) {
+            if (wp_style_is($handle,'enqueued') && !wp_style_is($handle,'done')) $handles[]=$handle;
+        }
+        if ($handles) wp_print_styles($handles);
+    }
+
     public static function boot(): void {
         if (!self::allowed()) return;
         add_action('elementor/frontend/container/before_render', [__CLASS__, 'identify'], 15);
         add_action('wp_enqueue_scripts', [__CLASS__, 'styles'], 115);
+        add_action('wp_head', [__CLASS__, 'print_source_presentation_styles'], 2);
     }
 }
 add_action('init', ['MAD4B_Tour_Inquiry_Sidebar_Sticky', 'boot'], 24);
