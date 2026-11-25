@@ -169,3 +169,13 @@ is an integrity observation, not signed capture provenance, a current target
 identity/preimage binding, or independent restore proof. The observed
 historical Wayfatours receipt explicitly reports restore_import_success=false.
 The existing Redis backup freshness monitor is not a MariaDB backup provider.
+
+Database endpoint consistency review compares a fixed WordPress connection
+fingerprint (database name, server hostname, port and version, hashed in SQL)
+with the existing Native VPS Operator diagnostic read and independent readback.
+The exact query digest, registered site identity, native target container IDs,
+and output digest are checked. Matching observations do not prove a unique
+server identity, a single connection, signed capture provenance, or restore
+success. No raw database names or row contents are returned. A live diagnostic
+on Wayfatours Production matched both observations; it did not create a
+backup or perform database mutation.
