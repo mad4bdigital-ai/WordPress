@@ -1,0 +1,42 @@
+{
+  "contract": "mad4b.original-reference-review-readback.v1",
+  "parent": "23a5755fe5d586c5c49d1c9041dfc641d70007ee",
+  "references": [
+    {
+      "component": "305_intake",
+      "live_sha256": "24f78c1a6837b72e362574b8ceabd4307642a57eb4afe634db12fa970147dfb2",
+      "live_review_path": "review/original-execution-source-20261124/observed/305_intake/305-mad4b-central-ssh-command-intake.php",
+      "pinned_sha256": "824dabcb50a2ae7ed3a19b377be59417dfafec88890ac1ab2321b60eea6eb3f3",
+      "pinned_review_path": "review/original-execution-source-20261124/pinned/305_intake/305-mad4b-central-ssh-command-intake.php",
+      "state": "SOURCE_REVIEW_BYTES_PRESERVED_ORIGINAL_APPROVAL_REQUIRED"
+    },
+    {
+      "component": "313_v4",
+      "live_sha256": "0b15f17c578a5e4ca706cfe3c81203019f03d452312f5b176e572902ec82a685",
+      "live_review_path": "review/original-execution-source-20261124/observed/313_v4/313b-mad4b-native-independent-verifier.php",
+      "pinned_sha256": "84e6e367d440d2a2a930cb07433bc53b439f07074eef2f70aa87fcec2bebf091",
+      "pinned_review_path": "review/original-execution-source-20261124/pinned/313_v4/313b-mad4b-native-independent-verifier.php",
+      "state": "SOURCE_REVIEW_BYTES_PRESERVED_ORIGINAL_APPROVAL_REQUIRED"
+    },
+    {
+      "component": "306_broker",
+      "live_sha256": "ac9c89d13e31541234af8d5e072eb3bbc2b1b7f64d634f29cdd0400a74e08f4b",
+      "live_review_path": "review/original-execution-source-20261124/observed/306_broker/306-mad4b-central-vps-broker.php",
+      "pinned_sha256": "d52bf4234540419c092238d17673dcce819c4f566d847eb02b878a0fa4ced4f9",
+      "pinned_review_path": "review/original-execution-source-20261124/pinned/306_broker/306-mad4b-central-vps-broker.php",
+      "state": "SOURCE_REVIEW_BYTES_PRESERVED_ORIGINAL_APPROVAL_REQUIRED"
+    },
+    {
+      "component": "313_worker_preclaim",
+      "live_sha256": "fff6357ccff200b405fd60e403f2bac0dc6b868de0df79df00b37126a47f1787",
+      "live_review_path": "review/original-execution-source-20261124/observed/313_worker_preclaim/claimed-job-worker.py",
+      "pinned_sha256": "c98aa36ee312dc96589474540216cefee6831b0df4c2acd522be6083579811b8",
+      "pinned_review_path": "review/original-execution-source-20261124/pinned/313_worker_preclaim/claimed-job-worker.py",
+      "state": "SOURCE_REVIEW_BYTES_PRESERVED_ORIGINAL_APPROVAL_REQUIRED"
+    }
+  ],
+  "reference_bytes_verified": 8,
+  "original_guard_approval": false,
+  "pins_changed": false,
+  "release_authorized": false
+}

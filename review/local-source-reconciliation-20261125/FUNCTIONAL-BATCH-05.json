@@ -1,0 +1,17 @@
+{
+  "parent": "23a5755fe5d586c5c49d1c9041dfc641d70007ee",
+  "status": "source integration only; exact artifact admission outstanding",
+  "records": [
+    {
+      "path": "ops/central-execution-coordinator/release_snapshot_review.py",
+      "snapshot_sha256": "182bc6554ffd4193b97c6e5a42ceb54dfdb46e850ae7077bd54ea6686d70ea03",
+      "integrated_sha256": "8a40e260df396950525eea3182dcf76995afc597c42faabe3271f78378ff9f2d",
+      "adaptation": "Read original selection receipt; never promote source manifest to detached artifact evidence."
+    }
+  ],
+  "new_tests": [
+    "ops/central-execution-coordinator/test_release_snapshot_review.py"
+  ],
+  "live_deployed": false,
+  "authorization_changed": false
+}
