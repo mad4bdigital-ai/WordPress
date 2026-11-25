@@ -59,6 +59,51 @@ final class MAD4B_Release_Source_Admission {
         wp_safe_redirect(admin_url('admin.php?page=mad4b-runtime-components&tab=maintenance#mad4b-release-source-selector'));
         exit;
     }
+    // Keep the release-owned path scope identical to source_preflight.py.
+    // Cross-language inventory parity fixtures check every root and alias.
+    private const MU_NESTED_ROOTS=array('assets','brand-options-tags','cart-variations-lab-assets','company-patterns','company-settings-navigator','company-start-reconcile','header-market-preferences','hybrid-native-selection-assets','includes','listing-option-selection-assets','mad4b-adaptive-media','mad4b-admin-design-assets','mad4b-company-task-origin-assets','mad4b-composite-media','mad4b-configuration-jobs','mad4b-destination-cards','mad4b-destination-unified','mad4b-extra-cards-carousel','mad4b-extra-feature-contract-v1','mad4b-extra-form6','mad4b-extra-quick-preview','mad4b-home-first-screen','mad4b-host-authority-owner-ui','mad4b-mobile-critical-css','mad4b-navigation-lazy-listings','mad4b-nile-board-bridge','mad4b-nile-program-itinerary','mad4b-page-modes','mad4b-property-units-preview-assets','mad4b-rate-program-support','mad4b-shared-render','mad4b-stay-pricing-admin','mad4b-stay-readiness','mad4b-support-assets','mad4b-tour-gallery-popup-layout','mad4b-tour-mobile-popup','mad4b-tour-photo-quality','mad4b-trip-ui-v1','mad4b-uael-gallery-viewport','mad4b-uael-home-selective','mad4b-unified-operation-authority','portable-modules','shared-product-core','templates','woo-lab-assets');
+    private const MU_SOURCE_SUFFIXES=array('.css','.html','.js','.json','.php','.py','.svg');
+    private const MU_LEGACY_ALIASES=array('assets'=>'mad4b-platform/legacy-mu-tree/assets','brand-options-tags'=>'mad4b-platform/legacy-mu-tree/brand-options-tags','cart-variations-lab-assets'=>'mad4b-commerce/legacy-mu-tree/cart-variations-lab-assets','company-patterns'=>'mad4b-platform/legacy-mu-assets/company-patterns','company-start-reconcile'=>'mad4b-platform/legacy-mu-tree/company-start-reconcile','header-market-preferences'=>'mad4b-platform/legacy-mu-tree/header-market-preferences','hybrid-native-selection-assets'=>'mad4b-commerce/legacy-mu-tree/hybrid-native-selection-assets','listing-option-selection-assets'=>'mad4b-commerce/legacy-mu-tree/listing-option-selection-assets','mad4b-admin-design-assets'=>'mad4b-platform/legacy-mu-tree/mad4b-admin-design-assets','mad4b-company-task-origin-assets'=>'mad4b-platform/legacy-mu-tree/mad4b-company-task-origin-assets','mad4b-support-assets'=>'mad4b-platform/legacy-mu-tree/mad4b-support-assets','mad4b-unified-operation-authority'=>'mad4b-platform/legacy-mu-tree/mad4b-unified-operation-authority','shared-product-core'=>'mad4b-commerce/legacy-mu-tree/shared-product-core','woo-lab-assets'=>'mad4b-commerce/legacy-mu-tree/woo-lab-assets');
+    private static function nested_mu_inventory($mu,&$items,&$total,$limit) {
+        foreach(self::MU_NESTED_ROOTS as $dirname) {
+            $base=$mu.'/'.$dirname;
+            if(is_link($base)) {
+                $alias=self::MU_LEGACY_ALIASES[$dirname]??null;
+                $expected=$alias===null?null:WP_CONTENT_DIR.'/plugins/'.$alias;
+                if($expected===null||is_link($expected)||!is_dir($expected)
+                    ||realpath($base)!==$expected)
+                    return new WP_Error('mad4b_preflight_mu_alias_denied','Unexpected nested MU alias.');
+                $base=$expected;
+            }
+            if(!file_exists($base))continue;
+            if(!is_dir($base))return new WP_Error('mad4b_preflight_mu_root_invalid','Nested MU root is not a directory.');
+            $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::SELF_FIRST);
+            foreach($iterator as $file) {
+                if($file->isLink())return new WP_Error('mad4b_preflight_mu_symlink','Unexpected nested MU symlink.');
+                if(!$file->isFile())continue;
+                $path=$file->getPathname();
+                $rel=str_replace(DIRECTORY_SEPARATOR,'/',substr($path,strlen($base)+1));
+                $parts=explode('/',$rel);
+                foreach($parts as $part) {
+                    if($part===''||$part[0]==='.')continue 2;
+                    if(strpos($part,chr(92))!==false||strpos($part,chr(0))!==false)
+                        return new WP_Error('mad4b_preflight_mu_path_invalid','Unsafe nested MU path.');
+                }
+                $extension='.'.strtolower(pathinfo($rel,PATHINFO_EXTENSION));
+                if(!in_array($extension,self::MU_SOURCE_SUFFIXES,true))continue;
+                $name='mu/'.$dirname.'/'.$rel;
+                $size=$file->getSize();
+                if(isset($items[$name])||$size>$limit||$total+$size>$limit||count($items)>=6000||!$file->isReadable())
+                    return new WP_Error('mad4b_preflight_mu_inventory_budget','Nested MU exceeds bounded verification.');
+                $hash=hash_file('sha256',$path);
+                clearstatcache(true,$path);
+                if($hash===false||!is_file($path)||is_link($path)||filesize($path)!==$size)
+                    return new WP_Error('mad4b_preflight_mu_hash_failed','Nested MU changed or is unreadable.');
+                $items[$name]=$hash;$total+=$size;
+            }
+        }
+        return true;
+    }
     /** Recompute the same sorted file->SHA-256 inventory as the host collector. */
     public static function current_site_inventory() {
         $root=WP_CONTENT_DIR.'/plugins/mad4b-site-control-plane';
@@ -94,6 +139,8 @@ final class MAD4B_Release_Source_Admission {
                     if($hash===false)return new WP_Error('mad4b_preflight_mu_hash_failed','Unreadable MU file');
                     $items['mu/'.$name]=$hash;
                 }
+                $nested=self::nested_mu_inventory($mu,$items,$total,$limit);
+                if(is_wp_error($nested))return $nested;
             }
         } catch(Throwable $e) {return new WP_Error('mad4b_preflight_inventory_exception','Cannot compute exact target inventory');}
         ksort($items,SORT_STRING);$lines='';
