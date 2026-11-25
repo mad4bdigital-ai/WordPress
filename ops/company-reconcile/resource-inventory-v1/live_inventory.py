@@ -36,7 +36,39 @@ foreach(MAD4B_Company_Environment_Registry_V2::discover() as $company=>$row){
 echo wp_json_encode((object)$out);
 """)
 
-def reader_selection(identity, scope):
+def local_bindings(m):
+    path=m.ROOT/'native-operator-v1/target-runtime-bindings.v1.json'
+    data=json.loads(m.root_file(path,65536))
+    if data.get('contract')!='mad4b.company-native-target-runtime-bindings.v1' or data.get('host_id')!='srv2030908':
+        raise ValueError('ORIGINAL_LOCAL_RUNTIME_REGISTRY_INVALID')
+    return data['targets']
+
+def local_operator():
+    path=ROOT/'ops/company-readiness-workflow/unified-operation-policy/company-site-operator/company-site-operator-v1.py'
+    spec=importlib.util.spec_from_file_location('original_company_site_operator',path)
+    m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+    return m
+
+def local_resource_read(identity):
+    # Use the original exact-container resolver and its native profile checks.
+    # The inventory payload is source-owned and not accepted as caller input.
+    m=local_operator()
+    row={'site_uuid':identity['site_uuid'],'canonical_origin':identity['origin'],'environment':identity['environment']}
+    try:
+        container,before=m.exact_container(row)
+    except (m.Blocked,m.Deferred) as exc:
+        raise ValueError('ORIGINAL_LOCAL_RUNTIME_BINDING_UNAVAILABLE') from exc
+    php=(HERE/'inventory-read.php').read_text().removeprefix('<?php')
+    try:
+        target=m.wp(container,['eval',php],75)
+        after=m.origin_proof(container)
+    except (m.Blocked,m.Deferred) as exc:
+        raise ValueError('ORIGINAL_LOCAL_RESOURCE_READ_FAILED') from exc
+    if before!=after:
+        raise ValueError('LOCAL_PROFILE_CHANGED_DURING_RESOURCE_READ')
+    return target
+
+def reader_selection(identity, scope, local_binding=None):
     # Reader availability is distinct from discovery, identity, and mutation.
     if not identity.get('site_uuid') or not identity.get('origin'):
         return 'REGISTERED_IDENTITY_INCOMPLETE'
@@ -45,6 +77,12 @@ def reader_selection(identity, scope):
     if not isinstance(scope,dict):
         return 'EXACT_HOST_SCOPE_NOT_REGISTERED'
     if not scope.get('registry_binding'):
+        if (scope.get('allow_operator') is True and isinstance(local_binding,dict)
+            and local_binding.get('site_uuid')==identity['site_uuid']
+            and local_binding.get('canonical_origin')==identity['origin']
+            and isinstance(local_binding.get('target_container'),str)
+            and not local_binding.get('transport_kind')):
+            return 'ORIGINAL_LOCAL_WPCLI_READ'
         return 'NATIVE_LOCAL_RESOURCE_READER_NOT_QUALIFIED'
     if identity['environment']!='staging':
         # The existing pinned reader explicitly admits staging only.
@@ -67,24 +105,29 @@ def collect(company, previous=None, *, environment='staging', source=None, regis
     if not isinstance(identity,dict) or identity.get('company')!=company or identity.get('environment')!=environment:
         raise ValueError('EXACT_REGISTERED_ENVIRONMENT_REQUIRED')
     scope=policy['scopes'].get(company+':'+environment)
-    selected=reader_selection(identity,scope)
-    if selected!='PINNED_STAGING_READ':
+    binding=local_bindings(m).get(company+':'+environment) if isinstance(scope,dict) and not scope.get('registry_binding') else None
+    selected=reader_selection(identity,scope,binding)
+    if selected=='ORIGINAL_LOCAL_WPCLI_READ':
+        target=local_resource_read(identity)
+    elif selected=='PINNED_STAGING_READ':
+        php=(HERE/'inventory-read.php').read_text().removeprefix('<?php')
+        target,_=m.remote_wordpress_read(scope,company,environment,php)
+    else:
         raise ValueError(selected)
-    php=(HERE/'inventory-read.php').read_text().removeprefix('<?php')
-    target,_=m.remote_wordpress_read(scope,company,environment,php)
     if source is None:source=source_snapshot()
     completeness=json.loads((ROOT/'wp-content/plugins/mad4b-platform/legacy-mu-tree/company-start-reconcile/policy.json').read_text())
     return plan(source,target,completeness,identity['site_uuid'],identity['origin'],previous,expected_environment=environment)
 
 def collect_fleet(staging_only=False):
-    _, policy=host_reader()
+    m, policy=host_reader()
     registry=registered_environments()
+    bindings=local_bindings(m)
     reports,errors,coverage={},{},{}
     source=source_snapshot()
     for key, identity in sorted(registry.items()):
         if staging_only and identity.get('environment')!='staging':continue
         scope=policy['scopes'].get(key)
-        state=reader_selection(identity,scope)
+        state=reader_selection(identity,scope,bindings.get(key))
         coverage[key]={**identity,'reader_state':state,'comparison_completed':False,'authorizing':False}
         if state=='CENTRAL_SOURCE':
             if (source.get('site_uuid')==identity.get('site_uuid') and
@@ -95,10 +138,11 @@ def collect_fleet(staging_only=False):
                 coverage[key]['reader_state']='CENTRAL_SOURCE_IDENTITY_MISMATCH'
                 errors[key]='CENTRAL_SOURCE_IDENTITY_MISMATCH'
             continue
-        if state!='PINNED_STAGING_READ':continue
+        if state not in ('PINNED_STAGING_READ','ORIGINAL_LOCAL_WPCLI_READ'):continue
         try:
             reports[key]=collect(identity['company'],environment=identity['environment'],source=source,registry=registry)
             coverage[key]['comparison_completed']=True
+            coverage[key]['reader']=state
             coverage[key]['reader_state']='INVENTORY_COMPARED'
         except (ValueError,KeyError,RuntimeError,OSError,subprocess.SubprocessError) as exc:
             errors[key]=type(exc).__name__

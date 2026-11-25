@@ -34,7 +34,7 @@ class EnvironmentCoverage(unittest.TestCase):
         staging=dict(self.identity,environment='staging')
         registry={'example:production':self.identity,'example:staging':staging,'example:testing':dict(self.identity,environment='testing'),'tours-central:staging':{'company':'tours-central','environment':'staging','site_uuid':'source','origin':self.a['origin']}}
         scopes={'example:production':self.scope,'example:staging':dict(self.scope,registry_binding='hosting-2:staging')}
-        with patch.object(live,'host_reader',return_value=(None,{'scopes':scopes})),patch.object(live,'registered_environments',return_value=registry),patch.object(live,'source_snapshot',return_value=self.a) as source,patch.object(live,'collect',return_value={'read_only':True}) as collect:
+        with patch.object(live,'host_reader',return_value=(None,{'scopes':scopes})),patch.object(live,'local_bindings',return_value={}),patch.object(live,'registered_environments',return_value=registry),patch.object(live,'source_snapshot',return_value=self.a) as source,patch.object(live,'collect',return_value={'read_only':True}) as collect:
             r=live.collect_fleet()
         self.assertEqual(set(r['coverage']),set(registry))
         self.assertEqual(r['unresolved_environments'],['example:production','example:testing'])
@@ -42,3 +42,25 @@ class EnvironmentCoverage(unittest.TestCase):
         self.assertFalse(r['complete_environment_coverage'])
         self.assertEqual(source.call_count,1)
         self.assertEqual(collect.call_count,1)
+
+    def test_local_reader_requires_exact_root_binding(self):
+        scope={'allow_operator':True}
+        binding={'site_uuid':'target','canonical_origin':'https://example.test','target_container':'old-alias'}
+        self.assertEqual(live.reader_selection(self.identity,scope,binding),'ORIGINAL_LOCAL_WPCLI_READ')
+        self.assertEqual(live.reader_selection(self.identity,scope,dict(binding,site_uuid='other')),'NATIVE_LOCAL_RESOURCE_READER_NOT_QUALIFIED')
+        self.assertEqual(live.reader_selection(self.identity,{'allow_operator':False},binding),'NATIVE_LOCAL_RESOURCE_READER_NOT_QUALIFIED')
+    def test_local_read_uses_original_resolver_and_rechecks_profile(self):
+        from unittest.mock import Mock
+        original=Mock()
+        original.Blocked=RuntimeError;original.Deferred=RuntimeError
+        proof={'site_uuid':'target','authority_ready':True}
+        original.exact_container.return_value=('resolved-runtime',proof)
+        original.wp.return_value=self.b
+        original.origin_proof.return_value=proof
+        with patch.object(live,'local_operator',return_value=original):
+            self.assertEqual(live.local_resource_read(self.identity),self.b)
+            original.exact_container.assert_called_once_with({'site_uuid':'target','canonical_origin':'https://example.test','environment':'production'})
+            self.assertEqual(original.wp.call_args.args[0],'resolved-runtime')
+            original.origin_proof.return_value=dict(proof,authority_ready=False)
+            with self.assertRaisesRegex(ValueError,'LOCAL_PROFILE_CHANGED'):
+                live.local_resource_read(self.identity)
