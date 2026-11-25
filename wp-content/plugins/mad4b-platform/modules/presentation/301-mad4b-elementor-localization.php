@@ -5,6 +5,7 @@
  * Version: 0.1.0-staging
  */
 defined('ABSPATH') || exit;
+require_once dirname(__DIR__,2).'/includes/class-mad4b-portable-module-scope.php';
 final class MAD4B_Elementor_Localization_V1 {
     const OPTION='mad4b_elementor_localization_outbox_v1';
     const REPORT='mad4b_elementor_localization_health_v1';
@@ -12,13 +13,19 @@ final class MAD4B_Elementor_Localization_V1 {
     const SOURCE='mad4b-elementor-localization';
     private static $busy=false;
     private static $text_keys=['title','editor','text','description','button_text','placeholder','label','heading','subtitle','caption','content','text_content','html','before_text','after_text','item_text','tab_title','tab_content','button_label','search_placeholder_text','search_category_select_placeholder','search_submit_label','results_counter_text','full_results_btn_text','negative_search','server_error','apply_button_text','not_found_message','link_label','featured_read_more_text','browse_label','custom_home_page_label','search_results_title','read_more_text','show_more_text','show_less_text'];
-    private static function enabled() {
-        return wp_get_environment_type()==='staging'
+    private static function central_enabled() {
+        return !MAD4B_Portable_Module_Scope_V1::tenant_context()
+            && wp_get_environment_type()==='staging'
             && wp_parse_url(home_url(),PHP_URL_HOST)==='tours.dev.mad4b.com'
             && defined('ICL_SITEPRESS_VERSION');
     }
+    private static function enabled() {
+        return self::central_enabled() || (defined('ICL_SITEPRESS_VERSION')
+            && MAD4B_Portable_Module_Scope_V1::tenant_context()
+            && MAD4B_Portable_Module_Scope_V1::enabled('301-mad4b-elementor-localization'));
+    }
     private static function types(){return ['page','tours-and-activities','elementor_library','product'];}
-    private static function languages() {
+    public static function languages() {
         // The original owner must use the actual company WPML language policy;
         // an English/Arabic or six-language literal can silently drop a locale.
         $reported=apply_filters('wpml_active_languages',null,'skip_missing=0');
@@ -366,26 +373,37 @@ final class MAD4B_Elementor_Localization_V1 {
         $id=(int)$id;$post=get_post($id);
         if(!self::enabled()||!$post||!in_array($post->post_type,self::types(),true)||self::lang($id)!==self::default_lang())
             return new WP_Error('mad4b_localization_source_invalid');
-        if($apply&&function_exists('mad4b_wpml_auto_sync_allowed_v1')
-           &&!mad4b_wpml_auto_sync_allowed_v1($id))return new WP_Error('mad4b_wpml_design_sync_disabled_or_excluded');
+        if($apply&&!MAD4B_Portable_Module_Scope_V1::design_sync_allowed($id))return new WP_Error('mad4b_wpml_design_sync_disabled_or_excluded');
         $source=self::tree($id);
         if(!$source)return new WP_Error('mad4b_localization_not_elementor');
-        $results=[];
+        $results=[];$langs=self::languages();
         foreach(self::translations($id,$post->post_type) as $lang=>$target_id){
-            if($lang===self::default_lang()||get_post_status($target_id)!=='publish')continue;
-            if($apply&&function_exists('mad4b_wpml_auto_sync_allowed_v1')
-               &&!mad4b_wpml_auto_sync_allowed_v1($id,$target_id))continue;
-            $before=self::tree($target_id);
-            if(!$before)continue;
+            if($lang===self::default_lang()||!in_array($lang,$langs,true)
+                ||$target_id===$id||get_post_status($target_id)!=='publish'
+                ||get_post_type($target_id)!==$post->post_type||self::lang($target_id)!==$lang
+                ||!(int)apply_filters('wpml_element_trid',null,$id,'post_'.$post->post_type)
+                ||(int)apply_filters('wpml_element_trid',null,$target_id,'post_'.$post->post_type)
+                    !==(int)apply_filters('wpml_element_trid',null,$id,'post_'.$post->post_type))continue;
+            if($apply&&!MAD4B_Portable_Module_Scope_V1::design_sync_allowed($id,$target_id))continue;
+            $old=get_post_meta($target_id,'_elementor_data',true);
+            $before=is_string($old)?json_decode($old,true):$old;
+            if(!is_array($before)||!$before)continue;
             $changes=0;$after=self::merge_existing($source,$before,$changes,$lang==='ar');
             $delta=$after!==$before;
             $row=['lang'=>$lang,'target_id'=>$target_id,'style_or_order_changes'=>$changes,
                 'would_update'=>$delta,'updated'=>false,'missing_nodes'=>count(array_diff_key(self::flatten($source),self::flatten($before)))];
             if($apply&&$delta){
-                $old=get_post_meta($target_id,'_elementor_data',true);
                 $backup='mad4b_layout_backup_'.(int)$target_id.'_'.substr(hash('sha256',(string)$old),0,12);
-                update_option($backup,['source'=>$id,'target'=>$target_id,'at'=>gmdate('c'),'original'=>$old],false);
-                if(!get_option($backup))return new WP_Error('mad4b_localization_backup_failed');
+                $saved=get_option($backup,false);
+                if($saved===false){
+                    if(!add_option($backup,['source'=>$id,'target'=>$target_id,'at'=>gmdate('c'),'original'=>$old],'','no'))
+                        return new WP_Error('mad4b_localization_backup_failed');
+                    $saved=get_option($backup,false);
+                }
+                if(!is_array($saved)||($saved['source']??null)!==$id||($saved['target']??null)!==$target_id
+                    ||!array_key_exists('original',$saved)||$saved['original']!==$old
+                    ||get_post_meta($target_id,'_elementor_data',true)!==$old)
+                    return new WP_Error('mad4b_localization_backup_failed');
                 self::$busy=true;
                 try{$ok=update_post_meta($target_id,'_elementor_data',wp_slash(wp_json_encode($after)));}
                 finally{self::$busy=false;}
@@ -409,8 +427,7 @@ final class MAD4B_Elementor_Localization_V1 {
     }
     public static function after_meta($meta_id,$id,$key,$value){
         if(self::$busy||$key!=='_elementor_data'||!self::enabled())return;
-        if(function_exists('mad4b_wpml_auto_sync_allowed_v1')
-           &&!mad4b_wpml_auto_sync_allowed_v1($id))return;
+        if(!MAD4B_Portable_Module_Scope_V1::design_sync_allowed($id))return;
         if(self::lang($id)!==self::default_lang())return;
         self::sync_source($id,true);
         wp_schedule_single_event(time()+30,'mad4b_localization_scan_v1');
@@ -427,7 +444,7 @@ final class MAD4B_Elementor_Localization_V1 {
             return;
         }
         if($mode==='preview'){
-            $id=(int)($opts['source']??35138);
+            $id=(int)($opts['source']??(self::central_enabled()?35138:0));
             $r=self::sync_source($id,false);
         }elseif($mode==='scan'){$r=self::queue_scan();}
         elseif($mode==='recover'){
@@ -483,7 +500,7 @@ final class MAD4B_Elementor_Localization_V1 {
      * new leased Claim, never a forged Ack or native ContentJob completion.
      */
     public static function recover_claim($input){
-        if(!self::enabled()||!current_user_can('edit_others_posts')
+        if(!self::central_enabled()||!current_user_can('edit_others_posts')
             ||!current_user_can('manage_options')
             ||!class_exists('MAD4B_SCP_Policy')||!MAD4B_SCP_Policy::can_mutate())
             return new WP_Error('mad4b_localization_recovery_unauthorized');
@@ -650,7 +667,7 @@ final class MAD4B_Elementor_Localization_V1 {
                     'executor'=>'mcp_client','requires_authenticated_client'=>true,
                     'status'=>'queued_not_executed','jobs'=>array_slice($list,0,40)]);
             }]);
-        foreach(['claim'=>'claim','ack'=>'ack','recover'=>'recover_claim'] as $action=>$method)
+        foreach((self::central_enabled()?['claim'=>'claim','ack'=>'ack','recover'=>'recover_claim']:['claim'=>'claim','ack'=>'ack']) as $action=>$method)
             register_rest_route('mad4b-localization/v1','/jobs/'.$action,[
                 'methods'=>'POST','permission_callback'=>static fn()=>current_user_can('edit_others_posts'),
                 'callback'=>static function($request)use($method){
