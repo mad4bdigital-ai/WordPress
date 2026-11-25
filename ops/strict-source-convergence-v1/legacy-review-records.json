@@ -1033,6 +1033,72 @@
           "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
         }
       }
+    },
+    "35567b2c68a0e8c00221f70eba825ffc9ca3da56": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Recovered exact handshake readiness projection and source-first blocked response. Six isolated PHP checks passed: original provenance error, blocked response, other error, generation drift, successful result, permission denial. No write authority or live execution tested. Source ba192837f8271d48a166280f0a3627c1223d10e2.",
+      "target_paths": {
+        "tests/approval-ux/write-handshake-recovery.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "038bfedab487aed3cf01a7e069ee3c160618bf6e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-connector-resilience.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "850b2990f36b9bdcb88aab429267a897b61c81fe"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-live-acceptance-observer.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ee7f0689ce8dd75b1ef6a9855dc3985fd3b490b1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority-convergence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c8c539af47c40a3609dc5165129c73dff6af6cdb"
+        }
+      },
+      "evidence_paths": {
+        "tests/approval-ux/write-handshake-recovery.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "038bfedab487aed3cf01a7e069ee3c160618bf6e"
+        }
+      }
+    },
+    "593a832e9b35c21c7228c18b8f754c4f67c6ab5b": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Recovered exact handshake readiness projection and source-first blocked response. Six isolated PHP checks passed: original provenance error, blocked response, other error, generation drift, successful result, permission denial. No write authority or live execution tested. Source ba192837f8271d48a166280f0a3627c1223d10e2.",
+      "target_paths": {
+        "tests/approval-ux/write-handshake-recovery.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "038bfedab487aed3cf01a7e069ee3c160618bf6e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-connector-resilience.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "850b2990f36b9bdcb88aab429267a897b61c81fe"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-live-acceptance-observer.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ee7f0689ce8dd75b1ef6a9855dc3985fd3b490b1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority-convergence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c8c539af47c40a3609dc5165129c73dff6af6cdb"
+        }
+      },
+      "evidence_paths": {
+        "tests/approval-ux/write-handshake-recovery.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "038bfedab487aed3cf01a7e069ee3c160618bf6e"
+        }
+      }
     }
   }
 }
