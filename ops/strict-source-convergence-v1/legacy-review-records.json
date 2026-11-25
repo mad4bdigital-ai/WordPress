@@ -6508,6 +6508,1532 @@
           "oid": "9dc76458252adb13cfe53f726e87bca0644c7c69"
         }
       }
+    },
+    "06710304784c76408dd5cce523487bbda901183b": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact advisory enrollment source retained. All 45 Python tests passed including verified original historical census, no cross-site reuse, stale status and signature rejection, no approval authority inferred, retired device guidance. Operator journeys fixture passed. No live signing or dispatch. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "ops/central-execution-coordinator/authority-enrollment-interface/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b421b6c1fc90ff59906ecbbef9f1da4c33f903e1"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ed5a65d074e19036671ecb643af48490b67011fd"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/single-owner-readiness-timer-15min.conf": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "406f765883371d4eaef9c1901f568b9547662e23"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ff61d8d5783da1e7e386738f8da442e270652a86"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c92a79537cee91197577c49d71b1ae5c2c4a2435"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d5a6c1599427ef167424b4c025304f7595803b1a"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fce8e4d9e4be5aa72982e414da089641aede577c"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0bfa8242d5f973ce247152a0dc6de637cacf0533"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operator-journeys.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "aa106f0b6e507ea354450bb0824f03e3cb5b0d94"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ff61d8d5783da1e7e386738f8da442e270652a86"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c92a79537cee91197577c49d71b1ae5c2c4a2435"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d5a6c1599427ef167424b4c025304f7595803b1a"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fce8e4d9e4be5aa72982e414da089641aede577c"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        }
+      }
+    },
+    "228b7839e13581c2b32b9c8fbe580e530a586e25": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact advisory enrollment source retained. All 45 Python tests passed including verified original historical census, no cross-site reuse, stale status and signature rejection, no approval authority inferred, retired device guidance. Operator journeys fixture passed. No live signing or dispatch. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "ops/central-execution-coordinator/authority-enrollment-interface/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b421b6c1fc90ff59906ecbbef9f1da4c33f903e1"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ed5a65d074e19036671ecb643af48490b67011fd"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/single-owner-readiness-timer-15min.conf": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "406f765883371d4eaef9c1901f568b9547662e23"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ff61d8d5783da1e7e386738f8da442e270652a86"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c92a79537cee91197577c49d71b1ae5c2c4a2435"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d5a6c1599427ef167424b4c025304f7595803b1a"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fce8e4d9e4be5aa72982e414da089641aede577c"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0bfa8242d5f973ce247152a0dc6de637cacf0533"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operator-journeys.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "aa106f0b6e507ea354450bb0824f03e3cb5b0d94"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ff61d8d5783da1e7e386738f8da442e270652a86"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c92a79537cee91197577c49d71b1ae5c2c4a2435"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d5a6c1599427ef167424b4c025304f7595803b1a"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fce8e4d9e4be5aa72982e414da089641aede577c"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        }
+      }
+    },
+    "5de051e53546bd1cb49738b147a80324bfff397b": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact advisory enrollment source retained. All 45 Python tests passed including verified original historical census, no cross-site reuse, stale status and signature rejection, no approval authority inferred, retired device guidance. Operator journeys fixture passed. No live signing or dispatch. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "ops/central-execution-coordinator/authority-enrollment-interface/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b421b6c1fc90ff59906ecbbef9f1da4c33f903e1"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ed5a65d074e19036671ecb643af48490b67011fd"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/single-owner-readiness-timer-15min.conf": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "406f765883371d4eaef9c1901f568b9547662e23"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ff61d8d5783da1e7e386738f8da442e270652a86"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c92a79537cee91197577c49d71b1ae5c2c4a2435"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d5a6c1599427ef167424b4c025304f7595803b1a"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fce8e4d9e4be5aa72982e414da089641aede577c"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0bfa8242d5f973ce247152a0dc6de637cacf0533"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operator-journeys.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "aa106f0b6e507ea354450bb0824f03e3cb5b0d94"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ff61d8d5783da1e7e386738f8da442e270652a86"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c92a79537cee91197577c49d71b1ae5c2c4a2435"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d5a6c1599427ef167424b4c025304f7595803b1a"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fce8e4d9e4be5aa72982e414da089641aede577c"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        }
+      }
+    },
+    "85b66597e571db21ae3e48bf101a74f57cce8a6d": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact advisory enrollment source retained. All 45 Python tests passed including verified original historical census, no cross-site reuse, stale status and signature rejection, no approval authority inferred, retired device guidance. Operator journeys fixture passed. No live signing or dispatch. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "ops/central-execution-coordinator/authority-enrollment-interface/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b421b6c1fc90ff59906ecbbef9f1da4c33f903e1"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ed5a65d074e19036671ecb643af48490b67011fd"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/single-owner-readiness-timer-15min.conf": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "406f765883371d4eaef9c1901f568b9547662e23"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ff61d8d5783da1e7e386738f8da442e270652a86"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c92a79537cee91197577c49d71b1ae5c2c4a2435"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d5a6c1599427ef167424b4c025304f7595803b1a"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fce8e4d9e4be5aa72982e414da089641aede577c"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0bfa8242d5f973ce247152a0dc6de637cacf0533"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operator-journeys.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "aa106f0b6e507ea354450bb0824f03e3cb5b0d94"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ff61d8d5783da1e7e386738f8da442e270652a86"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c92a79537cee91197577c49d71b1ae5c2c4a2435"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d5a6c1599427ef167424b4c025304f7595803b1a"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fce8e4d9e4be5aa72982e414da089641aede577c"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        }
+      }
+    },
+    "cc5e84b294cbef3dd0e0f0c8b1ce907924e946a0": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact advisory enrollment source retained. All 45 Python tests passed including verified original historical census, no cross-site reuse, stale status and signature rejection, no approval authority inferred, retired device guidance. Operator journeys fixture passed. No live signing or dispatch. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "ops/central-execution-coordinator/authority-enrollment-interface/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b421b6c1fc90ff59906ecbbef9f1da4c33f903e1"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ed5a65d074e19036671ecb643af48490b67011fd"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/single-owner-readiness-timer-15min.conf": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "406f765883371d4eaef9c1901f568b9547662e23"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ff61d8d5783da1e7e386738f8da442e270652a86"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c92a79537cee91197577c49d71b1ae5c2c4a2435"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d5a6c1599427ef167424b4c025304f7595803b1a"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fce8e4d9e4be5aa72982e414da089641aede577c"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0bfa8242d5f973ce247152a0dc6de637cacf0533"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operator-journeys.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "aa106f0b6e507ea354450bb0824f03e3cb5b0d94"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ff61d8d5783da1e7e386738f8da442e270652a86"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c92a79537cee91197577c49d71b1ae5c2c4a2435"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d5a6c1599427ef167424b4c025304f7595803b1a"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fce8e4d9e4be5aa72982e414da089641aede577c"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        }
+      }
+    },
+    "d134d13885a4f5cdf1fd09fb13bf061f42b3d537": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact advisory enrollment source retained. All 45 Python tests passed including verified original historical census, no cross-site reuse, stale status and signature rejection, no approval authority inferred, retired device guidance. Operator journeys fixture passed. No live signing or dispatch. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "ops/central-execution-coordinator/authority-enrollment-interface/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b421b6c1fc90ff59906ecbbef9f1da4c33f903e1"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ed5a65d074e19036671ecb643af48490b67011fd"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/single-owner-readiness-timer-15min.conf": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "406f765883371d4eaef9c1901f568b9547662e23"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ff61d8d5783da1e7e386738f8da442e270652a86"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c92a79537cee91197577c49d71b1ae5c2c4a2435"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d5a6c1599427ef167424b4c025304f7595803b1a"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fce8e4d9e4be5aa72982e414da089641aede577c"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0bfa8242d5f973ce247152a0dc6de637cacf0533"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operator-journeys.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "aa106f0b6e507ea354450bb0824f03e3cb5b0d94"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ff61d8d5783da1e7e386738f8da442e270652a86"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c92a79537cee91197577c49d71b1ae5c2c4a2435"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d5a6c1599427ef167424b4c025304f7595803b1a"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fce8e4d9e4be5aa72982e414da089641aede577c"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        }
+      }
+    },
+    "ea8ca341f4fbc308f393c9926a2cfd8d574a82e3": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Exact advisory enrollment source retained. All 45 Python tests passed including verified original historical census, no cross-site reuse, stale status and signature rejection, no approval authority inferred, retired device guidance. Operator journeys fixture passed. No live signing or dispatch. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "ops/central-execution-coordinator/authority-enrollment-interface/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "b421b6c1fc90ff59906ecbbef9f1da4c33f903e1"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ed5a65d074e19036671ecb643af48490b67011fd"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/single-owner-readiness-timer-15min.conf": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "406f765883371d4eaef9c1901f568b9547662e23"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ff61d8d5783da1e7e386738f8da442e270652a86"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c92a79537cee91197577c49d71b1ae5c2c4a2435"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d5a6c1599427ef167424b4c025304f7595803b1a"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fce8e4d9e4be5aa72982e414da089641aede577c"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "0bfa8242d5f973ce247152a0dc6de637cacf0533"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operator-journeys.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "aa106f0b6e507ea354450bb0824f03e3cb5b0d94"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        }
+      },
+      "evidence_paths": {
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_authority_enrollment_interface.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ff61d8d5783da1e7e386738f8da442e270652a86"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_delegation_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c92a79537cee91197577c49d71b1ae5c2c4a2435"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_history_reconciliation.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d5a6c1599427ef167424b4c025304f7595803b1a"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_identity_options.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "fce8e4d9e4be5aa72982e414da089641aede577c"
+        },
+        "ops/central-execution-coordinator/authority-enrollment-interface/test_source_verification.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "d7fd402bbd4b9e9464aff2cd9c2015e7df9b4a57"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/operator-journeys-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        }
+      }
+    },
+    "76d958bccef40b51c69f4e74660dd7e53a373923": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Active provider byte-identical to review candidate. 59 isolated PHP assertions and 51 assertions in real WordPress with fresh MariaDB passed. Source-owned registrations are discovered dynamically and descriptor admission follows catalog composition, avoiding circular dependency. Actual removal and foreign same-name registration excluded; REST read-only and original permission verified with mocked upstream providers. No live MCP transport, browser acceptance or authority grant claimed. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "review/authority-enrollment-wp-interface-20261124/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2638efaf9ab4f24a73cf8fe29fee207543fe1c32"
+        },
+        "review/authority-enrollment-wp-interface-20261124/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        },
+        "review/authority-enrollment-wp-interface-20261124/run-wordpress-runtime-fixture.sh": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1329ff9dcb3ab78c3491cdf48734906a0f438d10"
+        },
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-canonicalization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "be291f91d58615bfc0fb83c6c7373f5619e02e0b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c603501b947fac147e773cec4193ac9160e797f4"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-registration-evidence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "871a2851f92d36c22d90ea9d9a8302e943881d3a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3234d1a071353b451cc9345ac556ccc299be5593"
+        }
+      },
+      "evidence_paths": {
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        }
+      }
+    },
+    "c084e325a2e87c8655dfbe997f76a5b938a59a90": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Active provider byte-identical to review candidate. 59 isolated PHP assertions and 51 assertions in real WordPress with fresh MariaDB passed. Source-owned registrations are discovered dynamically and descriptor admission follows catalog composition, avoiding circular dependency. Actual removal and foreign same-name registration excluded; REST read-only and original permission verified with mocked upstream providers. No live MCP transport, browser acceptance or authority grant claimed. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "review/authority-enrollment-wp-interface-20261124/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2638efaf9ab4f24a73cf8fe29fee207543fe1c32"
+        },
+        "review/authority-enrollment-wp-interface-20261124/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        },
+        "review/authority-enrollment-wp-interface-20261124/run-wordpress-runtime-fixture.sh": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1329ff9dcb3ab78c3491cdf48734906a0f438d10"
+        },
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-canonicalization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "be291f91d58615bfc0fb83c6c7373f5619e02e0b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c603501b947fac147e773cec4193ac9160e797f4"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-registration-evidence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "871a2851f92d36c22d90ea9d9a8302e943881d3a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3234d1a071353b451cc9345ac556ccc299be5593"
+        }
+      },
+      "evidence_paths": {
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        }
+      }
+    },
+    "cdf75d09429d4a2c783030e9878fcf4145f6b70f": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Active provider byte-identical to review candidate. 59 isolated PHP assertions and 51 assertions in real WordPress with fresh MariaDB passed. Source-owned registrations are discovered dynamically and descriptor admission follows catalog composition, avoiding circular dependency. Actual removal and foreign same-name registration excluded; REST read-only and original permission verified with mocked upstream providers. No live MCP transport, browser acceptance or authority grant claimed. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "review/authority-enrollment-wp-interface-20261124/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2638efaf9ab4f24a73cf8fe29fee207543fe1c32"
+        },
+        "review/authority-enrollment-wp-interface-20261124/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        },
+        "review/authority-enrollment-wp-interface-20261124/run-wordpress-runtime-fixture.sh": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1329ff9dcb3ab78c3491cdf48734906a0f438d10"
+        },
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-canonicalization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "be291f91d58615bfc0fb83c6c7373f5619e02e0b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c603501b947fac147e773cec4193ac9160e797f4"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-registration-evidence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "871a2851f92d36c22d90ea9d9a8302e943881d3a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3234d1a071353b451cc9345ac556ccc299be5593"
+        }
+      },
+      "evidence_paths": {
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        }
+      }
+    },
+    "52d4c784a338e328704cff9b86bcf2220611b10a": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Active provider byte-identical to review candidate. 59 isolated PHP assertions and 51 assertions in real WordPress with fresh MariaDB passed. Source-owned registrations are discovered dynamically and descriptor admission follows catalog composition, avoiding circular dependency. Actual removal and foreign same-name registration excluded; REST read-only and original permission verified with mocked upstream providers. No live MCP transport, browser acceptance or authority grant claimed. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "review/authority-enrollment-wp-interface-20261124/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        },
+        "review/authority-enrollment-wp-interface-20261124/run-wordpress-runtime-fixture.sh": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1329ff9dcb3ab78c3491cdf48734906a0f438d10"
+        },
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-canonicalization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "be291f91d58615bfc0fb83c6c7373f5619e02e0b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c603501b947fac147e773cec4193ac9160e797f4"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-registration-evidence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "871a2851f92d36c22d90ea9d9a8302e943881d3a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3234d1a071353b451cc9345ac556ccc299be5593"
+        }
+      },
+      "evidence_paths": {
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        }
+      }
+    },
+    "e71faae6d954a949716ce7f1628dd728496b5b9d": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Active provider byte-identical to review candidate. 59 isolated PHP assertions and 51 assertions in real WordPress with fresh MariaDB passed. Source-owned registrations are discovered dynamically and descriptor admission follows catalog composition, avoiding circular dependency. Actual removal and foreign same-name registration excluded; REST read-only and original permission verified with mocked upstream providers. No live MCP transport, browser acceptance or authority grant claimed. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "review/authority-enrollment-wp-interface-20261124/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2638efaf9ab4f24a73cf8fe29fee207543fe1c32"
+        },
+        "review/authority-enrollment-wp-interface-20261124/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        },
+        "review/authority-enrollment-wp-interface-20261124/run-wordpress-runtime-fixture.sh": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1329ff9dcb3ab78c3491cdf48734906a0f438d10"
+        },
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-canonicalization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "be291f91d58615bfc0fb83c6c7373f5619e02e0b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c603501b947fac147e773cec4193ac9160e797f4"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-registration-evidence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "871a2851f92d36c22d90ea9d9a8302e943881d3a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3234d1a071353b451cc9345ac556ccc299be5593"
+        }
+      },
+      "evidence_paths": {
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        }
+      }
+    },
+    "930bf2d9906fddaa72105999db27f0b94c39b1de": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Active provider byte-identical to review candidate. 59 isolated PHP assertions and 51 assertions in real WordPress with fresh MariaDB passed. Source-owned registrations are discovered dynamically and descriptor admission follows catalog composition, avoiding circular dependency. Actual removal and foreign same-name registration excluded; REST read-only and original permission verified with mocked upstream providers. No live MCP transport, browser acceptance or authority grant claimed. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "review/authority-enrollment-wp-interface-20261124/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2638efaf9ab4f24a73cf8fe29fee207543fe1c32"
+        },
+        "review/authority-enrollment-wp-interface-20261124/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        },
+        "review/authority-enrollment-wp-interface-20261124/run-wordpress-runtime-fixture.sh": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1329ff9dcb3ab78c3491cdf48734906a0f438d10"
+        },
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-canonicalization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "be291f91d58615bfc0fb83c6c7373f5619e02e0b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c603501b947fac147e773cec4193ac9160e797f4"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-registration-evidence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "871a2851f92d36c22d90ea9d9a8302e943881d3a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3234d1a071353b451cc9345ac556ccc299be5593"
+        }
+      },
+      "evidence_paths": {
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        }
+      }
+    },
+    "87fa0e0883b33046cb1f67fd44ce663b26a2c318": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Active provider byte-identical to review candidate. 59 isolated PHP assertions and 51 assertions in real WordPress with fresh MariaDB passed. Source-owned registrations are discovered dynamically and descriptor admission follows catalog composition, avoiding circular dependency. Actual removal and foreign same-name registration excluded; REST read-only and original permission verified with mocked upstream providers. No live MCP transport, browser acceptance or authority grant claimed. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "review/authority-enrollment-wp-interface-20261124/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2638efaf9ab4f24a73cf8fe29fee207543fe1c32"
+        },
+        "review/authority-enrollment-wp-interface-20261124/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        },
+        "review/authority-enrollment-wp-interface-20261124/run-wordpress-runtime-fixture.sh": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1329ff9dcb3ab78c3491cdf48734906a0f438d10"
+        },
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-canonicalization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "be291f91d58615bfc0fb83c6c7373f5619e02e0b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c603501b947fac147e773cec4193ac9160e797f4"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-registration-evidence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "871a2851f92d36c22d90ea9d9a8302e943881d3a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3234d1a071353b451cc9345ac556ccc299be5593"
+        }
+      },
+      "evidence_paths": {
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        }
+      }
+    },
+    "34b732a573aa25c9206ec6cc120122903c941bf1": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Active provider byte-identical to review candidate. 59 isolated PHP assertions and 51 assertions in real WordPress with fresh MariaDB passed. Source-owned registrations are discovered dynamically and descriptor admission follows catalog composition, avoiding circular dependency. Actual removal and foreign same-name registration excluded; REST read-only and original permission verified with mocked upstream providers. No live MCP transport, browser acceptance or authority grant claimed. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "review/authority-enrollment-wp-interface-20261124/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2638efaf9ab4f24a73cf8fe29fee207543fe1c32"
+        },
+        "review/authority-enrollment-wp-interface-20261124/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        },
+        "review/authority-enrollment-wp-interface-20261124/run-wordpress-runtime-fixture.sh": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1329ff9dcb3ab78c3491cdf48734906a0f438d10"
+        },
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-canonicalization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "be291f91d58615bfc0fb83c6c7373f5619e02e0b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c603501b947fac147e773cec4193ac9160e797f4"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-registration-evidence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "871a2851f92d36c22d90ea9d9a8302e943881d3a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3234d1a071353b451cc9345ac556ccc299be5593"
+        }
+      },
+      "evidence_paths": {
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        }
+      }
+    },
+    "f5ffc2807109b789a829873e8671cd9a0ba54a67": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Active provider byte-identical to review candidate. 59 isolated PHP assertions and 51 assertions in real WordPress with fresh MariaDB passed. Source-owned registrations are discovered dynamically and descriptor admission follows catalog composition, avoiding circular dependency. Actual removal and foreign same-name registration excluded; REST read-only and original permission verified with mocked upstream providers. No live MCP transport, browser acceptance or authority grant claimed. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "review/authority-enrollment-wp-interface-20261124/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2638efaf9ab4f24a73cf8fe29fee207543fe1c32"
+        },
+        "review/authority-enrollment-wp-interface-20261124/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        },
+        "review/authority-enrollment-wp-interface-20261124/run-wordpress-runtime-fixture.sh": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1329ff9dcb3ab78c3491cdf48734906a0f438d10"
+        },
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-canonicalization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "be291f91d58615bfc0fb83c6c7373f5619e02e0b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c603501b947fac147e773cec4193ac9160e797f4"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-registration-evidence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "871a2851f92d36c22d90ea9d9a8302e943881d3a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3234d1a071353b451cc9345ac556ccc299be5593"
+        }
+      },
+      "evidence_paths": {
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        }
+      }
+    },
+    "6112ae72adf3d0231b18814653329f8cee900dc4": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Active provider byte-identical to review candidate. 59 isolated PHP assertions and 51 assertions in real WordPress with fresh MariaDB passed. Source-owned registrations are discovered dynamically and descriptor admission follows catalog composition, avoiding circular dependency. Actual removal and foreign same-name registration excluded; REST read-only and original permission verified with mocked upstream providers. No live MCP transport, browser acceptance or authority grant claimed. Source 027b5f100de88ec93d0ce0d889642b370ab52d0e.",
+      "target_paths": {
+        "review/authority-enrollment-wp-interface-20261124/README.md": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2638efaf9ab4f24a73cf8fe29fee207543fe1c32"
+        },
+        "review/authority-enrollment-wp-interface-20261124/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        },
+        "review/authority-enrollment-wp-interface-20261124/run-wordpress-runtime-fixture.sh": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1329ff9dcb3ab78c3491cdf48734906a0f438d10"
+        },
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-authority-enrollment-read-interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2dce2ed67778a278a759f59118820d4bc33feeb6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-contract-inspector.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a65a64b04163228c56456c8b51dfaf442549a8a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-canonicalization.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "be291f91d58615bfc0fb83c6c7373f5619e02e0b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "1355d7c004fdcdc9897d8917a5367be6cac0541e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c603501b947fac147e773cec4193ac9160e797f4"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-registration-evidence.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "871a2851f92d36c22d90ea9d9a8302e943881d3a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3234d1a071353b451cc9345ac556ccc299be5593"
+        }
+      },
+      "evidence_paths": {
+        "review/authority-enrollment-wp-interface-20261124/test_interface.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "66f0b95fea1f3f1be404e8f93494fa7f0af52744"
+        },
+        "review/authority-enrollment-wp-interface-20261124/wordpress-runtime-fixture.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6cb77ac3e30f0edcc02c35778dcc6badd88e11e6"
+        },
+        "review/authority-enrollment-wp-interface-20261124/isolated-acceptance-20261125.json": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c588e4885346f4f18b7657537cd2295092e017bc"
+        }
+      }
     }
   }
 }
