@@ -50,7 +50,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 
 	// Classification is descriptive, never a provider admission or authority decision.
 	private static function tags( array $row ) {
-		$name = (string) ( $row['target_ability_name'] ?? $row['id'] ?? '' );
+		$name = (string) ( $row['target_ability_name'] ?? $row['related_ability'] ?? $row['id'] ?? '' );
 		$parts = explode( '/', $name, 2 );
 		$namespace = count( $parts ) === 2 ? $parts[0] : '';
 		// Canonical operations have a separate executor identity. An exact
@@ -136,6 +136,56 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		return array('rows'=>$items,'scope_count'=>count($scopes),'invalid_count'=>$invalid);
 	}
 
+	/** Identity edges are exact registered references, not equivalence or grants. */
+	private static function attach_identity_edges(array $items) {
+		$registered=array();
+		foreach($items as $row) if(($row['capability_family']??'')==='wordpress_abilities_runtime' && is_string($row['target_ability_name']??null))
+			$registered[$row['target_ability_name']]=$row['id'];
+		$counts=array();$unresolved=0;$linked=0;
+		foreach($items as &$row){
+			$refs=array();
+			if(($row['capability_family']??'')==='canonical_operation_registry')$refs=array('declared_planner'=>$row['planner']??'','declared_executor'=>$row['executor']??'');
+			elseif(in_array($row['capability_family']??'',array('remote_operation_parity','runtime_adapter_declarations'),true))$refs=array('declared_ability'=>$row['related_ability']??'');
+			$edges=array();
+			foreach($refs as $kind=>$name){
+				if(!is_string($name)||!preg_match('#^[a-z][a-z0-9._-]*/[a-z][a-z0-9._-]+$#D',$name))continue;
+				$target=$registered[$name]??null;
+				$edges[]=array('relation'=>$kind,'ability_name'=>$name,'target_id'=>$target,'state'=>$target===null?'UNRESOLVED':'EXACT_LOCAL_REGISTRATION','authorizing'=>false);
+				if($target===null)++$unresolved;else{++$linked;$counts[$kind]=($counts[$kind]??0)+1;}
+			}
+			if($edges)$row['identity_edges']=$edges;
+		}
+		unset($row);
+		return array('rows'=>$items,'registered_identity_count'=>count($registered),'resolved_edge_count'=>$linked,'unresolved_edge_count'=>$unresolved,'relation_counts'=>$counts,'equivalence_inferred'=>false,'authorizing'=>false);
+	}
+	private static function adapter_declaration_rows() {
+		$out=array('state'=>'UNAVAILABLE','rows'=>array(),'invalid_count'=>0);
+		if(!class_exists('MAD4B_SCP_Provider_Compatibility_Certification',false))return $out;
+		try {
+			$graph=MAD4B_SCP_Provider_Compatibility_Certification::runtime_candidate_graph();
+			if(($graph['contract']??'')!=='mad4b.provider-runtime-candidate-graph.v1'||($graph['authorizing']??null)!==false||!is_array($graph['candidates']??null))return $out;
+			$seen=array();$invalid=0;
+			foreach($graph['candidates'] as $row){
+				$name=$row['ability']??'';$adapter=$row['adapter_id']??'';$provider=$row['provider_key']??'';
+				if(($row['authorizing']??null)!==false||!is_string($name)||!preg_match('#^[a-z][a-z0-9._-]*/[a-z][a-z0-9._-]+$#D',$name)||!is_string($adapter)||!preg_match('/^[a-z0-9_-]{1,160}$/D',$adapter)||!is_string($provider)||!preg_match('/^[a-z0-9_-]{1,160}$/D',$provider)){++$invalid;continue;}
+				$key=$adapter.':'.$name;
+				if(isset($seen[$key])){++$invalid;continue;}$seen[$key]=true;
+				$caps=array();
+				if(($row['policy_state']??'')==='REVIEWED_POLICY_OVERLAY')foreach($row['policy_matches']??array() as $match){
+					$cap=$match['capability_id']??'';
+					if(is_string($cap)&&preg_match('/^[a-z0-9_.-]{1,160}$/D',$cap))$caps[$cap]=$cap;
+				}
+				$out['rows'][]=array('id'=>'adapter:'.$key,'source_identity'=>$key,'selector'=>'','planner'=>'','executor'=>'',
+					'kind'=>'runtime_adapter_metadata','capability_family'=>'runtime_adapter_declarations','available'=>false,'capability_verified'=>false,'discovery_only'=>true,
+					'related_ability'=>$name,'provider_declarations'=>array('providers'=>array($provider),'adapters'=>array($adapter),'capabilities'=>array_values($caps)),
+					'provider_policy_state'=>(string)($row['policy_state']??''),'supports'=>array_values(array_filter((array)($row['surfaces']??array()),'is_string')),
+					'classification_overrides'=>array('family'=>'adapter','namespace'=>explode('/',$name,2)[0],'function'=>'provider_declaration'));
+			}
+			$out['state']=$invalid?'PARTIAL_INVALID_ROWS':'OBSERVED_RUNTIME_DECLARATIONS';$out['invalid_count']=$invalid;
+		}catch(Throwable $e){return array('state'=>'UNAVAILABLE','rows'=>array(),'invalid_count'=>0);}
+		return $out;
+	}
+
 	/** Metadata projection only. Never promote a supplemental record to a planner. */
 	public static function federated_catalog(array $catalog) {
 		$items=$catalog['operations']??array();
@@ -203,6 +253,18 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 					'count'=>count($company['rows']),'scope_count'=>$company['scope_count'],'invalid_count'=>$company['invalid_count'],'remote_sites_queried'=>false);
 			}
 		} catch(Throwable $e) {}
+		$adapter=self::adapter_declaration_rows();
+		$items=array_merge($items,$adapter['rows']);
+		$coverage['runtime_adapter_declarations']=array('state'=>$adapter['state'],'count'=>count($adapter['rows']),'invalid_count'=>$adapter['invalid_count']);
+		$coverage['host_authorized_external_federation']=array('state'=>'EXTERNAL_ATTESTATION_REQUIRED','count'=>0,'complete_external_coverage_proven'=>false);
+		// A local handshake observer is evidence of our own MCP endpoint only.
+		// Never use it to fabricate external connector tool rows.
+		if(class_exists('MAD4B_SCP_External_Handshake_Evidence',false))try{
+			$e=MAD4B_SCP_External_Handshake_Evidence::status();
+			$coverage['host_authorized_external_federation']['local_endpoint_handshake_verified']=is_array($e)&&($e['verified']??null)===true;
+		}catch(Throwable $e){}
+		$graph=self::attach_identity_edges($items);$items=$graph['rows'];unset($graph['rows']);
+		$catalog['identity_graph']=$graph;
 		usort($items,static function($a,$b){return strcmp($a['id'],$b['id']);});
 		$catalog['operations']=$items;$catalog['count']=count($items);$catalog['source_coverage']=$coverage;
 		$catalog['complete_external_coverage_proven']=false;

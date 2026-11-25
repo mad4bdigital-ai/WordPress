@@ -147,6 +147,7 @@ final class MAD4B_SCP_Progressive_Requirements {
 		unset( $row );
 		$result['canonical_registry_sha256'] = $catalog['catalog_sha256'];
 		if(isset($catalog['source_coverage'])) { $result['source_coverage']=$catalog['source_coverage'];$result['complete_external_coverage_proven']=false; }
+		if(isset($catalog['identity_graph'])) $result['identity_graph']=$catalog['identity_graph'];
 		$result['read_only'] = true;
 		$result['authorizing'] = false;
 		return $result;

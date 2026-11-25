@@ -355,7 +355,7 @@ class MAD4B_SCP_Remote_Operation_Parity { public static function status(){return
 }
 $base=MAD4B_SCP_Progressive_Operation_Discovery::catalog();
 $fed=MAD4B_SCP_Progressive_Operation_Discovery::federated_catalog($base);
-check($fed['count']===$base['count']+2,'Federation must preserve source records without duplicates');
+check($fed['count']===$base['count']+3,'Federation must preserve source records without duplicates');
 check($fed['source_coverage']['managed_skills']['invalid_count']===1&&$fed['source_coverage']['remote_operation_parity']['state']==='PARTIAL_OR_REJECTED','Source gaps hidden');
 $one=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'managed_skills')));
 check($one['match_count']===1&&!$one['unambiguous']&&$one['auto_selection']===null&&$one['results'][0]['skill_enabled']&&!$one['results'][0]['available'],'Skill must remain non-executable metadata');
@@ -379,4 +379,13 @@ $GLOBALS['company_fixture_admin']=true;
 $c=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('company'=>'fixture','environment'=>'staging')));
 check($c['match_count']===1&&$c['results'][0]['candidate_reported']&&!$c['results'][0]['capability_verified']&&!isset($c['results'][0]['execute_authorized']),'Company declaration cannot convey grants');
 unset($GLOBALS['company_fixture_admin']);
+$fed=MAD4B_SCP_Progressive_Operation_Discovery::federated_catalog($base);
+check($fed['source_coverage']['runtime_adapter_declarations']['count']===1&&$fed['source_coverage']['runtime_adapter_declarations']['invalid_count']===1,'Adapter census must exclude authorizing rows');
+$a=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'runtime_adapter_declarations')));
+check($a['match_count']===1&&$a['auto_selection']===null&&!$a['results'][0]['available'],'Adapter declaration cannot execute');
+check($a['results'][0]['identity_edges'][0]['target_id']==='ability.vendor.create-cruise'&&$a['results'][0]['identity_edges'][0]['authorizing']===false,'Exact adapter identity edge missing');
+$r=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'remote_operation_parity')));
+check($r['results'][0]['identity_edges'][0]['target_id']==='ability.vendor.create-cruise','Exact remote identity edge missing');
+check(!$r['identity_graph']['equivalence_inferred']&&!$r['identity_graph']['authorizing'],'Identity relation must not infer equivalence or authority');
+check($r['source_coverage']['host_authorized_external_federation']['state']==='EXTERNAL_ATTESTATION_REQUIRED','External federation cannot be inferred locally');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
