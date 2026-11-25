@@ -34,6 +34,20 @@ class ReleaseReview(unittest.TestCase):
  def test_ancestry(self):
   self.plugin('mad4b-a','1.0.0');a=self.commit();self.plugin('mad4b-a','1.0.0',body='// edit');b=self.commit()
   with self.assertRaisesRegex(SourceReviewError,'BASELINE_NOT_ANCESTOR'):prepare(self.repo,b,a)
+ def test_observed_dependencies(self):
+  self.plugin('mad4b-a','1.0.0');self.plugin('mad4b-b','1.0.0',dep='mad4b-a')
+  p=self.repo/'wp-content/plugins/mad4b-b/includes';p.mkdir()
+  (p/'module.php').write_text("<?php\nrequire_once WP_PLUGIN_DIR . '/mad4b-a/mad4b-a.php';\n")
+  a=self.commit();g=prepare(self.repo,a,a)['dependency_observation']
+  self.assertEqual(len(g['edges']),2);self.assertEqual(g['observed_dependency_order'],['mad4b-a','mad4b-b']);self.assertFalse(g['complete_dependency_graph'])
+ def test_missing_provider(self):
+  self.plugin('mad4b-a','1.0.0',dep='mad4b-missing')
+  a=self.commit();g=prepare(self.repo,a,a)['dependency_observation']
+  self.assertEqual(g['unresolved'][0]['reason'],'DECLARED_FIRST_PARTY_DEPENDENCY_UNAVAILABLE')
+ def test_cycle(self):
+  self.plugin('mad4b-a','1.0.0',dep='mad4b-b');self.plugin('mad4b-b','1.0.0',dep='mad4b-a')
+  a=self.commit();g=prepare(self.repo,a,a)['dependency_observation']
+  self.assertEqual(g['cycle_or_cycle_dependent_components'],['mad4b-a','mad4b-b'])
  def test_scheme(self):
   self.assertIsNone(next_version('0.1.0-dev'));self.assertEqual(next_version('1.0.0'),'1.0.1')
 if __name__=='__main__':unittest.main(verbosity=2)

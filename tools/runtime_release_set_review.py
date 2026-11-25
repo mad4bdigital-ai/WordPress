@@ -83,9 +83,13 @@ def prepare(repo,baseline,commit):
     adapter_path=PREFIX+'mcp-adapter.zip'
     try:adapter=git_bytes(repo,'show',commit+':'+adapter_path)
     except SourceReviewError:adapter=None
-    identity={'baseline_commit':baseline,'source_commit':commit,'components':rows,'mcp_adapter_archive_sha256':hashlib.sha256(adapter).hexdigest() if adapter else None}
+    from runtime_release_dependencies import graph
+    dependencies=graph(repo,commit,rows)
+    identity={'baseline_commit':baseline,'source_commit':commit,'components':rows,'mcp_adapter_archive_sha256':hashlib.sha256(adapter).hexdigest() if adapter else None,'dependency_observation':dependencies}
     return {'contract':'mad4b.runtime-release-set-component-review.v1','baseline_certified':False,**identity,'candidate_set_sha256':digest(identity),
       'discovery_scope':'canonical mad4b-* plugin directories; review candidates, not admitted components',
-      'dependency_scope':'declared WordPress plugin headers only; original runtime contracts and cross-package behavioral acceptance required',
+      'dependency_scope':dependencies['coverage'],
+      'version_assignment_state':'ORIGINAL_CERTIFIED_COMPONENT_BASELINE_REQUIRED',
+      'version_assignment_authorized':False,
       'original_pair_certification_required':True,'release_registered':False,'release_certified':False,
       'installation_authorized':False,'mutation_performed':False}
