@@ -212,6 +212,26 @@ namespace {
   dfsb_check(in_array($row['ability'],$declared,true)&&$row['surfaces']===['read']&&$row['authorizing']===false&&$row['auto_activation_allowed']===false,'candidate inventory does not grant execution');
   if($row['policy_state']==='UNCLASSIFIED_FAIL_CLOSED')dfsb_check($row['policy_match_count']===0,'unclassified candidate has no reviewed policy');
  }
+ // Generate a review-only policy candidate from the exact registered descriptor
+ // pairs. Never write the live provider catalog or evaluate execution authority.
+ $proposed=[];
+ foreach($neutral_registered as $name=>$descriptor){
+  if(strpos($name,'dfsb/')!==0)continue;
+  $suffix=substr($name,strlen('dfsb/'));$alias='etg-dfsb/'.$suffix;
+  dfsb_check(isset($legacy_registered[$alias])&&$legacy_registered[$alias]===$descriptor&&$neutral_registered[$alias]===$descriptor,'review requires exact original pair');
+  $proposed['dfsb.'.str_replace('-','_',$suffix).'.read']=['risk'=>'read','abilities'=>[$name,$alias],'probes'=>[['type'=>'adapter_available']]];
+ }
+ foreach(array_diff($declared,array_keys($neutral_registered)) as $name){
+  // Native evidence is owned by WordPress Abilities, not the adapter writer.
+  dfsb_check(in_array($name,['etg-dfsb/evidence-provider','etg-dfsb/evidence-query'],true),'only observed native evidence projection');
+  $proposed['dfsb.'.str_replace('-','_',substr($name,strlen('etg-dfsb/'))).'.read']=['risk'=>'read','abilities'=>[$name],'probes'=>[['type'=>'adapter_available']]];
+ }
+ $candidate_catalog=['providers'=>['etg-dfsb'=>['adapter_id'=>'etg-dfsb','capabilities'=>$proposed]]];
+ $review_graph=MAD4B_SCP_Provider_Compatibility_Certification::runtime_candidate_graph($registry_fixture,$candidate_catalog);
+ dfsb_check(count($proposed)===13&&$review_graph['candidate_count']===24&&$review_graph['unclassified_count']===0,'13 capabilities cover all 24 observed names in isolated review');
+ foreach($review_graph['candidates'] as $row)dfsb_check($row['policy_match_count']===1&&$row['policy_matches'][0]['risk']==='read'&&$row['auto_activation_allowed']===false&&$row['authorizing']===false,'exact unique read overlay only');
+ dfsb_check(!MAD4B_SCP_Provider_Compatibility_Certification::supports_provider('etg-dfsb'),'actual policy still unmodified');
+ echo json_encode(['contract'=>'mad4b.dfsb.capability-classification-proposal.v1','scope'=>'isolated_fixture_only','state'=>'REVIEW_REQUIRED','proposed_capabilities'=>$proposed,'capability_count'=>count($proposed),'covered_names'=>$review_graph['candidate_count'],'unclassified_names'=>$review_graph['unclassified_count'],'native_policy_changed'=>false,'runtime_admission_verified'=>false,'authorizing'=>false],JSON_UNESCAPED_SLASHES).PHP_EOL;
  echo json_encode(['contract'=>'mad4b.dfsb.native-qualification-review.v1','scope'=>'isolated_adapter_declaration_fixture','provider'=>'etg-dfsb','candidate_count'=>$graph['candidate_count'],'unclassified_count'=>$graph['unclassified_count'],'provider_policy_registered'=>MAD4B_SCP_Provider_Compatibility_Certification::supports_provider('etg-dfsb'),'neutral_class_in_approved_manifest'=>in_array(get_class($a),$owner_policy['approved_classes'],true),'actual_runtime_admission_verified'=>false,'authorizing'=>false],JSON_UNESCAPED_SLASHES).PHP_EOL;
  echo 'PASS: DFSB_READ_ADAPTER_ORIGINAL '.($GLOBALS['checks']??0).
   ' native ETG version, projection and no-provider-write cases'.PHP_EOL;
