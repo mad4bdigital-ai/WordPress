@@ -22,3 +22,19 @@ Local process output is now bounded while reading both pipes, with a deadline.
 An SSH timeout terminates the local process; remote process cancellation and
 actual Production load still require acceptance. Catalog registration and
 original release acceptance remain to be verified.
+
+## Exact source handoff
+
+router.py is the full candidate Git blob derived by applying router.patch to
+the original router whose SHA-256 is pinned in manifest.json. The original
+scalar route regression suite is run against the base and candidate in an
+isolated directory, never against a modified live router.
+
+The existing Host Source publisher requires an enrolled exact source/target
+claim, an existing regular target file with a pinned preimage, and an allowed
+source format. The current live owner catalog does not claim this router
+family. The provider and probe are new files; the PHP probe is not supported
+by the current host publisher format allowlist. Operation policy registration
+is a separate authority decision, not an incidental code deployment. No
+placeholder files, synthetic preimages, owner claims or approvals are created
+to overcome those boundaries.

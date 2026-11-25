@@ -17,5 +17,26 @@
     "stderr_bytes": 131072,
     "probe_bytes": 98304,
     "command_timeout_seconds": 75
-  }
+  },
+  "release_source_files": [
+    {
+      "source": "ops/company-reconcile/resource-inventory-v1/router-integration/router.py",
+      "target": "router.py",
+      "sha256": "180fa9f35fa60c97ab8478c02da93c6c5520fb4da5f634e5386236323b76e268",
+      "requires_existing_owner_claim": true
+    },
+    {
+      "source": "ops/company-reconcile/resource-inventory-v1/router-integration/pinned_resource_provider.py",
+      "target": "pinned_resource_provider.py",
+      "sha256": "4b67849e6f3c37924f2c93341c4451a6cbcdfb238db5bba1fb8394f8ffcf46ce",
+      "requires_new_file_admission": true
+    },
+    {
+      "source": "ops/company-reconcile/resource-inventory-v1/inventory-read.php",
+      "target": "inventory-read.php",
+      "sha256": "61ce28b3c9028044fc170a882d177ad957a22924ee658b555f5156f810c2106c",
+      "requires_new_file_and_format_admission": true
+    }
+  ],
+  "release_source_materialized": true
 }
