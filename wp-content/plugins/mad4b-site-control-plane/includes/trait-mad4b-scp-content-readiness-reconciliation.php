@@ -2,29 +2,149 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 /** Byte-preserved original governed reconciliation and audit lifecycle methods. */
 trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
-    public static function run_scheduled() {
+    // The original full cadence remains authoritative. At most one bounded
+    // retry of failed, independently enrolled sources between full scans.
+    public static function scheduled_window($cfg=null,$now=null):array {
+        $cfg=is_array($cfg)?$cfg:self::rules();
+        $now=$now??time();
+        $interval=$cfg['scheduled_scan_interval_minutes']*60;
+        $site=class_exists('MAD4B_SCP_Site_Profile',false)?(string)MAD4B_SCP_Site_Profile::site_uuid():'';
+        $policy=hash('sha256',wp_json_encode($cfg,JSON_UNESCAPED_SLASHES));
+        $history=(array)get_option(self::AUDIT,array());
+        $last=0;$previous=null;
+        foreach($history as $item){
+            if(!is_array($item) || !in_array($item['event']??'',array('scan','scan_partial'),true))continue;
+            $at=strtotime((string)($item['at']??''))?:0;
+            if($at>=$last && $at<=$now){$last=$at;$previous=$item;}
+        }
+        $full_due=$last?$last+$interval:0;
+        $out=array('mode'=>'full','scopes'=>array(),'last_full_timestamp'=>$last,
+            'full_due_timestamp'=>$full_due,'next_due_timestamp'=>$full_due,
+            'due'=>$last===0||$now>=$full_due,'basis_sha256'=>'');
+        if($out['due'] || $interval<1800 || $site==='' ||
+            ($previous['event']??'')!=='scan_partial')return $out;
+        $data=$previous['data']??array();
+        if(($data['scheduled']??false)!==true || ($data['site_uuid']??'')!==$site ||
+            ($data['policy_sha256']??'')!==$policy || ($data['scan_mode']??'')!=='full')
+            return $out;
+        $basis=hash('sha256',wp_json_encode($previous,JSON_UNESCAPED_SLASHES));
+        foreach($history as $item){
+            if(in_array($item['event']??'',array('scan_retry','scan_retry_failed'),true) &&
+                ($item['data']['retry_basis_sha256']??'')===$basis)return $out;
+        }
+        $failed=array();
+        foreach(self::independent_external_scopes() as $scope=>$provider){
+            $part=$data['scope_status'][$scope]??null;
+            if(is_array($part) && ($part['complete']??null)===false &&
+                ($part['reason']??'')!=='native_provider_unavailable' &&
+                empty($part['identity_conflict']))$failed[]=$scope;
+        }
+        if(!$failed)return $out;
+        $retry_due=$last+max(900,(int)floor($interval/2));
+        if($retry_due>=$full_due)return $out;
+        $out['mode']='retry';$out['scopes']=$failed;$out['basis_sha256']=$basis;
+        $out['next_due_timestamp']=$retry_due;$out['due']=$now>=$retry_due;
+        return $out;
+    }
+    private static function retry_discovery(array $window,array $cfg):array {
+        $status=array();$issues=array();$owners=array();$registry=self::independent_external_scopes();
+        foreach($window['scopes'] as $scope){
+            if(!isset($registry[$scope]))continue;
+            $part=self::recover_external_scope($registry[$scope],$cfg);
+            $ok=($part['complete']??false)===true && is_array($part['issues']??null);
+            $status[$scope]=array('complete'=>$ok,'closure_covered'=>$ok && ($part['closure_covered']??false)===true,
+                'issue_count'=>count((array)($part['issues']??array())),
+                'reason'=>substr(sanitize_text_field(is_string($part['reason']??null)?$part['reason']:''),0,220));
+            if(!$ok)continue;
+            foreach($part['issues'] as $row){
+                if(isset($owners[$row['id']])){$status[$scope]['identity_conflict']=true;break;}
+                $owners[$row['id']]=$scope;$issues[]=$row;
+            }
+        }
+        return array('contract'=>'mad4b.content-readiness.discovery.v1','complete'=>false,
+            'scope_status'=>$status,'issue_scopes'=>$owners,'capacity_ok'=>count($issues)<=self::MAX_ISSUES,
+            'issues'=>$issues,'scanned'=>0,'scan_mode'=>'retry','retry_basis_sha256'=>$window['basis_sha256']);
+    }
+    public static function run_scheduled($expected_window=null) {
         if (!self::trusted_scheduled_cli()) return new WP_Error('mad4b_readiness_scheduler_unauthorized');
         $cfg=self::rules();
         if (empty($cfg['scheduled_scan_enabled'])) return new WP_Error('mad4b_readiness_scheduler_disabled');
-        $audit=(array)get_option(self::AUDIT,array());$latest=0;
-        foreach ($audit as $item)
-            if (($item['event']??'')==='scan') $latest=max($latest,strtotime((string)($item['at']??''))?:0);
-        $interval=$cfg['scheduled_scan_interval_minutes']*60;
-        if ($latest && time()-$latest<$interval)
-            return array('status'=>'not_due','next_eligible_at'=>gmdate('c',$latest+$interval));
-        return self::reconcile(self::discover(),true);
+        $window=self::scheduled_window($cfg);
+        // Bind the selected mode and exact retry scope to the already reviewed
+        // CLI plan. A boundary crossing or concurrent scan requires a new plan.
+        if($expected_window!==null && $window!==$expected_window)
+            return new WP_Error('mad4b_readiness_schedule_window_changed');
+        if(!$window['due'])return array('status'=>'not_due','next_eligible_at'=>gmdate('c',$window['next_due_timestamp']));
+        $retry=$window['mode']==='retry';
+        $scan=$retry?self::retry_discovery($window,$cfg):self::discover($cfg);
+        $result=self::reconcile_discovered($scan,true,true);
+        // A failed retry consumes only the retry slot; it does not delay the
+        // next full scan or manufacture a successful ledger receipt.
+        if($retry && is_wp_error($result))self::audit('scan_retry_failed',array(
+            'retry_basis_sha256'=>$window['basis_sha256'],'error'=>$result->get_error_code(),
+            'scope_status'=>$scan['scope_status']));
+        return $result;
     }
     private static function trusted_scheduled_cli() {
         return PHP_SAPI==='cli' && defined('MAD4B_READINESS_SCHEDULED_RUN')
             && MAD4B_READINESS_SCHEDULED_RUN===true;
     }
     public static function reconcile($scan,$scheduled=false) {
+        // Existing public callers keep the complete-scan contract.
+        return self::reconcile_discovered($scan,$scheduled,false);
+    }
+    private static function scan_scope(array $row,array $status):string {
+        foreach(self::independent_external_scopes() as $scope=>$provider)
+            if(isset($status[$scope]) && ($row['source']??'')===$provider['source'])return $scope;
+        return self::historical_scope($row);
+    }
+    private static function historical_scope(array $row) {
+        $source=(string)($row['source']??'');
+        $code=(string)($row['code']??'');
+        $sources=array(
+            'content-completeness'=>'content_completeness',
+            'mad4b-locale-experience'=>'locale_experience',
+            'mad4b-brand-experience'=>'brand_experience',
+            'mad4b-presentation-integrity'=>'presentation_integrity',
+            'mad4b-listing-media'=>'listing_media',
+            'mad4b-listing-media-browser'=>'listing_media',
+        );
+        if(isset($sources[$source]))return $sources[$source];
+        if($source!=='' && $source!=='native')return 'external';
+        if(in_array($code,MAD4B_SCP_Geo_Quality::CODES,true))return 'geo_quality';
+        if(in_array($code,array('wpml_language_unregistered','origin_missing',
+            'pickup_guest_location_capture_unverified','origin_source_too_broad',
+            'origin_source_invalid_reference','location_unlinked','media_source_unverified',
+            'media_source_shared_across_records','owner_reference_missing','rate_end_date_missing',
+            'expired_rate_renewal_required','expired_rate_sale_not_blocked','cron_overdue',
+            'form_submissions_unread'),true))return 'native';
+        return 'unknown';
+    }
+    private static function reconcile_discovered($scan,$scheduled,$allow_partial) {
         if ($scheduled) {
             if (!self::trusted_scheduled_cli() || empty(self::rules()['scheduled_scan_enabled']))
                 return new WP_Error('mad4b_readiness_scheduler_unauthorized');
         } elseif (!current_user_can('manage_options')) return new WP_Error('mad4b_readiness_permission_denied');
-        if (!is_array($scan) || empty($scan['complete']) || !isset($scan['issues']))
+        if (!is_array($scan) || !is_array($scan['issues']??null))
             return new WP_Error('mad4b_readiness_incomplete_scan');
+        $partial=empty($scan['complete']);
+        $scope_status=(array)($scan['scope_status']??array());
+        $issue_scopes=(array)($scan['issue_scopes']??array());
+        if($partial){
+            // Partial admission is private, only after fresh native discovery by
+            // the existing scheduled runner. No public caller can supply this proof.
+            if(!$scheduled || !$allow_partial || ($scan['capacity_ok']??false)!==true ||
+                !$scope_status)
+                return new WP_Error('mad4b_readiness_incomplete_scan');
+            foreach($scope_status as $part)
+                if(!empty($part['identity_conflict']))
+                    return new WP_Error('mad4b_readiness_scope_identity_conflict');
+            $eligible=array_filter($scope_status,static fn($p)=>($p['complete']??false)===true);
+            if(!$eligible)return new WP_Error('mad4b_readiness_incomplete_scan');
+            $scan['issues']=array_values(array_filter($scan['issues'],static function($row)use($eligible,$issue_scopes){
+                return isset($eligible[$issue_scopes[$row['id']]??'']);
+            }));
+        }
         // Serialize full-ledger reconciliation with the bounded WPML URL
         // ContentJob intake. Never overwrite a freshly linked issue using
         // a stale discovery snapshot from another WordPress CLI session.
@@ -40,7 +160,16 @@ trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
         $reopened_archived=array();
         $seen=array();
         foreach ($scan['issues'] as $row) {
-            $key=$row['id'];$seen[$key]=true;
+            $key=$row['id'];
+            if($partial){
+                $prior=$new[$key]??$archive[$key]??null;
+                $scope=$issue_scopes[$key]??'';
+                if(self::scan_scope($row,$scope_status)!==$scope ||
+                    (is_array($prior) && (self::scan_scope($prior,$scope_status)!==$scope ||
+                        ($prior['source']??'')!==($row['source']??''))))
+                    return new WP_Error('mad4b_readiness_scope_identity_conflict');
+            }
+            $seen[$key]=true;
             $previous=$new[$key]??($archive[$key]??array());
             if(!isset($new[$key])&&isset($archive[$key]))$reopened_archived[$key]=true;
             $status=($previous['status']??'')==='resolved'?'open':($previous['status']??'open');
@@ -378,6 +507,16 @@ trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
         $brand_coverage=(array)($scan['brand_integrity_coverage']??array());
         foreach ($new as $key=>$row) {
             if(isset($seen[$key]) || ($row['status']??'')==='resolved')continue;
+            $scope=self::scan_scope($row,$scope_status);
+            if($partial){
+                // Shared hooks and legacy listing discovery lack explicit absence proof.
+                if(in_array($scope,array('external','listing_media','unknown'),true) ||
+                    ($scope_status[$scope]['complete']??false)!==true)continue;
+            }
+            // Discovery may succeed while evidence is insufficient to close
+            // an absent finding (e.g. unknown field or stale locale snapshot).
+            if(isset($scope_status[$scope]['closure_covered']) &&
+                $scope_status[$scope]['closure_covered']!==true)continue;
             if(!self::rule_enabled_for($row,$rules,$brand_coverage))continue;
             $new[$key]['status']='resolved';$new[$key]['resolved_at']=$now;
         }
@@ -444,7 +583,13 @@ trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
         // A zero finding count is a valid clean result only with complete
         // site-bound source coverage. Keep the proof in the original audit.
         $coverage=(array)($scan['brand_integrity_coverage']??array());
-        self::audit('scan',array(
+        $retry=($scan['scan_mode']??'')==='retry';
+        self::audit($retry?'scan_retry':($partial?'scan_partial':'scan'),array(
+            'complete'=>!$partial,'scope_status'=>$scope_status,
+            'scan_mode'=>$retry?'retry':'full','scheduled'=>$scheduled,
+            'site_uuid'=>class_exists('MAD4B_SCP_Site_Profile',false)?(string)MAD4B_SCP_Site_Profile::site_uuid():'',
+            'policy_sha256'=>hash('sha256',wp_json_encode($rules,JSON_UNESCAPED_SLASHES)),
+            'retry_basis_sha256'=>$retry?($scan['retry_basis_sha256']??''):'',
             'scanned'=>$scan['scanned'],'current'=>count($scan['issues']),
             'brand_integrity'=>array(
                 'complete'=>!empty($coverage['complete']),
@@ -460,21 +605,23 @@ trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
         // Event automation ingests held outbox rows, never dispatches email here.
         if(class_exists('MAD4B_SCP_Readiness_Integrations'))
             MAD4B_SCP_Readiness_Integrations::record_changes($old,$new);
-        return self::summary($new);
+        $summary=self::summary($new);
+        if($partial)$summary+=array('status'=>'partial','complete'=>false,'scope_status'=>$scope_status);
+        return $summary;
         } finally {
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$readinessLock));
         }
     }
     private static function rule_enabled_for($issue,$cfg,array $brand_coverage=array()) {
-        // The dynamic cost provider owns exact component/context reconciliation.
-        // A generic scan is never evidence that this finding has been resolved.
+        // Dynamic cost findings own exact product/component/context reconciliation.
+        // Broad/partial scans never silently resolve this source.
         if(($issue['source']??'')==='mad4b-dynamic-cost-readiness')return false;
-        // Absence of a term finding is not proof of closure.
-        if(($issue['source']??'')==='mad4b-destination-term-integrity')
+        // Never resolve a Term Meta finding on an absent feed or source-only
+        // disappearance; require complete raw census and public render readback.
+        if (($issue['source']??'')==='mad4b-destination-term-integrity')
             return class_exists('MAD4B_Destination_Term_Alerts_V1',false)
                 && is_callable(['MAD4B_Destination_Term_Alerts_V1','can_resolve'])
                 && MAD4B_Destination_Term_Alerts_V1::can_resolve($issue)===true;
-
         if (($issue['source']??'')==='mad4b-presentation-integrity')
             return str_starts_with((string)($issue['code']??''),'pres_browser_')
                 ? MAD4B_SCP_Presentation_Integrity_V1::browser_covered()
@@ -514,6 +661,12 @@ trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
         if(($issue['source']??'')==='mad4b-media-origin-integrity')
             return class_exists('MAD4B_Media_Origin_Integrity_V1',false)
                 && has_filter('mad4b/content_readiness/external_issues')!==false;
+        if(($issue['source']??'')==='mad4b-transport-pdf-alerts')
+            return class_exists('MAD4B_Transport_PDF_Central_Alerts_V1',false)
+                && MAD4B_Transport_PDF_Central_Alerts_V1::can_resolve((array)$issue);
+        if(($issue['source']??'')==='mad4b-package-cost-readiness')
+            return class_exists('MAD4B_CP4_Cost_Alerts_V1',false)
+                && MAD4B_CP4_Cost_Alerts_V1::can_resolve((array)$issue);
         if(($issue['source']??'')==='mad4b-rate-planner')return false; // Only its explicit, covered Tour/period scan may resolve planner gaps.
         if(($issue['source']??'')==='mad4b-locale-experience' &&
             preg_match('/^lexp_(?:asset_http_error|cross_locale_link|visible_term_parity|filter_visibility_drift|untranslated_ui_candidate)_[a-z]{2}$/D',(string)($issue['code']??'')))

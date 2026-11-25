@@ -19,15 +19,10 @@ final class MAD4B_SCP_CLI_Readiness {
     private static function context() {
         $scanner = class_exists('MAD4B_SCP_Content_Readiness_Alerts');
         $rules = $scanner ? MAD4B_SCP_Content_Readiness_Alerts::rules() : array();
-        $history = $scanner ? (array)get_option(MAD4B_SCP_Content_Readiness_Alerts::AUDIT, array()) : array();
-        $last = 0;
-        foreach ($history as $row) {
-            if (is_array($row) && ($row['event']??'')==='scan') {
-                $last = max($last, strtotime((string)($row['at']??'')) ?: 0);
-            }
-        }
-        $interval = max(15, min(1440, absint($rules['scheduled_scan_interval_minutes']??60))) * 60;
-        $now = time();
+        $window=$scanner?MAD4B_SCP_Content_Readiness_Alerts::scheduled_window($rules):
+            array('mode'=>'full','scopes'=>array(),'last_full_timestamp'=>0,'full_due_timestamp'=>0,
+                'next_due_timestamp'=>0,'due'=>false,'basis_sha256'=>'');
+        $last=$window['last_full_timestamp'];
         // A single source-backed execution context resolves tenant identity,
         // environment, binding, and host authorization for every operation.
         $execution = MAD4B_SCP_CLI_Execution_Context::resolve(
@@ -48,7 +43,9 @@ final class MAD4B_SCP_CLI_Readiness {
             'profile_digest'=>(string)($profile['profile_digest']??''),
             'policy_sha256'=>hash('sha256', wp_json_encode($rules,JSON_UNESCAPED_SLASHES)),
             'latest_scan_timestamp'=>$last,
-            'next_due_timestamp'=>$last ? $last+$interval : 0,
+            'next_due_timestamp'=>$window['next_due_timestamp'],
+            'scan_mode'=>$window['mode'],'retry_scopes'=>$window['scopes'],
+            'retry_basis_sha256'=>$window['basis_sha256'],
             'site_origin'=>home_url(),
             'operation'=>'content_readiness.scheduled_scan',
             'resolved_environment'=>(string)$execution['environment'],
@@ -63,8 +60,11 @@ final class MAD4B_SCP_CLI_Readiness {
             'operation'=>'content_readiness.scheduled_scan',
             'site_environment'=>wp_get_environment_type(),
             'eligible'=>!in_array(false,$checks,true),
-            'due'=>$last===0 || $now >= $last+$interval,
-            'due_at_utc'=>$last ? gmdate('c',$last+$interval):'immediately',
+            'due'=>$window['due'],
+            'due_at_utc'=>$window['next_due_timestamp']?gmdate('c',$window['next_due_timestamp']):'immediately',
+            'full_due_at_utc'=>$window['full_due_timestamp']?gmdate('c',$window['full_due_timestamp']):'immediately',
+            'scan_mode'=>$window['mode'],'retry_scopes'=>$window['scopes'],
+            'schedule_window'=>$window,
             'checks'=>$checks,
             'blockers'=>array_keys(array_filter($checks,static function($yes){return !$yes;})),
             'plan_sha256'=>$sha,
@@ -95,7 +95,7 @@ final class MAD4B_SCP_CLI_Readiness {
         if (!preg_match('/^[a-f0-9]{64}$/D',$expected)
             || !hash_equals($plan['plan_sha256'],$expected)
             || !hash_equals(self::CONFIRM,$confirmed)) {
-            WP_CLI::error('Stale plan or exact owner confirmation missing.');
+            WP_CLI::error('Stale plan or exact scheduled-operation confirmation missing.');
         }
         // A CLI caller cannot assert a WordPress user by --user to acquire new
         // powers. The original source-owned scheduled runner is the only writer.
@@ -107,7 +107,7 @@ final class MAD4B_SCP_CLI_Readiness {
             'external_task_dispatch'=>false,'governed_write_enablement'=>false
         ),'intent');
         if (is_wp_error($intent)) WP_CLI::error('Append-only intent audit failed: '.$intent->get_error_code());
-        $result=MAD4B_SCP_Content_Readiness_Alerts::run_scheduled();
+        $result=MAD4B_SCP_Content_Readiness_Alerts::run_scheduled($plan['schedule_window']);
         if (is_wp_error($result)) {
             MAD4B_SCP_Audit::record('mad4b/cli-readiness-scan-result',array(
                 'plan_sha256'=>$plan['plan_sha256'],'result_code'=>$result->get_error_code()

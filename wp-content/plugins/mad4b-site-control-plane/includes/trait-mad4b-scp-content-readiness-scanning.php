@@ -213,10 +213,235 @@ trait MAD4B_SCP_Content_Readiness_Scanning_Trait {
                     'Fluent Forms pending follow-up older than '.$days.' days: '.$unread);
             }
         }
+        $scope_rows=array('native'=>array('complete'=>$complete,'issues'=>$issues));
+        $issues=array();
+        $complete=true;
         // Preserve issues from separately owned read-only source scanners.
         // Incomplete/malformed input never reaches the reconciler.
-        $external=apply_filters('mad4b/content_readiness/external_issues',array(),$cfg);
-        if(!is_array($external))$complete=false;
+        try {
+            $external=apply_filters('mad4b/content_readiness/external_issues',array(),$cfg);
+        } catch(Throwable $error){
+            $external=new WP_Error('external_feed_exception');
+        }
+        $scope_rows['external']=self::validate_external_rows($external);
+        // The shared filter may include dependent transforms. Keep its original
+        // order and admission logic. Recover only explicitly enrolled producers
+        // with native discovery/absence contracts when the aggregate fails.
+        if(!$scope_rows['external']['complete']){
+            foreach(self::independent_external_scopes() as $scope=>$provider){
+                $scope_rows[$scope]=self::recover_external_scope($provider,$cfg);
+            }
+        }
+        // The shared external hook has no per-provider completion receipt.
+        // It remains atomic, and absent external issues cannot close in a partial run.
+        $listing=class_exists('MAD4B_Listing_Media_Diagnostics', false);
+        $scope_rows['listing_media']=array('complete'=>$listing,
+            'issues'=>$listing ? MAD4B_Listing_Media_Diagnostics::discover() : array());
+        $issues=array();
+        $complete=true;
+        $completeness=MAD4B_SCP_Content_Completeness::discover();
+        $scope_rows['content_completeness']=array('complete'=>($completeness['complete']??false)===true,
+            'issues'=>$completeness['issues']??null,
+            'reason'=>$completeness['reason']??$completeness['error']??'');
+        // Browser-observed locale parity uses public, fresh, reviewed evidence.
+        // Zero full-page requests on GET or bootstrap; no automatic translation.
+        $localeAudit=MAD4B_SCP_Locale_Experience_Alerts::discover();
+        $scope_rows['locale_experience']=array('complete'=>($localeAudit['complete']??false)===true,
+            'issues'=>$localeAudit['issues']??null,
+            'reason'=>$localeAudit['reason']??$localeAudit['error']??'');
+        // First-party, source-only geo/transport candidates; existing Ledger owns reconciliation.
+        $geo=MAD4B_SCP_Geo_Quality::discover($cfg);
+        $scope_rows['geo_quality']=array('complete'=>($geo['complete']??false)===true,
+            'issues'=>$geo['issues']??null,
+            'reason'=>$geo['reason']??$geo['error']??'');
+        // First-party brand-context and visual-authenticity quality candidates.
+        // Read-only and exact source-scoped. No inference of AI image origin.
+        $experience=MAD4B_SCP_Brand_Experience_Quality::discover($cfg);
+        $scope_rows['brand_experience']=array('complete'=>($experience['complete']??false)===true,
+            'issues'=>$experience['issues']??null,
+            'reason'=>$experience['reason']??$experience['error']??'');
+        // First-party, bounded and source-only Elementor/JetEngine presentation
+        // contract audit. No browser, no CSS mutation, no front-end rendering.
+        $presentation=MAD4B_SCP_Presentation_Integrity_V1::discover();
+        $scope_rows['presentation_integrity']=array('complete'=>($presentation['complete']??false)===true,
+            'issues'=>$presentation['issues']??null,
+            'reason'=>$presentation['reason']??$presentation['error']??'');
+        $scope_rows['content_completeness']['closure_covered']=
+            ($completeness['skipped_unknown']??0)===0;
+        $scope_rows['locale_experience']['closure_covered']=($localeAudit['fresh']??false)===true;
+        $scope_status=array();
+        $accepted=array();
+        foreach($scope_rows as $scope=>$part){
+            $ok=$part['complete'] && is_array($part['issues']);
+            // An absent optional listing scanner was never a full-scan blocker.
+            if(!$ok && $scope!=='listing_media')$complete=false;
+            $reason=is_string($part['reason']??null)?substr(sanitize_text_field($part['reason']),0,220):'';
+            $scope_status[$scope]=array('complete'=>$ok,
+                'closure_covered'=>$ok && ($part['closure_covered']??true)===true,
+                'issue_count'=>is_array($part['issues'])?count($part['issues']):0,
+                'reason'=>$reason!==''?$reason:(!$ok?'source_incomplete_or_unavailable':''));
+
+            if(!$ok)continue;
+            foreach($part['issues'] as $row){
+                if(!is_array($row) || !is_string($row['id']??null) ||
+                    !preg_match('/^[a-f0-9]{64}$/D',$row['id']) || isset($accepted[$row['id']])){
+                    // Collision or malformed finding has no safe ownership.
+                    $complete=false;
+                    $scope_status[$scope]['complete']=false;
+                    $scope_status[$scope]['identity_conflict']=true;
+                    break;
+                }
+                $accepted[$row['id']]=$scope;
+                $issues[]=$row;
+            }
+        }
+        $capacity_ok=count($issues)<=self::MAX_ISSUES;
+        if(!$capacity_ok)$complete=false;
+        return array('contract'=>'mad4b.content-readiness.discovery.v1','complete'=>$complete,
+            'scope_status'=>$scope_status,'issue_scopes'=>$accepted,'capacity_ok'=>$capacity_ok,
+            'post_counts'=>$counts,'scanned'=>$scanned,'issues'=>$issues,
+            'completeness_evaluated'=>absint($completeness['evaluated']??0),
+            'completeness_skipped_unknown'=>absint($completeness['skipped_unknown']??0),
+            'brand_integrity_coverage'=>(array)($experience['brand_integrity_coverage']??array()));
+    }
+    /**
+     * First-party source determines whether a FIXED origin is applicable.
+     * Does not certify the guest-facing booking location collection.
+     * Reject stale/incomplete evidence, negated pickup claims, and wrong tenants.
+     */
+    private static function source_backed_hotel_pickup($id,$type) {
+        if($type!=='tours-and-activities'||get_post_status($id)!=='publish'||
+           !class_exists('MAD4B_SCP_Research_Groups')||
+           !class_exists('MAD4B_SCP_Site_Profile'))return false;
+        $highlight=get_post_meta($id,'tour_highlights_content',true);
+        if(!is_string($highlight)||strlen($highlight)>60000)return false;
+        $text=trim(wp_strip_all_tags($highlight));
+        if(!preg_match('/\bhotel\s+pick[ -]?up\b/i',$text) ||
+           preg_match('/\b(?:no|not|without|excluded|not included)\b.{0,36}\bhotel\s+pick[ -]?up\b/i',$text))
+           return false;
+        $site=(string)MAD4B_SCP_Site_Profile::site_uuid();
+        $canonical=self::canonical($id,$type);
+        global $wpdb;
+        $group=$wpdb->prefix.'mad4b_research_groups';
+        $record=$wpdb->prefix.'mad4b_research_records';
+        $raw=$wpdb->get_var($wpdb->prepare(
+            "SELECT r.data_json FROM {$record} r INNER JOIN {$group} g ON g.id=r.group_id
+             WHERE g.task_key=%s AND g.site_uuid=%s AND r.provider_id=%s
+             ORDER BY r.id DESC LIMIT 1",
+            'origin:tour:'.$canonical,$site,'native_wp_source'));
+        $e=is_string($raw)?json_decode($raw,true):null;
+        if(!is_array($e)||($e['contract']??'')!=='mad4b.origin-evidence-workflow.v1'||
+           (int)($e['post_id']??0)!==$id ||
+           ($e['site_uuid']??'')!==$site ||
+           ($e['classification']??'')!=='variable_hotel_pickup' ||
+           ($e['exact_pickup_verified']??true)!==false)
+            return false;
+        $terms=wp_get_object_terms($id,'destinations',['fields'=>'ids']);
+        if(is_wp_error($terms))return false;
+        $terms=array_map('intval',(array)$terms);sort($terms,SORT_NUMERIC);
+        $source=hash('sha256',wp_json_encode([
+            'canonical_id'=>$canonical,
+            'origin_term'=>get_post_meta($id,'tour_origin_location_term',true),
+            'destination_terms'=>$terms
+        ],JSON_UNESCAPED_SLASHES));
+        if(!hash_equals((string)($e['source_sha256']??''),$source))return false;
+        // A stored classification alone cannot outlive changed tour copy.
+        $quotes=(array)($e['source_snippets']['tour_highlights_content']??$e['source_snippets']['highlight_rows']??[]);
+        $matched=false;
+        $now=trim(preg_replace('/\s+/u',' ',$text));
+        foreach($quotes as $quote){
+            $quote=trim(preg_replace('/\s+/u',' ',(string)$quote));
+            if(strlen($quote)>=35 && str_contains($now,$quote) &&
+               preg_match('/\bhotel\s+pick[ -]?up\b/i',$quote))$matched=true;
+        }
+        if(!$matched)return false;
+        $issue_key=hash('sha256',get_current_blog_id().'|'.$type.'|'.$id.'|origin_missing');
+        $ledger=(array)get_option(self::STORE,[]);
+        if(($ledger[$issue_key]['content_job_id']??'')!==(string)($e['job_id']??''))return false;
+        return ['policy'=>'variable_guest_hotel_pickup','source'=>'published_tour_highlights',
+            'source_meta_sha256'=>hash('sha256',$highlight),
+            'research_job_id'=>(string)($e['job_id']??''),
+            'fixed_origin_required'=>false,'guest_location_capture_verified'=>false];
+    }
+
+    /** Scope ownership for historical rows; unknown ownership never auto-closes. */
+    private static function independent_external_scopes():array {
+        // Exact first-party contracts, not a dynamic invocation of arbitrary
+        // filter callbacks. Each entry uses its original coverage contract.
+        return array(
+            'external_cp4_cost'=>array('class'=>'MAD4B_CP4_Cost_Alerts_V1',
+                'source'=>'mad4b-package-cost-readiness'),
+            'external_transport_pdf'=>array('class'=>'MAD4B_Transport_PDF_Central_Alerts_V1',
+                'source'=>'mad4b-transport-pdf-alerts'),
+            'external_destination_terms'=>array('class'=>'MAD4B_Destination_Term_Alerts_V1',
+                'source'=>'mad4b-destination-term-integrity','method'=>'scan',
+                'evidence'=>'term_coverage','closure'=>true),
+            'external_media_origin'=>array('class'=>'MAD4B_Media_Origin_Integrity_V1',
+                'source'=>'mad4b-media-origin-integrity','method'=>'scan','callback'=>'add_issues',
+                'evidence'=>'media_scan','with_policy'=>true,'closure'=>false),
+        );
+    }
+    private static function recover_external_scope(array $provider,array $cfg):array {
+        $class=$provider['class'];$source=$provider['source'];
+        $failed=array('complete'=>false,'issues'=>array(),'closure_covered'=>false);
+        $method=$provider['method']??'discover';
+        $evidence=$provider['evidence']??'native_admission';
+        $closure=$provider['closure']??true;
+        if(!class_exists($class,false) ||
+            has_filter('mad4b/content_readiness/external_issues',array($class,$provider['callback']??'external_issues'))===false ||
+            !is_callable(array($class,$method)) ||
+            ($evidence==='native_admission' && !is_callable(array($class,'admissible'))) ||
+            ($closure && !is_callable(array($class,'can_resolve'))))
+            return $failed+array('reason'=>'native_provider_unavailable');
+        try {
+            $scan=($provider['with_policy']??false)?$class::$method($cfg):$class::$method();
+            if(!is_array($scan) || ($scan['complete']??false)!==true ||
+                !is_array($scan['issues']??null))
+                return $failed+array('reason'=>is_array($scan)
+                    ?($scan['reason']??$scan['error']??'native_provider_incomplete'):'native_provider_incomplete');
+            if($evidence==='native_admission'){
+                if(($scan['source']??'')!==$source)
+                    return $failed+array('reason'=>'native_provider_identity_mismatch');
+            }else{
+                $site=class_exists('MAD4B_SCP_Site_Profile',false)?(string)MAD4B_SCP_Site_Profile::site_uuid():'';
+                if($site==='')return $failed+array('reason'=>'native_provider_site_unavailable');
+                if($evidence==='term_coverage'){
+                    $coverage=$scan['coverage']??null;
+                    if(!is_array($coverage) || ($coverage['contract']??'')!=='mad4b.destination-term-integrity.v1' ||
+                        ($coverage['complete']??false)!==true || ($coverage['site_uuid']??'')!==$site ||
+                        ($coverage['taxonomy']??'')!=='destinations' ||
+                        ($coverage['issues']??null)!==count($scan['issues']))
+                        return $failed+array('reason'=>'native_provider_coverage_invalid');
+                }elseif($evidence==='media_scan'){
+                    if(($scan['contract']??'')!=='mad4b.media-origin-integrity.v1' ||
+                        ($scan['site_uuid']??'')!==$site || ($scan['read_only']??false)!==true ||
+                        ($scan['mutations_performed']??true)!==false ||
+                        ($scan['automatic_origin_rewrite']??true)!==false ||
+                        ($scan['issue_count']??null)!==count($scan['issues']))
+                        return $failed+array('reason'=>'native_provider_coverage_invalid');
+                }else return $failed+array('reason'=>'native_provider_contract_unknown');
+            }
+            foreach($scan['issues'] as $row){
+                if(!is_array($row) || ($row['source']??'')!==$source ||
+                    ($evidence==='native_admission' && !$class::admissible($row)))
+                    return $failed+array('reason'=>'native_provider_identity_mismatch');
+            }
+            // Reuse the original central row validation, never trust producer
+            // claims alone or admit unsupported external codes.
+            $result=self::validate_external_rows($scan['issues']);
+            $result['closure_covered']=$result['complete'] && $closure;
+            return $result;
+        } catch(Throwable $error){
+            return $failed+array('reason'=>'native_provider_exception');
+        }
+    }
+    private static function validate_external_rows($external):array {
+        $issues=array();$complete=true;
+        $external_reason='';
+        if(!is_array($external)){
+            $complete=false;
+            $external_reason=is_wp_error($external)?$external->get_error_code():'external_feed_invalid';
+        }
         else {
             $externalIds=array();
             foreach ($external as $row) {
@@ -408,6 +633,15 @@ trait MAD4B_SCP_Content_Readiness_Scanning_Trait {
                     'media_itinerary_geography_conflict'=>'high',
                     'media_near_duplicate_review'=>'medium',
                     'media_origin_provenance_unverified'=>'low',
+                    'media_hero_focal_review_pending'=>'medium',
+                    'media_hero_crop_geometry_review_pending'=>'medium',
+                    'media_hero_subject_review_pending'=>'medium',
+                    'media_visual_editorial_hold'=>'medium',
+                    'media_rate_property_photo_coverage_gap'=>'medium',
+                    'media_viewpoint_grid_portrait_cover_risk'=>'medium',
+                    'media_viewpoint_museum_exterior_overview_review'=>'medium',
+                    'media_viewpoint_museum_interior_scene_repeat'=>'medium',
+
                 ];
                 $photoEvidence=is_array($row['source_evidence']??null)?$row['source_evidence']:[];
                 $tourPhotoQuality=$source==='mad4b-tour-photo-quality'
@@ -444,20 +678,111 @@ trait MAD4B_SCP_Content_Readiness_Scanning_Trait {
                     && get_post_status($object_id)==='publish'
                     && class_exists('MAD4B_Nile_Intelligent_Inheritance_V1',false)
                     && MAD4B_Nile_Intelligent_Inheritance_V1::accepts_issue($row);
-                $valid=$wpmlPriorityValid && is_array($row) && ($dfsb||$localization||$performance||$pricing||$structural||$ratePlan||$gallery||$gttd||$companyPolicy||$companyTourPublication||$faqGap||$homeCopy||$elementorCopy||$mediaOrigin||$tourPhotoQuality||$storyMonitor||$nileInheritance) &&
+                // Strictly site-bound, read-only destination Term Meta provider.
+                // Taxonomy IDs are not post IDs and are admitted only by contract.
+                $dtEvidence=is_array($row['source_evidence']??null)
+                    ?$row['source_evidence']:array();
+                $dtTerm=$type==='destinations' && $object_id>0
+                    ?get_term($object_id,'destinations'):null;
+                $destinationTermAlerts=$source==='mad4b-destination-term-integrity'
+                    && class_exists('MAD4B_Destination_Term_Alerts_V1',false)
+                    && in_array($code,array(
+                        'term_external_link_attribution',
+                        'term_foreign_media_origin',
+                        'term_media_local_missing'),true)
+                    && $type==='destinations' && $object_id>0
+                    && $dtTerm && !is_wp_error($dtTerm)
+                    && ($dtEvidence['contract']??'')===MAD4B_Destination_Term_Alerts_V1::CONTRACT
+                    && ($dtEvidence['taxonomy']??'')==='destinations'
+                    && (int)($dtEvidence['term_id']??0)===$object_id
+                    && (string)($dtEvidence['site_uuid']??'')!==''
+                    && (string)($dtEvidence['site_uuid']??'')===(string)MAD4B_SCP_Site_Profile::site_uuid()
+                    && preg_match('/^[a-f0-9]{64}$/D',(string)($dtEvidence['source_sha256']??''))
+                    && ($row['severity']??'')===(
+                        $code==='term_media_local_missing'?'high':
+                        ($code==='term_foreign_media_origin'?'medium':
+                            (!empty($dtEvidence['commercial'])?'high':'medium')))
+                    && !empty($dtEvidence['fields'])
+                    && is_array($dtEvidence['fields'])
+                    && is_array($dtEvidence['sample_urls']??null)
+                    && !empty($dtEvidence['reference_count']);
+                // Exact first-party CP4 provider, with local post, stage and source-scoped admission.
+                $cp4Cost=($source==='mad4b-package-cost-readiness')
+                    && $type==='tours-and-activities' && $object_id>0
+                    && get_post_type($object_id)===$type
+                    && get_post_status($object_id)==='publish'
+                    && ($row['severity']??'')==='high'
+                    && preg_match('/^cp4_cost_[a-f0-9]{12}$/D',$code)
+                    && class_exists('MAD4B_CP4_Cost_Alerts_V1',false)
+                    && MAD4B_CP4_Cost_Alerts_V1::admissible((array)$row);
+                // Original self-provider PDF route/cost/Rate alerts: only exact
+                // signed-by-local-source rows on canonical EN Transportation posts.
+                $transportPDFAlert=$source==='mad4b-transport-pdf-alerts'
+                    && $type==='transportations' && $object_id>0
+                    && get_post_type($object_id)==='transportations'
+                    && get_post_status($object_id)==='publish'
+                    && class_exists('MAD4B_Transport_PDF_Central_Alerts_V1',false)
+                    && MAD4B_Transport_PDF_Central_Alerts_V1::admissible((array)$row);
+                $optionalExcursionAlert=$source==='mad4b-optional-excursion-schedule'
+                    && $type==='tours-and-activities' && $object_id>0
+                    && get_post_type($object_id)==='tours-and-activities'
+                    && get_post_status($object_id)==='publish'
+                    && preg_match('/^optional_(?:schedule_[0-9]{4,8}|sharm_supplier_pending)$/D',$code)
+                    && class_exists('MAD4B_Optional_Excursion_Schedule_V1',false)
+                    && MAD4B_Optional_Excursion_Schedule_V1::acceptsIssue((array)$row);
+                $valid=$wpmlPriorityValid && is_array($row) && ($dfsb||$localization||$performance||$pricing||$structural||$ratePlan||$gallery||$gttd||$companyPolicy||$companyTourPublication||$faqGap||$homeCopy||$elementorCopy||$mediaOrigin||$tourPhotoQuality||$storyMonitor||$nileInheritance||$destinationTermAlerts||$cp4Cost||$transportPDFAlert||$optionalExcursionAlert) &&
                     hash_equals($expected,$id) &&
                     in_array($row['severity']??'',array('critical','high','medium','low'),true) &&
                     is_string($row['label']??null) &&
                     trim($row['label'])!=='' && strlen($row['label'])<=240 &&
                     !isset($row['status']) && !isset($row['board_task_id']) &&
                     !isset($externalIds[$id]);
-                if (!$valid) {$complete=false;break;}
+                if (!$valid) {
+                    $complete=false;
+                    $external_reason='external_row_rejected:'.substr(sanitize_key($source),0,80).':'.substr(sanitize_key($code),0,100);
+                    break;
+                }
                 $externalIds[$id]=true;
                 $accepted=array(
                     'id'=>$id,'post_type'=>$type,'object_id'=>$object_id,'code'=>$code,
                     'severity'=>$row['severity'],'label'=>sanitize_text_field($row['label']),
                     'source'=>$source
                 );
+                if($transportPDFAlert) {
+                    $e=(array)$row['source_evidence'];
+                    $accepted['source_evidence']=array_intersect_key($e,array_flip([
+                        'contract','site_uuid','source_key','canonical_post_id',
+                        'pdf_sha256','service_kind','route_shape','review_subtype',
+                        'priced_vehicle_count','approved_native_rate_present',
+                        'issue_kind','owner_group','supplier_inventory_verified',
+                        'checkout_authorized','price_published','translations_merged'
+                    ]));
+                    $accepted['priority']=$code==='transport_route_review'?72:88;
+                }
+                if($optionalExcursionAlert) {
+                    $accepted['source_evidence']=array_intersect_key(
+                        (array)($row['source_evidence']??[]),
+                        array_flip(['contract','owner_group','condition','extra_id','day',
+                                    'source_sha256','checkout_authorized','retail_price_approved']));
+                    $accepted['priority']=$row['severity']==='high'?86:72;
+                }
+                if($cp4Cost) {
+                    $e=$row['source_evidence'];
+                    $accepted['source_evidence']=array_intersect_key($e,array_flip([
+                      'contract','site_uuid','stage_key','kind','source_day_start',
+                      'owner_group','action','reason_codes','source_sha256',
+                      'source_is_commercial_approval','checkout_authorized'
+                    ]));
+                    $accepted['priority']=85;
+                }
+                if($destinationTermAlerts) {
+                    $accepted['source_evidence']=array_intersect_key($dtEvidence,array_flip(array(
+                        'contract','site_uuid','taxonomy','term_id','fields','meta_ids',
+                        'hosts','sample_urls','reference_count','source_sha256',
+                        'commercial','requires_render_readback','automatically_rewritten')));
+                    $accepted['priority']=$code==='term_media_local_missing'?96:
+                        ($code==='term_external_link_attribution'?94:72);
+                }
                 if ($homeCopy) $accepted['priority']=$row['priority'];
                 if ($elementorCopy) $accepted['priority']=$row['priority'];
                 if ($wpmlGap) {
@@ -530,7 +855,7 @@ trait MAD4B_SCP_Content_Readiness_Scanning_Trait {
                     foreach(['price','fees_and_taxes','occupancy','availability','checkout_match'] as $name) {
                         $item=$row['source_evidence']['checklist'][$name]??null;
                         if(!is_array($item)||!in_array($item['status']??null,['passed','action_required'],true)){
-                            $complete=false;break;
+                            $complete=false;$external_reason='external_gttd_checklist_invalid';break;
                         }
                         $clean[$name]=['status'=>$item['status'],
                             'action'=>sanitize_text_field((string)($item['action']??''))];
@@ -547,95 +872,6 @@ trait MAD4B_SCP_Content_Readiness_Scanning_Trait {
                 $issues[]=$accepted;
             }
         }
-        if (class_exists('MAD4B_Listing_Media_Diagnostics', false))
-            $issues=array_merge($issues,MAD4B_Listing_Media_Diagnostics::discover());
-        $completeness=MAD4B_SCP_Content_Completeness::discover();
-        if(empty($completeness['complete']))$complete=false;
-        else $issues=array_merge($issues,(array)$completeness['issues']);
-        // Browser-observed locale parity uses public, fresh, reviewed evidence.
-        // Zero full-page requests on GET or bootstrap; no automatic translation.
-        $localeAudit=MAD4B_SCP_Locale_Experience_Alerts::discover();
-        if(empty($localeAudit['complete']))$complete=false;
-        else $issues=array_merge($issues,(array)$localeAudit['issues']);
-        // First-party, source-only geo/transport candidates; existing Ledger owns reconciliation.
-        $geo=MAD4B_SCP_Geo_Quality::discover($cfg);
-        if(empty($geo['complete']))$complete=false;
-        else $issues=array_merge($issues,(array)$geo['issues']);
-        // First-party brand-context and visual-authenticity quality candidates.
-        // Read-only and exact source-scoped. No inference of AI image origin.
-        $experience=MAD4B_SCP_Brand_Experience_Quality::discover($cfg);
-        if(empty($experience['complete']))$complete=false;
-        else $issues=array_merge($issues,(array)$experience['issues']);
-        // First-party, bounded and source-only Elementor/JetEngine presentation
-        // contract audit. No browser, no CSS mutation, no front-end rendering.
-        $presentation=MAD4B_SCP_Presentation_Integrity_V1::discover();
-        if(empty($presentation['complete'])) $complete=false;
-        else $issues=array_merge($issues,(array)$presentation['issues']);
-        if(count($issues)>self::MAX_ISSUES)$complete=false;
-        return array('contract'=>'mad4b.content-readiness.discovery.v1','complete'=>$complete,
-            'post_counts'=>$counts,'scanned'=>$scanned,'issues'=>$issues,
-            'completeness_evaluated'=>absint($completeness['evaluated']??0),
-            'completeness_skipped_unknown'=>absint($completeness['skipped_unknown']??0),
-            'brand_integrity_coverage'=>(array)($experience['brand_integrity_coverage']??array()));
+        return array('complete'=>$complete,'issues'=>$issues,'reason'=>$external_reason);
     }
-    /**
-     * First-party source determines whether a FIXED origin is applicable.
-     * Does not certify the guest-facing booking location collection.
-     * Reject stale/incomplete evidence, negated pickup claims, and wrong tenants.
-     */
-    private static function source_backed_hotel_pickup($id,$type) {
-        if($type!=='tours-and-activities'||get_post_status($id)!=='publish'||
-           !class_exists('MAD4B_SCP_Research_Groups')||
-           !class_exists('MAD4B_SCP_Site_Profile'))return false;
-        $highlight=get_post_meta($id,'tour_highlights_content',true);
-        if(!is_string($highlight)||strlen($highlight)>60000)return false;
-        $text=trim(wp_strip_all_tags($highlight));
-        if(!preg_match('/\bhotel\s+pick[ -]?up\b/i',$text) ||
-           preg_match('/\b(?:no|not|without|excluded|not included)\b.{0,36}\bhotel\s+pick[ -]?up\b/i',$text))
-           return false;
-        $site=(string)MAD4B_SCP_Site_Profile::site_uuid();
-        $canonical=self::canonical($id,$type);
-        global $wpdb;
-        $group=$wpdb->prefix.'mad4b_research_groups';
-        $record=$wpdb->prefix.'mad4b_research_records';
-        $raw=$wpdb->get_var($wpdb->prepare(
-            "SELECT r.data_json FROM {$record} r INNER JOIN {$group} g ON g.id=r.group_id
-             WHERE g.task_key=%s AND g.site_uuid=%s AND r.provider_id=%s
-             ORDER BY r.id DESC LIMIT 1",
-            'origin:tour:'.$canonical,$site,'native_wp_source'));
-        $e=is_string($raw)?json_decode($raw,true):null;
-        if(!is_array($e)||($e['contract']??'')!=='mad4b.origin-evidence-workflow.v1'||
-           (int)($e['post_id']??0)!==$id ||
-           ($e['site_uuid']??'')!==$site ||
-           ($e['classification']??'')!=='variable_hotel_pickup' ||
-           ($e['exact_pickup_verified']??true)!==false)
-            return false;
-        $terms=wp_get_object_terms($id,'destinations',['fields'=>'ids']);
-        if(is_wp_error($terms))return false;
-        $terms=array_map('intval',(array)$terms);sort($terms,SORT_NUMERIC);
-        $source=hash('sha256',wp_json_encode([
-            'canonical_id'=>$canonical,
-            'origin_term'=>get_post_meta($id,'tour_origin_location_term',true),
-            'destination_terms'=>$terms
-        ],JSON_UNESCAPED_SLASHES));
-        if(!hash_equals((string)($e['source_sha256']??''),$source))return false;
-        // A stored classification alone cannot outlive changed tour copy.
-        $quotes=(array)($e['source_snippets']['tour_highlights_content']??$e['source_snippets']['highlight_rows']??[]);
-        $matched=false;
-        $now=trim(preg_replace('/\s+/u',' ',$text));
-        foreach($quotes as $quote){
-            $quote=trim(preg_replace('/\s+/u',' ',(string)$quote));
-            if(strlen($quote)>=35 && str_contains($now,$quote) &&
-               preg_match('/\bhotel\s+pick[ -]?up\b/i',$quote))$matched=true;
-        }
-        if(!$matched)return false;
-        $issue_key=hash('sha256',get_current_blog_id().'|'.$type.'|'.$id.'|origin_missing');
-        $ledger=(array)get_option(self::STORE,[]);
-        if(($ledger[$issue_key]['content_job_id']??'')!==(string)($e['job_id']??''))return false;
-        return ['policy'=>'variable_guest_hotel_pickup','source'=>'published_tour_highlights',
-            'source_meta_sha256'=>hash('sha256',$highlight),
-            'research_job_id'=>(string)($e['job_id']??''),
-            'fixed_origin_required'=>false,'guest_location_capture_verified'=>false];
-    }
-
 }
