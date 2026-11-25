@@ -124,6 +124,35 @@ def attest(report,site,request,site_data,config,key):
             'payload_b64':base64.b64encode(body).decode('ascii'),
             'signature_b64':base64.b64encode(signature).decode('ascii')}
 
+def observe_local_source(request, config):
+    """Read the actual selected ref. No signing, selection change or deployment."""
+    if request['type'] != 'local_integration':
+        return None
+    ref=pre.branch_name(request['reference'])
+    repo=str(Path(config['repo']))
+    sha=pre.command(['git','-C',repo,'rev-parse','--verify','refs/heads/'+ref+'^{commit}']).decode()
+    if not pre.SHA.fullmatch(sha):
+        raise WorkerBlocked('local_source_observation_invalid')
+    return sha
+
+def reuse_previous(previous, request_sha, head, now, force=False):
+    if force or previous.get('request_sha')!=request_sha:
+        return False
+    if head is not None and previous.get('source_sha')!=head:
+        return False
+    age=now-int(previous.get('processed_at',0))
+    return 0<=age<(500 if previous.get('signed') else 1800)
+
+def source_observation(request, request_sha, head, previous, now):
+    current=(previous.get('request_sha')==request_sha
+             and previous.get('source_sha')==head
+             and previous.get('status') in ('NEEDS_RECONCILIATION','NEEDS_PACKAGE_PROVENANCE','READY_FOR_CERTIFICATION_REVIEW')
+             and 0<=now-int(previous.get('processed_at',0))<=1800)
+    return {'contract':'mad4b.host-source-observation.v1','request_sha':request_sha,
+            'source_kind':request['type'],'source_reference':request['reference'],
+            'current_head':head,'report_current':current,'observed_at':now,
+            'observation_only':True,'authorizing':False}
+
 def process(site, config, force=False):
     container=CONTAINERS[site]
     state=request_for(container)
@@ -135,11 +164,12 @@ def process(site, config, force=False):
     marker=records/('last-'+site+'.json')
     previous=json.loads(marker.read_text()) if marker.exists() else {}
     now=int(time.time())
-    if not force and previous.get('request_sha')==request_sha:
-        age=now-int(previous.get('processed_at',0))
-        if age<(500 if previous.get('signed') else 1800):
-            return {'site':site,'state':'UNCHANGED','last_preflight':previous.get('status'),
-                    'signed':bool(previous.get('signed'))}
+    head=observe_local_source(request,config)
+    if head is not None:
+        publish(container,config,source_observation(request,request_sha,head,previous,now),'source-observation.json')
+    if reuse_previous(previous,request_sha,head,now,force):
+        return {'site':site,'state':'UNCHANGED','last_preflight':previous.get('status'),
+                'signed':bool(previous.get('signed'))}
     remove_attestation(container)
     cmd=['python3',str(Path(__file__).parent/'source_preflight.py'),
          '--source',request['type'],'--target',site]
@@ -167,6 +197,9 @@ def process(site, config, force=False):
               'source_identity_verified':True}
     marker.write_bytes(pre.canonical(info));marker.chmod(0o600)
     publish(container,config,info,'status.json')
+    if head is not None:
+        current_head=observe_local_source(request,config)
+        publish(container,config,source_observation(request,request_sha,current_head,info,int(time.time())),'source-observation.json')
     return {'site':site,'state':info['status'],'signed':info['signed'],'conflicts':info.get('conflicts')}
 
 def main():
