@@ -30,13 +30,14 @@ $wpdb=new OriginalWpDb();
 class MAD4B_SCP_Company_Communication {
  public static $send=false;
  public static $smtp=true;
+ public static $routing="enabled";
  public static function config(){return [
   'company_display_name'=>'Wayfa Tours',
   'transactional_from_email'=>'bookings@wayfatours.com',
   'traveler_reply_to'=>'traveler@wayfatours.com',
   'bookings_inbox'=>'bookings@wayfatours.com',
   'outbound_email_policy'=>'enabled',
-  'fluent_forms_routing_policy'=>'enabled',
+  'fluent_forms_routing_policy'=>self::$routing,
   'notify_traveler'=>'enabled',
  ];}
  public static function smtpConfigured(){return self::$smtp;}
@@ -126,5 +127,15 @@ $email=$c::fluent_form_recipient('outside@example.com',[
 email_assert($email==='','Changed feed hash cannot reuse historical binding');
 MAD4B_SCP_Site_Profile::$uuid='22222222-2222-4222-8222-222222222222';
 email_assert($c::bindings()===[],'Wrong company Site UUID cannot inherit existing notification binding');
+MAD4B_SCP_Company_Communication::$routing='disabled';
+$managed=['mad4b_native_owner'=>'reservation_company_v1','name'=>'Booking Request','sendTo'=>['type'=>'email']];
+email_assert($c::fluent_form_recipient('legacy@example.com',$managed,[],$form)==='',
+ 'Disabled company-owned feed must never fall back to stale persisted address');
+$managed['mad4b_native_owner']='company_contact_v1';
+email_assert($c::fluent_form_recipient('legacy@example.com',$managed,[],(object)['id'=>12])==='',
+ 'Disabled company contact feed must not fall back to stale persisted address');
+unset($managed['mad4b_native_owner']);
+email_assert($c::fluent_form_recipient('native@example.com',$managed,[],(object)['id'=>12])==='native@example.com',
+ 'Existing disabled-policy behavior for unrelated native feed is preserved');
 echo 'PASS: COMPANY_EMAIL_ROUTING '.($GLOBALS['checks']??0).
  ' original cross-company and no-send preview checks'.PHP_EOL;

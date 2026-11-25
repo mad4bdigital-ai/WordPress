@@ -32,6 +32,10 @@ require $inc.'class-mad4b-scp-company-communication.php';
 require $inc.'class-mad4b-scp-company-communication-team.php';
 require $inc.'class-mad4b-scp-company-sender-policy.php';
 require $inc.'class-mad4b-scp-company-operations-policy.php';
+// The generic company communication class must not compete with the
+// exact-feed resolver, which owns the original Fluent Forms routing hook.
+check_company_rest(empty($GLOBALS['tenant_hooks']['fluentform/email_to']),
+ 'Generic company communication must not register a competing Fluent Forms filter');
 check_company_rest(count($GLOBALS['tenant_hooks']['rest_api_init']??array())>=4,
  'Original four company source classes must register their REST handlers');
 foreach($GLOBALS['tenant_hooks']['rest_api_init'] as $cb)call_user_func($cb);

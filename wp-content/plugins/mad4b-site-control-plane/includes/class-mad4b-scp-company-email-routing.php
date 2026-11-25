@@ -195,7 +195,13 @@ final class MAD4B_SCP_Company_Email_Routing {
     public static function fluent_form_recipient($address, $notification, $submitted, $form) {
         self::ensure_company_source();
         $config = MAD4B_SCP_Company_Communication::config();
-        if ($config['fluent_forms_routing_policy'] !== 'enabled') return $address;
+        $managed = is_array($notification) && in_array(
+            $notification['mad4b_native_owner'] ?? null,
+            ['reservation_company_v1','company_contact_v1'], true);
+        // Company-owned native feeds cannot fall back to historical recipients
+        // when their routing policy is disabled. Unrelated feeds retain policy.
+        if ($config['fluent_forms_routing_policy'] !== 'enabled')
+            return $managed ? '' : $address;
         if (!is_object($form) || !is_array($notification)) return '';
         if (true !== MAD4B_SCP_Company_Communication::canSend()) return '';
         $type = (string)($notification['sendTo']['type'] ?? '');
