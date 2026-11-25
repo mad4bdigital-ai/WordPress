@@ -74,3 +74,34 @@
 @media (max-width: 767px) {
   .dfsb-context-editorial { margin-block: 0.75rem; }
 }
+
+/* Restore portable status and focus styles without company kit IDs. */
+.dfsb-archive-editorial .dfsb-editorial-status {
+  color: var(--e-global-color-primary, inherit);
+  background: var(--dfsb-editorial-surface, #fff);
+  font: inherit;
+  border-radius: var(--dfsb-editorial-field-radius, 8px);
+  padding: 10px 14px;
+  margin: 0;
+}
+.dfsb-archive-editorial.dfsb-editorial-loading .dfsb-editorial-status {
+  border-inline-start: 3px solid var(--e-global-color-accent, currentColor);
+}
+.dfsb-archive-editorial .dfsb-editorial-status[hidden] { display: none !important; }
+.dfsb-archive-editorial :is(button, a):focus-visible {
+  outline: 3px solid var(--e-global-color-accent, currentColor);
+  outline-offset: 3px;
+}
+.dfsb-archive-editorial .jet-listing-dynamic-field.display-inline {
+  display: block !important;
+  width: 100% !important;
+}
+.dfsb-archive-editorial :is(.jet-listing-dynamic-field__inline-wrap, .jet-listing-dynamic-field__content, .etg-dfsb-live-slot, [data-dfsb-slot]) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dfsb-archive-editorial .seo-readmore-content-wrap { transition: none !important; }
+}
