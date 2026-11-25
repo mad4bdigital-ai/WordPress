@@ -114,3 +114,13 @@ absence in WP-CLI is not proof of absence in every web request. Physical
 presence is checked separately; runtime tables outside the earlier census
 are reported, not silently added. These observations do not establish
 cross-site relation identity, row parity or migration authority.
+
+Company database policy review joins the existing catalog with the original
+company preservation policy and a fixed local plugin activation observation.
+The live reader checks registered source and target identity; the offline
+projection alone does not independently verify the source origin. DDL
+component candidates are classified against observed activation; activation
+is not proof of ownership or company requirement. Native declaration and
+configuration component activation joins are not yet implemented. Unresolved
+providers stay unresolved, matching metadata is not complete schema parity,
+and no migration, DDL, SQL dispatch or authority is issued.

@@ -29,7 +29,7 @@ def validate(snapshot,identity):
     return snapshot
 
 def _collect_fixed(identity,policy,binding,kind):
-    files={"native":"database-provider-read.php","jet_storage":"database-jet-table-read.php"}
+    files={"native":"database-provider-read.php","jet_storage":"database-jet-table-read.php","components":"database-component-read.php"}
     if kind not in files:raise ValueError("UNKNOWN_FIXED_OBSERVATION")
     scope=policy['scopes'].get(identity['company']+':'+identity['environment'])
     if (live.reader_selection(identity,scope,binding) not in ('CENTRAL_SOURCE','ORIGINAL_LOCAL_WPCLI_READ')
