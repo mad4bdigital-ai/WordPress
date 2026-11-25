@@ -8,6 +8,7 @@
     var bound = false;
     var observer = null;
     var lastReported = '';
+    var lastCompositeReport = '[]';
     var ownedListeners = new WeakMap();
     var ownedNodes = [];
     var ownedIdentities = new WeakMap();
@@ -24,17 +25,91 @@
             window.jQuery && typeof window.jQuery === 'function' ? j : null;
     }
 
-    function identity(el) {
-        // Composite and additional-provider controls require their own native lifecycle.
-        if ((el.matches && el.matches('.jet-smart-filters-hierarchy,[data-additional-providers]')) || el.querySelector('[data-additional-providers]')) return null;
+    function compositeKind(el) {
+        var hierarchy = !!(el.matches && el.matches('.jet-smart-filters-hierarchy'));
+        var additional = !!((el.matches && el.matches('[data-additional-providers]')) || el.querySelector('[data-additional-providers]'));
+        return hierarchy || additional ? { hierarchy: hierarchy, additional: additional } : null;
+    }
+    function observedIdentity(el) {
         var data = el.querySelector('[data-filter-id][data-content-provider][data-query-id]');
-        if (!data) { return null; }
+        if (!data) return null;
         var id = Number(data.getAttribute('data-filter-id'));
         var provider = String(data.getAttribute('data-content-provider') || '');
         var queryId = String(data.getAttribute('data-query-id') || '');
-        if (!Number.isSafeInteger(id) || id <= 0 || !/^[a-z0-9_-]+$/i.test(queryId) ||
-            !/^[a-z0-9_-]+$/i.test(provider)) { return null; }
-        return { id: id, key: provider + '/' + queryId };
+        if (!Number.isSafeInteger(id) || id <= 0 || !/^[a-z0-9_-]+$/i.test(queryId) || !/^[a-z0-9_-]+$/i.test(provider)) return null;
+        return { id: id, key: provider + '/' + queryId, queryId: queryId };
+    }
+    function identity(el) {
+        // Composite filters are observed separately, never partially reinitialized.
+        return compositeKind(el) ? null : observedIdentity(el);
+    }
+    function compositeObservation(jsf, el, kind) {
+        var ident = observedIdentity(el);
+        var row = { group: ident ? ident.key : '', filter_id: ident ? ident.id : 0,
+            hierarchy: kind.hierarchy, additional_providers: kind.additional, groups: [],
+            status: 'deferred', reason: 'identity_unverified', authorizing: false, read_only: true };
+        if (!ident) return row;
+        var primary = jsf.filterGroups[ident.key];
+        if (!primary || !Array.isArray(primary.filters)) { row.reason = 'primary_group_unavailable'; return row; }
+        var matching = primary.filters.filter(function (f) {
+            return f && !f.isAdditional && Number(f.filterId) === ident.id && !!f.isHierarchy === kind.hierarchy && f.$container && f.$container[0];
+        });
+        var live = matching.filter(function (f) { return f.$container[0] === el; });
+        var stale = matching.filter(function (f) { return !f.$container[0].isConnected; });
+        var refs = live.length ? live : stale;
+        row.groups.push(ident.key);
+        row.primary_live = live.length; row.primary_detached = stale.length;
+        if (primary.isAjaxLoading) { row.reason = 'native_group_loading'; return row; }
+        if (!refs.length) { row.reason = 'native_identity_unavailable'; return row; }
+        if (refs.some(function (f) { return typeof f.path !== 'string' || !f.path; })) { row.reason = 'native_path_unavailable'; return row; }
+        // Distinguish copies using the native hierarchy instance, not a filter ID alone.
+        if (kind.hierarchy) {
+            var instance = refs[0].hierarchicalInstance;
+            var levels = instance && Array.isArray(instance.filters) ? instance.filters : [];
+            var depths = refs.map(function (f) { return f.depth; });
+            if (!levels.length || refs.length !== levels.length || refs.some(function (f) { return f.hierarchicalInstance !== instance || levels.indexOf(f) === -1; }) ||
+                depths.some(function (d) { return !Number.isInteger(d) || d < 0 || d >= levels.length; }) || new Set(depths).size !== levels.length) {
+                row.reason = 'hierarchy_membership_unverified'; return row;
+            }
+            row.hierarchy_levels = levels.length;
+        } else if (refs.length !== 1) { row.reason = 'native_owner_ambiguous'; return row; }
+        if (kind.additional) {
+            var data = window.jQuery(el);
+            var declared = data && typeof data.data === 'function' ? data.data('additional-providers') : null;
+            if (!declared && data && typeof data.find === 'function') { var child = data.find('[data-additional-providers]'); declared = child && typeof child.data === 'function' ? child.data('additional-providers') : null; }
+            if (!Array.isArray(declared) || !declared.length) { row.reason = 'additional_provider_definition_unverified'; return row; }
+            var keys = [];
+            for (var i=0;i<declared.length;i++) {
+                var parts = typeof declared[i] === 'string' ? declared[i].split('/') : [];
+                var q = parts[1] || ident.queryId;
+                if (!parts.length || parts.length > 2 || !/^[a-z0-9_-]+$/i.test(parts[0]) || !/^[a-z0-9_-]+$/i.test(q)) { row.reason = 'additional_provider_definition_unverified'; return row; }
+                var key = parts[0]+'/'+q;
+                if (key === ident.key || keys.indexOf(key) !== -1) { row.reason = 'additional_provider_identity_ambiguous'; return row; }
+                keys.push(key);
+                var group = jsf.filterGroups[key];
+                if (!group || !Array.isArray(group.filters)) { row.reason = 'additional_group_unavailable'; return row; }
+                row.groups.push(key);
+                if (group.isAjaxLoading) { row.reason = 'native_group_loading'; return row; }
+                if (!refs.every(function (f) {
+                    return group.filters.filter(function (proxy) { return proxy && proxy.isAdditional === true && Number(proxy.filterId) === ident.id && proxy.path === f.path && proxy.provider === parts[0] && proxy.queryId === q && proxy.queryKey === f.queryKey && !!proxy.isHierarchy === kind.hierarchy && (!kind.hierarchy || proxy.depth === f.depth); }).length === 1;
+                })) { row.reason = 'additional_proxy_membership_unverified'; return row; }
+            }
+        }
+        row.status = live.length ? 'observed_live' : 'deferred';
+        row.reason = live.length ? 'native_membership_observed' : 'native_disposal_not_qualified';
+        return row;
+    }
+    function observeComposites(jsf, elements) {
+        var rows = [];
+        Array.prototype.forEach.call(elements,function (el) {
+            if (!el.isConnected) return;
+            var kind = compositeKind(el);
+            if (kind) rows.push(compositeObservation(jsf,el,kind));
+        });
+        var signature = JSON.stringify(rows);
+        if (signature === lastCompositeReport) return;
+        lastCompositeReport = signature;
+        if (rows.length || signature === '[]') document.dispatchEvent(new CustomEvent('dfsb/jsf-composite-rebind-observation',{detail:{contract:'dfsb.jsf-composite-rebind-observation.v1',read_only:true,authorizing:false,rows:rows}}));
     }
 
     function sameFilter(filter, id) {
@@ -137,6 +212,7 @@
         try {
             sweepDetachedSubscriptions(j);
             var elements = document.querySelectorAll(SELECTOR);
+            observeComposites(j,elements);
             // Pass 1: attach every newly-rendered node before pruning. Some
             // templates display the same filter in desktop and popup markup.
             for (var n = 0; n < elements.length; n += 1) {
