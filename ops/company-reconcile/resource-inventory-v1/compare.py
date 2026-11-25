@@ -67,7 +67,14 @@ def schema_review(differences, policy):
             decision = 'INHERIT_DEFINITION_ONLY' if inherit else 'REVIEW_ADDITIVE_DEFINITION'
         else:
             decision = 'REVIEW_TYPE_MIGRATION'
-        review.append({**change, 'decision': decision})
+        row = {**change, 'decision': decision}
+        contract = policy.get('field_consumer_contract', {})
+        if decision == 'INHERIT_DEFINITION_ONLY' and contract:
+            row['consumer_acceptance'] = {
+                surface: {'state': 'BINDING_NOT_EVALUATED', 'required_if_bound': contract[surface]}
+                for surface in ('public_frontend', 'admin_backend')
+            }
+        review.append(row)
     return review
 
 

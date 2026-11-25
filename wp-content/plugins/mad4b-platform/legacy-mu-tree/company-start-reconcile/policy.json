@@ -91,6 +91,13 @@
     "company_option_activation": "preserve",
     "stored_value": "preserve"
   },
+  "field_consumer_contract": {
+    "applicability": "discover_existing_binding",
+    "public_frontend": ["visitor_read", "local_visibility", "public_response"],
+    "admin_backend": ["role_scoped_read", "authorized_save", "independent_readback"],
+    "shared": ["resource_identity", "field_schema", "request_response_shape"],
+    "site_local": ["company_text", "stored_value", "option_activation", "permissions", "credentials"]
+  },
   "ownership_rules": {
     "shareable": [
       "provider_definitions",

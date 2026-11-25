@@ -40,3 +40,16 @@ class MetaFields(unittest.TestCase):
         self.assertEqual(schema_review([change],policy)[0]['decision'],'INHERIT_DEFINITION_ONLY')
         del policy['field_inheritance']['company_option_activation']
         self.assertEqual(schema_review([change],policy)[0]['decision'],'REVIEW_ADDITIVE_DEFINITION')
+
+    def test_actual_policy_requires_separate_consumer_evidence(self):
+        import json
+        from compare import schema_review
+        root = Path(__file__).resolve().parents[4]
+        policy = json.loads((root / 'wp-content/plugins/mad4b-platform/legacy-mu-tree/company-start-reconcile/policy.json').read_text())
+        item = {'source_type':'text','target_type':None}
+        row, = schema_review([item],policy)
+        surfaces = row['consumer_acceptance']
+        self.assertEqual(set(surfaces),{'public_frontend','admin_backend'})
+        self.assertIn('authorized_save',surfaces['admin_backend']['required_if_bound'])
+        self.assertIn('local_visibility',surfaces['public_frontend']['required_if_bound'])
+        self.assertTrue(all(s['state']=='BINDING_NOT_EVALUATED' for s in surfaces.values()))
