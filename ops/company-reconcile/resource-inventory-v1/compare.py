@@ -1,5 +1,5 @@
 """Advisory comparison only: never copy tenant records, create grants or apply."""
-import argparse,collections,hashlib,json
+import argparse,collections,hashlib,json,re
 from pathlib import Path
 from dependency_plan import schedule
 CONTRACT='mad4b.company.resource.inventory.readonly.v1'
@@ -10,6 +10,38 @@ def compare_map(a,b):
             'source_only':sorted(a.keys()-b.keys()),'target_only':sorted(b.keys()-a.keys()),
             'different':sorted(k for k in a.keys()&b.keys() if a[k]!=b[k]),
             'exact_count':sum(a[k]==b[k] for k in a.keys()&b.keys())}
+def plugin_release_observation(a,b):
+    """Header equality is not artifact identity; activation is tenant-local."""
+    numeric=re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)')
+    def version(row):
+        v=row.get('version') if isinstance(row,dict) else None
+        return v if isinstance(v,str) and 0<len(v)<=80 and re.fullmatch(r'[0-9A-Za-z._+-]+',v) else None
+    def activation(row):
+        v=row.get('active') if isinstance(row,dict) else None
+        return v if type(v) is bool else None
+    rows=[]
+    for k in sorted(a.keys()|b.keys()):
+        left,right=a.get(k),b.get(k)
+        x,y=version(left),version(right)
+        if k not in a:state='TARGET_ONLY_SCOPE_REVIEW'
+        elif k not in b:state='SOURCE_ONLY_SCOPE_REVIEW'
+        elif x is None or y is None:state='VERSION_UNOBSERVED'
+        elif x!=y:state='VERSION_DIFFERS'
+        else:state='VERSION_HEADER_MATCH'
+        la,ra=activation(left),activation(right)
+        rows.append({'plugin':k,'source_version':x,'target_version':y,
+          'source_numeric':bool(numeric.fullmatch(x)) if x is not None else None,
+          'target_numeric':bool(numeric.fullmatch(y)) if y is not None else None,
+          'state':state,'source_active':la,'target_active':ra,
+          'activation_matches':la==ra if la is not None and ra is not None else None,
+          'artifact_parity_verified':False,'ownership_verified':False,
+          'mutation_eligible':False})
+    return {'contract':'mad4b.plugin-release-parity.observation.v1',
+            'counts':dict(sorted(collections.Counter(r['state'] for r in rows).items())),
+            'rows':rows,'scope':'observed plugin headers, all providers; ownership and required activation not inferred',
+            'artifact_parity_verified':False,'environment_parity_accepted':False,
+            'authorizing':False,'mutation_eligible':False}
+
 def index(rows,keys):
     out=collections.defaultdict(list)
     for row in rows:
@@ -98,6 +130,7 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None,*,expe
         {'source':a,'target':b,'exact':a==b} if a in ('yes','no') and b in ('yes','no') else {'state':'NOT_OBSERVED'})
     observations['default_language']={'source':source['default_language'],'target':target['default_language'],'exact':source['default_language']==target['default_language']}
     observations['theme']={'source':source['theme'],'target':target['theme'],'exact':source['theme']==target['theme']}
+    observations['plugin_release_parity']=plugin_release_observation(source['plugins'],target['plugins'])
     observations['source_active_not_target']=[k for k,v in sorted(source['plugins'].items()) if v['active'] and not target['plugins'].get(k,{}).get('active')]
     observations['resources']={}
     for kind in sorted({x['type'] for x in source['resources']+target['resources']}):

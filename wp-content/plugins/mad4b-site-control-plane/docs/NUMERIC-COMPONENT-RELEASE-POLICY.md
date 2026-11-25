@@ -64,3 +64,19 @@ accept numeric identities with the same exact-source and owner gates.
 The historical local-only builder retains its old bounded purpose.
 Legacy ETG DFSB remains tied to its exact historical CI/release artifact;
 do not renumber that artifact or certify it through the neutral lane.
+
+## Legacy replacement and parity readback
+
+The native cross-plugin source registry marks ETG DFSB as
+legacy_retirement_pending and identifies the neutral DFSB as replacement.
+Do not produce a new legacy release simply to rename its historical
+version. Keep its exact historical artifact identity until the original
+replacement workflow is admitted and site-specific readback verifies the
+replacement. This policy does not deactivate either plugin.
+
+The existing company resource reconciliation observation now reports
+plugin header version differences separately from activation differences.
+The reader covers all observed plugins; it does not infer first-party
+ownership or require installation of every source plugin. Equal headers
+never constitute exact package parity or an accepted release receipt.
+Missing environments and unobserved versions remain unresolved.
