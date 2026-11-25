@@ -144,6 +144,16 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			foreach($company['environments']??array() as $env=>$entry) {
 				if(!is_string($env)||!preg_match('/^[a-z][a-z0-9_-]{1,47}$/D',$env)||!is_array($entry)||($entry['company_id']??null)!==$id||($entry['environment']??null)!==$env){++$invalid;continue;}
 				$scopes[$id.':'.$env]=true;
+            // Project only descriptive states from the original registry.
+            // Do not copy credentials, grants or caller-provided transport proofs.
+            $channels=array();
+            foreach($entry['authorized_connections']??array() as $channel=>$connection){
+                if(!is_string($channel)||!preg_match('/^[a-z][a-z0-9_]{1,63}$/D',$channel)||!is_array($connection))continue;
+                $status=$connection['state']??'';
+                if(is_string($status)&&preg_match('/^[a-zA-Z0-9_.-]{1,160}$/D',$status))
+                    $channels[$channel]=array('state'=>$status,'execution_proof_observed'=>false);
+            }
+
 				foreach($entry['capabilities']??array() as $cap=>$state) {
 					if(!is_string($cap)||!preg_match('/^[a-z0-9_.-]{1,160}$/D',$cap)||!is_array($state)){++$invalid;continue;}
 					$key=$id.':'.$env.':'.$cap;
@@ -151,6 +161,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 						'kind'=>'company_capability_metadata','capability_family'=>'company_environments','available'=>false,'capability_verified'=>false,'discovery_only'=>true,
 						'company_id'=>$id,'environment'=>$env,'candidate_reported'=>($state['candidate_available']??null)===true,
 						'connection_state'=>(string)($entry['connection_state']??''),'remote_site_queried'=>false,
+                    'scope_channel_observations'=>$channels,'scope_capability'=>$cap,
 						'classification_overrides'=>array('family'=>'company','semantic_family'=>explode('.',$cap,2)[0],'capability'=>$cap,
 							'company'=>$id,'environment'=>$env,'classification_basis'=>'central_company_registry_declaration'));
 				}

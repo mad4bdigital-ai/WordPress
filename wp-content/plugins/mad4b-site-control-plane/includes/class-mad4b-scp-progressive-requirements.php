@@ -176,7 +176,17 @@ final class MAD4B_SCP_Progressive_Requirements {
         $out=array('state'=>'DESCRIPTOR_UNAVAILABLE','authorizing'=>false,'execution_performed'=>false,
             'selected_transport'=>null,'exact_dispatch_revalidation_required'=>true);
         if(!empty($row['discovery_only'])) {
-            $out['state']='DISCOVERY_ONLY';return $out;
+            $out['state']='DISCOVERY_ONLY';
+            if(($row['capability_family']??'')==='company_environments'){
+                $out['state']='COMPANY_SCOPE_REQUIRES_EXACT_OPERATION_PROOF';
+                $out['scope']=array('company'=>$row['company_id'],'environment'=>$row['environment'],
+                    'capability'=>$row['scope_capability']);
+                $out['connection_state']=$row['connection_state'];
+                $out['candidate_reported']=$row['candidate_reported']===true;
+                $out['channel_observations']=$row['scope_channel_observations']??array();
+                $out['remote_site_queried']=false;
+            }
+            return $out;
         }
         if(!is_array($descriptor)||!class_exists('MAD4B_SCP_Unified_Capability_Gateway',false)||
             !class_exists('MAD4B_SCP_Capability_Transport_Routing',false))return $out;

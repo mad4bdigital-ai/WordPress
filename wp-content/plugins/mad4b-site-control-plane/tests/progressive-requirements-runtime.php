@@ -376,7 +376,7 @@ function rest_get_server(){return new class {
 };}
 class MAD4B_Company_Environment_Registry_V2 {
  public static function admin(){return !empty($GLOBALS['company_fixture_admin']);}
- public static function discover(){return array('fixture'=>array('company_id'=>'fixture','environments'=>array('staging'=>array('company_id'=>'fixture','environment'=>'staging','capabilities'=>array('content.read'=>array('candidate_available'=>true,'execute_authorized'=>true))))));}
+ public static function discover(){return array('fixture'=>array('company_id'=>'fixture','environments'=>array('staging'=>array('company_id'=>'fixture','environment'=>'staging','capabilities'=>array('content.read'=>array('candidate_available'=>true,'execute_authorized'=>true)),'authorized_connections'=>array('native_mcp'=>array('state'=>'external_session_only','credential'=>'not-projected'),'wpcli_ssh'=>array('state'=>'diagnostic_only','central_write_authorized'=>true))))));}
 }
 }
 $fed=MAD4B_SCP_Progressive_Operation_Discovery::federated_catalog($base);
@@ -449,4 +449,15 @@ foreach($preview['results'] as $row){
  check($r['state']===(!empty($row['discovery_only'])?'DISCOVERY_ONLY':'HOLD_NO_VERIFIED_TRANSPORT'),'Routing evidence classification');
 }
 check(is_wp_error(MAD4B_SCP_Progressive_Requirements::discover(array('include_routing'=>true))),'Routing preview requires exact identity');
+$GLOBALS['company_fixture_admin']=true;
+$scoped=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'company:fixture:staging:content.read','include_routing'=>true));
+check($scoped['match_count']===1,'Scoped capability identity missing');
+$v=$scoped['results'][0]['routing_preview'];
+check($v['state']==='COMPANY_SCOPE_REQUIRES_EXACT_OPERATION_PROOF'&&$v['candidate_reported']&&$v['selected_transport']===null,'Company candidate cannot select a transport');
+check($v['scope']===array('company'=>'fixture','environment'=>'staging','capability'=>'content.read'),'Scope must remain exact');
+check($v['channel_observations']['native_mcp']===array('state'=>'external_session_only','execution_proof_observed'=>false),'Only descriptive channel state may be projected');
+check(!$v['channel_observations']['wpcli_ssh']['execution_proof_observed']&&!$v['authorizing'],'Registry channel flags must not grant authority');
+unset($GLOBALS['company_fixture_admin']);
+$denied=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'company:fixture:staging:content.read','include_routing'=>true));
+check($denied['match_count']===0&&$denied['source_coverage']['company_environments']['state']==='SOURCE_PERMISSION_REQUIRED','Source permission preserved');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
