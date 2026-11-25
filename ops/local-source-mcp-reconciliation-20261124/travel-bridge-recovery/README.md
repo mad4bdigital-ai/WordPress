@@ -1,0 +1,1 @@
+Six exact historical files from 29f4a982e98dd8936cbe7eedc477010a659ace2e match both live sites. Six PHP lint and ten isolated date/season checks passed. No live execution of repricing or booking writes; no live deployment. Full runtime integration pending.

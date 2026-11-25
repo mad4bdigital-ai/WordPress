@@ -1,0 +1,10 @@
+PASS translated term canonical
+PASS winter start
+PASS winter end
+PASS outside winter
+PASS invalid date
+PASS finite cross year period
+PASS year bounds
+PASS disabled season
+PASS mismatched cross year rejected
+PASS missing season rejected
