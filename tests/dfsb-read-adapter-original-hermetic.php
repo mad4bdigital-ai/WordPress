@@ -186,6 +186,23 @@ namespace {
   'ETG reserved internal content slot cannot be provisioned through MAD4B');
  dfsb_check($a->object_cache_status()['read_only']===true,
   'Native Object Cache diagnostics are observed without cache purge');
+ // Exercise the existing candidate graph against the actual adapter declaration,
+ // in an isolated registry fixture. This is not real runtime admission.
+ define('MAD4B_SCP_DIR',dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/');
+ require_once MAD4B_SCP_DIR.'includes/class-mad4b-scp-provider-compatibility-certification.php';
+ $registry_fixture=new class($a) {
+  private $adapter;
+  public function __construct($adapter){$this->adapter=$adapter;}
+  public function all(){return ['etg-dfsb'=>$this->adapter];}
+ };
+ $graph=MAD4B_SCP_Provider_Compatibility_Certification::runtime_candidate_graph($registry_fixture);
+ $declared=$a->ability_names()['read'];
+ dfsb_check($graph['candidate_count']===count($declared),'original graph covers all declared read names, including historical aliases');
+ foreach($graph['candidates'] as $row){
+  dfsb_check(in_array($row['ability'],$declared,true)&&$row['surfaces']===['read']&&$row['authorizing']===false&&$row['auto_activation_allowed']===false,'candidate inventory does not grant execution');
+  if($row['policy_state']==='UNCLASSIFIED_FAIL_CLOSED')dfsb_check($row['policy_match_count']===0,'unclassified candidate has no reviewed policy');
+ }
+ echo json_encode(['contract'=>'mad4b.dfsb.native-qualification-review.v1','scope'=>'isolated_adapter_declaration_fixture','provider'=>'etg-dfsb','candidate_count'=>$graph['candidate_count'],'unclassified_count'=>$graph['unclassified_count'],'provider_policy_registered'=>MAD4B_SCP_Provider_Compatibility_Certification::supports_provider('etg-dfsb'),'neutral_class_in_approved_manifest'=>in_array(get_class($a),$owner_policy['approved_classes'],true),'actual_runtime_admission_verified'=>false,'authorizing'=>false],JSON_UNESCAPED_SLASHES).PHP_EOL;
  echo 'PASS: DFSB_READ_ADAPTER_ORIGINAL '.($GLOBALS['checks']??0).
   ' native ETG version, projection and no-provider-write cases'.PHP_EOL;
 }
