@@ -26,6 +26,23 @@ class PersistentTests(unittest.TestCase):
         self.assertEqual(first['cache_state'],'COLD')
         self.assertEqual((second['cache_state'],second['blobs_hashed'],second['blobs_reused']),('RESTORED',1,1))
         self.assertFalse(second['authorizing']);self.assertTrue(second['full_preflight_required'])
+    def test_unchanged_commit_does_not_rewrite_or_extend_cache(self):
+        from unittest.mock import patch
+        first=self.observe(self.base)
+        path=self.reports/'incremental-review-cache/toursdev.json'
+        original=path.read_bytes()
+        with patch.object(cache,'save',wraps=cache.save) as save:
+            second=self.observe(self.base,101)
+            save.assert_not_called()
+        self.assertEqual((second['cache_state'],second['blobs_hashed'],second['changed_physical_paths']),('RESTORED',0,0))
+        self.assertEqual(first['raw_git_inventory_sha256'],second['raw_git_inventory_sha256'])
+        self.assertEqual(path.read_bytes(),original)
+        self.assertEqual(second['observed_at'],101)
+        self.assertFalse(second['authorizing'])
+        self.assertTrue(second['full_preflight_required'])
+        expired=self.observe(self.base,100+cache.MAX_AGE+1)
+        self.assertEqual(expired['cache_state'],'REBUILT_EXPIRED')
+        self.assertGreater(expired['blobs_hashed'],0)
     def test_corrupt_cache_rebuilt(self):
         self.observe(self.base)
         (self.reports/'incremental-review-cache/toursdev.json').write_text('bad')

@@ -94,7 +94,10 @@ def observe(config,policy,ref,expected_head,site,now=None):
         state=restore(session,path,key,now)
         _,result=session.observe(expected_head)
         if resolve()!=expected_head:raise pre.Blocked('review_head_moved')
-        save(session,path,key,now)
+        # Exact unchanged advisory inventory needs no rewrite. Keep the
+        # original cache age so periodic independent hashing is not postponed.
+        if state!='RESTORED' or result['previous_commit']!=expected_head or result['blobs_hashed'] or result['changed_physical_paths']:
+            save(session,path,key,now)
         result.update(cache_state=state,source_reference=ref,observed_at=now,archive_equivalence='NOT_VERIFIED')
         return result
     finally:os.close(lock)
