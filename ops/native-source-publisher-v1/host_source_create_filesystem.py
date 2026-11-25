@@ -24,12 +24,16 @@ def _directory(fd):
         raise ValueError('CREATE_DIRECTORY_NOT_ROOT_PRIVATE')
     return (s.st_dev,s.st_ino)
 
-def _inspect(fd,name):
-    _name(name);parent=_directory(fd)
+def _inspect(fd,name,*,_staged=False,_links=(1,)):
+    if _staged:
+        if not isinstance(name,str) or not re.fullmatch(r"\.mad4b-create-[a-f0-9]{32}",name):
+            raise ValueError("CREATE_STAGED_NAME_INVALID")
+    else:_name(name)
+    parent=_directory(fd)
     file=os.open(name,os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=fd)
     try:
         s=os.fstat(file)
-        if not stat.S_ISREG(s.st_mode) or s.st_uid!=0 or s.st_gid!=0 or s.st_nlink!=1 or s.st_size>MAX_BYTES:
+        if not stat.S_ISREG(s.st_mode) or s.st_uid!=0 or s.st_gid!=0 or s.st_nlink not in _links or s.st_size>MAX_BYTES:
             raise ValueError('CREATE_FILE_NOT_EXACT_PRIVATE_REGULAR')
         with os.fdopen(file,'rb',closefd=False) as stream:
             data=stream.read(MAX_BYTES+1)
