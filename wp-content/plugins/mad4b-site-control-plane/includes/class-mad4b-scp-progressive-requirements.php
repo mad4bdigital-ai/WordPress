@@ -248,6 +248,30 @@ final class MAD4B_SCP_Progressive_Requirements {
         return $out;
     }
 
+    /** Original provider planning is descriptive, not a request, receipt or permission. */
+    private static function company_site_provider_preview(array $scope) {
+        if(!class_exists('MAD4B_Company_Site_Operations_V1',false)||
+            !MAD4B_Company_Site_Operations_V1::owner())return null;
+        $op=$scope['capability'];
+        if(!isset(MAD4B_Company_Site_Operations_V1::OPERATIONS[$op]))return null;
+        $out=array('state'=>'ORIGINAL_PROVIDER_PLAN_UNAVAILABLE','provider'=>'company_site_operations',
+            'operation'=>$op,'authorizing'=>false,'execution_performed'=>false);
+        try{
+            $p=MAD4B_Company_Site_Operations_V1::plan($scope['company'],$scope['environment'],$op);
+            if(!is_array($p)||($p['contract']??'')!=='mad4b.company.site-operations.v1.plan'||
+                ($p['company_code']??'')!==$scope['company']||($p['environment']??'')!==$scope['environment']||
+                ($p['operation']??'')!==$op||($p['operation_registered']??null)!==true||
+                ($p['central_execution_authorized']??null)!==false||($p['effect_executed']??null)!==false||
+                ($p['credentials_returned']??null)!==false)return $out;
+            $out['state']=$p['state']??'ORIGINAL_PROVIDER_PLAN_UNAVAILABLE';
+            $out['requires_independent_host_local_wpcli_identity']=($p['requires_independent_host_local_wpcli_identity']??null)===true;
+            $out['requires_original_site_policy']=($p['requires_original_site_policy']??null)===true;
+            $out['host_local_preflight_candidate']=($p['host_local_operation_eligible_for_preflight']??null)===true;
+            $out['receipt_claim']=$p['receipt_claim']??null;
+        }catch(Throwable $e){}
+        return $out;
+    }
+
     /** Only exact operation mappings. A central planning observation is not execution admission. */
     private static function company_original_route_preview(array $scope) {
         $out=array('state'=>'EXACT_OPERATION_MAPPING_REQUIRED','authorizing'=>false,
@@ -298,7 +322,7 @@ final class MAD4B_SCP_Progressive_Requirements {
             'selected_transport'=>null,'exact_dispatch_revalidation_required'=>true);
         if(!empty($row['discovery_only'])) {
             $out['state']='DISCOVERY_ONLY';
-            if(in_array($row['capability_family']??'',array('company_environments','company_router_operations'),true)){
+            if(in_array($row['capability_family']??'',array('company_environments','company_router_operations','company_site_operations'),true)){
                 $out['state']='COMPANY_SCOPE_REQUIRES_EXACT_OPERATION_PROOF';
                 $out['scope']=array('company'=>$row['company_id'],'environment'=>$row['environment'],
                     'capability'=>$row['scope_capability']);
@@ -307,6 +331,8 @@ final class MAD4B_SCP_Progressive_Requirements {
                 $out['channel_observations']=$row['scope_channel_observations']??array();
                 $out['remote_site_queried']=false;
                 $out['original_route_plan']=self::company_original_route_preview($out['scope']);
+                $site_plan=self::company_site_provider_preview($out['scope']);
+                if($site_plan!==null)$out['site_operation_provider_plan']=$site_plan;
             }
             return $out;
         }

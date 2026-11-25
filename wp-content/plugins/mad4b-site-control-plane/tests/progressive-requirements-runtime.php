@@ -502,4 +502,22 @@ check($matrix['routing_matrix']['evaluated_count']===1&&!$matrix['routing_matrix
 unset($GLOBALS['company_fixture_admin']);
 $matrix=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'company_router_operations'),'include_routing'=>true));
 check($matrix['routing_matrix']['evaluated_count']===0&&$matrix['source_coverage']['company_router_operations']['state']==='SOURCE_PERMISSION_REQUIRED','Matrix preserves scope permission');
+if(true){
+class MAD4B_Company_Site_Operations_V1 {
+ const OPERATIONS=array('content.read'=>'Fixture read','site.presentation.inspect'=>'Fixture presentation');
+ public static function owner(){return !empty($GLOBALS['company_fixture_admin']);}
+ public static function plan($c,$e,$op){return array('contract'=>'mad4b.company.site-operations.v1.plan','company_code'=>$c,'environment'=>$e,'operation'=>$op,'operation_registered'=>true,'central_execution_authorized'=>false,'effect_executed'=>false,'credentials_returned'=>false,'state'=>'ENROLLED_TARGET_REQUIRES_INDEPENDENT_HOST_LOCAL_READBACK','requires_independent_host_local_wpcli_identity'=>true,'requires_original_site_policy'=>true,'host_local_operation_eligible_for_preflight'=>true);}
+}
+}
+$GLOBALS['company_fixture_admin']=true;
+$q=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'company_site_operations')));
+check($q['match_count']===2&&$q['auto_selection']===null,'Independent site provider census');
+$q=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'company-operation:fixture:staging:content.read','include_routing'=>true));
+$v=$q['results'][0]['routing_preview']['site_operation_provider_plan'];
+check($v['host_local_preflight_candidate']&&!$v['authorizing']&&!$v['execution_performed'],'Alternate provider plan not authority');
+$q=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'company-site-operation:fixture:staging:site.presentation.inspect','include_routing'=>true));
+check($q['match_count']===1&&$q['results'][0]['routing_preview']['site_operation_provider_plan']['requires_original_site_policy'],'Additional provider-only operation discoverable');
+unset($GLOBALS['company_fixture_admin']);
+$q=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'company_site_operations')));
+check($q['match_count']===0&&$q['source_coverage']['company_site_operations']['state']==='SOURCE_PERMISSION_REQUIRED','Provider permission preserved');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";

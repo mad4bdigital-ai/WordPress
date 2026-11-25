@@ -201,6 +201,38 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         return $out;
     }
 
+    /** Independent site operation provider declarations are not transport readiness. */
+    private static function company_site_operation_rows(array $company_rows) {
+        $out=array('state'=>'UNAVAILABLE','rows'=>array(),'invalid_count'=>0);
+        if(!class_exists('MAD4B_Company_Site_Operations_V1',false))return $out;
+        if(!MAD4B_Company_Site_Operations_V1::owner()){
+            $out['state']='SOURCE_PERMISSION_REQUIRED';return $out;
+        }
+        $scopes=array();
+        foreach($company_rows as $row)$scopes[$row['company_id'].':'.$row['environment']]=$row;
+        foreach(MAD4B_Company_Site_Operations_V1::OPERATIONS as $op=>$label){
+            if(!is_string($op)||!preg_match('/^[a-z0-9_.-]{1,160}$/D',$op)||!is_string($label)){
+                $out['invalid_count']++;continue;
+            }
+            foreach($scopes as $key=>$scope){
+                $id=$key.':'.$op;
+                $out['rows'][]=array('id'=>'company-site-operation:'.$id,'source_identity'=>$id,
+                    'selector'=>'','planner'=>'','executor'=>'','kind'=>'company_site_operation_declaration',
+                    'capability_family'=>'company_site_operations','available'=>false,'capability_verified'=>false,
+                    'discovery_only'=>true,'company_id'=>$scope['company_id'],'environment'=>$scope['environment'],
+                    'scope_capability'=>$op,'candidate_reported'=>false,'related_ability'=>'mad4b/company-site-operation-plan',
+                    'connection_state'=>$scope['connection_state'],'scope_channel_observations'=>$scope['scope_channel_observations'],
+                    'remote_site_queried'=>false,'classification_overrides'=>array('family'=>'company',
+                    'semantic_family'=>explode('.',$op,2)[0],'capability'=>$op,'function'=>'site_operation',
+                    'company'=>$scope['company_id'],'environment'=>$scope['environment'],
+                    'provider'=>'company_site_operations','provider_basis'=>'original_company_site_operations_declaration',
+                    'classification_basis'=>'original_company_site_operations_declaration'));
+            }
+        }
+        $out['state']=$out['invalid_count']?'PARTIAL_INVALID_ROWS':'OBSERVED_ORIGINAL_SITE_OPERATION_DECLARATIONS';
+        return $out;
+    }
+
 	/** Identity edges are exact registered references, not equivalence or grants. */
 	private static function attach_identity_edges(array $items) {
 		$registered=array();
@@ -363,15 +395,22 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		} catch(Throwable $e) {}
 		$coverage['company_environments']=array('state'=>'UNAVAILABLE','count'=>0);
         $coverage['company_router_operations']=array('state'=>'UNAVAILABLE','count'=>0);
+        $coverage['company_site_operations']=array('state'=>'UNAVAILABLE','count'=>0);
 		if(class_exists('MAD4B_Company_Environment_Registry_V2',false)) try {
 			if(MAD4B_Company_Environment_Registry_V2::admin()!==true) {
 				$coverage['company_environments']['state']='SOURCE_PERMISSION_REQUIRED';
                 $coverage['company_router_operations']['state']='SOURCE_PERMISSION_REQUIRED';
+                $coverage['company_site_operations']['state']='SOURCE_PERMISSION_REQUIRED';
 			} else {
 				$company=self::company_capability_rows(MAD4B_Company_Environment_Registry_V2::discover());
 				$items=array_merge($items,$company['rows']);
                 $router=self::company_router_rows($company['rows']);
                 $items=array_merge($items,$router['rows']);
+                $site_ops=self::company_site_operation_rows($company['rows']);
+                $items=array_merge($items,$site_ops['rows']);
+                $coverage['company_site_operations']=array('state'=>$site_ops['state'],'count'=>count($site_ops['rows']),
+                    'invalid_count'=>$site_ops['invalid_count'],'authorizing'=>false);
+
                 $coverage['company_router_operations']=array('state'=>$router['state'],'count'=>count($router['rows']),
                     'invalid_count'=>$router['invalid_count'],'authorizing'=>false);
 
