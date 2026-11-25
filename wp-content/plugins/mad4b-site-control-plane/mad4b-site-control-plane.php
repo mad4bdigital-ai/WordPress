@@ -706,6 +706,7 @@ require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-servers.php';
 // Original host review readers only; no remote enrollment or write projection.
 if ( class_exists( 'MAD4B_Host_V3_Owner_Console', false ) && class_exists( 'MAD4B_Host_V3_Remote_Handoff', false ) ) {
     require_once MAD4B_SCP_DIR . 'includes/class-mad4b-authority-enrollment-read-interface.php';
+    require_once MAD4B_SCP_DIR . 'includes/class-mad4b-central-bootstrap-request.php';
 }
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-mcp-mu-bootstrap-refresh.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-mcp-runtime-conflict-guard.php';
