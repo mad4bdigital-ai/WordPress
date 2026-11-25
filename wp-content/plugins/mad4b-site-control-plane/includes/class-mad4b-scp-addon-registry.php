@@ -399,6 +399,27 @@ final class MAD4B_SCP_Addon_Registry {
 		return true;
 	}
 
+    /** Observe pending source candidates separately from certified catalog members. */
+    private static function pending_observations(array $catalog) {
+        $rows=array();
+        foreach ((array)($catalog['pending_addon_candidates']??array()) as $candidate) {
+            if (!is_array($candidate)) continue;
+            $id=$candidate['addon_id']??null;$file=$candidate['plugin_file']??null;
+            if (!is_string($id)||!preg_match('/^[a-z][a-z0-9-]{0,95}$/D',$id)) continue;
+            $row=array('addon_id'=>$id,'catalog_state'=>is_string($candidate['state']??null)?$candidate['state']:'review_required',
+                'runtime_state'=>'identity_not_declared','active_catalog_member'=>false,'execution_eligible'=>false,
+                'certified'=>false,'authorizing'=>false,'production_authorized'=>false);
+            if (is_string($file)&&preg_match('#^[a-z0-9-]+/[a-z0-9-]+\.php$#D',$file)) {
+                $runtime=self::plugin_state($file);$expected=$candidate['source_main_file_sha256']??null;
+                $match=is_string($expected)&&preg_match('/^[a-f0-9]{64}$/D',$expected)&&hash_equals($expected,$runtime['sha256']);
+                $row['runtime']=$runtime;$row['main_file_matches_recovered_source']=(bool)$match;
+                $row['runtime_state']=!$runtime['installed']?'not_installed':(!$match?'installed_source_identity_unverified':(($runtime['active']||$runtime['network_active'])?'active_pair_review_required':'inactive_pair_review_required'));
+            }
+            $rows[]=$row;
+        }
+        return $rows;
+    }
+
 	public static function status( $input = null ) {
 		$catalog = self::catalog();
 		if ( is_wp_error( $catalog ) ) return array( 'contract' => self::CONTRACT, 'ready' => false, 'state' => 'catalog_invalid', 'error_code' => $catalog->get_error_code(), 'production_authorized' => false );
@@ -420,6 +441,7 @@ final class MAD4B_SCP_Addon_Registry {
 			'ready' => $ready,
 			'state' => empty( $items ) ? 'no_registered_addons' : ( $ready ? 'ready' : 'certification_required' ),
 			'pending_candidate_count' => isset( $catalog['pending_addon_candidates'] ) && is_array( $catalog['pending_addon_candidates'] ) ? count( $catalog['pending_addon_candidates'] ) : 0,
+			'pending_candidate_observations' => self::pending_observations( $catalog ),
 			'addons' => $items,
 			'count' => count( $items ),
 			'exact_pair_certification_required' => true,

@@ -284,6 +284,26 @@ $check( $pending_status['ready'] === false
 	&& $pending_status['pending_candidate_count'] === 1
 	&& $pending_status['production_authorized'] === false,
 	'Empty active registry must not claim readiness for an unrestored source candidate' );
+$check($pending_status['pending_candidate_observations'][0]['runtime_state']==='identity_not_declared','Unknown source identity is explicitly unverified');
+$pending_catalog['pending_addon_candidates'][0]['plugin_file']='mad4b-test-addon/mad4b-test-addon.php';
+$pending_catalog['pending_addon_candidates'][0]['source_main_file_sha256']=hash_file('sha256',$addon_file);
+$pending_catalog['pending_addon_candidates'][0]['state']='SOURCE_RESTORED_EXACT_PAIR_REVIEW_REQUIRED';
+$GLOBALS['addon_active']=true;
+file_put_contents(MAD4B_SCP_DIR.'config/wordpress-addon-catalog.json',json_encode($pending_catalog));
+$pending_status=MAD4B_SCP_Addon_Registry::status();$row=$pending_status['pending_candidate_observations'][0];
+$check($row['main_file_matches_recovered_source']&&$row['runtime_state']==='active_pair_review_required'&&!$row['execution_eligible']&&!$row['authorizing']&&!$pending_status['ready'],'Installed exact source candidate is visible but not certified');
+$GLOBALS['addon_active']=false;
+$check(MAD4B_SCP_Addon_Registry::status()['pending_candidate_observations'][0]['runtime_state']==='inactive_pair_review_required','Inactive source candidate remains visible');
+$GLOBALS['addon_active']=true;
+$GLOBALS['installed_plugins_override']=array();
+$check(MAD4B_SCP_Addon_Registry::status()['pending_candidate_observations'][0]['runtime_state']==='not_installed','Source candidate not installed is distinguished');
+unset($GLOBALS['installed_plugins_override']);
+$pending_catalog['pending_addon_candidates'][0]['source_main_file_sha256']=str_repeat('f',64);
+file_put_contents(MAD4B_SCP_DIR.'config/wordpress-addon-catalog.json',json_encode($pending_catalog));
+$check(MAD4B_SCP_Addon_Registry::status()['pending_candidate_observations'][0]['runtime_state']==='installed_source_identity_unverified','Changed bytes cannot claim source match');
+$pending_catalog['pending_addon_candidates'][0]['plugin_file']='../foreign.php';
+file_put_contents(MAD4B_SCP_DIR.'config/wordpress-addon-catalog.json',json_encode($pending_catalog));
+$check(MAD4B_SCP_Addon_Registry::status()['pending_candidate_observations'][0]['runtime_state']==='identity_not_declared','Malformed candidate path cannot be observed');
 $pending_binding = MAD4B_SCP_Addon_Registry::execution_binding( 'mad4b-company-management' );
 $check( is_wp_error( $pending_binding ) && $pending_binding->get_error_code() === 'mad4b_addon_not_cataloged',
 	'Historical candidate incorrectly received an execution binding' );

@@ -50,4 +50,19 @@ if "class-mad4b-scp-addon-registry.php" not in main or "MAD4B_SCP_Addon_Registry
 if "mad4b/addon-registry-status" not in servers:
     raise SystemExit("add-on registry status is not mounted on the read plane")
 
+# Check the recovered source candidate against the exact repository entrypoint.
+# This is source evidence only; never substitute it for a runtime certificate.
+import hashlib
+for candidate in catalog.get("pending_addon_candidates", []):
+    if candidate.get("state") != "SOURCE_RESTORED_EXACT_PAIR_REVIEW_REQUIRED":
+        continue
+    entry = repo / "wp-content/plugins" / candidate["plugin_file"]
+    assert entry.is_file() and not entry.is_symlink()
+    assert entry.parent == repo / candidate["source_root"]
+    assert hashlib.sha256(entry.read_bytes()).hexdigest() == candidate["source_main_file_sha256"]
+    assert candidate["active_catalog_member"] is False
+    assert candidate["execution_eligible"] is False
+    assert candidate["production_authorized"] is False
+    assert not any(a.get("addon_id") == candidate["addon_id"] for a in catalog["addons"])
+
 print("mad4b.wordpress-addon-registry.v1: PASS")

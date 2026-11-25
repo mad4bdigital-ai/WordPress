@@ -6,11 +6,14 @@
       "addon_id": "mad4b-company-management",
       "previous_catalog_git_blob_sha": "096a8811878d0ce23d59c050268e0a54e3872603",
       "source_root": "wp-content/plugins/mad4b-company-portfolio-manager",
-      "state": "REVIEW_REQUIRED_SOURCE_NOT_AT_THIS_HEAD",
+      "state": "SOURCE_RESTORED_EXACT_PAIR_REVIEW_REQUIRED",
       "active_catalog_member": false,
       "execution_eligible": false,
       "production_authorized": false,
-      "reviewed_original_owner": "pending_verified_source_and_exact_pair"
+      "reviewed_original_owner": "source_recovered_runtime_pair_not_certified",
+      "plugin_file": "mad4b-company-portfolio-manager/mad4b-company-portfolio-manager.php",
+      "source_recovery_commit": "71be4d37045d1aff035e2c6e9d151f20b3af7e03",
+      "source_main_file_sha256": "91888a5a91ac02d1ad75b6918fc9616135c0a768368233c019d708d33ac82e6e"
     }
   ],
   "defaults": {
