@@ -125,7 +125,8 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	public static function select( array $catalog, $query, $limit = 30, $offset = 0 ) {
 		$q = self::normalize( $query );
 		$limit = max( 1, min( 50, (int) $limit ) );
-		$offset = max( 0, min( 1000, (int) $offset ) );
+		// Do not silently rewind a valid cursor when the catalog grows.
+		$offset = max( 0, (int) $offset );
 		$matches = array();
 		foreach ( $catalog['operations'] ?? array() as $row ) {
 			if ( ! is_array( $row ) ) continue;

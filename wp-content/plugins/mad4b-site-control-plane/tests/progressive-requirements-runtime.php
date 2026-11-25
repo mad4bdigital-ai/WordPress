@@ -280,4 +280,23 @@ $pure=MAD4B_SCP_Progressive_Requirements::decide(
 check($pure['remaining_hard_requirements']===array('external_rights') &&
 	!$pure['conditions_satisfied'] && !$pure['policy_downgrade_permitted'],
 	'soft optional work improperly relaxed mandatory external rights');
+// Pagination must cover the whole admitted catalog, not rewind at offset 1000.
+$full = array('operations'=>array());
+for($i=0;$i<MAD4B_SCP_Progressive_Operation_Discovery::MAX_OPERATIONS;$i++){
+    $full['operations'][]=array('id'=>sprintf('fixture.%04d',$i));
+}
+$seen=array();$cursor=0;
+do {
+    $page=MAD4B_SCP_Progressive_Operation_Discovery::select($full,'',50,$cursor);
+    foreach($page['results'] as $row){
+        check(!isset($seen[$row['id']]),'Repeated catalog row beyond legacy offset');
+        $seen[$row['id']]=true;
+    }
+    $next=$page['next_offset'];
+    check($next===null||$next>$cursor,'Cursor must advance');
+    $cursor=$next;
+} while($cursor!==null);
+check(count($seen)===count($full['operations']),'Catalog tail omitted');
+$past=MAD4B_SCP_Progressive_Operation_Discovery::select($full,'',50,count($seen)+1);
+check($past['count']===0&&$past['next_offset']===null,'Past end must not rewind');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
