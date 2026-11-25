@@ -294,7 +294,8 @@ final class MAD4B_SCP_Content_Readiness_Alerts {
         foreach($rows as $row){
             $e=(array)($row['source_evidence']??array());
             $id=absint($row['object_id']??0);
-            $url=$id?get_edit_post_link($id,'raw'):'';
+            // Reuse the same native review target as the dashboard and board task.
+            $url=self::issue_review_url($row,true);
             $values=array($row['id']??'',$row['severity']??'',$row['status']??'',
                 $row['post_type']??'',$id,($id?html_entity_decode(wp_strip_all_tags(get_the_title($id)),ENT_QUOTES,'UTF-8'):''),$row['code']??'',$e['taxonomy']??'',
                 absint($e['term_id']??0),$e['level']??'',$row['label']??'',
