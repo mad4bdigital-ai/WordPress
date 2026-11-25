@@ -202,3 +202,18 @@ try {
  expect_true($view['state']==='source_unavailable_or_outside_budget'&&$view['source_file_count']===null,'outside plugin source rejected');
 } finally {unlink($file);rmdir($dir);}
 echo "Acceptance reflected source file window: PASS\n";
+
+$fixture=safe_provider('coverage');$plan_cb=$fixture['plan_callback'];$run_cb=$fixture['run_callback'];
+$fixture['plan_callback']=static function($request)use($plan_cb){return array_merge($plan_cb($request),['profile_sha256'=>str_repeat('a',64)]);};
+$fixture['run_callback']=static function($request)use($run_cb){return array_merge($run_cb($request),['profile_sha256'=>str_repeat('b',64)]);};
+$GLOBALS['mad4b_acceptance_test_providers']=['coverage'=>$fixture];
+$drift=$runner->run(['provider_id'=>'coverage','profile_id'=>'tours']);
+expect_true($drift['result']['verdict']==='BLOCKED'&&in_array('provider_evidence_profile_digest_mismatch',$drift['result']['blocking_reasons'],true),'central plan profile identity must match run');
+expect_true($drift['observation_coverage']['state']==='SCOPED_OBSERVATIONS_ONLY'&&!$drift['observation_coverage']['conformance_receipt_eligible'],'rejected run preserves descriptive observation');
+$fixture['run_callback']=static function($request)use($run_cb){return array_merge($run_cb($request),['profile_sha256'=>str_repeat('a',64)]);};
+$GLOBALS['mad4b_acceptance_test_providers']=['coverage'=>$fixture];
+$good=$runner->run(['provider_id'=>'coverage','profile_id'=>'tours']);$coverage=$good['observation_coverage'];
+expect_true($good['result']['verdict']==='PASS'&&$coverage['planned_profile_sha256']===str_repeat('a',64)&&$coverage['provider_id']==='coverage'&&$coverage['plan_digest']===$good['plan_digest'],'coverage bound to exact plan');
+expect_true(!$coverage['independent_effect_observation_verified']&&!$coverage['conformance_receipt_eligible']&&count($coverage['conformance_gaps'])===5&&!$coverage['authorizing'],'semantic PASS cannot become conformance receipt');
+$blocked=$runner->run(['provider_id'=>'missing','profile_id'=>'tours']);expect_true($blocked['observation_coverage']['state']==='CALLBACK_NOT_OBSERVED'&&$blocked['observation_coverage']['observed_source_count']===0,'no execution does not imply no effects');
+echo "Acceptance scoped observation envelope: PASS\n";

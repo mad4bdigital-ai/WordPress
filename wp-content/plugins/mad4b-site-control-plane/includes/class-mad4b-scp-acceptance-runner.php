@@ -19,6 +19,9 @@ final class MAD4B_SCP_Acceptance_Runner {
 		if ( 'ready' !== (string) ( isset( $plan['state'] ) ? $plan['state'] : '' ) ) return $this->blocked_from_plan( $plan );
 		$provider = $this->registry->resolve( $plan['provider_id'] );
 		if ( ! $provider ) return $this->blocked_from_plan( $plan, array( 'provider_unavailable_after_plan' ) );
+        if($provider['contract']!==$plan['provider_contract'])return $this->blocked_from_plan($plan,array('provider_contract_changed_after_plan'));
+        $profile_sha=$plan['provider_plan']['profile_sha256']??null;
+        if(array_key_exists('profile_sha256',$plan['provider_plan'])&&(!is_string($profile_sha)||!preg_match('/^[a-f0-9]{64}$/D',$profile_sha)))return $this->blocked_from_plan($plan,array('provider_plan_profile_digest_invalid'));
 		$request = array( 'profile_id' => $plan['profile_id'], 'suite' => $plan['suite'] );
         $before=$this->observation_snapshot($provider['run_callback']);
         try { $evidence = call_user_func( $provider['run_callback'], $request ); }
@@ -32,6 +35,7 @@ final class MAD4B_SCP_Acceptance_Runner {
 		if ( $plan['profile_id'] !== $this->clean_id( isset( $evidence['profile_id'] ) ? $evidence['profile_id'] : '' ) ) return $this->blocked_from_plan( $plan, array( 'provider_evidence_profile_mismatch' ), $observation );
 		$evidence_digest = isset( $evidence['plan_digest'] ) ? strtolower( (string) $evidence['plan_digest'] ) : '';
 		if ( '' !== (string) $plan['plan_digest'] && ! hash_equals( (string) $plan['plan_digest'], $evidence_digest ) ) return $this->blocked_from_plan( $plan, array( 'provider_evidence_plan_mismatch' ), $observation );
+        if($profile_sha!==null&&($evidence['profile_sha256']??null)!==$profile_sha)return $this->blocked_from_plan($plan,array('provider_evidence_profile_digest_mismatch'),$observation);
 		// The requested suite comes from the trusted plan, not provider evidence.
 		$evidence['requested_suite'] = $plan['suite'];
 		$result = $this->reducer->reduce( $evidence );
@@ -44,6 +48,7 @@ final class MAD4B_SCP_Acceptance_Runner {
 			'plan_digest' => isset( $plan['plan_digest'] ) ? $plan['plan_digest'] : '',
 			'provider_evidence' => $evidence,
             'callback_observation'=>$observation,
+            'observation_coverage'=>$this->observation_coverage($plan,$observation,$result['overall_evidence_status']??'UNKNOWN'),
 			'result' => $result,
 			'authority' => $this->authority(),
 			'effects' => $this->effects(),
@@ -51,6 +56,30 @@ final class MAD4B_SCP_Acceptance_Runner {
 			'read_only' => true,
 		);
 	}
+
+    /** A descriptive envelope; never an independent receipt or permission decision. */
+    private function observation_coverage(array $plan,$observation,$result_state) {
+        $rows=array('database_counter'=>($observation['state']??null)==='native_counter_delta_observed',
+            'sql_shape'=>($observation['query_log_observation']['state']??null)==='matching_logged_row_delta',
+            'http_events'=>($observation['http_event_observation']['state']??null)==='native_action_counter_delta_observed',
+            'callback_source'=>in_array($observation['source_file_observation']['state']??null,array('source_content_match','source_content_changed'),true));
+        $signals=array();
+        if(($observation['query_log_observation']['shape_counts']['write_shaped']??0)>0)$signals[]='write_shaped_sql_observed';
+        if(($observation['http_event_observation']['event_count']??0)>0)$signals[]='http_debug_events_observed';
+        if(in_array($observation['source_file_observation']['state']??null,array('source_content_changed','source_identity_changed'),true))$signals[]='callback_source_change_observed';
+        $profile=$plan['provider_plan']['profile_sha256']??null;
+        $profile=is_string($profile)&&preg_match('/^[a-f0-9]{64}$/D',$profile)?$profile:null;
+        $out=array('contract'=>'mad4b.acceptance-observation-coverage.v1','scope'=>'provider_run_callback_only',
+            'provider_id'=>$plan['provider_id']??'','provider_contract'=>$plan['provider_contract']??'',
+            'profile_id'=>$plan['profile_id']??'','planned_profile_sha256'=>$profile,'suite'=>$plan['suite']??'',
+            'plan_digest'=>$plan['plan_digest']??'','acceptance_evidence_status'=>$result_state,
+            'state'=>is_array($observation)?'SCOPED_OBSERVATIONS_ONLY':'CALLBACK_NOT_OBSERVED',
+            'observation_sources'=>$rows,'observed_source_count'=>count(array_filter($rows)),
+            'observation_source_count'=>count($rows),'signals'=>$signals,
+            'conformance_gaps'=>array('independent_database_effect_observation_missing','independent_external_effect_observation_missing','independent_filesystem_effect_observation_missing','exact_ability_artifact_and_output_binding_missing','independent_signed_receipt_missing'),
+            'independent_effect_observation_verified'=>false,'conformance_receipt_eligible'=>false,'authorizing'=>false);
+        return $out;
+    }
 
     /** Passive native wpdb counter only. No query logging or effect proof. */
     private function query_counter_snapshot() {
@@ -182,6 +211,7 @@ final class MAD4B_SCP_Acceptance_Runner {
 			'plan_digest' => isset( $plan['plan_digest'] ) ? $plan['plan_digest'] : '',
 			'provider_evidence' => array(),
             'callback_observation'=>$observation,
+            'observation_coverage'=>$this->observation_coverage($plan,$observation,'BLOCKED'),
 			'result' => $this->reducer->reduce( array_merge( $evidence, array( 'requested_suite' => (string) ( $plan['suite'] ?? 'unknown' ) ) ) ),
 			'authority' => $this->authority(),
 			'effects' => $this->effects(),

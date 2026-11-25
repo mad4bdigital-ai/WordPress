@@ -108,6 +108,7 @@ final class MAD4B_SCP_Acceptance_Core {
 		$result['profile_id'] = isset( $run['profile_id'] ) ? $run['profile_id'] : '';
 		$result['suite'] = isset( $run['suite'] ) ? $run['suite'] : 'semantic';
 		$result['plan_digest'] = isset( $run['plan_digest'] ) ? $run['plan_digest'] : '';
+        $result['observation_coverage']=$run['observation_coverage']??null;
 		return $result;
 	}
 
