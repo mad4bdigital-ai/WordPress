@@ -1,0 +1,318 @@
+{
+  "contract": "mad4b.component-runtime-qualification.v1",
+  "source_commit": "4aba9ca17b2f756d3f438e6911346b7b79e9b95f",
+  "map_sha256": "e4686205bfe51cf6fbe3e29866ad9dd971eca5d729cec2a0229ad797ee6de17a",
+  "ordered_module_count": 379,
+  "header_inventory": {
+    "mad4b-platform": {
+      "entry": "wp-content/plugins/mad4b-platform/mad4b-platform.php",
+      "version": "0.2.2",
+      "requires_plugins": []
+    },
+    "mad4b-commerce": {
+      "entry": "wp-content/plugins/mad4b-commerce/mad4b-commerce.php",
+      "version": "0.1.3",
+      "requires_plugins": []
+    },
+    "mad4b-jetengine": {
+      "entry": "wp-content/plugins/mad4b-jetengine/mad4b-jetengine.php",
+      "version": "1.0.0",
+      "requires_plugins": [
+        "jet-engine"
+      ]
+    },
+    "commerce-composition": {
+      "entry": "wp-content/plugins/commerce-composition/composition.php",
+      "version": "0.16.0-qa.11",
+      "requires_plugins": []
+    },
+    "mad4b-pricing-registry": {
+      "entry": "wp-content/plugins/mad4b-pricing-registry/mad4b-pricing-registry.php",
+      "version": "0.1.0",
+      "requires_plugins": []
+    },
+    "mad4b-commerce-suite": {
+      "entry": "wp-content/plugins/mad4b-commerce-suite/mad4b-commerce-suite.php",
+      "version": "0.1.0-dev",
+      "requires_plugins": []
+    },
+    "accommodation-booking-core": {
+      "entry": "wp-content/plugins/accommodation-booking-core/accommodation-booking-core.php",
+      "version": "0.1.2-dev",
+      "requires_plugins": []
+    },
+    "booking-experience": {
+      "entry": "wp-content/plugins/booking-experience/booking-experience.php",
+      "version": "0.7.7",
+      "requires_plugins": []
+    }
+  },
+  "dependency_edges": [
+    {
+      "consumer": "mad4b-platform",
+      "provider": "mad4b-commerce",
+      "kind": "atomic_migration_group",
+      "evidence": "wp-content/plugins/mad4b-platform/config/ordered-mu-map.php"
+    },
+    {
+      "consumer": "mad4b-commerce",
+      "provider": "mad4b-platform",
+      "kind": "atomic_migration_group",
+      "evidence": "wp-content/plugins/mad4b-platform/config/ordered-mu-map.php"
+    },
+    {
+      "consumer": "mad4b-jetengine",
+      "provider": "jet-engine",
+      "kind": "plugin_header",
+      "evidence": "wp-content/plugins/mad4b-jetengine/mad4b-jetengine.php"
+    },
+    {
+      "consumer": "mad4b-pricing-registry",
+      "provider": "accommodation-booking-core",
+      "kind": "optional_runtime_capability",
+      "symbol": "abk_accommodation_shadow_quote"
+    },
+    {
+      "consumer": "mad4b-pricing-registry",
+      "provider": "booking-experience",
+      "kind": "optional_runtime_capability",
+      "symbol": "BookingExperience\\pricing_preset_apply"
+    },
+    {
+      "consumer": "accommodation-booking-core",
+      "provider": "mad4b-commerce",
+      "kind": "required_for_shared_extra_quote",
+      "symbol": "Shared_Extra_Unit_V1"
+    },
+    {
+      "consumer": "mad4b-commerce-suite",
+      "provider": "shared-product-core",
+      "kind": "observational_registry",
+      "evidence": "wp-content/plugins/mad4b-commerce-suite/includes/module-registry.php"
+    }
+  ],
+  "atomic_migration_groups": [
+    [
+      "mad4b-platform",
+      "mad4b-commerce"
+    ]
+  ],
+  "targets": {
+    "toursdev": {
+      "map_counts": {
+        "canonical_match": 369,
+        "present_different": 10
+      },
+      "map_physical_parity": false,
+      "runtime": {
+        "environment": "staging",
+        "php": "8.5.12",
+        "wp": "7.1.3",
+        "plugins": {
+          "accommodation-booking-core": {
+            "entry": "accommodation-booking-core/accommodation-booking-core.php",
+            "version": "0.1.2-dev",
+            "active": true
+          },
+          "mad4b-age-occupancy-registry": {
+            "entry": "mad4b-age-occupancy-registry/mad4b-age-occupancy-registry.php",
+            "version": "0.1.0",
+            "active": true
+          },
+          "booking-experience": {
+            "entry": "booking-experience/booking-experience.php",
+            "version": "0.7.7",
+            "active": true
+          },
+          "commerce-composition": {
+            "entry": "commerce-composition/composition.php",
+            "version": "0.16.0-qa.11",
+            "active": true
+          },
+          "cpt-woo-integration": {
+            "entry": "cpt-woo-integration/cpt-woo-integration.php",
+            "version": "2.2.11",
+            "active": true
+          },
+          "elementor": {
+            "entry": "elementor/elementor.php",
+            "version": "4.3.5",
+            "active": true
+          },
+          "fluentform": {
+            "entry": "fluentform/fluentform.php",
+            "version": "6.2.16",
+            "active": true
+          },
+          "jet-engine": {
+            "entry": "jet-engine/jet-engine.php",
+            "version": "3.8.15.2",
+            "active": true
+          },
+          "mad4b-commerce": {
+            "entry": "mad4b-commerce/mad4b-commerce.php",
+            "version": "0.1.3",
+            "active": true
+          },
+          "mad4b-jetengine": {
+            "entry": "mad4b-jetengine/mad4b-jetengine.php",
+            "version": "1.0.0",
+            "active": true
+          },
+          "mad4b-platform": {
+            "entry": "mad4b-platform/mad4b-platform.php",
+            "version": "0.2.2",
+            "active": true
+          },
+          "mad4b-site-control-plane": {
+            "entry": "mad4b-site-control-plane/mad4b-site-control-plane.php",
+            "version": "0.4.0-rc.128",
+            "active": true
+          },
+          "mad4b-pricing-registry": {
+            "entry": "mad4b-pricing-registry/mad4b-pricing-registry.php",
+            "version": "0.1.0",
+            "active": true
+          },
+          "woocommerce": {
+            "entry": "woocommerce/woocommerce.php",
+            "version": "11.2.1",
+            "active": true
+          }
+        },
+        "flags": {
+          "MAD4B_MU_MODULAR_LOADER_BOOTED": true,
+          "MAD4B_PRESENTATION_RUNTIME_ENABLED": null,
+          "MAD4B_COMMERCE_RUNTIME_ENABLED": true
+        },
+        "providers": {
+          "shared_price_unit": true,
+          "shared_extra": true,
+          "accommodation_quote": true,
+          "booking_policy": true,
+          "mu_resolver": true
+        }
+      },
+      "shared_extra_provider_loaded": true,
+      "qualification": "REVIEW_REQUIRED"
+    },
+    "wayfa": {
+      "map_counts": {
+        "absent": 285,
+        "present_different": 25,
+        "legacy_match": 18,
+        "canonical_match": 51
+      },
+      "map_physical_parity": false,
+      "runtime": {
+        "environment": "production",
+        "php": "8.5.12",
+        "wp": "7.1.5",
+        "plugins": {
+          "accommodation-booking-core": {
+            "entry": "accommodation-booking-core/accommodation-booking-core.php",
+            "version": "0.1.2-dev",
+            "active": true
+          },
+          "mad4b-age-occupancy-registry": {
+            "entry": "mad4b-age-occupancy-registry/mad4b-age-occupancy-registry.php",
+            "version": "0.1.0",
+            "active": true
+          },
+          "booking-experience": {
+            "entry": "booking-experience/booking-experience.php",
+            "version": "0.7.7",
+            "active": true
+          },
+          "commerce-composition": {
+            "entry": "commerce-composition/composition.php",
+            "version": "0.16.0-qa.11",
+            "active": true
+          },
+          "cpt-woo-integration": {
+            "entry": "cpt-woo-integration/cpt-woo-integration.php",
+            "version": "2.2.11",
+            "active": true
+          },
+          "elementor": {
+            "entry": "elementor/elementor.php",
+            "version": "4.4.0",
+            "active": true
+          },
+          "fluentform": {
+            "entry": "fluentform/fluentform.php",
+            "version": "6.2.17",
+            "active": true
+          },
+          "jet-engine": {
+            "entry": "jet-engine/jet-engine.php",
+            "version": "3.8.15.2",
+            "active": true
+          },
+          "mad4b-commerce": {
+            "entry": "mad4b-commerce/mad4b-commerce.php",
+            "version": "0.1.3",
+            "active": true
+          },
+          "mad4b-jetengine": {
+            "entry": "mad4b-jetengine/mad4b-jetengine.php",
+            "version": "1.0.0",
+            "active": true
+          },
+          "mad4b-site-control-plane": {
+            "entry": "mad4b-site-control-plane/mad4b-site-control-plane.php",
+            "version": "0.4.0-rc.128",
+            "active": true
+          },
+          "mad4b-pricing-registry": {
+            "entry": "mad4b-pricing-registry/mad4b-pricing-registry.php",
+            "version": "0.1.0",
+            "active": true
+          },
+          "woocommerce": {
+            "entry": "woocommerce/woocommerce.php",
+            "version": "11.2.2",
+            "active": true
+          }
+        },
+        "flags": {
+          "MAD4B_MU_MODULAR_LOADER_BOOTED": null,
+          "MAD4B_PRESENTATION_RUNTIME_ENABLED": true,
+          "MAD4B_COMMERCE_RUNTIME_ENABLED": null
+        },
+        "providers": {
+          "shared_price_unit": true,
+          "shared_extra": false,
+          "accommodation_quote": true,
+          "booking_policy": true,
+          "mu_resolver": false
+        }
+      },
+      "shared_extra_provider_loaded": false,
+      "qualification": "REVIEW_REQUIRED"
+    }
+  },
+  "version_drift": {
+    "elementor": {
+      "toursdev": "4.3.5",
+      "wayfa": "4.4.0"
+    },
+    "fluentform": {
+      "toursdev": "6.2.16",
+      "wayfa": "6.2.17"
+    },
+    "woocommerce": {
+      "toursdev": "11.2.1",
+      "wayfa": "11.2.2"
+    },
+    "wordpress": {
+      "toursdev": "7.1.3",
+      "wayfa": "7.1.5"
+    }
+  },
+  "scope": "explicit source map, literal entry includes, selected live provider and version observations; not a complete call graph",
+  "release_authorized": false,
+  "deploy_ready": false,
+  "mutation_performed": false,
+  "direct_include_count": 175
+}

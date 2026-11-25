@@ -1,0 +1,15 @@
+test_absent (__main__.Tests.test_absent) ... ok
+test_canonical (__main__.Tests.test_canonical) ... ok
+test_diff (__main__.Tests.test_diff) ... ok
+test_duplicate (__main__.Tests.test_duplicate) ... ok
+test_invalid_path (__main__.Tests.test_invalid_path) ... ok
+test_legacy (__main__.Tests.test_legacy) ... ok
+test_name_mismatch (__main__.Tests.test_name_mismatch) ... ok
+test_no_eval (__main__.Tests.test_no_eval) ... ok
+test_order (__main__.Tests.test_order) ... ok
+test_unknown_root (__main__.Tests.test_unknown_root) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.001s
+
+OK
