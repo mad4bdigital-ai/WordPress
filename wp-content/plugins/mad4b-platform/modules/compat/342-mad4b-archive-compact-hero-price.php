@@ -5,17 +5,13 @@
  * Version: 0.1.0
  */
 defined('ABSPATH') || exit;
+require_once dirname(__DIR__,2).'/includes/class-mad4b-portable-module-scope.php';
 final class MAD4B_Archive_Hero_Price_V1 {
- const HOST='tours.dev.mad4b.com';
- const UUID='e5e64bca-ed62-48d2-b2b3-dff693cd702a';
  const POST_TYPE='tours-and-activities';
  const TEMPLATE=34607;
  const PRICE_ID='b512fea';
  public static function scope():bool {
-  if(wp_get_environment_type()!=='staging' ||
-    strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST))!==self::HOST)return false;
-  $profile=get_option('mad4b_scp_brand_context_profile_v1',[]);
-  return is_array($profile)&&($profile['site_uuid']??'')===self::UUID;
+  return MAD4B_Portable_Module_Scope_V1::enabled('342-mad4b-archive-compact-hero-price');
  }
  public static function archive():bool {
   return self::scope()&&!is_admin()&&!is_preview()&&is_post_type_archive(self::POST_TYPE);
@@ -119,6 +115,7 @@ final class MAD4B_Archive_Hero_Price_V1 {
     if(!empty($qs['jsf'])){
      if(!is_string($qs['jsf'])||$qs['jsf']!=='jet-engine:tours_query_archive'
        ||empty($qs['tax'])||!is_string($qs['tax']))return [];
+     if(array_diff(array_keys($qs),['jsf','tax']))return [];
      $facet=$qs['tax'];
     }else return [];
    }
@@ -281,15 +278,22 @@ final class MAD4B_Archive_Hero_Price_V1 {
    }
   ]);
  }
+ private static function asset(string $name):string {
+  foreach(['mu-plugins/assets/','plugins/mad4b-platform/legacy-mu-tree/assets/'] as $root){
+   $relative=$root.$name;$file=WP_CONTENT_DIR.'/'.$relative;
+   if(is_file($file)&&is_readable($file))return $relative;
+  }
+  return '';
+ }
  public static function assets():void {
   if(!self::archive())return;
-  $file=WP_CONTENT_DIR.'/mu-plugins/assets/mad4b-archive-compact-price.css';
-  if(is_readable($file))wp_enqueue_style('mad4b-archive-compact-price',content_url('mu-plugins/assets/mad4b-archive-compact-price.css'),[],(string)filemtime($file));
+  $css=self::asset('mad4b-archive-compact-price.css');
+  if($css)wp_enqueue_style('mad4b-archive-compact-price',content_url($css),[],(string)filemtime(WP_CONTENT_DIR.'/'.$css));
   // Conversion CTA: lowest certified price of ALL currently filtered tours.
   // JSF AJAX updates the scoped query; never copy an individual card price.
-  $js=WP_CONTENT_DIR.'/mu-plugins/assets/mad4b-archive-compact-price-context-v2.js';
-  if(is_readable($js)) {
-   wp_enqueue_script('mad4b-archive-compact-price',content_url('mu-plugins/assets/mad4b-archive-compact-price-context-v2.js'),[],(string)filemtime($js),['in_footer'=>true]);
+  $js=self::asset('mad4b-archive-compact-price-context-v2.js');
+  if($js) {
+   wp_enqueue_script('mad4b-archive-compact-price',content_url($js),[],(string)filemtime(WP_CONTENT_DIR.'/'.$js),['in_footer'=>true]);
    wp_add_inline_script('mad4b-archive-compact-price','window.MAD4B_ARCHIVE_MIN_PRICE_ENDPOINT='.wp_json_encode(rest_url('mad4b/v1/archive/tours/min-price')).';','before');
   }
  }

@@ -58,7 +58,10 @@ final class MAD4B_Tour_Query_Mega_Tree {
   $query_id=absint($binding['query_builder_id']??0);
   $filter_id=absint($binding['filter_id']??0);
   return $query_id>0 && $tax===self::TAX
-    && $filter_id>0 && (string)get_post_meta($filter_id,'_data_source',true)==='taxonomies'
+    && $filter_id>0 && get_post_type($filter_id)==='jet-smart-filters'
+    && get_post_status($filter_id)==='publish'
+    && (string)get_post_meta($filter_id,'_source_taxonomy',true)===$tax
+    && (string)get_post_meta($filter_id,'_data_source',true)==='taxonomies'
     && post_type_exists('tours-and-activities')
     && taxonomy_exists(self::TAX)
     && (bool)Presentation_Policy_Context_v1::navigation_query(self::KEY);
@@ -148,6 +151,7 @@ final class MAD4B_Tour_Query_Mega_Tree {
   return is_array($u)
    &&($u['scheme']??'')==='https'
    &&strtolower((string)($u['host']??''))===strtolower((string)wp_parse_url(home_url(),PHP_URL_HOST))
+   &&(int)($u['port']??443)===(int)(wp_parse_url(home_url(),PHP_URL_PORT)??443)
    &&empty($u['user'])&&empty($u['pass'])
    &&empty($u['fragment'])
    &&str_starts_with((string)($u['path']??''),'/')
@@ -212,6 +216,10 @@ final class MAD4B_Tour_Query_Mega_Tree {
  /** Preserve dynamic admin and personalized catalog behavior. Only the
   * anonymous, default-market public homepage can reuse a short-lived tree.
   */
+ private static function tree_cache_key(string $language):string {
+  $profile=MAD4B_SCP_Site_Profile::status();
+  return 'v2:'.hash('sha256',serialize([$profile['site_uuid']??'',get_current_blog_id(),$language]));
+ }
  private static function public_home_cache_key(string $language):string {
   if(PHP_SAPI==='cli'||($_SERVER['REQUEST_METHOD']??'')!=='GET'
     ||is_admin()||wp_doing_ajax()||is_user_logged_in()
@@ -227,7 +235,7 @@ final class MAD4B_Tour_Query_Mega_Tree {
   $path=(string)wp_parse_url((string)($_SERVER['REQUEST_URI']??''),PHP_URL_PATH);
   if($default===''||!($path==='/'&&$language===$default
     ||($path==='/'.$language.'/'&&$language!==$default)))return '';
-  return 'v1:'.md5(serialize([get_current_blog_id(),$language]));
+  return self::tree_cache_key($language);
  }
  public static function data():array {
   if(!self::source_valid())return [];
@@ -343,12 +351,15 @@ final class MAD4B_Tour_Query_Mega_Tree {
   return $html.'</nav>';
  }
  /** Do not execute Query Builder/terms/WPML for unrelated Elementor documents. */
+ private static function is_navigation_widget(array $node):bool {
+  if(($node['widgetType']??'')!=='mega-menu')return false;
+  $classes=preg_split('/\s+/',trim((string)($node['settings']['_css_classes']??'')));
+  return in_array('product-native-navigation',$classes,true);
+ }
  private static function contains_target(array $nodes):bool {
   foreach($nodes as $node){
    if(!is_array($node))continue;
-   if(($node['id']??'')===self::NAV
-     &&($node['widgetType']??'')==='mega-menu'
-     &&strpos((string)($node['settings']['_css_classes']??''),'product-native-navigation')!==false){
+   if(self::is_navigation_widget($node)){
     foreach(($node['settings']['menu_items']??[]) as $i=>$item)
      if(is_array($item)&&($item['product_navigation_key']??'')===self::KEY&&isset($node['elements'][$i]))return true;
    }
@@ -372,9 +383,7 @@ final class MAD4B_Tour_Query_Mega_Tree {
   self::$in_render=true;
   $visit=static function($items)use(&$visit,$html){
    foreach($items as &$node){
-    if(($node['id']??'')===MAD4B_Tour_Query_Mega_Tree::NAV
-      &&($node['widgetType']??'')==='mega-menu'
-      &&strpos((string)($node['settings']['_css_classes']??''),'product-native-navigation')!==false){
+    if(MAD4B_Tour_Query_Mega_Tree::is_navigation_widget($node)){
       foreach(($node['settings']['menu_items']??[]) as $i=>$item){
        if(($item['product_navigation_key']??'')!==MAD4B_Tour_Query_Mega_Tree::KEY)continue;
        if(!isset($node['elements'][$i]))continue;
@@ -411,7 +420,7 @@ final class MAD4B_Tour_Query_Mega_Tree {
   elseif(function_exists('pll_languages_list'))$languages=(array)pll_languages_list(['fields'=>'slug','hide_empty'=>false]);
   if(!$languages)$languages=[(string)determine_locale()];
   foreach(array_unique(array_filter(array_map('strval',$languages))) as $language){
-   $key='v1:'.md5(serialize([get_current_blog_id(),$language]));
+   $key=self::tree_cache_key($language);
    wp_cache_delete($key,'mad4b_public_tour_mega_tree');
    unset(self::$memo[$language]);
   }

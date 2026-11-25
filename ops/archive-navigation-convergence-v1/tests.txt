@@ -1,0 +1,25 @@
+PASS tenant archive scope
+PASS native deployment scope
+PASS native profile mismatch remains denied
+PASS minimum over all deduplicated ids
+PASS oversized scope refuses partial minimum
+PASS mixed currencies denied
+PASS FX failure denied
+PASS zero price hidden
+PASS dynamic WPML locale
+PASS plain archive scope
+PASS unknown path denied
+PASS unknown plain query denied
+PASS intersect native tax and price index
+PASS unsupported filter denied
+PASS invalid range denied
+PASS same origin URL
+PASS foreign port denied
+PASS foreign host denied
+PASS semantic menu widget discovered with different id
+PASS substring not accepted
+PASS other navigation service unchanged
+PASS cache separated by site UUID
+PASS cache separated by locale
+PASS canonical v2 asset fallback
+PASS foreign request host denied
