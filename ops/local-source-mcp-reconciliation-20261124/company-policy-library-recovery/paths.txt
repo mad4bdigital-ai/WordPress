@@ -1,0 +1,2 @@
+wp-content/plugins/commerce-composition/includes/CompanyLegalRules.php
+wp-content/plugins/commerce-composition/includes/CompanyPolicyLibrary.php

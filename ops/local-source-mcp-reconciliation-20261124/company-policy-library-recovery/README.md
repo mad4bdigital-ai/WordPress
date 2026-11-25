@@ -1,0 +1,1 @@
+Two original historical files match both live sites; two PHP syntax checks and 14 isolated policy validation and presentation checks passed. Candidate bootstrap remains unchanged: RequestAdvancePayments dependency absent and live payment workflow reconciliation pending. No policy approval, refund, payment, booking or live installation performed.

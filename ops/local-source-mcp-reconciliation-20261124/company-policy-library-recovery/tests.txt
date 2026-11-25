@@ -1,0 +1,14 @@
+PASS continuous schedule
+PASS draft not approved
+PASS draft not displayed
+PASS localized approval required
+PASS both approvals display table
+PASS overlap rejected
+PASS gap rejected
+PASS percentage bound
+PASS zero fixed rejected
+PASS percentage rejected
+PASS fractional days rejected
+PASS unknown currency rejected
+PASS valid deposit policy
+PASS request mode preserved
