@@ -208,6 +208,8 @@ def main():
         if a.action=="intent-plan":
             target["owner_identity_state"]=owner["state"]
             print(json.dumps(target,sort_keys=True));return
+        if a.operation in ("authority.persistent.activate", "authority.persistent.revoke"):
+            raise ValueError("CENTRAL_DELEGATION_RECEIPT_PROVIDER_UNAVAILABLE")
         need(owner["state"]=="OWNER_IDENTITY_VERIFIED","GLOBAL_OWNER_NOT_REGISTERED")
         need(a.operation==EXISTING,"ORIGINAL_OPERATION_RECEIPT_PROVIDER_NOT_REGISTERED")
         need(sha(a.review_digest) and sha(a.receipt_sha256),"EXACT_OWNER_RECEIPT_REQUIRED")
