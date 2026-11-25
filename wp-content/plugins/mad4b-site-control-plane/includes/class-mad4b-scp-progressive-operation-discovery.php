@@ -199,6 +199,41 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		return $out;
 	}
 
+	private static function native_host_observation() {
+        $empty=array('state'=>'UNAVAILABLE','rows'=>array());
+        $path='/run/mad4b-native-abilities/native-host-catalog.json';
+        if(!is_file($path)||is_link($path)||!is_readable($path)||fileowner($path)!==0||(fileperms($path)&0022)!==0)return $empty;
+        $raw=file_get_contents($path);
+        if(!is_string($raw))return $empty;
+        return self::native_host_rows(json_decode($raw,true));
+    }
+
+    /** Consume a descriptive projection only; it is not a trust store. */
+    public static function native_host_rows($record) {
+        $empty=array('state'=>'INVALID_OBSERVATION','rows'=>array());
+        if(!is_array($record)||($record['contract']??'')!=='mad4b.native-host-catalog-observation.v1'||
+            ($record['authorizing']??null)!==false||($record['execution_performed']??null)!==false||
+            !is_int($record['observed_at']??null)||!is_array($record['operations']??null)||
+            ($record['count']??null)!==count($record['operations']))return $empty;
+        if($record['observed_at']>time()+60||time()-$record['observed_at']>1200)return array('state'=>'STALE_OBSERVATION','rows'=>array());
+        if(($record['state']??'')==='SOURCE_UNAVAILABLE')return array('state'=>'SOURCE_UNAVAILABLE','rows'=>array());
+        if(($record['state']??'')!=='OBSERVED_FIRST_PARTY_REGISTRY')return $empty;
+        $items=array();$seen=array();
+        foreach($record['operations'] as $row){
+            $id=$row['operation_id']??'';$provider=$row['provider']??'';$version=$row['version']??null;
+            if(!is_string($id)||!preg_match('/^[a-z][a-z0-9_.-]{2,79}$/D',$id)||isset($seen[$id])||
+                !is_string($provider)||!preg_match('/^[a-z0-9_.-]{1,96}$/D',$provider)||!is_int($version)||$version<1)return $empty;
+            $seen[$id]=true;
+            $items[]=array('id'=>'native-host:'.$id,'source_identity'=>$id,'selector'=>'','planner'=>'','executor'=>'',
+                'kind'=>'native_host_operation_metadata','capability_family'=>'native_host_registry',
+                'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'provider_version'=>$version,
+                'classification_overrides'=>array('family'=>'native-host','provider'=>$provider,
+                    'provider_basis'=>'first_party_host_registry_observation','semantic_family'=>explode('.',$id,2)[0],
+                    'classification_basis'=>'first_party_host_registry_observation'));
+        }
+        return array('state'=>'OBSERVED_FIRST_PARTY_REGISTRY','rows'=>$items,'observed_at'=>$record['observed_at']);
+    }
+
 	/** Metadata projection only. Never promote a supplemental record to a planner. */
 	public static function federated_catalog(array $catalog) {
 		$items=$catalog['operations']??array();
@@ -276,6 +311,10 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			$e=MAD4B_SCP_External_Handshake_Evidence::status();
 			$coverage['host_authorized_external_federation']['local_endpoint_handshake_verified']=is_array($e)&&($e['verified']??null)===true;
 		}catch(Throwable $e){}
+        $host=self::native_host_observation();
+        $items=array_merge($items,$host['rows']);
+        $coverage['native_host_registry']=array('state'=>$host['state'],'count'=>count($host['rows']),
+            'observed_at'=>$host['observed_at']??null,'authorizing'=>false);
 		$graph=self::attach_identity_edges($items);$items=$graph['rows'];unset($graph['rows']);
 		$catalog['identity_graph']=$graph;
 		usort($items,static function($a,$b){return strcmp($a['id'],$b['id']);});

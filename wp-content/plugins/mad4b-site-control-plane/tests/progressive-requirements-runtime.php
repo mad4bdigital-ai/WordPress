@@ -355,7 +355,7 @@ class MAD4B_SCP_Remote_Operation_Parity { public static function status(){return
 }
 $base=MAD4B_SCP_Progressive_Operation_Discovery::catalog();
 $fed=MAD4B_SCP_Progressive_Operation_Discovery::federated_catalog($base);
-check($fed['count']===$base['count']+3,'Federation must preserve source records without duplicates');
+check($fed['count']===$base['count']+3+$fed['source_coverage']['native_host_registry']['count'],'Federation must preserve source records without duplicates');
 check($fed['source_coverage']['managed_skills']['invalid_count']===1&&$fed['source_coverage']['remote_operation_parity']['state']==='PARTIAL_OR_REJECTED','Source gaps hidden');
 $one=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'managed_skills')));
 check($one['match_count']===1&&!$one['unambiguous']&&$one['auto_selection']===null&&$one['results'][0]['skill_enabled']&&!$one['results'][0]['available'],'Skill must remain non-executable metadata');
@@ -407,4 +407,11 @@ check($reverse['match_count']===1&&$reverse['results'][0]['target_ability_name']
 $none=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'vendor/create-cruis'));
 check($none['match_count']===0,'Partial identity must not match');
 check(is_wp_error(MAD4B_SCP_Progressive_Requirements::discover(array('identity'=>'vendor/create-cruise'))),'Identity traversal requires explicit federation');
+$native=array('contract'=>'mad4b.native-host-catalog-observation.v1','state'=>'OBSERVED_FIRST_PARTY_REGISTRY','observed_at'=>time(),'count'=>1,'authorizing'=>false,'execution_performed'=>false,'operations'=>array(array('operation_id'=>'fixture.native.operation','provider'=>'fixture-provider','version'=>2)));
+$host=MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($native);
+check(count($host['rows'])===1&&$host['rows'][0]['discovery_only']&&!$host['rows'][0]['available'],'Host observation must be descriptive');
+$native['observed_at']=time()-1201;
+check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($native)['state']==='STALE_OBSERVATION','Stale host snapshot must not appear fresh');
+$native['observed_at']=time();$native['authorizing']=true;
+check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($native)['state']==='INVALID_OBSERVATION','Host observation must not authorize');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
