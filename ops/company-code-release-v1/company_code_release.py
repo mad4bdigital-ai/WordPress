@@ -1678,6 +1678,89 @@ def check_sha_readback(plan: dict, policy: dict) -> dict:
 
 
 
+def transaction_workspace_status(policy: dict, receipt_dir: Path) -> dict:
+    """Read-only residue observation under the existing release journal lock."""
+    assert_pinned_receipt_directory(policy, receipt_dir)
+    result = {"contract": "mad4b.company-code-release.workspace-observation.v1",
+              "state": "OBSERVED", "lock_state": "UNKNOWN", "residue": [],
+              "observation_only": True, "authorizing": False,
+              "cleanup_authorized": False, "mutation_performed": False}
+    lock = receipt_dir / ".company-code-release.lock"
+    no_link(lock)
+    if not lock.exists():
+        result["state"] = "LOCK_NOT_INITIALIZED"
+        return result
+    fd = os.open(lock, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        meta = os.fstat(fd)
+        fail_if(not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.geteuid()
+                or stat.S_IMODE(meta.st_mode) & 0o022, "WORKSPACE_LOCK_UNTRUSTED")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            result["state"] = "RELEASE_LOCK_BUSY"
+            result["lock_state"] = "BUSY"
+            return result
+        result["lock_state"] = "OBSERVATION_LOCK_HELD"
+        # mkstemp appends eight characters from a-z, 0-9, underscore.
+        pattern = re.compile(r"^\.mad4b-code-release-([A-Za-z0-9_-]{16,96})-([a-z0-9_]{8})$")
+        for path in sorted(receipt_dir.glob(".mad4b-code-release-*")):
+            row = {"name": path.name, "state": "UNBOUND_RESIDUE_REVIEW",
+                   "cleanup_authorized": False}
+            result["residue"].append(row)
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                row["state"] = "UNTRUSTED_RESIDUE_REVIEW"
+                continue
+            row["bytes"] = info.st_size
+            match = pattern.fullmatch(path.name)
+            if match is None:
+                continue
+            nonce = match.group(1)
+            paths = [(apply_intent_path(receipt_dir, nonce),
+                      "mad4b.company-code-release.intent.v1", "APPLY_STARTED",
+                      ("APPLIED_VERIFIED", "ROLLED_BACK", "ABORTED_NO_MUTATION")),
+                     (rollback_intent_path(receipt_dir, nonce),
+                      "mad4b.company-code-release.rollback-intent.v1", "ROLLBACK_STARTED",
+                      ("ROLLBACK_VERIFIED", "RECOVERY_ROLLBACK_VERIFIED"))]
+            try:
+                candidates = [entry for entry in paths if entry[0].exists() or entry[0].is_symlink()]
+                if not candidates:
+                    continue
+                fail_if(len(candidates) != 1, "AMBIGUOUS_RESIDUE_INTENT")
+                intent_path, contract, start, terminal_states = candidates[0]
+                intent = parse_json(intent_path, 100_000)
+                keys = ("plan_sha256", "company", "environment", "site_uuid", "nonce", "files")
+                files = intent.get("files")
+                fail_if(intent.get("contract") != contract or intent.get("state") != start
+                        or intent.get("nonce") != nonce
+                        or not isinstance(intent.get("plan_sha256"), str)
+                        or not HEX_SHA.fullmatch(intent["plan_sha256"])
+                        or any(not isinstance(intent.get(key), str) or not intent[key]
+                               for key in ("company", "environment", "site_uuid"))
+                        or not isinstance(files, list) or not 1 <= len(files) <= 24
+                        or any(not isinstance(f, str) or exact_relative(f) != f for f in files)
+                        or len(set(files)) != len(files), "RESIDUE_INTENT_INVALID")
+                row["plan_sha256"] = intent["plan_sha256"]
+                row["operation"] = "apply" if start == "APPLY_STARTED" else "rollback"
+                row["state"] = "INTERRUPTED_TRANSACTION_REVIEW"
+                terminal_path = receipt_dir / (nonce + ".json")
+                if terminal_path.exists() or terminal_path.is_symlink():
+                    terminal = parse_json(terminal_path, 100_000)
+                    fail_if(terminal.get("contract") != RECEIPT_CONTRACT
+                            or any(terminal.get(key) != intent.get(key) for key in keys),
+                            "RESIDUE_TERMINAL_IDENTITY_DRIFT")
+                    row["state"] = ("TERMINAL_RECEIPT_PRESENT_REVIEW"
+                                    if terminal.get("state") in terminal_states
+                                    else "UNRESOLVED_TERMINAL_REVIEW")
+            except (Denied, OSError, ValueError, TypeError, KeyError):
+                row["state"] = "JOURNAL_EVIDENCE_INVALID_REVIEW"
+        result["residue_count"] = len(result["residue"])
+        return result
+    finally:
+        os.close(fd)
+
+
 def release_admission_doctor(
     plan: dict,
     preview_policy: dict,
@@ -1819,7 +1902,7 @@ def parse_json(file: Path, max_size: int = 2_000_000) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("plan", "doctor", "prepare", "readback", "apply", "rollback", "live-staging-plan"))
+    parser.add_argument("action", choices=("plan", "doctor", "prepare", "readback", "apply", "rollback", "live-staging-plan", "workspace-status"))
     parser.add_argument("--request", type=Path)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--policy", type=Path, default=POLICY_PATH)
@@ -1827,6 +1910,11 @@ def main() -> int:
     parser.add_argument("--receipts", type=Path)
     args = parser.parse_args()
 
+    if args.action == "workspace-status":
+        policy = trusted_config(POLICY_PATH)
+        result = transaction_workspace_status(policy, Path(policy["receipt_dir"]))
+        print(json.dumps(result, ensure_ascii=False))
+        return 0
     if args.action == "live-staging-plan":
         # Additive read-only mode in original release tool; never uses caller
         # supplied preview policy or turns this preview into a v1 apply plan.

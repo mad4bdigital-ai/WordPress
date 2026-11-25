@@ -346,6 +346,52 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertIn('OLD',self.target.read_text())
         self.assertFalse(release.open_apply_intents(self.plan,self.receipts))
 
+    def test_workspace_observation_does_not_initialize_lock(self):
+        report=release.transaction_workspace_status(self.policy,self.receipts)
+        self.assertEqual(report["state"],"LOCK_NOT_INITIALIZED")
+        self.assertFalse(list(self.receipts.iterdir()))
+
+    def test_workspace_observation_busy_lock_does_not_guess_active_nonce(self):
+        import fcntl
+        with (self.receipts/".company-code-release.lock").open("a+") as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            report=release.transaction_workspace_status(self.policy,self.receipts)
+            self.assertEqual(report["state"],"RELEASE_LOCK_BUSY")
+            self.assertEqual(report["residue"],[])
+            self.assertFalse(report["authorizing"])
+
+    def test_workspace_observation_classifies_terminal_and_unbound_residue(self):
+        self.authorized_apply()
+        name=".mad4b-code-release-"+self.grant()["nonce"]+"-abcd1234"
+        linked=self.receipts/name
+        linked.write_bytes(b"fixture")
+        orphan=self.receipts/".mad4b-code-release-unknown_nonce_123456-abcd1234"
+        orphan.write_bytes(b"orphan")
+        symlink=self.receipts/".mad4b-code-release-unsafe_nonce_123456-abcd1234"
+        symlink.symlink_to(self.target)
+        before=linked.read_bytes()
+        report=release.transaction_workspace_status(self.policy,self.receipts)
+        rows={r["name"]:r for r in report["residue"]}
+        self.assertEqual(rows[name]["state"],"TERMINAL_RECEIPT_PRESENT_REVIEW")
+        self.assertEqual(rows[orphan.name]["state"],"UNBOUND_RESIDUE_REVIEW")
+        self.assertEqual(rows[symlink.name]["state"],"UNTRUSTED_RESIDUE_REVIEW")
+        self.assertFalse(report["cleanup_authorized"])
+        self.assertEqual(linked.read_bytes(),before)
+
+    def test_workspace_observation_interrupted_and_mismatched_terminal(self):
+        self.crash_after_first_written()
+        nonce=self.grant()["nonce"]
+        residue=self.receipts/(".mad4b-code-release-"+nonce+"-abcd1234")
+        residue.write_bytes(b"interrupted")
+        report=release.transaction_workspace_status(self.policy,self.receipts)
+        self.assertEqual(report["residue"][0]["state"],"INTERRUPTED_TRANSACTION_REVIEW")
+        intent=json.loads(release.apply_intent_path(self.receipts,nonce).read_text())
+        receipt=dict(intent,contract=release.RECEIPT_CONTRACT,state="APPLIED_VERIFIED",site_uuid="foreign-site")
+        (self.receipts/(nonce+".json")).write_text(json.dumps(receipt))
+        report=release.transaction_workspace_status(self.policy,self.receipts)
+        self.assertEqual(report["residue"][0]["state"],"JOURNAL_EVIDENCE_INVALID_REVIEW")
+        self.assertTrue(residue.is_file())
+
     def test_target_writes_use_private_transaction_workspace(self):
         from unittest.mock import patch
         original=release.os.replace

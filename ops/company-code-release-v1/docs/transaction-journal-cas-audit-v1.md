@@ -158,3 +158,10 @@ introduce that file into WordPress inventory. A leftover is not evidence of a
 completed write and must not be automatically replayed or deleted; the existing
 intent and separate recovery authority still govern recovery. This change is
 source-only until the original host runtime is independently qualified.
+
+The read-only `workspace-status` operation reads only the pinned private ledger.
+It uses the existing shared journal lock; a busy lock reports an unavailable
+snapshot, not an inferred active nonce. A leftover can be linked to an exact
+intent and matching terminal record, or reported as interrupted, unbound or
+invalid. Even terminal records are observations, not cleanup permission. No
+file contents are returned and no files are deleted or replayed by this mode.
