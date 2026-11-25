@@ -69,8 +69,11 @@ final class MAD4B_SCP_Progressive_Requirements {
 				$schema['properties'] = array(
 					'intent' => array( 'type' => 'string', 'maxLength' => 160 ),
 					'operation_id' => array( 'type' => 'string', 'maxLength' => 120 ),
-					'limit' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 50 ),
+					'limit' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => MAD4B_SCP_Progressive_Operation_Discovery::MAX_PAGE_SIZE ),
 					'offset' => array( 'type' => 'integer', 'minimum' => 0 ),
+					'group_by' => array('type'=>'string','enum'=>array('family','provider','function','category','source')),
+					'filters' => array('type'=>'object','additionalProperties'=>false,'properties'=>array_fill_keys(
+						array('family','provider','function','category','source'), array('type'=>'string','maxLength'=>160))),
 				);
 			}
 			if ( ! $item[3] ) {
@@ -98,15 +101,22 @@ final class MAD4B_SCP_Progressive_Requirements {
 	/** Enumerate the live registry and registered provider contracts; no execution. */
 	public static function discover( $input = array() ) {
 		if ( ! is_array( $input ) || array_diff( array_keys( $input ),
-			array( 'intent', 'limit', 'offset', 'operation_id' ) ) )
+			array( 'intent', 'limit', 'offset', 'operation_id', 'filters', 'group_by' ) ) )
 			return new WP_Error( 'mad4b_progressive_discovery_invalid',
 				'Only bounded discovery intent and pagination may be supplied.' );
+		$fields=array('family','provider','function','category','source');
+		$filters=$input['filters']??array();$group=$input['group_by']??'';
+		if(!is_array($filters)||array_diff(array_keys($filters),$fields)||!is_string($group)||($group!==''&&!in_array($group,$fields,true)))
+			return new WP_Error('mad4b_progressive_filter_invalid','Invalid catalog classification filter.');
+		foreach($filters as $value) if(!is_string($value)||strlen($value)>160)
+			return new WP_Error('mad4b_progressive_filter_invalid','Invalid catalog classification value.');
 		$catalog = MAD4B_SCP_Progressive_Operation_Discovery::catalog( self::$providers );
 		if ( is_wp_error( $catalog ) ) return $catalog;
 		$query = (string) ( $input['intent'] ?? $input['operation_id'] ?? '' );
 		$result = MAD4B_SCP_Progressive_Operation_Discovery::select(
-			$catalog, $query, $input['limit'] ?? 30, $input['offset'] ?? 0 );
+			$catalog, $query, $input['limit'] ?? null, $input['offset'] ?? 0, $filters, $group );
 		foreach ( $result['results'] as &$row ) {
+			if ( '' !== $group ) continue;
 			$row['planner_inputs'] = MAD4B_SCP_Progressive_Operation_Discovery::planner_variables(
 				(string) ( $row['planner'] ?? '' ) );
 		}

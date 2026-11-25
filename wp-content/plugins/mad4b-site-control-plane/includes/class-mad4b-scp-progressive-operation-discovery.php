@@ -8,14 +8,31 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 final class MAD4B_SCP_Progressive_Operation_Discovery {
 	const CONTRACT = 'mad4b.progressive-operation-discovery.v1';
-	const MAX_PAGE_SIZE = 50;
+	const MAX_PAGE_SIZE = 100;
 	const MAX_VARIABLES = 80;
 
 	private static function normalize( $value ) {
-		$value = is_string( $value ) ? trim( $value ) : '';
+		$value = is_string( $value ) ? trim( str_replace( '/', '.', $value ) ) : '';
 		$value = function_exists( 'mb_strtolower' ) ? mb_strtolower( $value, 'UTF-8' ) : strtolower( $value );
 		$safe = preg_replace( '/[^\\p{L}\\p{N}_.-]+/u', ' ', $value );
 		return is_string( $safe ) ? substr( $safe, 0, 160 ) : '';
+	}
+
+	// Classification is descriptive, never a provider admission or authority decision.
+	private static function tags( array $row ) {
+		$name = (string) ( $row['target_ability_name'] ?? $row['id'] ?? '' );
+		$parts = explode( '/', $name, 2 );
+		$namespace = count( $parts ) === 2 ? $parts[0] : '';
+		$tokens = preg_split( '/[._-]+/', end( $parts ), -1, PREG_SPLIT_NO_EMPTY );
+		return array(
+			'family' => $tokens[0] ?? 'unclassified',
+			'provider' => $namespace !== '' ? $namespace : 'unclassified',
+			'function' => $tokens ? end( $tokens ) : 'unclassified',
+			'category' => (string) ( $row['registered_category'] ?? $row['kind'] ?? 'unclassified' ),
+			'source' => (string) ( $row['capability_family'] ?? 'unclassified' ),
+			'provider_basis' => $namespace !== '' ? 'ability_namespace_not_verified_provider' : 'unclassified',
+			'classification_basis' => 'runtime_identity_and_category',
+		);
 	}
 
 	/** The catalog is the authority; no caller-controlled definitions allowed. */
@@ -78,7 +95,8 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 					'available' => method_exists( $ability, 'get_input_schema' ),
 					'capability_verified' => false,
 					'capability_family' => 'wordpress_abilities_runtime',
-					'declared_readonly' => true === ( $annotations['readonly'] ?? false ),
+					'registered_category' => method_exists( $ability, 'get_category' ) ? (string) $ability->get_category() : 'unclassified',
+				'declared_readonly' => true === ( $annotations['readonly'] ?? false ),
 					'native_execution_policy_required' => true,
 					'supports' => array(),
 				);
@@ -116,42 +134,55 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	}
 
 	/** Deterministic matching. An ambiguous match is never silently chosen. */
-	public static function select( array $catalog, $query, $limit = 30, $offset = 0 ) {
-		$q = self::normalize( $query );
-		$limit = max( 1, min( self::MAX_PAGE_SIZE, (int) $limit ) );
-		// Do not silently rewind a valid cursor when the catalog grows.
+	public static function select( array $catalog, $query, $limit = null, $offset = 0, array $filters = array(), $group_by = '' ) {
+		$q = self::normalize( str_replace( '/', '.', (string) $query ) );
+		$terms = preg_split( '/\s+/', $q, -1, PREG_SPLIT_NO_EMPTY );
 		$offset = max( 0, (int) $offset );
-		$page = array();
-		$match_count = 0;
-		$first_match = null;
+		$explicit = null !== $limit;
+		// Explicit page size remains a ceiling, not an inventory budget.
+		$limit = $explicit ? max( 1, min( self::MAX_PAGE_SIZE, (int) $limit ) ) : self::MAX_PAGE_SIZE;
+		$page = array(); $groups = array(); $match_count = 0; $first_match = null;
 		foreach ( $catalog['operations'] ?? array() as $row ) {
 			if ( ! is_array( $row ) ) continue;
-			$id = self::normalize( $row['id'] ?? '' );
-			$planner = self::normalize( $row['planner'] ?? '' );
-			$kind = self::normalize( $row['kind'] ?? '' );
-			$supports = implode( ' ', array_map( array( __CLASS__, 'normalize' ),
-				is_array( $row['supports'] ?? null ) ? $row['supports'] : array() ) );
-			if ( '' !== $q &&
-				$q !== $id && strpos( $id, $q ) === false &&
-				strpos( $planner, $q ) === false && strpos( $kind, $q ) === false &&
-				strpos( $supports, $q ) === false ) continue;
+			$tags = self::tags( $row );
+			foreach ( $filters as $field => $value ) {
+				if ( ( $tags[$field] ?? null ) !== $value ) continue 2;
+			}
+			$fields = array( $row['id'] ?? '', $row['planner'] ?? '', $row['executor'] ?? '', $row['kind'] ?? '' );
+			$fields = array_merge( $fields, array_values( $tags ), is_array( $row['supports'] ?? null ) ? $row['supports'] : array() );
+			$haystack = implode( ' ', array_map( array( __CLASS__, 'normalize' ), $fields ) );
+			foreach ( $terms as $term ) if ( strpos( $haystack, $term ) === false ) continue 2;
+			$row['classification'] = $tags;
 			if ( 0 === $match_count ) $first_match = $row;
-			if ( $match_count >= $offset && count( $page ) < $limit ) $page[] = $row;
+			if ( '' !== $group_by ) {
+				$key = $tags[$group_by] ?? 'unclassified';
+				$groups[$key] = ( $groups[$key] ?? 0 ) + 1;
+			} elseif ( $match_count >= $offset && count( $page ) < $limit ) $page[] = $row;
 			++$match_count;
+		}
+		$total = $match_count;
+		if ( '' !== $group_by ) {
+			ksort( $groups, SORT_STRING ); $total = count( $groups );
+			foreach ( array_slice( $groups, $offset, $limit, true ) as $key => $count )
+				$page[] = array( 'group' => (string) $key, 'operation_count' => $count );
+		}
+		// Adapt to search breadth. A broad browse returns a compact page; a
+		// focused search can return more. The remaining matches stay discoverable.
+		if ( ! $explicit ) {
+			$limit = min( $limit, $total <= 20 ? max( 1, $total ) : ( $total <= 100 ? 40 : 25 ) );
+			$page = array_slice( $page, 0, $limit );
 		}
 		return array(
 			'contract' => self::CONTRACT,
-			'query' => $q,
-			'match_count' => $match_count,
-			'count' => count( $page ),
+			'query' => $q, 'filters' => $filters, 'group_by' => $group_by,
+			'match_count' => $match_count, 'group_count' => '' !== $group_by ? $total : null,
+			'count' => count( $page ), 'page_size' => $limit, 'adaptive_page_size' => ! $explicit,
 			'results' => $page,
-			'next_offset' => $offset < $match_count && $match_count - $offset > $limit ? $offset + $limit : null,
-			'unambiguous' => 1 === $match_count,
-			'auto_selection' => 1 === $match_count ? $first_match : null,
+			'next_offset' => $offset < $total && $total - $offset > count( $page ) ? $offset + count( $page ) : null,
+			'unambiguous' => '' === $group_by && 1 === $match_count,
+			'auto_selection' => '' === $group_by && 1 === $match_count ? $first_match : null,
 			'ambiguous_selection_rejected' => $match_count > 1,
-			'executor_invoked' => false,
-			'read_only' => true,
-			'mutation_performed' => false,
+			'executor_invoked' => false, 'read_only' => true, 'mutation_performed' => false,
 		);
 	}
 

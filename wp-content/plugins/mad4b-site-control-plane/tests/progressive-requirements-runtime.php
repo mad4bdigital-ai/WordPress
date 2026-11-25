@@ -307,4 +307,13 @@ do {
 check(count($seen)===count($full['operations']),'Catalog tail omitted');
 $past=MAD4B_SCP_Progressive_Operation_Discovery::select($full,'',50,count($seen)+1);
 check($past['count']===0&&$past['next_offset']===null,'Past end must not rewind');
+$grouped=MAD4B_SCP_Progressive_Operation_Discovery::select($full,'',null,0,array(),'family');
+check($grouped['group_count']===1 && $grouped['results'][0]['operation_count']===4096 && !$grouped['unambiguous'],'Grouped counts are descriptive');
+$filtered=MAD4B_SCP_Progressive_Requirements::discover(array('filters'=>array('provider'=>'vendor'),'group_by'=>'function'));
+check(!is_wp_error($filtered)&&$filtered['match_count']===1&&$filtered['results'][0]['group']==='cruise'&&!isset($filtered['results'][0]['planner_inputs']),'Dynamic namespace/function filter');
+check(is_wp_error(MAD4B_SCP_Progressive_Requirements::discover(array('group_by'=>'execute'))),'Reject unsupported grouping');
+$adaptive=MAD4B_SCP_Progressive_Operation_Discovery::select($full,'',null,0);
+check($adaptive['adaptive_page_size']&&$adaptive['count']===25&&$adaptive['next_offset']===25,'Adaptive broad browse');
+$focused=MAD4B_SCP_Progressive_Operation_Discovery::select($full,'fixture.000',null,0);
+check($focused['match_count']===10&&$focused['count']===10&&$focused['next_offset']===null,'Adaptive focused browse');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
