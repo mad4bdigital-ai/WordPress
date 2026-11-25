@@ -1,0 +1,13 @@
+test_digest (__main__.Tests.test_digest) ... ok
+test_family (__main__.Tests.test_family) ... ok
+test_hook_hint (__main__.Tests.test_hook_hint) ... ok
+test_invalid_path (__main__.Tests.test_invalid_path) ... ok
+test_map (__main__.Tests.test_map) ... ok
+test_mutation_hint (__main__.Tests.test_mutation_hint) ... ok
+test_sensitive_hint (__main__.Tests.test_sensitive_hint) ... ok
+test_states (__main__.Tests.test_states) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.004s
+
+OK

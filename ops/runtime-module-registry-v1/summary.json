@@ -1,0 +1,61 @@
+{
+  "contract": "mad4b.runtime-module-registry.v1",
+  "source_commit": "267f60940f6ebb3168a73938486c8a8050fc5784",
+  "map_digest": "b3eb6e5c50c2b7d7418af9810dce273ae76f07611937c3ed92af45a4433959e1",
+  "module_count": 379,
+  "groups": {
+    "compat": 58,
+    "early": 8,
+    "diagnostics": 39,
+    "bootstrap": 2,
+    "services": 72,
+    "commerce": 52,
+    "presentation": 46,
+    "operations": 62,
+    "authority": 29,
+    "integrations": 11
+  },
+  "review_hint_counts": {
+    "sensitive_group_review": 140,
+    "hook_registration_review": 321,
+    "authority_review": 183,
+    "data_mutation_review": 127,
+    "financial_review": 40,
+    "dynamic_include_review": 9,
+    "background_review": 23,
+    "external_execution_review": 2
+  },
+  "sites": {
+    "toursdev": {
+      "cli_load_counts": {
+        "canonical_loaded": 377,
+        "legacy_loaded": 1,
+        "both_paths_loaded": 1
+      },
+      "flags": {
+        "MAD4B_MU_MODULAR_LOADER_BOOTED": true,
+        "MAD4B_PRESENTATION_RUNTIME_ENABLED": null,
+        "MAD4B_COMMERCE_RUNTIME_ENABLED": true
+      },
+      "environment": "staging"
+    },
+    "wayfa": {
+      "cli_load_counts": {
+        "not_observed_loaded": 324,
+        "legacy_loaded": 45,
+        "canonical_loaded": 10
+      },
+      "flags": {
+        "MAD4B_MU_MODULAR_LOADER_BOOTED": null,
+        "MAD4B_PRESENTATION_RUNTIME_ENABLED": true,
+        "MAD4B_COMMERCE_RUNTIME_ENABLED": null
+      },
+      "environment": "production"
+    }
+  },
+  "classification_complete": false,
+  "runtime_policy_enforced": false,
+  "release_authorized": false,
+  "mutation_performed": false,
+  "observation_scope": "WP-CLI included-file snapshot and current physical hashes; not all HTTP/admin/cron execution paths. Static regex hints can over- or under-match."
+}
