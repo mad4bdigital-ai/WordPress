@@ -1,0 +1,32 @@
+[
+  {
+    "site": "toursdev",
+    "file": "RequestLifecycle.php",
+    "sha256": "38e8f0e33fd3f7f50825cf2a4065444921cf0cc6a7bee68c4216dd8af4160eca"
+  },
+  {
+    "site": "toursdev",
+    "file": "WorkflowJobs.php",
+    "sha256": "3f6c2695c04ba89874712fbc31f01bc342a311fbca5d563c384bea7a3e5d2fa3"
+  },
+  {
+    "site": "toursdev",
+    "file": "WorkflowJobsApi.php",
+    "sha256": "3ce1331a542b20db0ebaedeb00e196fe22121a25e1e28efb866d007832940af1"
+  },
+  {
+    "site": "wayfa",
+    "file": "RequestLifecycle.php",
+    "sha256": "634fa7d46a39c69634ff2e8b825fa4d2f025e21355b534bbf054aca540d38029"
+  },
+  {
+    "site": "wayfa",
+    "file": "WorkflowJobs.php",
+    "sha256": "24e8aab7db7811523759d3d26dc01124887349fe5096d9ac722f60387627a300"
+  },
+  {
+    "site": "wayfa",
+    "file": "WorkflowJobsApi.php",
+    "sha256": "3ce1331a542b20db0ebaedeb00e196fe22121a25e1e28efb866d007832940af1"
+  }
+]
