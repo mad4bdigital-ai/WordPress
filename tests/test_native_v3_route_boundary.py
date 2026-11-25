@@ -10,6 +10,18 @@ class RouteBoundary(unittest.TestCase):
             with self.assertRaises(SystemExit) as e:r.main()
             self.assertEqual(e.exception.code,2)
             pins.assert_not_called()
+    def test_legacy_device_cli_cannot_generate_or_request_key(self):
+        import owner_signer_enrollment as old
+        for action in ('init','export-proof','sign-registration'):
+            out=io.StringIO()
+            with patch.object(sys,'argv',['owner_signer_enrollment',action]),patch.object(old,'getpass') as prompt,patch.object(old,'write_new') as write,patch.object(old.Ed25519PrivateKey,'generate') as key,contextlib.redirect_stdout(out):
+                with self.assertRaises(SystemExit) as e:old.main()
+                self.assertEqual(e.exception.code,3)
+                prompt.assert_not_called();write.assert_not_called();key.assert_not_called()
+            row=json.loads(out.getvalue())
+            self.assertEqual(row['state'],'OWNER_DEVICE_ENROLLMENT_RETIRED')
+            self.assertFalse(row['authorization_conferred'])
+            self.assertFalse(row['tenant_grants_created'])
     def test_qualification_independent_of_owner_enrollment(self):
         uuid='49c562d1-8f2f-456f-b454-26816c6ba4cb'
         target='sample-company:production'

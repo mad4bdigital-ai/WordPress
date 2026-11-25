@@ -40,3 +40,13 @@ A local journal does not establish independent high-water freshness or
 prevent a privileged rollback; those remain mandatory before operational
 signing. Standing grants and exact Broker claims are not issued or verified
 by these commands. No remote signing interface has been enabled.
+
+## Legacy device CLI retirement — 2026-11-25
+
+The historical owner-device enrollment CLI is retired: every command exits
+before prompting, generating a key, or writing a proof. Its historical
+verification helpers and archived source remain available for audit. The
+original V3 registrar continues to accept only independently signed
+registration evidence and enrolled role pins. Hosted delegation is a
+separately verified certificate, not a replacement owner identity, automatic
+signer enrollment, standing grant, or operational signing endpoint.

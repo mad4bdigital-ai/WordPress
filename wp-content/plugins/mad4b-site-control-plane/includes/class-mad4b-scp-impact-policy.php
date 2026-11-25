@@ -81,6 +81,8 @@ final class MAD4B_SCP_Impact_Policy {
 
 		$bounded_developer_ai = in_array( $ability_name, array( 'mad4b/developer-workspace-apply', 'mad4b/developer-workspace-promote' ), true );
 		$ai_forbidden = $readonly
+			|| 'mad4b/original305-incident-review' === $ability_name
+			|| 'mad4b-original305-incident' === $provider
 			|| 'staging' !== $environment
 			|| 'breakglass' === $ticket_class
 			|| 'exceptional' === $impact
@@ -136,6 +138,7 @@ final class MAD4B_SCP_Impact_Policy {
 	public static function impact_for( $ability_name, $provider = 'core', $input = null ) {
 		$ability_name = (string) $ability_name;
 		$provider = sanitize_key( (string) $provider );
+		if ( 'mad4b/original305-incident-review' === $ability_name || 'mad4b-original305-incident' === $provider ) return 'high';
 		if ( 'mad4b/database-raw-query' === $ability_name ) return 'exceptional';
 		if ( 0 === strpos( $ability_name, 'mad4b/developer-breakglass-' ) ) return 'exceptional';
 		// AI approval is a bounded governance decision, not the target mutation.

@@ -1,11 +1,20 @@
 <?php
-/** Read-only Original305 diagnostic provider. No ticket creation, approval or Host execution. */
+/** Original305 diagnostics and native browser review tickets; never Host execution. */
 defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_SCP_Original305_Incident_Review',false)) {
 final class MAD4B_SCP_Original305_Incident_Review {
     const NS='mad4b-central/v1';
     const PATH='/original305-incident-review';
     const ABILITY='mad4b/original305-readiness-status';
+    const REVIEW_ABILITY='mad4b/original305-incident-review';
+    const PROVIDER='mad4b-original305-incident';
+    const SERVER='mad4b-write';
+    const TICKET_CLASS='mutation';
+    const CONTRACT='mad4b.original305-incident-closure-review-request.v2';
+    const OPERATION='host.source.release';
+    const ACTION='review_legacy_ambiguous_signed_write';
+    const MAX_TTL=900;
+    private static $review_owned=null;
     private static $booted=false;
     private static $owned=null;
     public static function boot() {
@@ -26,6 +35,14 @@ final class MAD4B_SCP_Original305_Incident_Review {
     public static function register_routes() {
         register_rest_route(self::NS,self::PATH.'/status',array('methods'=>WP_REST_Server::READABLE,
             'permission_callback'=>array(__CLASS__,'can_read'),'callback'=>array(__CLASS__,'read_status')));
+        register_rest_route(self::NS,self::PATH.'/preflight',array('methods'=>WP_REST_Server::CREATABLE,
+            'permission_callback'=>array(__CLASS__,'can_read'),'callback'=>array(__CLASS__,'review_preflight')));
+        register_rest_route(self::NS,self::PATH.'/tickets',array('methods'=>WP_REST_Server::CREATABLE,
+            'permission_callback'=>array(__CLASS__,'can_create'),'callback'=>array(__CLASS__,'create_pending')));
+        register_rest_route(self::NS,self::PATH.'/tickets/(?P<ticket_id>[a-zA-Z0-9_.:-]{8,90})',array('methods'=>WP_REST_Server::READABLE,
+            'permission_callback'=>array(__CLASS__,'can_read'),'callback'=>array(__CLASS__,'ticket_status')));
+        register_rest_route(self::NS,self::PATH.'/tickets/(?P<ticket_id>[a-zA-Z0-9_.:-]{8,90})/decision',array('methods'=>WP_REST_Server::CREATABLE,
+            'permission_callback'=>array(__CLASS__,'can_decide'),'callback'=>array(__CLASS__,'decide')));
     }
     public static function read_status($input=null) {
         if(!self::can_read())return new WP_Error('mad4b_original305_read_denied','Enrolled administrator required.');
@@ -42,6 +59,7 @@ final class MAD4B_SCP_Original305_Incident_Review {
             'meta'=>array('public'=>false,'show_in_rest'=>false,'mcp'=>array('public'=>false,'type'=>'tool','surface'=>'read','non_authorizing'=>true),
                 'annotations'=>array('readonly'=>true,'destructive'=>false,'idempotent'=>true))));
         if($a instanceof WP_Ability)self::$owned=$a;
+        self::register_review_ability();
     }
     public static function read_ability_names() {
         if(!function_exists('wp_get_ability')||!(self::$owned instanceof WP_Ability))return array();
@@ -54,6 +72,264 @@ final class MAD4B_SCP_Original305_Incident_Review {
            ($m['annotations']['idempotent']??null)!==true)return array();
         return array($a->get_name());
     }
+    private static function register_review_ability() {
+        if (!function_exists('wp_register_ability') ||
+            (function_exists('wp_has_ability') && wp_has_ability(self::REVIEW_ABILITY))) return;
+        $review=wp_register_ability(self::REVIEW_ABILITY, array(
+            'label'=>'Original305 incident review',
+            'description'=>'Original native WordPress ticket review of an exact historical signed-readiness incident. No host execution.',
+            'category'=>'mad4b-write',
+            'execute_callback'=>array(__CLASS__, 'deny_direct_execution'),
+            'permission_callback'=>array(__CLASS__, 'can_decide'),
+            'input_schema'=>array('type'=>'object','properties'=>array(),'additionalProperties'=>false),
+            'output_schema'=>array('type'=>'object','additionalProperties'=>true),
+            'meta'=>array(
+                'public'=>false,'show_in_rest'=>false,
+                'mcp'=>array('public'=>false,'type'=>'tool','surface'=>'internal'),
+                'annotations'=>array('readonly'=>false,'destructive'=>false,'idempotent'=>false),
+            ),
+        ));
+        if($review instanceof WP_Ability)self::$review_owned=$review;
+    }
+
+    public static function deny_direct_execution($input=array()) {
+        return new WP_Error('mad4b_original305_direct_execution_denied',
+            'Only the original authenticated WordPress approval ticket workflow may review this incident.',
+            array('status'=>403));
+    }
+
+    /** Require the authenticated browser cookie and fresh native REST nonce. */
+    private static function browser_session() {
+        if (!self::can_read()) return new WP_Error('mad4b_original305_admin_required', 'A WordPress administrator is required.', array('status'=>403));
+        $cookie = defined('LOGGED_IN_COOKIE') ? (string) ($_COOKIE[LOGGED_IN_COOKIE] ?? '') : '';
+        $cookie_id = $cookie !== '' ? wp_validate_auth_cookie($cookie, 'logged_in') : false;
+        $session = function_exists('wp_get_session_token') ? (string) wp_get_session_token() : '';
+        $nonce = isset($_SERVER['HTTP_X_WP_NONCE']) && is_string($_SERVER['HTTP_X_WP_NONCE']) ? $_SERVER['HTTP_X_WP_NONCE'] : '';
+        if (!$cookie_id || (int) $cookie_id !== get_current_user_id() || $session === '' ||
+            $nonce === '' || !wp_verify_nonce($nonce, 'wp_rest')) {
+            return new WP_Error('mad4b_original305_browser_session_required',
+                'An authenticated WordPress administrator browser session and fresh X-WP-Nonce are required.',
+                array('status'=>403));
+        }
+        return true;
+    }
+
+    public static function can_create() {
+        $auth = self::browser_session();
+        if (is_wp_error($auth)) return $auth;
+        if (!class_exists('MAD4B_SCP_Policy', false) ||
+            !method_exists('MAD4B_SCP_Policy', 'can_plan_mutations') ||
+            !MAD4B_SCP_Policy::can_plan_mutations()) {
+            return new WP_Error('mad4b_original305_planner_required',
+                'Original native mutation planner permission is required.', array('status'=>403));
+        }
+        return true;
+    }
+
+    public static function can_decide() {
+        $auth = self::browser_session();
+        if (is_wp_error($auth)) return $auth;
+        if (!class_exists('MAD4B_SCP_Policy', false) ||
+            !method_exists('MAD4B_SCP_Policy', 'can_approve_mutations') ||
+            !MAD4B_SCP_Policy::can_approve_mutations()) {
+            return new WP_Error('mad4b_original305_native_approver_required',
+                'Original native approval authority is required.', array('status'=>403));
+        }
+        return true;
+    }
+
+    public static function exact_review_request($request) {
+        $keys = array('action','approval_ability','contract','host_release_authorized','legacy_hold_sha256',
+            'operation_id','registry_sha256','request_sha256','service_unit_sha256',
+            'state','supervisor_sha256');
+        if (!is_array($request) || count($request) !== count($keys) ||
+            array_diff(array_keys($request), $keys) || array_diff($keys, array_keys($request))) {
+            return new WP_Error('mad4b_original305_review_schema_invalid', 'An exact V2 incident request is required.');
+        }
+        if ($request['contract'] !== self::CONTRACT || $request['operation_id'] !== self::OPERATION ||
+            $request['action'] !== self::ACTION || $request['approval_ability'] !== self::REVIEW_ABILITY ||
+            $request['state'] !== 'REQUIRES_FIRSTPARTY_SIGNED_MASTER_REVIEW' ||
+            $request['host_release_authorized'] !== false) {
+            return new WP_Error('mad4b_original305_review_scope_invalid', 'Incident request scope is not permitted.');
+        }
+        foreach (array('legacy_hold_sha256','registry_sha256','supervisor_sha256','service_unit_sha256','request_sha256') as $key) {
+            if (!is_string($request[$key]) || !preg_match('/^[a-f0-9]{64}$/D', $request[$key])) {
+                return new WP_Error('mad4b_original305_review_digest_invalid', 'Incident request digests are invalid.');
+            }
+        }
+        $provided = (string) $request['request_sha256'];
+        $copy = $request;
+        unset($copy['request_sha256']);
+        ksort($copy, SORT_STRING);
+        $canon = wp_json_encode($copy, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+        if (!is_string($canon) || !hash_equals($provided, hash('sha256', $canon))) {
+            return new WP_Error('mad4b_original305_review_hash_changed', 'Incident request digest does not match its contents.');
+        }
+        return $request;
+    }
+
+    private static function input($plan) { return array('original305_incident_request'=>$plan); }
+    private static function target($plan) { return (string) $plan['request_sha256']; }
+    private static function ticket_engine_available() {
+        if(!(self::$review_owned instanceof WP_Ability)||!function_exists('wp_get_ability')||wp_get_ability(self::REVIEW_ABILITY)!==self::$review_owned)return false;
+        $m=self::$review_owned->get_meta();
+        if(($m['public']??null)!==false||($m['show_in_rest']??null)!==false||($m['mcp']['public']??null)!==false||($m['mcp']['surface']??null)!=='internal'||($m['annotations']['readonly']??null)!==false)return false;
+        return class_exists('MAD4B_SCP_Approval_Tickets', false) &&
+               class_exists('MAD4B_SCP_Agent_Registry', false) &&
+               class_exists('MAD4B_SCP_Approval_Impact_Binding', false) &&
+               function_exists('wp_get_ability') && self::$review_owned instanceof WP_Ability &&
+               wp_get_ability(self::REVIEW_ABILITY)===self::$review_owned;
+    }
+    private static function safe_ticket($t) {
+        if (!is_array($t)) return array();
+        return array_intersect_key($t, array_fill_keys(array(
+            'ticket_id','status','payload_sha256','ability_name','provider',
+            'target_fingerprint','expires_at','approved_by','ticket_class'), true));
+    }
+
+    public static function review_preflight($request) {
+        if(!self::can_read())return new WP_Error('mad4b_original305_read_denied','Enrolled administrator required.',array('status'=>403));
+        $json=$request->get_json_params();
+        if(!is_array($json)||array_keys($json)!==array('incident_request'))
+            return new WP_Error('mad4b_original305_review_input_invalid','Exact incident request required.',array('status'=>400));
+        $plan=self::exact_review_request($json['incident_request']);
+        if(is_wp_error($plan))return $plan;
+        $candidate=is_callable(array('MAD4B_SCP_Approval_Decision_Admin','current_candidate'))?MAD4B_SCP_Approval_Decision_Admin::current_candidate():array();
+        $obs=self::runtime_observation();
+        $blockers=array();
+        if(!is_array($candidate)||($candidate['ready']??false)!==true||($candidate['profile_ready']??false)!==true)
+            $blockers[]='EXACT_BUILD_PROVENANCE_NOT_READY';
+        if(!self::ticket_engine_available())$blockers[]='ORIGINAL_TICKET_ENGINE_UNAVAILABLE';
+        if(($obs['fresh']??false)!==true||($obs['legacy_hold_present']??null)!==true)
+            $blockers[]='FRESH_HISTORICAL_HOLD_NOT_OBSERVED';
+        if(($obs['original_v8_registry_exact']??null)!==true)
+            $blockers[]='ORIGINAL_REGISTRY_RECONCILIATION_REQUIRED';
+        if(($obs['wordpress_readback_available']??null)!==true)
+            $blockers[]='ORIGINAL_WORDPRESS_READBACK_UNAVAILABLE';
+        return array('contract'=>'mad4b.original305-incident-ticket-preflight.v1',
+            'request_sha256'=>$plan['request_sha256'],'blockers'=>$blockers,
+            'review_prerequisites_observed'=>!$blockers,
+            'host_source_request_independently_verified_here'=>false,
+            'native_browser_authority_required'=>true,'independent_master_review_required'=>true,
+            'read_only'=>true,'authorizing'=>false,'ticket_created'=>false,'incident_closed'=>false,'host_release_authorized'=>false);
+    }
+    public static function create_pending($request) {
+        $auth=self::can_create();if($auth!==true)return $auth;
+        if (!self::ticket_engine_available()) return new WP_Error('mad4b_original305_ticket_engine_unavailable', 'Original WordPress approval engine unavailable.', array('status'=>503));
+        $json = $request->get_json_params();
+        if (!is_array($json) || array_diff(array_keys($json),array('incident_request','agent_public_id','reason','ttl')) || !isset($json['incident_request']) || !isset($json['agent_public_id']) ||
+            !is_string($json['agent_public_id']) || strlen($json['agent_public_id']) > 190) {
+            return new WP_Error('mad4b_original305_review_input_invalid', 'Review request and enabled agent public ID are required.', array('status'=>400));
+        }
+        $plan = self::exact_review_request($json['incident_request']);
+        if (is_wp_error($plan)) return $plan;
+        $reason = isset($json['reason']) && is_string($json['reason']) ? trim($json['reason']) : 'Original305 historical signed-readiness incident review';
+        $ttl = isset($json['ttl']) && is_int($json['ttl']) ? min(self::MAX_TTL, $json['ttl']) : 600;
+        if ($ttl < 60) return new WP_Error('mad4b_original305_review_ttl_invalid', 'Review ticket TTL must be 60–900 seconds.', array('status'=>400));
+        $agent = MAD4B_SCP_Agent_Registry::get_agent_by_public_id($json['agent_public_id']);
+        if (!is_array($agent) || (string)($agent['status'] ?? '') !== 'enabled') {
+            return new WP_Error('mad4b_original305_agent_not_enrolled', 'Only an enabled native MAD4B agent may request a review.', array('status'=>403));
+        }
+        // Use the existing decision console's exact-source preflight before
+        // creating a ticket. The native post-create binding still revalidates
+        // current identity and build to catch intervening changes.
+        $candidate = class_exists('MAD4B_SCP_Approval_Decision_Admin', false)
+            ? MAD4B_SCP_Approval_Decision_Admin::current_candidate() : array();
+        if (!is_array($candidate) || ($candidate['ready'] ?? false) !== true ||
+            ($candidate['profile_ready'] ?? false) !== true) {
+            return new WP_Error('mad4b_original305_candidate_unavailable',
+                'The current build is not eligible for review. Reconcile the source before creating an incident ticket. No additional owner review is requested.',
+                array('status'=>409));
+        }
+        $obs=self::runtime_observation();
+        if(($obs['fresh']??false)!==true||($obs['legacy_hold_present']??null)!==true||
+            ($obs['original_v8_registry_exact']??null)!==true||($obs['wordpress_readback_available']??null)!==true)
+            return new WP_Error('mad4b_original305_observation_not_ready','Original incident observation must be fresh and reconciled before review.',array('status'=>409));
+        $ticket = MAD4B_SCP_Approval_Tickets::create_pending(
+            $json['agent_public_id'], self::SERVER, self::REVIEW_ABILITY, self::PROVIDER,
+            self::target($plan), self::input($plan), self::TICKET_CLASS, $reason, $ttl);
+        if (is_wp_error($ticket)) return $ticket;
+        if (!is_array($ticket) || empty($ticket['ticket_id'])) return new WP_Error('mad4b_original305_ticket_not_confirmed', 'Original pending ticket readback missing.', array('status'=>503));
+        $bind = MAD4B_SCP_Approval_Tickets::bind_ticket_to_current_candidate($ticket['ticket_id']);
+        if (is_wp_error($bind)) return $bind;
+        $fresh = MAD4B_SCP_Approval_Tickets::get($ticket['ticket_id']);
+        if (!is_array($fresh) || $fresh['status'] !== 'pending' ||
+            $fresh['ability_name'] !== self::REVIEW_ABILITY || $fresh['target_fingerprint'] !== self::target($plan)) {
+            return new WP_Error('mad4b_original305_ticket_readback_changed', 'Exact original pending ticket readback failed.', array('status'=>409));
+        }
+        return array('state'=>'ORIGINAL305_PENDING_REVIEW_NOT_APPROVED',
+            'request_sha256'=>$plan['request_sha256'],
+            'ticket'=>self::safe_ticket($fresh),
+            'master_approval_issued'=>false,'incident_closed'=>false,'host_release_authorized'=>false,
+            'host_source_request_independently_verified_here'=>false);
+    }
+
+    public static function ticket_status($request) {
+        if(!self::can_read())return new WP_Error('mad4b_original305_read_denied','Enrolled administrator required.',array('status'=>403));
+        if (!self::ticket_engine_available()) return new WP_Error('mad4b_original305_ticket_engine_unavailable', 'Original WordPress approval engine unavailable.', array('status'=>503));
+        $ticket = MAD4B_SCP_Approval_Tickets::get((string) $request['ticket_id']);
+        if (!is_array($ticket) || ($ticket['ability_name'] ?? '') !== self::REVIEW_ABILITY ||
+            ($ticket['provider'] ?? '') !== self::PROVIDER) {
+            return new WP_Error('mad4b_original305_ticket_not_found', 'Original305 incident ticket not found.', array('status'=>404));
+        }
+        return array('ticket'=>self::safe_ticket($ticket),
+            'master_signed_envelope_issued'=>false,'incident_closed'=>false,
+            'host_release_authorized'=>false);
+    }
+
+    public static function decide($request) {
+        $auth=self::can_decide();if($auth!==true)return $auth;
+        if (!self::ticket_engine_available()) return new WP_Error('mad4b_original305_ticket_engine_unavailable', 'Original WordPress approval engine unavailable.', array('status'=>503));
+        $json=$request->get_json_params();
+        if (!is_array($json) || array_diff(array_keys($json),array('incident_request','expected_payload_sha256','decision')) || !isset($json['incident_request'], $json['expected_payload_sha256'], $json['decision'])) {
+            return new WP_Error('mad4b_original305_review_input_invalid', 'Exact incident plan, expected ticket digest and decision are required.', array('status'=>400));
+        }
+        $plan=self::exact_review_request($json['incident_request']);
+        if (is_wp_error($plan)) return $plan;
+        $decision=$json['decision'];
+        if ($decision !== 'approve' && $decision !== 'reject') {
+            return new WP_Error('mad4b_original305_decision_invalid', 'Decision must be approve or reject.', array('status'=>400));
+        }
+        $ticket=MAD4B_SCP_Approval_Tickets::get((string)$request['ticket_id']);
+        if (!is_array($ticket) || $ticket['status'] !== 'pending' ||
+            $ticket['ability_name'] !== self::REVIEW_ABILITY || $ticket['provider'] !== self::PROVIDER ||
+            $ticket['server_id'] !== self::SERVER || $ticket['ticket_class'] !== self::TICKET_CLASS ||
+            $ticket['target_fingerprint'] !== self::target($plan)) {
+            return new WP_Error('mad4b_original305_ticket_binding_changed', 'Original review ticket does not match the incident request.', array('status'=>409));
+        }
+        $agent=MAD4B_SCP_Agent_Registry::get_agent_by_id((int)$ticket['agent_id']);
+        if (!is_array($agent) || $agent['status'] !== 'enabled') {
+            return new WP_Error('mad4b_original305_agent_not_enrolled', 'Review agent is no longer enabled.', array('status'=>403));
+        }
+        $fresh_hash=MAD4B_SCP_Approval_Tickets::canonical_payload_hash($agent['public_id'],
+            self::SERVER,self::REVIEW_ABILITY,self::PROVIDER,self::target($plan),self::input($plan),self::TICKET_CLASS);
+        if (is_wp_error($fresh_hash)) return $fresh_hash;
+        $expected=$json['expected_payload_sha256'];
+        if (!is_string($expected) || !preg_match('/^[a-f0-9]{64}$/D',$expected) ||
+            !hash_equals($expected,(string)$ticket['payload_sha256']) ||
+            !hash_equals((string)$fresh_hash,$expected)) {
+            return new WP_Error('mad4b_original305_ticket_digest_changed', 'Exact original approval ticket digest changed.', array('status'=>409));
+        }
+        if($decision==='approve'){
+        $obs=self::runtime_observation();
+        if(($obs['fresh']??false)!==true||($obs['legacy_hold_present']??null)!==true||
+            ($obs['original_v8_registry_exact']??null)!==true||($obs['wordpress_readback_available']??null)!==true)
+            return new WP_Error('mad4b_original305_observation_not_ready','Original incident observation must be fresh and reconciled before review.',array('status'=>409));
+        }
+        $decided=MAD4B_SCP_Approval_Tickets::decide_pending((string)$request['ticket_id'],
+            $decision,$expected,array('contract'=>'mad4b.original305-native-incident-review.v1'));
+        if (is_wp_error($decided)) return $decided;
+        if (!is_array($decided) || $decided['status'] !== ($decision === 'approve' ? 'approved' : 'revoked')) {
+            return new WP_Error('mad4b_original305_decision_not_confirmed', 'Original approval decision readback missing.', array('status'=>503));
+        }
+        return array('state'=>'ORIGINAL305_NATIVE_TICKET_DECIDED_NO_MASTER_SIGNATURE',
+            'request_sha256'=>$plan['request_sha256'],
+            'ticket'=>self::safe_ticket($decided),
+            'signed_master_envelope_issued'=>false,'incident_closed'=>false,
+            'host_release_authorized'=>false,
+            'host_source_request_independently_verified_here'=>false);
+    }
+
     /** Host observations are display-only telemetry, never an approval source. */
     private static function runtime_observation() {
         $o=get_option('mad4b_original305_runtime_observation_v1', false);
@@ -115,7 +391,7 @@ final class MAD4B_SCP_Original305_Incident_Review {
                 'host.source.release','host','host.source.ref.v1') === true;
         }
         return array('contract'=>'mad4b.original305-incident-review-rest.v2',
-            'ability'=>self::ABILITY,'ticket_engine_ready'=>false,'ticket_review_route_available'=>false,
+            'ability'=>self::ABILITY,'ticket_engine_ready'=>self::ticket_engine_available(),'ticket_review_route_available'=>self::ticket_engine_available(),'ticket_preflight_route_available'=>true,'review_ability'=>self::REVIEW_ABILITY,
             'observation'=>$obs,'wordpress_original_signed_readiness_admitted'=>$signed,
             'review_workflow'=>'AUTOMATIC_MONITORING_WITH_GOVERNED_EXCEPTION',
             'original_master_signed_approval_issued'=>false,
@@ -219,10 +495,10 @@ final class MAD4B_SCP_Original305_Incident_Review {
             '_ajax_nonce'=>$nonce,
         ),admin_url('admin-ajax.php'));
         echo '<div class="wrap"><h1>Original305 — Automatic Readiness</h1>';
-        echo '<p>Automatic monitoring and recovery guidance. This page does not approve tickets or issue signatures.</p>';
+        echo '<p>Automatic monitoring and recovery guidance. Native browser review tickets are separate from independent Master approval. This page does not issue signatures.</p>';
         echo '<div class="notice notice-info inline"><p><strong>Next step</strong> — <span id="mad4b-o305-next" aria-live="polite">Checking current evidence…</span></p><p id="mad4b-o305-responsibility">No manual input is required for monitoring.</p></div>';
         echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page=mad4b-approval-decisions')).'">Open Approval Decisions</a> <a class="button" href="'.esc_url(admin_url('admin.php?page=mad4b-remote-operations')).'">Open Remote Operations</a></p>';
-        echo '<p class="description">Approval Decisions handles eligible administrative tickets. Historical incident adjudication is independent; this page does not clear a HOLD.</p>';
+        echo '<p class="description">Approval Decisions handles eligible administrative tickets. Use the native incident preflight before requesting a review. A WordPress ticket alone never clears a HOLD.</p>';
         echo '<table class="widefat striped" style="max-width:850px"><tbody>';
         foreach (array('state'=>'Readiness status','signed'=>'Verified WordPress signed lease',
             'registry'=>'Original Registry V8','hold'=>'Historical signed-write HOLD',

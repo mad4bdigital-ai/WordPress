@@ -1,7 +1,7 @@
 <?php
 define('ABSPATH',__DIR__);
 class WP_Error {function __construct(...$a){}}
-class WP_REST_Server {const READABLE='GET';}
+class WP_REST_Server {const READABLE='GET';const CREATABLE='POST';}
 class WP_Ability {
  function __construct(private $n,private $d){}
  function get_name(){return $this->n;} function get_category(){return $this->d['category'];}
@@ -21,7 +21,7 @@ $c=MAD4B_SCP_Original305_Incident_Review::class;
 function ck($v,$s){if(!$v)throw new Exception($s);echo "PASS $s\n";}
 $c::register_ability();$c::register_routes();
 ck($c::read_ability_names()===[$c::ABILITY],'actual registered read owner discovered');
-ck(count($GLOBALS['routes'])===1 && $GLOBALS['routes'][$c::PATH.'/status']['methods']==='GET','only read REST route');
+ck(count($GLOBALS['routes'])===5 && $GLOBALS['routes'][$c::PATH.'/status']['methods']==='GET','read and distinct native review routes');
 ck($c::read_status() instanceof WP_Error,'anonymous or non-admin denied');
 $GLOBALS['admin']=true;
 ck($c::read_status() instanceof WP_Error,'unenrolled admin denied');
