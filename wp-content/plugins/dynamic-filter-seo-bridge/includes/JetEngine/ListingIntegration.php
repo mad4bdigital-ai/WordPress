@@ -76,6 +76,20 @@ final class ListingIntegration {
             public function macros_args(){return array('slot_id'=>array('label'=>'Content Slot ID','type'=>'text','default'=>''),'source_alias'=>array('label'=>'Source Alias','type'=>'text','default'=>''));}
             public function macros_callback($args=array()){if(!$this->resolver){return'';}$id=sanitize_key((string)($args['slot_id']??''));$alias=sanitize_key((string)($args['source_alias']??''));if(!$id||!$alias){return'';}$rows=$this->resolver->slotRows($id,$alias);$json=function_exists('wp_json_encode')?wp_json_encode($rows):json_encode($rows);return is_string($json)?$json:'';}
         };$rowsMacro->resolver=$this->presentation;
+        // Alias the exact native macro descriptors after their original registration.
+        // Never alias another provider's callback or replace a pre-existing name.
+        $originals=array($slotMacro,$valueMacro,$termIdMacro,$termSlugMacro,$termIdsMacro,$termSlugsMacro,$termMetaMacro,$termMetaValuesMacro,$rowsMacro);
+        add_filter('jet-engine/listings/macros-list',static function($list)use($originals){
+            if(!is_array($list))return $list;
+            foreach($originals as $macro){
+                $legacy=$macro->macros_tag();$neutral='dfsb_'.substr($legacy,4);
+                $entry=$list[$legacy]??null;
+                if(!array_key_exists($neutral,$list)&&is_array($entry)&&($entry['cb']??null)===array($macro,'_macros_callback')){
+                    $list[$neutral]=$entry;
+                }
+            }
+            return $list;
+        },20);
     }
 
     public function allowedContexts($contexts):array{$contexts=is_array($contexts)?$contexts:array();$contexts['etg-filter-context']='DFSB Filter Context (presentation only)';return$contexts;}

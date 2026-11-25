@@ -312,8 +312,8 @@ final class DynamicContentPage {
     private function renderHelpers(array $edit): void {
         ?>
         <section class="etg-panel" data-etg-collapsible="1"><div class="etg-panel__head"><div><h2>JetEngine Helper Tools</h2><p class="description">Use the same combinations across Elementor, Listing Items, Components, Dynamic Repeater and Query Builder-driven layouts.</p></div></div><div class="etg-panel__body"><table class="widefat striped"><tbody>
-            <tr><th>JetEngine Macro — scalar slot</th><td><code>%etg_content_slot|YOUR_SLOT_ID%</code></td></tr>
-            <tr><th>JetEngine Macro — rows source</th><td><code>%etg_slot_rows|YOUR_SLOT_ID|SOURCE_ALIAS%</code></td></tr>
+            <tr><th>JetEngine Macro — scalar slot</th><td><code>%dfsb_content_slot|YOUR_SLOT_ID%</code></td></tr>
+            <tr><th>JetEngine Macro — rows source</th><td><code>%dfsb_slot_rows|YOUR_SLOT_ID|SOURCE_ALIAS%</code></td></tr>
             <tr><th>Dynamic Repeater bridge</th><td>Add CSS class <code><?php echo esc_html(ListingIntegration::repeaterMarker((string) ($edit['id'] ?: 'slot_id'), 'source_alias')); ?></code>.</td></tr>
             <tr><th>Listing / Component current object</th><td>Choose <code>listing_field</code> or <code>listing_meta</code>; follows JetEngine current-object context.</td></tr>
             <tr><th>Repeater source</th><td>Choose <code>repeater</code>, set exact Meta / Repeater Key, then Field / Path for the subfield.</td></tr>
