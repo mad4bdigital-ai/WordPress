@@ -1,0 +1,4 @@
+wp-content/plugins/commerce-event-bridge/commerce-event-bridge.php
+wp-content/plugins/commerce-operations-bridge/commerce-operations-bridge.php
+wp-content/plugins/commerce-operations-bridge/intake-source-bridge.php
+wp-content/plugins/commerce-operations-bridge/legacy-tour-bookings-adapter.php

@@ -1,0 +1,4 @@
+No syntax errors detected in /var/www/html/wp-content/plugins/commerce-event-bridge/commerce-event-bridge.php
+No syntax errors detected in /var/www/html/wp-content/plugins/commerce-operations-bridge/commerce-operations-bridge.php
+No syntax errors detected in /var/www/html/wp-content/plugins/commerce-operations-bridge/intake-source-bridge.php
+No syntax errors detected in /var/www/html/wp-content/plugins/commerce-operations-bridge/legacy-tour-bookings-adapter.php

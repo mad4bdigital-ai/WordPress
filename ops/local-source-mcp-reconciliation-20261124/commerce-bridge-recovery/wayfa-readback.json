@@ -1,0 +1,1 @@
+{"loaded":true,"checks":{"valid_envelope":true,"stable_idempotency":true,"invalid_type":true,"invalid_entity":true,"invalid_id":true,"invalid_key":true,"unexpected_attribute":true,"invalid_status":true,"nonmutating_plan":true,"expected_routes":true},"passed":10,"total":10}
