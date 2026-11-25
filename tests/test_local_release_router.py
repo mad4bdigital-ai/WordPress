@@ -306,5 +306,42 @@ class DevelopmentObservationTests(unittest.TestCase):
    result=router.development_observation(Path('/canonical'))
   self.assertIsNone(result['development_head'])
 
+class DynamicReadProjectionTests(unittest.TestCase):
+    def test_exact_dynamic_destination_mismatch_rejected(self):
+        target="sample-company:preview_eu"
+        uuid="49c562d1-8f2f-456f-b454-26816c6ba4cb"
+        destination={"destination":{"company_id":"sample-company","environment":"preview_eu","site_uuid":uuid}}
+        with mock.patch.object(router.subprocess,"run") as run:
+            run.return_value.stdout=json.dumps(destination)
+            self.assertEqual(router.resolve_install_target(target,uuid),destination)
+            self.assertIn("--site-uuid",run.call_args.args[0])
+            destination["destination"]["environment"]="production"
+            run.return_value.stdout=json.dumps(destination)
+            with self.assertRaisesRegex(router.RouteBlocked,"destination_scope_mismatch"):
+                router.resolve_install_target(target,uuid)
+        with mock.patch.object(router.subprocess,"run") as run:
+            with self.assertRaises(router.RouteBlocked):
+                router.resolve_install_target("../invalid",uuid)
+            run.assert_not_called()
+
+    def test_standing_policy_is_not_verified_entitlement(self):
+        manifest={"contract":"mad4b.host-v133.verified-original-v3-source-standby.v1",
+                  "activation_state":"VERIFIED_ROOT_PRIVATE_SOURCE_STANDBY_NOT_EXECUTABLE",
+                  "files":{"standing_write_policy.json":"a"*64}}
+        policy={"contract":"mad4b.host-v130.standing-write-defaults.v1",
+                "default_connection_mode":"persistent","default_write_mode":"persistent",
+                "write_entitlement_expires_epoch":None,"default_write_enabled_after_signed_enrollment":True,
+                "independent_highwater_required":True,"exact_operation_grant_required":True,
+                "auto_activate_unsigned_grants":False,"production_requires_independent_authorization":True}
+        with mock.patch.object(router,"private_root_file"),mock.patch.object(router,"read_json",side_effect=[manifest,policy]),mock.patch.object(router,"sha256",return_value="a"*64):
+            r=router.authority_readiness()
+            self.assertEqual(r["standing_policy_state"],"PERSISTENT_UNTIL_REVOKED")
+            self.assertFalse(r["exact_grant_verified"])
+            self.assertFalse(r["standing_capability_verified"])
+            self.assertIsNone(r["owner_renewal_required"])
+            self.assertFalse(r["automatic_highwater_refresh_available"])
+        with mock.patch.object(router,"private_root_file"),mock.patch.object(router,"read_json",return_value=manifest),mock.patch.object(router,"sha256",return_value="b"*64):
+            self.assertEqual(router.authority_readiness()["standing_policy_state"],"UNVERIFIED")
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

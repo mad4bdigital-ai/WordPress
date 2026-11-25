@@ -321,6 +321,7 @@ def build(root: Path, output: Path, source: str, adapter: Path,
               "tests": native_checks(root, php, environment, syntax_check) if run_tests else
                   {"checks": [], "local_tests_passed": False, "release_certified": False},
               "github_ci_certified": False, "staging_certified": False,
+              "target_certification_state": "NOT_EVALUATED",
               "production_authorized": False, "publish_authorized": False,
               "mcp_install_performed": False,
               "next_step": "independent_owner_review_and_source_bound_evidence"}

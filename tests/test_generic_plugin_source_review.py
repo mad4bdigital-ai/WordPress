@@ -79,5 +79,25 @@ class GenericSourceReviewTests(unittest.TestCase):
         self.assertNotEqual(za,zb)
 
 
+    def test_review_limit_separate_from_build_limit(self):
+        import generic_plugin_source_review as source
+        for i in range(3):
+            (self.plugin/f"extra-{i}.txt").write_text("fixture")
+        commit=self.save()
+        # Small fixture exercises the actual distinction without a huge tree.
+        with mock.patch.object(source,"REVIEW_MAX_FILES",5):
+            self.assertEqual(review(self.repo,"sample-plugin",commit)["file_count"],5)
+        # Build's bound is captured by the function default; test the actual
+        # internal bounded reader independently of the review policy.
+        with self.assertRaisesRegex(SourceReviewError,"SOURCE_TREE_EMPTY_OR_OVERSIZE"):
+            source._read_source(self.repo,"sample-plugin",commit,max_files=4)
+
+    def test_router_review_cannot_accept_target_or_call_dispatch(self):
+        import mad4b_local_release_router as router
+        argv=["router","plugin-source-review","--plugin","sample-plugin","--commit",self.commit,"--target","other:staging"]
+        with mock.patch.object(sys,"argv",argv), mock.patch.object(router,"private_stage") as stage:
+            with self.assertRaises(router.RouteBlocked):router.main()
+            stage.assert_not_called()
+
 if __name__=="__main__":
     unittest.main()
