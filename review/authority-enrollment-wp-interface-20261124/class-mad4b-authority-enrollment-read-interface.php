@@ -85,7 +85,7 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
     }
     public static function read_ability_names(){
         if(!class_exists('MAD4B_Host_V3_Owner_Console',false) || !class_exists('MAD4B_Host_V3_Remote_Handoff',false)
-            || !class_exists('WP_Abilities_Registry',false) || !class_exists('MAD4B_SCP_Server_Registration_Evidence',false))return array();
+            || !class_exists('WP_Abilities_Registry',false))return array();
         $registry=WP_Abilities_Registry::get_instance();
         if(!is_object($registry) || !method_exists($registry,'get_all_registered'))return array();
         $names=array();
@@ -100,10 +100,7 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
             $names[]=$name;
         }
         sort($names,SORT_STRING);
-        if(!$names)return array();
-        $e=MAD4B_SCP_Server_Registration_Evidence::capability_descriptor_evidence('mad4b-read',$names);
-        if(($e['ready']??null)!==true || ($e['authorizing']??null)!==false
-            || ($e['authority_effect']??null)!=='none' || array_keys($e['bindings']??array())!==$names)return array();
+        // Discovery only. The original server validates descriptors after catalog composition.
         return $names;
     }
     public static function ability(){

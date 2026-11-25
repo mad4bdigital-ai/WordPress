@@ -110,6 +110,29 @@ if (file_exists(__DIR__.'/class-mad4b-scp-server-registration-evidence.php')){
 }
 
 if (class_exists('MAD4B_SCP_Server_Registration_Evidence',false)){
+    // Exercise the catalog's actual provider lookup loop with the core trait.
+    if (file_exists(__DIR__.'/class-mad4b-scp-server-core-catalog.php')){
+        require __DIR__.'/class-mad4b-scp-server-core-catalog.php';
+        if(!class_exists('MAD4B_SCP_Admin_Remote_Parity',false)){
+            class MAD4B_SCP_Admin_Remote_Parity { const ABILITY='mad4b/admin-remote-parity-snapshot'; }
+        }
+        class MAD4B_SCP_Servers {
+            use MAD4B_SCP_Server_Core_Catalog;
+            public static function core_tools($id){return self::declared_core_tools($id);}
+            public static function provider_for_ability($id,$name){return in_array($name,self::core_tools($id),true)?'core':null;}
+        }
+        $names=MAD4B_Authority_Enrollment_Read_Interface::read_ability_names();
+        $catalog=MAD4B_SCP_Servers::core_tools('mad4b-read');
+        check(array_diff($names,$catalog)===array(),'actual core read catalog discovers source-owned tools');
+        foreach(array('mad4b-chatgpt','mad4b-enrollment','mad4b-admin') as $id){
+            check(array_intersect($names,MAD4B_SCP_Servers::core_tools($id))===array(),'no extra catalog surface '.$id);
+        }
+        $e=MAD4B_SCP_Server_Registration_Evidence::capability_descriptor_evidence('mad4b-read',$names);
+        check($e['ready']===true && count($e['bindings'])===2,'descriptor resolution after catalog composition');
+        MAD4B_Host_V3_Owner_Console::$allow=false;
+        foreach($names as $name)check(is_wp_error(wp_get_ability($name)->execute(array())),'catalog cannot grant call '.$name);
+        MAD4B_Host_V3_Owner_Console::$allow=true;
+    }
     $class='MAD4B_Authority_Enrollment_Read_Interface';
     $before=$class::read_ability_names();
     $remove=$before[0];
@@ -122,4 +145,5 @@ if (class_exists('MAD4B_SCP_Server_Registration_Evidence',false)){
     check($foreign instanceof WP_Ability && $class::read_ability_names()===array($before[1]),'foreign same-name registration excluded');
     wp_unregister_ability($before[1]);
     check($class::read_ability_names()===array(),'no registered owned tools means no discovery');
+    if(class_exists('MAD4B_SCP_Servers',false))check(array_intersect($before,MAD4B_SCP_Servers::core_tools('mad4b-read'))===array(),'actual catalog follows removed and foreign registrations');
 }

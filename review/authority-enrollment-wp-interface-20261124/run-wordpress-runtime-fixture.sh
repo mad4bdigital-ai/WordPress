@@ -22,7 +22,7 @@ if [ "$#" = 3 ]; then
   commit="$3"
   [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
   test "$(git -C "$repo" rev-parse --verify "$commit^{commit}")" = "$commit"
-  for f in class-mad4b-scp-canonicalization.php class-mad4b-scp-ability-contract-inspector.php class-mad4b-scp-capability-descriptor-registry.php class-mad4b-scp-server-registration-evidence.php; do
+  for f in class-mad4b-scp-canonicalization.php class-mad4b-scp-ability-contract-inspector.php class-mad4b-scp-capability-descriptor-registry.php class-mad4b-scp-server-registration-evidence.php class-mad4b-scp-server-core-catalog.php; do
     git -C "$repo" show "$commit:wp-content/plugins/mad4b-site-control-plane/includes/$f" > "$t/wp/$f"
   done
   printf 'DESCRIPTOR_SOURCE_COMMIT=%s\n' "$commit"

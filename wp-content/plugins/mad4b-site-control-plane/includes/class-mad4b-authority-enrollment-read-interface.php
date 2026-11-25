@@ -1,0 +1,150 @@
+<?php
+/** Review candidate: read-only projection of existing original owner review interfaces. */
+if (!defined('ABSPATH')) exit;
+final class MAD4B_Authority_Enrollment_Read_Interface {
+    const API='mad4b-host-v3/v1';
+    const ABILITY='mad4b/authority-enrollment-status';
+    const DELEGATION_ABILITY='mad4b/authority-delegation-preview';
+    public static function boot(){
+        add_action('rest_api_init',array(__CLASS__,'routes'));
+        add_action('wp_abilities_api_init',array(__CLASS__,'ability'),46);
+        add_action('wp_abilities_api_init',array(__CLASS__,'delegation_ability'),46);
+        add_action('admin_footer',array(__CLASS__,'panel'));
+    }
+    public static function permission(){
+        if(!class_exists('MAD4B_Host_V3_Owner_Console',false) || !class_exists('MAD4B_Host_V3_Remote_Handoff',false))return new WP_Error('original_enrollment_read_provider_missing','Original review provider unavailable.',array('status'=>503));
+        $p=MAD4B_Host_V3_Owner_Console::view_permission();
+        return $p===true || is_wp_error($p) ? $p : new WP_Error('original_enrollment_permission_denied','Original review permission denied.',array('status'=>403));
+    }
+    public static function read($input=array()){
+        $p=self::permission();if($p!==true)return $p;
+        if(!is_array($input) || $input!==array())return new WP_Error('exact_local_scope_only','No target override is accepted.',array('status'=>422));
+        $s=MAD4B_Host_V3_Owner_Console::status_data();
+        $remote=MAD4B_Host_V3_Remote_Handoff::remote_status(null);
+        if(is_wp_error($remote))return $remote;
+        if(!is_object($remote) || !method_exists($remote,'get_data'))return new WP_Error('original_enrollment_reader_invalid','Original response unavailable.',array('status'=>503));
+        $r=$remote->get_data();
+        if(!is_array($s) || !is_array($r) || ($s['contract']??null)!=='mad4b.original305.owner-v3-console-status.v1' || ($r['contract']??null)!=='mad4b.original305.remote-owner-status.v1' || !is_string($r['plan_sha256']??null) || !preg_match('/^[a-f0-9]{64}$/D',$r['plan_sha256']))return new WP_Error('original_enrollment_reader_invalid','Original response contract invalid.',array('status'=>503));
+        $p=self::permission();if($p!==true)return $p;
+        if(($s['site_uuid']??null)!==MAD4B_Host_V3_Owner_Console::SITE || ($r['site_uuid']??null)!==$s['site_uuid'] || ($s['environment']??null)!=='staging' || ($s['company']??null)!=='mad4b-central' || ($s['site_identity_verified']??null)!==true)return new WP_Error('original_enrollment_scope_mismatch','Original scope could not be verified.',array('status'=>409));
+        if(!is_array($s['current']??null) || !is_string($s['current']['state']??null) || !is_bool($s['standing_write_enabled']??null) || !is_bool($r['signed_root_offer_present']??null))return new WP_Error('original_enrollment_evidence_invalid','Original evidence fields invalid.',array('status'=>503));
+        $offer=$r['signed_root_offer_present'];
+        return array('contract'=>'mad4b.authority-enrollment-read-interface.v1','company'=>$s['company'],'environment'=>$s['environment'],'site_uuid'=>$s['site_uuid'],'read_only'=>true,'original_review_plan_sha256'=>$r['plan_sha256'],'original318_reported_state'=>$s['current']['state']??'UNKNOWN','root_offer_reported_by_original_reader'=>$offer,'exact_offer_binding_verified_by_interface'=>false,'next_step'=>$offer?'VERIFY_EXACT_ORIGINAL_OFFER_AND_REVIEW_RECEIVER':'INDEPENDENT_REGISTRAR_AND_PREDECESSOR_REQUIRED','review_scope'=>'EXISTING_ORIGINAL_HOST_REVIEW','foundational_owner_registration_verified_by_interface'=>false,'approval_receiver_verified_by_interface'=>false,'request_user_approval_now'=>false,'responsibility'=>'technical_operator','standing_write_reported_by_original_reader'=>($s['standing_write_enabled']??null)===true,'approval_issued'=>false,'enrollment_issued'=>false,'write_authorized_by_interface'=>false,'dispatch_attempted'=>false);
+    }
+    public static function delegation_preview($input=array()){
+        $r=self::read($input);if(is_wp_error($r))return $r;
+        return self::delegation_from_read($r);
+    }
+    private static function delegation_from_read(array $r){
+        $plan=MAD4B_Host_V3_Owner_Console::plan_data();
+        if(is_wp_error($plan))return $plan;
+        if(!is_array($plan) || !is_array($plan['plan']??null))return new WP_Error('original_delegation_plan_invalid','Original review plan response invalid.',array('status'=>503));
+        $p=self::permission();if($p!==true)return $p;
+        if(($plan['plan']['site_uuid']??null)!==$r['site_uuid'] || ($plan['plan']['company']??null)!==$r['company'] || ($plan['plan']['environment']??null)!==$r['environment'] || !is_string($plan['plan_sha256']??null) || !preg_match('/^[a-f0-9]{64}$/D',$plan['plan_sha256']))return new WP_Error('original_delegation_plan_mismatch','Original review plan is unavailable or mismatched.',array('status'=>409));
+        if(($plan['contract']??null)!=='mad4b.original305.owner-v3-review-plan-result.v1' || ($plan['plan']['contract']??null)!=='mad4b.original305.owner-v3-review-plan.v1' || ($plan['plan']['original318_state']??null)!==$r['original318_reported_state'] || ($plan['plan']['write_authorized']??null)!==false || !hash_equals($r['original_review_plan_sha256'],$plan['plan_sha256']) || !hash_equals($plan['plan_sha256'],hash('sha256',wp_json_encode($plan['plan'],JSON_UNESCAPED_SLASHES))))return new WP_Error('original_delegation_plan_generation_changed','Original review plan changed during the read.',array('status'=>409));
+        $record=$plan['existing_request']??null;
+        $recorded=is_array($record) && is_string($record['request_id']??null) && preg_match('/^[a-f0-9]{32}$/D',$record['request_id'])===1;
+        $freshness='NOT_RECORDED';
+        if($recorded){
+            $created=$record['created_epoch']??null;
+            $ttl=$plan['expires_review_request_after_seconds']??null;
+            $freshness='UNVERIFIED';
+            if(is_int($created) && is_int($ttl) && $ttl>0 && $created>0 && $created<=time()){
+                $freshness=time()-$created<$ttl?'WITHIN_REPORTED_WINDOW':'EXPIRED_REPORTED_WINDOW';
+            }
+        }
+        return array('contract'=>'mad4b.authority-delegation-preview.v1','company'=>$r['company'],'environment'=>$r['environment'],'site_uuid'=>$r['site_uuid'],'statement'=>'I request standing delegation for the registered principal to perform operations already authorized within this exact company and environment, until revoked.','original_review_plan_sha256'=>$plan['plan_sha256'],'review_already_recorded'=>$recorded,'review_record_freshness'=>$freshness,'repeat_review_recommended'=>false,'next_step'=>$r['next_step'],'review_only'=>true,'not_valid_as_owner_intent'=>true,'authorization_conferred'=>false,'approval_issued'=>false,'enrollment_issued'=>false,'write_authorized'=>false);
+    }
+    private static function rest_input($request){
+        if(!($request instanceof WP_REST_Request))return new WP_Error('invalid_rest_request','REST request required.',array('status'=>400));
+        if(!in_array($request->get_method(),array('GET','HEAD'),true))return new WP_Error('read_only_method_required','Read-only method required.',array('status'=>405));
+        // WordPress routing and cookie nonce are transport parameters, not business input.
+        $query=$request->get_query_params();
+        unset($query['rest_route'],$query['_wpnonce']);
+        if($query!==array() || $request->get_body()!=='' || $request->get_body_params()!==array() || $request->get_file_params()!==array())return new WP_Error('exact_local_scope_only','No business input or request body is accepted.',array('status'=>422));
+        return true;
+    }
+    public static function delegation_rest($request){
+        $p=self::permission();if($p!==true)return $p;
+        $valid=self::rest_input($request);if(is_wp_error($valid))return $valid;
+        $r=self::delegation_preview();if(is_wp_error($r))return $r;$response=rest_ensure_response($r);$response->header('Cache-Control','private, no-store, max-age=0');return $response;
+    }
+    public static function rest($request){
+        $p=self::permission();if($p!==true)return $p;
+        $valid=self::rest_input($request);if(is_wp_error($valid))return $valid;
+        $r=self::read();if(is_wp_error($r))return $r;$response=rest_ensure_response($r);$response->header('Cache-Control','private, no-store, max-age=0');return $response;
+    }
+    public static function routes(){register_rest_route(self::API,'/enrollment-status',array('methods'=>WP_REST_Server::READABLE,'callback'=>array(__CLASS__,'rest'),'permission_callback'=>array(__CLASS__,'permission')));register_rest_route(self::API,'/delegation-preview',array('methods'=>WP_REST_Server::READABLE,'callback'=>array(__CLASS__,'delegation_rest'),'permission_callback'=>array(__CLASS__,'permission')));}
+    // Track the exact objects created by this source, not names supplied by
+    // another plugin. Discovery is structural; it never grants a tools/call.
+    private static $owned_read_abilities=array();
+    private static function register_owned_read($name,array $args){
+        $ability=wp_register_ability($name,$args);
+        if($ability instanceof WP_Ability)self::$owned_read_abilities[$name]=$ability;
+        return $ability;
+    }
+    public static function read_ability_names(){
+        if(!class_exists('MAD4B_Host_V3_Owner_Console',false) || !class_exists('MAD4B_Host_V3_Remote_Handoff',false)
+            || !class_exists('WP_Abilities_Registry',false))return array();
+        $registry=WP_Abilities_Registry::get_instance();
+        if(!is_object($registry) || !method_exists($registry,'get_all_registered'))return array();
+        $names=array();
+        foreach($registry->get_all_registered() as $name=>$ability){
+            if(!($ability instanceof WP_Ability) || ($ability!== (self::$owned_read_abilities[$name]??null))
+                || $ability!==wp_get_ability($name) || $ability->get_name()!==$name || $ability->get_category()!=='mad4b-read')continue;
+            $meta=$ability->get_meta();$mcp=$meta['mcp']??array();$annotations=$meta['annotations']??array();
+            if(($meta['public']??null)!==false || ($meta['show_in_rest']??null)!==false
+                || ($mcp['public']??null)!==false || ($mcp['type']??null)!=='tool' || ($mcp['surface']??null)!=='read'
+                || ($annotations['readonly']??null)!==true || ($annotations['destructive']??null)!==false
+                || ($annotations['idempotent']??null)!==true)continue;
+            $names[]=$name;
+        }
+        sort($names,SORT_STRING);
+        // Discovery only. The original server validates descriptors after catalog composition.
+        return $names;
+    }
+    public static function ability(){
+        if(!function_exists('wp_register_ability') || (function_exists('wp_has_ability') && wp_has_ability(self::ABILITY)))return;
+        self::register_owned_read(self::ABILITY,array('label'=>'Authority Enrollment Status','description'=>'Read existing original local enrollment review state; no authority issued.','category'=>'mad4b-read','execute_callback'=>array(__CLASS__,'read'),'permission_callback'=>array(__CLASS__,'permission'),'input_schema'=>array('type'=>'object','additionalProperties'=>false,'default'=>array()),'output_schema'=>array('type'=>'object','additionalProperties'=>true),'meta'=>array('public'=>false,'show_in_rest'=>false,'mcp'=>array('public'=>false,'type'=>'tool','surface'=>'read'),'annotations'=>array('readonly'=>true,'destructive'=>false,'idempotent'=>true))));
+    }
+    public static function delegation_ability(){
+        if(!function_exists('wp_register_ability') || (function_exists('wp_has_ability') && wp_has_ability(self::DELEGATION_ABILITY)))return;
+        self::register_owned_read(self::DELEGATION_ABILITY,array('label'=>'Authority Delegation Preview','description'=>'Preview an unsigned original-scope review statement. No approval or grant.','category'=>'mad4b-read','execute_callback'=>array(__CLASS__,'delegation_preview'),'permission_callback'=>array(__CLASS__,'permission'),'input_schema'=>array('type'=>'object','additionalProperties'=>false,'default'=>array()),'output_schema'=>array('type'=>'object','additionalProperties'=>true),'meta'=>array('public'=>false,'show_in_rest'=>false,'mcp'=>array('public'=>false,'type'=>'tool','surface'=>'read'),'annotations'=>array('readonly'=>true,'destructive'=>false,'idempotent'=>true))));
+    }
+    // Presentation only: these rows describe observed evidence, never authorize actions.
+    private static function lifecycle_rows(array $r, $draft){
+        $preview_ok=is_array($draft);
+        $recorded=$preview_ok && ($draft['review_already_recorded']??false)===true;
+        return array(
+            array('Global Owner Registration','Not verified by this interface','Technical operator','Qualify the foundational registration reader and approval receiver.','Owner review after receiver verification.'),
+            array('Authority Policy','Not verified by this interface','Technical operator','Read the applicable authoritative policy.','Owner decision only for an actual policy review.'),
+            array('Persistent Delegation',$recorded?'Review recorded — not a grant ('.$draft['review_record_freshness'].')':($preview_ok?'Unsigned preview available':'Review status unavailable'),'Technical operator','Verify the original grant and revocation state.','Do not repeat a recorded review.'),
+            array('Company & Environment Scope','Local review scope verified','Technical operator',$r['company'].' / '.$r['environment'].' / '.$r['site_uuid'],'Other companies and environments are not assessed here.'),
+            array('Activation & Verification',($r['standing_write_reported_by_original_reader']?'Standing Write reported — not independently verified here':'Standing Write not reported'),'Technical operator','Original318: '.$r['original318_reported_state'].'. Exact grant and execution verification required.','No activation action is supplied by this interface.'),
+            array('Revocation & Recovery','Not verified by this interface','Technical operator','Verify the original revocation and recovery providers.','Owner decision through an authorized receiver when applicable.'),
+        );
+    }
+    private static function lifecycle_panel(array $r,$draft){
+        echo '<section class="notice notice-info" aria-labelledby="mad4b-lifecycle-title"><h2 id="mad4b-lifecycle-title">Authority lifecycle — readiness and responsibilities</h2>';
+        echo '<p><strong>Owner action:</strong> no new approval request is verified by this interface. The technical operator must establish the applicable receiver. The table is read-only and does not replace original approval controls.</p>';
+        echo '<div style="overflow-x:auto"><table class="widefat striped"><caption>Exact local review scope only; not a fleet-wide authority assessment.</caption><thead><tr>';
+        foreach(array('Stage','Evidence status','Current responsibility','Next technical step','Owner involvement') as $heading)echo '<th scope="col">'.esc_html($heading).'</th>';
+        echo '</tr></thead><tbody>';
+        foreach(self::lifecycle_rows($r,$draft) as $row){
+            echo '<tr><th scope="row">'.esc_html($row[0]).'</th>';
+            foreach(array_slice($row,1) as $cell)echo '<td>'.esc_html($cell).'</td>';
+            echo '</tr>';
+        }
+        echo '</tbody></table></div></section>';
+    }
+    public static function panel(){
+        if(!is_admin() || ($_GET['page']??'')!=='mad4b-host-v3-owner-review' || self::permission()!==true)return;
+        $r=self::read();if(is_wp_error($r)){
+            echo '<section class="notice notice-warning" aria-label="Authority enrollment status"><p><strong>Original review status unavailable.</strong> Technical verification required. This interface cannot confirm a new owner action.</p></section>';
+            return;
+        }
+        echo '<section class="notice notice-info" aria-label="Authority enrollment status"><p><strong>Authority Enrollment — Read-only</strong> · '.esc_html($r['next_step']).'</p><p>Original318: '.esc_html($r['original318_reported_state']).' · Signed Root offer: '.($r['root_offer_reported_by_original_reader']?'reported; exact review binding not verified here':'not reported').'. No authority is issued by this interface.</p><p>Central WordPress: review and status only. VPS Root: technical maintenance and authorized recovery. Foundational registration and its approval receiver are not verified by this interface. Do not treat a recorded review as Global Owner registration or active standing Write.</p></section>';
+        $draft=self::delegation_from_read($r);if(self::permission()!==true)return;self::lifecycle_panel($r,$draft);if(!is_wp_error($draft))echo '<section class="notice notice-info"><p><strong>Delegation review preview — not approval</strong></p><p>'.esc_html($draft['statement']).'</p><p>'.($draft['review_already_recorded']?'Review already recorded; do not repeat it.':'Technical operator: verify the applicable original review receiver before requesting any owner action.').' This preview is not a signed intent.</p></section>';
+    }
+}
+MAD4B_Authority_Enrollment_Read_Interface::boot();
