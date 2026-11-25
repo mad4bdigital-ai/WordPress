@@ -834,7 +834,7 @@
     },
     "e96223f0053c5e9e9daee7468ed5c8b46f73d12c": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Recovered shared REST/MCP read callbacks with enrolled administrator permission, exact AI preflight, original decision revalidation and incident capability gap. Isolated remote status/preflight and handoff fixtures passed; Original305 incident provider and live MCP registration still require independent acceptance. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7.",
+      "rationale": "Recovered shared REST/MCP read callbacks with enrolled administrator permission, exact AI preflight, original decision revalidation and incident capability gap. Isolated remote status/preflight and handoff fixtures passed; Original305 incident provider and live MCP registration still require independent acceptance. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored.",
       "target_paths": {
         "tests/approval-ux/remote-approval-status.php": {
           "mode": "100644",
@@ -849,7 +849,7 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-approval-handoff-adapter.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "ce3d454672a5f8ad376e7c0c930c75204b58c2df"
+          "oid": "a219ac4066f795f4ea519339c1ef8701f997e394"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-approval.php": {
           "mode": "100644",
@@ -861,10 +861,25 @@
           "kind": "blob",
           "oid": "f930646024402f5331e277f26d51a542443e9099"
         },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2137ab9e9b0579b14b788305f015f2027bebab90"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-evidence-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
         }
       },
       "evidence_paths": {
@@ -877,12 +892,22 @@
           "mode": "100644",
           "kind": "blob",
           "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-evidence-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
         }
       }
     },
     "cade1a1d63d56325edad049a92184e298d5cfe2c": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Recovered shared REST/MCP read callbacks with enrolled administrator permission, exact AI preflight, original decision revalidation and incident capability gap. Isolated remote status/preflight and handoff fixtures passed; Original305 incident provider and live MCP registration still require independent acceptance. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7.",
+      "rationale": "Recovered shared REST/MCP read callbacks with enrolled administrator permission, exact AI preflight, original decision revalidation and incident capability gap. Isolated remote status/preflight and handoff fixtures passed; Original305 incident provider and live MCP registration still require independent acceptance. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored.",
       "target_paths": {
         "tests/approval-ux/remote-approval-status.php": {
           "mode": "100644",
@@ -897,7 +922,7 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-approval-handoff-adapter.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "ce3d454672a5f8ad376e7c0c930c75204b58c2df"
+          "oid": "a219ac4066f795f4ea519339c1ef8701f997e394"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-approval.php": {
           "mode": "100644",
@@ -909,10 +934,25 @@
           "kind": "blob",
           "oid": "f930646024402f5331e277f26d51a542443e9099"
         },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2137ab9e9b0579b14b788305f015f2027bebab90"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-evidence-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
         }
       },
       "evidence_paths": {
@@ -925,12 +965,22 @@
           "mode": "100644",
           "kind": "blob",
           "oid": "61eb4ab129387db3379de446b2fda1f45c4ba651"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-evidence-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
         }
       }
     },
     "ca7fe8d18e206d0bfc0bf281381dc897395eecc2": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Recovered guidance with original registered-object discovery, exact empty input validation, no recursion or approval request, 15 guidance and 38 remediation assertions plus journey fixture passed; live MCP descriptor acceptance remains separate. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7.",
+      "rationale": "Recovered guidance with original registered-object discovery, exact empty input validation, no recursion or approval request, 15 guidance and 38 remediation assertions plus journey fixture passed; live MCP descriptor acceptance remains separate. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored.",
       "target_paths": {
         "tests/approval-ux/operational-guidance.php": {
           "mode": "100644",
@@ -942,15 +992,25 @@
           "kind": "blob",
           "oid": "0bfa8242d5f973ce247152a0dc6de637cacf0533"
         },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2137ab9e9b0579b14b788305f015f2027bebab90"
+        },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "7ec8191788fd4938aae2ab8451cde1bf21c4828c"
+          "oid": "c603501b947fac147e773cec4193ac9160e797f4"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-servers.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "ba0e13e7c5810bc12575f7ed37227b2d214c90a1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-evidence-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
         },
         "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php": {
           "mode": "100644",
@@ -961,6 +1021,11 @@
           "mode": "100644",
           "kind": "blob",
           "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
         }
       },
       "evidence_paths": {
@@ -969,6 +1034,11 @@
           "kind": "blob",
           "oid": "84dd81ddad8e6ee0db73ae2048a2f4b7d7ccf249"
         },
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-evidence-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php": {
           "mode": "100644",
           "kind": "blob",
@@ -978,12 +1048,17 @@
           "mode": "100644",
           "kind": "blob",
           "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
         }
       }
     },
     "0175615469f2b84ece3ae176f50a6b6b205c7ecb": {
       "disposition": "FUNCTIONALLY_EQUIVALENT",
-      "rationale": "Recovered guidance with original registered-object discovery, exact empty input validation, no recursion or approval request, 15 guidance and 38 remediation assertions plus journey fixture passed; live MCP descriptor acceptance remains separate. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7.",
+      "rationale": "Recovered guidance with original registered-object discovery, exact empty input validation, no recursion or approval request, 15 guidance and 38 remediation assertions plus journey fixture passed; live MCP descriptor acceptance remains separate. Source b81b16bff37af3f9d301d37c01a674a7ea534dd7. Requalified at 43cebdb4ecd57b4c7fc46883afa90dfd57e36218: remote status/AI preflight, 15 guidance assertions, 38 remediation assertions, handoff, journeys, 12 Original305 read-provider assertions and MCP catalog evidence fixture passed. Ticket review route intentionally not restored.",
       "target_paths": {
         "tests/approval-ux/operational-guidance.php": {
           "mode": "100644",
@@ -995,15 +1070,25 @@
           "kind": "blob",
           "oid": "0bfa8242d5f973ce247152a0dc6de637cacf0533"
         },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "2137ab9e9b0579b14b788305f015f2027bebab90"
+        },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php": {
           "mode": "100644",
           "kind": "blob",
-          "oid": "7ec8191788fd4938aae2ab8451cde1bf21c4828c"
+          "oid": "c603501b947fac147e773cec4193ac9160e797f4"
         },
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-servers.php": {
           "mode": "100644",
           "kind": "blob",
           "oid": "ba0e13e7c5810bc12575f7ed37227b2d214c90a1"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-evidence-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
         },
         "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php": {
           "mode": "100644",
@@ -1014,6 +1099,11 @@
           "mode": "100644",
           "kind": "blob",
           "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
         }
       },
       "evidence_paths": {
@@ -1022,6 +1112,11 @@
           "kind": "blob",
           "oid": "84dd81ddad8e6ee0db73ae2048a2f4b7d7ccf249"
         },
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-evidence-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "f52a50c283ecf64fdfe7b6fe68821668172539ae"
+        },
         "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php": {
           "mode": "100644",
           "kind": "blob",
@@ -1031,6 +1126,11 @@
           "mode": "100644",
           "kind": "blob",
           "oid": "36f860eb69c4f7b1ecf252fc6c73a31256c9c957"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "228c6ac52aadb82a46cc2521feefd0ca581ea5b2"
         }
       }
     },
