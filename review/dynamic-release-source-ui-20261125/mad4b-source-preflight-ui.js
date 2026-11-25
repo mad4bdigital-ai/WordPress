@@ -1,6 +1,15 @@
 (function () {
     'use strict';
     const unavailable = 'Unavailable — refresh status';
+    function componentText(review) {
+        if (!review || review.state !== 'CURRENT_COMPONENT_REVIEW' || !review.components ||
+            typeof review.components !== 'object') return 'Awaiting current component review';
+        const rows = Object.entries(review.components);
+        if (rows.length > 1000 || rows.some(([name, count]) => !name || !Number.isSafeInteger(count) || count < 1) ||
+            !Number.isSafeInteger(review.total) || rows.reduce((sum, [, count]) => sum + count, 0) !== review.total)
+            return 'Awaiting current component review';
+        return rows.length ? rows.map(([name, count]) => name + ': ' + count).join(' | ') : 'No differences in this observation';
+    }
     function fields(view) {
         if (!view || view.contract !== 'mad4b.release-source-presentation.v1' ||
             view.authorizing !== false || view.observation_only !== true ||
@@ -21,7 +30,9 @@
                 String(view.conflicts) : 'Awaiting current report',
             signed_current_preflight: current && view.signed_current_preflight === true ?
                 'QUALIFIED FOR RELEASE REVIEW' : 'NOT QUALIFIED',
-            blockers: view.blockers.join(', ') || 'None reported'
+            blockers: view.blockers.join(', ') || 'None reported',
+            incremental_components: componentText(view.incremental_review),
+            reconciliation_components: current ? componentText(view.component_review) : 'Awaiting current component review'
         };
     }
     function branchChoices(catalog) {
@@ -110,7 +121,7 @@
                 updateBranches(null);
                 write({current_head: unavailable, report_source_sha: unavailable, source_state: unavailable,
                     host_reconciliation: unavailable, conflicts: unavailable,
-                    signed_current_preflight: 'NOT VERIFIED', blockers: unavailable});
+                    signed_current_preflight: 'NOT VERIFIED', blockers: unavailable, incremental_components: unavailable, reconciliation_components: unavailable});
                 message(paused ? 'Access expired. Reload the page to restore access.' : 'Status unavailable. Refresh or wait for the next check.');
             } finally {
                 clearTimeout(limit); busy = false; button.disabled = false;

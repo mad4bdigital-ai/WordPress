@@ -58,3 +58,15 @@ class BranchCatalogTests(unittest.TestCase):
   rows='\n'.join('fix/ref'+str(i)+'\t'+'a'*40+'\tcommit' for i in range(1001))
   with patch.object(w.pre,'command',return_value=rows.encode()):
    with self.assertRaises(w.WorkerBlocked):w.branch_catalog({'repo':'/fixture/repo'},100)
+
+class ComponentObservationTests(unittest.TestCase):
+ def test_grouping_and_exact_count(self):
+  head='a'*40
+  report={'source':{'immutable_git_sha':head},'targets':{'toursdev':{'reconciliation':{'reconciliation_actions':[{'path':'plugin/includes/a.php'},{'path':'plugin/includes/b.php'},{'path':'mu/a.php'}],'reconciliation_delta_count':3,'reconciliation_plan_sha256':'b'*64}}}}
+  result=w.component_observation(report,'toursdev','request',head,100)
+  self.assertEqual(result['components'],{'mu':1,'plugin/includes':2})
+  self.assertEqual(result['total'],3)
+  self.assertFalse(result['authorizing'])
+  with self.assertRaises(w.WorkerBlocked):w.component_observation(report,'toursdev','request','c'*40,100)
+  report['targets']['toursdev']['reconciliation']['reconciliation_delta_count']=4
+  with self.assertRaises(w.WorkerBlocked):w.component_observation(report,'toursdev','request',head,100)

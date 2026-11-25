@@ -42,6 +42,18 @@ try {
  check_fixture(MAD4B_Release_Source_Admission::validate_branch_catalog($badCatalog,time())['branches']===[],'catalog unsafe reference');
  $badCatalog=$catalog;$badCatalog['branches'][]=$badCatalog['branches'][0];
  check_fixture(MAD4B_Release_Source_Admission::validate_branch_catalog($badCatalog,time())['branches']===[],'catalog duplicate rejected');
+ $component=['contract'=>'mad4b.source-component-review.v1','observation_only'=>true,'authorizing'=>false,'commit'=>$sha,'request_sha'=>$obs['request_sha'],'observed_at'=>time(),'components'=>['mu'=>2,'plugin/includes'=>3],'total'=>5,'reconciliation_plan_sha256'=>str_repeat('b',64)];
+ $validate=function($row,$head=null,$total=5,$plan=null)use($req,$sha){return MAD4B_Release_Source_Admission::validate_component_observation($row,'reconciliation',$req,$head??$sha,time(),$total,$plan??str_repeat('b',64));};
+ check_fixture($validate($component)['total']===5,'component counts exact');
+ check_fixture($validate($component,str_repeat('c',40))['components']===[],'old component commit rejected');
+ check_fixture($validate($component,null,6)['components']===[],'component total mismatch rejected');
+ check_fixture($validate($component,null,5,str_repeat('d',64))['components']===[],'component plan mismatch rejected');
+ $bad=$component;$bad['components']['mu']=1;
+ check_fixture($validate($bad)['components']===[],'component sum mismatch rejected');
+ $bad=$component;$bad['observed_at']=time()-1900;
+ check_fixture($validate($bad)['components']===[],'expired components rejected');
+ $inc=['contract'=>'mad4b.incremental-source-review.v1','observation_only'=>true,'authorizing'=>false,'commit'=>$sha,'request_sha'=>$obs['request_sha'],'observed_at'=>time(),'source_reference'=>'fix/fixture','full_preflight_required'=>true,'affected_components'=>[],'affected_logical_paths'=>0,'blobs_hashed'=>0,'blobs_reused'=>2600,'bytes_hashed'=>0,'cache_state'=>'RESTORED'];
+ check_fixture(MAD4B_Release_Source_Admission::validate_component_observation($inc,'incremental',$req,$sha,time())['blobs_reused']===2600,'incremental cache observation');
  write_fixture($dir,$obs,$status);
  $r=MAD4B_Release_Source_Admission::dynamic_source_status();
  check_fixture($r['state']==='CURRENT_SOURCE_REPORT'&&$r['conflicts']===22&&!$r['signed_current_preflight'],'current report shows exact count, no signed qualification');

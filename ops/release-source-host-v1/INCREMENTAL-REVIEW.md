@@ -15,3 +15,5 @@ repository/policy/implementation identity, exact previous Git tree rediscovery a
 observation outside the document root. It does not use cached hashes for signing,
 release admission or the original full preflight. Corruption and expiry rebuild the
 cache. This change has not been deployed. WordPress component display is not yet wired.
+
+The Host Worker publishes private component-review.json from the original full reconciliation action list, with request, exact commit, total and plan digest. This is a separate display-only observation, not a replacement for the original preflight or evidence signature.

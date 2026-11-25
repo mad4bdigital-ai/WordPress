@@ -146,7 +146,7 @@ def branch_catalog(config, now=None):
             'branches':rows,'observation_only':True,'authorizing':False}
 
 def publish_private_observation(container, data, name):
-    if name not in ('branches.json','incremental-review.json'):raise WorkerBlocked('private_observation_name_invalid')
+    if name not in ('branches.json','incremental-review.json','component-review.json'):raise WorkerBlocked('private_observation_name_invalid')
     # Keep internal branch names outside the HTTP document root. The existing
     # authenticated PHP presentation reads this bounded root-owned file.
     with tempfile.TemporaryDirectory(prefix='mad4b-branch-catalog-') as td:
@@ -174,6 +174,22 @@ def incremental_observation(site,config,request,request_sha,head):
     result=observe(config,policy,request['reference'],head,site)
     result['request_sha']=request_sha
     return result
+
+def component_observation(report,site,request_sha,head,now):
+    from incremental_source_review import component
+    from collections import Counter
+    if report['source'].get('immutable_git_sha') != head:
+        raise WorkerBlocked('component_report_head_mismatch')
+    r=report['targets'][site]['reconciliation']
+    actions=r['reconciliation_actions']
+    if len(actions)!=r['reconciliation_delta_count']:
+        raise WorkerBlocked('component_report_count_mismatch')
+    counts=dict(sorted(Counter(component(row['path']) for row in actions).items()))
+    return {'contract':'mad4b.source-component-review.v1','commit':head,
+            'request_sha':request_sha,'observed_at':now,
+            'components':counts,'total':len(actions),
+            'reconciliation_plan_sha256':r['reconciliation_plan_sha256'],
+            'observation_only':True,'authorizing':False}
 
 def observe_local_source(request, config):
     """Read the actual selected ref. No signing, selection change or deployment."""
@@ -249,6 +265,12 @@ def process(site, config, force=False):
         report=json.loads(report_path.read_text())
         if report.get('source',{}).get('type')!=request['type'] or report.get('source',{}).get('reference') not in (request['reference'],'live_snapshot','master'):
             raise WorkerBlocked('preflight_report_source_mismatch')
+        if head is not None:
+            try:
+                data=component_observation(report,site,request_sha,head,int(time.time()))
+                publish_private_observation(container,data,'component-review.json')
+            except (WorkerBlocked,pre.Blocked,OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError):
+                pass  # Display-only; no impact on original signing.
         signed=attest(report,site,request,state,config,PRIVATE)
         if signed is not None:publish(container,config,signed,'attestation.json')
         info={'site':site,'request_sha':request_sha,'status':report['preflight']['status'],

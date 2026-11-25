@@ -205,6 +205,7 @@ final class MAD4B_Release_Source_Admission {
             return array('state'=>'AWAITING_HOST_PREFLIGHT');
         return array('state'=>$row['status'], 'conflicts'=>max(0,(int)($row['conflicts']??0)),
             'signed_qualification'=>!empty($row['signed']),
+            'plan_sha'=>(string)($row['reconciliation_plan_sha256']??''),
             'source_sha'=>preg_match('/^[a-f0-9]{40}$/D',(string)($row['source_sha']??'')) ? (string)$row['source_sha'] : '');
     }
     /** Read-only projection; never a source of admission or a signed receipt. */
@@ -258,6 +259,54 @@ final class MAD4B_Release_Source_Admission {
            ||fileowner($path)!==0||filegroup($path)!==33||(fileperms($path)&0777)!==0640)return $empty;
         return self::validate_branch_catalog(json_decode((string)file_get_contents($path),true),time());
     }
+    public static function validate_component_observation($row,$kind,$req,$head,$now,$expected_total=null,$expected_plan='') {
+        $empty=array('state'=>'AWAITING_CURRENT_COMPONENT_REVIEW','components'=>array());
+        $incremental=$kind==='incremental';
+        $contract=$incremental?'mad4b.incremental-source-review.v1':'mad4b.source-component-review.v1';
+        $key=$incremental?'affected_components':'components';
+        $total_key=$incremental?'affected_logical_paths':'total';
+        ksort($req,SORT_STRING);
+        $request_sha=hash('sha256',wp_json_encode($req,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)."\n");
+        if(!is_array($row)||($row['contract']??'')!==$contract
+           ||($row['observation_only']??null)!==true||($row['authorizing']??null)!==false
+           ||!is_string($head)||!preg_match('/^[a-f0-9]{40}$/D',$head)||($row['commit']??'')!==$head
+           ||!hash_equals($request_sha,(string)($row['request_sha']??''))
+           ||!is_int($row['observed_at']??null)||$row['observed_at']>$now+30||$now-$row['observed_at']>($incremental?660:1800)
+           ||!is_array($row[$key]??null)||count($row[$key])>1000
+           ||!is_int($row[$total_key]??null)||$row[$total_key]<0||$row[$total_key]>12000
+           ||(!$incremental&&(!is_int($expected_total)||$row[$total_key]!==$expected_total||!preg_match('/^[a-f0-9]{64}$/D',$expected_plan)||($row['reconciliation_plan_sha256']??'')!==$expected_plan)))return $empty;
+        if($incremental && (($row['source_reference']??'')!==($req['reference']??'')
+           ||($row['full_preflight_required']??null)!==true))return $empty;
+        $components=array();$sum=0;
+        foreach($row[$key] as $name=>$count){
+            if(!is_string($name)||strlen($name)>240||preg_match('/[[:cntrl:]]/',$name)||!is_int($count)||$count<1||$count>12000)return $empty;
+            $components[$name]=$count;$sum+=$count;
+        }
+        if($sum!==$row[$total_key])return $empty;
+        arsort($components,SORT_NUMERIC);
+        $out=array('state'=>'CURRENT_COMPONENT_REVIEW','components'=>$components,'total'=>$sum,'observed_at'=>$row['observed_at']);
+        if($incremental){
+            foreach(array('blobs_hashed','blobs_reused','bytes_hashed') as $metric){
+                if(!is_int($row[$metric]??null)||$row[$metric]<0)return $empty;
+                $out[$metric]=$row[$metric];
+            }
+            $out['cache_state']=(string)($row['cache_state']??'');
+        }
+        return $out;
+    }
+    private static function component_observation($kind,$req,$head,$total=null,$plan='') {
+        $empty=array('state'=>'AWAITING_CURRENT_COMPONENT_REVIEW','components'=>array());
+        if(!self::can_read()||($req['type']??'')!=='local_integration')return $empty;
+        $path='/run/mad4b-source-discovery/'.($kind==='incremental'?'incremental-review.json':'component-review.json');
+        if(!is_file($path)||is_link($path)||filesize($path)>262144||fileowner($path)!==0||filegroup($path)!==33||(fileperms($path)&0777)!==0640)return $empty;
+        return self::validate_component_observation(json_decode((string)file_get_contents($path),true),$kind,$req,$head,time(),$total,$plan);
+    }
+    private static function component_text($review) {
+        if($review['state']!=='CURRENT_COMPONENT_REVIEW')return 'Awaiting current component review';
+        $rows=array();
+        foreach($review['components'] as $name=>$count)$rows[]=$name.': '.$count;
+        return $rows?implode(' | ',$rows):'No differences in this observation';
+    }
     /** One display contract for server render, REST and the existing Ability. */
     public static function presentation_status() {
         $r=self::request();$type=(string)($r['type']??'');$ref=(string)($r['reference']??'');
@@ -281,7 +330,9 @@ final class MAD4B_Release_Source_Admission {
             'source_reference'=>$ref,'current_head'=>$head,'report_source_sha'=>$report,
             'source_state'=>$state,'host_reconciliation'=>$host,'conflicts'=>$conflicts,
             'signed_current_preflight'=>$ready,'blockers'=>$blockers,
-            'authorizing'=>false,'observation_only'=>true,'branch_catalog'=>self::local_branch_catalog());
+            'authorizing'=>false,'observation_only'=>true,'branch_catalog'=>self::local_branch_catalog(),
+            'incremental_review'=>self::component_observation('incremental',$r,$head),
+            'component_review'=>self::component_observation('reconciliation',$r,$head,$conflicts,self::host_report_status()['plan_sha']??''));
     }
     public static function register_read_route() {
         register_rest_route('mad4b-source-preflight/v1','/status',array(
@@ -328,8 +379,11 @@ final class MAD4B_Release_Source_Admission {
         self::status_field('Differences awaiting review','conflicts',is_int($view['conflicts'])?(string)$view['conflicts']:'Awaiting current report');
         self::status_field('Signed Host preflight','signed_current_preflight',$view['signed_current_preflight']?'QUALIFIED FOR RELEASE REVIEW':'NOT QUALIFIED');
         self::status_field('Blockers','blockers',implode(', ',$view['blockers'])?:'None reported');
+        self::status_field('Git changes in latest observation (not site differences)','incremental_components',self::component_text($view['incremental_review']));
+        self::status_field('Current site differences by component','reconciliation_components',self::component_text($view['component_review']));
+
         echo '<p><button type="button" class="button button-secondary" data-source-refresh>Refresh status</button> <span role="status" aria-live="polite" data-source-feedback>Automatic status refresh enabled when this page is visible.</span></p></div>';
-        wp_enqueue_script('mad4b-source-preflight-ui',plugin_dir_url(__FILE__).'mad4b-source-preflight-ui.js',array(),'1.0.0',true);
+        wp_enqueue_script('mad4b-source-preflight-ui',plugin_dir_url(__FILE__).'mad4b-source-preflight-ui.js',array(),'1.1.0',true);
         echo '<p><em>This screen does not approve or execute a release. Original signed package, owner, grant and rollback gates remain mandatory.</em></p></section>';
     }
 }
