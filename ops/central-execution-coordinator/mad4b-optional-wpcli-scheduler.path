@@ -1,0 +1,8 @@
+[Unit]
+Description=Wake optional graph scheduler on existing HTML epoch changes
+[Path]
+PathChanged=/var/lib/mad4b-public-html-epoch/tours-dev.json
+PathChanged=/var/lib/mad4b-public-html-epoch/wayfatours.json
+Unit=mad4b-optional-wpcli-scheduler.service
+[Install]
+WantedBy=multi-user.target

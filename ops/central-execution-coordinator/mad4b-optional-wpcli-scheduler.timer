@@ -1,0 +1,9 @@
+[Unit]
+Description=Optional graph scheduler heartbeat and periodic fallback
+[Timer]
+OnBootSec=60s
+OnUnitInactiveSec=45s
+AccuracySec=5s
+Unit=mad4b-optional-wpcli-scheduler.service
+[Install]
+WantedBy=timers.target
