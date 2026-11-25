@@ -141,7 +141,7 @@ final class ContainerDynamicBackground {
         ));
         $element->add_control('dfsb_background_gallery_meta_scope', array(
             'label' => 'Gallery Meta Owner', 'type' => $controls::SELECT,
-            'options' => array('term_then_template' => 'Active Destination → Archive Template Fallback', 'template' => 'Archive Template Meta Only', 'term' => 'Active Destination Term Meta Only'),
+            'options' => array('term_then_template' => 'Active Term → Archive Template Fallback', 'template' => 'Archive Template Meta Only', 'term' => 'Active Term Meta Only'),
             'default' => 'term_then_template',
             'condition' => array('etg_dfsb_background_mode' => 'slideshow', 'etg_dfsb_background_gallery_source' => 'meta_field'),
         ));
@@ -155,7 +155,7 @@ final class ContainerDynamicBackground {
             'description' => 'Attachment IDs are company-private; shared:relative/path/image.webp is shared. No automatic private-to-shared promotion.',
         ));
         $element->add_control('dfsb_background_gallery_meta_taxonomy', array(
-            'label' => 'Destination Taxonomy Slug', 'type' => $controls::TEXT,
+            'label' => 'Gallery Taxonomy Slug', 'type' => $controls::TEXT,
             'default' => 'destinations',
             'condition' => array('etg_dfsb_background_mode' => 'slideshow', 'etg_dfsb_background_gallery_source' => 'meta_field', 'dfsb_background_gallery_meta_scope!' => 'template'),
             'description' => 'Tenant-specific taxonomy, for example destinations or location_jet.',
@@ -441,7 +441,17 @@ final class ContainerDynamicBackground {
 
         if ('meta_field' === $source) {
             $settings = method_exists($element,'get_settings_for_display') ? $element->get_settings_for_display() : array();
-            $items = PortableMediaGallery::fromConfiguredMeta($element,is_array($settings)?$settings:array());
+            $settings=is_array($settings)?$settings:array();
+            $scope=(string)($settings['dfsb_background_gallery_meta_scope']??'term_then_template');
+            $selected=$scope==='template'?null:$this->resolver->configuredTermGallery($settings,$context,$limit);
+            if(null===$selected){$items=PortableMediaGallery::fromConfiguredMeta($element,$settings);}
+            else{
+                $items=$selected;
+                if(!$items&&$scope==='term_then_template'){
+                    $settings['dfsb_background_gallery_meta_scope']='template';
+                    $items=PortableMediaGallery::fromConfiguredMeta($element,$settings);
+                }
+            }
         } elseif ('dynamic_gallery' === $source) {
             $value = method_exists($element, 'get_settings_for_display') ? $element->get_settings_for_display('etg_dfsb_background_gallery') : array();
             $items = $this->normalizeGallery($value, $limit);

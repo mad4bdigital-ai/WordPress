@@ -78,6 +78,7 @@ jobs:
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/bootstrap-presentation-assets-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/public-catalog-cache-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/asset-version-smoke.php
+          php wp-content/plugins/dynamic-filter-seo-bridge/tests/configured-term-gallery-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/editorial-term-cards-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/native-evidence-abilities-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/result-count-observability-smoke.php
