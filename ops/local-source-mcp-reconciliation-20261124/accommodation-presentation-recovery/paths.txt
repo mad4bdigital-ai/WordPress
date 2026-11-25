@@ -1,0 +1,3 @@
+wp-content/mu-plugins/002-mad4b-accommodation-policy.php
+wp-content/plugins/commerce-composition/includes/AccommodationPolicyComponent.php
+wp-content/plugins/commerce-composition/assets/accommodation-policy.js
