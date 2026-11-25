@@ -154,6 +154,7 @@ final class MAD4B_SCP_Runtime_Policy_Classifier {
 			'graph_generation_sha256' => isset( $graph['generation_sha256'] ) ? (string) $graph['generation_sha256'] : '',
 			'review_integrity_valid' => ! empty( $store['integrity_valid'] ),
 			'proposals' => $rows,
+            'conformance_coverage'=>self::conformance_coverage($graph,$rows,$filter),
 			'confidence_is_safety_proof' => false,
 			'operation_names_create_authority' => false,
 			'schema_infers_privilege' => false,
@@ -164,6 +165,34 @@ final class MAD4B_SCP_Runtime_Policy_Classifier {
 			'mutation_performed' => false,
 		);
 	}
+
+    /** Evidence coverage is descriptive and deliberately outside the signed proposal basis. */
+    private static function conformance_coverage(array $graph,array $rows,$filter) {
+        $collection=$graph['collection_status']['abilities']??array();
+        $complete=($collection['trustworthy_for_absence']??null)===true;
+        $observed=$collection['observed_count']??null;$emitted=$collection['emitted_count']??null;
+        $counts=array();$reasons=array();$verified=0;$items=array();
+        foreach($rows as $row) {
+            $e=$row['conformance']??array();$ok=($e['verified']??null)===true;
+            $reason=$e['reason']??'unknown';
+            $state=$ok?'VERIFIED_READ_CONFORMANCE':($reason==='conformance_receipt_missing_or_invalid'?'RECEIPT_MISSING_OR_INVALID':'CONFORMANCE_NOT_VERIFIED');
+            $counts[$state]=($counts[$state]??0)+1;$reasons[$reason]=($reasons[$reason]??0)+1;
+            if($ok)++$verified;
+            $items[]=array('ability_name'=>$row['ability_name'],'state'=>$state,'reason'=>$reason,
+                'receipt_sha256'=>$ok?($e['receipt_sha256']??''):'','evidence_sha256'=>$ok?($e['evidence_sha256']??''):'',
+                'scope'=>'read_conformance_only','tools_call_proven'=>false,'authorizing'=>false);
+        }
+        ksort($counts,SORT_STRING);ksort($reasons,SORT_STRING);
+        $selected=$filter!=='';
+        $state=$selected?(count($rows)>0?'EXACT_ABILITY_OBSERVED':($complete?'EXACT_ABILITY_NOT_OBSERVED':'EXACT_ABILITY_OBSERVATION_INCOMPLETE')):($complete?'OBSERVED_GRAPH_COMPLETE':'OBSERVED_GRAPH_PARTIAL');
+        return array('state'=>$state,'scope'=>$selected?'exact_ability':'observed_graph','ability_name'=>$filter,
+            'graph_generation_sha256'=>$graph['generation_sha256']??'','graph_ability_observed_count'=>$observed,'graph_ability_emitted_count'=>$emitted,
+            'graph_ability_inventory_complete'=>$complete,'evaluated_count'=>count($rows),'verified_count'=>$verified,
+            'unverified_count'=>count($rows)-$verified,'state_counts'=>$counts,'reason_counts'=>$reasons,
+            'receipt_source_hook_present'=>function_exists('has_filter')?(bool)has_filter('mad4b_scp_runtime_policy_conformance'):null,
+            'verifier_source_hook_present'=>function_exists('has_filter')?(bool)has_filter('mad4b_scp_runtime_policy_conformance_verifiers'):null,
+            'items'=>$items,'full_runtime_acceptance_inferred'=>false,'tools_call_proven'=>false,'authorizing'=>false);
+    }
 
 	public static function can_review( $input = null ) {
 		return function_exists( 'current_user_can' ) && current_user_can( 'manage_options' );

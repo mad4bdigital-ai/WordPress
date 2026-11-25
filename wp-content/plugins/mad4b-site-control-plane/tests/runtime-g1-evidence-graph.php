@@ -439,6 +439,18 @@ $proposals=MAD4B_SCP_Runtime_Policy_Classifier::proposals(array('ability_name'=>
 check(!is_wp_error($proposals) && count($proposals['proposals'])===1,'runtime policy proposal missing');
 $proposal=$proposals['proposals'][0];
 check($proposal['auto_classification_eligible']===true && $proposal['conformance']['verified']===true,'trusted conformance did not admit public zero-effect read');
+$coverage=$proposals['conformance_coverage'];
+check($coverage['state']==='EXACT_ABILITY_OBSERVED'&&$coverage['verified_count']===1&&$coverage['items'][0]['receipt_sha256']===$receipt['receipt_sha256']&&!$coverage['tools_call_proven']&&!$coverage['authorizing'],'conformance coverage keeps exact receipt without asserting external call');
+check($fake_proposals['conformance_coverage']['verified_count']===0&&$fake_proposals['conformance_coverage']['items'][0]['receipt_sha256']==='','forged receipt not displayed as accepted evidence');
+$absent=MAD4B_SCP_Runtime_Policy_Classifier::proposals(['ability_name'=>'mad4b/nonexistent']);
+check($absent['conformance_coverage']['state']==='EXACT_ABILITY_NOT_OBSERVED'&&$absent['conformance_coverage']['evaluated_count']===0,'exact absence not confused with verification');
+$m=new ReflectionMethod('MAD4B_SCP_Runtime_Policy_Classifier','conformance_coverage');$partial_graph=$one;$partial_graph['collection_status']['abilities']['trustworthy_for_absence']=false;
+$coverage=$m->invoke(null,$partial_graph,[],'mad4b/nonexistent');
+check($coverage['state']==='EXACT_ABILITY_OBSERVATION_INCOMPLETE'&&!$coverage['graph_ability_inventory_complete'],'partial collection cannot establish absence');
+$GLOBALS['g1_conformance_receipt']=[];$missing=MAD4B_SCP_Runtime_Policy_Classifier::proposals(['ability_name'=>'mad4b/example-read']);
+check($missing['conformance_coverage']['state_counts']===['RECEIPT_MISSING_OR_INVALID'=>1]&&$missing['conformance_coverage']['verified_count']===0,'missing receipt is explicit');
+$GLOBALS['g1_conformance_receipt']=$receipt;
+
 
 $status=MAD4B_SCP_Runtime_Policy_Classifier::review_status();
 check($status['revision']===0 && $status['history_count']===0 && $status['integrity_valid']===true,'review ledger did not start clean');
