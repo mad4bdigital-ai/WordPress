@@ -36,9 +36,17 @@ function shared_product_assignment_cities($post){
  $terms=wp_get_object_terms($post,'destinations',['fields'=>'ids']);if(is_wp_error($terms))return $terms;
  sort($terms,SORT_NUMERIC);$locations=[];
  foreach($terms as $term){$loc=shared_product_assignment_location((int)$term);if($loc)$locations[$loc['location_id']]=$loc;}
- // An explicitly assigned city narrows its own branch; never broaden that city to its state.
+ // Tour destinations combine sightseeing areas and possible stay regions.
+ // An explicitly selected governorate remains a stay-candidate scope even
+ // when a more specific zone_area (e.g. an attraction visit) is also tagged.
+ // Property scopes retain their original narrower matching behavior.
+ $isTour=get_post_type($post)==='tours-and-activities';
  foreach($locations as $id=>$loc)foreach($locations as $other=>$child){
-  if($id!==$other&&in_array($id,array_column($child['ancestry'],'id'),true)){unset($locations[$id]);break;}
+  if($id!==$other&&in_array($id,array_column($child['ancestry'],'id'),true)){
+   if($isTour&&$loc['location_type']==='state_governorate'
+     &&$child['location_type']==='zone_area')continue;
+   unset($locations[$id]);break;
+  }
  }
  ksort($locations,SORT_NUMERIC);return $locations;
 }

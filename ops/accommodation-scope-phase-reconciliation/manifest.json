@@ -1,0 +1,9 @@
+{
+  "parent": "da4fb441fda216457909d36bb3c25aaccdb8c7fd",
+  "path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/accommodation-assignment.php",
+  "before_sha256": "6b9128ef3ed9a540537130554a4c9b344c45bcd60fc4b0a3a16531ef66e725b8",
+  "after_sha256": "edfdfa4b7ca5ad0c3d2b8652a103e05f58d3fffdf84807192f64fa78a71a2bf8",
+  "source": "exact live Wayfa",
+  "release_authorized": false,
+  "live_mutation": false
+}

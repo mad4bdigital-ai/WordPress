@@ -1,0 +1,15 @@
+PASS original authoring policy decision
+PASS original authoring policy decision
+PASS assignment declaration present
+PASS tour governorate plus sightseeing zone
+PASS property remains narrow
+PASS explicit city narrows governorate
+PASS explicit city and zone preserve existing narrow rule
+PASS explicit sibling city narrows state
+PASS country never a stay scope
+PASS separate countries preserved
+PASS cross-country match rejected
+PASS same governorate eligible
+PASS sibling city not eligible under explicit city
+PASS cyclic ancestry rejected
+PASS deduplication stable order
