@@ -109,6 +109,10 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
    'expires_at'=>(int)($state['expires_at']??0),
    'readonly_evidence'=>true,'registry_mutation_performed'=>false,
   );
+  if(is_string($scope['source']??null)&&preg_match('/^[a-f0-9]{64}$/D',$scope['source']))
+   $record['source_definition_sha256']=$scope['source'];
+  if(is_int($scope['registry_revision']??null))
+   $record['observed_registry_revision']=$scope['registry_revision'];
   update_option(self::progress_option_name($source),$record,false);
  }
  private static function read_raw( $name ) {

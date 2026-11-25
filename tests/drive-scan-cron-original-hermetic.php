@@ -143,5 +143,24 @@ $wpdb->row['status']='partial';MAD4B_SCP_Context_Authority::$assets[0]['content_
 ob_start();$c::run();ob_end_clean();$result=end($GLOBALS['reports']);
 drive_assert($result['partial_index_observation']===null,'unknown content completeness cannot support observation');
 drive_assert(MAD4B_SCP_Brand_Context_Builder::$calls===0,'historical receipt lookup never scans provider');
+// New progress binds its historical source definition; registry revision alone
+// is not remote content drift. No scheduler authority is inferred.
+$GLOBALS['options'][$progressKey]=$progress;
+$GLOBALS['options'][$progressKey]['source_definition_sha256']=hash('sha256',wp_json_encode(MAD4B_SCP_Context_Authority::$source));
+$GLOBALS['options'][$progressKey]['observed_registry_revision']=6;
+ob_start();$c::run();ob_end_clean();$result=end($GLOBALS['reports']);
+drive_assert(($result['source_definition_state']??null)==='MATCH'&&$result['registry_revision_changed']===true,
+ 'registry revision drift is distinct from source definition drift');
+drive_assert($result['inventory_freshness_verified']===false,'source definition match is not provider freshness');
+$GLOBALS['options'][$statusKey]=$result;
+$count=count($GLOBALS['reports']);
+ob_start();$c::run();$output=ob_get_clean();
+drive_assert(count($GLOBALS['reports'])===$count&&strpos($output,'"status_write_skipped":true')!==false,
+ 'unchanged cron observation skips persistent status write');
+MAD4B_SCP_Context_Authority::$source['external_root_id']='changed-root';
+ob_start();$c::run();ob_end_clean();$result=end($GLOBALS['reports']);
+drive_assert($result['state']==='needs_attention'&&$result['error_code']==='checkpoint_source_definition_changed'
+ &&$result['inventory_complete']===false,'changed source definition requires independent review');
+drive_assert(MAD4B_SCP_Brand_Context_Builder::$calls===0,'definition drift does not silently restart scan');
 echo 'PASS: DRIVE_SCAN_CRON_ORIGINAL '.($GLOBALS['checks']??0).
  ' source site/actor read-only cron and Google scan denial cases'.PHP_EOL;

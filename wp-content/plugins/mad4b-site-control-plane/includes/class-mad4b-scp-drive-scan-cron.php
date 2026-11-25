@@ -35,13 +35,21 @@ final class MAD4B_SCP_Drive_Scan_Cron_V1 {
             'inventory_complete' => false,
             'inventory_freshness_verified' => false,
             'partial_index_observation' => null,
+            'source_definition_state' => 'NOT_OBSERVED',
+            'registry_revision_changed' => null,
             'steps_advanced' => 0,
             'review_inheritance' => $route,
             'effective_review_mode' => (string)($route['effective_mode']??'human_only'),
             'review_route' => (string)($route['review_route']??'blocked'),
             'ai_approval_authority_ready' => !empty($route['ai_review_eligible']),
         ], $extra);
-        update_option(self::STATUS, $item, false);
+        $prior_semantic=$previous;$next_semantic=$item;
+        unset($prior_semantic['checked_at'],$next_semantic['checked_at']);
+        // Keep the persisted timestamp of the last changed status. The CLI
+        // observation is current but unchanged status does not churn options.
+        $unchanged=$prior_semantic===$next_semantic;
+        if(!$unchanged)update_option(self::STATUS, $item, false);
+        $item['status_write_skipped']=$unchanged;
         echo 'MAD4B_DRIVE_SCAN ' . wp_json_encode($item, JSON_UNESCAPED_SLASHES) . "\n";
     }
 
@@ -107,6 +115,24 @@ final class MAD4B_SCP_Drive_Scan_Cron_V1 {
                     'next_retry_at'=>0,'consecutive_errors'=>0]);
                 return;
             }
+            $definition=$progress['source_definition_sha256']??null;
+            $definitionState='LEGACY_UNOBSERVED';
+            $revisionChanged=null;
+            if(is_string($definition)&&preg_match('/^[a-f0-9]{64}$/D',$definition)){
+                $current=wp_json_encode($source);
+                $definitionState=is_string($current)&&hash_equals($definition,hash('sha256',$current))?'MATCH':'CHANGED_OR_UNAVAILABLE';
+                if(is_int($progress['observed_registry_revision']??null)
+                    &&method_exists('MAD4B_SCP_Context_Authority','registry_revision')){
+                    $currentRevision=MAD4B_SCP_Context_Authority::registry_revision();
+                    if(is_int($currentRevision))$revisionChanged=$currentRevision!==$progress['observed_registry_revision'];
+                }
+            }
+            if($definitionState==='CHANGED_OR_UNAVAILABLE'){
+                self::report('needs_attention',['error_code'=>'checkpoint_source_definition_changed',
+                    'source_definition_state'=>$definitionState,'registry_revision_changed'=>$revisionChanged,
+                    'next_retry_at'=>0,'consecutive_errors'=>0]);
+                return;
+            }
             if ((int)($progress['expires_at']??0)<=time()) {
                 // Never silently restart an expired reviewed inventory.
                 $indexed=MAD4B_SCP_Drive_Scan_Continuation::partial_index_observation($source_id,$expected_site);
@@ -124,6 +150,7 @@ final class MAD4B_SCP_Drive_Scan_Cron_V1 {
                     'pending_files'=>(int)($progress['pending_files']??0),
                     'inventory_complete'=>true,
                     'checkpoint_observed_at'=>(string)($progress['at']??''),
+                    'source_definition_state'=>$definitionState,'registry_revision_changed'=>$revisionChanged,
                     'next_retry_at'=>0,'consecutive_errors'=>0,
                 ]);
                 return;
