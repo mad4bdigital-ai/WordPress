@@ -34,5 +34,10 @@ for(const name of ['data-etg-dfsb-background-source','data-dfsb-background-sourc
  assert.equal(container.child,child);assert.equal(container.getAttribute(modern),'[1]');assert.equal(container.getAttribute(old),'[1]');assert.equal(container.getAttribute('data-dfsb-media-last-applied'),null);
  assert.equal(events.at(-1).name,'dfsb/media-updated');assert.equal(JSON.stringify(events.at(-1).detail.gallery),'[1]');
 }
+const clearStart=source.indexOf('    function clearElement('),clearEnd=source.indexOf('    function clearTransient(',clearStart);
+vm.runInContext(source.slice(clearStart,clearEnd),ctx);
+const registered=el({'data-dfsb-background-source':'registered_slot','data-dfsb-background-fallback':'[{"url":"/fallback.jpg"}]',[modern]:'[{"url":"/previous.jpg"}]'});
+ctx.clearElement(registered,'group');assert.equal(registered.getAttribute(modern),'[{"url":"/fallback.jpg"}]');assert.equal(registered.getAttribute(old),registered.getAttribute(modern));assert.equal(events.at(-1).detail.gallery[0].url,'/fallback.jpg');
+const empty=el({'data-dfsb-background-source':'registered_slot',[modern]:'[1]'});ctx.clearElement(empty,'group');assert.equal(empty.getAttribute(modern),'[]');
 console.log('DFSB_NEUTRAL_LIVE_ATTRIBUTES: PASS');
 console.log('DFSB_NEUTRAL_GALLERY_STATE: PASS (legacy, neutral, conflict, absent, update, clear, reset)');

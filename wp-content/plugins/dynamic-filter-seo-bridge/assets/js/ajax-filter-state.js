@@ -287,6 +287,15 @@
         // content slot is unavailable; a temporary AJAX miss is not deletion.
         if (el.getAttribute('data-etg-dfsb-background-source') === 'meta_field') { return; }
         remember(el);
+        if (readPresentationAttribute(el, 'background-source') === 'registered_slot') {
+            remember(el);
+            var fallback = []; try { fallback = JSON.parse(readPresentationAttribute(el, 'background-fallback') || '[]'); } catch (error) { fallback = []; }
+            if (!Array.isArray(fallback)) { fallback = []; }
+            writeGalleryAttribute(el, JSON.stringify(fallback));
+            if (boundGroups) { boundGroups.delete(el); }
+            emitDFSBEvent('dfsb/media-updated', { group: key, target: 'gallery', gallery: fallback, element: el });
+            return;
+        }
         var mediaSlot = (el.getAttribute('data-etg-dfsb-media-slot') || '').trim().toLowerCase();
         if (mediaSlot) {
             var mediaTarget = (el.getAttribute('data-etg-dfsb-media-target') || 'auto').trim().toLowerCase();

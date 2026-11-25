@@ -128,10 +128,17 @@ final class ContainerDynamicBackground {
                 'collection' => 'DFSB Collection (Recommended)',
                 'dynamic_gallery' => 'External Dynamic Gallery (Initial only)',
                 'meta_field' => 'WordPress / JetEngine Meta Field (Portable)',
+                'registered_slot' => 'Registered Gallery Content Slot (Live)',
             ),
             'default' => 'collection',
             'condition' => array('etg_dfsb_background_mode' => 'slideshow'),
             'description' => 'DFSB Collection resolves Collection Mode directly. Use External only for a separate Gallery Dynamic Tag.',
+        ));
+        $element->add_control('dfsb_background_registered_gallery_slot', array(
+            'label' => 'Live Gallery Content Slot', 'type' => $controls::SELECT,
+            'options' => $this->registeredGalleryOptions(), 'default' => '',
+            'condition' => array('etg_dfsb_background_mode' => 'slideshow', 'etg_dfsb_background_gallery_source' => 'registered_slot'),
+            'description' => 'Select an enabled server-managed Gallery slot. Initial rendering and AJAX use the same slot resolver.',
         ));
         $element->add_control('dfsb_background_gallery_meta_key', array(
             'label' => 'Gallery Meta Field Key', 'type' => $controls::TEXT,
@@ -334,6 +341,19 @@ final class ContainerDynamicBackground {
         }
     }
 
+    private function registeredGalleryOptions():array {
+        $options=array(''=>'Select Gallery Slot');
+        foreach($this->slots->all() as $id=>$slot){
+            if(!empty($slot['enabled'])&&($slot['type']??'')==='gallery')$options[$id]=(string)($slot['label']??$id);
+        }
+        return $options;
+    }
+    private function registeredGallerySlot(array $settings):string {
+        $id=sanitize_key((string)($settings['dfsb_background_registered_gallery_slot']??''));
+        $options=$this->registeredGalleryOptions();
+        return $id!==''&&isset($options[$id])?$id:'';
+    }
+
     public function beforeRender($element): void {
         if (!is_object($element) || !method_exists($element, 'get_settings_for_display') || !method_exists($element, 'add_render_attribute')) { return; }
         $settings = $element->get_settings_for_display();
@@ -349,7 +369,8 @@ final class ContainerDynamicBackground {
         $slotId = ContentSlotRegistry::backgroundSlotId($mode === 'image' ? 'image' : 'gallery', $collection);
 
         $gallerySource = sanitize_key((string)($settings['etg_dfsb_background_gallery_source'] ?? 'collection'));
-        if (!in_array($gallerySource, array('collection', 'dynamic_gallery', 'meta_field'), true)) { $gallerySource = 'collection'; }
+        if (!in_array($gallerySource, array('collection', 'dynamic_gallery', 'meta_field', 'registered_slot'), true)) { $gallerySource = 'collection'; }
+        if('slideshow'===$mode&&'registered_slot'===$gallerySource){$slotId=$this->registeredGallerySlot($settings);}
         $playback = sanitize_key((string)($settings['etg_dfsb_background_playback'] ?? 'animated'));
         if (!in_array($playback, array('animated', 'static'), true)) { $playback = 'animated'; }
         $suitability = $this->suitabilityPolicy($settings);
@@ -436,7 +457,7 @@ final class ContainerDynamicBackground {
     }
 
     private function initialGalleryItems($element, string $slotId, ?array $context = null, int $limit = 8, int $minimum = 2, string $source = 'collection'): array {
-        $source = in_array($source, array('collection', 'dynamic_gallery', 'meta_field'), true) ? $source : 'collection';
+        $source = in_array($source, array('collection', 'dynamic_gallery', 'meta_field', 'registered_slot'), true) ? $source : 'collection';
         $items = array();
 
         if ('meta_field' === $source) {
@@ -452,6 +473,8 @@ final class ContainerDynamicBackground {
                     $items=PortableMediaGallery::fromConfiguredMeta($element,$settings);
                 }
             }
+        } elseif ('registered_slot' === $source) {
+            $items = $slotId!==''?$this->resolver->slotGallery($slotId,$context,$limit):array();
         } elseif ('dynamic_gallery' === $source) {
             $value = method_exists($element, 'get_settings_for_display') ? $element->get_settings_for_display('etg_dfsb_background_gallery') : array();
             $items = $this->normalizeGallery($value, $limit);

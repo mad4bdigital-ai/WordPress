@@ -329,7 +329,7 @@
             // During an AJAX refresh an empty media response is not proof the
             // gallery was removed. Preserve the last *healthy* collection,
             // but never override a deliberate Hide or disabled policy.
-            if (!eligible.length && state.items && state.items.length) {
+            if (!eligible.length && state.items && state.items.length && backgroundAttribute(el, 'source') !== 'registered_slot') {
                 eligible = suitableGallery(el, state.items);
             }
             usedFallback = eligible.length > 0;
