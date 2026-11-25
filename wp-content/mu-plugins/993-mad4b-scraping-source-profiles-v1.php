@@ -21,7 +21,34 @@ final class MAD4B_Scraping_Source_Profiles_V1 {
    MAD4B_SCP_Site_Profile::site_urls_match_enrollment();
  }
  public static function defaults() {
-  return [
+  // Official hotel rooms are useful for editorial room labels and verified
+  // published maximum occupancy. They DO NOT certify supplier cost, image
+  // usage rights, date-specific availability, tier assignment or checkout.
+  // These hosts were verified against their own hotel booking/source pages
+  // on 2026-11-21. Site admins still approve each proposed editorial field.
+  $officialHosts=[
+    'sofitel.accor.com','triumphhotel.com','tolipgroup.com',
+    'sonesta.com','jazhotels.com','baronhotels.com','marinasharm.com',
+    'pyramisahotels.com'
+  ];
+  $editorial=[];
+  foreach($officialHosts as $host){
+    $editorial[$host]=[
+      'id'=>'official_hotel_rooms_'.str_replace('.','_',$host),
+      'source_host'=>$host,
+      'transport'=>'firecrawl',
+      'fetch_mode'=>'html_only',
+      'field_trust'=>['properties'=>'B','units'=>'B','amenities'=>'B','taxonomies'=>'C'],
+      'exclude_fields'=>['prices','gallery','supplier_brand','source_operator'],
+      'price_policy'=>'hold',
+      'content_policy'=>'manual_review',
+      'auto_publish_authorized'=>false,
+      'pricing_evidence'=>'none',
+      'max_source_age_hours'=>24,
+      'min_price_valid_days'=>1
+    ];
+  }
+  return $editorial+[
    'memphistours.com'=>[
     'id'=>'memphis_tours','source_host'=>'memphistours.com',
     'transport'=>'firecrawl',
