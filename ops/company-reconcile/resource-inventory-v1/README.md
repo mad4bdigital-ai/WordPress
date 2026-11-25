@@ -124,3 +124,11 @@ is not proof of ownership or company requirement. Native declaration and
 configuration component activation joins are not yet implemented. Unresolved
 providers stay unresolved, matching metadata is not complete schema parity,
 and no migration, DDL, SQL dispatch or authority is issued.
+
+Structural preimage review compares a census-bound target baseline against
+fresh metadata from the existing exact local reader. It distinguishes changed,
+appeared, disappeared and unexpected tables from unchanged observations,
+including expected absences. A matching observation is not an atomic CAS,
+complete DDL or row preimage, and cannot authorize a migration. The metadata
+queries do not hold an execution lock or prevent a later concurrent change.
+Deferred original readers return an explicit nonauthorizing state.
