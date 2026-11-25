@@ -6,6 +6,17 @@
     var resizeTimer = null;
     var viewportObserver = null;
 
+    // Existing rendered values remain authoritative during the compatibility phase.
+    // A neutral-only background also works without duplicating runtime state.
+    function backgroundAttribute(el, name) {
+        var legacy = el.getAttribute('data-etg-dfsb-background-' + name);
+        return legacy !== null ? legacy : el.getAttribute('data-dfsb-background-' + name);
+    }
+    function setBackgroundProperty(stage, name, value) {
+        stage.style.setProperty('--dfsb-background-' + name, value);
+        stage.style.setProperty('--etg-dfsb-background-' + name, value);
+    }
+
     function intValue(value, fallback, min, max) {
         value = Number(value);
         if (!isFinite(value)) { value = fallback; }
@@ -48,7 +59,7 @@
     }
 
     function behavior(el) {
-        var value = (el.getAttribute('data-etg-dfsb-background-' + device()) || 'inherit').trim();
+        var value = (backgroundAttribute(el, device()) || 'inherit').trim();
         return ['inherit', 'first_image', 'disabled'].indexOf(value) !== -1 ? value : 'inherit';
     }
 
@@ -78,19 +89,19 @@
     }
 
     function playback(el) {
-        var value = (el.getAttribute('data-etg-dfsb-background-playback') || 'animated').trim();
+        var value = (backgroundAttribute(el, 'playback') || 'animated').trim();
         return value === 'static' ? 'static' : 'animated';
     }
 
     function suitabilityPolicy(el) {
-        var name = (el.getAttribute('data-etg-dfsb-background-suitability') || 'any').trim();
+        var name = (backgroundAttribute(el, 'suitability') || 'any').trim();
         if (['any','landscape','wide','custom'].indexOf(name) === -1) { name = 'any'; }
         return {
             name: name,
-            minWidth: floatValue(el.getAttribute('data-etg-dfsb-background-min-width'), 0, 0, 10000),
-            minHeight: floatValue(el.getAttribute('data-etg-dfsb-background-min-height'), 0, 0, 10000),
-            minRatio: floatValue(el.getAttribute('data-etg-dfsb-background-min-ratio'), 0, 0, 5),
-            empty: (el.getAttribute('data-etg-dfsb-background-no-suitable') || 'fallback').trim() === 'hide' ? 'hide' : 'fallback'
+            minWidth: floatValue(backgroundAttribute(el, 'min-width'), 0, 0, 10000),
+            minHeight: floatValue(backgroundAttribute(el, 'min-height'), 0, 0, 10000),
+            minRatio: floatValue(backgroundAttribute(el, 'min-ratio'), 0, 0, 5),
+            empty: (backgroundAttribute(el, 'no-suitable') || 'fallback').trim() === 'hide' ? 'hide' : 'fallback'
         };
     }
 
@@ -110,7 +121,7 @@
     }
 
     function readFallback(el) {
-        var raw = el.getAttribute('data-etg-dfsb-background-fallback') || '[]';
+        var raw = backgroundAttribute(el, 'fallback') || '[]';
         try { return uniqueGallery(JSON.parse(raw), 1); } catch (error) { return []; }
     }
 
@@ -128,7 +139,7 @@
     }
 
     function ensureStage(el) {
-        var scope = el.getAttribute('data-etg-dfsb-background-frame-scope') || 'self';
+        var scope = backgroundAttribute(el, 'frame-scope') || 'self';
         var frame = scope === 'first_child' ? Array.prototype.find.call(el.children, function (node) {
             return node.nodeType === 1 && node.classList.contains('elementor-element') && node !== el.querySelector('.dfsb-background-stage, .etg-dfsb-background-stage');
         }) : el;
@@ -159,13 +170,13 @@
         if (!state.hoverBound) {
             el.addEventListener('mouseenter', function () {
                 var current = states && states.get(el) ? states.get(el) : state;
-                if (!current || (el.getAttribute('data-etg-dfsb-background-pause-hover') || '0') !== '1') { return; }
+                if (!current || (backgroundAttribute(el, 'pause-hover') || '0') !== '1') { return; }
                 current.paused = true;
                 clearTimer(current);
             });
             el.addEventListener('mouseleave', function () {
                 var current = states && states.get(el) ? states.get(el) : state;
-                if (!current || (el.getAttribute('data-etg-dfsb-background-pause-hover') || '0') !== '1') { return; }
+                if (!current || (backgroundAttribute(el, 'pause-hover') || '0') !== '1') { return; }
                 current.paused = false;
                 schedule(current);
             });
@@ -187,23 +198,23 @@
 
     function configure(state) {
         var el = state.element, stage = state.stage;
-        var fit = (el.getAttribute('data-etg-dfsb-background-fit') || 'cover').trim();
-        var position = (el.getAttribute('data-etg-dfsb-background-position') || 'center center').trim();
-        var transition = (el.getAttribute('data-etg-dfsb-background-transition') || 'crossfade').trim();
-        var transitionDuration = intValue(el.getAttribute('data-etg-dfsb-background-transition-duration'), 800, 0, 5000);
-        var duration = intValue(el.getAttribute('data-etg-dfsb-background-duration'), 5000, 1000, 30000);
-        var overlayOpacity = floatValue(el.getAttribute('data-etg-dfsb-background-overlay-opacity'), 0, 0, 1);
-        var overlayColor = (el.getAttribute('data-etg-dfsb-background-overlay-color') || '').trim();
+        var fit = (backgroundAttribute(el, 'fit') || 'cover').trim();
+        var position = (backgroundAttribute(el, 'position') || 'center center').trim();
+        var transition = (backgroundAttribute(el, 'transition') || 'crossfade').trim();
+        var transitionDuration = intValue(backgroundAttribute(el, 'transition-duration'), 800, 0, 5000);
+        var duration = intValue(backgroundAttribute(el, 'duration'), 5000, 1000, 30000);
+        var overlayOpacity = floatValue(backgroundAttribute(el, 'overlay-opacity'), 0, 0, 1);
+        var overlayColor = (backgroundAttribute(el, 'overlay-color') || '').trim();
         if (['cover', 'contain'].indexOf(fit) === -1) { fit = 'cover'; }
         if (['fade', 'crossfade', 'slide'].indexOf(transition) === -1) { transition = 'crossfade'; }
         stage.setAttribute('data-transition', reducedMotion() ? 'fade' : transition);
-        stage.setAttribute('data-ken-burns', !reducedMotion() && playback(el) === 'animated' && (el.getAttribute('data-etg-dfsb-background-ken-burns') || '0') === '1' ? '1' : '0');
-        stage.style.setProperty('--etg-dfsb-background-fit', fit);
-        stage.style.setProperty('--etg-dfsb-background-position', position);
-        stage.style.setProperty('--etg-dfsb-background-transition-duration', reducedMotion() ? '0ms' : transitionDuration + 'ms');
-        stage.style.setProperty('--etg-dfsb-background-duration', duration + 'ms');
-        stage.style.setProperty('--etg-dfsb-background-overlay-color', overlayColor || 'transparent');
-        stage.style.setProperty('--etg-dfsb-background-overlay-opacity', String(overlayOpacity));
+        stage.setAttribute('data-ken-burns', !reducedMotion() && playback(el) === 'animated' && (backgroundAttribute(el, 'ken-burns') || '0') === '1' ? '1' : '0');
+        setBackgroundProperty(stage, 'fit', fit);
+        setBackgroundProperty(stage, 'position', position);
+        setBackgroundProperty(stage, 'transition-duration', reducedMotion() ? '0ms' : transitionDuration + 'ms');
+        setBackgroundProperty(stage, 'duration', duration + 'ms');
+        setBackgroundProperty(stage, 'overlay-color', overlayColor || 'transparent');
+        setBackgroundProperty(stage, 'overlay-opacity', String(overlayOpacity));
     }
 
     function buildSlides(state, items) {
@@ -261,7 +272,7 @@
     function activate(state, index, immediate) {
         if (!state.slides.length) { return; }
         index = ((index % state.slides.length) + state.slides.length) % state.slides.length;
-        if (immediate) { state.stage.style.setProperty('--etg-dfsb-background-transition-duration', '0ms'); }
+        if (immediate) { setBackgroundProperty(state.stage, 'transition-duration', '0ms'); }
         hydrateSlide(state, index);
         if (state.slides.length > 1 && autoplayEnabled(state)) { hydrateSlide(state, index + 1); }
         state.slides.forEach(function (slide, i) { slide.classList.toggle('is-active', i === index); });
@@ -272,9 +283,9 @@
     }
 
     function effectiveItems(state, items) {
-        var mode = (state.element.getAttribute('data-etg-dfsb-background-mode') || 'image').trim();
+        var mode = (backgroundAttribute(state.element, 'mode') || 'image').trim();
         var currentBehavior = behavior(state.element);
-        var minimum = intValue(state.element.getAttribute('data-etg-dfsb-background-min-slides'), 2, 1, 30);
+        var minimum = intValue(backgroundAttribute(state.element, 'min-slides'), 2, 1, 30);
         if (currentBehavior === 'disabled') { return []; }
         if (mode === 'image' || currentBehavior === 'first_image' || reducedMotion() || playback(state.element) === 'static') { return items.length ? [items[0]] : []; }
         if (mode === 'slideshow' && items.length > 0 && items.length < minimum) { return [items[0]]; }
@@ -283,14 +294,14 @@
 
     function autoplayEnabled(state) {
         if (reducedMotion() || behavior(state.element) !== 'inherit' || playback(state.element) !== 'animated') { return false; }
-        if ((state.element.getAttribute('data-etg-dfsb-background-mode') || '') !== 'slideshow') { return false; }
-        return (state.element.getAttribute('data-etg-dfsb-background-autoplay') || '0') === '1';
+        if ((backgroundAttribute(state.element, 'mode') || '') !== 'slideshow') { return false; }
+        return (backgroundAttribute(state.element, 'autoplay') || '0') === '1';
     }
 
     function schedule(state) {
         clearTimer(state);
         if (!state || !elementConnected(state.element) || !pageVisible() || state.inViewport === false || state.paused || !autoplayEnabled(state) || state.slides.length < 2) { return; }
-        var duration = intValue(state.element.getAttribute('data-etg-dfsb-background-duration'), 5000, 1000, 30000);
+        var duration = intValue(backgroundAttribute(state.element, 'duration'), 5000, 1000, 30000);
         state.timer = window.setTimeout(function () {
             state.timer = null;
             if (!elementConnected(state.element) || !pageVisible() || state.inViewport === false) { return; }
@@ -302,7 +313,7 @@
     function render(el, incoming, options) {
         var state = ensureStage(el);
         configure(state);
-        var maximum = intValue(el.getAttribute('data-etg-dfsb-background-max-slides'), 30, 1, 30);
+        var maximum = intValue(backgroundAttribute(el, 'max-slides'), 30, 1, 30);
         var sourceItems = uniqueGallery(incoming == null ? readGallery(el) : incoming, maximum);
         state.sourceItems = sourceItems;
         var rule = suitabilityPolicy(el);
@@ -331,7 +342,7 @@
         }
         state.stage.removeAttribute('hidden');
         buildSlides(state, items);
-        var random = playback(el) === 'animated' && (el.getAttribute('data-etg-dfsb-background-random-start') || '0') === '1' && items.length > 1;
+        var random = playback(el) === 'animated' && (backgroundAttribute(el, 'random-start') || '0') === '1' && items.length > 1;
         var index = options && typeof options.index === 'number' ? options.index : (random ? Math.floor(Math.random() * items.length) : 0);
         activate(state, index, true);
         schedule(state);
@@ -352,7 +363,7 @@
         var detail = event && event.detail ? event.detail : {};
         var el = detail.element;
         if (!el || !el.matches || !el.matches(selector)) { return; }
-        var mode = (el.getAttribute('data-etg-dfsb-background-mode') || 'image').trim();
+        var mode = (backgroundAttribute(el, 'mode') || 'image').trim();
         var items = Array.isArray(detail.gallery) ? detail.gallery : [];
         if (mode === 'image' && detail.image) { items = [detail.image]; }
         if (!items.length && detail.image) { items = [detail.image]; }

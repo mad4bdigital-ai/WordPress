@@ -43,10 +43,10 @@
     inset: -1px;
     opacity: 0;
     background-repeat: no-repeat;
-    background-size: var(--etg-dfsb-background-fit, cover);
-    background-position: var(--etg-dfsb-background-position, center center);
+    background-size: var(--dfsb-background-fit, var(--etg-dfsb-background-fit, cover));
+    background-position: var(--dfsb-background-position, var(--etg-dfsb-background-position, center center));
     transition-property: opacity, transform;
-    transition-duration: var(--etg-dfsb-background-transition-duration, 800ms);
+    transition-duration: var(--dfsb-background-transition-duration, var(--etg-dfsb-background-transition-duration, 800ms));
     transition-timing-function: ease;
     transform: scale(1.001);
 }
@@ -70,7 +70,7 @@
 }
 
 :is(.dfsb-background-stage, .etg-dfsb-background-stage)[data-ken-burns="1"] :is(.dfsb-background-stage__slide, .etg-dfsb-background-stage__slide).is-active {
-    animation: etg-dfsb-background-ken-burns var(--etg-dfsb-background-duration, 5000ms) ease-out both;
+    animation: etg-dfsb-background-ken-burns var(--dfsb-background-duration, var(--etg-dfsb-background-duration, 5000ms)) ease-out both;
 }
 
 :is(.dfsb-background-stage__overlay, .etg-dfsb-background-stage__overlay) {
@@ -78,8 +78,8 @@
     inset: 0;
     z-index: 2;
     pointer-events: none;
-    background: var(--etg-dfsb-background-overlay-color, transparent);
-    opacity: var(--etg-dfsb-background-overlay-opacity, 0);
+    background: var(--dfsb-background-overlay-color, var(--etg-dfsb-background-overlay-color, transparent));
+    opacity: var(--dfsb-background-overlay-opacity, var(--etg-dfsb-background-overlay-opacity, 0));
 }
 
 /*

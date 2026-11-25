@@ -410,6 +410,12 @@ final class ContainerDynamicBackground {
             'data-etg-dfsb-background-tablet' => $this->behavior((string)($settings['etg_dfsb_background_tablet_behavior'] ?? 'inherit')),
             'data-etg-dfsb-background-mobile' => $this->behavior((string)($settings['etg_dfsb_background_mobile_behavior'] ?? 'inherit')),
         );
+        // Mirror only immutable background settings, not mutable AJAX gallery data.
+        foreach ($attrs as $name => $value) {
+            if (0 === strpos($name, 'data-etg-dfsb-background-')) {
+                $attrs['data-dfsb-' . substr($name, strlen('data-etg-dfsb-'))] = $value;
+            }
+        }
         $element->add_render_attribute('_wrapper', $attrs);
         // Use the SAME tenant-owned metadata source for the first paint.
         // It avoids a blank hero before JS and never stores a domain URL.
