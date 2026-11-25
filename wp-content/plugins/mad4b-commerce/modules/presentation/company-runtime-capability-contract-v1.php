@@ -106,10 +106,10 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
     }
 
     /** Existing operational fallback eligibility only; not write authorization.
-     * Preserve legacy OR semantics until these operations are separately qualified.
+     * A conflicting or disabled runtime must not select fallback providers.
      */
     public static function operational_provider_fallback_enabled(): bool {
-        return self::runtime_mode() !== 'disabled';
+        return in_array(self::runtime_mode(), ['commerce', 'presentation'], true);
     }
 
     /** Existing early Commerce phases. Ordering only, not admission or write authority. */

@@ -75,7 +75,12 @@ final class MAD4B_Package_Supplier_Admission_V1 {
                 ['dynamic-pricing-controls','etg-dynamic-pricing-controls'],true)||
             !current_user_can('commerce_manage_pricing')||
             !current_user_can('manage_woocommerce'))return;
-        $file=WPMU_PLUGIN_DIR.'/assets/mad4b-package-supplier-admission-review-v1.js';
+        $assetRoot='plugins/mad4b-platform/legacy-mu-tree/assets/';
+        $file=WP_CONTENT_DIR.'/'.$assetRoot.'mad4b-package-supplier-admission-review-v1.js';
+        if(!is_readable($file)){
+            $assetRoot='mu-plugins/assets/';
+            $file=WP_CONTENT_DIR.'/'.$assetRoot.'mad4b-package-supplier-admission-review-v1.js';
+        }
         if(!is_readable($file))return;
         $tours=get_posts(['post_type'=>'tours-and-activities',
             'post_status'=>'publish','posts_per_page'=>500,
@@ -87,10 +92,10 @@ final class MAD4B_Package_Supplier_Admission_V1 {
             $rows[]=['id'=>$id,'title'=>wp_strip_all_tags(
                 html_entity_decode(get_the_title($id),ENT_QUOTES,'UTF-8'))];
         }
-        $style=WPMU_PLUGIN_DIR.'/assets/mad4b-package-supplier-admission-review-v1.css';
+        $style=WP_CONTENT_DIR.'/'.$assetRoot.'mad4b-package-supplier-admission-review-v1.css';
         if(is_readable($style))
             wp_enqueue_style('mad4b-package-supplier-admission-review-v1',
-                content_url('mu-plugins/assets/mad4b-package-supplier-admission-review-v1.css'),
+                content_url($assetRoot.'mad4b-package-supplier-admission-review-v1.css'),
                 [],(string)filemtime($style));
         // The Price Sources workspace and Tour Preview provide the ONE
         // selected Tour context; run after both registered UI modules.
@@ -99,7 +104,7 @@ final class MAD4B_Package_Supplier_Admission_V1 {
                  'mad4b-jetengine-published-tours'] as $handle)
             if(wp_script_is($handle,'registered')) $deps[]=$handle;
         wp_enqueue_script('mad4b-package-supplier-admission-review-v1',
-            content_url('mu-plugins/assets/mad4b-package-supplier-admission-review-v1.js'),
+            content_url($assetRoot.'mad4b-package-supplier-admission-review-v1.js'),
             $deps,(string)filemtime($file),true);
         wp_add_inline_script('mad4b-package-supplier-admission-review-v1',
             'window.MAD4BPackageSupplierAdmissionReview='.wp_json_encode([

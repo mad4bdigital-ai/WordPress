@@ -55,6 +55,7 @@ add_action('plugins_loaded', static function (): void {
 // Earlier versions left its existing module unregistered in Presentation mode.
 add_action('plugins_loaded', static function (): void {
     if (class_exists('MAD4B_Booking_Pickup_Fields', false)) return;
+    if (!MAD4B_Company_Runtime_Capability_Contract_V1::operational_provider_fallback_enabled()) return;
     if (!class_exists('WooCommerce', false) || !defined('FLUENTFORM')) {
         // Fluent Forms may not define FLUENTFORM on every edition; inspect
         // the plugin's actual public class/function below as well.
