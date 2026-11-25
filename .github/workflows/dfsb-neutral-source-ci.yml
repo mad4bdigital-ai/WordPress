@@ -50,6 +50,14 @@ jobs:
           php -l tools/dfsb-neutral/verify_candidate.php
       - name: Verify standalone neutral semantic acceptance
         run: php wp-content/plugins/dynamic-filter-seo-bridge/tests/live-acceptance-provider-smoke.php
+      - name: Verify standalone neutral read service contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          php tests/dfsb-neutral-read-service-contract.php
+          for test in profile-blueprint-smoke.php runtime-inventory-smoke.php runtime-inventory-availability-smoke.php alpha12-inventory-control-smoke.php inventory-reconciliation-smoke.php indexflow-configuration-smoke.php content-slot-persistence-smoke.php; do
+            php "wp-content/plugins/dynamic-filter-seo-bridge/tests/$test"
+          done
       - name: Build two byte-identical unsigned review packages from exact HEAD
         shell: bash
         run: |
