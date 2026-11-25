@@ -332,8 +332,20 @@ jobs:
             echo 'changed=false' >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Resolve legacy candidate eligibility from the original source registry
+        id: legacy-candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          matrix=$(python3 tools/mad4b-cross-plugin-candidates.py --manifest wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json)
+          eligible=$(python3 -c 'import json,sys; print(str(any(row["source_id"] == "etg-dynamic-filter-seo-bridge" for row in json.load(sys.stdin)["include"])).lower())' <<< "$matrix")
+          echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
+          if [[ "$eligible" == false ]]; then
+            echo 'Legacy source is not eligible for a new candidate; compatibility checks remain active.'
+          fi
+
       - name: Build deterministic installable package and provenance v7
-        if: github.event_name != 'pull_request' || steps.etg-installable.outputs.changed == 'true'
+        if: steps.legacy-candidate.outputs.eligible == 'true' && (github.event_name != 'pull_request' || steps.etg-installable.outputs.changed == 'true')
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -591,7 +603,7 @@ jobs:
           PY
 
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request' || steps.etg-installable.outputs.changed == 'true'
+        if: steps.legacy-candidate.outputs.eligible == 'true' && (github.event_name != 'pull_request' || steps.etg-installable.outputs.changed == 'true')
         with:
           name: etg-dfsb-operational-candidate-${{ env.SOURCE_SHA }}
           path: |
