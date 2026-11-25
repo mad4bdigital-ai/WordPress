@@ -21,7 +21,14 @@ function wp_register_ability_category($slug,$args){$GLOBALS['etg_category_regist
 function wp_has_ability($name){return isset($GLOBALS['etg_registered_abilities'][$name]);}
 function wp_register_ability($name,$args){$GLOBALS['etg_ability_register_calls']++;$GLOBALS['etg_registered_abilities'][$name]=$args;return (object)$args;}
 function wp_get_ability_category($slug){unset($slug);$GLOBALS['etg_forbidden_get_lookup_calls']++;throw new RuntimeException('wp_get_ability_category must not be used for existence checks');}
-function wp_get_ability($name){unset($name);$GLOBALS['etg_forbidden_get_lookup_calls']++;throw new RuntimeException('wp_get_ability must not be used for existence checks');}
+final class AbilityFixture {
+    private $args;
+    public function __construct(array $args){$this->args=$args;}
+    public function get_meta():array{return $this->args['meta']??array();}
+    public function get_input_schema():array{return $this->args['input_schema']??array();}
+    public function get_output_schema():array{return $this->args['output_schema']??array();}
+}
+function wp_get_ability($name){if(!wp_has_ability($name)){$GLOBALS['etg_forbidden_get_lookup_calls']++;throw new RuntimeException('missing ability getter');}return new AbilityFixture($GLOBALS['etg_registered_abilities'][$name]);}
 function current_user_can($cap){return 'manage_options'===$cap && !empty($GLOBALS['etg_can_manage_options']);}
 
 $root=dirname(__DIR__);
@@ -119,4 +126,37 @@ etg_ability_same(true,call_user_func($queryAbility['permission_callback'],array(
 $GLOBALS['etg_can_manage_options']=false;
 etg_ability_same(false,call_user_func($queryAbility['permission_callback'],array('section'=>'summary')),'non-administrator is denied');
 
-echo "Alpha13 evidence abilities smoke tests passed.\n";
+// Execute the original priority-30 alias callbacks as well as priority-10 registration.
+call_user_func($GLOBALS['etg_ability_actions']['wp_abilities_api_categories_init'][1]);
+call_user_func($GLOBALS['etg_ability_actions']['wp_abilities_api_init'][1]);
+etg_ability_same(2,$GLOBALS['etg_category_register_calls'],'two categories registered');
+etg_ability_same(4,$GLOBALS['etg_ability_register_calls'],'four evidence abilities registered');
+foreach(array('evidence-provider','evidence-query') as $suffix){
+    $old=$GLOBALS['etg_registered_abilities']['etg-dfsb/'.$suffix];
+    $new=$GLOBALS['etg_registered_abilities']['dfsb/'.$suffix];
+    foreach(array('execute_callback','permission_callback','meta','output_schema') as $field){
+        etg_ability_same($old[$field],$new[$field],'alias preserves '.$field);
+    }
+    etg_ability_same($old['input_schema']??array(),$new['input_schema'],'alias schema parity');
+    etg_ability_same(false,call_user_func($new['permission_callback']),'neutral alias denies non-administrators');
+    $GLOBALS['etg_can_manage_options']=true;
+    etg_ability_same(true,call_user_func($new['permission_callback']),'neutral alias permits administrator');
+    $input=$suffix==='evidence-query'?array('section'=>'summary'):null;
+    etg_ability_same(call_user_func($old['execute_callback'],$input),call_user_func($new['execute_callback'],$input),'alias result parity');
+    $GLOBALS['etg_can_manage_options']=false;
+}
+call_user_func($GLOBALS['etg_ability_actions']['wp_abilities_api_categories_init'][1]);
+call_user_func($GLOBALS['etg_ability_actions']['wp_abilities_api_init'][1]);
+etg_ability_same(4,$GLOBALS['etg_ability_register_calls'],'alias repeat registration is idempotent');
+// Missing legacy identity and incompatible metadata cannot create an alias.
+$saved=$GLOBALS['etg_registered_abilities'];
+unset($GLOBALS['etg_registered_abilities']['dfsb/evidence-provider'],$GLOBALS['etg_registered_abilities']['etg-dfsb/evidence-provider'],$GLOBALS['etg_registered_abilities']['dfsb/evidence-query']);
+$GLOBALS['etg_registered_abilities']['etg-dfsb/evidence-query']['meta']['canonical_contract']='foreign.contract';
+$abilities->registerNeutralAbilities();
+etg_ability_same(4,$GLOBALS['etg_ability_register_calls'],'missing or incompatible legacy registration cannot create alias');
+etg_ability_same(0,$GLOBALS['etg_forbidden_get_lookup_calls'],'no missing ability getter');
+$GLOBALS['etg_registered_abilities']=$saved;
+$GLOBALS['etg_registered_abilities']['dfsb/evidence-query']['label']='Existing registration';
+$abilities->registerNeutralAbilities();
+etg_ability_same('Existing registration',$GLOBALS['etg_registered_abilities']['dfsb/evidence-query']['label'],'existing alias is never overwritten');
+echo "DFSB native evidence ability lifecycle tests passed.\n";

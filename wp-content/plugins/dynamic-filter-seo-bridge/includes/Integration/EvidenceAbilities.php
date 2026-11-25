@@ -108,17 +108,18 @@ final class EvidenceAbilities {
         ));
     }
     public function registerNeutralAbilities(): void {
-        if (!function_exists('wp_get_ability') || !function_exists('wp_register_ability')) return;
+        if (!function_exists('wp_has_ability') || !function_exists('wp_get_ability') || !function_exists('wp_register_ability')) return;
         foreach (array(
             'etg-dfsb/evidence-provider'=>'dfsb/evidence-provider',
             'etg-dfsb/evidence-query'=>'dfsb/evidence-query',
         ) as $legacy=>$neutral) {
-            if (wp_has_ability($neutral)) continue;
+            if (wp_has_ability($neutral) || !wp_has_ability($legacy)) continue;
             $source=wp_get_ability($legacy);
             if (!is_object($source)) continue;
             $metadata=$source->get_meta();
             $annotations=(array)($metadata['annotations']??array());
             if (($annotations['readonly']??null)!==true || ($annotations['destructive']??null)!==false) continue;
+            if (($metadata['canonical_contract']??null)!=='dfsb.evidence-provider.v1' || ($metadata['etg_contract']??null)!==EvidenceProvider::CONTRACT || ($metadata['authorizing']??null)!==false || ($metadata['profile_mutation']??null)!==false) continue;
             $args=array(
                 'label'=>'Dynamic Filter SEO Bridge '.($neutral==='dfsb/evidence-query'?'Evidence Query':'Evidence Provider'),
                 'description'=>'Bounded read-only diagnostic evidence.',
