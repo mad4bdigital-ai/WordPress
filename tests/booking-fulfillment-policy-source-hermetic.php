@@ -17,6 +17,23 @@ function shared_product_verified_presentation_tour_id(){return $GLOBALS['context
 $types=[1=>'tours-and-activities',2=>'tour-rates',3=>'properties',4=>'transportations',5=>'tour-rates',6=>'tours-and-activities'];
 $statuses=[6=>'draft'];$meta=[2=>['related_tour_id'=>1],5=>['related_tour_id'=>6]];
 $options=[];$service=['tours'=>'standalone_and_tour','properties'=>'standalone_and_tour','transportations'=>'tour_only'];$booking=true;
+// Exercise the original Booking V2 consumer before and after restoring the
+// policy declarations. Stop at the native pricing boundary; no order or quote
+// mutation, and no fake successful price or availability.
+define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+function sanitize_key($v){return strtolower(preg_replace('/[^a-zA-Z0-9_-]/','',$v));}
+function shared_product_booking_modes_from_taxonomy($id){return ['modes'=>['private','group']];}
+function shared_product_taxonomy_season_context(...$args){return [];}
+function shared_product_rate_locale_decision(...$args){return ['allowed'=>true];}
+function shared_product_price_source_policy(...$args){return new WP_Error('fixture_native_pricing_boundary');}
+class Shared_Product_Nationality_Source {static function available(){return false;}}
+require dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/booking-configuration-v2.php';
+$payload=['schema_version'=>2,'tour_id'=>1,'source'=>'direct','quantities'=>['persons'=>2],'booking_intent'=>'request'];
+ck(err(shared_product_booking_v2_preview($payload),'booking_v2_fulfillment_policy_unavailable'),'consumer blocks request when policy absent');
+foreach(['inquiry','quote'] as $intent){
+ $preview=$payload;$preview['booking_intent']=$intent;
+ ck(err(shared_product_booking_v2_preview($preview),'fixture_native_pricing_boundary'),'missing fulfillment does not block '.$intent.' preview');
+}
 $root=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/';
 require $root.'489-mad4b-booking-fulfillment-policy-v1.php';
 require $root.'490-mad4b-unified-booking-fulfillment-v2.php';
@@ -52,3 +69,19 @@ $d=$c::authorize(4,'quote','tour_component');
 ck(is_array($d)&&$d['payment_authority']===false&&$d['price_authority']===false&&$d['checkout_authority']===false,'component quote no payment or price authority');
 $meta[2][$m]='invalid';
 ck(err($c::resolved(2),'unified_fulfillment_rate_override_invalid'),'invalid override denied');
+
+// Same original consumer, now with the recovered policy loaded.
+$options[$c::SERVICE_OPTION]=['tours_booking_fulfillment_mode'=>'inherit'];
+$meta[1][$m]='request_to_book';
+$meta[2][$m]='request_to_book';
+$booking=true;$service['tours']='standalone_and_tour';
+ck(err(shared_product_booking_v2_preview($payload),'booking_v2_request_date_required'),'consumer advances permitted request only to next native date guard');
+$instant=$payload;$instant['booking_intent']='instant';
+ck(err(shared_product_booking_v2_preview($instant),'fulfillment_intent_not_permitted'),'consumer rejects instant under request policy');
+$booking=false;
+ck(err(shared_product_booking_v2_preview($payload),'fulfillment_intent_not_permitted'),'consumer respects global booking disable');
+$booking=true;$service['tours']='disabled';
+ck(err(shared_product_booking_v2_preview($payload),'unified_fulfillment_service_inactive'),'consumer respects service activation');
+$service['tours']='standalone_and_tour';
+$foreign=$payload;$foreign['source']='rate';$foreign['rate_id']=5;
+ck(err(shared_product_booking_v2_preview($foreign),'booking_v2_rate_mismatch'),'consumer rejects foreign rate before policy');
