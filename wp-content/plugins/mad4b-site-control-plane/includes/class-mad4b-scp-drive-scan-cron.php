@@ -19,7 +19,9 @@ final class MAD4B_SCP_Drive_Scan_Cron_V1 {
         $source_id=(string)getenv('MAD4B_SCAN_SOURCE_ID');
         $route=MAD4B_SCP_Brand_Review_Routing_V1::summarize($source_id);
         $previous = get_option(self::STATUS, []);
-        if (!is_array($previous)) $previous = [];
+        if (!is_array($previous)
+            || ($previous['site_uuid']??null)!==(string)getenv('MAD4B_SCAN_SITE_UUID')
+            || ($previous['source_id']??null)!==$source_id) $previous = [];
         $item = array_merge($previous, [
             'contract' => self::CONTRACT,
             'state' => $state,
@@ -30,6 +32,9 @@ final class MAD4B_SCP_Drive_Scan_Cron_V1 {
             'read_only' => true,
             'registry_mutation_performed' => false,
             'publication_authorized' => false,
+            'inventory_complete' => false,
+            'inventory_freshness_verified' => false,
+            'steps_advanced' => 0,
             'review_inheritance' => $route,
             'effective_review_mode' => (string)($route['effective_mode']??'human_only'),
             'review_route' => (string)($route['review_route']??'blocked'),
@@ -89,31 +94,43 @@ final class MAD4B_SCP_Drive_Scan_Cron_V1 {
 
         require_once __DIR__ . '/class-mad4b-scp-drive-scan-continuation.php';
         $progress = get_option(MAD4B_SCP_Drive_Scan_Continuation::progress_option_name($source_id), []);
-        if (is_array($progress) && ($progress['contract'] ?? '') === 'mad4b.scan-ui-progress.v1'
-            && hash_equals($source_id, (string)($progress['source_id'] ?? ''))
-            && ($progress['inventory_complete']??null)===true) {
-            self::report('ready_for_review', [
-                'next_action' => 'review_verified_inventory_then_inherited_review_route',
-                'error_code' => '',
-                'revision' => (int)($progress['checkpoint_revision'] ?? 0),
-                'verified_files' => (int)($progress['verified_files'] ?? 0),
-                'deferred_files' => (int)($progress['deferred_files'] ?? 0),
-                'inventory_complete' => true,
-                'last_success_at' => gmdate('c'),
-            ]);
-            return;
-        }
-
-        if (is_array($progress) && !empty($progress['checkpoint_revision'])
-            && (int)($progress['expires_at'] ?? 0) <= time()) {
-            // No silent restart. Expired checkpoint needs an explicit new scan
-            // to preserve the existing reviewed candidate inventory.
-            self::report('needs_attention', ['error_code' => 'checkpoint_expired']);
-            return;
+        // A UI progress option is not the sealed provider checkpoint or an
+        // approval. Preserve historical counts without claiming fresh scans.
+        if (!empty($progress)) {
+            if (!is_array($progress) || ($progress['contract']??null)!=='mad4b.scan-ui-progress.v1'
+                || ($progress['site_uuid']??null)!==$expected_site
+                || ($progress['source_id']??null)!==$source_id
+                || ($progress['readonly_evidence']??null)!==true
+                || ($progress['registry_mutation_performed']??null)!==false) {
+                self::report('needs_attention', ['error_code'=>'checkpoint_progress_scope_mismatch',
+                    'next_retry_at'=>0,'consecutive_errors'=>0]);
+                return;
+            }
+            if ((int)($progress['expires_at']??0)<=time()) {
+                // Never silently restart an expired reviewed inventory.
+                self::report('needs_attention', ['error_code'=>'checkpoint_expired',
+                    'next_retry_at'=>0,'consecutive_errors'=>0]);
+                return;
+            }
+            if (($progress['inventory_complete']??null)===true) {
+                self::report('ready_for_review', [
+                    'next_action'=>'review_verified_inventory_then_inherited_review_route',
+                    'error_code'=>'','revision'=>(int)($progress['checkpoint_revision']??0),
+                    'verified_files'=>(int)($progress['verified_files']??0),
+                    'deferred_files'=>(int)($progress['deferred_files']??0),
+                    'queued_folders'=>(int)($progress['queued_folders']??0),
+                    'pending_files'=>(int)($progress['pending_files']??0),
+                    'inventory_complete'=>true,
+                    'checkpoint_observed_at'=>(string)($progress['at']??''),
+                    'next_retry_at'=>0,'consecutive_errors'=>0,
+                ]);
+                return;
+            }
         }
 
         $before = get_option(self::STATUS, []);
-        if (!is_array($before) || ($before['source_id'] ?? '') !== $source_id) $before = [];
+        if (!is_array($before) || ($before['source_id'] ?? '') !== $source_id
+            || ($before['site_uuid']??null)!==$expected_site) $before = [];
         $next_retry = (int)($before['next_retry_at'] ?? 0);
         if ($next_retry > time()) {
             self::report('retry_scheduled', ['error_code' => (string)($before['error_code'] ?? ''),

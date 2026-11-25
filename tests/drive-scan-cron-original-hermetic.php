@@ -10,8 +10,8 @@ function get_user_by($field,$id){return (object)['ID'=>$id];}
 function wp_set_current_user($id){$GLOBALS['selected_user']=$id;}
 function current_user_can($cap){return $GLOBALS['can_manage'];}
 function get_option($name,$default=[]){
- if($name==='mad4b_drive_scan_cron_policy_v1'){$GLOBALS['policy_reads']++;return [];}
- return $default;
+ if($name==='mad4b_drive_scan_cron_policy_v1'){$GLOBALS['policy_reads']++;return $GLOBALS['options'][$name]??[];}
+ return $GLOBALS['options'][$name]??$default;
 }
 function update_option($name,$value,$autoload=false){
  $GLOBALS['reports'][]=$value;return true;
@@ -75,5 +75,34 @@ foreach(['configured','authority_ready','origin_match','environment_match','depl
  }
 }
 MAD4B_SCP_Site_Profile::$overrides=[];
+$site='11111111-1111-4111-8111-111111111111';$source=str_repeat('a',64);
+$progressKey='mad4b_scan_ui_progress_'.hash('sha256',$source);
+$statusKey='mad4b_drive_scan_cron_status_v1';
+$progress=['contract'=>'mad4b.scan-ui-progress.v1','site_uuid'=>$site,'source_id'=>$source,
+ 'at'=>gmdate('c',time()-300),'checkpoint_revision'=>8,'verified_files'=>25,'deferred_files'=>2,
+ 'inventory_complete'=>true,'expires_at'=>time()+600,'readonly_evidence'=>true,'registry_mutation_performed'=>false];
+$GLOBALS['options']=['mad4b_drive_scan_cron_policy_v1'=>['enabled'=>true,'site_uuid'=>$site,'source_id'=>$source],
+ $progressKey=>$progress,$statusKey=>['site_uuid'=>$site,'source_id'=>$source,'last_success_at'=>'2026-01-01T00:00:00+00:00',
+ 'next_retry_at'=>time()+999,'consecutive_errors'=>3,'steps_advanced'=>7]];
+ob_start();$c::run();ob_end_clean();$result=end($GLOBALS['reports']);
+drive_assert($result['state']==='ready_for_review'&&$result['last_success_at']==='2026-01-01T00:00:00+00:00',
+ 'unchanged complete checkpoint must not refresh last successful scan timestamp');
+drive_assert($result['steps_advanced']===0&&$result['next_retry_at']===0&&$result['consecutive_errors']===0,
+ 'completed checkpoint clears obsolete retry and progress counters');
+drive_assert($result['inventory_freshness_verified']===false&&$result['checkpoint_observed_at']===$progress['at'],
+ 'UI progress is historical observation, not provider freshness proof');
+$GLOBALS['options'][$progressKey]['expires_at']=time()-1;
+ob_start();$c::run();ob_end_clean();$result=end($GLOBALS['reports']);
+drive_assert($result['state']==='needs_attention'&&$result['error_code']==='checkpoint_expired'
+ &&$result['inventory_complete']===false,'expired completed checkpoint cannot advertise current readiness');
+$GLOBALS['options'][$progressKey]=$progress;$GLOBALS['options'][$progressKey]['site_uuid']='22222222-2222-4222-8222-222222222222';
+ob_start();$c::run();ob_end_clean();$result=end($GLOBALS['reports']);
+drive_assert($result['error_code']==='checkpoint_progress_scope_mismatch'&&$result['inventory_complete']===false,
+ 'foreign progress is neither ready nor silently restarted');
+$GLOBALS['options'][$progressKey]=$progress;$GLOBALS['options'][$statusKey]['site_uuid']='22222222-2222-4222-8222-222222222222';
+ob_start();$c::run();ob_end_clean();$result=end($GLOBALS['reports']);
+drive_assert(!isset($result['last_success_at'])&&$result['state']==='ready_for_review',
+ 'foreign site history is not inherited even for same source ID');
+drive_assert(MAD4B_SCP_Brand_Context_Builder::$calls===0,'checkpoint-only observations never trigger provider scans');
 echo 'PASS: DRIVE_SCAN_CRON_ORIGINAL '.($GLOBALS['checks']??0).
  ' source site/actor read-only cron and Google scan denial cases'.PHP_EOL;
