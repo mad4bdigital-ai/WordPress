@@ -1,0 +1,33 @@
+{
+  "contract": "mad4b.runtime-component-version-candidate-edits.v1",
+  "baseline_commit": "49ef2eac8f89500354651ade50fbe8555af86465",
+  "source_commit": "086aa0c49ef6b49551bb661d71c4ba5ed14b4df1",
+  "baseline_certified": false,
+  "review_digest": "71a071ba7ef7d23c134fe7fa451fa7f2d608f9e8e3e08aa72dc3a1ba992227bd",
+  "edits": {
+    "wp-content/plugins/mad4b-commerce/mad4b-commerce.php": {
+      "plugin": "mad4b-commerce",
+      "from_version": "0.1.3",
+      "candidate_version": "0.1.4",
+      "preimage_sha256": "c7136dbc0019fbc64ff4bfe75bfd13df67d771160ff88401eed0bcf724bbe54b",
+      "postimage_sha256": "28e1ca9021c83d9e7a823389c594af4ba2458aab64ff8889dd5711701c00753b"
+    },
+    "wp-content/plugins/mad4b-experience/mad4b-experience.php": {
+      "plugin": "mad4b-experience",
+      "from_version": "1.2.7",
+      "candidate_version": "1.2.8",
+      "preimage_sha256": "fdf91f474e3cee5de64dca056faaa111530c47e2f632e91b5897b131edb47e8f",
+      "postimage_sha256": "2bba80afb9615afccd358f18a8f8d82ad9c28c2859575b04bd35bb422bc58197"
+    },
+    "wp-content/plugins/mad4b-platform/mad4b-platform.php": {
+      "plugin": "mad4b-platform",
+      "from_version": "0.2.2",
+      "candidate_version": "0.2.3",
+      "preimage_sha256": "9976de6a3dbd46915ab144895d4a8425b6cfdc300c32252891ad60616588ebc3",
+      "postimage_sha256": "3aced4a98b9e72a4faaabc1a60ddba287346d771266b6d0cae48a322ea092350"
+    }
+  },
+  "release_registered": false,
+  "release_certified": false,
+  "installation_authorized": false
+}
