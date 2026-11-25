@@ -1,0 +1,481 @@
+#!/usr/bin/env python3
+"""Company Management local-host native site-operations worker v1.
+
+The WordPress Company Management plugin only queues exact registered targets.
+The host worker independently discovers a live local WP container and verifies
+UUID/origin/environment/host native binding using the effective PHP user, then
+invokes only one of the original operation's fixed WP-CLI commands.
+No OAuth bypass, host-secret export, arbitrary command input or 313 claim.
+"""
+from __future__ import annotations
+import base64, fcntl, hashlib, importlib.util, json, os, pathlib, re, shlex, stat, subprocess, sys, time
+
+ROOT=pathlib.Path('/opt/mad4b-company-provisioning/reports/company-site-operations-20261108')
+CENTRAL_HINT='php-wkgtkzta35wkkgouwt6ruljc'
+_CENTRAL_VERIFIED=None
+CONTRACT='mad4b.company.site-operations.v1'
+LOCK='/run/lock/mad4b-company-site-ops.lock'
+OPERATIONS={'site.binding.inspect','site.readiness.run','site.presentation.inspect','site.runtime.inspect','site.content.inspect'}
+MAX_JOBS=5
+RUN_PHP_USER='www-data'
+EXPECTED_CENTRAL_ORIGIN='https://tours.dev.mad4b.com'
+ROUTER=pathlib.Path('/opt/mad4b-company-transport/unified-execution-router-v1/router.py')
+VPS_MCP=pathlib.Path('/opt/mad4b-company-transport/registry-remote-v1/mcp_stdio_client.py')
+REMOTE_PHP="""$p=MAD4B_SCP_Site_Profile::status();echo wp_json_encode(["contract"=>"mad4b.company-site.remote-binding-readback.v1","site_uuid"=>(string)($p["site_uuid"]??""),"canonical_origin"=>untrailingslashit(home_url("/")),"environment"=>wp_get_environment_type(),"origin_match"=>(bool)($p["origin_match"]??false),"environment_match"=>(bool)($p["environment_match"]??false),"deployment_binding_match"=>(bool)($p["deployment_binding_match"]??false),"deployment_binding_configured"=>(bool)($p["deployment_binding_configured"]??false),"authority_ready"=>(bool)($p["authority_ready"]??false),"profile_revision"=>(int)($p["revision"]??0),"mutation_pending_audit"=>(bool)($p["mutation_pending_audit"]??false)]);"""
+
+CONTENT_PHP='$p=MAD4B_SCP_Site_Profile::status();$brand=class_exists("MAD4B_SCP_Brand_Core_Control_Loop")?MAD4B_SCP_Brand_Core_Control_Loop::publication_preflight(["operation"=>"publish","post_type"=>"tours-and-activities"]):new WP_Error("brand_core_not_installed");$loop=class_exists("MAD4B_Source_Content_Loop_V1")?MAD4B_Source_Content_Loop_V1::status():null;$neutral=class_exists("MAD4B_SCP_Context_Authority")?MAD4B_SCP_Context_Authority::review_queue():null;$neutral_count=0;$neutral_approved=0;if(is_array($neutral))foreach((array)($neutral["items"]??[]) as $asset){if(str_starts_with((string)($asset["title"]??""),"MAD4B Demo")){$neutral_count++;if(($asset["review_status"]??"")==="approved" && !empty($asset["review_binding_exact"]))$neutral_approved++;}}$prov=class_exists("MAD4B_SCP_Live_Acceptance_Observer")?MAD4B_SCP_Live_Acceptance_Observer::build_provenance_status():[];$state=["contract"=>"mad4b.company-site.content-readback.v1","site_uuid"=>(string)($p["site_uuid"]??""),"canonical_origin"=>untrailingslashit(home_url("/")),"environment"=>wp_get_environment_type(),"exact_site_binding"=>!empty($p["authority_ready"]),"source_loop_installed"=>is_array($loop),"source_loop_source_count"=>is_array($loop)?(int)($loop["count"]??0):0,"source_loop_reconciliation_required"=>is_array($loop)?!empty($loop["reconciliation_required"]):false,"source_loop_invalid_key_count"=>is_array($loop)?count((array)($loop["registry_inconsistencies"]??[])):0,"demo_mode"=>(string)($loop["default_authoring_brand_policy"]["mode"]??"site_brand_core"),"demo_source_scan_ready"=>!empty($loop["default_authoring_brand_policy"]["source_scan_ready"]),"brand_core_ready"=>is_array($brand)&&!empty($brand["ready"]),"brand_core_blocker"=>is_wp_error($brand)?$brand->get_error_code():"","neutral_asset_review_count"=>$neutral_count,"neutral_exact_approved"=>$neutral_approved,"provenance_ready"=>!empty($prov["runtime_manifest_match"])&&!empty($prov["manifest_valid"]),"provenance_mismatch_count"=>count((array)($prov["provenance_mismatch"]??[])),"remote_write_authorized"=>false,"review_tickets_issued"=>false];echo wp_json_encode($state,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);'
+
+class Blocked(Exception):
+    def __init__(self,reason):super().__init__(reason)
+
+class Deferred(Exception):
+    pass
+
+def run(command, timeout=60):
+    result=subprocess.run(command,text=True,capture_output=True,timeout=timeout,check=False)
+    if result.returncode:
+        err=(result.stderr+' '+result.stdout).strip()
+        if 'STAGING_WPCLI_BUSY' in err or 'WPCLI_BUSY' in err or 'TOO_MANY_WPCLI' in err:
+            raise Deferred('wpcli_slot_busy')
+        raise Blocked('command_failed_'+str(result.returncode)+'_'+result.stderr.strip()[-140:])
+    try:return json.loads(result.stdout)
+    except (TypeError,ValueError) as exc:raise Blocked('command_json_invalid') from exc
+
+def wp(container,argv,timeout=65):
+    if not re.fullmatch(r'php-[a-z0-9]{12,40}',container):raise Blocked('unsafe_container_name')
+    return run(['/usr/bin/docker','exec','-u',RUN_PHP_USER,container,
+                'wp','--path=/var/www/html','--skip-themes',*argv],timeout)
+
+def central_container():
+    global _CENTRAL_VERIFIED
+    if _CENTRAL_VERIFIED:return _CENTRAL_VERIFIED
+    names=source_containers()
+    names=([CENTRAL_HINT] if CENTRAL_HINT in names else [])+[n for n in names if n!=CENTRAL_HINT]
+    verified=[]
+    expr='''$ok=class_exists("MAD4B_Company_Portfolio_Manager_V1",false)&&MAD4B_Company_Portfolio_Manager_V1::staging();$p=class_exists("MAD4B_SCP_Site_Profile",false)?MAD4B_SCP_Site_Profile::status():[];echo wp_json_encode(["central"=>(bool)$ok,"origin"=>untrailingslashit(home_url("/")),"uuid"=>(string)($p["site_uuid"]??"")])."\n";'''
+    for name in names:
+        try:
+            obj=wp(name,['eval',expr],65)
+            if obj.get('central') is True and obj.get('origin')==EXPECTED_CENTRAL_ORIGIN:
+                verified.append(name)
+        except Deferred:raise
+        except (Blocked,subprocess.TimeoutExpired):continue
+    if len(verified)!=1:raise Blocked('central_native_host_scope_unavailable_or_ambiguous')
+    _CENTRAL_VERIFIED=verified[0]
+    return _CENTRAL_VERIFIED
+
+def center(*argv,timeout=65):
+    return wp(central_container(),['mad4b','company-site-ops',*argv],timeout)
+
+def origin_proof(container):
+    # This PHP is a fixed source-owned readback. No request string interpolated.
+    expr='''$p=MAD4B_SCP_Site_Profile::status();$current=(string)untrailingslashit(home_url("/"));$record=(array)get_option(MAD4B_SCP_Site_Profile::OPTION,[]);echo wp_json_encode(["contract"=>"mad4b.company-site.binding-readback.v1","site_uuid"=>(string)($p["site_uuid"]??""),"canonical_origin"=>$current,"environment"=>(string)wp_get_environment_type(),"configured"=>(bool)($p["configured"]??false),"origin_match"=>(bool)($p["origin_match"]??false),"environment_match"=>(bool)($p["environment_match"]??false),"deployment_binding_match"=>(bool)($p["deployment_binding_match"]??false),"native_host_secret_available"=>(bool)($p["deployment_binding_configured"]??false),"authority_ready"=>(bool)($p["authority_ready"]??false),"site_profile_revision"=>(int)($p["revision"]??0),"record_digest_present"=>!empty($record["deployment_binding_digest"]),"binding_state"=>(string)($p["binding_state"]??"UNKNOWN"),"effective_process_user"=>function_exists("posix_geteuid")?(posix_getpwuid(posix_geteuid())["name"]??""):""])."\\n";'''
+    return wp(container,['eval',expr],75)
+
+def source_containers():
+    r=subprocess.run(['/usr/bin/docker','ps','--format','{{.Names}}'],text=True,capture_output=True,timeout=12)
+    if r.returncode:raise Blocked('docker_container_inventory_failed')
+    return [n for n in r.stdout.splitlines() if re.fullmatch(r'php-[a-z0-9]{12,40}',n)][:30]
+
+def exact_container(row):
+    target=(row['site_uuid'],row['canonical_origin'],row['environment'])
+    found=[];candidate_errors=[]
+    for name in source_containers():
+        try:
+            proof=origin_proof(name)
+            if proof.get('contract')!='mad4b.company-site.binding-readback.v1':continue
+            observed=(proof.get('site_uuid'),proof.get('canonical_origin'),proof.get('environment'))
+            if observed==target:found.append((name,proof))
+        except (Blocked,subprocess.TimeoutExpired) as exc:candidate_errors.append((name,type(exc).__name__))
+    if len(found)!=1:raise Blocked('local_wpcli_target_'+('not_found' if not found else 'ambiguous'))
+    name,proof=found[0]
+    # Host identity is the runtime's own binding; never accept the central
+    # inventory as authority to override this proof or generate credentials.
+    if proof.get('effective_process_user')!=RUN_PHP_USER:
+        raise Blocked('php_effective_user_mismatch')
+    if not all(proof.get(k) is True for k in ('configured','origin_match','environment_match',
+            'deployment_binding_match','native_host_secret_available','authority_ready')):
+        raise Blocked('site_profile_binding_not_verified')
+    return name,proof
+
+def exact_request(row):
+    if (row.get('contract')!=CONTRACT+'.request' or row.get('state')!='QUEUED'
+        or row.get('operation') not in OPERATIONS):
+        raise Blocked('invalid_request_contract_or_operation')
+    if not re.fullmatch('[a-f0-9-]{36}',str(row.get('request_id',''))):raise Blocked('bad_request_id')
+    for k in ('plan_sha256',):
+        if not re.fullmatch('[a-f0-9]{64}',str(row.get(k,''))):raise Blocked('bad_plan_digest')
+    current=center('plan','--company='+str(row['company_code']),
+                   '--environment='+str(row['environment']),
+                   '--operation='+str(row['operation']))
+    if current.get('plan_sha256')!=row.get('plan_sha256') or any(
+        current.get(k)!=row.get(k) for k in ('site_uuid','canonical_origin','environment')):
+        raise Blocked('central_registered_target_changed')
+    if time.time()>int(row.get('expires_epoch',0)):raise Blocked('request_expired')
+
+
+def original_router():
+    # Existing root-owned original router is the authority for remote host
+    # binding and pre-dispatch route admission. Never introduce a second SSH
+    # key registry, user, host name, root or transport policy in this worker.
+    for path in (ROUTER,VPS_MCP):
+        st=path.lstat()
+        if not stat.S_ISREG(st.st_mode) or st.st_uid!=0 or st.st_mode&0o022:
+            raise Blocked('untrusted_original_vps_mcp_router')
+    sys.path.insert(0,str(ROUTER.parent))
+    spec=importlib.util.spec_from_file_location('mad4b_company_original_read_router',str(ROUTER))
+    if spec is None or spec.loader is None:raise Blocked('original_router_not_loadable')
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    return module
+
+
+def remote_original_scope(row):
+    original=original_router()
+    target=row['company_code']+':'+row['environment']
+    policy=original.load()
+    scope=policy.get('targets',{}).get(target)
+    if not isinstance(scope,dict) or any(scope.get(k)!=row.get(k) for k in
+        ('site_uuid','canonical_origin','environment')):
+        raise Blocked('remote_original_registered_target_scope_missing')
+    if not original.registered_target(target,scope) or original.authority(target,scope)!='VERIFIED':
+        raise Blocked('remote_original_host_operator_authority_missing')
+    decision=original.plan(target,policy=policy,operation='wordpress.home.read')
+    if decision.get('state')!='READY' or decision.get('selected_lane')!='cross_ssh_wpcli':
+        raise Blocked('remote_original_crossssh_not_ready_'+str(decision.get('state','unknown')))
+    provider=scope.get('providers',{}).get('cross_ssh_wpcli',{})
+    route=provider.get('registered_target');root=provider.get('expected_root')
+    if not isinstance(route,str) or not isinstance(root,str) or route.split(':')[-1]!=row['environment']:
+        raise Blocked('remote_original_pin_missing')
+    # Existing VPS MCP Client's signed Host Operator read verifies WordPress
+    # target against the Central registry, without WordPress impersonation.
+    cmd=[sys.executable,str(VPS_MCP),'--target',route,
+        '--identity-mode','host_operator','--run','native-read']
+    evidence=run(cmd,timeout=92)
+    if (evidence.get('contract')!='mad4b.native-authorized-site-identity-read.v1'
+        or evidence.get('state')!='EXACT_NATIVE_SITE_READ_VERIFIED'
+        or evidence.get('target')!=route
+        or evidence.get('company_id')!=row['company_code']
+        or any(evidence.get(k)!=row.get(k) for k in ('site_uuid','environment','canonical_origin'))
+        or evidence.get('host_operator_authority_verified') is not True
+        or evidence.get('write_authorized') is not False
+        or evidence.get('target_mutated') is not False):
+        raise Blocked('vps_mcp_remote_native_identity_not_verified')
+    registry=original.registry_module()
+    if registry.TARGETS.get(route,{}).get('root')!=root:
+        raise Blocked('vps_mcp_original_wp_root_changed')
+    return registry,route,root,evidence
+
+
+def remote_wpcli(registry,route,root,args,timeout=60):
+    if not isinstance(args,list) or not args or any(not isinstance(x,str) for x in args):
+        raise Blocked('remote_wpcli_args_invalid')
+    # This function can only be called with fixed, code-owned read-only
+    # arguments. Mutation is *never* admitted by this remote branch.
+    if args!=['eval',REMOTE_PHP] and args!=['eval',CONTENT_PHP] and args!=['mad4b','presentation-browser-status'] and args!=['mad4b','readiness','plan'] and args!=['plugin','list','--format=json']:
+        raise Blocked('remote_wpcli_not_readonly_allowlisted')
+    command=shlex.join(['/usr/local/bin/wp','--path='+root,'--skip-themes',*args])
+    try:
+        result=registry.remote(route,command,timeout=timeout)
+        return json.loads(result)
+    except (OSError,RuntimeError,ValueError,subprocess.TimeoutExpired) as exc:
+        raise Blocked('remote_original_readback_unavailable_'+type(exc).__name__) from exc
+
+
+def remote_perform(row):
+    registry,route,root,native=remote_original_scope(row)
+    binding=remote_wpcli(registry,route,root,['eval',REMOTE_PHP])
+    if (binding.get('contract')!='mad4b.company-site.remote-binding-readback.v1'
+        or any(binding.get(k)!=row.get(k) for k in ('site_uuid','environment','canonical_origin'))):
+        raise Blocked('remote_live_site_profile_identity_drift')
+    trusted=(all(binding.get(k) is True for k in
+             ('origin_match','environment_match','deployment_binding_match',
+              'deployment_binding_configured','authority_ready'))
+             and binding.get('mutation_pending_audit') is False)
+    scope={'transport':'vps_client_mcp_pinned_cross_ssh','source':'original_enrolled_host_operator',
+        'site_uuid':row['site_uuid'],'canonical_origin':row['canonical_origin'],
+        'environment':row['environment'],'site_binding_verified':trusted,
+        'wordpress_user_impersonated':False,'central_write_granted':False,
+        'original_313_certified':False,'native_mcp_proof':native['state']}
+    if row['operation']=='site.binding.inspect':
+        return 'COMPLETED' if trusted else 'BLOCKED',{
+            'contract':'mad4b.company-site.remote-binding-readback.v1',
+            **scope,'binding':binding},'mad4b.company-site.remote-binding-readback.v1'
+    if not trusted:
+        return 'BLOCKED',{'contract':'mad4b.company-site.remote-readiness-plan.v1',
+            **scope,'reason':'REMOTE_SITE_PROFILE_UNREADY'},'mad4b.company-site.remote-readiness-plan.v1'
+    if row['operation']=='site.content.inspect':
+        state=remote_wpcli(registry,route,root,['eval',CONTENT_PHP])
+        if state.get('contract')!='mad4b.company-site.content-readback.v1' or any(
+            state.get(k)!=row.get(k) for k in ('site_uuid','canonical_origin','environment')):
+            raise Blocked('remote_content_readback_site_mismatch')
+        state['contract']='mad4b.company-site.remote-content-readback.v1'
+        state['transport']='vps_client_mcp_pinned_cross_ssh'
+        return 'COMPLETED',state,'mad4b.company-site.remote-content-readback.v1'
+    if row['operation']=='site.runtime.inspect':
+        installed=remote_wpcli(registry,route,root,['plugin','list','--format=json'])
+        if not isinstance(installed,list):raise Blocked('runtime_plugin_inventory_invalid')
+        control=next((p for p in installed if p.get('name')=='mad4b-site-control-plane'),None)
+        readiness=remote_wpcli(registry,route,root,['mad4b','readiness','plan'])
+        if(readiness.get('contract')!='mad4b.cli-readiness.v1.plan'
+            or readiness.get('site_uuid')!=row['site_uuid']
+            or readiness.get('site_environment')!=row['environment']):
+            raise Blocked('runtime_readiness_identity_unverified')
+        return 'COMPLETED',{'contract':'mad4b.company-site.runtime-readback.v1',
+            **scope,'control_plane_active':bool(control and control.get('status')=='active'),
+            'readiness_eligible':readiness.get('eligible') is True,
+            'readiness_due':readiness.get('due') is True,
+            'readiness_blockers':readiness.get('blockers',[]),
+            'read_only':True,'content_scanned':False,
+            'presentation_audit_required':False},'mad4b.company-site.runtime-readback.v1'
+    if row['operation']=='site.presentation.inspect':
+        try:
+            evidence=remote_wpcli(registry,route,root,['mad4b','presentation-browser-status'])
+        except Blocked:
+            evidence={'state':'REMOTE_PRESENTATION_AUDIT_READBACK_NOT_INSTALLED'}
+        ok=(evidence.get('contract')=='mad4b.presentation-browser-evidence.v1'
+            and evidence.get('site_host')==row['canonical_origin'].replace('https://','')
+            and evidence.get('fresh') is True)
+        return 'COMPLETED' if ok else 'BLOCKED',{
+            'contract':'mad4b.company-site.remote-presentation-readback.v1',
+            **scope,'presentation':evidence if ok else {'state':'READBACK_NOT_VERIFIED'},
+            'readback_verified':ok},'mad4b.company-site.remote-presentation-readback.v1'
+    if row['operation']=='site.readiness.run':
+        # Source-owned, bounded Content Readiness ledger operation. Original
+        # host scope must explicitly allow staging mutation; the local WP-CLI
+        # plan remains the final site-authority gate. No arbitrary SSH write.
+        try:plan=remote_wpcli(registry,route,root,['mad4b','readiness','plan'])
+        except Blocked:plan={'eligible':False,'due':None,'blockers':['REMOTE_READINESS_PLAN_UNAVAILABLE']}
+        if(plan.get('site_uuid') not in (None,row['site_uuid'])
+           or plan.get('site_environment') not in (None,row['environment'])):
+            raise Blocked('remote_readiness_site_scope_drift')
+        if plan.get('eligible') is not True or plan.get('context',{}).get('local_operation_authorized') is not True:
+            return 'BLOCKED',{'contract':'mad4b.company-site.remote-readiness-plan.v1',
+                **scope,'eligible':False,'due':plan.get('due'),
+                'site_policy_blockers':plan.get('blockers',[]),
+                'reason':'REMOTE_SITE_POLICY_BLOCKED','remote_write_attempted':False},'mad4b.company-site.remote-readiness-plan.v1'
+        if plan.get('due') is not True:
+            return 'NOT_DUE',{'contract':'mad4b.company-site.remote-readiness-plan.v1',
+                **scope,'eligible':True,'due':False,'reason':'NOT_DUE',
+                'remote_write_attempted':False},'mad4b.company-site.remote-readiness-plan.v1'
+        original=original_router()
+        host=original.secure_json(original.OPERATOR)['scopes'].get(row['company_code']+':'+row['environment'],{})
+        if(row['environment']!='staging' or host.get('allow_operator') is not True
+            or host.get('allow_remote_shell') is not True or host.get('allow_mutation') is not True
+            or host.get('site_uuid')!=row['site_uuid']
+            or host.get('canonical_origin')!=row['canonical_origin']
+            or host.get('expected_root')!=root
+            or host.get('registry_binding')!=route):
+            return 'BLOCKED',{'contract':'mad4b.company-site.remote-readiness-plan.v1',
+                **scope,'eligible':True,'due':True,'reason':'HOST_WRITE_SCOPE_NOT_GRANTED',
+                'remote_write_attempted':False},'mad4b.company-site.remote-readiness-plan.v1'
+        expected=plan.get('plan_sha256')
+        if(not isinstance(expected,str) or not re.fullmatch(r'[a-f0-9]{64}',expected)):
+            raise Blocked('site_owned_readiness_plan_digest_invalid')
+        # Preserve original WordPress CLI context: no --user impersonation,
+        # no database manipulation, no deployment-binding/secret change.
+        # Only an exact site-owned, plan-bound readiness.run command is admitted.
+        fixed_command=shlex.join(['/usr/local/bin/wp','--path='+root,'--skip-themes',
+            'mad4b','readiness','run','--expected-plan='+expected,
+            '--confirm=RUN SCHEDULED READINESS SCAN'])
+        try:
+            source=json.loads(registry.remote(route,fixed_command,timeout=170))
+        except (OSError,RuntimeError,ValueError,subprocess.TimeoutExpired) as exc:
+            # Do not retry a possibly dispatched write automatically.
+            raise Blocked('remote_site_owned_readiness_run_uncertain_'+type(exc).__name__) from exc
+        if(source.get('contract')!='mad4b.cli-readiness.v1.run'
+            or source.get('status')!='completed'
+            or source.get('external_tasks_created') is not False
+            or source.get('mcp_write_enabled') is not False
+            or source.get('source_of_write')!='MAD4B_SCP_Content_Readiness_Alerts::run_scheduled'):
+            raise Blocked('original_site_owned_readiness_result_invalid')
+        return 'COMPLETED',{'contract':'mad4b.company-site.remote-readiness-run.v1',
+            **scope,'status':'completed','due_before':True,
+            'source_contract':source['contract'],
+            'issue_registry_count':int(source.get('issue_registry_count',0)),
+            'external_tasks_created':False,'remote_write_attempted':True,
+            'remote_operation_authorized_by_site_policy':True,
+            'original_305_grant_issued':False,
+            'original_313_certified':False},'mad4b.company-site.remote-readiness-run.v1'
+    raise Blocked('remote_operation_unsupported')
+
+
+def perform(row):
+    try:
+        name,proof=exact_container(row)
+    except Blocked as exc:
+        if str(exc)!='local_wpcli_target_not_found':raise
+        return remote_perform(row)
+    op=row['operation']
+    if op=='site.binding.inspect':
+        return 'COMPLETED',proof,'mad4b.company-site.binding-readback.v1'
+    if op=='site.content.inspect':
+        state=wp(name,['eval',CONTENT_PHP],75)
+        if (state.get('contract')!='mad4b.company-site.content-readback.v1'
+            or any(state.get(k)!=row.get(k) for k in ('site_uuid','canonical_origin','environment'))):
+            raise Blocked('local_content_readback_site_mismatch')
+        return 'COMPLETED',state,'mad4b.company-site.content-readback.v1'
+    if op=='site.runtime.inspect':
+        plugins=wp(name,['plugin','list','--format=json'])
+        readiness=wp(name,['mad4b','readiness','plan'])
+        if(not isinstance(plugins,list) or readiness.get('site_uuid')!=row['site_uuid']
+           or readiness.get('site_environment')!=row['environment']):
+            raise Blocked('local_runtime_readback_unverified')
+        active=any(x.get('name')=='mad4b-site-control-plane' and x.get('status')=='active' for x in plugins)
+        return 'COMPLETED',{'contract':'mad4b.company-site.runtime-readback.v1',
+            'site_uuid':row['site_uuid'],'environment':row['environment'],
+            'canonical_origin':row['canonical_origin'],'control_plane_active':active,
+            'readiness_eligible':readiness.get('eligible') is True,
+            'readiness_due':readiness.get('due') is True,
+            'readiness_blockers':readiness.get('blockers',[]),
+            'read_only':True,'content_scanned':False,
+            'presentation_audit_required':False},'mad4b.company-site.runtime-readback.v1'
+    if op=='site.presentation.inspect':
+        result=wp(name,['mad4b','presentation-browser-status'])
+        if (result.get('contract')!='mad4b.presentation-browser-evidence.v1'
+            or result.get('site_host')!=row['canonical_origin'].replace('https://','')):
+            raise Blocked('browser_readback_wrong_contract_or_host')
+        return ('COMPLETED' if result.get('fresh') is True else 'BLOCKED'),result,'mad4b.presentation-browser-evidence.v1'
+    if op=='site.readiness.run':
+        plan=wp(name,['mad4b','readiness','plan'],70)
+        context=plan.get('context',{})
+        if (plan.get('contract')!='mad4b.cli-readiness.v1.plan'
+            or plan.get('site_uuid')!=row['site_uuid']
+            or context.get('canonical_origin')!=row['canonical_origin']
+            or context.get('environment')!=row['environment']
+            or context.get('local_operation_authorized') is not True
+            or plan.get('eligible') is not True):
+            return 'BLOCKED',{'contract':'mad4b.cli-readiness.v1.plan',
+                              'blockers':plan.get('blockers',[]), 'eligible':False},'mad4b.cli-readiness.v1.plan'
+        if plan.get('due') is not True:return 'NOT_DUE',{
+            'contract':'mad4b.cli-readiness.v1.plan','due':False,
+            'next_due':plan.get('due_at_utc'),'site_uuid':row['site_uuid']},'mad4b.cli-readiness.v1.plan'
+        run_hash=plan.get('plan_sha256','')
+        if not re.fullmatch('[a-f0-9]{64}',run_hash):raise Blocked('original_readiness_plan_hash_invalid')
+        result=wp(name,['mad4b','readiness','run','--expected-plan='+run_hash,
+            '--confirm=RUN SCHEDULED READINESS SCAN'],220)
+        if (result.get('contract')!='mad4b.cli-readiness.v1.run'
+            or result.get('external_tasks_created') is not False
+            or result.get('status') not in ('completed','not_due')):
+            raise Blocked('original_readiness_receipt_invalid')
+        return ('COMPLETED' if result['status']=='completed' else 'NOT_DUE'),{
+            'contract':result['contract'],'status':result['status'],
+            'issue_registry_count':result.get('issue_registry_count'),
+            'external_tasks_created':False,'site_uuid':row['site_uuid']},result['contract']
+    raise Blocked('operation_unavailable')
+
+def save_report(row,state,data,contract):
+    canonical=json.dumps({'request_id':row['request_id'],'state':state,'contract':contract,
+                          'result':data},sort_keys=True,ensure_ascii=False,separators=(',',':'))
+    digest=hashlib.sha256(canonical.encode()).hexdigest()
+    receipt={'contract':CONTRACT+'.host-receipt','at':time.time(),
+             'request_id':row['request_id'],'plan_sha256':row['plan_sha256'],'company_code':row['company_code'],
+             'environment':row['environment'],'site_uuid':row['site_uuid'],
+             'operation':row['operation'],'state':state,'result_contract':contract,
+             'result':data,'evidence_sha256':digest,'original_313_certified':False}
+    directory=ROOT/'receipts';directory.mkdir(mode=0o700,exist_ok=True)
+    path=directory/(row['request_id']+'.json')
+    # Persist immutable evidence before issuing central receipt. Root-readable only.
+    if path.is_file():
+        previous=json.loads(path.read_text())
+        if (previous.get('request_id')!=row['request_id']
+            or previous.get('plan_sha256')!=row['plan_sha256']
+            or previous.get('site_uuid')!=row['site_uuid']):
+            raise Blocked('previous_receipt_target_mismatch')
+        return previous['evidence_sha256']
+    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    try:
+        with os.fdopen(fd,'w') as f:json.dump(receipt,f,ensure_ascii=False,indent=2)
+    except Exception:
+        path.unlink(missing_ok=True);raise
+    return digest
+
+def advisory_diagnostic(row,state,data,contract):
+    route='vps_client_mcp_cross_ssh' if (contract.startswith('mad4b.company-site.remote-') or data.get('transport')=='vps_client_mcp_pinned_cross_ssh') else (
+        'unavailable' if state in ('NOT_LOCALLY_BOUND','FAILED') else 'local_wpcli')
+    binding=(data.get('binding') or data) if isinstance(data,dict) else {}
+    site_binding_verified=(
+        bool(binding.get('deployment_binding_match') is True and binding.get('authority_ready') is True)
+        if 'deployment_binding_match' in binding else None)
+    fresh=(data.get('fresh') if isinstance(data.get('fresh'),bool) else
+           data.get('presentation',{}).get('fresh') if isinstance(data.get('presentation'),dict) else None)
+    blockers=data.get('site_policy_blockers',data.get('readiness_blockers',data.get('blockers',[])))
+    if not isinstance(blockers,list):blockers=[]
+    if state=='COMPLETED':
+        finding=('RUNTIME_INSPECTED' if row['operation'] in ('site.runtime.inspect','site.content.inspect') else
+                 'BINDING_VERIFIED' if row['operation']=='site.binding.inspect' else
+                 'PRESENTATION_VERIFIED' if row['operation']=='site.presentation.inspect' else
+                 'READINESS_COMPLETED')
+    elif state=='NOT_DUE':finding='READINESS_NOT_DUE'
+    elif state=='NOT_LOCALLY_BOUND':finding='REMOTE_ROUTE_UNAVAILABLE'
+    elif row['operation']=='site.presentation.inspect':finding='PRESENTATION_EVIDENCE_NOT_VERIFIED'
+    elif row['operation']=='site.binding.inspect':finding='BINDING_UNVERIFIED'
+    elif data.get('reason')=='ORIGINAL_305_SIGNED_REMOTE_WRITE_DISPATCH_REQUIRED':
+        finding='ORIGINAL_SIGNED_REMOTE_WRITE_REQUIRED'
+    elif data.get('reason') in ('REMOTE_SITE_POLICY_BLOCKED','REMOTE_SITE_PROFILE_UNREADY'):
+        finding=data['reason']
+    elif state=='FAILED':finding='EXECUTION_FAILED'
+    elif state=='BLOCKED' and row['operation']=='site.readiness.run':
+        finding='REMOTE_SITE_POLICY_BLOCKED'
+    else:finding='STATUS_UNVERIFIED'
+    return {'route':route,'finding':finding,'site_binding_verified':site_binding_verified,
+            'presentation_fresh':fresh if isinstance(fresh,bool) else None,
+            'policy_blockers_count':min(100,len(blockers))}
+
+
+def main():
+    os.makedirs('/run/lock',exist_ok=True)
+    with open(LOCK,'a') as file:
+        try:fcntl.flock(file.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:print('ALREADY_RUNNING');return 0
+        pending=center('pending')
+        if pending.get('contract')!=CONTRACT+'.pending' or pending.get('authorized') is not True:
+            raise Blocked('central_pending_authority_unavailable')
+        print('COMPANY_SITE_PENDING='+str(pending.get('count',0)))
+        failures=0
+        for row in pending.get('items',[])[:MAX_JOBS]:
+            try:
+                exact_request(row)
+                existing=ROOT/'receipts'/(row['request_id']+'.json')
+                if existing.is_file():
+                    prior=json.loads(existing.read_text())
+                    if (prior.get('request_id')!=row['request_id']
+                        or prior.get('site_uuid')!=row['site_uuid']
+                        or prior.get('plan_sha256')!=row['plan_sha256']):
+                        raise Blocked('existing_receipt_target_mismatch')
+                    state=prior['state'];data=prior['result'];result_contract=prior['result_contract']
+                else:
+                    state,data,result_contract=perform(row)
+            except Deferred:
+                print('DEFERRED=wpcli_slot_busy; request retained for native retry')
+                return 0
+            except (Blocked,subprocess.TimeoutExpired,KeyError) as e:
+                state='NOT_LOCALLY_BOUND' if str(e).startswith('local_wpcli_target_') else 'BLOCKED'
+                result_contract='mad4b.company-site.runner-error.v1'
+                data={'error_class':type(e).__name__,
+                      'reason':str(e)[:170], 'secret_exposed':False}
+                failures+=1
+            try:
+                digest=save_report(row,state,data,result_contract)
+                diagnostic=advisory_diagnostic(row,state,data,result_contract)
+                diagnostic_encoded=base64.b64encode(json.dumps(diagnostic,separators=(',',':')).encode()).decode()
+                receipt=center('receipt','--request-id='+row['request_id'],
+                  '--expected-plan='+row['plan_sha256'],'--state='+state,
+                  '--evidence-sha='+digest,'--result-contract='+result_contract,
+                  '--diagnostic-b64='+diagnostic_encoded)
+                if receipt.get('request_id')!=row['request_id'] or receipt.get('state')!=state:
+                    raise Blocked('central_receipt_not_committed')
+                print('COMPANY_SITE_RECEIPT='+json.dumps({'request_id':row['request_id'],
+                    'company_code':row['company_code'],'operation':row['operation'],
+                    'state':state,'evidence_sha256':digest},separators=(',',':')))
+            except Exception as exc:
+                failures+=1
+                print('RECEIPT_COMMIT_FAILED='+type(exc).__name__,file=sys.stderr)
+        return 0 if failures==0 else 2
+
+if __name__=='__main__':
+    try:sys.exit(main())
+    except Deferred as e:
+        print('DEFERRED='+str(e));sys.exit(0)
+    except Exception as e:
+        print('COMPANY_SITE_OPERATOR_ERROR='+type(e).__name__+':'+str(e)[:170],file=sys.stderr)
+        sys.exit(3)
