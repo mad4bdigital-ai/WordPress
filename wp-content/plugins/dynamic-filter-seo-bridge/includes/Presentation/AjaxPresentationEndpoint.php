@@ -11,6 +11,11 @@ use DynamicFilterSEOBridge\Identifiers\QueryId;
 final class AjaxPresentationEndpoint {
     const CONTRACT = 'etg.dfsb.ajax-presentation.v1';
     const CANONICAL_CONTRACT = 'dfsb.ajax-presentation.v1';
+    const REST_NAMESPACE = 'dfsb/v1';
+    const LEGACY_REST_NAMESPACE = 'etg-dfsb/v1';
+    const REST_ROUTE = '/ajax-presentation';
+    public static function restPath(): string { return self::REST_NAMESPACE . self::REST_ROUTE; }
+    public static function legacyRestPath(): string { return self::LEGACY_REST_NAMESPACE . self::REST_ROUTE; }
     const MAX_TOKENS = 100;
     const MAX_SLOTS = 50;
     const MAX_PAYLOAD_BYTES = 65536;
@@ -32,10 +37,10 @@ final class AjaxPresentationEndpoint {
     public function register():void{add_action('rest_api_init',array($this,'routes'));add_action('wp_enqueue_scripts',array($this,'assets'),30);}
     public function routes():void{
         $contract=array('methods'=>'POST','callback'=>array($this,'handle'),'permission_callback'=>'__return_true');
-        register_rest_route('dfsb/v1','/ajax-presentation',$contract);
+        register_rest_route(self::REST_NAMESPACE,self::REST_ROUTE,$contract);
         // Old endpoint is a compatibility alias only, with the same bounded
         // handler, rate limiter and no authorizing publication semantics.
-        register_rest_route('etg-dfsb/v1','/ajax-presentation',$contract);
+        register_rest_route(self::LEGACY_REST_NAMESPACE,self::REST_ROUTE,$contract);
     }
 
     public function assets():void{
@@ -44,7 +49,7 @@ final class AjaxPresentationEndpoint {
         wp_enqueue_script('etg-dfsb-ajax-taxonomy-reconcile',$helper,array(),defined('DFSB_ASSET_VERSION')?DFSB_ASSET_VERSION:DFSB_VERSION,true);
         $src=plugins_url('assets/js/ajax-filter-state.js',DFSB_MAIN_FILE);
         wp_enqueue_script('etg-dfsb-ajax-filter-state',$src,array('etg-dfsb-ajax-taxonomy-reconcile'),defined('DFSB_ASSET_VERSION')?DFSB_ASSET_VERSION:DFSB_VERSION,true);
-        wp_localize_script('etg-dfsb-ajax-filter-state','DFSB_AJAX',array('endpoint'=>esc_url_raw(rest_url('dfsb/v1/ajax-presentation')),'contract'=>self::CONTRACT,'canonicalContract'=>self::CANONICAL_CONTRACT,'maxTokens'=>self::MAX_TOKENS,'maxSlots'=>self::MAX_SLOTS,'timeoutMs'=>self::CLIENT_TIMEOUT_MS,'groupRetryAttempts'=>self::GROUP_RETRY_ATTEMPTS,'groupRetryDelayMs'=>self::GROUP_RETRY_DELAY_MS,'jsfVersion'=>$this->jetSmartFiltersVersion(),'supportedJsfVersions'=>self::CERTIFIED_JSF_VERSIONS,'rateLimitMode'=>$this->rateLimitMode(),'rateLimitRequests'=>self::RATE_LIMIT_REQUESTS,'rateLimitWindowSeconds'=>self::RATE_LIMIT_WINDOW_SECONDS));
+        wp_localize_script('etg-dfsb-ajax-filter-state','DFSB_AJAX',array('endpoint'=>esc_url_raw(rest_url(self::restPath())),'contract'=>self::CONTRACT,'canonicalContract'=>self::CANONICAL_CONTRACT,'maxTokens'=>self::MAX_TOKENS,'maxSlots'=>self::MAX_SLOTS,'timeoutMs'=>self::CLIENT_TIMEOUT_MS,'groupRetryAttempts'=>self::GROUP_RETRY_ATTEMPTS,'groupRetryDelayMs'=>self::GROUP_RETRY_DELAY_MS,'jsfVersion'=>$this->jetSmartFiltersVersion(),'supportedJsfVersions'=>self::CERTIFIED_JSF_VERSIONS,'rateLimitMode'=>$this->rateLimitMode(),'rateLimitRequests'=>self::RATE_LIMIT_REQUESTS,'rateLimitWindowSeconds'=>self::RATE_LIMIT_WINDOW_SECONDS));
         // Transitional JS global for saved consumer scripts.
         wp_add_inline_script('etg-dfsb-ajax-filter-state','window.ETGDFSB_AJAX=window.DFSB_AJAX;', 'before');
     }
