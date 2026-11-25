@@ -16,16 +16,26 @@ def discover(repo, commit):
         if not row:continue
         meta,raw=row.split(b'\t',1)
         name=raw.decode()
-        if not re.fullmatch(r'mad4b-[a-z0-9-]+',name):continue
+        if not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,79}',name):continue
         mode,kind,tree=meta.decode().split()
         require(mode=='040000' and kind=='tree','INVALID_COMPONENT_TREE')
         found[name]=tree
     return found
 
 def header(repo,commit,name):
-    path=PREFIX+name+'/'+name+'.php'
-    try:raw=git_bytes(repo,'show',commit+':'+path)[:8192].decode()
-    except SourceReviewError:return None
+    prefix=PREFIX+name+'/'
+    candidates=[]
+    for record in git_bytes(repo,'ls-tree','-z',commit+':'+prefix.rstrip('/')).split(b'\0'):
+        if not record:continue
+        meta,filename=record.split(b'\t',1)
+        mode,kind,_=meta.decode().split()
+        f=filename.decode()
+        if kind!='blob' or mode not in ('100644','100755') or not re.fullmatch(r'[A-Za-z0-9_.-]+\.php',f):continue
+        path=prefix+f
+        raw=git_bytes(repo,'show',commit+':'+path)[:8192].decode(errors='replace')
+        if re.search(r'(?mi)^\s*\*?\s*Plugin Name:',raw):candidates.append((path,raw))
+    if len(candidates)!=1:return None
+    path,raw=candidates[0]
     def field(key):
         matches=re.findall(r'(?mi)^\s*\*?\s*'+re.escape(key)+r':\s*([^\r\n]+)',raw)
         require(len(matches)<=1,'DUPLICATE_HEADER_FIELD')
@@ -72,7 +82,7 @@ def prepare(repo,baseline,commit):
         state,proposed=version_decision(before,after,changed)
         if name not in new:state,proposed='REMOVAL_REVIEW_REQUIRED',None
         row={'plugin':name,'baseline_tree':old.get(name),'source_tree':new.get(name),
-             'changed':changed,'baseline_version':before['version'] if before else None,
+             'changed':changed,'entry_path':after['entry'] if after else None,'ownership_verified':False,'baseline_version':before['version'] if before else None,
              'source_version':after['version'] if after else None,'proposed_version':proposed,
              'state':state,'declared_dependencies':after['declared_dependencies'] if after else [],
              'entry_version_constants':after['entry_version_constants'] if after else [],
@@ -87,7 +97,7 @@ def prepare(repo,baseline,commit):
     dependencies=graph(repo,commit,rows)
     identity={'baseline_commit':baseline,'source_commit':commit,'components':rows,'mcp_adapter_archive_sha256':hashlib.sha256(adapter).hexdigest() if adapter else None,'dependency_observation':dependencies}
     return {'contract':'mad4b.runtime-release-set-component-review.v1','baseline_certified':False,**identity,'candidate_set_sha256':digest(identity),
-      'discovery_scope':'canonical mad4b-* plugin directories; review candidates, not admitted components',
+      'discovery_scope':'all canonical plugin directories; source candidates only, first-party ownership and admission not inferred',
       'dependency_scope':dependencies['coverage'],
       'version_assignment_state':'ORIGINAL_CERTIFIED_COMPONENT_BASELINE_REQUIRED',
       'version_assignment_authorized':False,

@@ -1,0 +1,15 @@
+test_ancestry (__main__.ReleaseReview.test_ancestry) ... ok
+test_constants_and_contract (__main__.ReleaseReview.test_constants_and_contract) ... ok
+test_cycle (__main__.ReleaseReview.test_cycle) ... ok
+test_explicit_and_removal (__main__.ReleaseReview.test_explicit_and_removal) ... ok
+test_increment_and_reuse (__main__.ReleaseReview.test_increment_and_reuse) ... ok
+test_missing_provider (__main__.ReleaseReview.test_missing_provider) ... ok
+test_new_and_incomplete (__main__.ReleaseReview.test_new_and_incomplete) ... ok
+test_nonprefix_and_nonstandard_entry (__main__.ReleaseReview.test_nonprefix_and_nonstandard_entry) ... ok
+test_observed_dependencies (__main__.ReleaseReview.test_observed_dependencies) ... ok
+test_scheme (__main__.ReleaseReview.test_scheme) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.338s
+
+OK

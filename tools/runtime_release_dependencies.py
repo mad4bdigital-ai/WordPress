@@ -3,16 +3,16 @@ import re,json,subprocess
 from generic_plugin_source_review import git_bytes, require, SourceReviewError
 PREFIX='wp-content/plugins/'
 # Only literal WP_PLUGIN_DIR requires/includes on a single PHP source line.
-PATTERN=r'''^\s*(require(?:_once)?|include(?:_once)?)\s*\(?\s*WP_PLUGIN_DIR\s*\.\s*['"]/(mad4b-[a-z0-9-]+)/([a-zA-Z0-9_./-]+\.php)['"]\s*\)?\s*;'''
+PATTERN=r'''^\s*(require(?:_once)?|include(?:_once)?)\s*\(?\s*WP_PLUGIN_DIR\s*\.\s*['"]/([a-z0-9][a-z0-9-]+)/([a-zA-Z0-9_./-]+\.php)['"]\s*\)?\s*;'''
 def graph(repo,commit,rows):
     active={r['plugin'] for r in rows if r['source_tree'] and r['source_version']}
     edges=[]; unresolved=[]
     for r in rows:
         if r['plugin'] not in active:continue
         for dep in r['declared_dependencies']:
-            edges.append({'consumer':r['plugin'],'provider':dep,'kind':'wordpress_requires_plugins','source':r['plugin']+'/'+r['plugin']+'.php','provider_discovered':dep in active})
+            edges.append({'consumer':r['plugin'],'provider':dep,'kind':'wordpress_requires_plugins','source':r.get('entry_path') or r['plugin']+'/'+r['plugin']+'.php','provider_discovered':dep in active})
             if dep.startswith('mad4b-') and dep not in active:unresolved.append({'consumer':r['plugin'],'provider':dep,'reason':'DECLARED_FIRST_PARTY_DEPENDENCY_UNAVAILABLE'})
-    result=subprocess.run(['git','-C',str(repo),'grep','-n','-I','-e','WP_PLUGIN_DIR',commit,'--','wp-content/plugins/mad4b-*/**/*.php'],capture_output=True,timeout=25)
+    result=subprocess.run(['git','-C',str(repo),'grep','-n','-I','-e','WP_PLUGIN_DIR',commit,'--','wp-content/plugins/**/*.php'],capture_output=True,timeout=25)
     require(result.returncode in (0,1),'DEPENDENCY_SOURCE_SCAN_FAILED')
     for line in result.stdout.decode(errors='replace').splitlines():
         try:path,lineno,code=line[len(commit)+1:].split(':',2)

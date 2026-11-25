@@ -48,6 +48,13 @@ class ReleaseReview(unittest.TestCase):
   self.plugin('mad4b-a','1.0.0',dep='mad4b-b');self.plugin('mad4b-b','1.0.0',dep='mad4b-a')
   a=self.commit();g=prepare(self.repo,a,a)['dependency_observation']
   self.assertEqual(g['cycle_or_cycle_dependent_components'],['mad4b-a','mad4b-b'])
+ def test_nonprefix_and_nonstandard_entry(self):
+  self.plugin('seo-filter-bridge','1.0.0');self.plugin('commerce-composition','1.0.0')
+  p=self.repo/'wp-content/plugins/commerce-composition';(p/'commerce-composition.php').rename(p/'composition.php')
+  a=self.commit();r={v['plugin']:v for v in prepare(self.repo,a,a)['components']}
+  self.assertEqual(r['seo-filter-bridge']['source_version'],'1.0.0')
+  self.assertEqual(r['commerce-composition']['entry_path'],'wp-content/plugins/commerce-composition/composition.php')
+  self.assertFalse(r['seo-filter-bridge']['ownership_verified'])
  def test_scheme(self):
   self.assertIsNone(next_version('0.1.0-dev'));self.assertEqual(next_version('1.0.0'),'1.0.1')
 if __name__=='__main__':unittest.main(verbosity=2)
