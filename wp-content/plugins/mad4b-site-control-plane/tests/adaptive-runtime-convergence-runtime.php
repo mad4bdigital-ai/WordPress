@@ -208,6 +208,20 @@ MAD4B_SCP_Adaptive_Runtime_Convergence::observe(); MAD4B_SCP_Adaptive_Runtime_Co
 $fresh = MAD4B_SCP_Adaptive_Runtime_Convergence::status( array( 'include_capabilities' => true ) );
 check( 'ACTIVE' === $fresh['providers']['alpha']['capabilities']['write']['state'], 'Verified bounded capability required a static version allowlist' );
 check( 'contract_unchanged' === $fresh['providers']['alpha']['capability_diff']['write'], 'Artifact identity confused with contract compatibility' );
+// A current, verified capability has no remediation action. Reuse the native
+// assessment, not the version label and not a separate certification workflow.
+$reused = $fresh['providers']['alpha']['capabilities']['write'];
+check( 'NO_OP' === $reused['remediation']['lane'] && '' === $reused['remediation']['next_action']
+    && false === $reused['remediation']['worker_may_observe']
+    && false === $reused['remediation']['authority_created'], 'Current verified write incorrectly required recertification' );
+$stale_reused = MAD4B_SCP_Adaptive_Runtime_Convergence::remediation_lane( $reused, false, true );
+check( 'SAFE_AUTO_OBSERVATION' === $stale_reused['lane']
+    && 'await_current_provider_observation' === $stale_reused['next_action']
+    && false === $stale_reused['authority_created'], 'Stale approval was reused without current evidence' );
+$stale_unavailable = MAD4B_SCP_Adaptive_Runtime_Convergence::remediation_lane( $reused, false, false );
+check( 'REVIEW_REQUIRED' === $stale_unavailable['lane'] && false === $stale_unavailable['worker_may_observe'],
+    'Unavailable observer incorrectly advertised an automatic reuse path' );
+
 check( $ready['providers']['alpha']['artifact_fingerprint'] !== $fresh['providers']['alpha']['artifact_fingerprint'], 'New artifact did not invalidate identity' );
 check( 2 === MAD4B_SCP_Skill_Provider_Discovery::$calls, 'Changed provider graph did not reconcile Managed Skills' );
 // Simulate artifact/profile drift after provider scans but immediately before
