@@ -90,17 +90,45 @@ final class MAD4B_SCP_Company_Email_Routing {
         $officialDomain = self::identity()['email_domain'];
         $issues = [];
         $feeds = 0;
+        $managed = []; $unreadable = 0; $complete = false; $truncated = false;
+        $bindings = self::bindings();
         $table = $wpdb->prefix . 'fluentform_form_meta';
         $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table));
         if ($exists === $table) {
             // Bound read on site-local Fluent Forms metadata, not submissions.
             $rows = $wpdb->get_results($wpdb->prepare(
-                "SELECT id,form_id,value FROM {$table} WHERE meta_key = %s ORDER BY id ASC LIMIT 3000",
+                "SELECT id,form_id,value FROM {$table} WHERE meta_key = %s ORDER BY id ASC LIMIT 3001",
                 'notifications'), ARRAY_A);
-            foreach ((array)$rows as $row) {
-                $data = json_decode((string)$row['value'], true);
-                if (!is_array($data)) continue;
+            $complete = is_array($rows) && empty($wpdb->last_error);
+            $truncated = is_array($rows) && count($rows)>3000;
+            foreach (array_slice(is_array($rows)?$rows:[],0,3000) as $row) {
+                $data = is_array($row) && is_string($row['value']??null)
+                    ? json_decode($row['value'],true) : null;
+                if (!is_array($data)) { ++$unreadable; continue; }
                 $feeds++;
+                $owner=$data['mad4b_native_owner']??null;
+                if (in_array($owner,['reservation_company_v1','company_contact_v1'],true)) {
+                    $event=$owner==='reservation_company_v1'?'new_request':'traveler_support';
+                    $name=(string)($data['name']??'');
+                    $matches=array_values(array_filter($bindings,static function($e)use($row,$name){
+                        return is_array($e)&&($e['consumer']??'')==='fluent_forms'
+                            && (int)($e['form_id']??0)===(int)$row['form_id']
+                            && ($e['notification_name']??'')===$name;
+                    }));
+                    $state='MISSING';
+                    if(count($matches)>1)$state='AMBIGUOUS';
+                    elseif(count($matches)===1){
+                        $entry=$matches[0];
+                        $state=$name!=='' && (int)($entry['feed_id']??0)===(int)$row['id']
+                            && ($entry['event']??'')===$event
+                            && is_string($entry['source_sha256']??null)
+                            && hash_equals($entry['source_sha256'],hash('sha256',$row['value']))
+                            ?'EXACT_MATCH':'STALE_OR_MISMATCHED';
+                    }
+                    $managed[]=['form_id'=>(int)$row['form_id'],'feed_id'=>(int)$row['id'],
+                        'owner'=>$owner,'event'=>$event,'enabled'=>!empty($data['enabled']),
+                        'binding_state'=>$state,'execution_authorized'=>false];
+                }
                 $raw = (string)($data['sendTo']['email'] ?? '');
                 $active = !empty($data['enabled']);
                 $values = preg_split('/[,;\s]+/', trim($raw), -1, PREG_SPLIT_NO_EMPTY);
@@ -138,6 +166,10 @@ final class MAD4B_SCP_Company_Email_Routing {
         self::$scan_cache = ['contract' => 'mad4b.company-email-legacy-scan.v1',
             'site_uuid' => self::identity()['site_uuid'],
             'official_domain' => $officialDomain, 'form_notification_feeds_scanned' => $feeds,
+            'form_inventory_complete'=>$complete && !$truncated && !$unreadable,
+            'form_inventory_truncated'=>$truncated,'unreadable_feed_count'=>$unreadable,
+            'managed_feed_count'=>count($managed),'managed_feeds'=>array_slice($managed,0,200),
+            'managed_feed_details_truncated'=>count($managed)>200,
             'issues' => array_slice($issues, 0, 200), 'issues_total' => count($issues),
             'active_foreign_count' => count(array_filter($issues, static fn($i) =>
                 !empty($i['active']) && in_array(($i['kind'] ?? ''), ['foreign_domain_requires_review','company_subdomain_requires_review'], true))),

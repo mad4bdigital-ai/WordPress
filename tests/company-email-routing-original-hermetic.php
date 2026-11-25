@@ -23,6 +23,9 @@ function rest_ensure_response($v){return $v;}
 class OriginalWpDb {
  public $prefix='wp_';
  public $record='';
+ public $rows=[];
+ function get_var($sql){return $this->prefix.'fluentform_form_meta';}
+ function get_results($sql,$mode){return $this->rows;}
  function prepare($sql,...$args){return $sql;}
  function get_row($sql,$mode){return ['form_id'=>6,'value'=>$this->record];}
 }
@@ -137,5 +140,29 @@ email_assert($c::fluent_form_recipient('legacy@example.com',$managed,[],(object)
 unset($managed['mad4b_native_owner']);
 email_assert($c::fluent_form_recipient('native@example.com',$managed,[],(object)['id'=>12])==='native@example.com',
  'Existing disabled-policy behavior for unrelated native feed is preserved');
+// Read-only observations of managed feed continuity, never binding renewal.
+MAD4B_SCP_Site_Profile::$uuid='11111111-1111-4111-8111-111111111111';
+$raw=json_encode(['name'=>'Booking Request','enabled'=>true,'mad4b_native_owner'=>'reservation_company_v1','sendTo'=>['type'=>'email','email'=>'ops@wayfatours.com']]);
+$GLOBALS['opts'][$c::BINDINGS_OPTION]['entries'][0]['source_sha256']=hash('sha256',$raw);
+$wpdb->rows=[['id'=>42,'form_id'=>6,'value'=>$raw],
+ ['id'=>43,'form_id'=>6,'value'=>str_replace('Booking Request','Other Request',$raw)],
+ ['id'=>44,'form_id'=>12,'value'=>json_encode(['name'=>'Contact','enabled'=>false,'mad4b_native_owner'=>'company_contact_v1'])],
+ ['id'=>45,'form_id'=>12,'value'=>'invalid json']];
+$before=$GLOBALS['opts'];$scan=$c::scan_legacy();
+email_assert(($scan['managed_feed_count']??null)===3,'native managed feeds included in existing read-only census');
+email_assert($scan['managed_feeds'][0]['binding_state']==='EXACT_MATCH','exact feed binding observed');
+email_assert($scan['managed_feeds'][1]['binding_state']==='MISSING','unbound native booking feed observed');
+email_assert($scan['managed_feeds'][2]['binding_state']==='MISSING'&&$scan['managed_feeds'][2]['enabled']===false,'disabled native contact state preserved');
+email_assert($scan['form_inventory_complete']===false&&$scan['unreadable_feed_count']===1,'malformed feed prevents complete inventory claim');
+email_assert($GLOBALS['opts']===$before&&$scan['messages_sent']===0,'observation does not renew bindings or send');
+$cache=new ReflectionProperty($c,'scan_cache');if(PHP_VERSION_ID<80100)$cache->setAccessible(true);
+$cache->setValue(null,null);$wpdb->rows=[['id'=>42,'form_id'=>6,'value'=>str_replace('ops@','changed@',$raw)]];
+$scan=$c::scan_legacy();
+email_assert($scan['managed_feeds'][0]['binding_state']==='STALE_OR_MISMATCHED'&&$scan['form_inventory_complete']===true,'changed feed bytes detected without refreshing digest');
+$cache->setValue(null,null);$wpdb->rows=null;
+email_assert($c::scan_legacy()['form_inventory_complete']===false,'failed database observation not presented as complete');
+$cache->setValue(null,null);$wpdb->rows=array_fill(0,3001,['id'=>99,'form_id'=>6,'value'=>'{}']);
+$scan=$c::scan_legacy();
+email_assert($scan['form_inventory_complete']===false&&$scan['form_inventory_truncated']===true,'bounded census explicitly discloses additional rows');
 echo 'PASS: COMPANY_EMAIL_ROUTING '.($GLOBALS['checks']??0).
  ' original cross-company and no-send preview checks'.PHP_EOL;
