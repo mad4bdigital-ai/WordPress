@@ -259,3 +259,14 @@ foreach([new \ETG\DynamicFilterSEOBridge\Acceptance\VerdictReducer(),new \Dynami
  etg_acceptance_same('BLOCKED',$reducer->reduce([null])['verdict'],'invalid case blocked');
 }
 echo "DFSB strict measurement coverage: PASS\n";
+
+$coverage=$result['case_coverage'];etg_acceptance_same(3,$coverage['observed_count'],'all planned identities observed');
+etg_acceptance_same(true,$coverage['planned_identity_match'],'exact planned identity coverage');
+etg_acceptance_same(false,$coverage['full_profile_coverage_inferred'],'bounded sample is not full profile coverage');
+etg_acceptance_same($plan['profile_sha256'],$result['profile_sha256'],'profile identity matches plan');
+etg_acceptance_same(false,$result['independent_effect_observation_verified'],'semantic result is not independent effect observation');
+foreach([2=>'profile_changed_after_plan',3=>'profile_changed_during_run'] as $at=>$reason){
+ $calls=0;$changing=new LiveAcceptanceProvider(static function()use($profiles,$at,&$calls):array{$copy=$profiles;if(++$calls>=$at)$copy['tours']['fixture_identity_change']=true;return $copy;},$directEvaluator,$ajaxEvaluator,$queryEvaluator,$selector,$normalizer);
+ $changed=$changing->run(['profile_id'=>'tours']);etg_acceptance_same('BLOCKED',$changed['verdict'],'profile drift blocks semantic result');etg_acceptance_expect(in_array($reason,$changed['blocking_reasons'],true),'profile drift reason');
+}
+echo "DFSB plan profile and case binding: PASS\n";
