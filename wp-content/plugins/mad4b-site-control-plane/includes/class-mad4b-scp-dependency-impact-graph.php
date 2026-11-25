@@ -27,6 +27,7 @@ final class MAD4B_SCP_Dependency_Impact_Graph {
 				'properties' => array(
 					'plugin' => array( 'type' => 'string', 'maxLength' => 191 ),
 					'provider_id' => array( 'type' => 'string', 'maxLength' => 64 ),
+					'include_runtime_declarations' => array( 'type' => 'boolean' ),
 				),
 				'additionalProperties' => false,
 			),
@@ -65,6 +66,106 @@ final class MAD4B_SCP_Dependency_Impact_Graph {
 		}
 		return '';
 	}
+
+    /** Extra inventory only; keep the existing approval impact projection
+     * unchanged for callers which do not explicitly request it. */
+    private static function runtime_observation($plugin,$provider,array $plugins):array {
+        $out=['contract'=>'mad4b.runtime-dependency-observation.v1',
+            'plugin_selector'=>$plugin,'provider_selector'=>$provider,
+            'plugin_header_dependents'=>[],'ambiguous_dependency_slugs'=>[],
+            'provider_ids'=>[],'adapter_declarations'=>[],'provider_manifests'=>[],
+            'adapter_state'=>'UNAVAILABLE','manifest_state'=>'UNAVAILABLE',
+            'artifact_mapping_state'=>'UNAVAILABLE','complete_dependency_graph'=>false,
+            'execution_authorized'=>false,'authorizing'=>false];
+        $index=[];$reverse=[];
+        foreach($plugins as $file=>$headers){
+            if(!is_string($file)||!is_array($headers)||!preg_match('#^(?:[A-Za-z0-9_.-]+/)?[A-Za-z0-9_.-]+\.php$#D',$file))continue;
+            $slug=self::slug($file);if($slug==='')continue;
+            $index[$slug][]=$file;
+            $raw=$headers['RequiresPlugins']??'';
+            if(!is_string($raw))continue;
+            foreach(array_unique(array_map('trim',explode(',',$raw))) as $dep){
+                if(!preg_match('/^[a-z0-9][a-z0-9-]*$/D',$dep))continue;
+                $reverse[$dep][$file]=$slug;
+            }
+        }
+        // A missing provider may still have installed consumers. Traverse
+        // reverse header edges once per slug; cycles cannot replay a node.
+        if($plugin!==''){
+            $root=self::slug($plugin);$queue=[[$root,0]];$seen=[$root=>true];$rows=[];$ambiguous=[];
+            for($i=0;$i<count($queue);$i++){
+                [$slug,$depth]=$queue[$i];
+                if(count($index[$slug]??[])>1){$ambiguous[$slug]=true;continue;}
+                foreach($reverse[$slug]??[] as $file=>$child){
+                    if($file===$plugin)continue;
+                    if(!isset($rows[$file]))$rows[$file]=['plugin_file'=>$file,'distance'=>$depth+1,'required_slug'=>$slug,
+                        'active'=>function_exists('is_plugin_active')?true===is_plugin_active($file):null,
+                        'network_active'=>function_exists('is_plugin_active_for_network')?true===is_plugin_active_for_network($file):null];
+                    if(!isset($seen[$child])){$seen[$child]=true;$queue[]=[$child,$depth+1];}
+                }
+            }
+            ksort($rows,SORT_STRING);ksort($ambiguous,SORT_STRING);
+            $out['plugin_header_dependents']=array_values($rows);
+            $out['ambiguous_dependency_slugs']=array_keys($ambiguous);
+        }
+        // A provider key is not a plugin slug. Only exact artifact mappings
+        // from the original compatibility catalog can connect the identities.
+        $ids=[];if($provider!=='')$ids[$provider]=true;
+        $path=defined('MAD4B_SCP_DIR')?MAD4B_SCP_DIR.'config/provider-capability-contracts.json':'';
+        if($path!==''&&is_file($path)&&!is_link($path)&&is_readable($path)){
+            $catalog=json_decode((string)file_get_contents($path),true);
+            if(is_array($catalog)&&($catalog['contract']??null)==='mad4b.provider-capability-contracts.v1'
+                &&is_array($catalog['providers']??null)){
+                $out['artifact_mapping_state']='OBSERVED';
+                foreach($catalog['providers'] as $id=>$row){
+                    if(!is_string($id)||!preg_match('/^[a-z][a-z0-9_-]{0,63}$/D',$id)||!is_array($row))continue;
+                    if($plugin!==''&&in_array($plugin,(array)($row['artifact_plugin_files']??[]),true))$ids[$id]=true;
+                }
+            }
+        }
+        ksort($ids,SORT_STRING);$out['provider_ids']=array_keys($ids);
+        if(!$ids)return $out;
+        if(class_exists('MAD4B_SCP_Provider_Compatibility_Certification',false)){
+            try{
+                $graph=MAD4B_SCP_Provider_Compatibility_Certification::runtime_candidate_graph();
+                if(is_array($graph)&&($graph['contract']??null)==='mad4b.provider-runtime-candidate-graph.v1'
+                    &&($graph['authorizing']??null)===false&&is_array($graph['candidates']??null)){
+                    $out['adapter_state']='OBSERVED_DECLARATIONS';$rows=[];
+                    foreach($graph['candidates'] as $row){
+                        if(!is_array($row)||($row['authorizing']??null)!==false||
+                            !is_string($row['provider_key']??null)||!is_string($row['adapter_id']??null)||!is_string($row['ability']??null)){
+                            $out['adapter_state']='PARTIAL_OR_REJECTED';continue;
+                        }
+                        $matched=isset($ids[$row['provider_key']]);
+                        foreach((array)($row['policy_matches']??[]) as $match)
+                            if(is_array($match)&&is_string($match['provider_id']??null)&&isset($ids[$match['provider_id']]))$matched=true;
+                        if(!$matched)continue;
+                        $key=$row['adapter_id'].'|'.$row['provider_key'].'|'.$row['ability'];
+                        $rows[$key]=['adapter_id'=>$row['adapter_id'],'provider_key'=>$row['provider_key'],'ability'=>$row['ability'],
+                            'registered_now'=>function_exists('wp_has_ability')?true===wp_has_ability($row['ability']):null,'authorizing'=>false];
+                    }
+                    ksort($rows,SORT_STRING);$out['adapter_declarations']=array_values($rows);
+                }
+            }catch(Throwable $e){$out['adapter_state']='UNAVAILABLE';}
+        }
+        if(class_exists('MAD4B_SCP_Dynamic_Provider_Contract',false)){
+            try{
+                $m=MAD4B_SCP_Dynamic_Provider_Contract::observe();
+                if(is_array($m)&&($m['authorizing']??null)===false&&is_array($m['manifests']??null)){
+                    $out['manifest_state']=$m['state']??'UNAVAILABLE';$rows=[];
+                    foreach($m['manifests'] as $row){
+                        if(!is_array($row)||($row['manifest_presence_authorizes']??null)!==false||
+                            !is_string($row['provider_id']??null)||!is_string($row['existing_registry_identity']??null))continue;
+                        if(!isset($ids[$row['provider_id']])&&!isset($ids[$row['existing_registry_identity']]))continue;
+                        $rows[$row['provider_id']]=['provider_id'=>$row['provider_id'],'existing_registry_identity'=>$row['existing_registry_identity'],
+                            'implementation_version'=>$row['implementation_version']??'','supports'=>$row['supports']??[],'authorizing'=>false];
+                    }
+                    ksort($rows,SORT_STRING);$out['provider_manifests']=array_values($rows);
+                }
+            }catch(Throwable $e){$out['manifest_state']='UNAVAILABLE';}
+        }
+        return $out;
+    }
 
 	public static function inspect( $input = null ) {
 		$input = is_array( $input ) ? $input : array();
@@ -130,7 +231,7 @@ final class MAD4B_SCP_Dependency_Impact_Graph {
         if ($pending_addons) $impact_reasons[]='pending_addon_source_requires_review';
 		if ( '' !== $provider_id && ! empty( $provider_status ) ) $impact_reasons[] = 'provider_runtime_contract_may_require_recertification';
 
-		return array(
+		$result = array(
 			'contract' => self::CONTRACT,
 			'plugin' => $plugin,
 			'provider_id' => $provider_id,
@@ -146,5 +247,8 @@ final class MAD4B_SCP_Dependency_Impact_Graph {
 			'mutation_performed' => false,
 			'authority_created' => false,
 		);
+        if (($input['include_runtime_declarations']??null)===true)
+            $result['runtime_dependency_observation']=self::runtime_observation($plugin,$provider_id,is_array($plugins)?$plugins:[]);
+        return $result;
 	}
 }
