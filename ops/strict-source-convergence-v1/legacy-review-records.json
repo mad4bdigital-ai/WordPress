@@ -1099,6 +1099,405 @@
           "oid": "038bfedab487aed3cf01a7e069ee3c160618bf6e"
         }
       }
+    },
+    "21fc7bc98a0eebc71310c77dfc3b46b3a2a0d9cf": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f.",
+      "target_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e3526d221ab937440d13ef8c03363543a1adbdda"
+        },
+        "tools/generic_plugin_contract_preflight.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "39c588edb8f3b42dd7d4e42520e066d875f14ad0"
+        },
+        "tools/generic_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "29434d2fa0fee81eb979016f55367efd217b475c"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4f2039774d979ef1ffefaeba0458bf236e5fc5fe"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-package-route-resolver.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a491503c6fc9c7c95c780c635d56b3bc545bcf0"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-plugin-package.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "93ac43d2cc9a3e800be5080319f464b96e698726"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-selected-head-update.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1f1acb1b1a066c06d1a5e74a40f03e6a3703951"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4005c7140ba61606f19a5402cba1faca0f3083be"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "511317c6d76a1b19e155aab05c0c6bb581b7fa14"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-native-update-router-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6c0dbaca276e09ba06685c2fdc8e5a8871be20a0"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-package-route-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "00e5e1a1748834e56581c321a14706032be9a39b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-selected-head-router-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3bf4c1bc703ef6965265eae8122d38ccbd653071"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/package-route-resolver-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba3656a2c357f7114c7ffe2e5b8a85cb6b7493c6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/selected-head-update-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa6a22441a7fff01dae31c346acf47713f1ca86"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-source-lineage-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c416d80468665cf1564f4b4c0121dbfb711c725e"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-package-route-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "00e5e1a1748834e56581c321a14706032be9a39b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-selected-head-router-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3bf4c1bc703ef6965265eae8122d38ccbd653071"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-native-update-router-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6c0dbaca276e09ba06685c2fdc8e5a8871be20a0"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/selected-head-update-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa6a22441a7fff01dae31c346acf47713f1ca86"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-source-lineage-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c416d80468665cf1564f4b4c0121dbfb711c725e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/package-route-resolver-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba3656a2c357f7114c7ffe2e5b8a85cb6b7493c6"
+        },
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e3526d221ab937440d13ef8c03363543a1adbdda"
+        }
+      }
+    },
+    "455b663bdf269d8c6b1e9c97a1b5a6e3e17e987b": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f.",
+      "target_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e3526d221ab937440d13ef8c03363543a1adbdda"
+        },
+        "tools/generic_plugin_contract_preflight.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "39c588edb8f3b42dd7d4e42520e066d875f14ad0"
+        },
+        "tools/generic_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "29434d2fa0fee81eb979016f55367efd217b475c"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4f2039774d979ef1ffefaeba0458bf236e5fc5fe"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-package-route-resolver.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a491503c6fc9c7c95c780c635d56b3bc545bcf0"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-plugin-package.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "93ac43d2cc9a3e800be5080319f464b96e698726"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-selected-head-update.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1f1acb1b1a066c06d1a5e74a40f03e6a3703951"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4005c7140ba61606f19a5402cba1faca0f3083be"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "511317c6d76a1b19e155aab05c0c6bb581b7fa14"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-native-update-router-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6c0dbaca276e09ba06685c2fdc8e5a8871be20a0"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-package-route-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "00e5e1a1748834e56581c321a14706032be9a39b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-selected-head-router-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3bf4c1bc703ef6965265eae8122d38ccbd653071"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/package-route-resolver-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba3656a2c357f7114c7ffe2e5b8a85cb6b7493c6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/selected-head-update-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa6a22441a7fff01dae31c346acf47713f1ca86"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-source-lineage-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c416d80468665cf1564f4b4c0121dbfb711c725e"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-package-route-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "00e5e1a1748834e56581c321a14706032be9a39b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-selected-head-router-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3bf4c1bc703ef6965265eae8122d38ccbd653071"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-native-update-router-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6c0dbaca276e09ba06685c2fdc8e5a8871be20a0"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/selected-head-update-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa6a22441a7fff01dae31c346acf47713f1ca86"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-source-lineage-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c416d80468665cf1564f4b4c0121dbfb711c725e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/package-route-resolver-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba3656a2c357f7114c7ffe2e5b8a85cb6b7493c6"
+        },
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e3526d221ab937440d13ef8c03363543a1adbdda"
+        }
+      }
+    },
+    "22178fb52a74e37739b9485f63eb492654a91ace": {
+      "disposition": "FUNCTIONALLY_EQUIVALENT",
+      "rationale": "Local Host routing and standalone fixture inventory recovered, external operation distinguished from WP ability. 26 Host router tests, 11 standalone PHP fixtures and eight legacy Selected HEAD scenarios (143 assertions) passed; exact source preflight and original authority required. Authoritative site-profile staging default override tested; no device-specific prerequisite restored. Existing production signed archive gate preserved. Isolated behavior only; full PHP 8.3 package build and live approval/installation not performed. Source 359bf66b885adc22e65ce3b00eb724236a6f863f.",
+      "target_paths": {
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e3526d221ab937440d13ef8c03363543a1adbdda"
+        },
+        "tools/generic_plugin_contract_preflight.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "39c588edb8f3b42dd7d4e42520e066d875f14ad0"
+        },
+        "tools/generic_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "29434d2fa0fee81eb979016f55367efd217b475c"
+        },
+        "tools/mad4b_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba041db91735bcb2cf4dd535531666b9aab1e3a9"
+        },
+        "tools/mad4b_local_source_release_status.py": {
+          "mode": "100755",
+          "kind": "blob",
+          "oid": "e0435ca3c52a90aaf6acf1c73ffe3d17e5ed4273"
+        },
+        "tools/mad4b_standalone_build.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4f2039774d979ef1ffefaeba0458bf236e5fc5fe"
+        },
+        "tools/selected_plugin_source_review.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1cf47cf789fc899a8a902765955197fa0065c9a"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-package-route-resolver.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6a491503c6fc9c7c95c780c635d56b3bc545bcf0"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-plugin-package.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "93ac43d2cc9a3e800be5080319f464b96e698726"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-selected-head-update.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c1f1acb1b1a066c06d1a5e74a40f03e6a3703951"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "4005c7140ba61606f19a5402cba1faca0f3083be"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "511317c6d76a1b19e155aab05c0c6bb581b7fa14"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-native-update-router-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6c0dbaca276e09ba06685c2fdc8e5a8871be20a0"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-package-route-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "00e5e1a1748834e56581c321a14706032be9a39b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-selected-head-router-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3bf4c1bc703ef6965265eae8122d38ccbd653071"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/package-route-resolver-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba3656a2c357f7114c7ffe2e5b8a85cb6b7493c6"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/selected-head-update-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa6a22441a7fff01dae31c346acf47713f1ca86"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-source-lineage-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c416d80468665cf1564f4b4c0121dbfb711c725e"
+        }
+      },
+      "evidence_paths": {
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-package-route-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "00e5e1a1748834e56581c321a14706032be9a39b"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-selected-head-router-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "3bf4c1bc703ef6965265eae8122d38ccbd653071"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-native-update-router-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "6c0dbaca276e09ba06685c2fdc8e5a8871be20a0"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/selected-head-update-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "afa6a22441a7fff01dae31c346acf47713f1ca86"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-source-lineage-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "c416d80468665cf1564f4b4c0121dbfb711c725e"
+        },
+        "wp-content/plugins/mad4b-site-control-plane/tests/package-route-resolver-runtime.php": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "ba3656a2c357f7114c7ffe2e5b8a85cb6b7493c6"
+        },
+        "tests/test_local_release_router.py": {
+          "mode": "100644",
+          "kind": "blob",
+          "oid": "e3526d221ab937440d13ef8c03363543a1adbdda"
+        }
+      }
     }
   }
 }
