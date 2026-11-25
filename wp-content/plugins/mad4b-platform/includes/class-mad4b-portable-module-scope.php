@@ -1,0 +1,35 @@
+<?php
+/** Compatibility adapter for existing module activation, not an authority or feature registry. */
+defined('ABSPATH') || exit;
+final class MAD4B_Portable_Module_Scope_V1 {
+    public static function site_uuid(string $module): string {
+        // Reuse the already deployed tenant feature owner. Do not infer activation
+        // merely from an HTTPS home, module presence or runtime mode.
+        $tenant = defined('MAD4B_TENANT_COMPANY_CODE') || defined('MAD4B_TENANT_ORIGIN')
+            || defined('MAD4B_TENANT_SITE_UUID') || defined('MAD4B_TENANT_ENVIRONMENT');
+        if ($tenant) {
+            if (!class_exists('MAD4B_Portable_MU_Context', false)
+                || !MAD4B_Portable_MU_Context::enabled($module)) return '';
+            if (!class_exists('MAD4B_Experience_Site_Scope_V1', false)) {
+                $file = WP_CONTENT_DIR.'/plugins/mad4b-experience/src/shared/class-mad4b-experience-site-scope.php';
+                if (!is_file($file) || !is_readable($file)) return '';
+                require_once $file;
+            }
+            if (!MAD4B_Experience_Site_Scope_V1::bound()) return '';
+            $uuid = MAD4B_Portable_MU_Context::site_uuid();
+            $host = MAD4B_Portable_MU_Context::host();
+            if (!empty($_SERVER['HTTP_HOST']) && strtolower((string)preg_replace('/:[0-9]+$/','',(string)$_SERVER['HTTP_HOST'])) !== $host) return '';
+            return wp_is_uuid($uuid) ? $uuid : '';
+        }
+        // Preserve the exact previously deployed central activation during
+        // migration; remove this compatibility lane only after native config readback.
+        $p = get_option('mad4b_scp_brand_context_profile_v1', []);
+        if (wp_get_environment_type() !== 'staging'
+            || (string)wp_parse_url(home_url(), PHP_URL_HOST) !== 'tours.dev.mad4b.com'
+            || !is_array($p) || ($p['site_uuid'] ?? '') !== 'e5e64bca-ed62-48d2-b2b3-dff693cd702a') return '';
+        return (string)$p['site_uuid'];
+    }
+    public static function enabled(string $module): bool {
+        return self::site_uuid($module) !== '';
+    }
+}

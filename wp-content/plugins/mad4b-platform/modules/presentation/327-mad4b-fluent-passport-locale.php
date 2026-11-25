@@ -5,8 +5,8 @@
  * Version: 1.1.0
  */
 defined('ABSPATH') || exit;
+require_once dirname(__DIR__,2).'/includes/class-mad4b-portable-module-scope.php';
 final class MAD4B_Fluent_Passport_Locale_V1 {
- private const SITE_UUID='e5e64bca-ed62-48d2-b2b3-dff693cd702a';
  private static bool $has_nationality_field=false;
  private const LEGACY_VALUES_SHA='b245925f0bb1c3ee0aa5ac9d9a70c6703c97da9f2aa13f798f9738249610d5b7';
  private const LEGACY_CODES='AF AL DZ US AD AO AG AR AM AU AT AZ BS BH BD BB BY BE BZ BJ BT BO BA BW BR BN BG BF MM BI CV KH CM CA CF TD CL CN CO KM CG CD CR HR CU CY CZ DK DJ DO DM NL TL EC EG AE GQ ER EE SZ ET FJ FI FR GA GM GE DE GH GR GD GT GN GW GY HT HN HU IS IN ID IR IQ IE IL IT CI JM JP JO KZ KE KI KW KG LA LV LB LS LR LY LI LT LU MG MW MY MV ML MT MH MR MU MX FM MD MC MN ME MA MZ NA NR NP NZ NI NE NG KP MK NO OM PK PW PS PA PG PY PE PH PL PT QA RO RU RW LC VC SV WS SM ST SA SN RS SC SL SG SK SI SB SO ZA KR SS ES LK SD SR SZ SE CH SY TW TJ TZ TH TG TO TT TN TR TM TV UG UA UY UZ VU VA VE VN YE ZM ZW';
@@ -16,10 +16,7 @@ final class MAD4B_Fluent_Passport_Locale_V1 {
   return self::LOCALES[$lang]??'';
  }
  public static function site_active():bool {
-  if(wp_get_environment_type()!=='staging'||(string)wp_parse_url(home_url(),PHP_URL_HOST)!=='tours.dev.mad4b.com'
-   ||!class_exists('Locale'))return false;
-  $profile=get_option('mad4b_scp_brand_context_profile_v1',[]);
-  return is_array($profile)&&($profile['site_uuid']??'')===self::SITE_UUID&&self::language()!=='';
+  return MAD4B_Portable_Module_Scope_V1::enabled('327-mad4b-fluent-passport-locale') && class_exists('Locale') && self::language()!=='';
  }
  public static function active():bool {
   return self::site_active() && function_exists('getFluentFormCountryList');

@@ -1,0 +1,221 @@
+[
+  {
+    "home": "https://tours.dev.mad4b.com",
+    "env": "staging",
+    "profile": "e5e64bca-ed62-48d2-b2b3-dff693cd702a",
+    "expected": true,
+    "label": "central original"
+  },
+  {
+    "home": "https://tours.dev.mad4b.com",
+    "env": "staging",
+    "profile": "22345678-1234-1234-1234-123456789abc",
+    "expected": false,
+    "label": "central wrong profile"
+  },
+  {
+    "home": "https://tours.dev.mad4b.com",
+    "env": "production",
+    "profile": "e5e64bca-ed62-48d2-b2b3-dff693cd702a",
+    "expected": false,
+    "label": "central wrong environment"
+  },
+  {
+    "home": "https://demo.example",
+    "env": "production",
+    "profile": "12345678-1234-1234-1234-123456789abc",
+    "expected": true,
+    "portable": true,
+    "constants": {
+      "MAD4B_TENANT_COMPANY_CODE": "demo",
+      "MAD4B_TENANT_ORIGIN": "https://demo.example",
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc",
+      "MAD4B_TENANT_ENVIRONMENT": "production"
+    },
+    "label": "tenant production"
+  },
+  {
+    "home": "https://demo.example",
+    "env": "staging",
+    "profile": "12345678-1234-1234-1234-123456789abc",
+    "expected": true,
+    "portable": true,
+    "constants": {
+      "MAD4B_TENANT_COMPANY_CODE": "demo",
+      "MAD4B_TENANT_ORIGIN": "https://demo.example",
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc",
+      "MAD4B_TENANT_ENVIRONMENT": "staging"
+    },
+    "label": "tenant staging"
+  },
+  {
+    "home": "https://demo.example",
+    "env": "production",
+    "profile": "12345678-1234-1234-1234-123456789abc",
+    "expected": true,
+    "portable": true,
+    "constants": {
+      "MAD4B_TENANT_COMPANY_CODE": "demo",
+      "MAD4B_TENANT_ORIGIN": "https://demo.example",
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc",
+      "MAD4B_TENANT_ENVIRONMENT": "production"
+    },
+    "label": "tenant native match",
+    "native": "12345678-1234-1234-1234-123456789abc"
+  },
+  {
+    "home": "https://demo.example",
+    "env": "production",
+    "profile": "12345678-1234-1234-1234-123456789abc",
+    "expected": false,
+    "portable": true,
+    "constants": {
+      "MAD4B_TENANT_COMPANY_CODE": "demo",
+      "MAD4B_TENANT_ORIGIN": "https://demo.example",
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc",
+      "MAD4B_TENANT_ENVIRONMENT": "production"
+    },
+    "label": "tenant native mismatch",
+    "native": "22345678-1234-1234-1234-123456789abc"
+  },
+  {
+    "home": "https://demo.example",
+    "env": "production",
+    "profile": "12345678-1234-1234-1234-123456789abc",
+    "expected": false,
+    "portable": true,
+    "constants": {
+      "MAD4B_TENANT_COMPANY_CODE": "demo",
+      "MAD4B_TENANT_ORIGIN": "https://demo.example",
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc",
+      "MAD4B_TENANT_ENVIRONMENT": "production"
+    },
+    "label": "tenant native unconfigured",
+    "native": "12345678-1234-1234-1234-123456789abc",
+    "configured": false
+  },
+  {
+    "home": "https://demo.example",
+    "env": "production",
+    "profile": "22345678-1234-1234-1234-123456789abc",
+    "expected": false,
+    "portable": true,
+    "constants": {
+      "MAD4B_TENANT_COMPANY_CODE": "demo",
+      "MAD4B_TENANT_ORIGIN": "https://demo.example",
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc",
+      "MAD4B_TENANT_ENVIRONMENT": "production"
+    },
+    "label": "tenant brand mismatch"
+  },
+  {
+    "home": "https://demo.example",
+    "env": "production",
+    "profile": "12345678-1234-1234-1234-123456789abc",
+    "expected": false,
+    "portable": true,
+    "constants": {
+      "MAD4B_TENANT_COMPANY_CODE": "demo",
+      "MAD4B_TENANT_ORIGIN": "https://demo.example",
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc",
+      "MAD4B_TENANT_ENVIRONMENT": "production"
+    },
+    "label": "tenant request host mismatch",
+    "host": "other.example"
+  },
+  {
+    "home": "https://demo.example",
+    "env": "staging",
+    "profile": "12345678-1234-1234-1234-123456789abc",
+    "expected": false,
+    "portable": true,
+    "constants": {
+      "MAD4B_TENANT_COMPANY_CODE": "demo",
+      "MAD4B_TENANT_ORIGIN": "https://demo.example",
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc",
+      "MAD4B_TENANT_ENVIRONMENT": "production"
+    },
+    "label": "tenant environment mismatch"
+  },
+  {
+    "home": "https://demo.example",
+    "env": "production",
+    "profile": "12345678-1234-1234-1234-123456789abc",
+    "expected": false,
+    "portable": false,
+    "constants": {
+      "MAD4B_TENANT_COMPANY_CODE": "demo",
+      "MAD4B_TENANT_ORIGIN": "https://demo.example",
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc",
+      "MAD4B_TENANT_ENVIRONMENT": "production"
+    },
+    "label": "tenant owner absent"
+  },
+  {
+    "home": "https://demo.example",
+    "env": "production",
+    "profile": "12345678-1234-1234-1234-123456789abc",
+    "expected": true,
+    "portable": true,
+    "constants": {
+      "MAD4B_TENANT_COMPANY_CODE": "demo",
+      "MAD4B_TENANT_ORIGIN": "https://demo.example",
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc",
+      "MAD4B_TENANT_ENVIRONMENT": "production"
+    },
+    "label": "foreign report rejected",
+    "report_uuid": "22345678-1234-1234-1234-123456789abc"
+  },
+  {
+    "home": "https://demo.example",
+    "env": "production",
+    "profile": "12345678-1234-1234-1234-123456789abc",
+    "expected": true,
+    "portable": true,
+    "constants": {
+      "MAD4B_TENANT_COMPANY_CODE": "demo",
+      "MAD4B_TENANT_ORIGIN": "https://demo.example",
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc",
+      "MAD4B_TENANT_ENVIRONMENT": "production"
+    },
+    "label": "contrast disabled",
+    "contrast": false
+  },
+  {
+    "home": "https://demo.example",
+    "env": "production",
+    "profile": "12345678-1234-1234-1234-123456789abc",
+    "expected": true,
+    "portable": true,
+    "constants": {
+      "MAD4B_TENANT_COMPANY_CODE": "demo",
+      "MAD4B_TENANT_ORIGIN": "https://demo.example",
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc",
+      "MAD4B_TENANT_ENVIRONMENT": "production"
+    },
+    "label": "admin no contrast",
+    "admin": true
+  },
+  {
+    "home": "https://demo.example",
+    "env": "production",
+    "profile": "12345678-1234-1234-1234-123456789abc",
+    "expected": true,
+    "portable": true,
+    "constants": {
+      "MAD4B_TENANT_COMPANY_CODE": "demo",
+      "MAD4B_TENANT_ORIGIN": "https://demo.example",
+      "MAD4B_TENANT_SITE_UUID": "12345678-1234-1234-1234-123456789abc",
+      "MAD4B_TENANT_ENVIRONMENT": "production"
+    },
+    "label": "unknown language no passport",
+    "lang": "xx"
+  },
+  {
+    "home": "https://unbound.example",
+    "env": "production",
+    "profile": "12345678-1234-1234-1234-123456789abc",
+    "expected": false,
+    "label": "unbound site denied"
+  }
+]

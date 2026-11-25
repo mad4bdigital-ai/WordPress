@@ -5,15 +5,12 @@
  * Version: 0.1.0
  */
 defined('ABSPATH') || exit;
+require_once dirname(__DIR__,2).'/includes/class-mad4b-portable-module-scope.php';
 final class MAD4B_JS_CPU_Intelligence {
- const HOST='tours.dev.mad4b.com';
- const UUID='e5e64bca-ed62-48d2-b2b3-dff693cd702a';
  const OPTION='mad4b_js_cpu_dirty_routes_v1';
  const REPORT=WP_CONTENT_DIR.'/mu-plugins/mad4b-js-cpu-intelligence.json';
  public static function scope():bool {
-  if(wp_get_environment_type()!=='staging'||(string)wp_parse_url(home_url(),PHP_URL_HOST)!==self::HOST)return false;
-  $p=get_option('mad4b_scp_brand_context_profile_v1',[]);
-  return is_array($p)&&($p['site_uuid']??'')===self::UUID;
+  return MAD4B_Portable_Module_Scope_V1::enabled('338-mad4b-js-cpu-intelligence');
  }
  public static function valid_path($path):bool {
   return is_string($path)&&strlen($path)<=240&&preg_match('#^/[A-Za-z0-9/_~.\-]*$#D',$path)
@@ -37,7 +34,7 @@ final class MAD4B_JS_CPU_Intelligence {
   if(!self::scope()||!is_readable(self::REPORT))return [];
   $size=@filesize(self::REPORT);if($size===false||$size>160000)return [];
   $v=json_decode((string)@file_get_contents(self::REPORT),true);
-  if(!is_array($v)||($v['contract']??'')!=='mad4b.js.cpu-plans.v1'||($v['site_uuid']??'')!==self::UUID||!is_array($v['pages']??null))return [];
+  if(!is_array($v)||($v['contract']??'')!=='mad4b.js.cpu-plans.v1'||($v['site_uuid']??'')!==MAD4B_Portable_Module_Scope_V1::site_uuid('338-mad4b-js-cpu-intelligence')||!is_array($v['pages']??null))return [];
   return $v;
  }
  public static function summary():array {
