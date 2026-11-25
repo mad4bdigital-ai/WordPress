@@ -35,6 +35,9 @@ TESTS = (
     "plugin-update-evidence-runtime.php",
     "ci-outage-attestation-runtime.php",
     "ci-outage-selected-head-runtime.php",
+    "local-git-package-route-runtime.php",
+    "local-git-selected-head-router-runtime.php",
+    "local-git-native-update-router-runtime.php",
 )
 
 
