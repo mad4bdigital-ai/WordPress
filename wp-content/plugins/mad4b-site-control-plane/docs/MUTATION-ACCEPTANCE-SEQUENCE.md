@@ -121,3 +121,55 @@ If the candidate SHA or build fingerprint changes, create a new approval plan. O
 If current target state no longer matches the recorded after-state, automatic undo must refuse to overwrite newer work.
 
 Production auto-enable, Breakglass auto-enable, raw SQL exposure, and wildcard grants are outside this acceptance path and must remain disabled/absent.
+
+
+## Shell and SQL resource preparation
+
+The existing resource compiler accepts optional exact execution_resource
+descriptors (kind shell/sql, target_id, payload_sha256, context_sha256) and
+database_resources (exact table, columns, provider row-key digests). Both are
+non-authorizing and optional; legacy operation shapes remain unchanged.
+The digest is an identity binding, not proof of what a shell command or SQL
+statement will do. Only the existing registered executor may derive and verify
+these fields from actual admitted operation input and trusted runtime context.
+A client descriptor never registers a provider, grants SQL/shell access or
+executes a statement. Database DDL, mixed file/database transactions, and
+general SQL writes require separate original provider semantics and acceptance;
+do not treat them as ordinary reversible row updates.
+
+
+### Existing native schema migration integration
+
+The actual code-owned Schema::install_or_upgrade path now derives SQL
+execution resource bindings for its existing owned tables and current
+database writer, before DDL. It refuses caller-owned transactions, missing
+or unsafe writer topology, and invalid table identities. It checks writer
+identity around each dbDelta call and subsequent existing migration helpers;
+a reported DDL error stops readiness finalization. These checks do not make
+MariaDB DDL transactional, nor guarantee that a reconnect inside dbDelta
+cannot have partial effects. Preserve the original physical readback and
+migration receipt, and reconcile partial failures using the original lifecycle.
+No SQL endpoint, permission, or new migration generation is introduced.
+
+
+### Native SQL diagnostic binding
+
+The original mad4b diagnostics schema command observes exact SQL resource
+bindings before and after its existing read-only diagnostic. It reports an
+evidence digest only when the table scope, code identity and current writer
+match; the original diagnostic remains visible on binding failure. This is
+not general raw SQL admission. Isolated MariaDB 11.8.9 tests confirmed
+transactional DML rollback and commit/readback, and ALTER TABLE implicit
+commit followed by physical readback. These engine tests are not an actual
+WordPress schema upgrade or protected deployment.
+
+
+### Real WordPress and MariaDB acceptance fixture
+
+Run bash tests/run-schema-wordpress-mariadb-fixture.sh /path/to/wordpress-core
+from the plugin directory on the authorized Docker test host. The fixture copies
+only core files, uses pinned images, no network, a fresh empty database on a
+temporary Unix socket, and read-only source mounts. It verifies real dbDelta
+installation, all 30 tables and migration receipt, idempotence, rejection
+inside an external transaction, and a synthetic v13-to-v14 column repair.
+It is not a historical v13 data-set upgrade or a production migration.
