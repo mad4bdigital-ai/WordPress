@@ -23,7 +23,10 @@ def require(ok, reason):
     if not ok:
         raise SourceReviewError(reason)
 
-def _read_source(repo, plugin, commit, review_version=None):
+REVIEW_MAX_FILES = 4096
+BUILD_MAX_FILES = 768
+
+def _read_source(repo, plugin, commit, review_version=None, *, max_files=BUILD_MAX_FILES):
     require(isinstance(plugin,str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{1,79}",plugin), "PLUGIN_SLUG_INVALID")
     require(isinstance(commit,str) and re.fullmatch(r"[a-f0-9]{40}",commit), "EXACT_COMMIT_REQUIRED")
     require(git_bytes(repo,"cat-file","-t",commit).strip()==b"commit", "SOURCE_NOT_COMMIT")
@@ -35,7 +38,7 @@ def _read_source(repo, plugin, commit, review_version=None):
         prefix=f"wp-content/plugins/{plugin}"
     raw=git_bytes(repo,"ls-tree","-r","-z",commit,"--",prefix+"/")
     records=[r for r in raw.split(b"\0") if r]
-    require(0<len(records)<=768, "SOURCE_TREE_EMPTY_OR_OVERSIZE")
+    require(0<len(records)<=max_files, "SOURCE_TREE_EMPTY_OR_OVERSIZE")
     files={}; contents={}; total=0; entry_data=None
     for row in records:
         meta,path=row.split(b"\t",1)
@@ -76,7 +79,7 @@ def _read_source(repo, plugin, commit, review_version=None):
     return result, contents
 
 def review(repo, plugin, commit, review_version=None):
-    return _read_source(repo, plugin, commit, review_version)[0]
+    return _read_source(repo, plugin, commit, review_version, max_files=REVIEW_MAX_FILES)[0]
 
 def build_candidate(repo, plugin, commit, review_version=None):
     """Build a reproducible source ZIP in memory; no native registration."""
