@@ -28,7 +28,9 @@ def validate(snapshot,identity):
         seen.add(p['provider'])
     return snapshot
 
-def collect(identity,policy,binding):
+def _collect_fixed(identity,policy,binding,kind):
+    files={"native":"database-provider-read.php","jet_storage":"database-jet-table-read.php"}
+    if kind not in files:raise ValueError("UNKNOWN_FIXED_OBSERVATION")
     scope=policy['scopes'].get(identity['company']+':'+identity['environment'])
     if (live.reader_selection(identity,scope,binding) not in ('CENTRAL_SOURCE','ORIGINAL_LOCAL_WPCLI_READ')
         or not isinstance(scope,dict) or scope.get('allow_operator') is not True
@@ -41,12 +43,15 @@ def collect(identity,policy,binding):
     row={'site_uuid':identity['site_uuid'],'canonical_origin':identity['origin'],'environment':identity['environment']}
     try:
         container,before=m.exact_container(row)
-        r=m.wp(container,['eval',(HERE/'database-provider-read.php').read_text().removeprefix('<?php')],75)
+        r=m.wp(container,['eval',(HERE/files[kind]).read_text().removeprefix('<?php')],75)
         after=m.origin_proof(container)
     except m.Deferred as exc:raise CensusDeferred('NATIVE_DECLARATION_READER_DEFERRED') from exc
     except m.Blocked as exc:raise ValueError('NATIVE_DECLARATION_READER_BLOCKED') from exc
     if before!=after:raise ValueError('NATIVE_DECLARATION_PROFILE_CHANGED')
-    return validate(r,identity)
+    return r
+
+def collect(identity,policy,binding):
+    return validate(_collect_fixed(identity,policy,binding,"native"),identity)
 
 def review(census,source,target):
     if (census.get('contract')!='mad4b.database.structural-census-comparison.v1'

@@ -84,3 +84,14 @@ executed. Lexical matches may include comments or conditional/historical
 branches; they are not ownership, activation, reachability or migration
 proof. Computed names, vendor code and excluded/oversized files are not
 resolved. No runtime identity is inferred from a supplied filesystem root.
+
+JetEngine storage review uses a fixed local metadata reader and exact reviewed
+native source hashes for the CCT and relations naming rules. It reads only
+configuration definitions and physical table names, never CCT records or
+relation rows. CCT names derive from matching configuration slugs; relation
+names derive from local definition IDs or shared default storage. Shared
+tables may intentionally serve multiple definitions. Unnamed, legacy or
+ambiguous definitions remain unresolved. This observes configuration naming
+candidates, not effective runtime storage after arbitrary filters, ownership,
+cross-site relation identity or permission to migrate. Custom post meta
+storage and additional provider versions require separate qualification.
