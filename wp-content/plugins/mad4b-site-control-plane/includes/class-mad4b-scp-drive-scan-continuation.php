@@ -6,6 +6,9 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
  const CONTRACT = 'mad4b.drive-scan-continuation.v1';
  const TTL = 7200;
  const MAX_BYTES = 8388608;
+ const MAX_WORK_ITEMS = 4096;
+ const MAX_REVISIONS = 8192;
+ const MAX_METADATA_FILES_PER_STEP = 8;
  private static function error( $suffix ) { return new WP_Error( 'mad4b_scan_' . $suffix, 'Scan continuation stopped: ' . $suffix . '. Reinspect the exact source; no Context registry write was performed.' ); }
  private static function digest( $data ) { return hash( 'sha256', wp_json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ); }
  private static function key() { return hash( 'sha256', wp_salt( 'auth' ) . '|' . self::CONTRACT, true ); }
@@ -167,7 +170,7 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
     if ( hash_equals( $state['last_request'], hash( 'sha256', $cursor ) ) && ! $final_only ) return self::readback( $state, $scope_sha, $provider );
     if ( ! hash_equals( self::cursor( $state, $scope_sha ), $cursor ) ) return self::error( 'cursor_stale_or_foreign' );
    }
-   if ( $state['revision'] >= 1024 ) return self::error( 'page_limit' );
+   if ( $state['revision'] >= self::MAX_REVISIONS ) return self::error( 'page_limit' );
    if ( $state['complete'] ) return self::readback( $state, $scope_sha, $provider );
    if ( $final_only ) return self::error( 'inventory_incomplete' );
    $next = self::advance( $state, $recursive, $provider ); if ( is_wp_error( $next ) ) return $next;
@@ -221,6 +224,8 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
  private static function advance( array $state, $recursive, $provider ) {
   $state=self::quarantine_legacy_visual_assets($state);
   if ( $state['pending'] ) {
+   $processed=0;
+   do {
    $file = $state['pending'][0];
    // Content fetch is bounded to 16 MiB. Advertised larger binary files
    // are inventoried by verified Drive metadata, not downloaded into PHP.
@@ -229,7 +234,8 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
    $declared_size=(isset($file['size']) && ctype_digit((string)$file['size']))
     ? (int)$file['size'] : 0;
    $google_native=0===strpos((string)($file['mimeType']??''),'application/vnd.google-apps.');
-   $asset=($declared_size>$binary_limit && !$google_native)
+   $metadata_only=$declared_size>$binary_limit && !$google_native;
+   $asset=$metadata_only
     ? new WP_Error('mad4b_google_drive_binary_too_large',
        'File size exceeds the bounded scanner fetch limit.') : call_user_func( $provider, 'normalize', $file );
    // Distinguish a complete provider inventory from incomplete content
@@ -272,6 +278,9 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
     $state['assets'][]=$asset; array_shift($state['pending']);
     $state=self::quarantine_legacy_visual_assets($state);
    }
+   ++$processed;
+   if(!$metadata_only||$processed>=self::MAX_METADATA_FILES_PER_STEP)break;
+   } while (!empty($state['pending']));
   } elseif ( $state['queue'] ) {
    $folder = $state['queue'][0];
    $page = call_user_func( $provider, 'list', $folder ); if ( is_wp_error( $page ) ) return $page;
@@ -292,7 +301,7 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
      $state['queue'][]=array('id'=>$id,'path'=>$file['path'],'depth'=>$folder['depth']+1,'token'=>'');
     } else {
      if ( 'application/vnd.google-apps.shortcut' === ($file['mimeType']??'') ) return self::error( 'shortcut_scope_review_required' );
-     if ( count($state['assets'])+count($state['pending']) >= 500 ) return self::error( 'file_limit' );
+     if ( count($state['assets'])+count($state['pending'])+count((array)($state['deferred']??array())) >= self::MAX_WORK_ITEMS ) return self::error( 'file_limit' );
      $state['pending'][]=$file;
     }
    }
@@ -324,6 +333,45 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
   if ( true !== $valid ) return is_wp_error($valid)?$valid:self::error('scope_changed');
   return self::result($state,$scope_sha);
  }
+ /**
+  * Strictly metadata-only routing for fully inventoried but unnormalized Drive
+  * files. The result is a risk/discovery hint, never a permission to publish.
+  * A rights decision always needs original provenance and review evidence.
+  */
+ public static function deferred_intake_triage(array $rows) {
+  $counts=[];$reasons=[];$visual=0;
+  foreach($rows as $row) {
+   if(!is_array($row))continue;
+   $mime=strtolower(trim((string)($row['mime_type']??$row['mimeType']??'')));
+   $reason=sanitize_key((string)($row['normalization_reason']??'unknown'));
+   $routes='specialist_extractor_review';
+   if($mime==='image/svg+xml'||$mime==='application/vnd.google-apps.drawing'){$routes='svg_safety_rights_and_semantics';++$visual;}
+   elseif(0===strpos($mime,'image/')){$routes='image_rights_and_destination_accuracy';++$visual;}
+   elseif(0===strpos($mime,'font/') || 0===strpos($mime,'application/x-font-')
+       || in_array($mime,['application/font-woff','application/vnd.ms-fontobject'],true))
+       $routes='font_licensing_and_distribution';
+   elseif(in_array($mime,['application/zip','application/x-zip-compressed',
+         'application/x-tar','application/gzip','application/x-rar-compressed'],true))
+       $routes='archive_expansion_and_rights';
+   elseif($mime==='application/vnd.google-apps.spreadsheet'
+       ||in_array($mime,['text/csv','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],true))
+       $routes='bounded_structured_dataset_review';
+   elseif(false!==strpos($mime,'executable')||false!==strpos($mime,'msdos')
+       ||in_array($mime,['application/x-msdownload','application/x-dosexec'],true))
+       $routes='executable_quarantine';
+   $counts[$routes]=($counts[$routes]??0)+1;
+   $reasons[$reason]=($reasons[$reason]??0)+1;
+  }
+  ksort($counts,SORT_STRING);ksort($reasons,SORT_STRING);
+  return ['contract'=>'mad4b.scan-deferred-intake-triage.v1',
+   'source_metadata_only'=>true,'asset_count'=>array_sum($counts),
+   'visual_count'=>$visual,'nonvisual_count'=>array_sum($counts)-$visual,
+   'intake_routes'=>$counts,'normalization_reasons'=>$reasons,
+   'automatic_approval_count'=>0,'published_count'=>0,
+   'requires_original_rights_and_source_evidence'=>true,
+   'context_registry_mutated'=>false,'media_registry_mutated'=>false];
+ }
+
  private static function result( array $state, $scope_sha ) {
   $state=self::quarantine_legacy_visual_assets($state);
   $deferred=is_array($state['deferred']??null)?$state['deferred']:array();
@@ -337,6 +385,7 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
    'truncation_reasons'=>!$inventory_complete?array(isset($state['change_observation'])?'change_observation_pending':'scan_page_pending')
      : ($deferred?array('file_normalization_deferred'):array()),
    'deferred_files'=>$deferred,'deferred_count'=>count($deferred),
+   'deferred_intake_triage'=>self::deferred_intake_triage($deferred),
    'assets'=>$state['assets'], 'asset_count'=>count($state['assets']),
    'scan_cursor'=>self::cursor($state,$scope_sha), 'expires_at'=>$state['expires_at'],
    'checkpoint_revision'=>$state['revision'], 'registry_mutation_performed'=>false,

@@ -244,3 +244,30 @@ assert_scan(is_wp_error($last)&&$last->get_error_code()==='mad4b_scan_provider_c
 assert_scan($GLOBALS['store']===$stored&&$extractCalls===1&&$listCalls===1&&MAD4B_SCP_Context_Authority::$writes===0,
  'terminal change failure rewrote checkpoint or reprocessed content');
 echo "PASS sealed change observation: 450 changes, 18 pages, three batches, 9 integration checks\n";
+
+// Large diagnostic inventory: actual encrypted checkpoint and CAS. No real network.
+$bulkScope=$scope;$bulkScope['checkpoint_owner']='bulk-deferred-fixture';
+$GLOBALS['store']=array();$bulkNormalize=0;$bulkList=0;
+$bulkProvider=static function($action,$data)use(&$bulkNormalize,&$bulkList){
+ if($action==='begin')return 'bulk-fixture-token';
+ if($action==='revalidate'||$action==='verify')return true;
+ if($action==='normalize'){++$bulkNormalize;return new WP_Error('unexpected_fetch');}
+ if($action==='list'){
+  ++$bulkList;$offset=$data['token']===''?0:(int)$data['token'];$files=[];
+  for($i=$offset;$i<min($offset+25,525);++$i)$files[]=['id'=>'bulk-'.$i,'name'=>'Large '.$i,'mimeType'=>'application/zip','size'=>'20000000','parents'=>['folder-root']];
+  return ['files'=>$files,'nextPageToken'=>$offset+25<525?(string)($offset+25):''];
+ }
+ return new WP_Error('unexpected');
+};
+$bulk=$c::run($bulkScope,$root,true,'',false,$bulkProvider);$steps=0;
+while(is_array($bulk)&&!$bulk['inventory_complete']&&$steps++<250){
+ $prev=$bulk;$bulk=$c::run($bulkScope,$root,true,$prev['scan_cursor'],false,$bulkProvider);
+ assert_scan(is_array($bulk),'large inventory continuation failed');
+ assert_scan($bulk['deferred_count']-$prev['deferred_count']<=8,'metadata step exceeded work budget');
+}
+assert_scan(is_array($bulk)&&$bulk['inventory_complete']&&!$bulk['complete']&&$bulk['deferred_count']===525&&$bulk['asset_count']===0,'large inventory truncated or falsely normalized');
+assert_scan($bulkNormalize===0&&$bulkList===21,'oversized metadata caused fetch or duplicate listing');
+assert_scan($bulk['deferred_intake_triage']['intake_routes']['archive_expansion_and_rights']===525&&$bulk['deferred_intake_triage']['automatic_approval_count']===0&&!$bulk['registry_mutation_performed'],'triage authority or count mismatch');
+$triage=$c::deferred_intake_triage([['mime_type'=>'image/svg+xml'],['mime_type'=>'application/vnd.google-apps.drawing'],['mime_type'=>'image/png'],['mime_type'=>'font/woff'],['mime_type'=>'text/csv'],['mime_type'=>'application/x-msdownload'],['mime_type'=>'application/pdf']]);
+assert_scan($triage['visual_count']===3&&$triage['asset_count']===7&&$triage['intake_routes']['executable_quarantine']===1&&$triage['published_count']===0,'deferred category mapping failed');
+echo "PASS: 525-file sealed inventory, bounded metadata batching, non-authorizing deferred triage\n";
