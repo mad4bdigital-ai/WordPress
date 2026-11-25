@@ -105,6 +105,9 @@ final class MAD4B_SCP_Schema_Lifecycle {
 	}
 
 	public static function reconcile_scheduled() {
+		// An already-applied schema has no work to defer or reschedule.
+		// Pending schema work still passes the original restart grace and lease.
+		if ( ! self::needs_reconciliation() ) return;
 		$grace = self::restart_grace();
 		if ( ! empty( $grace['active'] ) ) {
 			$not_before = isset( $grace['resume_not_before'] ) ? absint( $grace['resume_not_before'] ) : 0;
