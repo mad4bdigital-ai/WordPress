@@ -66,10 +66,27 @@ final class MAD4B_SCP_Resource_Constraint_Set {
 		$database = array();
 		foreach ( $tables as $table ) $database[] = array( 'table' => $table, 'columns' => $columns );
 
+		// Opt-in exact execution resource descriptors, not executable commands.
+		// Preserve the legacy resource digest for existing operations.
+		$execution = null;
+		if ( array_key_exists( 'execution_resource', $input ) ) {
+			$execution = self::execution_resource( $input['execution_resource'] );
+			if ( is_wp_error( $execution ) ) return $execution;
+		}
+		$database_target_count = count( $database );
+		if ( array_key_exists( 'database_resources', $input ) ) {
+			if ( ! empty( $table_values ) || ! empty( $column_values ) )
+				return new WP_Error( 'mad4b_resource_database_binding_ambiguous', 'Do not combine legacy database selectors with exact database resources.' );
+			$database = self::exact_database_resources( $input['database_resources'], (int) $config['limits']['max_resource_values'] );
+			if ( is_wp_error( $database ) ) return $database;
+			$database_target_count = 0;
+			foreach ( $database as $row ) $database_target_count += count( $row['row_key_sha256s'] );
+		}
+
 		$max_leaf = self::max_leaf_bytes( $input );
 		if ( $max_leaf > (int) $config['limits']['max_leaf_value_bytes'] ) return new WP_Error( 'mad4b_resource_value_too_large', 'Mutation input contains a value above the certified per-value bound.' );
 
-		$target_count = count( $post_ids ) + count( $term_ids ) + count( $provider_objects ) + count( $filesystem ) + count( $database );
+		$target_count = count( $post_ids ) + count( $term_ids ) + count( $provider_objects ) + count( $filesystem ) + $database_target_count + ( null === $execution ? 0 : 1 );
 		if ( 0 === $target_count ) $target_count = max( 1, count( $post_types ) + count( $taxonomies ) );
 		if ( $target_count > (int) $config['limits']['max_resource_values'] ) return new WP_Error( 'mad4b_resource_set_too_large', 'Compiled mutation resource set exceeds the certified target bound.' );
 
@@ -82,6 +99,7 @@ final class MAD4B_SCP_Resource_Constraint_Set {
 			'database' => $database,
 			'provider_objects' => array_map( static function ( $id ) use ( $provider ) { return array( 'provider_id' => $provider, 'object_id' => $id ); }, $provider_objects ),
 		);
+		if ( null !== $execution ) $resources['execution'] = $execution;
 		$limits = array(
 			'mutation_count_max' => $target_count,
 			'canonical_input_bytes_max' => strlen( $json ),
@@ -203,6 +221,47 @@ final class MAD4B_SCP_Resource_Constraint_Set {
 		$out = array_values( array_unique( $out ) );
 		sort( $out, SORT_STRING );
 		return $out;
+	}
+
+	private static function execution_resource( $row ) {
+		$error = static function () { return new WP_Error( 'mad4b_resource_execution_binding_invalid', 'Exact shell or SQL execution resource identity is required.' ); };
+		if ( ! is_array( $row ) || count( $row ) !== 4 || ! isset( $row['kind'], $row['target_id'], $row['payload_sha256'], $row['context_sha256'] ) ) return $error();
+		if ( ! in_array( $row['kind'], array( 'shell', 'sql' ), true ) ||
+			 ! is_string( $row['target_id'] ) || ! preg_match( '/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/D', $row['target_id'] ) ) return $error();
+		foreach ( array( 'payload_sha256', 'context_sha256' ) as $field )
+			if ( ! is_string( $row[$field] ) || ! preg_match( '/^[a-f0-9]{64}$/D', $row[$field] ) ) return $error();
+		return array( 'kind' => $row['kind'], 'target_id' => $row['target_id'],
+			'payload_sha256' => $row['payload_sha256'], 'context_sha256' => $row['context_sha256'] );
+	}
+
+	private static function exact_database_resources( $resources, $limit ) {
+		$error = static function () { return new WP_Error( 'mad4b_resource_database_exact_binding_invalid', 'Database resources require exact table, columns, and bounded provider row-key digests.' ); };
+		if ( ! is_array( $resources ) || empty( $resources ) || ! array_is_list( $resources ) || count( $resources ) > $limit ) return $error();
+		$out = array(); $total = 0;
+		foreach ( $resources as $row ) {
+			if ( ! is_array( $row ) || count( $row ) !== 3 || ! isset( $row['table'], $row['columns'], $row['row_key_sha256s'] ) ) return $error();
+			$table = $row['table'];
+			if ( ! is_string( $table ) || ! preg_match( '/^[A-Za-z_][A-Za-z0-9_]{0,63}$/D', $table ) || isset( $out[ strtolower( $table ) ] ) ) return $error();
+			$columns = $row['columns']; $keys = $row['row_key_sha256s'];
+			if ( ! is_array( $columns ) || ! array_is_list( $columns ) || ! $columns || count( $columns ) > $limit ||
+				 ! is_array( $keys ) || ! array_is_list( $keys ) || ! $keys || count( $keys ) > $limit ) return $error();
+			$seen = array();
+			foreach ( $columns as $column ) {
+				if ( ! is_string( $column ) || ! preg_match( '/^[A-Za-z_][A-Za-z0-9_]{0,63}$/D', $column ) || isset( $seen[ strtolower( $column ) ] ) ) return $error();
+				$seen[ strtolower( $column ) ] = true;
+			}
+			$seen = array();
+			foreach ( $keys as $key ) {
+				if ( ! is_string( $key ) || ! preg_match( '/^[a-f0-9]{64}$/D', $key ) || isset( $seen[ $key ] ) ) return $error();
+				$seen[ $key ] = true;
+			}
+			$total += count( $keys );
+			if ( $total > $limit ) return $error();
+			sort( $columns, SORT_STRING ); sort( $keys, SORT_STRING );
+			$out[ strtolower( $table ) ] = array( 'table' => $table, 'columns' => $columns, 'row_key_sha256s' => $keys );
+		}
+		ksort( $out, SORT_STRING );
+		return array_values( $out );
 	}
 
 	private static function database_identifiers( array $values, $kind ) {

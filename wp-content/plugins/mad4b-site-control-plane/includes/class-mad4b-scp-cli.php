@@ -56,13 +56,61 @@ final class MAD4B_SCP_CLI {
 
 	public static function diagnostics_schema( $args = array(), $assoc_args = array() ) {
 		unset( $args, $assoc_args );
+		$binding = self::schema_diagnostic_binding();
 		$status = class_exists( 'MAD4B_SCP_Schema' )
 			? MAD4B_SCP_Schema::status( true )
 			: array( 'ready' => false, 'reason' => 'schema_service_unavailable' );
+		$after = self::schema_diagnostic_binding();
+		$verified = ! is_wp_error( $binding ) && ! is_wp_error( $after ) && $binding === $after;
 		self::emit( array(
 			'contract' => 'mad4b.cli-schema-diagnostic.v1',
 			'diagnostic' => $status,
+			'execution_resource_evidence' => array(
+				'contract' => 'mad4b.cli-schema-execution-evidence.v1',
+				'state' => $verified ? 'MATCHED_NATIVE_READ_CONTEXT' : 'CONTEXT_UNVERIFIED_OR_CHANGED',
+				'resource_set_sha256' => $verified ? $binding['resource_set_sha256'] : '',
+				'table_count' => $verified ? $binding['table_count'] : 0,
+				'authorizing' => false, 'mutation_performed' => false,
+			),
 		) );
+	}
+
+	/** Observe actual native schema diagnostic context, not user supplied SQL. */
+	private static function schema_diagnostic_binding() {
+		if ( ! class_exists( 'MAD4B_SCP_Schema' ) ||
+			 ! class_exists( 'MAD4B_SCP_Database_Topology' ) ||
+			 ! class_exists( 'MAD4B_SCP_Resource_Constraint_Set' ) )
+			return new WP_Error( 'mad4b_schema_diagnostic_binding_unavailable', 'Native diagnostic dependencies unavailable.' );
+		$writer = MAD4B_SCP_Database_Topology::status( true );
+		if ( ! is_array( $writer ) || true !== ( $writer['ready'] ?? false ) ||
+			 true !== ( $writer['read_your_writes'] ?? false ) )
+			return new WP_Error( 'mad4b_schema_diagnostic_writer_unverified', 'Native diagnostic writer is not verified.' );
+		$tables = array_values( MAD4B_SCP_Schema::tables() );
+		$source = hash_file( 'sha256', __FILE__ );
+		$schema_source = ( new ReflectionClass( 'MAD4B_SCP_Schema' ) )->getFileName();
+		$schema_sha = is_string( $schema_source ) ? hash_file( 'sha256', $schema_source ) : false;
+		if ( ! is_string( $source ) || ! is_string( $schema_sha ) || ! $tables )
+			return new WP_Error( 'mad4b_schema_diagnostic_source_unverified', 'Diagnostic code or table identity unavailable.' );
+		foreach ( array( 'server_fingerprint', 'connection_fingerprint' ) as $field )
+			if ( ! is_string( $writer[$field] ?? null ) || ! preg_match( '/^[a-f0-9]{64}$/D', $writer[$field] ) )
+				return new WP_Error( 'mad4b_schema_diagnostic_writer_unverified', 'Native diagnostic writer is not verified.' );
+		$sets = array();
+		foreach ( $tables as $table ) {
+			if ( ! is_string( $table ) || ! preg_match( '/^[A-Za-z_][A-Za-z0-9_]{0,63}$/D', $table ) || isset( $sets[$table] ) )
+				return new WP_Error( 'mad4b_schema_diagnostic_table_invalid', 'Owned diagnostic table identity invalid.' );
+			$set = MAD4B_SCP_Resource_Constraint_Set::compile( 'mad4b/schema-diagnostics-read', 'core', array(
+				'database_table' => $table,
+				'execution_resource' => array( 'kind' => 'sql',
+					'target_id' => 'database:' . $writer['server_fingerprint'],
+					'payload_sha256' => hash( 'sha256', $source . $schema_sha . 'schema.status.deep.v1' ),
+					'context_sha256' => $writer['connection_fingerprint'] ),
+			) );
+			if ( is_wp_error( $set ) ) return $set;
+			$sets[$table] = $set['resource_set_sha256'];
+		}
+		ksort( $sets, SORT_STRING );
+		return array( 'resource_set_sha256' => hash( 'sha256', wp_json_encode( $sets ) ),
+			'table_count' => count( $sets ) );
 	}
 
 	public static function diagnostics_runtime( $args = array(), $assoc_args = array() ) {

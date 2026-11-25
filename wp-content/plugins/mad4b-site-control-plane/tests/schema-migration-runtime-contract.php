@@ -155,6 +155,23 @@ final class MAD4B_Test_Schema_WPDB {
 }
 $GLOBALS['wpdb'] = new MAD4B_Test_Schema_WPDB();
 
+// Isolated database identity fixture: the real native compiler remains loaded.
+final class MAD4B_SCP_Database_Topology {
+    public static $drift = false;
+    public static function assert_write_ready($refresh=true) {
+        return ['server_fingerprint'=>str_repeat('a',64),'connection_fingerprint'=>str_repeat('b',64)];
+    }
+    public static function assert_same_writer(array $expected) {
+        return self::$drift ? new WP_Error('fixture_writer_drift') : true;
+    }
+}
+final class MAD4B_SCP_Database_Transaction_Guard {
+    public static $nested = false;
+    public static function assert_no_external_transaction() {
+        return self::$nested ? new WP_Error('fixture_nested_transaction') : true;
+    }
+}
+require dirname( __DIR__ ) . '/includes/class-mad4b-scp-resource-constraint-set.php';
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-schema.php';
 
 function mad4b_schema_assert( $condition, $message, $context = null ) {
@@ -197,6 +214,19 @@ function mad4b_schema_assert_receipt( $from, $run_type ) {
 	mad4b_schema_assert( 64 === strlen( (string) ( $receipt['target_integrity_token'] ?? '' ) ), 'Receipt target integrity token missing.', $receipt );
 	mad4b_schema_assert( 64 === strlen( (string) ( $receipt['physical_integrity_sha256'] ?? '' ) ), 'Receipt physical-integrity digest missing.', $receipt );
 }
+
+// Binding errors must stop before native DDL and leave version unchanged.
+foreach (['nested','drift'] as $failure) {
+    mad4b_schema_reset_fixture(6);
+    $before=$GLOBALS['mad4b_schema_dbdelta_calls'];
+    MAD4B_SCP_Database_Transaction_Guard::$nested=($failure==='nested');
+    MAD4B_SCP_Database_Topology::$drift=($failure==='drift');
+    $denied=MAD4B_SCP_Schema::install_or_upgrade();
+    mad4b_schema_assert(is_wp_error($denied) && $GLOBALS['mad4b_schema_dbdelta_calls']===$before
+        && 6===(int)get_option(MAD4B_SCP_Schema::OPTION), 'Binding failure prevents DDL: '.$failure);
+}
+MAD4B_SCP_Database_Transaction_Guard::$nested=false;
+MAD4B_SCP_Database_Topology::$drift=false;
 
 // A blocked NULLability DDL must stop before any migration readiness.
 // This is a real effect in MariaDB and must never be mocked as a PASS.
