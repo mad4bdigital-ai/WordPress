@@ -852,6 +852,30 @@ def executor(plan: dict, policy: dict, approval: dict,
     return result
 
 
+def host_preflight_plan(request,catalog):
+    """Use the existing publisher read-only surface; never route to a worker."""
+    import host_source_create_contract as create
+    if isinstance(request,dict) and request.get('contract')==create.REQUEST:
+        return create.plan_request(request,catalog)
+    return host_source.create_host_plan(request,catalog)
+
+
+def host_preflight_verify(plan,catalog):
+    import host_source_create_contract as create
+    if isinstance(plan,dict) and plan.get('contract')==create.CONTRACT:
+        create.verify_candidate(plan,catalog)
+        return {'state':'EXACT_HOST_CREATE_CANDIDATE_PREFLIGHT_VERIFIED',
+                'plan_sha256':plan['plan_sha256'],
+                'original_312_verified':False,
+                'original_313_receipt_signed':False,
+                'execution_enabled':False,'publication_authorized':False}
+    host_source.verify_host_plan(plan,catalog)
+    return {'state':'EXACT_HOST_GIT_SOURCE_PREFLIGHT_VERIFIED',
+            'plan_sha256':plan['plan_sha256'],
+            'original_312_verified':False,'original_313_receipt_signed':False,
+            'publication_authorized':False}
+
+
 def main():
     parser=argparse.ArgumentParser(description="Dynamic enrolled local source publisher")
     parser.add_argument("action",choices=("status","plan","verify",
@@ -897,18 +921,13 @@ def main():
             if not args.request or args.plan:
                 raise Denied("HOST_SOURCE_REQUEST_REQUIRED")
             request=json.loads(args.request.read_text())
-            plan=host_source.create_host_plan(request,catalog)
+            plan=host_preflight_plan(request,catalog)
             print(json.dumps(plan,sort_keys=True,indent=2))
         else:
             if not args.plan or args.request:
                 raise Denied("HOST_SOURCE_PLAN_REQUIRED")
             plan=json.loads(args.plan.read_text())
-            host_source.verify_host_plan(plan,catalog)
-            print(json.dumps({"state":"EXACT_HOST_GIT_SOURCE_PREFLIGHT_VERIFIED",
-                "plan_sha256":plan["plan_sha256"],
-                "original_312_verified":False,
-                "original_313_receipt_signed":False,
-                "publication_authorized":False},sort_keys=True))
+            print(json.dumps(host_preflight_verify(plan,catalog),sort_keys=True))
         return 0
     policy=checked_policy()
     if args.action=="plan":

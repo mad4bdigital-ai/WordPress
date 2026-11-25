@@ -1,0 +1,49 @@
+"""Exercise the original publisher's read-only CLI with isolated owner fixtures."""
+import contextlib,io,json,sys,unittest
+from unittest.mock import patch
+import native_source_publisher as publisher
+import native_host_source_ownership as owner
+import host_source_create_contract as create
+import test_host_source_lifecycle_review as fixtures
+
+class PublisherCreatePreflight(unittest.TestCase):
+    setUp=fixtures.LifecycleReview.setUp
+    row=fixtures.LifecycleReview.row
+    def req(self):
+        return {'contract':create.REQUEST,'git_commit':self.commit,
+                'owner_id':'native-test','files':[self.row('new.py')]}
+    def cli(self,action,payload):
+        arg='--request' if action=='host-plan' else '--plan'
+        path=self.base/'input.json';path.write_text(json.dumps(payload))
+        output=io.StringIO()
+        with patch.object(owner,'checked_host_catalog',return_value=self.catalog),patch.object(sys,'argv',['publisher',action,arg,str(path)]),contextlib.redirect_stdout(output):
+            self.assertEqual(publisher.main(),0)
+        return json.loads(output.getvalue())
+    def test_original_cli_create_plan_and_verify_read_only(self):
+        p=self.cli('host-plan',self.req())
+        r=self.cli('host-verify',p)
+        self.assertEqual(p['contract'],create.CONTRACT)
+        self.assertEqual(r['state'],'EXACT_HOST_CREATE_CANDIDATE_PREFLIGHT_VERIFIED')
+        self.assertEqual(r['plan_sha256'],p['plan_sha256'])
+        for k in ('execution_enabled','publication_authorized','original_312_verified','original_313_receipt_signed'):
+            self.assertFalse(r[k])
+        self.assertFalse((self.target/'new.py').exists())
+    def test_original_v1_cli_unchanged(self):
+        req={'contract':owner.REQUEST,'git_commit':self.commit,'owner_id':'native-test',
+             'files':[{'source':'old.py','target':'old.py','expected_before_sha256':owner.digest((self.target/'old.py').read_bytes())}]}
+        p=self.cli('host-plan',req)
+        self.assertEqual(p['contract'],owner.PLAN)
+        self.assertEqual(self.cli('host-verify',p)['state'],'EXACT_HOST_GIT_SOURCE_PREFLIGHT_VERIFIED')
+    def test_unknown_contract_not_promoted(self):
+        req=self.req();req['contract']='unknown'
+        with self.assertRaises(owner.HostSourceDenied):self.cli('host-plan',req)
+    def test_create_request_cannot_supply_authority(self):
+        req=self.req();req['execution_enabled']=True
+        with self.assertRaisesRegex(ValueError,'REQUEST_INVALID'):self.cli('host-plan',req)
+    def test_appearance_after_planning_rejected(self):
+        p=self.cli('host-plan',self.req())
+        (self.target/'new.py').write_text('other')
+        with self.assertRaisesRegex(ValueError,'EXACT_CLAIM_AND_ABSENCE'):self.cli('host-verify',p)
+    def test_v1_signed_plan_parser_rejects_create(self):
+        p=self.cli('host-plan',self.req())
+        with self.assertRaises(owner.HostSourceDenied):owner.verify_host_plan(p,self.catalog)
