@@ -129,3 +129,20 @@ foreach ( $expected as $ability => $provider ) {
         'Current Staging review can retire exactly its stale version: ' . $ability );
 }
 echo "PASS: 38 reviewed Staging pairs classified by execution purpose; shared company providers match Production, no grants\n";
+
+// The same original per-grant receipt paths must preserve the actual scoped
+// environment in both the write and the enrollment transport audit events.
+// This is a source contract test, not a live grant creation test.
+$source=file_get_contents(dirname(__DIR__).'/includes/class-mad4b-scp-staging-write-grant-reconciliation.php');
+foreach (array('mad4b/exact-staging-write-grant-reconciled','mad4b/exact-staging-transport-grant-reconciled') as $event) {
+    $start=strpos($source,"MAD4B_SCP_Audit::record( '".$event."'");
+    verify_grants($start!==false,'Original audit event retained: '.$event);
+    $end=strpos($source,"), 'ok' );",$start);
+    verify_grants($end!==false,'Original audit event boundary: '.$event);
+    $body=substr($source,$start,$end-$start);
+    verify_grants(strpos($body,"'environment' => \$environment,")!==false
+        && strpos($body,"'environment' => 'staging',")===false
+        && strpos($body,"'production_mutation' => 'production' === \$environment,")!==false,
+        'Audit metadata follows actual environment without changing the original event name: '.$event);
+}
+echo "PASS: both original grant audit events bind actual environment; no grant executed\n";

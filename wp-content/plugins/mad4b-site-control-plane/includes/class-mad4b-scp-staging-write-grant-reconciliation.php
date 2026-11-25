@@ -915,10 +915,11 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation {
 					'server_id' => 'mad4b-write',
 					'ability' => $ability,
 					'provider' => $provider,
-					'environment' => 'staging',
+					'environment' => $environment,
 					'grant_id' => (int) $grant['id'],
 					'source_commit_sha' => $current_sha,
 					'write_inventory_fingerprint' => (string) $inventory['fingerprint'],
+					'production_mutation' => 'production' === $environment,
 				), 'ok' );
 				if ( is_wp_error( $grant_audit ) ) {
 					$rollback = self::rollback_transaction( $agent, $created_ids, $authority_checkpoint, array(), empty( $revoked_stale_ids ) );
@@ -1007,7 +1008,7 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation {
 					'server_id' => 'mad4b-chatgpt',
 					'ability' => $ability,
 					'provider' => $provider,
-					'environment' => 'staging',
+					'environment' => $environment,
 					'grant_id' => (int) $grant['id'],
 					'source_commit_sha' => $current_sha,
 					'transport_inventory_fingerprint' => (string) $transport_inventory['fingerprint'],
