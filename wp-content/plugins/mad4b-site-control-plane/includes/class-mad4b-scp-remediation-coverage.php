@@ -50,7 +50,7 @@ final class MAD4B_SCP_Remediation_Coverage {
         $adapters = is_object( $registry ) && method_exists( $registry, 'all' )
             ? $registry->all() : array();
         $out = array();
-        foreach ( array_slice( array_values( array_unique( $ids ) ), 0, self::MAX_PROVIDERS ) as $id ) {
+        foreach ( array_values( array_unique( $ids ) ) as $id ) {
             if ( ! self::provider_slug( $id, false ) ) continue;
             $adapter = isset( $adapters[ $id ] ) ? $adapters[ $id ] : null;
             $read = array(); $write = array(); $reversible = array();
@@ -58,10 +58,10 @@ final class MAD4B_SCP_Remediation_Coverage {
                 $names = $adapter->ability_names();
                 if ( is_array( $names ) ) {
                     $read = isset( $names['read'] ) && is_array( $names['read'] )
-                        ? array_slice( array_values( $names['read'] ), 0, 32 ) : array();
+                        ? array_values( $names['read'] ) : array();
                     foreach ( array( 'admin', 'content', 'write' ) as $lane )
                         if ( isset( $names[ $lane ] ) && is_array( $names[ $lane ] ) )
-                            $write = array_merge( $write, array_slice( $names[ $lane ], 0, 32 ) );
+                            $write = array_merge( $write, array_values( $names[ $lane ] ) );
                 }
                 if ( method_exists( $adapter, 'reversible_contracts' ) ) {
                     $raw = $adapter->reversible_contracts();

@@ -121,3 +121,7 @@ MAD4B_SCP_Policy::$read = false;
 check( is_wp_error( MAD4B_SCP_Root_Cause_Resolver::inspect( $seed ) ),
     'read permission enforced' );
 echo "CROSS_PROVIDER_REMEDIATION_RUNTIME_PASS\n";
+
+$ids=array();for($i=0;$i<80;$i++)$ids[]='provider-'.$i;
+$inventory=MAD4B_SCP_Remediation_Coverage::inventory_snapshot($ids);
+check(count($inventory)===80&&!$inventory[79]['automatic_write_allowed'],'complete remediation inventory, no grant');

@@ -92,7 +92,6 @@ final class MAD4B_SCP_MCP_Provider_Readiness_Matrix {
         $id=sanitize_key((string)$provider);
         if(!preg_match('/^[a-z][a-z0-9_-]{0,63}$/D',$id))return '';
         if(!isset($items[$id])){
-            if(count($items)>=self::MAX_PROVIDERS)return '';
             $items[$id]=array(
                 'provider_id'=>$id,'evidence_sources'=>array(),
                 'local_ability_count'=>0,'transport_declaration_count'=>0,
@@ -158,7 +157,7 @@ final class MAD4B_SCP_MCP_Provider_Readiness_Matrix {
         $policy=self::policy();$providers=array();
         $descriptors=class_exists('MAD4B_SCP_Provider_Transport_Registry',false)
             ? MAD4B_SCP_Provider_Transport_Registry::descriptors():array();
-        foreach(array_slice((array)$descriptors,0,self::MAX_PROVIDERS) as $row){
+        foreach((array)$descriptors as $row){
             if(!is_array($row))continue;
             $id=self::ensure($providers,$row['provider_id']??'','transport_registry');
             if($id==='')continue;
@@ -168,7 +167,7 @@ final class MAD4B_SCP_MCP_Provider_Readiness_Matrix {
                 $providers[$id]['transport_kinds'][]=$kind;
         }
         $peers=class_exists('MAD4B_SCP_MCP_Hybrid',false)?MAD4B_SCP_MCP_Hybrid::manifest():array();
-        foreach(array_slice((array)$peers,0,24,true) as $peer_id=>$peer){
+        foreach((array)$peers as $peer_id=>$peer){
             if(!is_array($peer))continue;
             $id=self::ensure($providers,$peer_id,'operator_pinned_peer_manifest');
             if($id==='')continue;
@@ -195,7 +194,7 @@ final class MAD4B_SCP_MCP_Provider_Readiness_Matrix {
         if(function_exists('wp_get_abilities')) {
             $registry=wp_get_abilities();
             if(is_array($registry))foreach($registry as $name=>$ability){
-                if(++$abilities>self::MAX_ABILITIES)break;
+                ++$abilities;
                 if(!is_string($name)||!preg_match('~^([a-z][a-z0-9_-]{0,63})/[a-z0-9._/-]{1,191}$~D',$name,$matches))continue;
                 if($matches[1]==='mad4b')continue;
                 $id=self::ensure($providers,$matches[1],'registered_wordpress_ability');
@@ -245,7 +244,7 @@ final class MAD4B_SCP_MCP_Provider_Readiness_Matrix {
                 ?(string)(MAD4B_SCP_Site_Profile::status()['site_uuid']??''):'',
             'environment'=>wp_get_environment_type(),
             'provider_count'=>count($result),
-            'observed_ability_count'=>min($abilities,self::MAX_ABILITIES),
+            'observed_ability_count'=>$abilities,
             'pinned_external_peer_count'=>count((array)$peers),
             'shared_mcp_runtime'=>$runtime,
             'provider_policy_contract'=>self::POLICY_CONTRACT,

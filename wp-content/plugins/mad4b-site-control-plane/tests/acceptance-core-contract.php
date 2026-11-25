@@ -116,3 +116,11 @@ $multi_plan = $multi->plan( array( 'profile_id' => 'tours' ) );
 expect_true( 'blocked' === $multi_plan['state'] && in_array( 'provider_id_required', $multi_plan['blocking_reasons'], true ), 'multiple providers require explicit provider selection' );
 
 echo "MAD4B Acceptance Core contract smoke passed.\n";
+
+$large=array();for($i=0;$i<75;$i++)$large['provider-'.$i]=safe_provider('provider-'.$i);
+$GLOBALS['mad4b_acceptance_test_providers']=$large;
+expect_true(count($registry->all())===75&&$registry->inventory()['provider_count']===75,'full live provider inventory');
+$large['duplicate']=safe_provider('provider-74');$GLOBALS['mad4b_acceptance_test_providers']=$large;
+expect_true($registry->resolve('provider-74')===null,'duplicate late provider not selected');
+$duplicates=array_filter($registry->inventory()['providers'],static function($row){return in_array('provider_id_duplicate',$row['blocking_reasons'],true);});
+expect_true(count($duplicates)===2,'both duplicate rows visible');

@@ -28,7 +28,7 @@ final class MAD4B_SCP_Browser_Acceptance_Provider_Registry {
 
 	public function inventory() {
 		$raw = function_exists( 'apply_filters' ) ? apply_filters( 'mad4b_browser_acceptance_providers', array() ) : array();
-		if ( ! is_array( $raw ) || count( $raw ) > self::MAX_PROVIDERS ) return array(
+		if ( ! is_array( $raw ) ) return array(
 			'contract' => self::CONTRACT, 'authorizing' => false, 'read_only' => true,
 			'provider_count' => 0,
 			'providers' => array( array(
@@ -66,6 +66,8 @@ final class MAD4B_SCP_Browser_Acceptance_Provider_Registry {
 			'authorizing' => false,
 			'read_only' => true,
 			'provider_count' => count( $items ),
+            'selection_capacity_exceeded' => count($raw)>self::MAX_PROVIDERS,
+            'inventory_complete' => true,
 			'providers' => $items,
 		);
 	}

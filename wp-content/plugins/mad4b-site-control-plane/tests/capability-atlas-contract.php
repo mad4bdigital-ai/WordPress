@@ -78,4 +78,9 @@ $degraded = MAD4B_SCP_Capability_Atlas::compose( $browser, $partial );
 atlas_assert( ! $degraded['complete'] && $degraded['partial'] === true &&
     $degraded['count'] > 0 && ! $degraded['execution_allowed'],
     'unmapped plugin family keeps safe observed candidates visible without certification' );
+$large=$browser;$large['providers']=array();$large['provider_count']=40;
+for($i=0;$i<40;$i++){$row=$browser['providers'][0];$row['provider_id']='vendor-'.$i;$row['capabilities']['capabilities']=array();for($j=0;$j<70;$j++)$row['capabilities']['capabilities'][]='browser.cap-'.$i.'-'.$j;$large['providers'][]=$row;}
+$large_plugin=$plugin;$large_plugin['items']=array();$large_plugin['count']=250;for($i=0;$i<250;$i++)$large_plugin['items'][]=array('plugin_file'=>'plugin-'.$i.'/main.php','functional_family_key'=>'family-'.$i);
+$large_result=MAD4B_SCP_Capability_Atlas::compose($large,$large_plugin);atlas_assert($large_result['complete']&&$large_result['count']===3050&&!$large_result['release_ready'],'full atlas above historical ceilings');
+$large['registry']=array('selection_capacity_exceeded'=>true);atlas_assert(!MAD4B_SCP_Capability_Atlas::compose($large,$large_plugin)['complete'],'operational capacity blocker stays visible');
 echo "MAD4B_CAPABILITY_ATLAS_CONTRACT: PASS\n";

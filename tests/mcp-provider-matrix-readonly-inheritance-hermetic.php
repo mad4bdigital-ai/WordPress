@@ -128,3 +128,6 @@ assert_mcp($against['provider']['inherited_policy']['require_real_initialize']==
 assert_mcp($GLOBALS['mcp_writes']===0,'Readiness must not touch WordPress configuration');
 unlink($policyPath);rmdir($tmp.'/config');rmdir($tmp);
 echo "PASS: MCP_PROVIDER_MATRIX_SOURCE discovery without handshake and hostile policy overrides\n";
+
+$GLOBALS['mcp_php_abilities']=array();for($i=0;$i<2300;$i++)$GLOBALS['mcp_php_abilities']['vendor-'.($i%120).'/ability-'.$i]=array();
+$large=$c::matrix();assert_mcp($large['observed_ability_count']===2300&&isset($large['providers']['vendor-119'])&&$large['provider_count']>=120&&!$large['write_authorized'],'complete inventory beyond old limits');

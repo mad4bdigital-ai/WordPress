@@ -8,11 +8,16 @@ final class MAD4B_SCP_Acceptance_Provider_Registry {
 
 	public function all() {
 		$raw = function_exists( 'apply_filters' ) ? apply_filters( 'mad4b_live_acceptance_providers', array() ) : array();
-		$raw = is_array( $raw ) ? array_slice( $raw, 0, self::MAX_PROVIDERS, true ) : array();
+		$raw = is_array( $raw ) ? $raw : array();
 		$providers = array();
+        $seen=array();
 		foreach ( $raw as $key => $candidate ) {
 			$validated = $this->validate_provider( $key, $candidate );
-			if ( ! empty( $validated['valid'] ) ) $providers[ $validated['provider_id'] ] = $validated;
+            if ( ! empty( $validated['valid'] ) ) {
+                $id=$validated['provider_id'];
+                if(isset($seen[$id]))unset($providers[$id]);else $providers[$id]=$validated;
+                $seen[$id]=true;
+            }
 		}
 		ksort( $providers, SORT_STRING );
 		return $providers;
@@ -20,7 +25,7 @@ final class MAD4B_SCP_Acceptance_Provider_Registry {
 
 	public function inventory() {
 		$raw = function_exists( 'apply_filters' ) ? apply_filters( 'mad4b_live_acceptance_providers', array() ) : array();
-		$raw = is_array( $raw ) ? array_slice( $raw, 0, self::MAX_PROVIDERS, true ) : array();
+		$raw = is_array( $raw ) ? $raw : array();
 		$items = array();
 		foreach ( $raw as $key => $candidate ) {
 			$validated = $this->validate_provider( $key, $candidate );
@@ -32,6 +37,8 @@ final class MAD4B_SCP_Acceptance_Provider_Registry {
 				'descriptor' => ! empty( $validated['valid'] ) ? $validated['descriptor'] : array(),
 			);
 		}
+        $counts=array();foreach($items as $item)if($item['valid'])$counts[$item['provider_id']]=($counts[$item['provider_id']]??0)+1;
+        foreach($items as &$item)if($item['valid']&&$counts[$item['provider_id']]>1){$item['valid']=false;$item['descriptor']=array();$item['blocking_reasons'][]='provider_id_duplicate';}unset($item);
 		usort( $items, static function ( $a, $b ) { return strcmp( (string) $a['provider_id'], (string) $b['provider_id'] ); } );
 		return array(
 			'contract' => self::CONTRACT,
