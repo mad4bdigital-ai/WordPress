@@ -102,6 +102,11 @@ final class MAD4B_SCP_AI_Review_Lifecycle {
         $source=MAD4B_SCP_Context_Authority::source((string)($asset['source_id']??''));
         if(!is_array($source) || ($source['provider']??'')!=='wordpress_media')
             return new WP_Error('mad4b_ai_evidence_provider_delegation_required','Use the original source provider to inspect this asset.',array('status'=>409));
+        $before=MAD4B_SCP_Context_Authority::review_queue();
+        if(!is_array($before)||!is_int($before['registry_revision']??null)
+            ||!is_string($before['authority_manifest_fingerprint']??null)
+            ||!preg_match('/^[a-f0-9]{64}$/D',$before['authority_manifest_fingerprint']))
+            return new WP_Error('mad4b_ai_evidence_registry_unverified','Exact review registry snapshot is unavailable.',array('status'=>409));
         $id=(int)($asset['file_id']??0);
         $path=$id>0 && get_post_type($id)==='attachment'?get_attached_file($id):false;
         $real=is_string($path)?realpath($path):false;
@@ -110,8 +115,8 @@ final class MAD4B_SCP_AI_Review_Lifecycle {
         if(!$real || !$base || strpos($real,$base.DIRECTORY_SEPARATOR)!==0 || is_link($path)
             || !is_file($real) || !is_readable($real) || filesize($real)>10485760)
             return new WP_Error('mad4b_ai_evidence_file_denied','Only bounded registered uploads may be inspected.',array('status'=>409));
-        $bytes=file_get_contents($real);
-        if(!is_string($bytes) || !hash_equals((string)($asset['content_hash']??''),hash('sha256',$bytes)))
+        $bytes=file_get_contents($real,false,null,0,10485761);
+        if(!is_string($bytes) || strlen($bytes)>10485760 || !hash_equals((string)($asset['content_hash']??''),hash('sha256',$bytes)))
             return new WP_Error('mad4b_ai_evidence_hash_drift','Source has changed. Rescan before review.',array('status'=>409));
         $mime=(string)get_post_mime_type($id);
         $normal=MAD4B_SCP_WordPress_Media_Context::normalize_bytes($mime,$bytes);
@@ -120,6 +125,12 @@ final class MAD4B_SCP_AI_Review_Lifecycle {
         if(empty($normal['content_complete']) || strlen($content)>262144 || trim($content)==='')
             return new WP_Error('mad4b_ai_evidence_incomplete','Normalized content is incomplete.',array('status'=>409));
         $queue=MAD4B_SCP_Context_Authority::review_queue();
+        $current=MAD4B_SCP_Context_Authority::asset($asset_id);
+        $current_source=MAD4B_SCP_Context_Authority::source((string)($asset['source_id']??''));
+        if(!is_array($queue)||($queue['registry_revision']??null)!==$before['registry_revision']
+            ||($queue['authority_manifest_fingerprint']??null)!==$before['authority_manifest_fingerprint']
+            ||$current!==$asset||$current_source!==$source)
+            return new WP_Error('mad4b_ai_evidence_registry_changed','Review evidence changed during extraction. Inspect the current registry again.',array('status'=>409));
         return array('contract'=>'mad4b.ai-review-evidence.v1','asset_id'=>$asset_id,
             'title'=>(string)($asset['title']??''),'category'=>(string)($asset['category']??''),
             'mime_type'=>$mime,'normalized_text'=>$content,'content_hash'=>$asset['content_hash'],

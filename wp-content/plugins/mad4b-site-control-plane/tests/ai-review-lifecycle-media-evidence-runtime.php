@@ -19,13 +19,14 @@ function get_attached_file($id){return $GLOBALS['attachment'];}
 function wp_get_upload_dir(){return ['basedir'=>$GLOBALS['fixture_dir']];}
 function get_post_mime_type($id){return 'text/plain';}
 class MAD4B_SCP_WordPress_Media_Context {
- static $complete=true;
- static function normalize_bytes($mime,$bytes){return ['normalized_text'=>$bytes,'content_complete'=>self::$complete];}
+ static $complete=true;static $during=null;
+ static function normalize_bytes($mime,$bytes){if(self::$during)call_user_func(self::$during);return ['normalized_text'=>$bytes,'content_complete'=>self::$complete];}
 }
 class MAD4B_SCP_Context_Authority {
  public static function asset($id){return $GLOBALS['asset'];}
  public static function source($id){return $GLOBALS['source'];}
- public static function review_queue(){return ['registry_revision'=>12,'authority_manifest_fingerprint'=>str_repeat('b',64)];}
+ public static $revision=12;public static $fingerprint;
+ public static function review_queue(){return ['registry_revision'=>self::$revision,'authority_manifest_fingerprint'=>self::$fingerprint??str_repeat('b',64)];}
 }
 function check($name,$condition){$GLOBALS['checks']++;if(!$condition){fwrite(STDERR,"FAIL $name\n");exit(1);}echo "PASS $name\n";}
 require dirname(__DIR__).'/includes/class-mad4b-scp-ai-review-lifecycle.php';
@@ -55,6 +56,17 @@ try{
  MAD4B_SCP_WordPress_Media_Context::$complete=false;
  check('incomplete_normalization_denied',is_wp_error($class::exact_media_evidence($GLOBALS['asset_id'])));
  MAD4B_SCP_WordPress_Media_Context::$complete=true;
+ MAD4B_SCP_WordPress_Media_Context::$during=static function(){++MAD4B_SCP_Context_Authority::$revision;};
+ check('registry_revision_drift_denied',is_wp_error($class::exact_media_evidence($GLOBALS['asset_id'])));
+ MAD4B_SCP_WordPress_Media_Context::$during=static function(){MAD4B_SCP_Context_Authority::$fingerprint=str_repeat('c',64);};
+ check('manifest_drift_denied',is_wp_error($class::exact_media_evidence($GLOBALS['asset_id'])));
+ MAD4B_SCP_WordPress_Media_Context::$during=static function(){$GLOBALS['asset']['category']='changed';};
+ check('asset_metadata_drift_denied',is_wp_error($class::exact_media_evidence($GLOBALS['asset_id'])));
+ MAD4B_SCP_WordPress_Media_Context::$during=static function(){$GLOBALS['source']['provider']='google_drive';};
+ check('source_drift_denied',is_wp_error($class::exact_media_evidence($GLOBALS['asset_id'])));
+ $GLOBALS['source']['provider']='wordpress_media';
+ MAD4B_SCP_WordPress_Media_Context::$during=null;
+ check('stable_new_observation_accepted',is_array($class::exact_media_evidence($GLOBALS['asset_id'])));
  check('no_publication_mutation',is_file($target)&&file_get_contents($target)==='Approved preview draft for review only.');
  echo 'SUMMARY pass='.$GLOBALS['checks'].' fail=0'."\n";
 }finally{
