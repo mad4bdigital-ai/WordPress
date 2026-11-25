@@ -16,7 +16,8 @@ final class MAD4B_SCP_Readiness_Scopes {
 
     public static function boot() {
         add_action('rest_api_init',array(__CLASS__,'routes'));
-        add_action('admin_menu',array(__CLASS__,'menu'),35);
+        if(class_exists('MAD4B_SCP_Admin_Route_Registry',false))
+            MAD4B_SCP_Admin_Route_Registry::schedule_submenu(array(__CLASS__,'menu'),35);
     }
     public static function can_manage() {
         return MAD4B_SCP_Readiness_Integrations::can_manage();
@@ -32,12 +33,12 @@ final class MAD4B_SCP_Readiness_Scopes {
         if($explicit)return $explicit;
         $id=absint($issue['object_id']??0);
         $type=(string)($issue['post_type']??'');
-        if($id&&defined('ICL_SITEPRESS_VERSION')&& !str_starts_with($type,'term:')) {
+        if($id&&defined('ICL_SITEPRESS_VERSION')&& 0!==strpos($type,'term:')) {
             $l=apply_filters('wpml_post_language_details',null,$id);
             if(is_array($l)&&!empty($l['language_code']))
                 return sanitize_key((string)$l['language_code']);
         }
-        if($id&&str_starts_with($type,'term:')&&defined('ICL_SITEPRESS_VERSION')){
+        if($id&&0===strpos($type,'term:')&&defined('ICL_SITEPRESS_VERSION')){
             $l=apply_filters('wpml_element_language_code',null,
                 array('element_id'=>$id,'element_type'=>'tax_'.substr($type,5)));
             if(is_string($l)&&$l)return sanitize_key($l);
@@ -381,6 +382,7 @@ final class MAD4B_SCP_Readiness_Scopes {
             'callback'=>array(__CLASS__,'rest_sync')));
     }
     public static function menu() {
+        if(!class_exists('MAD4B_SCP_Admin_Route_Registry',false)||!MAD4B_SCP_Admin_Route_Registry::register(self::PAGE,MAD4B_SCP_Readiness_Integrations::CAP))return;
         add_submenu_page('mad4b-company','Content Work Scopes','Content Work Scopes',
             MAD4B_SCP_Readiness_Integrations::CAP,self::PAGE,array(__CLASS__,'screen'));
     }

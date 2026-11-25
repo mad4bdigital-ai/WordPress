@@ -396,6 +396,7 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     "tests/staging-fixture-drafts-original-hermetic.php",
     "tests/readiness-draft-only-original-hermetic.php",
     "tests/readiness-scopes-events-original-hermetic.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/readiness-menu-source-convergence.php",
     # Exact non-authorizing first-party provider/owner fixtures, no live WordPress.
     "tests/company-cloudflare-admission-original-hermetic.php",
     "tests/company-email-routing-original-hermetic.php",
