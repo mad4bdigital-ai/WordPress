@@ -655,7 +655,11 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		if ( '' !== $group_by || $hierarchy ) {
 			ksort( $groups, SORT_STRING ); $total = count( $groups );
 			foreach ( array_slice( $groups, $offset, $limit, true ) as $key => $count )
-				$page[] = $hierarchy ? array('path'=>$paths[$key],'operation_count'=>$count,'drilldown_identity'=>$identity,'drilldown_filters'=>$filters,'drilldown_primary_filters'=>array_merge($primary_filters,$paths[$key])) : array( 'group' => (string) $key, 'operation_count' => $count );
+				$page[] = $hierarchy ? array('path'=>$paths[$key],'operation_count'=>$count,'drilldown_identity'=>$identity,'drilldown_filters'=>$filters,'drilldown_primary_filters'=>array_merge($primary_filters,$paths[$key])) : array(
+                    'group'=>(string)$key,'operation_count'=>$count,
+                    'drilldown_identity'=>$identity,'drilldown_filters'=>$filters,
+                    'drilldown_primary_filters'=>array_merge($primary_filters,array($group_by=>(string)$key)),
+                );
 		}
 		// Adapt to search breadth. A broad browse returns a compact page; a
 		// focused search can return more. The remaining matches stay discoverable.

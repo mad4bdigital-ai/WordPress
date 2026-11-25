@@ -110,6 +110,22 @@ final class MAD4B_SCP_Progressive_Requirements {
 			array( 'intent', 'limit', 'offset', 'operation_id', 'filters', 'group_by', 'include_descriptor', 'hierarchy', 'primary_filters', 'federated', 'identity', 'include_routing' ) ) )
 			return new WP_Error( 'mad4b_progressive_discovery_invalid',
 				'Only bounded discovery intent and pagination may be supplied.' );
+        // Internal PHP callers must observe the same bounded discovery
+        // contract as the registered Ability. Reject invalid values before
+        // enumerating providers or requesting any descriptor evidence.
+        foreach (array('intent'=>160,'operation_id'=>120,'identity'=>512) as $key=>$max) {
+            if (array_key_exists($key,$input) &&
+                (!is_string($input[$key]) || strlen($input[$key])>$max || preg_match('//u',$input[$key])!==1))
+                return new WP_Error('mad4b_progressive_discovery_invalid','Invalid discovery text input.');
+        }
+        foreach (array('include_descriptor','include_routing','federated') as $key) {
+            if (array_key_exists($key,$input) && !is_bool($input[$key]))
+                return new WP_Error('mad4b_progressive_discovery_invalid','Discovery flags must be boolean.');
+        }
+        if ((array_key_exists('offset',$input) && (!is_int($input['offset']) || $input['offset']<0))
+            || (array_key_exists('limit',$input) && (!is_int($input['limit']) || $input['limit']<1
+                || $input['limit']>MAD4B_SCP_Progressive_Operation_Discovery::MAX_PAGE_SIZE)))
+            return new WP_Error('mad4b_progressive_discovery_invalid','Invalid discovery page bounds.');
 		$fields=MAD4B_SCP_Progressive_Operation_Discovery::facet_fields();
 		$filters=$input['filters']??array();$group=$input['group_by']??'';
 		if(!is_array($filters)||array_diff(array_keys($filters),$fields)||!is_string($group)||($group!==''&&!in_array($group,$fields,true)))

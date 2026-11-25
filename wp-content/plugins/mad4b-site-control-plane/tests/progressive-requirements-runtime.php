@@ -350,6 +350,22 @@ foreach($g['results'] as $group){
  check($d['match_count']===$group['operation_count'],'Drilldown must reproduce exclusive group count');
 }
 
+// Single-level and hierarchical facets use identical exact primary
+// classification semantics, even when a provider has multiple memberships.
+$single=MAD4B_SCP_Progressive_Operation_Discovery::select($multi,'',100,0,array('provider'=>'b'),'provider');
+check(count($single['results'])===2,'Single-level provider groups distinct');
+foreach($single['results'] as $group){
+ $d=MAD4B_SCP_Progressive_Operation_Discovery::select($multi,'',100,0,$group['drilldown_filters'],'',array(),$group['drilldown_primary_filters'],$group['drilldown_identity']);
+ check($d['match_count']===$group['operation_count'],'Single-level drilldown preserves exclusive group count');
+}
+foreach(array(
+ array('intent'=>array('bad')),array('operation_id'=>42),array('intent'=>str_repeat('x',161)),
+ array('intent'=>"\xFF"),array('include_routing'=>'true'),array('include_descriptor'=>1),
+ array('federated'=>null),array('offset'=>-1),array('offset'=>'1'),array('limit'=>0),
+ array('limit'=>101),array('limit'=>1.5)
+) as $invalid) check(is_wp_error(MAD4B_SCP_Progressive_Requirements::discover($invalid)),'Direct caller malformed discovery input denied');
+$far=MAD4B_SCP_Progressive_Requirements::discover(array('offset'=>PHP_INT_MAX,'limit'=>1));
+check(!is_wp_error($far)&&$far['count']===0&&$far['next_offset']===null,'Huge offset remains a valid empty page without rewind');
 $canonical=MAD4B_SCP_Progressive_Operation_Discovery::select(array('operations'=>array(array('id'=>'x.y','executor'=>'vendor/execute','capability_family'=>'canonical_operation_registry'))),'',null,0);
 check($canonical['results'][0]['classification']['namespace']==='vendor'&&$canonical['results'][0]['classification']['provider_basis']==='ability_namespace_not_verified_provider','Canonical namespace must not imply provider verification');
 if(true){
