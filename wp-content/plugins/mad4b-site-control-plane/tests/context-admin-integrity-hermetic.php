@@ -27,3 +27,26 @@ MAD4B_SCP_Google_Drive_Context::$connected=true;
 MAD4B_SCP_Staging_Write_Authority::$current=false;
 guard_admin('stale runtime authority never silently accepted',strpos(render('render_write_governance_readiness'),'runtime_authority_not_reconciled')!==false);
 echo 'CONTEXT_ADMIN_INTEGRITY: PASS '.$count.PHP_EOL;
+
+// Rendering observations is not a provider call or a new authority.
+$id=str_repeat('a',64);$site='11111111-1111-4111-8111-111111111111';
+$source=MAD4B_SCP_Context_Authority::$sources['first-source'];
+$source['source_id']=$id;$source['site_uuid']=$site;$source['provider']='google_drive';
+MAD4B_SCP_Context_Authority::$sources=[$id=>$source];
+$key=MAD4B_SCP_Drive_Scan_Continuation::progress_option_name($id);
+$progress=['contract'=>'mad4b.scan-ui-progress.v1','source_id'=>$id,'site_uuid'=>$site,
+ 'expires_at'=>time()+600,'inventory_complete'=>true,'checkpoint_revision'=>3,'verified_files'=>4,'deferred_files'=>1,
+ 'readonly_evidence'=>true,'registry_mutation_performed'=>false];
+$GLOBALS['fixture_options'][$key]=array_replace($progress,['site_uuid'=>'22222222-2222-4222-8222-222222222222']);
+guard_admin('foreign site progress not rendered',strpos(render('render_sources'),'Inventory ready for review')===false);
+$GLOBALS['fixture_options'][$key]=$progress;
+guard_admin('historical observation label',strpos(render('render_sources'),'Historical inventory observation')!==false);
+$GLOBALS['fixture_options'][$key]=array_replace($progress,['readonly_evidence'=>false]);
+guard_admin('nonobservational progress not rendered',strpos(render('render_sources'),'Historical inventory observation')===false);
+$GLOBALS['fixture_options'][$key]=array_replace($progress,['expires_at'=>time()-1]);
+guard_admin('expired observation not current',strpos(render('render_sources'),'scan checkpoint available')===false);
+$GLOBALS['fixture_options'][$key]=array_replace($progress,['source_definition_sha256'=>str_repeat('f',64)]);
+guard_admin('changed definition not current',strpos(render('render_sources'),'scan checkpoint available')===false);
+$GLOBALS['fixture_options'][$key]=array_replace($progress,['inventory_complete'=>false,'change_observation_pending'=>true,'observed_change_pages'=>16]);
+guard_admin('pending changes rendered distinctly',strpos(render('render_sources'),'Change observation pending')!==false);
+echo 'CONTEXT_ADMIN_PROGRESS_SCOPE: PASS 6'.PHP_EOL;

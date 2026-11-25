@@ -11,7 +11,7 @@ function esc_html( $value ) { return esc_attr( $value ); }
 function esc_html__( $text, $domain = '' ) { return esc_html( $text ); }
 function esc_url( $value ) { return esc_attr( $value ); }
 function wp_json_encode( $value ) { return json_encode( $value ); }
-function get_option( $key, $default = false ) { return $default; } // Isolated read-only WordPress option fixture.
+function get_option( $key, $default = false ) { return $GLOBALS['fixture_options'][$key]??$default; } // Isolated read-only WordPress option fixture.
 function admin_url( $path = '' ) { return 'https://fixture.test/wp-admin/' . $path; }
 function wp_nonce_field( $action ) { echo '<input name="_wpnonce" value="fixture">'; }
 function submit_button( $label, $style = '', $name = 'submit', $wrap = true ) { echo '<button type="submit">' . esc_html( $label ) . '</button>'; }

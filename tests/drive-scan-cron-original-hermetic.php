@@ -133,6 +133,11 @@ drive_assert(($result['partial_index_observation']['state']??null)==='HISTORICAL
 drive_assert($result['inventory_complete']===false&&$result['inventory_freshness_verified']===false
  &&$result['publication_authorized']===false&&$result['state']==='needs_attention',
  'partial index observation never certifies current inventory or changes expiry policy');
+MAD4B_SCP_Context_Authority::$assets[0]['mime_type']='image/svg+xml';
+MAD4B_SCP_Context_Authority::$assets[0]['normalization_reason']='markup_local';
+drive_assert(MAD4B_SCP_Drive_Scan_Continuation::partial_index_observation($source,$site)===null,
+ 'registry MIME field cannot admit historical visual markup as text');
+unset(MAD4B_SCP_Context_Authority::$assets[0]['mime_type'],MAD4B_SCP_Context_Authority::$assets[0]['normalization_reason']);
 MAD4B_SCP_Context_Authority::$revision=7;
 ob_start();$c::run();ob_end_clean();$result=end($GLOBALS['reports']);
 drive_assert($result['partial_index_observation']['observed_registry_revision']===7,'unrelated registry revision does not erase historical partial observation');

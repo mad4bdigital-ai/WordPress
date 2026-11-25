@@ -104,6 +104,8 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
    'pending_files'=>count((array)($state['pending']??array())),
    'discovered_folders'=>(int)($state['folders']??0),
    'seen_entries'=>count((array)($state['seen']??array())),
+   'change_observation_pending'=>isset($state['change_observation']),
+   'observed_change_pages'=>(int)($state['change_observation']['observed_page_count']??0),
    'total_known'=>false,
    'inventory_complete'=>!empty($state['complete']),
    'expires_at'=>(int)($state['expires_at']??0),
@@ -192,7 +194,7 @@ final class MAD4B_SCP_Drive_Scan_Continuation {
  /** Legacy local SVG/drawing markup is not verified text evidence. */
  private static function legacy_visual_asset($asset): bool {
   if(!is_array($asset))return false;
-  $mime=strtolower((string)($asset['mimeType']??''));
+  $mime=strtolower((string)($asset['mimeType']??$asset['mime_type']??''));
   $reason=(string)($asset['normalization_reason']??'');
   return ($mime==='image/svg+xml' && $reason==='markup_local')
     || ($mime==='application/vnd.google-apps.drawing' && $reason==='google_drawing_svg_export');

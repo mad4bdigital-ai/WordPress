@@ -2008,15 +2008,39 @@ final class MAD4B_SCP_Context_Admin_UI {
             }
             $active_progress=is_array($progress)
                 && ($progress['contract']??'')==='mad4b.scan-ui-progress.v1'
-                && hash_equals((string)$source['source_id'],(string)($progress['source_id']??''))
-                && (string)($progress['site_uuid']??'')!==''
-                && (int)($progress['expires_at']??0)>time();
+                && ($source['provider']??null)==='google_drive'
+                && is_string($source['site_uuid']??null) && preg_match('/^[a-f0-9-]{36}$/D',$source['site_uuid'])
+                && ($progress['site_uuid']??null)===$source['site_uuid']
+                && ($progress['source_id']??null)===$source['source_id']
+                && ($progress['readonly_evidence']??null)===true
+                && ($progress['registry_mutation_performed']??null)===false
+                && is_int($progress['expires_at']??null) && $progress['expires_at']>time()
+                && (!array_key_exists('source_definition_sha256',$progress)
+                    || (is_string($progress['source_definition_sha256'])
+                        && hash_equals($progress['source_definition_sha256'],hash('sha256',wp_json_encode($source)))));
             echo '<td>' . esc_html( $source['status'] );
-            if($active_progress)echo '<p class="description">'
-                .esc_html(!empty($progress['inventory_complete'])?'Inventory ready for review':'Inventory in progress')
-                .' · Step '.(int)$progress['checkpoint_revision']
-                .' · Verified '.(int)$progress['verified_files']
-                .' · Deferred '.(int)$progress['deferred_files'].'</p>';
+            if($active_progress){
+                $label=($progress['change_observation_pending']??null)===true
+                    ? 'Change observation pending'
+                    : (($progress['inventory_complete']??null)===true
+                        ? 'Historical inventory observation' : 'Inventory progress observation');
+                echo '<p class="description">'.esc_html__($label,'mad4b-site-control-plane')
+                    .' · Step '.(int)($progress['checkpoint_revision']??0)
+                    .' · Verified '.(int)($progress['verified_files']??0)
+                    .' · Deferred '.(int)($progress['deferred_files']??0);
+                if(($progress['change_observation_pending']??null)===true)
+                    echo ' · Pages '.(int)($progress['observed_change_pages']??0);
+                echo '</p>';
+            }
+            if(($source['provider']??null)==='google_drive'
+                &&($source['status']??null)==='partial_scan'
+                && class_exists('MAD4B_SCP_Drive_Scan_Continuation',false)){
+                $indexed=MAD4B_SCP_Drive_Scan_Continuation::partial_index_observation(
+                    (string)$source['source_id'],(string)($source['site_uuid']??''));
+                if(is_array($indexed))echo '<p class="description">'
+                    .esc_html__('Historical partial index; current provider freshness not verified.','mad4b-site-control-plane')
+                    .' · '.(int)$indexed['indexed_count'].'</p>';
+            }
             echo '</td><td>' . esc_html( (string) $source['asset_count'] )
                 . '</td><td>' . esc_html( $source['last_synced_at'] ? $source['last_synced_at'] : 'Never' )
                 .($active_progress?' <span class="description">(scan checkpoint available)</span>':'').'</td>';
