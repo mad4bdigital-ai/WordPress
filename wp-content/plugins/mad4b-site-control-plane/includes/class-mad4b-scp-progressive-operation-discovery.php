@@ -94,11 +94,33 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	/** Read the indexed local route declarations, not callbacks or live responses. */
 	private static function indexed_rest_rows(array $routes) {
 		$items=array();$methods_count=0;
+        $exposed=array();
+        if(function_exists('wp_get_abilities')) foreach(wp_get_abilities() as $ability){
+            if(!is_object($ability)||!method_exists($ability,'get_name')||!method_exists($ability,'get_meta'))continue;
+            $meta=$ability->get_meta();$name=$ability->get_name();
+            if(($meta['show_in_rest']??false)===true&&is_string($name))$exposed[$name]=true;
+        }
+
 		foreach($routes as $route=>$handlers) {
 			if(!is_string($route)||strlen($route)>2048||strpos($route,'/')!==0||!is_array($handlers)) continue;
 			$methods=array();
+			$bindings=array();
 			foreach($handlers as $handler) {
 				if(!is_array($handler)||($handler['show_in_index']??false)!==true||!is_array($handler['methods']??null))continue;
+                $callback=$handler['callback']??null;
+                $permission=$handler['permission_callback']??null;
+                if(is_array($callback)&&is_object($callback[0]??null)&&is_array($permission)&&
+                    ($permission[0]??null)===$callback[0]&&
+                    get_class($callback[0])==='WP_REST_Abilities_V1_Run_Controller'&&
+                    ($callback[1]??'')==='execute_ability'&&($permission[1]??'')==='check_ability_permissions'&&
+                    strpos($route,'/wp-abilities/v1/abilities/')===0&&substr($route,-4)==='/run'){
+                    foreach($exposed as $name=>$unused){
+                        if(!preg_match('#^[a-z0-9-]+/[a-z0-9-]+$#D',$name))continue;
+                        $concrete='/wp-abilities/v1/abilities/'.$name.'/run';
+                        if(preg_match('~^'.str_replace('~','\~',$route).'$~D',$concrete,$match)===1&&($match['name']??'')===$name)
+                            $bindings[$name]=$name;
+                    }
+                }
 				foreach($handler['methods'] as $method=>$enabled)
 					if(is_string($method)&&$enabled&&preg_match('/^[A-Z]{1,20}$/D',$method))$methods[$method]=$method;
 			}
@@ -108,6 +130,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			$items[]=array('id'=>'rest:'.hash('sha256',$route),'source_identity'=>$route,'selector'=>'','planner'=>'','executor'=>'',
 				'kind'=>'rest_route_metadata','capability_family'=>'rest_routes','available'=>false,'capability_verified'=>false,'discovery_only'=>true,
 				'rest_methods'=>$methods,'supports'=>$methods,'callbacks_executed'=>false,'permission_evaluated'=>false,
+				'rest_ability_names'=>array_values($bindings),
 				'classification_overrides'=>array('family'=>'rest','semantic_family'=>$namespace?:'unclassified','namespace'=>$namespace?:'unclassified',
 					'function'=>'rest_route','rest_method'=>self::single_tag($methods),'classification_basis'=>'wordpress_indexed_route_declaration'));
 		}
@@ -149,7 +172,13 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			if(($row['capability_family']??'')==='canonical_operation_registry')$refs=array('declared_planner'=>$row['planner']??'','declared_executor'=>$row['executor']??'');
 			elseif(in_array($row['capability_family']??'',array('remote_operation_parity','runtime_adapter_declarations'),true))$refs=array('declared_ability'=>$row['related_ability']??'');
 			$edges=array();
-			foreach($refs as $kind=>$name){
+            $references=array();
+            foreach($refs as $kind=>$name)$references[]=array($kind,$name);
+            if(($row['capability_family']??'')==='rest_routes')
+                foreach($row['rest_ability_names']??array() as $name)$references[]=array('declared_rest_ability',$name);
+            foreach($references as $reference){
+                list($kind,$name)=$reference;
+
 				if(!is_string($name)||!preg_match('#^[a-z][a-z0-9._-]*/[a-z][a-z0-9._-]+$#D',$name))continue;
 				$target=$registered[$name]??null;
 				$edges[]=array('relation'=>$kind,'ability_name'=>$name,'target_id'=>$target,'state'=>$target===null?'UNRESOLVED':'EXACT_LOCAL_REGISTRATION','authorizing'=>false);

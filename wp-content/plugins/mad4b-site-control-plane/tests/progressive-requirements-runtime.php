@@ -23,7 +23,7 @@ class MAD4B_SCP_Test_Ability {
 			'itinerary'=>array('type'=>'string'),
 			'post_status'=>array('type'=>'string')),
 		'required'=>array('itinerary'));}
-	public function get_meta(){return array('annotations'=>array('readonly'=>false));}
+	public function get_meta(){return array('show_in_rest'=>!empty($GLOBALS['fixture_rest_exposed']),'annotations'=>array('readonly'=>false));}
 }
 function wp_get_abilities(){return array('vendor/create-cruise'=>new MAD4B_SCP_Test_Ability());}
 function wp_get_ability($name){return $name==='vendor/create-cruise'
@@ -362,8 +362,17 @@ check($one['match_count']===1&&!$one['unambiguous']&&$one['auto_selection']===nu
 $one=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'remote_operation_parity')));
 check($one['match_count']===1&&!$one['results'][0]['capability_verified']&&$one['results'][0]['remote_parity_reported']&&$one['auto_selection']===null,'Remote record cannot confer execution');
 if(true){
+class WP_REST_Abilities_V1_Run_Controller {
+ public function execute_ability(){throw new RuntimeException('not invoked');}
+ public function check_ability_permissions(){throw new RuntimeException('not invoked');}
+}
 function rest_get_server(){return new class {
- public function get_routes(){return array('/fixture/v1/x'=>array(array('show_in_index'=>true,'methods'=>array('GET'=>true,'POST'=>true),'callback'=>function(){throw new RuntimeException('must not execute');}),array('show_in_index'=>false,'methods'=>array('DELETE'=>true))),'/fixture/v1/hidden'=>array(array('show_in_index'=>false,'methods'=>array('GET'=>true))));}
+ public function get_routes(){
+ if(!empty($GLOBALS['fixture_rest_exposed'])){
+  $c=new WP_REST_Abilities_V1_Run_Controller();
+  return array('/wp-abilities/v1/abilities/(?P<name>[a-z0-9/-]+)/run'=>array(array('show_in_index'=>true,'methods'=>array('POST'=>true),'callback'=>array($c,'execute_ability'),'permission_callback'=>array($c,'check_ability_permissions'))));
+ }
+ return array('/fixture/v1/x'=>array(array('show_in_index'=>true,'methods'=>array('GET'=>true,'POST'=>true),'callback'=>function(){throw new RuntimeException('must not execute');}),array('show_in_index'=>false,'methods'=>array('DELETE'=>true))),'/fixture/v1/hidden'=>array(array('show_in_index'=>false,'methods'=>array('GET'=>true))));}
 };}
 class MAD4B_Company_Environment_Registry_V2 {
  public static function admin(){return !empty($GLOBALS['company_fixture_admin']);}
@@ -414,4 +423,11 @@ $native['observed_at']=time()-1201;
 check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($native)['state']==='STALE_OBSERVATION','Stale host snapshot must not appear fresh');
 $native['observed_at']=time();$native['authorizing']=true;
 check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($native)['state']==='INVALID_OBSERVATION','Host observation must not authorize');
+$GLOBALS['fixture_rest_exposed']=true;
+$restgraph=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'vendor/create-cruise','filters'=>array('source'=>'rest_routes')));
+check($restgraph['match_count']===1&&$restgraph['results'][0]['identity_edges'][0]['relation']==='declared_rest_ability','Exact REST identity link missing');
+check($restgraph['results'][0]['identity_edges'][0]['authorizing']===false&&!$restgraph['results'][0]['permission_evaluated'],'REST binding remains descriptive');
+unset($GLOBALS['fixture_rest_exposed']);
+$restgraph=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'vendor/create-cruise','filters'=>array('source'=>'rest_routes')));
+check($restgraph['match_count']===0,'Hidden REST ability must not be linked');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
