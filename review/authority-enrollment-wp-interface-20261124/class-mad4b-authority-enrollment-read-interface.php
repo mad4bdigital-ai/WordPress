@@ -9,7 +9,16 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
         add_action('rest_api_init',array(__CLASS__,'routes'));
         add_action('wp_abilities_api_init',array(__CLASS__,'ability'),46);
         add_action('wp_abilities_api_init',array(__CLASS__,'delegation_ability'),46);
+        if (defined('WP_CLI') && WP_CLI) {
+            WP_CLI::add_command('mad4b authority enrollment-status', array(__CLASS__, 'cli_status'));
+        }
         add_action('admin_footer',array(__CLASS__,'panel'));
+    }
+    public static function cli_status($args, $assoc_args) {
+        if ($args || $assoc_args) WP_CLI::error('No target or business arguments accepted.');
+        $result = self::read();
+        if (is_wp_error($result)) WP_CLI::error($result->get_error_message());
+        WP_CLI::line(wp_json_encode($result, JSON_UNESCAPED_SLASHES));
     }
     public static function permission(){
         if(!class_exists('MAD4B_Host_V3_Owner_Console',false) || !class_exists('MAD4B_Host_V3_Remote_Handoff',false))return new WP_Error('original_enrollment_read_provider_missing','Original review provider unavailable.',array('status'=>503));
@@ -29,7 +38,10 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
         if(($s['site_uuid']??null)!==MAD4B_Host_V3_Owner_Console::SITE || ($r['site_uuid']??null)!==$s['site_uuid'] || ($s['environment']??null)!=='staging' || ($s['company']??null)!=='mad4b-central' || ($s['site_identity_verified']??null)!==true)return new WP_Error('original_enrollment_scope_mismatch','Original scope could not be verified.',array('status'=>409));
         if(!is_array($s['current']??null) || !is_string($s['current']['state']??null) || !is_bool($s['standing_write_enabled']??null) || !is_bool($r['signed_root_offer_present']??null))return new WP_Error('original_enrollment_evidence_invalid','Original evidence fields invalid.',array('status'=>503));
         $offer=$r['signed_root_offer_present'];
-        return array('contract'=>'mad4b.authority-enrollment-read-interface.v1','company'=>$s['company'],'environment'=>$s['environment'],'site_uuid'=>$s['site_uuid'],'read_only'=>true,'original_review_plan_sha256'=>$r['plan_sha256'],'original318_reported_state'=>$s['current']['state']??'UNKNOWN','root_offer_reported_by_original_reader'=>$offer,'exact_offer_binding_verified_by_interface'=>false,'next_step'=>$offer?'VERIFY_EXACT_ORIGINAL_OFFER_AND_REVIEW_RECEIVER':'INDEPENDENT_REGISTRAR_AND_PREDECESSOR_REQUIRED','review_scope'=>'EXISTING_ORIGINAL_HOST_REVIEW','foundational_owner_registration_verified_by_interface'=>false,'approval_receiver_verified_by_interface'=>false,'request_user_approval_now'=>false,'responsibility'=>'technical_operator','standing_write_reported_by_original_reader'=>($s['standing_write_enabled']??null)===true,'approval_issued'=>false,'enrollment_issued'=>false,'write_authorized_by_interface'=>false,'dispatch_attempted'=>false);
+        return array('contract'=>'mad4b.authority-enrollment-read-interface.v1','company'=>$s['company'],'environment'=>$s['environment'],'site_uuid'=>$s['site_uuid'],'read_only'=>true,'original_review_plan_sha256'=>$r['plan_sha256'],'original318_reported_state'=>$s['current']['state']??'UNKNOWN','root_offer_reported_by_original_reader'=>$offer,'exact_offer_binding_verified_by_interface'=>false,'next_step'=>$offer?'VERIFY_EXACT_ORIGINAL_OFFER_AND_REVIEW_RECEIVER':'INDEPENDENT_REGISTRAR_AND_PREDECESSOR_REQUIRED','operator_action'=>$offer
+            ? 'Verify the existing signed offer against this exact plan and its original approval receiver.'
+            : 'Read the central V3 registrar status. If unregistered, check the original issuer incident disposition before requesting a signed registration.',
+            'review_scope'=>'EXISTING_ORIGINAL_HOST_REVIEW','foundational_owner_registration_verified_by_interface'=>false,'approval_receiver_verified_by_interface'=>false,'request_user_approval_now'=>false,'responsibility'=>'technical_operator','standing_write_reported_by_original_reader'=>($s['standing_write_enabled']??null)===true,'approval_issued'=>false,'enrollment_issued'=>false,'write_authorized_by_interface'=>false,'dispatch_attempted'=>false);
     }
     public static function delegation_preview($input=array()){
         $r=self::read($input);if(is_wp_error($r))return $r;

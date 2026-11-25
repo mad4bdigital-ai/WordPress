@@ -8,6 +8,13 @@ class Response{public $headers=[];function __construct(private $data){}function 
 function wp_json_encode($x,$flags=0){return json_encode($x,$flags);}function add_action(...$args){}function is_wp_error($v){return $v instanceof WP_Error;}function rest_ensure_response($r){return new Response($r);}function register_rest_route($a,$b,$c){$GLOBALS['routes'][$b]=$c;}function wp_register_ability($a,$b){$GLOBALS['ability']=$b;$GLOBALS['abilities'][$a]=$b;}
 class MAD4B_Host_V3_Owner_Console{const SITE='fixture';static $allow=true;static $site='fixture';static $write=false;static $record=null;static $plan_state='MISSING';static $reads=0;static function view_permission(){return self::$allow?true:new WP_Error('denied','denied',[]);}static function plan_data(){$plan=['contract'=>'mad4b.original305.owner-v3-review-plan.v1','original318_state'=>self::$plan_state,'write_authorized'=>false,'site_uuid'=>self::$site,'company'=>'mad4b-central','environment'=>'staging'];return ['contract'=>'mad4b.original305.owner-v3-review-plan-result.v1','plan'=>$plan,'plan_sha256'=>hash('sha256',wp_json_encode($plan,JSON_UNESCAPED_SLASHES)),'existing_request'=>self::$record,'expires_review_request_after_seconds'=>900];}static function status_data(){self::$reads++;return ['contract'=>'mad4b.original305.owner-v3-console-status.v1','company'=>'mad4b-central','environment'=>'staging','site_uuid'=>self::$site,'site_identity_verified'=>true,'standing_write_enabled'=>self::$write,'current'=>['state'=>'MISSING']];}}
 class MAD4B_Host_V3_Remote_Handoff{static $offer=false;static $mode='normal';static function remote_status($r){if(self::$mode==='error')return new WP_Error('fixture_provider_error','fixture',[]);return new Response(['contract'=>self::$mode==='wrong_contract'?'wrong':'mad4b.original305.remote-owner-status.v1','site_uuid'=>'fixture','signed_root_offer_present'=>self::$offer,'plan_sha256'=>self::$mode==='drift'?str_repeat('a',64):MAD4B_Host_V3_Owner_Console::plan_data()['plan_sha256']]);}}
+define('WP_CLI',true);
+class WP_CLI {
+    static $commands = [], $line;
+    static function add_command($name,$callback){self::$commands[$name]=$callback;}
+    static function line($line){self::$line=$line;}
+    static function error($message){throw new RuntimeException($message);}
+}
 require $argv[1];
 function check($v,$s){if(!$v){fwrite(STDERR,"FAIL $s\n");exit(1);}echo "PASS $s\n";}
 $c='MAD4B_Authority_Enrollment_Read_Interface';$r=$c::read();check($r['next_step']==='INDEPENDENT_REGISTRAR_AND_PREDECESSOR_REQUIRED','missing offer');
@@ -94,3 +101,11 @@ foreach(['/enrollment-status'=>'rest','/delegation-preview'=>'delegation_rest'] 
     check($a['methods']==='GET' && $a['callback']===[$c,$callback] && $a['permission_callback']===[$c,'permission'],'REST exact registration '.$route);
     check($c::$callback(new WP_REST_Request())->headers['Cache-Control']==='private, no-store, max-age=0','REST success response private '.$route);
 }
+
+$callback=WP_CLI::$commands['mad4b authority enrollment-status'];
+MAD4B_Host_V3_Owner_Console::$allow=true;
+MAD4B_Host_V3_Remote_Handoff::$mode='normal';
+MAD4B_Host_V3_Owner_Console::$site='fixture';
+$callback([],[]);
+check(json_decode(WP_CLI::$line,true)===$c::read(),'CLI returns shared enrollment action');
+try{$callback(['foreign'],[]);exit(1);}catch(RuntimeException $e){check(true,'CLI rejects target override');}
