@@ -59,6 +59,7 @@ jobs:
           php tests/dfsb-neutral-read-service-contract.php
           python3 tests/dfsb-neutral-brand-surface-contract.py
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-jetengine-macro-alias-smoke.php
+          php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-option-mirror-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/native-evidence-provider-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/native-evidence-abilities-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/result-count-observability-smoke.php

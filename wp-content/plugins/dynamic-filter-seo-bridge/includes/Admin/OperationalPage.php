@@ -264,6 +264,16 @@ final class OperationalPage {
             <p><strong>Readiness:</strong> <?php echo esc_html(strtoupper((string) ($readiness['status'] ?? 'unknown'))); ?></p>
             <p>Runtime evidence is read-only. It must not be copied automatically into profile authority. Exact archive paths, exact provider/query routes, taxonomy sets and exact combinations remain operator-controlled.</p>
         </div>
+        <?php $mirror = \DynamicFilterSEOBridge\Runtime\LegacyOptionMirror::observe(); ?>
+        <div class="etg-card">
+            <h2>Configuration storage continuity</h2>
+            <p>Read-only observation. Existing storage remains authoritative; matching snapshots do not authorize a storage cutover.</p>
+            <table class="widefat striped"><thead><tr><th>Neutral option</th><th>Storage parity</th></tr></thead><tbody>
+            <?php foreach ($mirror['rows'] as $row): ?>
+                <tr><td><code><?php echo esc_html($row['neutral_option']); ?></code></td><td><?php echo esc_html(str_replace('_', ' ', $row['state'])); ?></td></tr>
+            <?php endforeach; ?>
+            </tbody></table>
+        </div>
         <?php
     }
 
