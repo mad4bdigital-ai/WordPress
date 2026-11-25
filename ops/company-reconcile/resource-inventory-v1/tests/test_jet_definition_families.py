@@ -41,3 +41,52 @@ class DefinitionFamilies(unittest.TestCase):
     def test_missing_family_observation(self):
         del self.b['jet_definition_families']
         self.assertEqual(self.result()['observations']['jet_definition_families']['state'],'NOT_OBSERVED')
+
+class ExactDefinitionReview(DefinitionFamilies):
+    def setUp(self):
+        super().setUp()
+        self.policy['ownership_rules']={'shareable':['provider_definitions']}
+        self.policy['field_inheritance']={'missing_shared_definition':'inherit','company_text':'preserve',
+          'company_option_activation':'preserve','stored_value':'preserve'}
+        self.a['jet_definition_families']['post_type'][0]['definition_sha256']='a'*64
+        self.b['jet_definition_families']['post_type'][0]['definition_sha256']='b'*64
+    def review(self):
+        return self.result()['observations']['definition_reconciliation_review']
+    def test_additive_exact_bound_candidate_is_not_authority(self):
+        from compare import digest
+        del self.b['jet_definition_families']['post_type'][0]['field_types']['days/title']
+        row,=self.review()['families']['post_type']['candidates']
+        self.assertEqual(row['field_path'],'days/title')
+        self.assertEqual(row['target_site_uuid'],'target')
+        self.assertEqual(row['source_definition_sha256'],'a'*64)
+        self.assertEqual(row['target_definition_sha256'],'b'*64)
+        self.assertTrue(row['preserve_stored_values'])
+        self.assertFalse(row['mutation_eligible'])
+        self.assertEqual(row['candidate_sha256'],digest({k:v for k,v in row.items() if k!='candidate_sha256'}))
+    def test_absent_parent_is_not_nested_repair(self):
+        self.b['jet_definition_families']['post_type'][0]['field_types']={}
+        rows=self.review()['families']['post_type']['candidates']
+        self.assertEqual([r['field_path'] for r in rows],['days'])
+    def test_unobserved_is_not_missing(self):
+        self.b['jet_definition_families'].pop('post_type')
+        row=self.review()['families']['post_type']
+        self.assertEqual(row['state'],'NOT_OBSERVED')
+        self.assertEqual(row['candidates'],[])
+    def test_duplicate_or_bad_hash_not_candidate(self):
+        row=self.b['jet_definition_families']['post_type'][0]
+        del row['field_types']['days/title']
+        row['definition_sha256']='bad'
+        self.assertEqual(self.review()['candidate_count'],0)
+        row['definition_sha256']='b'*64
+        self.b['jet_definition_families']['post_type'].append(copy.deepcopy(row))
+        self.assertEqual(self.review()['candidate_count'],0)
+    def test_local_field_and_type_migration_not_additive(self):
+        self.b['jet_definition_families']['post_type'][0]['field_types']['days/title']='number'
+        self.b['jet_definition_families']['post_type'][0]['field_types']['local']='text'
+        self.assertEqual(self.review()['candidate_count'],0)
+    def test_taxonomy_definition_not_post_value(self):
+        self.a['jet_definitions']['jet_taxonomies']=[{'slug':'good-for','field_types':{'excerpt':'text'},'definition_sha256':'a'*64}]
+        self.b['jet_definitions']['jet_taxonomies']=[{'slug':'good-for','field_types':{},'definition_sha256':'b'*64}]
+        row,=self.review()['families']['taxonomy']['candidates']
+        self.assertEqual((row['identity'],row['field_path']),('good-for','excerpt'))
+        self.assertFalse(row['descriptor_complete'])

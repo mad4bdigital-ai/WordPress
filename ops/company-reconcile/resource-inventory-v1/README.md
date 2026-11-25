@@ -30,3 +30,18 @@ This digest identifies the observed source bytes only. The inventory policy
 classifies provider definitions as shareable; no exact tenant inheritance
 decision was established by this check. The existing resource CAS manifest
 covers tour-rates/rate_title only. No apply or rollback ran.
+
+### Exact definition and database-schema review
+
+The comparison includes a per-definition additive review bound to source and
+target inventory digests, exact definition digests, site identities and policy.
+It preserves company-local values and excludes ambiguous matches, missing
+parent repeaters and type migrations from additive field candidates.
+The database schema review classifies existing provider table observations,
+including CCT tables, by table and column identity. It covers column name,
+type, nullability and key indicator only. Identical observations do not prove
+full schema parity. Defaults, generated expressions, complete indexes,
+constraints, engines and ownership still require native provider evidence.
+Neither review emits DDL, writes records or authorizes a migration. Table
+creation or changes require a qualified provider migration, a protected
+backup, exact target preflight and independent post-migration readback.

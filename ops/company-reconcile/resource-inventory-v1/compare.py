@@ -110,6 +110,143 @@ def schema_review(differences, policy):
     return review
 
 
+def table_schema_review(source, target, policy):
+    """Review physical schema observations, not rows, DDL or provider authority."""
+    left, right = source.get('definition_tables'), target.get('definition_tables')
+    context = {'source_site_uuid': source['site_uuid'], 'target_site_uuid': target['site_uuid'],
+               'source_origin': source['origin'], 'target_origin': target['origin'],
+               'target_environment': target['environment'],
+               'source_inventory_sha256': digest(source), 'target_inventory_sha256': digest(target),
+               'policy_sha256': digest(policy)}
+    result = {'contract':'mad4b.company.database-schema.review.v1',
+              'state':'PARTIAL_SCHEMA_OBSERVATION','tables':[],
+              'observation_scope':'definition_tables_from_existing_provider_inventory',
+              'observed_column_attributes':['name','type','nullable','key_indicator'],
+              'complete_schema_verified':False,'provider_ownership_verified':False,
+              'requires_native_migration_contract':True,'preserve_local_rows':True,
+              'read_only':True,'authorizing':False,'mutation_performed':False}
+    if not isinstance(left,dict) or not isinstance(right,dict):
+        result['state']='NOT_OBSERVED'
+        return result
+    def columns(value):
+        if not isinstance(value,list) or not value:
+            return None
+        out={}
+        for row in value:
+            if (not isinstance(row,list) or len(row)!=4 or not all(isinstance(x,str) for x in row)
+                    or not row[0] or not row[1] or row[0] in out
+                    or row[2] not in ('YES','NO') or row[3] not in ('','PRI','UNI','MUL')):
+                return None
+            out[row[0]]={'type':row[1],'nullable':row[2],'key_indicator':row[3]}
+        return out
+    for name in sorted(left.keys()|right.keys()):
+        a,b=columns(left.get(name)),columns(right.get(name))
+        row={**context,'table_identity':name,
+             'source_observed':name in left,'target_observed':name in right,
+             'source_column_observation_sha256':digest(left[name]) if a is not None else None,
+             'target_column_observation_sha256':digest(right[name]) if b is not None else None,
+             'state':'SCHEMA_REVIEW_REQUIRED','columns':[],
+             'preserve_local_rows':True,'ddl_ready':False,'authorizing':False}
+        if ((name in left and a is None) or (name in right and b is None)
+                or not isinstance(name,str) or not re.fullmatch('[A-Za-z0-9_]+',name)):
+            row['state']='INCOMPLETE_OR_AMBIGUOUS_SCHEMA'
+        elif name not in left:
+            row['state']='PRESERVE_TARGET_ONLY_TABLE'
+        elif name not in right:
+            row['state']='SOURCE_ONLY_TABLE_VERIFY_PROVIDER_AND_MIGRATION'
+        else:
+            for column in sorted(a.keys()|b.keys()):
+                if a.get(column)==b.get(column):
+                    continue
+                kind=('PRESERVE_TARGET_ONLY_COLUMN' if column not in a else
+                      'ADDITIVE_COLUMN_REVIEW' if column not in b else 'COLUMN_MIGRATION_REVIEW')
+                row['columns'].append({'column':column,'source':a.get(column),
+                                       'target':b.get(column),'state':kind})
+            row['state']='COLUMN_OBSERVATIONS_MATCH' if left[name]==right[name] else 'SCHEMA_REVIEW_REQUIRED'
+            if not row['columns'] and left[name]!=right[name]:
+                row['state']='COLUMN_ORDER_REVIEW'
+        row['candidate_sha256']=digest(row)
+        result['tables'].append(row)
+    result['state_counts']=dict(collections.Counter(row['state'] for row in result['tables']))
+    return result
+
+
+def definition_review_candidates(source, target, policy):
+    """Bind additive field observations to exact inventories, never to write authority.
+
+    A type observation is not a complete provider descriptor. Native local
+    value/override and consumer evidence must be acquired independently.
+    """
+    families = {}
+    a, b = source.get('jet_definition_families'), target.get('jet_definition_families')
+    if isinstance(a, dict) and isinstance(b, dict):
+        for family in sorted(a.keys() | b.keys()):
+            families[family] = (a.get(family), b.get(family), 'identity',
+                                family in ('post_type','options_page','content_type'))
+    else:
+        families['post_type'] = (None, None, 'identity', True)
+    a, b = source.get('jet_definitions'), target.get('jet_definitions')
+    if isinstance(a, dict) and isinstance(b, dict):
+        families['taxonomy'] = (a.get('jet_taxonomies'), b.get('jet_taxonomies'), 'slug', True)
+    else:
+        families['taxonomy'] = (None, None, 'slug', True)
+    for family in ('jet_meta_boxes', 'fluent_form_definitions'):
+        families[family] = (source.get(family), target.get(family), 'identity', False)
+    context = {'source_site_uuid':source['site_uuid'], 'target_site_uuid':target['site_uuid'],
+               'source_origin':source['origin'], 'target_origin':target['origin'],
+               'target_environment':target['environment'],
+               'source_inventory_sha256':digest(source), 'target_inventory_sha256':digest(target),
+               'policy_sha256':digest(policy)}
+    output = {}
+    for family, (left, right, key, stable_kind) in sorted(families.items()):
+        if not isinstance(left,list) or not isinstance(right,list) or any(
+                not isinstance(row,dict) for row in left+right):
+            output[family] = {'state':'NOT_OBSERVED','candidates':[]}
+            continue
+        x,y = index(left,(key,)),index(right,(key,))
+        candidates = []
+        for identity in sorted(x.keys() & y.keys()):
+            if len(x[identity]) != 1 or len(y[identity]) != 1:
+                continue
+            l,r = x[identity][0],y[identity][0]
+            hashes = [l.get('definition_sha256'),r.get('definition_sha256')]
+            a,b = l.get('field_types'),r.get('field_types')
+            if (not stable_kind or not all(isinstance(h,str) and re.fullmatch('[a-f0-9]{64}',h) for h in hashes)
+                    or not all(isinstance(v,dict) and all(isinstance(k,str) and k and
+                        isinstance(t,str) and t for k,t in v.items()) for v in (a,b))):
+                continue
+            # A missing nested field is not an additive top-level repair
+            # when an ancestor is absent or has a different native type.
+            for change in schema_review(field_type_drift({identity:[l]},{identity:[r]})['differences'],policy):
+                if change['decision'] != 'INHERIT_DEFINITION_ONLY':
+                    continue
+                field = change['field']
+                ancestors = field.split('/')[:-1]
+                if any(a.get('/'.join(ancestors[:i])) != 'repeater' or
+                       b.get('/'.join(ancestors[:i])) != 'repeater'
+                       for i in range(1,len(ancestors)+1)):
+                    continue
+                item = {**context,'family':family,'identity':identity[0],
+                        'field_path':field,'field_type':change['source_type'],
+                        'source_definition_sha256':hashes[0],'target_definition_sha256':hashes[1],
+                        'state':'EXACT_DESCRIPTOR_AND_LOCAL_VALUE_REVIEW_REQUIRED',
+                        'preserve_company_text':True,'preserve_stored_values':True,
+                        'preserve_option_activation':True,
+                        'descriptor_complete':False,'provider_execution_verified':False,
+                        'mutation_eligible':False,'authorizing':False}
+                item['candidate_sha256']=digest(item)
+                candidates.append(item)
+        output[family]={'state':'OBSERVED','candidates':candidates,
+                        'source_only_definition_count':len(x.keys()-y.keys()),
+                        'target_only_definition_count':len(y.keys()-x.keys()),
+                        'ambiguous_identity_count':len({k for k,v in x.items() if len(v)!=1} |
+                                                      {k for k,v in y.items() if len(v)!=1}),
+                        'identity_kind':'slug' if stable_kind else 'candidate_label_only'}
+    return {'contract':'mad4b.company.definition-reconciliation.review.v1',
+            'families':output,'candidate_count':sum(len(x['candidates']) for x in output.values()),
+            'read_only':True,'authorizing':False,'mutation_performed':False}
+
+
 def plan(source,target,policy,expected_uuid,expected_origin,previous=None,*,expected_environment="staging"):
     if policy.get('contract')!='mad4b.company-start-reconcile-completeness.v1':raise ValueError('POLICY_CONTRACT_INVALID')
     if source.get('contract')!=CONTRACT or target.get('contract')!=CONTRACT:raise ValueError('INVENTORY_CONTRACT_INVALID')
@@ -203,6 +340,8 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None,*,expe
                 'unresolved_tag_count':sum(r['elementor_bindings'].get('unresolved_tag_count',0) for r in bound),
                 'semantic_binding_verified':False,'mutation_eligible':False}
     observations['elementor_bindings']={'source':elementor_evidence(source),'target':elementor_evidence(target)}
+    observations['definition_reconciliation_review']=definition_review_candidates(source,target,policy)
+    observations['database_schema_review']=table_schema_review(source,target,policy)
     # Existing policy is authoritative for scope; missing adapters are explicit.
     mapping={'target_identity':['identity'],'plugin_activation':['plugins'],'provider_dependency_graph':['plugins','registered_widgets'],'post_taxonomy_schema':['post_types','taxonomies','jet_definitions','definition_tables'],'tenant_field_mapping':['selected_definition_options','jet_definitions'],'wpml_translations':['languages','default_language','wpml_policy_maps'],'jetengine_queries_options':['resources','definition_option_names','selected_definition_options'],'jetsmartfilters_target_index':['resources','definition_tables'],'elementor_theme_conditions':['resources','registered_widgets'],'brand_kit_page_options':['resources','selected_definition_options'],'dynamic_tag_bindings':['registered_widgets'],}
     mapping['fluent_form_definitions']=['fluent_form_definitions']
