@@ -317,15 +317,32 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
 		if ( '' === $provider ) return self::blocked_selector( 'provider_id_required' );
 		if ( ! self::supports_provider( $provider ) ) return self::blocked_selector( 'provider_not_cataloged', $provider );
 		$assessment = self::assess_provider( $provider, self::adapter_for_provider( $provider ) );
+        // The public selector already accepts capability_id and ability. Apply both
+        // to the original assessment, not an unrelated provider-wide work plan.
+        $capability_selector = $input['capability_id'] ?? '';
+        $ability_selector = $input['ability'] ?? '';
+        if (!is_string($capability_selector) || !is_string($ability_selector))
+            return self::blocked_selector('invalid_exact_selector',$provider);
+        $scoped = $capability_selector !== '' || $ability_selector !== '';
+        $selected = array();
+        foreach ((array)($assessment['capabilities'] ?? array()) as $id=>$capability) {
+            if ($capability_selector !== '' && $id !== $capability_selector) continue;
+            if ($ability_selector !== '' && !in_array($ability_selector,(array)($capability['abilities']??array()),true)) continue;
+            $selected[$id]=$capability;
+        }
+        if ($scoped && !$selected) return self::blocked_selector('exact_capability_selector_not_found',$provider);
+        $reused=array();$unmounted=false;$selected_read_compatible=false;$selected_not_ready=false;
 		$steps = array();
 		$owner_review = false;
 		$quarantined = false;
 		$behavioral_recertified = false;
-		foreach ( (array) ( $assessment['capabilities'] ?? array() ) as $id => $capability ) {
+		foreach ( $selected as $id => $capability ) {
 			$level = isset( $capability['certification_level'] ) ? (string) $capability['certification_level'] : self::LEVEL_UNKNOWN;
 			$risk = isset( $capability['risk'] ) ? (string) $capability['risk'] : 'unknown';
 			$activation_stage = isset( $capability['activation_stage'] ) ? (string) $capability['activation_stage'] : self::ACTIVATION_SHADOW;
 			$surface_exposed = ! empty( $capability['surface_exposed'] );
+            if ($ability_selector !== '') $surface_exposed = $surface_exposed && in_array($ability_selector,(array)($capability['mounted_abilities']??array()),true);
+            if (!$surface_exposed) $unmounted=true;
 			if ( ! $surface_exposed ) {
 				$steps[] = array(
 					'capability_id' => $id,
@@ -351,11 +368,21 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
 				$owner_review = true;
 				continue;
 			}
+            if ('read' === $risk && !in_array($level,array(self::LEVEL_READ,self::LEVEL_FULL),true)) $selected_not_ready=true;
+            if ('read' === $risk && self::LEVEL_READ === $level) $selected_read_compatible=true;
 			if ( 'read' === $risk && self::LEVEL_READ === $level ) {
 				$steps[] = array( 'capability_id' => $id, 'action' => 'record_compatible_read_candidate', 'risk' => $risk, 'activation_stage' => $activation_stage );
 				continue;
 			}
 			if ( 'behavioral_receipt' === (string) ( $capability['certification_source'] ?? '' ) && ! empty( $capability['write_eligible'] ) ) $behavioral_recertified = true;
+            // Reuse only the certification engine's current eligible result. It
+            // already validates artifact, contract, receipt expiry and activation.
+            if ('read' !== $risk && ($capability['write_eligible']??false)===true) {
+                $reused[$id]=array('certification_source'=>$capability['certification_source']??'',
+                    'capability_contract_digest'=>$capability['capability_contract_digest']??'',
+                    'behavioral_evidence_state'=>$capability['behavioral_evidence']['state']??'not_applicable',
+                    'repeat_probe_required'=>false,'authorizing'=>false);
+            }
 			if ( 'high_risk_write' === $risk && self::ACTIVATION_ACTIVE !== $activation_stage ) {
 				$action = self::ACTIVATION_CANARY === $activation_stage ? 'owner_governed_canary_execution_required' : 'run_behavioral_probe_then_owner_authorize_canary';
 				$steps[] = array( 'capability_id' => $id, 'action' => $action, 'risk' => $risk, 'activation_stage' => $activation_stage, 'canary_eligible' => ! empty( $capability['canary_eligible'] ) );
@@ -368,6 +395,13 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
 			}
 		}
 		$classification = $quarantined ? 'QUARANTINED' : ( $owner_review ? 'OWNER_REVIEW_REQUIRED' : ( $behavioral_recertified ? 'BEHAVIORALLY_RECERTIFIED' : ( 'certified' === (string) ( $assessment['compatibility_state'] ?? '' ) ? 'CERTIFIED' : 'AUTO_CERTIFIABLE_READ_COMPATIBILITY' ) ) );
+        if ($scoped && !$quarantined && !$owner_review) {
+            if ($unmounted) $classification='EXACT_CAPABILITY_UNMOUNTED';
+            elseif ($selected_not_ready) $classification='EXACT_CAPABILITY_NOT_READY';
+            elseif ($behavioral_recertified) $classification='BEHAVIORALLY_RECERTIFIED';
+            elseif ($selected_read_compatible) $classification='AUTO_CERTIFIABLE_READ_COMPATIBILITY';
+            else $classification='CERTIFIED';
+        }
 		return array(
 			'contract' => 'mad4b.provider-recertification-plan.v1',
 			'provider_id' => $provider,
@@ -376,6 +410,11 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
 			'artifact_fingerprint' => isset( $assessment['artifact']['runtime_artifact_fingerprint'] ) ? $assessment['artifact']['runtime_artifact_fingerprint'] : '',
 			'structural_fingerprint' => isset( $assessment['structural_fingerprint'] ) ? $assessment['structural_fingerprint'] : '',
 			'steps' => $steps,
+            'selection_scope'=>$scoped?'exact_capability':'provider',
+            'selected_capability_ids'=>array_keys($selected),
+            'selected_ability'=>$ability_selector,
+            'reused_current_certification'=>$reused,
+            'reused_count'=>count($reused),
 			'owner_review_required' => $owner_review,
 			'orchestration' => array(
 				'contract' => 'mad4b.provider-recertification-orchestration.v1',

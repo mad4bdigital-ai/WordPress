@@ -136,6 +136,20 @@ expect_same('mad4b/provider-mcp-mount-plan',$plan['orchestration']['mount_plan_a
 expect_same(true,$plan['orchestration']['reassess_after_receipt'],'accepted behavioral receipts must trigger reassessment semantics');
 expect_same(false,$plan['orchestration']['authorizing'],'recertification orchestration must remain non-authorizing');
 
+$scoped=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/get-post-meta'));
+expect_same(array('post_meta.read'),$scoped['selected_capability_ids'],'exact read selector excludes unrelated write recertification');
+expect_same('AUTO_CERTIFIABLE_READ_COMPATIBILITY',$scoped['classification'],'read scope keeps compatible classification despite write drift');
+expect_same(false,$scoped['owner_review_required'],'unrelated writes do not schedule owner review for read');
+expect_same(array('post_meta.read'),array_column($scoped['steps'],'capability_id'),'only selected capability may produce steps');
+$bad=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/runtime-new-capability'));
+expect_same('blocked',$bad['state'],'uncatalogued runtime candidate cannot qualify');
+$bad=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/get-post-meta','capability_id'=>'post_meta.bounded-write'));
+expect_same('blocked',$bad['state'],'conflicting selectors fail closed');
+$bad=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','capability_id'=>'post_meta_read'));
+expect_same('blocked',$bad['state'],'no lossy alias may select another contract');
+$latent=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/create-query'));
+expect_same('EXACT_CAPABILITY_UNMOUNTED',$latent['classification'],'selected latent ability remains unmounted');
+expect_same(0,$latent['reused_count'],'latent ability cannot reuse eligible evidence');
 MAD4B_SCP_Provider_Contracts::$exact=true;
 MAD4B_SCP_Provider_Compatibility_Certification::clear_request_cache();
 $exact=MAD4B_SCP_Provider_Compatibility_Certification::assess_provider('jetengine',$adapter);
@@ -149,6 +163,17 @@ expect_same(true,$exact_projection['all_write_abilities_eligible'],'exact revers
 expect_true(in_array('jetengine/update-post-meta',array_column($exact_projection['eligible'],'ability'),true),'exact certified write appears in MCP mount evidence');
 expect_same(true,MAD4B_SCP_Provider_Compatibility_Certification::mutation_guard('jetengine','jetengine/update-post-meta',true,$adapter),'exact bounded capability guard passes');
 
+$reuse=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/update-post-meta'));
+expect_same(1,$reuse['reused_count'],'exact current write certification is reused');
+expect_same(false,$reuse['reused_current_certification']['post_meta.bounded-write']['repeat_probe_required'],'no redundant behavioral probe for valid exact baseline');
+expect_same(array(),$reuse['steps'],'no unrelated capability work on eligible target');
+expect_same(false,$reuse['authorizing'],'reuse never grants execution');
+MAD4B_SCP_Provider_Contracts::$exact=false;
+MAD4B_SCP_Provider_Compatibility_Certification::clear_request_cache();
+$stale=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/update-post-meta'));
+expect_same(0,$stale['reused_count'],'drift invalidates exact baseline reuse');
+expect_same(true,$stale['owner_review_required'],'drift still needs original review');
+MAD4B_SCP_Provider_Contracts::$exact=true;
 $seo=new FakeSeoAdapter();
 MAD4B_SCP_Provider_Compatibility_Certification::clear_request_cache();
 $rank=MAD4B_SCP_Provider_Compatibility_Certification::assess_provider('rank_math',$seo);
