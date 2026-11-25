@@ -39,8 +39,9 @@ final class MediaDiscoveryRegistry {
         $clean = $this->sanitize($input);
         $current = $this->all();
         if ($clean === $current) { return array('saved'=>true,'unchanged'=>true,'settings'=>$clean,'authorizing'=>false); }
-        $saved = function_exists('update_option') ? update_option(self::OPTION_NAME, $clean, false) : false;
-        return array('saved'=>(bool)$saved, 'unchanged'=>false, 'settings'=>$clean, 'authorizing'=>false);
+        if (function_exists('update_option')) update_option(self::OPTION_NAME, $clean, false);
+        $observed = $this->all();
+        return array('saved'=>$observed === $clean, 'unchanged'=>false, 'settings'=>$observed, 'authorizing'=>false);
     }
 
     public function sanitize(array $input): array {
