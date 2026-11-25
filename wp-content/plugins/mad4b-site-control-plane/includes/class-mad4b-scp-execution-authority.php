@@ -107,6 +107,20 @@ final class MAD4B_SCP_Execution_Authority {
         return $actor;
     }
 
+    /** Resolve an existing Host identity for attribution only.
+     * Read identity is not permission to perform any mutation.
+     */
+    public static function registered_host_actor_for_attribution() {
+        if ( 0 !== get_current_user_id() || ! defined('WP_CLI') || true !== WP_CLI ) return null;
+        $actor = self::resolve('read');
+        if ( ! is_array($actor) || ($actor['authenticated']??null)!==true
+            || ($actor['transport']??'')!=='host_cli' || ($actor['registry_bound']??null)!==true
+            || ($actor['wp_user_id']??null)!==0 ) return null;
+        $id = $actor['registered_host_agent_public_id']??null;
+        if (!is_string($id) || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',$id)) return null;
+        return array('type'=>'nhi','id'=>$id,'nhi'=>$id);
+    }
+
     private static function actor($site,$uid,$environment,$transport,$identity) {
         return array(
             'contract'=>self::CONTRACT,

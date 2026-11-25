@@ -327,24 +327,39 @@ final class MAD4B_SCP_Content_Jobs {
 		return class_exists( 'MAD4B_SCP_Identifiers' ) && '' !== MAD4B_SCP_Identifiers::job_id( $value );
 	}
 
-	private static function actor() {
+    private static function actor( $checkpoint ) {
+        // Native Origin attribution is valid only within the original signed
+        // request and live operation checkpoint. Do not revive legacy grants.
         if ( class_exists( 'MAD4B_Native_Origin_Content_Jobs_V1', false )
-            && MAD4B_Native_Origin_Content_Jobs_V1::is_admitted() )
-            return MAD4B_Native_Origin_Content_Jobs_V1::actor();
-		$actor = array( 'type' => 'wordpress_user', 'id' => (string) get_current_user_id(), 'nhi' => '' );
-		if ( class_exists( 'MAD4B_SCP_Identity_Context' ) && class_exists( 'MAD4B_SCP_Agent_Registry' ) ) {
-			$identity = MAD4B_SCP_Identity_Context::current();
-			if ( ! is_wp_error( $identity ) ) {
-				$agent = MAD4B_SCP_Agent_Registry::resolve_agent( $identity );
-				if ( ! is_wp_error( $agent ) && ! empty( $agent['public_id'] ) ) {
-					$actor['type'] = 'nhi';
-					$actor['id'] = strtolower( (string) $agent['public_id'] );
-					$actor['nhi'] = $actor['id'];
-				}
-			}
-		}
-		return $actor;
-	}
+            && true === MAD4B_Native_Origin_Content_Jobs_V1::is_admitted() ) {
+            if ( 0 !== get_current_user_id()
+                || true !== MAD4B_Native_Origin_Content_Jobs_V1::checkpoint_admitted($checkpoint) )
+                return new WP_Error('mad4b_content_job_native_actor_unverified','Original native actor binding changed.');
+            $native = MAD4B_Native_Origin_Content_Jobs_V1::actor();
+            if (!is_array($native) || ($native['type']??'')!=='nhi' || !is_string($native['id']??null)
+                || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',$native['id'])
+                || ($native['nhi']??null)!==$native['id'])
+                return new WP_Error('mad4b_content_job_native_actor_invalid','Original native actor reference invalid.');
+            return $native;
+        }
+        $uid = get_current_user_id();
+        $actor = array( 'type' => 'wordpress_user', 'id' => (string)$uid, 'nhi' => '' );
+        if ( class_exists( 'MAD4B_SCP_Identity_Context' ) && class_exists( 'MAD4B_SCP_Agent_Registry' ) ) {
+            $identity = MAD4B_SCP_Identity_Context::current();
+            if ( is_array($identity) && ($identity['authenticated']??null)===true
+                && ($identity['wp_user_id']??null)===$uid ) {
+                $agent = MAD4B_SCP_Agent_Registry::resolve_agent( $identity );
+                $id = is_array($agent) ? ($agent['public_id']??null) : null;
+                if ( is_string($id) && preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',strtolower($id)) )
+                    return array('type'=>'nhi','id'=>strtolower($id),'nhi'=>strtolower($id));
+            }
+        }
+        if ( class_exists('MAD4B_SCP_Execution_Authority',false) ) {
+            $host = MAD4B_SCP_Execution_Authority::registered_host_actor_for_attribution();
+            if (is_array($host)) return $host;
+        }
+        return $actor;
+    }
 
 	private static function normalize_datetime( $value ) {
 		$value = trim( (string) $value );
@@ -763,7 +778,8 @@ final class MAD4B_SCP_Content_Jobs {
 
 		$job_id = strtolower( wp_generate_uuid4() );
 		$now = gmdate( 'Y-m-d H:i:s' );
-		$actor = self::actor();
+		$actor = self::actor($checkpoint);
+        if (is_wp_error($actor)) return $actor;
 		$t = MAD4B_SCP_Schema::tables();
 		$data = array(
 			'job_id' => $job_id,
@@ -956,7 +972,8 @@ final class MAD4B_SCP_Content_Jobs {
 				array( '%d', '%d', '%s', '%s', '%s' )
 			);
 			if ( 1 !== (int) $changed ) throw new RuntimeException( 'content_job_transition_cas_failed' );
-			$actor = self::actor();
+			$actor = self::actor($checkpoint);
+            if (is_wp_error($actor)) throw new RuntimeException($actor->get_error_code());
 			$event = self::append_event_locked(
 				$job_id,
 				$revision,

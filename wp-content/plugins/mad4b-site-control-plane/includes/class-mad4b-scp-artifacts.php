@@ -92,20 +92,26 @@ final class MAD4B_SCP_Artifacts {
 		return is_string( $value ) && 1 === preg_match( '/^[a-f0-9-]{36}$/', strtolower( trim( $value ) ) );
 	}
 
-	private static function actor_ref() {
-		if ( class_exists( 'MAD4B_SCP_Identity_Context' ) ) {
-			$identity = MAD4B_SCP_Identity_Context::current();
-			if ( is_array( $identity ) ) {
-				$subject = isset( $identity['subject_fingerprint'] ) ? trim( (string) $identity['subject_fingerprint'] ) : '';
-				if ( '' !== $subject ) return substr( $subject, 0, 191 );
-			}
-		}
-		if ( function_exists( 'get_current_user_id' ) ) {
-			$user_id = (int) get_current_user_id();
-			if ( $user_id > 0 ) return 'wp-user:' . $user_id;
-		}
-		return 'system';
-	}
+    private static function actor_ref() {
+        // Keep the historical OAuth subject reference format. Only an
+        // authenticated, well-formed fingerprint is eligible for attribution.
+        if ( class_exists( 'MAD4B_SCP_Identity_Context' ) ) {
+            $identity = MAD4B_SCP_Identity_Context::current();
+            $subject = is_array($identity) ? ($identity['subject_fingerprint']??null) : null;
+            if ( is_array($identity) && ($identity['authenticated']??null)===true
+                && is_string($subject) && preg_match('/^[a-f0-9]{64}$/D',$subject)
+                && ($identity['wp_user_id']??null)===get_current_user_id() ) return $subject;
+        }
+        if ( class_exists('MAD4B_SCP_Execution_Authority',false) ) {
+            $host = MAD4B_SCP_Execution_Authority::registered_host_actor_for_attribution();
+            if (is_array($host)) return 'host-agent:'.$host['id'];
+        }
+        if ( function_exists( 'get_current_user_id' ) ) {
+            $user_id = (int) get_current_user_id();
+            if ( $user_id > 0 ) return 'wp-user:' . $user_id;
+        }
+        return 'system';
+    }
 
 	public static function append_artifact( $input ) {
 		global $wpdb;

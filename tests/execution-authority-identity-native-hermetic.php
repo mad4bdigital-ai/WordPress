@@ -131,6 +131,17 @@ qe_check(is_array($read)&&$read['registry_bound']===false
     && $read['execution_authorized']===false,
     'Unbound verified host may inspect only, never write');
 qe_reset();
+$GLOBALS['qe_apply']=false;
+$a=$c::registered_host_actor_for_attribution();
+qe_check(is_array($a)&&$a['nhi']===$GLOBALS['qe_agent']['public_id']
+ && $GLOBALS['qe_context_calls']===array(array('authority.read',false)),
+ 'Host attribution is an existing registered identity read, not apply admission');
+$GLOBALS['qe_agent']=null;
+qe_check($c::registered_host_actor_for_attribution()===null,'Unbound host cannot acquire attributed NHI');
+qe_reset();
+$GLOBALS['qe_uid']=22;
+qe_check($c::registered_host_actor_for_attribution()===null,'Interactive user not relabeled as Host NHI');
+qe_reset();
 $GLOBALS['qe_agent']['wp_user_id']=24;
 $actor=$c::resolve('apply');
 qe_check(is_array($actor) && $actor['wp_user_id']===0
