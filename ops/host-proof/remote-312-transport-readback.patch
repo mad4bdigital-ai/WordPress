@@ -1,0 +1,30 @@
+--- a/company-native-original312-scope-heartbeat.py
++++ b/company-native-original312-scope-heartbeat.py
+@@ -143,7 +143,26 @@
+     # Existing original independent host registry proves actual tenant
+     # actor, DB, site profile, host transport/grant and pinned broker signer.
+     host=load_host_module()
+-    central,site,container,_policy,_fingerprint,signer=host.info(company,environment)
++    try:
++        central,site,container,_policy,_fingerprint,signer=host.info(company,environment)
++    except RuntimeError as exc:
++        if str(exc)!="SSH_RUNTIME_REQUIRES_NATIVE_REMOTE_HOST_PROOF":
++            raise
++        status_cmd=["docker","exec","-u","33:33",WP_CONTAINER,"/usr/local/bin/wp",
++                    "mad4b","company-native-wpcli","status","--company="+company,
++                    "--environment="+environment,*WP_BASE]
++        result=subprocess.run(status_cmd,capture_output=True,text=True,timeout=45)
++        if result.returncode:
++            raise RuntimeError("REMOTE_305_STATUS_UNAVAILABLE") from exc
++        status=json.loads(result.stdout)
++        if (status.get("company")!=company or status.get("environment")!=environment
++            or status.get("remote_hostinger") is not True):
++            raise RuntimeError("REMOTE_305_SCOPE_MISMATCH") from exc
++        if (status.get("state")!="ORIGINAL_305_PERSISTENT_PAIR_ENROLLED"
++            or not all(status.get(k) is True for k in
++                       ("host_authority_verified","full_wpcli_active","persistent_grant_present"))):
++            raise RuntimeError("REMOTE_305_PERSISTENT_TRANSPORT_UNVERIFIED") from exc
++        raise RuntimeError("REMOTE_305_VERIFIED_OPERATION_312_PROOF_REQUIRED") from exc
+     root_read=central_eval(CENTRAL_STATUS,company,environment)
+     if (root_read.get("original_active") is not True
+         or root_read.get("target_match") is not True
