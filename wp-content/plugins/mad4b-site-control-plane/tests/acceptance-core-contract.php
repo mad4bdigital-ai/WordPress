@@ -148,3 +148,17 @@ unset($wpdb);$GLOBALS['mad4b_acceptance_test_providers']=['fake'=>safe_provider(
 $window=$runner->run(['provider_id'=>'fake','profile_id'=>'tours'])['callback_observation'];
 expect_true($window['state']==='counter_unavailable'&&$window['db_query_count']===null&&!$window['authorizing'],'missing observer remains unknown');
 echo "Acceptance callback window: PASS\n";
+
+$wpdb=(object)['num_queries'=>10,'queries'=>[['SELECT prior_secret']]];
+$fixture=safe_provider('window');$original=$fixture['run_callback'];
+$fixture['run_callback']=static function($request)use($original){foreach(['SELECT sample_secret','UPDATE sample_table SET x=1','WITH example AS (SELECT 1) SELECT 1','/* comment */ SELECT 2'] as $sql){$GLOBALS['wpdb']->queries[]=[$sql];++$GLOBALS['wpdb']->num_queries;}return $original($request);};
+$GLOBALS['mad4b_acceptance_test_providers']=['window'=>$fixture];
+$window=$runner->run(['provider_id'=>'window','profile_id'=>'tours'])['callback_observation'];$log=$window['query_log_observation'];
+expect_true($log['state']==='matching_logged_row_delta'&&$log['shape_counts']===['read_shaped'=>1,'write_shaped'=>1,'unknown'=>2]&&!$log['effect_absence_proven']&&$window['db_write_count']===null,'SQL shape is not observed write count');
+expect_true(strpos(json_encode($window),'sample_secret')===false&&strpos(json_encode($window),'sample_table')===false,'raw SQL never returned');
+$fixture['run_callback']=static function($request)use($original){++$GLOBALS['wpdb']->num_queries;return $original($request);};$GLOBALS['mad4b_acceptance_test_providers']=['window'=>$fixture];
+$log=$runner->run(['provider_id'=>'window','profile_id'=>'tours'])['callback_observation']['query_log_observation'];expect_true($log['state']==='log_continuity_or_count_mismatch'&&$log['shape_counts']===null,'missing logged query cannot establish coverage');
+$fixture['run_callback']=static function($request)use($original){$GLOBALS['wpdb']->queries[0]=['SELECT replacement'];return $original($request);};$GLOBALS['mad4b_acceptance_test_providers']=['window'=>$fixture];
+$log=$runner->run(['provider_id'=>'window','profile_id'=>'tours'])['callback_observation']['query_log_observation'];expect_true($log['state']==='log_continuity_or_count_mismatch','rewritten log prefix rejected');
+$wpdb->queries=array_fill(0,401,['SELECT 1']);$log=$runner->run(['provider_id'=>'window','profile_id'=>'tours'])['callback_observation']['query_log_observation'];expect_true($log['state']==='log_unavailable_or_outside_budget'&&$log['matched_row_count']===null,'bounded log budget retained');
+unset($wpdb);echo "Acceptance SQL shape observation: PASS\n";

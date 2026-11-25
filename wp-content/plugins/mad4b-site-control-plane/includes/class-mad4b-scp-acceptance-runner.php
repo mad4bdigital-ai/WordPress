@@ -56,7 +56,37 @@ final class MAD4B_SCP_Acceptance_Runner {
     private function query_counter_snapshot() {
         global $wpdb;
         if(!is_object($wpdb)||!isset($wpdb->num_queries)||!is_int($wpdb->num_queries)||$wpdb->num_queries<0)return null;
-        return array('object'=>$wpdb,'count'=>$wpdb->num_queries);
+        return array('object'=>$wpdb,'count'=>$wpdb->num_queries,'log'=>$this->query_log_snapshot($wpdb));
+    }
+
+    /** Inspect only pre-existing native query rows, with bounded work and no SQL output. */
+    private function query_log_snapshot($wpdb) {
+        if(!isset($wpdb->queries)||!is_array($wpdb->queries)||count($wpdb->queries)>400)return null;
+        $hashes=array();$shapes=array();$bytes=0;
+        foreach($wpdb->queries as $row){
+            if(!is_array($row)||!is_string($row[0]??null))return null;
+            $sql=$row[0];$bytes+=strlen($sql);if($bytes>1048576)return null;
+            $hashes[]=hash('sha256',$sql);
+            $shape='unknown';
+            if(preg_match('/^\s*([A-Za-z]+)\b/',$sql,$m)){
+                $verb=strtoupper($m[1]);
+                if(in_array($verb,array('INSERT','UPDATE','DELETE','REPLACE','CREATE','ALTER','DROP','TRUNCATE','RENAME'),true))$shape='write_shaped';
+                elseif(in_array($verb,array('SELECT','SHOW','DESCRIBE','DESC','EXPLAIN'),true))$shape='read_shaped';
+            }
+            $shapes[]=$shape;
+        }
+        return array('hashes'=>$hashes,'shapes'=>$shapes);
+    }
+
+    private function query_log_window($before,$after,$delta) {
+        $out=array('state'=>'log_unavailable_or_outside_budget','scope'=>'native_logged_sql_shape_only','matched_row_count'=>null,'shape_counts'=>null,'raw_sql_returned'=>false,'effect_absence_proven'=>false);
+        if(!is_array($before)||!is_array($after))return $out;
+        $n=count($before['hashes']);$m=count($after['hashes']);
+        if($m-$n!==$delta||array_slice($after['hashes'],0,$n)!==$before['hashes']){$out['state']='log_continuity_or_count_mismatch';return $out;}
+        $counts=array('read_shaped'=>0,'write_shaped'=>0,'unknown'=>0);
+        foreach(array_slice($after['shapes'],$n) as $shape)++$counts[$shape];
+        $out['state']='matching_logged_row_delta';$out['matched_row_count']=$delta;$out['shape_counts']=$counts;
+        return $out;
     }
 
     private function callback_observation($before,$after) {
@@ -66,6 +96,7 @@ final class MAD4B_SCP_Acceptance_Runner {
         if(!is_array($before)||!is_array($after))return $out;
         if($before['object']!==$after['object']||$after['count']<$before['count']){$out['state']='counter_identity_or_continuity_lost';return $out;}
         $out['state']='native_counter_delta_observed';$out['db_query_count']=$after['count']-$before['count'];
+        $out['query_log_observation']=$this->query_log_window($before['log'],$after['log'],$out['db_query_count']);
         return $out;
     }
 
