@@ -57,3 +57,20 @@ short-lived Host proof only if **all** current reconciliation criteria pass.
 The candidate currently has hundreds of differences across the two sites.
 No review record or unsigned post-commit candidate manifest can set
 `reconciliation_ready=true` or issue a release approval by itself.
+
+### Canonical source identity — existing Central request
+
+`central_source_identity.py` reads the existing enrolled Tours.dev
+`mad4b_release_source_request_v1` via the original host worker. It resolves
+the selected local branch against the canonical Host configuration, observes
+the release-owned inventory and the Git tree, and rechecks the request and
+head. The contract is non-authorizing and certification is NOT_EVALUATED.
+Nonlocal or unselected requests are held rather than silently falling back.
+
+Company Code Release has an opt-in `canonical_host_v1` policy candidate.
+New plans require the observed selected commit and pin source site, repository
+identity, tree, generation and inventory digest in their original plan digest.
+Existing plans retain their bytes and exact signed scope; the historical reader
+is not an execution migration. Enrolled provider upgrade and independent
+release qualification are required before changing live policy. The old
+path-based policy and signed rollback behavior remain unchanged until then.

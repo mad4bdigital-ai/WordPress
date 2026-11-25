@@ -600,12 +600,60 @@ def target_binding(policy: dict, company: str, environment: str) -> dict:
     return entry
 
 
+# Opt-in contract candidate; legacy policy retains its exact original behavior.
+# No selector or observation can create a signed release grant.
+SOURCE_IDENTITY_MODE = "canonical_host_v1"
+
+def canonical_source_module(name):
+    parent=Path(__file__).resolve().parents[1]
+    folder=parent/"release-source-host-v1" if parent.name=="ops" else Path("/opt/mad4b-company-provisioning/bin/release-source-preflight-v1")
+    path=folder/(name+".py")
+    no_link(path)
+    info=path.stat()
+    fail_if(not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022,"CANONICAL_SOURCE_MODULE_UNTRUSTED")
+    module_spec=importlib.util.spec_from_file_location("_mad4b_"+name,path)
+    fail_if(module_spec is None or module_spec.loader is None,"CANONICAL_SOURCE_MODULE_MISSING")
+    module=importlib.util.module_from_spec(module_spec)
+    prior=list(__import__("sys").path)
+    try:
+        __import__("sys").path.insert(0,str(folder))
+        module_spec.loader.exec_module(module)
+    finally:
+        __import__("sys").path[:]=prior
+    return module
+
+def current_plan_source(spec,policy):
+    if policy.get("source_identity_mode") is None:return None
+    fail_if(policy.get("source_identity_mode")!=SOURCE_IDENTITY_MODE,"SOURCE_IDENTITY_MODE_INVALID")
+    observation=canonical_source_module("central_source_identity").observe()
+    fail_if(observation.get("authorizing") is not False or observation.get("repository_path")!=policy.get("source_git_root") or observation.get("resolved_commit")!=spec.get("git_commit"),"CENTRAL_SOURCE_SELECTION_MISMATCH")
+    return {k:observation[k] for k in ("repository_id","source_site_uuid","integration_ref","resolved_commit","git_tree_oid","source_manifest_sha256","source_generation")}
+
+def verify_plan_source(plan,policy):
+    if policy.get("source_identity_mode") is None:
+        fail_if("source_identity" in plan,"CANONICAL_SOURCE_POLICY_REQUIRED")
+        return
+    fail_if(policy.get("source_identity_mode")!=SOURCE_IDENTITY_MODE,"SOURCE_IDENTITY_MODE_INVALID")
+    identity=plan.get("source_identity")
+    # Old plans are not silently promoted to executable canonical plans.
+    # Historical readers retain the original signed bytes; reissue/recovery
+    # must follow the original independently authorized lifecycle.
+    fail_if(not isinstance(identity,dict),"HISTORICAL_PLAN_REQUIRES_ORIGINAL_MIGRATION")
+    reader=canonical_source_module("canonical_source_read")
+    repo=reader.repository()
+    fail_if(str(repo)!=policy["source_git_root"] or str(repo)!=plan.get("git_root"),"CANONICAL_REPOSITORY_MISMATCH")
+    fail_if(identity.get("repository_id")!=policy.get("canonical_repository_id") or identity.get("source_site_uuid")!=policy.get("canonical_source_site_uuid") or identity.get("resolved_commit")!=plan.get("git_commit"),"CANONICAL_SOURCE_IDENTITY_MISMATCH")
+    fail_if(reader.git(repo,"rev-parse",plan["git_commit"]+"^{tree}").decode().strip()!=identity.get("git_tree_oid"),"CANONICAL_SOURCE_TREE_MISMATCH")
+    for row in plan["files"]:
+        fail_if(digest(reader.pinned_blob(repo,plan["git_commit"],row["source"]))!=row["source_sha256"],"CANONICAL_SOURCE_BLOB_MISMATCH")
+
 def make_plan(spec: dict, policy: dict) -> dict:
     checked_policy(policy)
     fail_if(spec.get("contract") != SPEC_CONTRACT, "INVALID_REQUEST_CONTRACT")
     company, env = spec.get("company"), spec.get("environment")
     entry = target_binding(policy, company, env)
     fail_if(spec.get("site_uuid") != entry["site_uuid"], "SITE_UUID_DRIFT")
+    selected_identity = current_plan_source(spec,policy)
     repo = Path(policy["source_git_root"])
     root = Path(entry["root"])
     fail_if(not root.is_dir() or not repo.is_dir(), "ROOT_NOT_AVAILABLE")
@@ -679,6 +727,9 @@ def make_plan(spec: dict, policy: dict) -> dict:
         "acceptance_checks": checks,
         "release_catalog": entry.get("release_catalog"),
     }
+    if selected_identity is not None:
+        fail_if(selected_identity["repository_id"]!=policy.get("canonical_repository_id") or selected_identity["source_site_uuid"]!=policy.get("canonical_source_site_uuid"),"CANONICAL_SOURCE_IDENTITY_MISMATCH")
+        payload["source_identity"]=selected_identity
     payload["plan_sha256"] = digest(canonical(payload))
     payload["changed_count"] = sum(
         x["source_sha256"] != x["expected_before_sha256"] for x in rows
@@ -694,6 +745,7 @@ def confirm_plan(plan: dict, policy: dict, *, expect_preimage: bool) -> None:
     stored.pop("changed_count", None)
     fail_if(digest(canonical(stored)) != plan.get("plan_sha256"),
             "PLAN_TAMPERED")
+    verify_plan_source(plan,policy)
     entry = target_binding(policy, plan["company"], plan["environment"])
     fail_if(entry["site_uuid"] != plan.get("site_uuid") or
             entry["origin"] != plan.get("origin") or
