@@ -294,30 +294,6 @@ body.mad4b-advance-checkout-ui .mad4b-advance-policy-content td {
 body.mad4b-advance-checkout-ui .mad4b-advance-policy-content th {background:#f0f5f6;font-weight:600;}
 body.mad4b-advance-checkout-ui .mad4b-advance-policy-content ul,
 body.mad4b-advance-checkout-ui .mad4b-advance-policy-content ol {margin:0 0 14px;padding-inline-start:22px;}
-body.mad4b-advance-checkout-ui .mad4b-advance-accept {
-  display:flex;
-  align-items:flex-start;
-  gap:10px;
-  padding:14px;
-  background:#f3f8f8;
-  border:1px solid #c9dbdf;
-  border-radius:8px;
-  cursor:pointer;
-  font-size:14px;
-  line-height:1.55;
-  font-weight:500;
-  color:var(--mad4b-pay-ink);
-  margin:0;
-}
-body.mad4b-advance-checkout-ui .mad4b-advance-accept input[type=checkbox] {
-  flex:0 0 19px;
-  width:19px;
-  height:19px;
-  min-height:19px;
-  margin:1px 0 0;
-  padding:0;
-  accent-color:#0f5966;
-}
 body.mad4b-advance-checkout-ui #place_order {
   display:block;
   width:100%;
@@ -389,7 +365,6 @@ body.mad4b-advance-checkout-ui footer.elementor-location-footer {min-height:0!im
   body.mad4b-advance-checkout-ui .mad4b-advance-policy-content th {padding:9px 8px;}
   body.mad4b-advance-checkout-ui .mad4b-advance-facts > div {padding:10px;}
   body.mad4b-advance-checkout-ui .mad4b-advance-facts dd {font-size:14px;}
-  body.mad4b-advance-checkout-ui .mad4b-advance-accept {padding:12px;gap:8px;font-size:13px;}
   body.mad4b-advance-checkout-ui .payment_box {padding:12px!important;}
 }
 @media(max-width:359px) {
@@ -507,3 +482,108 @@ body.mad4b-advance-checkout-ui .woocommerce form#order_review > #payment {
   }
 }
 
+
+
+/* Native WooCommerce terms + MAD4B advance consent in ONE server-rendered card.
+ * WooCommerce's own terms.php is rendered by MAD4B's pay-order hook.
+ * No client-side reparenting and no overriding Stripe payment element styles. */
+body.mad4b-advance-checkout-ui .mad4b-unified-consents {
+  box-sizing:border-box;
+  width:100%;
+  margin:14px 0 18px;
+  padding:0;
+  background:#f5f9fa;
+  border:1px solid #c9dbdf;
+  border-radius:10px;
+  overflow:hidden;
+  color:var(--mad4b-pay-ink);
+}
+body.mad4b-advance-checkout-ui .mad4b-unified-consents-title {
+  margin:0;
+  padding:14px 16px 12px;
+  font-size:16px;
+  line-height:1.35;
+  font-weight:700;
+  color:var(--mad4b-pay-ink);
+  background:transparent;
+  border-bottom:1px solid #d7e4e8;
+}
+body.mad4b-advance-checkout-ui .mad4b-unified-consents .woocommerce-terms-and-conditions-wrapper {
+  display:block;
+  width:100%;
+  margin:0;
+  padding:14px 16px;
+  box-sizing:border-box;
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  color:var(--mad4b-pay-subtle);
+  font-size:13px;
+  line-height:1.6;
+}
+body.mad4b-advance-checkout-ui .mad4b-unified-consents .woocommerce-terms-and-conditions-wrapper .form-row {
+  padding:0;
+  margin:10px 0 0;
+  width:100%;
+  float:none;
+  border:0;
+  background:transparent;
+  box-shadow:none;
+}
+body.mad4b-advance-checkout-ui .mad4b-unified-consents .woocommerce-terms-and-conditions-wrapper .woocommerce-form__label-for-checkbox,
+body.mad4b-advance-checkout-ui .mad4b-unified-consents .mad4b-advance-accept {
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  min-width:0;
+  width:100%;
+  padding:0;
+  margin:0;
+  box-sizing:border-box;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  font-size:14px;
+  line-height:1.55;
+  font-weight:500;
+  color:var(--mad4b-pay-ink);
+  cursor:pointer;
+}
+body.mad4b-advance-checkout-ui .mad4b-unified-consents > .mad4b-advance-accept {
+  padding:14px 16px;
+  border-top:1px solid #d7e4e8;
+}
+body.mad4b-advance-checkout-ui .mad4b-unified-consents input[type="checkbox"] {
+  display:block;
+  appearance:auto;
+  -webkit-appearance:checkbox;
+  flex:0 0 19px;
+  width:19px;
+  height:19px;
+  min-height:19px;
+  margin:1px 0 0;
+  padding:0;
+  accent-color:#0f5966;
+  cursor:pointer;
+}
+body.mad4b-advance-checkout-ui .mad4b-unified-consents label:focus-within {
+  outline:2px solid #d9b86a;
+  outline-offset:3px;
+}
+@media(max-width:600px) {
+  body.mad4b-advance-checkout-ui .mad4b-unified-consents-title {
+    padding:12px 14px;
+  }
+  body.mad4b-advance-checkout-ui .mad4b-unified-consents .woocommerce-terms-and-conditions-wrapper {
+    padding:12px 14px;
+  }
+  body.mad4b-advance-checkout-ui .mad4b-unified-consents > .mad4b-advance-accept {
+    padding:12px 14px;
+  }
+  body.mad4b-advance-checkout-ui .mad4b-unified-consents .woocommerce-form__label-for-checkbox,
+  body.mad4b-advance-checkout-ui .mad4b-unified-consents .mad4b-advance-accept {
+    font-size:13px;
+  }
+}
