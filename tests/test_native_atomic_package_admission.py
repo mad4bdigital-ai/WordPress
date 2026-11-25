@@ -1,0 +1,41 @@
+import copy,sys,unittest
+from pathlib import Path
+from types import SimpleNamespace
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'ops/native-atomic-package-v1'))
+from package_admission import admit_package,canonical_digest
+class Admission(unittest.TestCase):
+    def setUp(self):
+        self.p={'contract':'mad4b.site-code-atomic-install.plan.v1','operation_id':'site.code.atomic.install',
+                'company':'are','environment':'staging','site_uuid':'site','target_host_id':'host',
+                'source_commit_sha':'a'*40}
+        for i,k in enumerate(('artifact_sha256','preimage_archive_sha256','preimage_manifest_sha256',
+                             'preimage_receipt_sha256','binding_fingerprint','request_id')):
+            self.p[k]=str(i+1)*64
+        self.p['plan_sha256']=canonical_digest(self.p)
+        self.s={'operation_id':'a'*32,'plan':{'package_plan':copy.deepcopy(self.p),
+            'source_commit_sha':self.p['source_commit_sha'],'desired_sha256':self.p['artifact_sha256'],
+            'current_sha256':self.p['preimage_manifest_sha256'],'initial_current_sha256':self.p['preimage_manifest_sha256'],
+            'previous':{'backup_bundle_sha256':self.p['preimage_archive_sha256'],'snapshot_sha256':self.p['preimage_manifest_sha256']},
+            'group_id':'mad4b-site-control-plane-package','paths':['wp-content/plugins/mad4b-site-control-plane']}}
+        self.e={'binding':SimpleNamespace(company='are',environment='staging',site_uuid='site',host_id='host')}
+    def admit(self,**kw):
+        return admit_package(self.p,self.s,self.e,now=100,original_admit=lambda **_:dict(
+            state='EXACT_STANDING_WRITE_ADMITTED',specific_write_authorized=True,
+            broad_host_write_authorized=False,mutation_performed=False,operation_id='a'*32),**kw)
+    def test_bound(self):self.assertEqual(self.admit()['state'],'EXACT_PACKAGE_ADMITTED')
+    def test_artifact_substitution(self):
+        self.p['artifact_sha256']='e'*64
+        with self.assertRaisesRegex(ValueError,'PACKAGE_PLAN_HASH'):self.admit()
+    def test_rehashed_other_artifact(self):
+        self.p['artifact_sha256']='e'*64
+        self.p['plan_sha256']=canonical_digest({k:v for k,v in self.p.items() if k!='plan_sha256'})
+        with self.assertRaisesRegex(ValueError,'SIGNED_PACKAGE_PLAN_NOT_EXACT'):self.admit()
+    def test_other_target(self):
+        self.e['binding'].site_uuid='other'
+        with self.assertRaisesRegex(ValueError,'PACKAGE_BINDING_MISMATCH'):self.admit()
+    def test_other_backup(self):
+        self.s['plan']['previous']['backup_bundle_sha256']='e'*64
+        with self.assertRaisesRegex(ValueError,'SIGNED_PACKAGE_PLAN_NOT_EXACT'):self.admit()
+    def test_bad_original_admission(self):
+        with self.assertRaisesRegex(ValueError,'ORIGINAL_V3_EXACT_ADMISSION_REQUIRED'):
+            admit_package(self.p,self.s,self.e,now=100,original_admit=lambda **_: {})
