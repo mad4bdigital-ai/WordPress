@@ -11,11 +11,23 @@ if (!class_exists('MAD4B_Company_Runtime_Capability_Contract_V1', false)) {
 final class MAD4B_Company_Runtime_Capability_Contract_V1 {
     public const BOOKING_OPTION = 'etg-dynamic-pricing-controls_booking_fulfillment_mode';
 
-    public static function snapshot(): array {
+    public static function runtime_mode(): string {
         $commerce = defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED === true;
         $presentation = defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true;
-        // An invalid dual activation must not be interpreted as extra authority.
-        $mode = $commerce && $presentation ? 'conflict_hold' : ($commerce ? 'commerce' : ($presentation ? 'presentation' : 'disabled'));
+        return $commerce && $presentation ? 'conflict_hold' : ($commerce ? 'commerce' : ($presentation ? 'presentation' : 'disabled'));
+    }
+
+    /** Fixed read-only provider set. No arbitrary include or operation authority. */
+    public static function shared_preview_load_plan(): array {
+        if (!in_array(self::runtime_mode(), ['commerce', 'presentation'], true)) return [];
+        return [
+            ['file' => 'unit-resolver.php', 'symbol' => 'shared_product_resolve_price_unit', 'kind' => 'function'],
+            ['file' => 'shared-extra-unit-v1.php', 'symbol' => 'Shared_Extra_Unit_V1', 'kind' => 'class'],
+        ];
+    }
+
+    public static function snapshot(): array {
+        $mode = self::runtime_mode();
         $active = in_array($mode, ['commerce', 'presentation'], true);
         $policy = get_option(self::BOOKING_OPTION, 'inquiry_only');
         if (!is_string($policy) || !in_array($policy, ['inquiry_only', 'request_to_book', 'instant_booking'], true)) {
