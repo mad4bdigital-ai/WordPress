@@ -81,9 +81,56 @@ def _read_source(repo, plugin, commit, review_version=None, *, max_files=BUILD_M
 def review(repo, plugin, commit, review_version=None):
     return _read_source(repo, plugin, commit, review_version, max_files=REVIEW_MAX_FILES)[0]
 
+# Trusted local review renderers only. No code, path or command is selected
+# from an unreviewed plugin or a supplied manifest. These do not admit installs.
+NATIVE_REVIEW_RENDERERS = {"dynamic-filter-seo-bridge": "dfsb_manifest_v1"}
+
+
+def render_native_review(repo, plugin, commit, result, contents):
+    profile = NATIVE_REVIEW_RENDERERS.get(plugin)
+    if profile is None:
+        return None
+    require(result["source_kind"] == "plugin_tree", "NATIVE_REVIEW_SNAPSHOT_UNSUPPORTED")
+    if profile == "dfsb_manifest_v1":
+        import importlib.util
+        path = Path(__file__).resolve().parent / "dfsb-neutral/build_candidate.py"
+        spec = importlib.util.spec_from_file_location("dfsb_original_review_renderer", path)
+        require(spec is not None and spec.loader is not None, "NATIVE_REVIEW_RENDERER_UNAVAILABLE")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        tree = git_bytes(repo, "rev-parse", commit+"^{tree}").decode().strip()
+        try:
+            package, version = module.render_package(contents, commit, tree,
+                release_review="-local." not in result["source_version"])
+        except (RuntimeError, ValueError) as exc:
+            raise SourceReviewError("NATIVE_REVIEW_BUILD_FAILED") from exc
+        require(version == result["source_version"], "NATIVE_REVIEW_VERSION_MISMATCH")
+        generated = {"build-identity.json", "installed-content-manifest.json"}
+        with zipfile.ZipFile(io.BytesIO(package)) as archive:
+            expected = [plugin+"/"+name for name in sorted(set(contents)|generated)]
+            require(archive.namelist() == expected and archive.testzip() is None, "NATIVE_REVIEW_ARCHIVE_MISMATCH")
+            for name,data in contents.items():
+                require(archive.read(plugin+"/"+name) == data, "NATIVE_REVIEW_SOURCE_MISMATCH")
+            identity = json.loads(archive.read(plugin+"/build-identity.json"))
+            manifest = json.loads(archive.read(plugin+"/installed-content-manifest.json"))
+            require(identity == {"contract":"etg.dfsb.embedded-build-identity.v1","git_sha":commit,"tree_sha":tree,"plugin_version":version}, "NATIVE_REVIEW_IDENTITY_MISMATCH")
+            require(manifest == {"contract":"etg.dfsb.installed-content-manifest.v1","algorithm":"sha256","files":{name:hashlib.sha256(data).hexdigest() for name,data in contents.items()}}, "NATIVE_REVIEW_MANIFEST_MISMATCH")
+        return package, sorted(generated), profile
+    raise SourceReviewError("NATIVE_REVIEW_RENDERER_UNSUPPORTED")
+
+
 def build_candidate(repo, plugin, commit, review_version=None):
     """Build a reproducible source ZIP in memory; no native registration."""
     result, contents = _read_source(repo, plugin, commit, review_version)
+    native = render_native_review(repo,plugin,commit,result,contents)
+    if native is not None:
+        package, generated, profile = native
+        require(len(package) <= 24*1024*1024, "CANDIDATE_ARCHIVE_LIMIT")
+        result.update(contract="mad4b.generic-plugin-unsigned-build.v1",state="CANDIDATE_BUILT_UNCERTIFIED",
+                      archive_sha256=hashlib.sha256(package).hexdigest(),archive_bytes=len(package),
+                      archive_source_match=True,archive_layout="single_plugin_root",review_build_profile=profile,
+                      generated_review_entries=generated,next_native_action="original_release_candidate_review")
+        return result, package
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_STORED) as archive:
         for name, data in sorted(contents.items()):

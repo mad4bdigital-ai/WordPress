@@ -92,6 +92,26 @@ class GenericSourceReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(SourceReviewError,"SOURCE_TREE_EMPTY_OR_OVERSIZE"):
             source._read_source(self.repo,"sample-plugin",commit,max_files=4)
 
+    def test_native_dfsb_renderer_exact_original_package(self):
+        import importlib.util
+        root=self.repo/"wp-content/plugins/dynamic-filter-seo-bridge";root.mkdir()
+        (root/"dynamic-filter-seo-bridge.php").write_text("<?php\n * Version: 0.4.16\n define( 'DFSB_VERSION', '0.4.16' );\n")
+        (root/"style.css").write_text("a{}")
+        commit=self.save()
+        record,raw=build_candidate(self.repo,"dynamic-filter-seo-bridge",commit)
+        spec=importlib.util.spec_from_file_location("original",Path(__file__).resolve().parents[1]/"tools/dfsb-neutral/build_candidate.py")
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        archive=self.repo/"original.zip";module.build(self.repo,archive,release_review=True)
+        self.assertEqual(raw,archive.read_bytes())
+        self.assertEqual(record["review_build_profile"],"dfsb_manifest_v1")
+        self.assertEqual(len(record["generated_review_entries"]),2)
+        self.assertFalse(record["installation_authorized"])
+        (root/"style.css").write_text("b{}")
+        self.assertEqual((record,raw),build_candidate(self.repo,"dynamic-filter-seo-bridge",commit))
+        (root/"build-identity.json").write_text("{}")
+        with self.assertRaisesRegex(SourceReviewError,"NATIVE_REVIEW_BUILD_FAILED"):
+            build_candidate(self.repo,"dynamic-filter-seo-bridge",self.save())
+
     def test_router_review_cannot_accept_target_or_call_dispatch(self):
         import mad4b_local_release_router as router
         argv=["router","plugin-source-review","--plugin","sample-plugin","--commit",self.commit,"--target","other:staging"]
