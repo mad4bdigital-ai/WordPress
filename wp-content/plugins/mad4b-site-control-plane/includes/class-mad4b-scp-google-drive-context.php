@@ -1449,6 +1449,30 @@ final class MAD4B_SCP_Google_Drive_Context {
 		return is_wp_error( $result ) && 'mad4b_google_drive_scan_time_budget_exhausted' === (string) $result->get_error_code();
 	}
 
+	/**
+	 * Classify one bounded change page from the original provider.
+	 * A change is Drive-wide evidence, not proof that a selected folder changed.
+	 * No cursor or changed file identity leaves this internal verifier.
+	 */
+	private static function classify_scan_change_response($result) {
+		if(is_wp_error($result))return $result;
+		$invalid=static function(){return new WP_Error('mad4b_scan_change_response_invalid','Drive change observation has an invalid envelope.');};
+		if(!is_array($result)||($result['kind']??null)!=='drive#changeList')return $invalid();
+		foreach(['nextPageToken','newStartPageToken'] as $field)
+			if(array_key_exists($field,$result)&&!is_string($result[$field]))return $invalid();
+		$next=$result['nextPageToken']??'';$terminal=$result['newStartPageToken']??'';
+		if($next!==''&&$terminal!=='')return $invalid();
+		if(array_key_exists('changes',$result)&&!is_array($result['changes']))return $invalid();
+		$changes=$result['changes']??[];
+		foreach($changes as $change){
+			if(!is_array($change)||!is_string($change['fileId']??null)||$change['fileId']===''
+				|| (array_key_exists('removed',$change)&&!is_bool($change['removed'])))return $invalid();
+		}
+		if($changes)return new WP_Error('mad4b_scan_provider_changed','Drive reported a change; source relevance requires independent review.');
+		if($next!==''||$terminal==='')return new WP_Error('mad4b_scan_change_observation_incomplete','Drive change observation is not terminal.');
+		return true;
+	}
+
 	/** One bounded page under the existing source/brand/OAuth identity. */
 	public static function scan_source_page( array $source, array $input ) {
 		if ( ! class_exists( 'MAD4B_SCP_Drive_Scan_Continuation' ) ) require_once __DIR__ . '/class-mad4b-scp-drive-scan-continuation.php';
@@ -1492,10 +1516,7 @@ final class MAD4B_SCP_Google_Drive_Context {
 					$params+=array('pageToken'=>$data['change_token'],'pageSize'=>1,'includeItemsFromAllDrives'=>'true',
 						'fields'=>'kind,nextPageToken,newStartPageToken,changes(fileId,removed)');
 					$result=self::api_get(self::DRIVE_API.'/changes?'.http_build_query($params,'','&',PHP_QUERY_RFC3986));
-					if ( is_wp_error($result) ) return $result;
-					return is_array($result) && 'drive#changeList' === ($result['kind']??'')
-						&& (!array_key_exists('changes',$result) || (is_array($result['changes']) && !$result['changes']))
-						&& empty($result['nextPageToken']) && is_string($result['newStartPageToken']??null) && ''!==$result['newStartPageToken'];
+					return self::classify_scan_change_response($result);
 				}
 				if ( 'list' === $action ) {
 					$id=self::bounded_drive_id($data['id']);
