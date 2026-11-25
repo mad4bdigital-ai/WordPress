@@ -99,6 +99,17 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return self::runtime_mode() !== 'disabled';
     }
 
+    /** Existing early Commerce phases. Ordering only, not admission or write authority. */
+    public static function commerce_phase_order(): array {
+        return [
+            '00-foundation.php',
+            '10-financial.php',
+            '20-pricing.php',
+            '30-presentation.php',
+            '40-booking-and-filters.php',
+        ];
+    }
+
     public static function snapshot(): array {
         $mode = self::runtime_mode();
         $active = in_array($mode, ['commerce', 'presentation'], true);

@@ -1,0 +1,1017 @@
+{
+  "source_commit": "fc3e2fee4669410887d41e09972e718b22e737e6",
+  "phases": [
+    {
+      "phase": "00-foundation.php",
+      "sha256": "00bffc425d8f311cbd67c312ba523044d1a8ce5704f74e9517e65801ec868f33",
+      "source_dependencies": [
+        {
+          "path": "core.php",
+          "sha256": "73e2b2afbdc2723bd461fa9b91ab3e62b1565ba28f50d25df76095c53336e4e6",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "contracts/field-shape-contract-v1.php",
+          "sha256": "e1054643d0b9df489ccda86ab39ae0e617dc2679f60d822e2686a21970ed5940",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "contracts/primary-tour-query-context-v1.php",
+          "sha256": "aff0104efe7630707d8314597b7be551dcf91e5b701b977649a397bf14c1a3ab",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "scheduling/policy-settings.php",
+          "sha256": "32c89e363a26f09449b5f8b8a9c5392241e6acaa6df78d52f795f05de1716bcb",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "scheduling/advance-notice.php",
+          "sha256": "bd25d774dde64afd4f709e6c00e6f86a647149122146540d9cc2bd884170723d",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "scheduling/program-calendar.php",
+          "sha256": "a14de7b94c3e98c03b4abf6470e40ff6df9f92e7d25ab0a23124f96e49e5eb14",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/page-options-provider.php",
+          "sha256": "a8d7ab14c0dee191858cb98a0c3688694c3bf46e2d1f159c2698f93ebf755c04",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/jetengine-policy-provider.php",
+          "sha256": "cc64ce31eb5ba4080fcf24955895bf9875c5d623c94cf87e808c1e430b863549",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/strategy-registry.php",
+          "sha256": "06dc9dbadc6d6d55162c60b03945db17170d71fc84cf28119fb7e8a2007af4b3",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/strategy-evaluators.php",
+          "sha256": "290f41858f2c8d8dbf116233d6023615d987abfd9573d265c66166dd1b788d19",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/unit-resolver.php",
+          "sha256": "38b223034b91d241b6f46a8c3d33b42379ddee8f87ae7c2ea9a24ba08a122078",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/booking-addons.php",
+          "sha256": "241fd6b5e416c77574beca7f75604d97746dca04143215c2fcc93f1fbc6f1d57",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/shared-extra-unit-v1.php",
+          "sha256": "cc7d6e8b3d685fefa6527852abd20c8e0b91983391ebe3c9ed3c8aae37c38ed4",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/booking-modifiers.php",
+          "sha256": "0608abb4a48d7617b67d65ed1c66655d983076a9636ae4f91cf8e98e01cb0dc2",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/composite-quote.php",
+          "sha256": "67bb006ff55ba5328e20ca7db60cf705561fa61ecff2107d3afdc72366bcaab2",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/payment-offers-visa.php",
+          "sha256": "b45f6c9d16ff81b087161a17b38db2e905ca872fb72904eb850819f21ae23736",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/visa-matrix.php",
+          "sha256": "192e723458b49d99bf479bad9e020836803a85ad7b2b5eead35e8965590a1ade",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/dynamic-option-sources.php",
+          "sha256": "65ea09d4b9ffe4c1ba61c62398afcb8931a55079666a05a56f389e4d4f7fa9c4",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/gateway-availability.php",
+          "sha256": "8f308c160b1643bbd50dea8338e62e41029c549b9dec59f0b79e43b88eb0a788",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/travel-scope.php",
+          "sha256": "44ecede4ffef97d42c73bdfacd9526996a478d04a50ed6238dbba3f1a7aa64b7",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/tour-origin-options.php",
+          "sha256": "a0b48a11c6c57affa03764a257bda0b3b7c9cac3d013521ceee55f3ae3eb247a",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        }
+      ],
+      "phase_file_sites": {
+        "toursdev": "match",
+        "wayfa": "missing"
+      }
+    },
+    {
+      "phase": "10-financial.php",
+      "sha256": "5b3cec1e88d9d06daaa62fa0a5f94b0177d495a695fce38baacb22654a728575",
+      "source_dependencies": [
+        {
+          "path": "pricing/financial-inheritance.php",
+          "sha256": "e6724fa35c4a495e755ad98bb9d103619fa44075916db6fb0ee22dbe16157fab",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/financial-ledger.php",
+          "sha256": "01c10dbf6f382bbf68a39b6b7e012141bcd4aba72e0f30800f50fdd611389446",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/financial-order-snapshot.php",
+          "sha256": "b631fee675da79ede8c5080cd6c8e78ed200add2649829a6e7991607f0163c16",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/global-offer-verifier.php",
+          "sha256": "321a0ed4089f98c41a16a5691a5d74e96a0010ffe338ae7aff6006adb82c65b4",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/global-offer-price-evidence.php",
+          "sha256": "cb8f087bcc06da452a35f78ffe87b944e3e129930b9c2093c56abfb0d851e34e",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/global-offer-checkout.php",
+          "sha256": "59a7927270ee1df9e7b39c1a1e5cf22cad3619161562e5d286378596d04a8459",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/global-offer-coupon.php",
+          "sha256": "5883a461caba3652b5cddcca4ce68e204faaa0b65cb3da1d53e5d40fe4b5c65d",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/financial-order-adapter.php",
+          "sha256": "3c49ce0dd17dddcad0f45fcdf83700aa83a186d28ec221b6b27f8d8fae980a11",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/financial-refund-lock.php",
+          "sha256": "0496c5f634b301bb3083025fcce281638a7eb8db2d4b62649a77abb3456e5d8b",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/refund-provider-adapter.php",
+          "sha256": "dbc353cf10f6003c2470c665c94943a280e7f64ac89b763b14c7462899e28c9e",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/refund-provider-recheck.php",
+          "sha256": "41a070ffa6b1140bff21cc54a164826fd461d6b3775fbe86708db580fc3025a6",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "admin/woocommerce-refund-recheck.php",
+          "sha256": "8600a1b382093b007ac03fb0d2d587f616015ff3f84b55552cdad0fd2bdc9095",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "admin/woocommerce-financial-panel.php",
+          "sha256": "09c196801aa37242c820187167967ff5de5468380b8c22e39db639fe1d27ebdb",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        }
+      ],
+      "phase_file_sites": {
+        "toursdev": "match",
+        "wayfa": "missing"
+      }
+    },
+    {
+      "phase": "20-pricing.php",
+      "sha256": "6c8c8aa73e64704ee5a83b4a6f4b4295c9fba21e155e7f780d679e82df530ba9",
+      "source_dependencies": [
+        {
+          "path": "pricing/rate-locale-policy.php",
+          "sha256": "70dbdf8f5a9d3e410858a298e697a5b6224585357da3cdc6cf6755ea537dead5",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/occupancy-policy-v1.php",
+          "sha256": "102c3b75bf7896f14850ca7645e6fd498fa1fcf4ee91a2eafde731694fe35713",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/accommodation-assignment.php",
+          "sha256": "6b9128ef3ed9a540537130554a4c9b344c45bcd60fc4b0a3a16531ef66e725b8",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "different"
+          }
+        },
+        {
+          "path": "pricing/rate-generation.php",
+          "sha256": "6a415c86cb7be080154bd4dae3aaa25ba6ed4a4e8ce24495687a5030bdd59f8f",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/rate-source-batch.php",
+          "sha256": "addd27b383e28de72b74c2b667c7831bafd62faab74030abecf302cecd1876b2",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "admin/rate-generation.php",
+          "sha256": "88fd57e9926fc86f261785c3d8e6102de12ad7b2ef299a49bd00c609a2dd5a8a",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/taxonomy-pricing-context.php",
+          "sha256": "981342b34092a2698e8fbe0cdd1913c60b2719efd4defd130940fd5bf09f00a0",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/market-price-policy.php",
+          "sha256": "d0a10e7a135b000e02f2a837e8a2dadc2480ddd8cef65eacebab8fdec6ada07b",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/nationality-source.php",
+          "sha256": "4158f132906efa175aa5dad19f2a759513a6428994fa43286789ca864ab4f736",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/booking-configuration-v2.php",
+          "sha256": "ba32ba36f4ccd020583f0bd2f0ed641d972bf31da593cf3647ea146f71a1a9b5",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "scheduling/eligibility.php",
+          "sha256": "1744a0340510363d9b8c48c85c7736db39edf5772cd7024ffc9f4b77fa6c5ffd",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/group-tier-policy.php",
+          "sha256": "0f4b85711d0a130759e43b32002bc6a55ee7e443552d56d187262000c0522fdb",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/package-level-policy.php",
+          "sha256": "baba5619e8a972edee6ae63ecfc330e20e99dff8cac0628baf185cba5aadb8e8",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/booking-cart-v2.php",
+          "sha256": "37d5f5c8eaa39a39b0b55f5a57a719f91c9699c2e5b25df16208d9fbc68b40e3",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/rules-registry-v2.php",
+          "sha256": "7071984b39e19976a42b6392d3f28e1ba816655f8eb7b9d6b15f52d4b62e1e07",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/rules-evaluators-v2.php",
+          "sha256": "f0a9340ad191faecac8bd15ab5c0826fed2b30a060f075e4cf22c7b4735b03a2",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/financial-readiness-v2.php",
+          "sha256": "d6deacefb1ef2d81f0b1dd46af435225e4601b6238d8bca60c61af5f0701843a",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "admin/pricing-policy-readiness.php",
+          "sha256": "3a9995a2c9d89387d3f82d262444f2211b9f72df2b60eb0b34ca1fe2ba233f62",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/woocommerce-booking-configuration.php",
+          "sha256": "565b581f1fd276566b91026e70d96e0e04a4e02f59750c1cfc22629a64593223",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/currency-provider.php",
+          "sha256": "c43eb6a18c66a3b4999431193dfcee7684fef7b7d303bf92a48a59b24ffa9491",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/price-resolver.php",
+          "sha256": "8d13e248f3660e10edfd052c9d84df3bc9813f19989ca8cc8ca63c09c31f6583",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/price-presenter.php",
+          "sha256": "74156cbc7dccb8090f5cea90edb104e63a922fb92fdfe14cc6b96fe74ce970c8",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/occupancy-presenter.php",
+          "sha256": "8b0c1a1ba749c95f3b1ebda499d7d0ae06e593fb4c6b874a827402a497cdd037",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/audience-resolver.php",
+          "sha256": "2340afcd5d82f41c36650ab27bdb583bfa81ed780d6bcae84761f4aa5bcbdc23",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/rate-field-presenter.php",
+          "sha256": "fb25f1048c6bc4cf82852e121a42ed75d381dc84b37f3daaa797d22454389e7b",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/elementor-pricing.php",
+          "sha256": "2e41d757d8fb752c67a2aece20ef4d0ba79c5cbefa57811a50dc91b77cff0720",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/jetengine-pricing.php",
+          "sha256": "0ca89dc9c95951387448a14cf311f85e6941cff5ec7e49c38576ddfb87410053",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/woocommerce-pricing.php",
+          "sha256": "e757d17af23aec313d7340b730fec13d2971d412c307baad86995319d95e40b2",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/form-pricing.php",
+          "sha256": "3acfb2ef8505484e090656b57db5587cddfaa87dd9890528cd1117243d4411dc",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        }
+      ],
+      "phase_file_sites": {
+        "toursdev": "match",
+        "wayfa": "missing"
+      }
+    },
+    {
+      "phase": "30-presentation.php",
+      "sha256": "56423c8dd379ec0d1bc47e36c2ad120f774a38e8d0110910637c6da21354cf1d",
+      "source_dependencies": [
+        {
+          "path": "adapters/form-booking-intent.php",
+          "sha256": "6ab81994000467f5fe499fc38cd5157f44fda7acdffb6ef26238cde588a84573",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-form6-candidate-v1.php",
+          "sha256": "a731ae37f1b695faee3fea88a1a9adf71acaf666574b22038ce0b077148f8260",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-form6-price-quote-v1.php",
+          "sha256": "0804e72518b07587552f00f4ae6666fb92da9e3b52cf45f34e718f5916c62aa0",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/tour-rate-dynamic-search.php",
+          "sha256": "332a589e67168cd17a52676c6fe1f801410f6b2fe1720f5afd3103b8f5356864",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/tour-rate-related-options.php",
+          "sha256": "9efa1aeb536e7dac6b85241cf2bc50b19c08b041e26cd76cff31e7d367affe85",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/elementor-visual-pickers.php",
+          "sha256": "02cab32831e611b4db7137510001863a302e5d2bd3d269fe2cfc00534eb31c94",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-compatibility-manifest-v1.php",
+          "sha256": "6e8bdd56fecac7e689f7656caf8023a1e81c07dd60a9c1210935c84be2f7783a",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-source-field-guard-v1.php",
+          "sha256": "57eb789cfa1695ab0a7565c2962b4ed3c47612e06de1b3a695ca529c742afd48",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-adapter-registry-v1.php",
+          "sha256": "2282b4b77f707eb5a74a98cc9f1f2f9a9c381d8d7d99a029ec220fe0f857b0ca",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-context-v1.php",
+          "sha256": "fb649ab27d29c38aa82542e2daca1886f94236df1abaa36c092d37d85b0c1f8b",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-context-registry-v2.php",
+          "sha256": "846d85248d999ce540fc7ba475c33bb2e452c86794dcd0e252101e35e8d4ebae",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-native-facet-discovery-v1.php",
+          "sha256": "c28f39b63ae39eae28eaca11c61f6fee7155ceac8f414fb8bfcd77049989b4d3",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-company-destination-facet-v1.php",
+          "sha256": "8df1582242ba63603796c2398bd10fe31ef67ba099c39d7701ffe2dad67a0fee",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-native-consumer-policy-v1.php",
+          "sha256": "3721a88cf0f33862cd121a8885074fba3869086959cdfebde55ec26968b1dbd7",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-native-filter-policy-v1.php",
+          "sha256": "87e03ab87390f05ddb4870f8bd97597d4a0ecc9812f57873dff2a2afe68c8e78",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-native-typed-source-registry-v1.php",
+          "sha256": "6692338067c84e728f04feecc17563c4acf6ed8ae5fa44c7cda9b85650f0ed8e",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-native-fluent-form-sources-v1.php",
+          "sha256": "d281db598f4a1bf7be6877ee94075b2d49bfeb7b849c520a8e3085c2fc2afa20",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-native-commercial-source-registry-v2.php",
+          "sha256": "ddc7317b7fc21bc0fca95eb74c0083f70b025b1b1984472a4f41293bd23ec380",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-native-filter-diagnostics-v1.php",
+          "sha256": "7e90a01826cdc76ac7a0a1b50c5c4e7fb1748c813d942c170c4ace4d789b3ea8",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-query-consumer-registry-v1.php",
+          "sha256": "0857093b54e3aaeab18e706334d3ba061cf38aff4cb70a6c2dff95fa622da17e",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-native-jetengine-price-v1.php",
+          "sha256": "c69aa54846cf7ee28866fa10c7c3885fbaf4715e6e8a24f5fe33b93006883bd0",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-tour-rate-date-facet-v1.php",
+          "sha256": "ce5730139df6b94ef950ac3372a499732e6210916a8b7501f84a898d975d392f",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-blog-native-facets-v1.php",
+          "sha256": "57a7d5d8989846a5cd4da21ae638fb36619e77b9b2fadcc9088481d5ebb0c7ce",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-catalog-context-v1.php",
+          "sha256": "93cebc2377eccc1c496967173075f12d1cd8782979041803428d4ff52ee2148b",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-native-destination-query-guard-v1.php",
+          "sha256": "fb5ed62fe5248f54054b954851ace01c312c46f8bf06a0bd20e069e72c36a92f",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-destination-commercial-listing-guard-v1.php",
+          "sha256": "6c176de52a09c5a8b482263c35309277b606eddca8b0a23318550c94f60b56e4",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-native-rate-eligibility-preview-v1.php",
+          "sha256": "b33067985b704d82a24e19e3d7bb344bb8193b6d6706ca49b26e794e051fd5e7",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-catalog-price-facet-v1.php",
+          "sha256": "8ad1d09c26c62f7e49fd9bfdb5b98a5cbd5264b6179c9bf645de1714b87b1b20",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-jsf-pagination-v2.php",
+          "sha256": "d8b02fd875f8a6058fe317fd43d009369c68d13d0ec4f619cd4d8fe5ac13d1e6",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-tour-pricing-entry-v1.php",
+          "sha256": "f44f93b789a11ebbf669ad83f0145eeb271d92ef5a7a74a79d85e8f85dd3e860",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/tour-rate-seed-bridge-v1.php",
+          "sha256": "15604db0ddcf3b83684ecea8c0f4bbb70d34889f0776bebbc8d5fb6acbd1476b",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-transport-context-v1.php",
+          "sha256": "5fee42ff22752addb65a05593a67c94c7f6918562f7910b533789fe88c241808",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-discovery-search-v1.php",
+          "sha256": "3eb08b4461e100f4f86e22cd7ca321d5cd4c77c4be6fb85850a305f3f8451fbf",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-destination-term-v1.php",
+          "sha256": "c8613aa6697bd45e0466abd6ad31423e8a498a20f7922f821795f4c7777ca761",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/presentation-taxonomy-archive-v1.php",
+          "sha256": "1146ada07c377d8e6057977b1fff6f1b5397513e81fbd4a910679ba8ad35e86e",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        }
+      ],
+      "phase_file_sites": {
+        "toursdev": "match",
+        "wayfa": "missing"
+      }
+    },
+    {
+      "phase": "40-booking-and-filters.php",
+      "sha256": "8c5320a606c11e3c14e43677e844116890af6a2549aee8f0d5480505f449f332",
+      "source_dependencies": [
+        {
+          "path": "pricing/property-layer-policy.php",
+          "sha256": "56f399e9e5b388ee4cb4b16de0d2d03c930a7e5a289f198e596673e8bfdf5dec",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/package-tier-index.php",
+          "sha256": "a20f80c4d45fe7bfc6436416821e787fa51c8005b7f794b83f5891bd630bfece",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/tour-rate-package-filter-options.php",
+          "sha256": "2fb00f0b1d16d213f47739b7c71a2450b987da65510c9dd7e16e4a9e60b10649",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/tour-rate-eligible-query.php",
+          "sha256": "78a9fce1d191972caa8f0373b98ef920019177102fca391099009c99ee1b4fd3",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/tour-rate-ajax-context.php",
+          "sha256": "0a4270240ae6e743add93a0cc6fdaaf44181a378012cb0639e6fb1291e0fa2d9",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/tour-rate-filter-url-context.php",
+          "sha256": "7e8b6ff49b2162a16ba2687ecda8ef5feebb8cc03309ff6eb8c57d3e67c513be",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/tour-rate-season-url-context.php",
+          "sha256": "f8abacf7822614ce676b696a642b49c9f7bfb0332db3595420d91059d7743a82",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/tour-rate-season-filter-options.php",
+          "sha256": "3a7071aade6fc1086bdb0b62798e6e6281e41f77095458f3511302170f97950c",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/tour-program-source-contract-v1.php",
+          "sha256": "43c30c0637b3dbdd0cf728f6476591ab3e4c3703c02fb109acc6c950b4b19676",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/tour-rate-semantic-reference-v1.php",
+          "sha256": "15fa3d4537ca668d160b8b81f475e7a64097b592fb611ccc2cfeea39894834be",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/tour-rate-facets-from-query.php",
+          "sha256": "b9b1a426f8615fec324b5684566268bec690955e457f75796bc804b82b9e190b",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/pricing-legacy-template-tags.php",
+          "sha256": "d0da457b8f8120bf27e456b357d7f4bf1e12895c486a752bd12452e77619f752",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/booking-config-validation-guard.php",
+          "sha256": "be7cfc2f887337f385b279d4e7ad0f96983298a7e915418f975f8c33ff00cbbb",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/cpt-product-price-compat.php",
+          "sha256": "729a363b1a3552b339716b4118452d9ba8c7c8970e2887683df2cf735cdb7b5e",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/cpt-woo-rate-guard.php",
+          "sha256": "2078860c561303b073ae4bb18098e3ac907e0e6327d708567c8e02e640aa865a",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "admin/cpt-woo-rate-link.php",
+          "sha256": "0f7e7271acb3ce8bcf857700d742395f8abd84e3d453f6b83af538b32e23ee7e",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/booking-preview-bridge.php",
+          "sha256": "29bdb6c71fe5d4ec160b7e03f141eb6c73217ff1f64361e1d1c54aeeb498c373",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/rate-actions-styles.php",
+          "sha256": "bd5e7a5e08ea7f2586a4c911f9548add56009081a3cc8300377d65c36c170e1f",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/rate-selection-actions.php",
+          "sha256": "8af40e2a681ddbc6935e20f4b77698822b4228f4d7f194c087e4ae3ba6d3bf10",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/extra-selection-actions.php",
+          "sha256": "8b159b94fa1f1eb895fae0d17865641a90f733ce03f7793bf918c89abfeae8b9",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "pricing/source-resolution-policy.php",
+          "sha256": "eb303fc386294dd3bc99c9f183ac22dc0e442a2139cc0682763afba31f6a84ab",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        },
+        {
+          "path": "adapters/commerce-suite-release-certification-v1.php",
+          "sha256": "9044da7fe808402d3db460f01a351bc9da45f316b13f2a26032eb6077c8e841c",
+          "sites": {
+            "toursdev": "match",
+            "wayfa": "match"
+          }
+        }
+      ],
+      "phase_file_sites": {
+        "toursdev": "match",
+        "wayfa": "missing"
+      }
+    }
+  ],
+  "release_authorized": false,
+  "mutation_performed": false
+}
