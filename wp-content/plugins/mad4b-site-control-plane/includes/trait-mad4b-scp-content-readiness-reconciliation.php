@@ -466,6 +466,15 @@ trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait {
         }
     }
     private static function rule_enabled_for($issue,$cfg,array $brand_coverage=array()) {
+        // The dynamic cost provider owns exact component/context reconciliation.
+        // A generic scan is never evidence that this finding has been resolved.
+        if(($issue['source']??'')==='mad4b-dynamic-cost-readiness')return false;
+        // Absence of a term finding is not proof of closure.
+        if(($issue['source']??'')==='mad4b-destination-term-integrity')
+            return class_exists('MAD4B_Destination_Term_Alerts_V1',false)
+                && is_callable(['MAD4B_Destination_Term_Alerts_V1','can_resolve'])
+                && MAD4B_Destination_Term_Alerts_V1::can_resolve($issue)===true;
+
         if (($issue['source']??'')==='mad4b-presentation-integrity')
             return str_starts_with((string)($issue['code']??''),'pres_browser_')
                 ? MAD4B_SCP_Presentation_Integrity_V1::browser_covered()
