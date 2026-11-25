@@ -12,6 +12,10 @@
         var legacy = el.getAttribute('data-etg-dfsb-background-' + name);
         return legacy !== null ? legacy : el.getAttribute('data-dfsb-background-' + name);
     }
+    function setSlideAttribute(slide, name, value) {
+        slide.setAttribute('data-dfsb-' + name, value);
+        slide.setAttribute('data-etg-dfsb-' + name, value);
+    }
     function setBackgroundProperty(stage, name, value) {
         stage.style.setProperty('--dfsb-background-' + name, value);
         stage.style.setProperty('--etg-dfsb-background-' + name, value);
@@ -225,8 +229,8 @@
         items.forEach(function (item) {
             var slide = document.createElement('div');
             slide.className = 'dfsb-background-stage__slide etg-dfsb-background-stage__slide';
-            slide.setAttribute('data-etg-dfsb-attachment-id', String(item.id || 0));
-            slide.setAttribute('data-etg-dfsb-hydrated', '0');
+            setSlideAttribute(slide, 'attachment-id', String(item.id || 0));
+            setSlideAttribute(slide, 'hydrated', '0');
             stage.insertBefore(slide, state.overlay);
             state.slides.push(slide);
         });
@@ -241,17 +245,17 @@
         // them in the browser, not via a server-side fetch/SSRF. When a
         // shared item is missing, return to an available company-local frame.
         if (item.source === 'shared') {
-            slide.setAttribute('data-etg-dfsb-hydrated', 'loading');
+            setSlideAttribute(slide, 'hydrated', 'loading');
             var requested = item.url;
             var image = new Image();
             image.onload = function () {
                 if (!state.slides || state.slides[index] !== slide || !state.items || state.items[index] !== item) { return; }
                 slide.style.backgroundImage = safeBackgroundUrl(requested);
-                slide.setAttribute('data-etg-dfsb-hydrated', '1');
+                setSlideAttribute(slide, 'hydrated', '1');
             };
             image.onerror = function () {
                 if (!state.slides || state.slides[index] !== slide || !state.items || state.items[index] !== item) { return; }
-                slide.setAttribute('data-etg-dfsb-hydrated', 'failed');
+                setSlideAttribute(slide, 'hydrated', 'failed');
                 var fallback = state.items.some(function (candidate) {
                     return candidate !== item && candidate.source !== 'shared' && candidate.url;
                 });
@@ -267,7 +271,7 @@
             return;
         }
         slide.style.backgroundImage = safeBackgroundUrl(item.url);
-        slide.setAttribute('data-etg-dfsb-hydrated', '1');
+        setSlideAttribute(slide, 'hydrated', '1');
     }
 
     function activate(state, index, immediate) {

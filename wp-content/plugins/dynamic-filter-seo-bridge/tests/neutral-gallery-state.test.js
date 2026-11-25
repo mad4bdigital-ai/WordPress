@@ -18,4 +18,13 @@ for(const [attrs,expected] of [[{[old]:'[1]'},'[1]'],[{[modern]:'[2]'},'[2]'],[{
 }
 const bg=fs.readFileSync(path.join(__dirname,'../assets/js/container-dynamic-background.js'),'utf8');const a=bg.indexOf('    function readGallery(el)'),b=bg.indexOf('    function safeBackgroundUrl',a);const bctx={uniqueGallery:x=>x};vm.createContext(bctx);vm.runInContext(bg.slice(a,b),bctx);assert.equal(JSON.stringify(bctx.readGallery(el({[modern]:'[2]'}))),'[2]');assert.equal(JSON.stringify(bctx.readGallery(el({[old]:'[]',[modern]:'[2]'}))),'[]');
 assert.ok(!source.includes("'fallback','gallery','attachment-id'"),'mutable state must not be resurrected by normalization');
+const id='data-dfsb-attachment-id',oldId='data-etg-dfsb-attachment-id';
+const node=el({[id]:'12','data-dfsb-live-html':'1'});ctx.remember(node);
+ctx.writePresentationAttribute(node,'attachment-id','34');assert.equal(node.getAttribute(id),'34');assert.equal(node.getAttribute(oldId),'34');
+ctx.writePresentationAttribute(node,'attachment-id',null);ctx.restoreElement(node);assert.equal(node.getAttribute(id),'12');assert.equal(node.getAttribute(oldId),'12');assert.equal(node.getAttribute('data-dfsb-live-html'),null);
+const valueStart=source.indexOf('    function applyValue('),valueEnd=source.indexOf('    function blockFailClosed(',valueStart);ctx.emitDFSBEvent=()=>{};vm.runInContext(source.slice(valueStart,valueEnd),ctx);
+ctx.applyValue(node,{type:'html',value:'<b>example</b>'});assert.equal(node.getAttribute('data-dfsb-live-html'),'1');ctx.applyValue(node,{type:'text',value:'example'});assert.equal(node.getAttribute('data-dfsb-live-html'),null);assert.equal(node.getAttribute('data-etg-dfsb-live-html'),null);assert.equal(node.getAttribute('data-dfsb-live-content'),'1');
+node.setAttribute('data-etg-dfsb-media-target','src');ctx.applyMedia(node,{image:{url:'/example.jpg'}},'hero','group');assert.equal(node.getAttribute(id),null);assert.equal(node.getAttribute(oldId),null);ctx.applyMedia(node,{image:{id:56,url:'/new.jpg'}},'hero','group');assert.equal(node.getAttribute(id),'56');assert.equal(node.getAttribute(oldId),'56');ctx.applyMedia(node,{},'hero','group');assert.equal(node.getAttribute(id),'12');assert.equal(node.getAttribute(oldId),'12');
+assert.ok(!source.includes("'fallback','attachment-id','live-content','live-html'"));
+console.log('DFSB_NEUTRAL_LIVE_ATTRIBUTES: PASS');
 console.log('DFSB_NEUTRAL_GALLERY_STATE: PASS (legacy, neutral, conflict, absent, update, clear, reset)');
