@@ -225,3 +225,21 @@ $GLOBALS['opts'][$c::POLICY]['check_wpml']=false;
 ok($c::scheduled_window()['mode']==='full','changed policy invalidates retry basis');
 $GLOBALS['opts'][$c::POLICY]['scheduled_scan_interval_minutes']=15;
 ok($c::scheduled_window()['mode']==='full','15 minute cadence reserves no extra retry');
+
+// Restore the capacity actually deployed on both sites without truncating active issues.
+$GLOBALS['opts']=[$c::POLICY=>['scheduled_scan_enabled'=>true,'check_cron'=>true],$c::STORE=>[]];
+for($i=0;$i<3001;$i++){
+    $r=row('fixture_prior_'.$i);
+    $GLOBALS['opts'][$c::STORE][$r['id']]=$r;
+}
+$before=get_option($c::STORE);
+$scan=['complete'=>false,'capacity_ok'=>true,'scope_status'=>['native'=>['complete'=>true,'closure_covered'=>false]],'issue_scopes'=>[],'issues'=>[],'scanned'=>1];
+$result=$m->invoke(null,$scan,true,true);
+ok(!is_wp_error($result)&&get_option($c::STORE)===$before,'deployed 3001 active alerts survive reconciliation');
+for($i=3001;$i<6001;$i++){
+    $r=row('fixture_prior_'.$i);
+    $GLOBALS['opts'][$c::STORE][$r['id']]=$r;
+}
+$before=get_option($c::STORE);
+$result=$m->invoke(null,$scan,true,true);
+ok(is_wp_error($result)&&$result->get_error_code()==='mad4b_readiness_active_capacity_exceeded'&&get_option($c::STORE)===$before,'6001 active alerts retain fail-closed capacity and exact ledger');
