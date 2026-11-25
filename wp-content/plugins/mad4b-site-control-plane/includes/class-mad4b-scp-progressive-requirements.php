@@ -181,6 +181,46 @@ final class MAD4B_SCP_Progressive_Requirements {
 		return $result;
 	}
 
+    /** Only exact operation mappings. A central planning observation is not execution admission. */
+    private static function company_original_route_preview(array $scope) {
+        $out=array('state'=>'EXACT_OPERATION_MAPPING_REQUIRED','authorizing'=>false,
+            'execution_performed'=>false,'transport_candidate'=>null);
+        $cap=$scope['capability'];
+        if(!class_exists('MAD4B_Company_Central_Preferred_Router_V1',false)) {
+            $out['state']='ORIGINAL_ROUTER_UNAVAILABLE';return $out;
+        }
+        try {
+            if(!MAD4B_Company_Central_Preferred_Router_V1::permitted()){
+                $out['state']='SOURCE_PERMISSION_REQUIRED';return $out;
+            }
+            // Identity read is the only alias from the environment registry.
+            // Other capabilities must match a declared operation exactly.
+            $op=$cap==='identity.read'?'site.identity.read':$cap;
+            $declared=MAD4B_Company_Central_Preferred_Router_V1::ALLOWED_OPERATIONS;
+            if(!isset($declared[$op]))return $out;
+            $plan=MAD4B_Company_Central_Preferred_Router_V1::plan_for($scope['company'],$scope['environment'],$op);
+            if(is_wp_error($plan)||!is_array($plan)){
+                $out['state']='ORIGINAL_ROUTER_PREFLIGHT_REQUIRED';return $out;
+            }
+            if(($plan['contract']??'')!=='mad4b.company-central-preferred-router.v1.plan'||
+                ($plan['company_id']??'')!==$scope['company']||($plan['environment']??'')!==$scope['environment']||
+                ($plan['operation']??'')!==$op||($plan['operation_class']??'')!==$declared[$op]||
+                ($plan['write_execution_authorized']??null)!==false||
+                ($plan['original_operation_executed']??null)!==false||
+                ($plan['original_313_receipt_issued']??null)!==false){
+                $out['state']='ORIGINAL_ROUTER_EVIDENCE_MISMATCH';return $out;
+            }
+            $out['state']=$plan['state']??'ORIGINAL_ROUTER_PREFLIGHT_REQUIRED';
+            $out['operation']=$op;
+            $out['operation_class']=$declared[$op];
+            $out['transport_candidate']=$plan['selected_transport']??null;
+            $out['route_blocker']=$plan['route_blocker']??null;
+            $out['projection_expires_epoch']=$plan['projection_expires_epoch']??null;
+            $out['requires_original_admission']=true;
+        }catch(Throwable $e){$out['state']='ORIGINAL_ROUTER_PREFLIGHT_REQUIRED';$out['transport_candidate']=null;}
+        return $out;
+    }
+
     /** Structural dispatch and current-request transport evidence are separate.
      * This preview never prepares an execution receipt or evaluates a target's permission.
      */
@@ -197,6 +237,7 @@ final class MAD4B_SCP_Progressive_Requirements {
                 $out['candidate_reported']=$row['candidate_reported']===true;
                 $out['channel_observations']=$row['scope_channel_observations']??array();
                 $out['remote_site_queried']=false;
+                $out['original_route_plan']=self::company_original_route_preview($out['scope']);
             }
             return $out;
         }

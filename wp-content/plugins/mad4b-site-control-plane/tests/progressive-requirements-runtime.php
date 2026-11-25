@@ -462,4 +462,19 @@ $denied=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'id
 check($denied['match_count']===0&&$denied['source_coverage']['company_environments']['state']==='SOURCE_PERMISSION_REQUIRED','Source permission preserved');
 $context=MAD4B_SCP_Progressive_Requirements::discover(array('limit'=>1));
 check($context['catalog_observation']['scope']==='current_runtime_request'&&!$context['catalog_observation']['cross_context_completeness_proven'],'Request catalog must not assert cross-context completeness');
+if(true){
+class MAD4B_Company_Central_Preferred_Router_V1 {
+ const ALLOWED_OPERATIONS=array('site.identity.read'=>'read','content.read'=>'read');
+ public static function permitted(){return !empty($GLOBALS['company_fixture_admin']);}
+ public static function plan_for($company,$env,$operation){
+  return array('contract'=>'mad4b.company-central-preferred-router.v1.plan','company_id'=>$company,'environment'=>$env,'operation'=>$operation,'operation_class'=>'read','state'=>'ROUTE_READY_REQUIRES_ORIGINAL_READ_ADMISSION','selected_transport'=>'fixture_lane','write_execution_authorized'=>false,'original_operation_executed'=>false,'original_313_receipt_issued'=>false);
+ }
+}
+}
+$GLOBALS['company_fixture_admin']=true;
+$scoped=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'company:fixture:staging:content.read','include_routing'=>true));
+$v=$scoped['results'][0]['routing_preview'];
+check($v['original_route_plan']['transport_candidate']==='fixture_lane'&&$v['selected_transport']===null,'Original planning candidate must not become an execution selection');
+check($v['original_route_plan']['requires_original_admission']&&!$v['original_route_plan']['authorizing'],'Original admission must remain required');
+unset($GLOBALS['company_fixture_admin']);
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
