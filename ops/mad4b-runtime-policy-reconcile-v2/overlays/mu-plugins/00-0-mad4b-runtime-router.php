@@ -81,6 +81,8 @@ $mad4b_public_defer = [
     '324-mad4b-broker-late-native-reconciliation.php'=>true,
     '327-mad4b-company-native-host-proof.php'=>true,
 ];
+// Resolve every selected file before loading any module. PHP includes are not reversible.
+$mad4b_load_plan=[];
 foreach($mad4b_ordered as $mad4b_item){
  if(!is_array($mad4b_item)||count($mad4b_item)!==2)throw new RuntimeException('MAD4B_MODULE_RECORD_INVALID');
  $mad4b_name=$mad4b_item[0];$mad4b_relative=$mad4b_item[1];
@@ -97,9 +99,12 @@ foreach($mad4b_ordered as $mad4b_item){
   $mad4b_original=WPMU_PLUGIN_DIR.'/'.$mad4b_name;
   $mad4b_path=is_file($mad4b_original)?$mad4b_original:WP_CONTENT_DIR.'/plugins/'.$mad4b_relative;
  }
- if(!is_file($mad4b_path))throw new RuntimeException('MAD4B_ORDERED_MODULE_MISSING:'.$mad4b_name);
+ if(!is_file($mad4b_path)||!is_readable($mad4b_path))throw new RuntimeException('MAD4B_ORDERED_MODULE_MISSING:'.$mad4b_name);
+ $mad4b_load_plan[]=$mad4b_path;
+}
+foreach($mad4b_load_plan as $mad4b_path){
  require_once $mad4b_path;
 }
-unset($mad4b_file,$mad4b_ordered,$mad4b_item,$mad4b_name,$mad4b_relative,$mad4b_path,$mad4b_original,$mad4b_public_control_slice,$mad4b_public_defer,
+unset($mad4b_load_plan,$mad4b_file,$mad4b_ordered,$mad4b_item,$mad4b_name,$mad4b_relative,$mad4b_path,$mad4b_original,$mad4b_public_control_slice,$mad4b_public_defer,
  $mad4b_public_registry_file,$mad4b_public_registry_path,
  $mad4b_public_registry,$mad4b_public_loaded,$mad4b_public_registry_match);
