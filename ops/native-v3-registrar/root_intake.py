@@ -78,6 +78,16 @@ def main():
     history=load_history(STORE,pins,SCOPE)
     current=history[-1] if history else None
     owner=identity(history[0] if history else None,current)
+    if a.action == 'verify-intent' and a.operation == 'owner.identity.enroll':
+        need(a.target is None and a.site_uuid is None and a.review_digest is None,
+             'UNEXPECTED_ENROLLMENT_SELECTOR')
+        need(sha(a.receipt_sha256), 'EXACT_REGISTRATION_DIGEST_REQUIRED')
+        need(owner['state'] == 'OWNER_IDENTITY_VERIFIED', 'ACTIVE_OWNER_REQUIRED')
+        need(owner['registration_sha256'] == a.receipt_sha256, 'REGISTRATION_DIGEST_MISMATCH')
+        print(json.dumps({'operation': a.operation, 'scope': SCOPE, 'owner': owner,
+                          'revision': current['revision'], 'authorization_conferred': False},
+                         sort_keys=True))
+        return
     if a.action == 'register' and a.operation == 'owner.identity.enroll':
         need(all(value is None for value in (a.target, a.site_uuid, a.review_digest, a.receipt_sha256)),
              'UNEXPECTED_ENROLLMENT_SELECTOR')
@@ -152,7 +162,7 @@ def main():
         print(json.dumps({"contract":"mad4b.remote-owner-intent-catalog.v1",
             "owner_identity_state":owner["state"],"operations":[
                 {"operation":op,"scope":scope,"required_provider":provider,
-                 "receipt_readback_implemented":op==EXISTING,
+                 "receipt_readback_implemented":op in (EXISTING, "owner.identity.enroll"),
                  "registration_verified":False,"authorization_conferred":False}
                 for op,(scope,provider) in OPERATIONS.items()],
             "authorization_conferred":False},sort_keys=True));return

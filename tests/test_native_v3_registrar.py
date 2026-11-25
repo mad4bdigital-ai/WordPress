@@ -36,3 +36,45 @@ class Registrar(unittest.TestCase):
     self.assertEqual(register(self.root,d,self.pins,self.scope),d)
     revoke=self.doc(d,'REVOKED');self.assertEqual(register(self.root,revoke,self.pins,self.scope),revoke)
     with self.assertRaisesRegex(ValueError,'REVISION'):register(self.root,d,self.pins,self.scope)
+
+ def test_host_enrollment_entrypoint_lifecycle(self):
+    import contextlib, io, json
+    from unittest.mock import patch
+    import root_intake as intake
+    if os.geteuid()!=0:self.skipTest('root-owned store')
+    store=self.root/'journal'
+    store.mkdir(mode=0o700)
+    path=self.root/'registration.json'
+    def call(action,*args):
+        output=io.StringIO()
+        with patch.object(sys,'argv',['registrar',action,*args]),contextlib.redirect_stdout(output):
+            intake.main()
+        return json.loads(output.getvalue())
+    def deliver(doc):
+        path.write_text(json.dumps(doc))
+        path.chmod(0o600)
+    op=('--operation','owner.identity.enroll')
+    with patch.multiple(intake,STORE=store,INTAKE=path),patch.object(intake,'firstparty_pins',return_value=self.pins):
+        with self.assertRaisesRegex(ValueError,'SIGNED_FOUNDATIONAL'):
+            call('register',*op)
+        doc=self.doc()
+        deliver(dict(doc,signatures={}))
+        with self.assertRaisesRegex(ValueError,'SIGNATURE_SET'):
+            call('register',*op)
+        self.assertFalse(list(store.glob('revision-*')))
+        deliver(doc)
+        registered=call('register',*op)
+        self.assertFalse(registered['reused'])
+        path.unlink()
+        self.assertTrue(call('register',*op)['reused'])
+        exact=('--receipt-sha256',digest(doc))
+        verified=call('verify-intent',*op,*exact)
+        self.assertEqual(registered['owner'],verified['owner'])
+        with self.assertRaisesRegex(ValueError,'DIGEST_MISMATCH'):
+            call('verify-intent',*op,'--receipt-sha256','0'*64)
+        deliver(self.doc(doc,'REVOKED'))
+        call('register')
+        with self.assertRaisesRegex(ValueError,'ACTIVE_OWNER_REQUIRED'):
+            call('verify-intent',*op,*exact)
+        with self.assertRaisesRegex(ValueError,'ACTIVE_OWNER_REQUIRED'):
+            call('register',*op)
