@@ -2,9 +2,9 @@
 
 Not an executor or authority interface. No CLI or registry registration.
 Caller must hold the original owner lock throughout create/readback/rollback,
-and must persist signed intent before calling. V1 publisher never calls this.
+and must persist signed transaction intent before calling. This per-file journal\nis additional evidence, not signed authority. V1 publisher never calls this.
 """
-import hashlib,os,re,stat
+import hashlib,json,os,re,stat
 from uuid import uuid4
 
 MAX_BYTES=2_000_000
@@ -44,13 +44,32 @@ def _inspect(fd,name):
                 'mode':stat.S_IMODE(s.st_mode),'sha256':hashlib.sha256(data).hexdigest()}
     finally:os.close(file)
 
-def _atomic_create(fd,name,data,expected_sha256,mode=0o600):
+def _prepared_name(plan_sha256,name):
+    _name(name)
+    if not isinstance(plan_sha256,str) or not SHA.fullmatch(plan_sha256):
+        raise ValueError('CREATE_PLAN_DIGEST_INVALID')
+    return plan_sha256+'.'+hashlib.sha256(name.encode()).hexdigest()+'.create-intent.json'
+
+def _record_prepared(journal_fd,plan_sha256,name,record):
+    _directory(journal_fd)
+    path=_prepared_name(plan_sha256,name)
+    data=json.dumps(record,sort_keys=True,separators=(',',':')).encode()
+    f=os.open(path,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW|os.O_CLOEXEC,0o600,dir_fd=journal_fd)
+    with os.fdopen(f,'wb') as out:
+        os.fchmod(out.fileno(),0o600)
+        out.write(data);out.flush();os.fsync(out.fileno())
+    os.fsync(journal_fd)
+
+def _atomic_create(fd,name,data,expected_sha256,mode=0o600,*,journal_fd,plan_sha256):
     """Publish completed bytes with link(2), which refuses existing targets."""
     _name(name);parent=_directory(fd)
     if (not isinstance(data,bytes) or not 0<len(data)<=MAX_BYTES or mode!=0o600 or
         not isinstance(expected_sha256,str) or not SHA.fullmatch(expected_sha256) or
         hashlib.sha256(data).hexdigest()!=expected_sha256):
         raise ValueError('CREATE_SOURCE_INVALID')
+    _directory(journal_fd)
+    _prepared_name(plan_sha256,name)
+    if _directory(journal_fd)==parent:raise ValueError('CREATE_JOURNAL_MUST_BE_SEPARATE')
     temp='.mad4b-create-'+uuid4().hex
     staged=False;linked=False
     try:
@@ -62,6 +81,13 @@ def _atomic_create(fd,name,data,expected_sha256,mode=0o600):
             if s.st_uid!=0 or s.st_gid!=0 or s.st_nlink!=1:
                 raise ValueError('CREATE_STAGED_OWNER_INVALID')
             out.write(data);out.flush();os.fsync(out.fileno())
+        # Persist the identity before link. No successful intent may be reused,
+        # including after a conflict or interrupted attempt.
+        record={'contract':'mad4b.host-create-prepared.v1','plan_sha256':plan_sha256,
+                'name':name,'staged_name':temp,'parent_dev':parent[0],'parent_ino':parent[1],
+                'dev':s.st_dev,'ino':s.st_ino,'mode':mode,'sha256':expected_sha256,
+                'publication_authorized':False}
+        _record_prepared(journal_fd,plan_sha256,name,record)
         # Both names are anchored to the same verified directory descriptor.
         os.link(temp,name,src_dir_fd=fd,dst_dir_fd=fd,follow_symlinks=False)
         linked=True

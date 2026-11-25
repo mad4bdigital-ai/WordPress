@@ -12,10 +12,16 @@ class AtomicCreateTests(unittest.TestCase):
         self.root=Path(self.tmp.name)
         self.fd=os.open(self.root,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
         self.addCleanup(os.close,self.fd)
+        self.jtmp=tempfile.TemporaryDirectory(prefix='mad4b-create-journal-')
+        self.addCleanup(self.jtmp.cleanup)
+        self.journal=Path(self.jtmp.name)
+        self.jfd=os.open(self.journal,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        self.addCleanup(os.close,self.jfd)
+        self.plan='a'*64
         self.data=b'print("fixture")\n'
         self.sha=hashlib.sha256(self.data).hexdigest()
     def create(self,name='new.py'):
-        return fs._atomic_create(self.fd,name,self.data,self.sha)
+        return fs._atomic_create(self.fd,name,self.data,self.sha,journal_fd=self.jfd,plan_sha256=self.plan)
     def test_real_atomic_create_and_readback(self):
         proof=self.create()
         self.assertEqual((self.root/'new.py').read_bytes(),self.data)
@@ -33,7 +39,7 @@ class AtomicCreateTests(unittest.TestCase):
         self.assertTrue(p.is_symlink())
     def test_invalid_source_hash_no_file(self):
         with self.assertRaisesRegex(ValueError,'SOURCE_INVALID'):
-            fs._atomic_create(self.fd,'new.py',self.data,'0'*64)
+            fs._atomic_create(self.fd,'new.py',self.data,'0'*64,journal_fd=self.jfd,plan_sha256=self.plan)
         self.assertFalse(list(self.root.iterdir()))
     def test_bad_path_denied(self):
         with self.assertRaisesRegex(ValueError,'BASENAME_INVALID'):self.create('../outside')
@@ -53,7 +59,7 @@ class AtomicCreateTests(unittest.TestCase):
     def test_post_link_sync_failure_is_uncertain_no_replay(self):
         real=os.fsync
         def fail_directory(fd):
-            if stat.S_ISDIR(os.fstat(fd).st_mode):raise OSError('fixture sync failed')
+            if fd==self.fd:raise OSError('fixture sync failed')
             return real(fd)
         with patch.object(fs.os,'fsync',side_effect=fail_directory):
             with self.assertRaisesRegex(fs.CreateUncertain,'EFFECT_UNCONFIRMED'):self.create()
@@ -67,3 +73,38 @@ class AtomicCreateTests(unittest.TestCase):
         proof=self.create();os.link(self.root/'new.py',self.root/'other.py')
         with self.assertRaisesRegex(ValueError,'NOT_EXACT_PRIVATE_REGULAR'):fs._rollback_created(self.fd,'new.py',proof)
         self.assertTrue((self.root/'new.py').exists())
+
+    def test_prepared_record_exists_before_publication(self):
+        import json
+        real=os.link
+        def observe(*args,**kwargs):
+            records=list(self.journal.iterdir())
+            self.assertEqual(len(records),1)
+            row=json.loads(records[0].read_text())
+            self.assertEqual(row['sha256'],self.sha)
+            self.assertEqual(row['plan_sha256'],self.plan)
+            self.assertEqual(row['name'],'new.py')
+            self.assertFalse(row['publication_authorized'])
+            self.assertFalse((self.root/'new.py').exists())
+            return real(*args,**kwargs)
+        with patch.object(fs.os,'link',side_effect=observe):
+            proof=self.create()
+        row=json.loads(next(self.journal.iterdir()).read_text())
+        self.assertEqual(row['ino'],proof['ino'])
+    def test_failed_journal_sync_prevents_publication(self):
+        real=os.fsync
+        def fail_journal(fd):
+            if fd==self.jfd:raise OSError('fixture journal sync failure')
+            return real(fd)
+        with patch.object(fs.os,'fsync',side_effect=fail_journal):
+            with self.assertRaises(OSError):self.create()
+        self.assertFalse((self.root/'new.py').exists())
+        self.assertEqual(len(list(self.journal.iterdir())),1)
+    def test_existing_intent_blocks_even_after_target_removed(self):
+        proof=self.create()
+        fs._rollback_created(self.fd,'new.py',proof)
+        with self.assertRaises(FileExistsError):self.create()
+        self.assertFalse((self.root/'new.py').exists())
+    def test_same_directory_is_rejected(self):
+        with self.assertRaisesRegex(ValueError,'JOURNAL_MUST_BE_SEPARATE'):
+            fs._atomic_create(self.fd,'new.py',self.data,self.sha,journal_fd=self.fd,plan_sha256=self.plan)
