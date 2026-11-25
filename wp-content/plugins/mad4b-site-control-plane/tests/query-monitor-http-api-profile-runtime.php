@@ -192,3 +192,16 @@ mad4b_http_assert( $sample_id === $stored['performance']['last_db_query_profile_
 mad4b_http_assert( false === strpos( json_encode( $stored['performance']['samples'][1]['db_profile'] ), 'DB_SECRET' ), 'persisted DB profile leaked raw SQL', $stored );
 
 echo "mad4b.query-monitor-processed-profiles.runtime.v3: PASS\n";
+
+$http=MAD4B_SCP_Query_Monitor_Evidence_Bridge::http_api_profile_for_test()['collection_coverage'];
+mad4b_http_assert($http['source_row_count']===3&&$http['processed_row_count']===3&&!$http['request_effect_absence_proven'],'complete supplied rows are not complete effect observation');
+QM_Collectors::$collectors['http']=new MAD4B_HTTP_Collector(array_fill(0,300,$requests[0]));
+$bounded=MAD4B_SCP_Query_Monitor_Evidence_Bridge::http_api_profile_for_test()['collection_coverage'];
+mad4b_http_assert($bounded['source_row_count']===300&&$bounded['processed_row_count']===256&&$bounded['unprocessed_row_count']===44&&$bounded['state']==='partial_supplied_rows','HTTP collection limit is explicit');
+QM_Collectors::$collectors['http']=new MAD4B_HTTP_Collector([]);
+$empty=MAD4B_SCP_Query_Monitor_Evidence_Bridge::http_api_profile_for_test()['collection_coverage'];
+mad4b_http_assert($empty['state']==='unavailable'&&$empty['source_row_count']===null&&!$empty['request_effect_absence_proven'],'empty collector cannot prove absence');
+QM_Collectors::$collectors['db_queries']=new MAD4B_DB_Collector(array_merge($db_rows,[null]));
+$partial=MAD4B_SCP_Query_Monitor_Evidence_Bridge::processed_query_performance_profile_for_test()['collection_coverage'];
+mad4b_http_assert($partial['source_row_count']===4&&$partial['processed_row_count']===3&&$partial['unprocessed_row_count']===1&&!$partial['request_effect_absence_proven'],'unrecognized DB row remains unobserved');
+echo "Query Monitor collection coverage: PASS\n";

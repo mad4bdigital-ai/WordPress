@@ -663,6 +663,7 @@ final class MAD4B_SCP_Query_Monitor_Evidence_Bridge {
 			'contract' => 'mad4b.query-performance-profile.v1',
 			'available' => false,
 			'query_rows_observed' => 0,
+            'collection_coverage'=>array('scope'=>'request_collector_rows','state'=>'unavailable','source_row_count'=>null,'processed_row_count'=>0,'unprocessed_row_count'=>null,'request_effect_absence_proven'=>false),
 			'total_db_time_ms' => 0.0,
 			'slow_query_threshold_ms' => 50.0,
 			'slow_query_count' => 0,
@@ -796,6 +797,7 @@ final class MAD4B_SCP_Query_Monitor_Evidence_Bridge {
 
 		$profile['available'] = $observed > 0;
 		$profile['query_rows_observed'] = $observed;
+        $profile['collection_coverage']=array('scope'=>'request_collector_rows','state'=>$observed===count($queries)?'all_supplied_rows_processed':'partial_supplied_rows','source_row_count'=>count($queries),'processed_row_count'=>$observed,'unprocessed_row_count'=>count($queries)-$observed,'request_effect_absence_proven'=>false);
 		$profile['total_db_time_ms'] = round( $total_time * 1000.0, 3 );
 		$profile['slow_query_count'] = count( $slow );
 		$profile['duplicate_query_count'] = $duplicate_count;
@@ -829,6 +831,7 @@ final class MAD4B_SCP_Query_Monitor_Evidence_Bridge {
 			'available' => false,
 			'state' => 'awaiting_query_monitor_collector_processing',
 			'request_count' => 0,
+            'collection_coverage'=>array('scope'=>'request_collector_rows','state'=>'unavailable','source_row_count'=>null,'processed_row_count'=>0,'unprocessed_row_count'=>null,'request_effect_absence_proven'=>false),
 			'total_time_ms' => 0.0,
 			'error_count' => 0,
 			'local_count' => 0,
@@ -1013,6 +1016,7 @@ final class MAD4B_SCP_Query_Monitor_Evidence_Bridge {
 		$profile['available'] = true;
 		$profile['state'] = 'ready';
 		$profile['request_count'] = count( $calls );
+        $profile['collection_coverage']=array('scope'=>'request_collector_rows','state'=>count($calls)===count($requests)?'all_supplied_rows_processed':'partial_supplied_rows','source_row_count'=>count($requests),'processed_row_count'=>count($calls),'unprocessed_row_count'=>count($requests)-count($calls),'request_effect_absence_proven'=>false);
 		$profile['total_time_ms'] = round( $total_ms, 3 );
 		$profile['error_count'] = $error_count;
 		$profile['local_count'] = $local_count;
