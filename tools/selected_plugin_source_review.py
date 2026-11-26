@@ -56,6 +56,33 @@ def trusted_file(path):
     return path.read_bytes()
 
 
+def canonical_repository():
+    """Reuse the original deployed exact canonical Git reader.
+    No caller-selected module, repository root or release authority.
+    """
+    import importlib.util
+    path=PREFLIGHT.with_name('canonical_source_read.py')
+    raw=trusted_file(path)
+    spec=importlib.util.spec_from_file_location('_mad4b_original_canonical_source_read',path)
+    require(spec is not None and spec.loader is not None,'ORIGINAL_CANONICAL_READER_UNAVAILABLE')
+    module=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    repo=module.repository()
+    require(trusted_file(path)==raw,'ORIGINAL_CANONICAL_READER_CHANGED')
+    return repo
+
+
+def verify_repository(repo):
+    require(repo.is_absolute() and repo.resolve()==repo and repo.is_dir()
+            and repo.stat().st_uid==0 and not repo.stat().st_mode&0o022,
+            'ORIGINAL_HOST_REPOSITORY_UNTRUSTED')
+    if not str(repo).startswith('/opt/mad4b-company-provisioning/'):
+        # Existing Host preflight also checks the exact canonical repository.
+        # A different root is accepted only if the original reader confirms
+        # the same identity, including the real Git common directory.
+        require(repo==canonical_repository(),'ORIGINAL_HOST_REPOSITORY_UNTRUSTED')
+
+
 def host_selection():
     raw = trusted_file(CONFIG)
     trusted_file(PREFLIGHT)
@@ -63,12 +90,10 @@ def host_selection():
     require(config.get('contract') == 'mad4b.release-source-host-config.v1',
             'ORIGINAL_HOST_CONFIG_INVALID')
     repo = Path(config['repo'])
-    require(repo.is_absolute() and repo.resolve() == repo and repo.is_dir()
-            and repo.stat().st_uid == 0 and not repo.stat().st_mode & 0o022
-            and str(repo).startswith('/opt/mad4b-company-provisioning/'),
-            'ORIGINAL_HOST_REPOSITORY_UNTRUSTED')
+    verify_repository(repo)
     selection = json.loads(command([sys.executable, '-B', str(PREFLIGHT), '--show-selection']))
     require(trusted_file(CONFIG) == raw, 'ORIGINAL_HOST_CONFIG_CHANGED')
+    verify_repository(repo)
     return repo, selection
 
 
