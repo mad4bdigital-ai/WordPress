@@ -437,3 +437,16 @@ fresh disposable containers, restoring 4096 parent and 8192 child rows. Both
 per-table schema and row fingerprints matched. This is unsigned consistency
 review; it neither verifies source snapshot manifest provenance nor certifies
 live restore, original 313 authority or provider enrollment.
+
+Run the end-to-end synthetic acceptance test with
+`python3 -B tests/run-database-backup-fixture.py` from this directory.
+The runner accepts no arguments, uses the locally resolved MariaDB image ID,
+creates separate disposable network-isolated tmpfs instances, passes the same
+captured lab source bytes to both phases, and persists private evidence under
+/var/tmp. It checks the exact artifact and per-table restore manifests and
+cleans up the specific fixture containers. It is a lab runner, not a live
+provider, not an Original 306 dispatcher and not a signer. The live registry
+currently has no database backup operation; its existing generic claimed-job
+admission requires WordPress scope and original signed WP-CLI authority.
+A separately qualified native database contract and original provider admission
+are required rather than repurposing the WordPress lane.
