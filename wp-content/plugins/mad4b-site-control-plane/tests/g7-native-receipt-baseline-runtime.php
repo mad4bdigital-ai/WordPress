@@ -17,6 +17,8 @@ function sanitize_key( $v ) { return preg_replace( '/[^a-z0-9_-]/', '', strtolow
 class MAD4B_SCP_Crypto_Profile {
     public static $reject_as_false = false;
     public static $verification_override = '';
+    public static $verification_error = '';
+
     public static function default_profile( $purpose ) { return 'fixture-signing-profile'; }
     public static function sign_digest( $profile_id, $sha ) {
         return array( 'profile_id' => $profile_id, 'kid' => 'fixture-kid',
@@ -24,6 +26,8 @@ class MAD4B_SCP_Crypto_Profile {
     }
     public static function verify_digest_for_purpose( $signature, $sha, $purpose ) {
         if ( self::$reject_as_false ) return false;
+        if (self::$verification_error!=='') return new WP_Error(self::$verification_error);
+
         if ( 'execution_receipt' !== $purpose || ! is_array( $signature ) ||
             ! isset( $signature['signature'], $signature['profile_id'], $signature['kid'] ) ||
             ! hash_equals( hash_hmac( 'sha256', $purpose . ':' . $sha, 'fixture-private-key' ),
@@ -256,6 +260,23 @@ g7_native_check($inspectReplay()['state']==='REPLAY_CANONICAL_RECEIPT_MISSING','
 MAD4B_SCP_Durable_Execution::$result=$replayResult;MAD4B_SCP_Durable_Execution::$result['dispatch_result']['ability_name']='other/operation';
 g7_native_check($inspectReplay()['state']==='REPLAY_RECEIPT_UNQUALIFIED','receipt for different operation rejected');
 echo "COMPLETED_REPLAY_RECEIPT_CASES: 4/4 PASS\n";
+
+MAD4B_SCP_Durable_Execution::$result=$replayResult;
+$failures=['mad4b_crypto_signature_overlap_expired'=>'ROTATION_OVERLAP_EXPIRED','mad4b_crypto_signature_key_retired'=>'KEY_RETIRED','mad4b_crypto_signature_key_revoked'=>'KEY_REVOKED','mad4b_crypto_signature_key_unknown'=>'KEY_UNKNOWN','mad4b_time_observation_stale'=>'OBSERVATION_STALE','mad4b_time_future_skew_exceeded'=>'CLOCK_SKEW','mad4b_crypto_signature_time_invalid'=>'SIGNING_INTERVAL_INVALID','mad4b_execution_receipt_integrity_invalid'=>'RECEIPT_INTEGRITY_INVALID','mad4b_crypto_signature_invalid'=>'SIGNATURE_INVALID','mad4b_crypto_signature_purpose_mismatch'=>'PURPOSE_MISMATCH','mad4b_crypto_signature_profile_mismatch'=>'PROFILE_MISMATCH','fixture_unrecognized'=>'VERIFICATION_UNQUALIFIED'];
+foreach($failures as $error=>$classification){
+    MAD4B_SCP_Crypto_Profile::$verification_error=$error;
+    $review=$inspectReplay();
+    g7_native_check($review['state']==='REPLAY_RECEIPT_SIGNATURE_UNVERIFIED'&&$review['verification_failure_class']===$classification&&!$review['active_signature_verified']&&!$review['historical_signature_verified']&&!$review['authorizing']&&!$review['execution_ready']&&!isset($review['receipt_sha256']),'diagnostic failure classification remains non-authorizing: '.$classification);
+}
+MAD4B_SCP_Crypto_Profile::$verification_error='';
+$changed=$replayResult;$changed['dispatch_result']['execution_receipt']['signature']['signature']='invalid';
+MAD4B_SCP_Durable_Execution::$result=$changed;
+$review=$inspectReplay();
+g7_native_check($review['state']==='REPLAY_RECEIPT_SIGNATURE_UNVERIFIED'&&$review['verification_failure_class']==='VERIFICATION_UNQUALIFIED','invalid signature from fixture remains unqualified');
+MAD4B_SCP_Durable_Execution::$result=$replayResult;
+g7_native_check($inspectReplay()['state']==='SIGNED_RECEIPT_IN_COMPLETED_RESULT_OBSERVED','valid path remains unchanged');
+echo "RECEIPT_LIFECYCLE_DIAGNOSTIC_CASES: 14/14 PASS\n";
+
 
 
 

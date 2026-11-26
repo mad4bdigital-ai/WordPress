@@ -174,7 +174,30 @@ final class MAD4B_SCP_Replay_Policy {
 		$receipt=$d['execution_receipt'];
 		if(!is_array($receipt)||($receipt['ability']??null)!==($d['ability_name']??null)||!is_callable(['MAD4B_SCP_Execution_Receipt','verify'])){$out['state']='REPLAY_RECEIPT_UNQUALIFIED';return $out;}
 		try{$v=MAD4B_SCP_Execution_Receipt::verify($receipt);}catch(Throwable $e){$v=null;}
-		if(!is_array($v)||($v['valid']??null)!==true||($v['cryptographic_signature_verified']??null)!==true||($v['receipt_sha256']??null)!==($receipt['receipt_sha256']??null)){$out['state']='REPLAY_RECEIPT_SIGNATURE_UNVERIFIED';return $out;}
+		if(!is_array($v)||($v['valid']??null)!==true||($v['cryptographic_signature_verified']??null)!==true||($v['receipt_sha256']??null)!==($receipt['receipt_sha256']??null)){
+			$out['state']='REPLAY_RECEIPT_SIGNATURE_UNVERIFIED';
+			// Preserve active verification failure. These labels are diagnostic,
+			// not proof of historical validity or eligibility for repair.
+			$code=is_wp_error($v)?$v->get_error_code():'';
+			$classes=[
+				'mad4b_crypto_signature_overlap_expired'=>'ROTATION_OVERLAP_EXPIRED',
+				'mad4b_crypto_signature_key_retired'=>'KEY_RETIRED',
+				'mad4b_crypto_signature_key_revoked'=>'KEY_REVOKED',
+				'mad4b_crypto_signature_key_unknown'=>'KEY_UNKNOWN',
+				'mad4b_time_observation_stale'=>'OBSERVATION_STALE',
+				'mad4b_time_future_skew_exceeded'=>'CLOCK_SKEW',
+				'mad4b_crypto_signature_time_invalid'=>'SIGNING_INTERVAL_INVALID',
+				'mad4b_execution_receipt_integrity_invalid'=>'RECEIPT_INTEGRITY_INVALID',
+				'mad4b_crypto_signature_invalid'=>'SIGNATURE_INVALID',
+				'mad4b_crypto_signature_purpose_mismatch'=>'PURPOSE_MISMATCH',
+				'mad4b_crypto_signature_profile_mismatch'=>'PROFILE_MISMATCH',
+			];
+			if($stored!==$read()){$out['state']='REPLAY_RECEIPT_CHANGED';return $out;}
+			$out['verification_failure_class']=$classes[$code]??'VERIFICATION_UNQUALIFIED';
+			$out['historical_signature_verified']=false;
+			$out['active_signature_verified']=false;
+			$out['review_sha256']=hash('sha256',serialize($out));return $out;
+		}
 		if($stored!==$read()){$out['state']='REPLAY_RECEIPT_CHANGED';return $out;}
 		$out['state']='SIGNED_RECEIPT_IN_COMPLETED_RESULT_OBSERVED';$out['result_sha256']=$sha;$out['receipt_sha256']=$v['receipt_sha256'];
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
