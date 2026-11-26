@@ -25,7 +25,7 @@ final class MAD4B_SCP_JetSmartFilters_Adapter extends MAD4B_SCP_Adapter_Base {
 			'meta_key' => array( 'type' => 'string', 'enum' => array( '_query_var' ) ),
 			'value' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 191, 'pattern' => '^[A-Za-z0-9_-]+$' ),
 			'expected_sha256' => array( 'type' => 'string', 'minLength' => 64, 'maxLength' => 64, 'pattern' => '^[a-fA-F0-9]{64}$' ),
-		), array( 'filter_id', 'meta_key', 'value', 'expected_sha256' ) ), 'admin', false, false, true );
+		), array( 'filter_id', 'meta_key', 'value', 'expected_sha256' ) ), 'admin', false, false, true, 'single_key' );
 	}
 	public function definition_schema() { return MAD4B_SCP_Smart_Filter_Intelligence::discover(); }
 	public function definition_shape( $input ) { return MAD4B_SCP_Smart_Filter_Intelligence::read( $input ); }

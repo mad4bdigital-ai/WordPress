@@ -255,7 +255,7 @@ abstract class MAD4B_SCP_Adapter_Base {
 	/** Optional descriptive resource binding; never used by execution policy. */
 	protected function resource_catalog_binding( $method ) { return null; }
 
-	protected function add_ability( $name, $label, $method, $permission, $input_schema = null, $surface = 'read', $readonly = true, $destructive = false, $idempotent = true ) {
+	protected function add_ability( $name, $label, $method, $permission, $input_schema = null, $surface = 'read', $readonly = true, $destructive = false, $idempotent = true, $storage_scope = '' ) {
 		$effective_destructive = $readonly ? (bool) $destructive : true;
 		$execute_callback = is_string( $method ) ? array( $this, $method ) : $method;
 		$reversible_contract = $readonly ? '' : $this->reversible_contract_for( $name );
@@ -285,6 +285,10 @@ abstract class MAD4B_SCP_Adapter_Base {
 			),
 		);
 		if ( '' !== $reversible_contract ) $args['meta']['mcp']['mad4b_reversible_contract'] = $reversible_contract;
+		if ( '' !== $reversible_contract && in_array( $storage_scope, array( 'single_key', 'fixed_key_group' ), true ) )
+			$args['meta']['metadata_storage_contract'] = array( 'contract' => 'mad4b.metadata-storage-declaration.v1',
+				'api' => 'wordpress_post_meta', 'cardinality' => 'zero_or_one_row_per_key', 'scope' => $storage_scope,
+				'rollback_contract' => $reversible_contract );
 		if ( is_array( $input_schema ) ) $args['input_schema'] = $input_schema;
 		if ( $readonly && 'read' === $surface ) {
 			$binding = $this->resource_catalog_binding( $method );

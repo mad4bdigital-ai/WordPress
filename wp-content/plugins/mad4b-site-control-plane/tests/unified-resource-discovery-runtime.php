@@ -149,3 +149,30 @@ $e=MAD4B_SCP_Resource_Registry::summarize_effect_observation([
  ['kind'=>'deferred','name'=>'cron_schedule_filter'],['kind'=>'deferred','name'=>'unknown_payload']]);
 ck($e['deferred_signals']===['as_failed_execution'=>1,'as_stored'=>1,'cron_schedule_filter'=>1]&&$e['invalid_events']===1,'deferred lifecycle signals normalized without payloads');
 ck(!$e['deferred_completion_verified']&&!$e['committed_effects_verified']&&!$e['authorizing'],'scheduler signal does not certify completion');
+
+// Exact storage declarations originate in the real adapter registrations, not names or table hints.
+require_once dirname(__DIR__).'/includes/adapters/class-mad4b-scp-seo-adapter.php';
+require_once dirname(__DIR__).'/includes/adapters/class-mad4b-scp-jetsmartfilters-adapter.php';
+define('RANK_MATH_VERSION','fixture');
+(new MAD4B_SCP_SEO_Adapter())->register_abilities();
+(new MAD4B_SCP_JetSmartFilters_Adapter())->register_abilities();
+(new MAD4B_SCP_Full_Content_Operations_Adapter())->register_abilities();
+class MAD4B_SCP_Operation_Registry {public static function status(){return ['operations'=>[]];}}
+$catalog=$c::catalog();$items=array_column($catalog['operations'],null,'target_ability_name');
+foreach(['jetengine/update-post-meta'=>'single_key','seo/update-meta'=>'fixed_key_group','jetsmartfilters/update-filter-meta'=>'single_key','mad4b/content-set-meta'=>'single_key','mad4b/content-delete-meta'=>'single_key'] as $name=>$scope){
+ $d=$GLOBALS['source_definitions'][$name]['meta'];$v=$items[$name]['metadata_storage_observation'];
+ ck($v['scope']===$scope&&$v['rollback_contract']===$d['mcp']['mad4b_reversible_contract']&&$v['cardinality_requirement']==='zero_or_one_row_per_key','Exact registered storage declaration '.$name);
+ ck(!$v['authorizing']&&!$v['physical_storage_verified']&&!$v['target_cardinality_verified']&&!$v['mutation_qualified']&&!$items[$name]['capability_verified'],'No target qualification from declaration '.$name);
+}
+ck($items['seo/get-meta']['metadata_storage_observation']===null&&$items['mad4b/content-trash-post']['metadata_storage_observation']===null,'No declaration inferred from read or unrelated rollback');
+$meta=$GLOBALS['source_definitions']['jetengine/update-post-meta']['meta'];$schema=$GLOBALS['source_definitions']['jetengine/update-post-meta']['input_schema'];
+$GLOBALS['resource_abilities']['fixture/future-storage']=new ResourceBindingFixture('fixture/future-storage',$meta,$schema);
+$bad=$meta;$bad['metadata_storage_contract']['rollback_contract']='mad4b.rollback.other.v1';
+$GLOBALS['resource_abilities']['fixture/mismatch-storage']=new ResourceBindingFixture('fixture/mismatch-storage',$bad,$schema);
+$bad=$meta;$bad['annotations']['readonly']=true;
+$GLOBALS['resource_abilities']['fixture/read-storage']=new ResourceBindingFixture('fixture/read-storage',$bad,$schema);
+$bad=$meta;$bad['metadata_storage_contract']['cardinality']='unbounded';
+$GLOBALS['resource_abilities']['fixture/unknown-storage']=new ResourceBindingFixture('fixture/unknown-storage',$bad,$schema);
+$items=array_column($c::catalog()['operations'],null,'target_ability_name');
+ck($items['fixture/future-storage']['metadata_storage_observation']['scope']==='single_key','Future exact declaration discovered without provider-name mapping');
+foreach(['fixture/mismatch-storage','fixture/read-storage','fixture/unknown-storage'] as $name)ck($items[$name]['metadata_storage_observation']===null,'Contradictory or unsupported declaration rejected '.$name);

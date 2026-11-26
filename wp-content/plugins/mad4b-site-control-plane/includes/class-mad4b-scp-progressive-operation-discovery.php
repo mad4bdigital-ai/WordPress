@@ -850,6 +850,22 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	}
 
 	/** The catalog is the authority; no caller-controlled definitions allowed. */
+    /** Project only the original filtered registration's explicit storage and rollback contract.
+     * API cardinality requirements are not physical table or target observations.
+     */
+    private static function registered_metadata_storage($meta):?array {
+        if(!is_array($meta)||($meta['annotations']['readonly']??null)!==false)return null;
+        $d=$meta['metadata_storage_contract']??null;$rollback=$meta['mcp']['mad4b_reversible_contract']??null;
+        if(!is_array($d)||($d['contract']??null)!=='mad4b.metadata-storage-declaration.v1'||
+            ($d['api']??null)!=='wordpress_post_meta'||($d['cardinality']??null)!=='zero_or_one_row_per_key'||
+            !in_array($d['scope']??null,['single_key','fixed_key_group'],true)||
+            !is_string($rollback)||!preg_match('/^mad4b\.rollback\.[a-z0-9._-]+\.v[0-9]+$/D',$rollback)||
+            ($d['rollback_contract']??null)!==$rollback)return null;
+        return array('state'=>'REGISTERED_STORAGE_CONTRACT_OBSERVED','api'=>$d['api'],
+            'cardinality_requirement'=>$d['cardinality'],'scope'=>$d['scope'],'rollback_contract'=>$rollback,
+            'physical_storage_verified'=>false,'target_cardinality_verified'=>false,'mutation_qualified'=>false,'authorizing'=>false);
+    }
+
 	public static function catalog( $internal = array() ) {
 		if ( ! class_exists( 'MAD4B_SCP_Operation_Registry', false ) )
 			return new WP_Error( 'mad4b_progressive_operation_registry_unavailable',
@@ -919,6 +935,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 				'declared_readonly' => true === ( $annotations['readonly'] ?? false ),
 					'declared_release_family' => is_string($meta['release_family']??null)&&preg_match('/^[a-z][a-z0-9_-]{1,79}$/D',$meta['release_family'])?$meta['release_family']:null,
 					'native_execution_policy_required' => true,
+					'metadata_storage_observation' => self::registered_metadata_storage($meta),
 					'supports' => array(),
 				);
 			}
