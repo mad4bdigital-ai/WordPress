@@ -181,3 +181,34 @@ class ReviewedCandidateSource(unittest.TestCase):
         f.write_bytes(old)
         (self.entry/'source-qualification.json').write_bytes(b'{}')
         self.assertEqual(c.reviewed_candidate_source(self.reg,self.root)['state'],'INVALID_OR_CHANGED')
+
+
+    def test_prepare_bundle_roundtrip_and_existing_immutable(self):
+        import json
+        output=self.root/'output'
+        output.mkdir(mode=0o700)
+        candidate=json.loads((self.entry/'candidate-review.json').read_bytes())
+        plan=json.loads((self.entry/'plan-review.json').read_bytes())
+        source=(self.entry/'planning-source.snapshot').read_bytes()
+        prepared=c.prepare_review_bundle(self.reg,output,candidate,plan,source)
+        self.assertFalse(prepared['published'])
+        self.assertFalse(prepared['provider_enrolled'])
+        observed=c.reviewed_candidate_source(self.reg,output)
+        self.assertEqual(observed['state'],'OBSERVED')
+        self.assertEqual(observed['rows'][0]['candidate_sha256'],prepared['candidate_sha256'])
+        with self.assertRaises(FileExistsError):
+            c.prepare_review_bundle(self.reg,output,candidate,plan,source)
+        self.assertEqual(c.reviewed_candidate_source(self.reg,output),observed)
+
+    def test_prepare_bundle_rejects_changed_source_and_plan(self):
+        import json
+        output=self.root/'output'
+        output.mkdir(mode=0o700)
+        candidate=json.loads((self.entry/'candidate-review.json').read_bytes())
+        plan=json.loads((self.entry/'plan-review.json').read_bytes())
+        source=(self.entry/'planning-source.snapshot').read_bytes()
+        with self.assertRaises(ValueError):
+            c.prepare_review_bundle(self.reg,output,candidate,plan,source+b'changed')
+        with self.assertRaises(ValueError):
+            c.prepare_review_bundle(self.reg,output,candidate,dict(plan,authorizing=True),source)
+        self.assertEqual(list(output.iterdir()),[])
