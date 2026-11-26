@@ -17,7 +17,17 @@ CONTRACT = 'mad4b.native-host-catalog-observation.v1'
 
 def observe(registry):
     rows = [
-        {'operation_id': name, 'provider': m['provider'], 'version': m['version']}
+        {'operation_id': name, 'provider': m['provider'], 'version': m['version'],
+         'manifest_metadata': {
+             'resource_kind': m.get('resource_kind'),
+             'target_scope': m.get('target_scope'),
+             'source_family': m.get('source_family'),
+             'plan_contract': m.get('plan_contract'),
+             'command_format': m.get('command', {}).get('format'),
+             'execution_enabled': m.get('execution_enabled'),
+             'manifest_sha256': hashlib.sha256(json.dumps(m, sort_keys=True,
+                 ensure_ascii=False, separators=(',', ':')).encode()).hexdigest(),
+         }}
         for name, m in sorted(registry.manifests.items())
     ]
     return {'contract': CONTRACT, 'state': 'OBSERVED_FIRST_PARTY_REGISTRY',

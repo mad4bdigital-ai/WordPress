@@ -446,6 +446,19 @@ check(is_wp_error(MAD4B_SCP_Progressive_Requirements::discover(array('identity'=
 $native=array('contract'=>'mad4b.native-host-catalog-observation.v1','state'=>'OBSERVED_FIRST_PARTY_REGISTRY','observed_at'=>time(),'count'=>1,'authorizing'=>false,'execution_performed'=>false,'operations'=>array(array('operation_id'=>'fixture.native.operation','provider'=>'fixture-provider','version'=>2)));
 $host=MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($native);
 check(count($host['rows'])===1&&$host['rows'][0]['discovery_only']&&!$host['rows'][0]['available'],'Host observation must be descriptive');
+$typed=$native;
+$typed['operations'][0]['manifest_metadata']=array('resource_kind'=>'database_backup','target_scope'=>'database',
+ 'source_family'=>'mad4b.native-database-operations.v1','plan_contract'=>'mad4b.database.transactional-backup-plan.v1',
+ 'command_format'=>'database.plan.ref.v1','execution_enabled'=>false,'manifest_sha256'=>str_repeat('a',64));
+$host=MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($typed);
+check(count($host['rows'])===1&&$host['rows'][0]['manifest_metadata']['target_scope']==='database'&&
+ $host['rows'][0]['manifest_metadata']['execution_enabled']===false&&!$host['rows'][0]['available']&&$host['rows'][0]['discovery_only'],'Typed host metadata remains descriptive');
+$bad=$typed;$bad['operations'][0]['manifest_metadata']['execution_enabled']='true';
+check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Typed metadata invalid boolean rejected');
+$bad=$typed;$bad['operations'][0]['manifest_metadata']['manifest_sha256']='unknown';
+check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Typed metadata invalid digest rejected');
+$typed['operations'][0]['manifest_metadata']['execution_enabled']=null;
+check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($typed)['rows'][0]['manifest_metadata']['execution_enabled']===null,'Unknown execution state preserved');
 $native['observed_at']=time()-1201;
 check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($native)['state']==='STALE_OBSERVATION','Stale host snapshot must not appear fresh');
 $native['observed_at']=time();$native['authorizing']=true;

@@ -326,10 +326,22 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
             $id=$row['operation_id']??'';$provider=$row['provider']??'';$version=$row['version']??null;
             if(!is_string($id)||!preg_match('/^[a-z][a-z0-9_.-]{2,79}$/D',$id)||isset($seen[$id])||
                 !is_string($provider)||!preg_match('/^[a-z0-9_.-]{1,96}$/D',$provider)||!is_int($version)||$version<1)return $empty;
+            $metadata=null;
+            if(array_key_exists('manifest_metadata',$row)){
+                $metadata=$row['manifest_metadata'];
+                $fields=array('resource_kind','target_scope','source_family','plan_contract','command_format','execution_enabled','manifest_sha256');
+                if(!is_array($metadata)||count($metadata)!==count($fields)||array_diff($fields,array_keys($metadata)))return $empty;
+                foreach(array_slice($fields,0,5) as $key){
+                    $v=$metadata[$key];
+                    if($v!==null&&(!is_string($v)||!preg_match('/^[a-zA-Z0-9_.:-]{1,120}$/D',$v)))return $empty;
+                }
+                if(($metadata['execution_enabled']!==null&&!is_bool($metadata['execution_enabled']))||
+                    !is_string($metadata['manifest_sha256'])||!preg_match('/^[a-f0-9]{64}$/D',$metadata['manifest_sha256']))return $empty;
+            }
             $seen[$id]=true;
             $items[]=array('id'=>'native-host:'.$id,'source_identity'=>$id,'selector'=>'','planner'=>'','executor'=>'',
                 'kind'=>'native_host_operation_metadata','capability_family'=>'native_host_registry',
-                'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'provider_version'=>$version,
+                'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'provider_version'=>$version,'manifest_metadata'=>$metadata,
                 'classification_overrides'=>array('family'=>'native-host','provider'=>$provider,
                     'provider_basis'=>'first_party_host_registry_observation','semantic_family'=>explode('.',$id,2)[0],
                     'classification_basis'=>'first_party_host_registry_observation'));
