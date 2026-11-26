@@ -352,6 +352,25 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             'operation_sha256' => is_array( $op ) ? self::digest( $op ) : null,
             'read_only' => true, 'mutation_performed' => false );
     }
+    /** Bind new plans to exact native WordPress storage independently of value revision. */
+    private static function plan_storage_identity(array $binding,array $observed) {
+        if(!class_exists('MAD4B_SCP_Resource_Registry'))require_once __DIR__.'/class-mad4b-scp-resource-registry.php';
+        if(!class_exists('MAD4B_SCP_Database_Transaction_Guard'))require_once __DIR__.'/class-mad4b-scp-database-transaction-guard.php';
+        $identities=[];
+        foreach($binding['sources'] as $id=>$source){
+            if($source['provider']!=='wordpress')continue;
+            foreach($source['field_keys'] as $field){
+                $r=self::observe_wordpress_storage_identity($source,$field,$binding);
+                $value=$observed['observations'][$id]['fields'][$field]??null;
+                if(!is_string($value)||($r['state']??null)!=='ACTIVITY_NATIVE_STORAGE_MATCH'||
+                    ($r['native_state_sha256']??null)!==hash('sha256',wp_json_encode(['exists'=>true,'value'=>$value],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)))
+                    return self::err('mad4b_sync_native_storage_unqualified','Native source storage cannot be bound to the observed plan value.');
+                $identities[$id][$field]=['selector'=>$r['selector'],'storage'=>$r['storage'],'native_target_fingerprint'=>$r['native_target_fingerprint']];
+            }
+            if(isset($identities[$id]))ksort($identities[$id],SORT_STRING);
+        }
+        ksort($identities,SORT_STRING);return self::digest($identities);
+    }
     public static function plan( $input = array() ) {
         if ( ! current_user_can( 'manage_options' ) )
             return self::err( 'mad4b_sync_plan_admin_required', 'Administrator required to inspect source fields.' );
@@ -359,6 +378,8 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
         if ( is_wp_error( $binding ) ) return $binding;
         $observed = self::observe( $binding );
         if ( is_wp_error( $observed ) ) return $observed;
+        $storage_identity = self::plan_storage_identity( $binding, $observed );
+        if ( is_wp_error( $storage_identity ) ) return $storage_identity;
         $checkpoint = get_option( self::key( $binding, 'checkpoint' ), false );
         if ( ! is_array( $checkpoint ) ) {
             $hashes = self::hashes( $observed['observations'] );
@@ -412,10 +433,11 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
                 'profile_slug' => $binding['profile']['slug'],
                 'profile_revision' => $binding['profile']['revision'],
                 'profile_authority_sha256' => $binding['profile']['authority_sha256'],
-                'entity_id' => $binding['entity_id'], 'sources' => $hashes,
+                'entity_id' => $binding['entity_id'], 'sources' => $hashes, 'native_storage_identity_sha256' => $storage_identity,
                 'field_sources' => $choices, 'steps' => $steps );
             return array( 'contract' => self::CONTRACT, 'mode' => $mode,
                 'plan_sha256' => self::digest( $proposal ), 'sources_consistent' => $equal,
+                'native_storage_identity_sha256' => $storage_identity,
                 'requires_manual_reconciliation' => !$equal && ( $requires_review || !$choices ),
                 'source_ids' => array_keys( $hashes ), 'steps' => $steps,
                 'ready_for_apply' => !$requires_review && ( $equal || ! empty( $steps ) ),
@@ -432,9 +454,11 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             'authority_sha256' => $binding['profile']['authority_sha256'],
             'checkpoint_sha256' => self::digest( $checkpoint ),
             'source_snapshots' => self::hashes( $observed['observations'] ),
+            'native_storage_identity_sha256' => $storage_identity,
             'steps' => $resolved['steps'] );
         return array( 'contract' => self::CONTRACT, 'mode' => 'sync',
             'plan_sha256' => self::digest( $intent ),
+            'native_storage_identity_sha256' => $storage_identity,
             'has_conflicts' => $resolved['reconciliation']['has_conflicts'],
             'conflicts' => $resolved['reconciliation']['conflicts'],
             'steps' => $resolved['steps'], 'ready_for_apply' => !$resolved['reconciliation']['has_conflicts'],

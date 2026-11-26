@@ -102,6 +102,16 @@ function fake_drive_write($source,$field,$value,$expected,$binding){
  return fake_drive_read($source,array($field),$binding);
 }
 require __DIR__.'/../includes/class-mad4b-scp-activity-source-reconciliation.php';
+// Storage observer fixture double. Actual row identity is qualified by the native WP fixture.
+class MAD4B_SCP_Database_Transaction_Guard {}
+class MAD4B_SCP_Resource_Registry {
+ static $row_generation=1;static $available=true;
+ static function observe_native_field_parity($id,$field){
+  if(!self::$available||!isset($GLOBALS['wp_values'][$id][$field])||!is_string($GLOBALS['wp_values'][$id][$field]))return ['state'=>'READBACK_UNAVAILABLE'];
+  $value=$GLOBALS['wp_values'][$id][$field];$identity=hash('sha256',serialize([$id,$field,self::$row_generation]));
+  return ['state'=>'SCALAR_VALUE_MATCH','storage'=>'wordpress_postmeta','native_target_fingerprint'=>$identity,'storage_row_identity_sha256'=>$identity,'native_value_sha256'=>hash('sha256',wp_json_encode($value)),'native_state_sha256'=>hash('sha256',wp_json_encode(['exists'=>true,'value'=>$value],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE))];
+ }
+}
 require __DIR__.'/../includes/class-mad4b-scp-activity-sync-runtime.php';
 function ck($ok,$desc){if(!$ok)throw new RuntimeException($desc);}
 function scope($id){return array('profile_slug'=>'vendor','entity_id'=>(string)$id);}
@@ -123,6 +133,20 @@ $GLOBALS['wp_values'][101]['biography']=$originalValue;
 ck($readScalar()['fields']['biography']===$originalValue,'Existing scalar remains unchanged');
 echo "ACTIVITY_NATIVE_READ_CARDINALITY_CASES: 4/4 PASS\n";
 $first=MAD4B_SCP_Activity_Sync_Runtime::plan(scope(101));
+ck(!is_wp_error($first)&&preg_match('/^[a-f0-9]{64}$/D',$first['native_storage_identity_sha256']),'new bootstrap binds native storage identity');
+ck(MAD4B_SCP_Activity_Sync_Runtime::plan(scope(101))['plan_sha256']===$first['plan_sha256'],'stable native storage yields stable plan');
+MAD4B_SCP_Resource_Registry::$row_generation++;
+$recreatedPlan=MAD4B_SCP_Activity_Sync_Runtime::plan(scope(101));
+ck(!is_wp_error($recreatedPlan)&&$recreatedPlan['native_storage_identity_sha256']!==$first['native_storage_identity_sha256']&&$recreatedPlan['plan_sha256']!==$first['plan_sha256'],'same value with recreated row invalidates plan');
+$oldPlan=MAD4B_SCP_Activity_Sync_Runtime::begin(confirmed(array_merge(scope(101),['plan_sha256'=>$first['plan_sha256']])));
+ck(is_wp_error($oldPlan)&&$oldPlan->get_error_code()==='mad4b_sync_plan_stale_or_conflicted','begin refuses pre-recreation plan');
+MAD4B_SCP_Resource_Registry::$row_generation--;
+MAD4B_SCP_Resource_Registry::$available=false;
+$unqualified=MAD4B_SCP_Activity_Sync_Runtime::plan(scope(101));
+ck(is_wp_error($unqualified)&&$unqualified->get_error_code()==='mad4b_sync_native_storage_unqualified','missing physical observation cannot produce new plan');
+MAD4B_SCP_Resource_Registry::$available=true;
+echo "ACTIVITY_PLAN_STORAGE_IDENTITY_CASES: 5/5 PASS\n";
+
 ck(!is_wp_error($first)&&$first['mode']==='bootstrap'&&$first['ready_for_apply'],'Initial identical provider bootstrap not available');
 $seed=MAD4B_SCP_Activity_Sync_Runtime::begin(confirmed(array_merge(scope(101),array('plan_sha256'=>$first['plan_sha256']))));
 ck(!is_wp_error($seed)&&$seed['checkpoint_initialized'],'Server did not persist initial checkpoint');
