@@ -19,7 +19,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	}
 
 	public static function facet_fields() {
-		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis','company','environment','rest_method','resource_kind','target_scope','source_family','plan_contract','command_format','manifest_execution_state','worker_index_state','central305_state','wpcli313_state','provider_setup_state');
+		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis','company','environment','rest_method','resource_kind','target_scope','source_family','plan_contract','command_format','manifest_execution_state','worker_index_state','central305_state','wpcli313_state','provider_setup_state','registration_state');
 	}
 	private static function provider_index() {
 		$index=array();
@@ -320,7 +320,8 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
             return ['state'=>'SOURCE_PERMISSION_REQUIRED','operations'=>[],'authorizing'=>false];
         $host=self::native_host_observation();
         return ['state'=>$host['state'],'operations'=>$host['rows'],'observed_at'=>$host['observed_at']??null,
-            'authorizing'=>false];
+            'candidate_state'=>$host['candidate_state']??'UNAVAILABLE','candidate_count'=>$host['candidate_count']??0,
+            'registered_count'=>$host['registered_count']??0,'authorizing'=>false];
     }
 
     /** Aggregate observed setup facts, not a dispatch or authorization decision. */
@@ -433,7 +434,43 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
                     'provider_basis'=>'first_party_host_registry_observation','semantic_family'=>explode('.',$id,2)[0],
                     'classification_basis'=>'first_party_host_registry_observation')));
         }
-        return array('state'=>'OBSERVED_FIRST_PARTY_REGISTRY','rows'=>$items,'observed_at'=>$record['observed_at'],'public_trust_pin_observation'=>$pins);
+        // Candidates are metadata, not members of the enrolled operation registry.
+        // A malformed candidate must not erase the existing registered inventory.
+        foreach($items as &$item)$item['classification_overrides']['registration_state']='REGISTERED';
+        unset($item);
+        $candidate_state='NOT_OBSERVED';$candidate_rows=array();
+        if(array_key_exists('resource_candidates',$record)){
+            $candidate_state='INVALID_CANDIDATES';
+            $candidates=$record['resource_candidates'];$candidate_seen=$seen;$valid=true;
+            if(!is_array($candidates)||!array_is_list($candidates)||count($candidates)>128)$valid=false;
+            else foreach($candidates as $candidate){
+                $fields=array('operation_id','resource_kind','target_scope','plan_contract','candidate_sha256','qualification_state',
+                    'registration_state','execution_enabled','certified','execution_ready','authorizing');
+                if(!is_array($candidate)||count($candidate)!==count($fields)||array_diff($fields,array_keys($candidate))){$valid=false;break;}
+                $id=$candidate['operation_id'];
+                if(!is_string($id)||!preg_match('/^[a-z][a-z0-9_.-]{2,79}$/D',$id)||isset($candidate_seen[$id])
+                    ||$candidate['registration_state']!=='DISCOVERED'
+                    ||$candidate['qualification_state']!=='TYPED_DESCRIPTOR_VALID_SOURCE_AND_EXECUTOR_REVIEW_REQUIRED'
+                    ||!is_string($candidate['candidate_sha256'])||!preg_match('/^[a-f0-9]{64}$/D',$candidate['candidate_sha256'])){$valid=false;break;}
+                foreach(array('execution_enabled','certified','execution_ready','authorizing') as $flag)
+                    if($candidate[$flag]!==false){$valid=false;break 2;}
+                foreach(array('resource_kind','target_scope','plan_contract') as $key)
+                    if(!is_string($candidate[$key])||!preg_match('/^[a-zA-Z0-9_.:-]{1,120}$/D',$candidate[$key])){$valid=false;break 2;}
+                $candidate_seen[$id]=true;
+                $candidate_rows[]=array('id'=>'native-candidate:'.$id,'source_identity'=>$id,'selector'=>'','planner'=>'','executor'=>'',
+                    'kind'=>'native_resource_candidate_metadata','capability_family'=>'native_resource_candidates',
+                    'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'authorizing'=>false,
+                    'candidate_observation'=>$candidate,
+                    'classification_overrides'=>array('family'=>'native-candidate','semantic_family'=>explode('.',$id,2)[0],
+                        'resource_kind'=>$candidate['resource_kind'],'target_scope'=>$candidate['target_scope'],'plan_contract'=>$candidate['plan_contract'],
+                        'registration_state'=>'DISCOVERED','manifest_execution_state'=>'declared_disabled',
+                        'provider_setup_state'=>'candidate_review_required','classification_basis'=>'typed_candidate_observation'));
+            }
+            if($valid){$candidate_state='OBSERVED';$items=array_merge($items,$candidate_rows);}
+            else $candidate_rows=array();
+        }
+        return array('state'=>'OBSERVED_FIRST_PARTY_REGISTRY','rows'=>$items,'observed_at'=>$record['observed_at'],'public_trust_pin_observation'=>$pins,
+            'candidate_state'=>$candidate_state,'candidate_count'=>count($candidate_rows),'registered_count'=>count($seen));
     }
 
 	/** Metadata projection only. Never promote a supplemental record to a planner. */
