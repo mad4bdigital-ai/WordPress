@@ -8,14 +8,13 @@ defined('ABSPATH') || exit;
 final class MAD4B_Native_WP_Screen_Coverage_V1 {
     private static function relevant(string $parent,string $slug):bool {
         if(str_contains($parent,'mad4b')||str_contains($slug,'mad4b'))return true;
-        return in_array($slug,[
-            'service-activation','dynamic-pricing-controls',
-            'etg-dynamic-pricing-controls','look-and-feel',
-        ],true);
+        return MAD4B_Pricing_Page_Navigation_V1::matches($slug)
+            || in_array($slug,['service-activation','look-and-feel'],true);
     }
     public static function classify(string $parent,string $slug):array {
         if($parent==='mad4b-jetengine' || $slug==='service-activation' ||
-           $slug==='look-and-feel' || str_contains($slug,'dynamic-pricing-controls')){
+           $slug==='look-and-feel' || MAD4B_Pricing_Page_Navigation_V1::matches($slug)
+           || str_contains($slug,'dynamic-pricing-controls')){
             return ['family'=>'JetEngine / Recipe','adapter'=>'JetEngine Recipe or dedicated pricing','risk'=>'review'];
         }
         if(str_contains($slug,'media')||str_contains($parent,'upload.php'))

@@ -7,7 +7,8 @@
  * Never runs a native Save and never changes business configuration.
  */
 if(!class_exists('MAD4B_JetEngine_Field_Modes_V1')||
-   !class_exists('Jet_Engine_Options_Page_Factory')){
+   !class_exists('Jet_Engine_Options_Page_Factory')||
+   !class_exists('MAD4B_Pricing_Page_Navigation_V1')){
     echo wp_json_encode(['pass'=>false,'reason'=>'JetEngine/Recipe unavailable']).PHP_EOL;
     return;
 }
@@ -18,8 +19,8 @@ $results=[];
 global $wp_scripts,$wp_styles;
 foreach($definitions as $slug=>$page){
     $originalPage=$_GET['page']??null;
-    $actualSlug=$slug==='etg-dynamic-pricing-controls'
-        ? 'dynamic-pricing-controls' : $slug;
+    $actualSlug=$slug===MAD4B_Pricing_Page_Navigation_V1::source_slug()
+        ? MAD4B_Pricing_Page_Navigation_V1::public_slug() : $slug;
     $_GET['page']=$actualSlug;
     $wp_scripts=new WP_Scripts();
     $wp_styles=new WP_Styles();
