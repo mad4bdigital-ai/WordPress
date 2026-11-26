@@ -1,11 +1,11 @@
 <?php
-/** Plugin Name: MAD4B Targeted Cache Lifecycle
- * Version: 1.0.5
+/** Internal MAD4B Targeted Cache Lifecycle runtime
  * Uses native LiteSpeed URL invalidation; never flushes Object Cache.
  */
 if (!defined('ABSPATH')) exit;
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
+ const VERSION='1.0.7';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -28,7 +28,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
   foreach(['created_term','edited_term','delete_term'] as $hook)add_action($hook,[__CLASS__,'term'],40,3);
   add_action('shutdown',[__CLASS__,'flush'],15);
   add_action('init',[__CLASS__,'register_cct'],99);
-  foreach(['jet-engine/relation/update/after','jet-engine/relation/delete/after'] as $hook)add_action($hook,static function($parent,$child,$unused,$relation){if(!is_object($relation)||!method_exists($relation,'get_args'))return;$a=$relation->get_args();if((0===strpos((string)($a['parent_object']??''),'posts::')))self::post((int)$parent);if((0===strpos((string)($a['child_object']??''),'posts::')))self::post((int)$child);},40,4);
+  foreach(['jet-engine/relation/update/after','jet-engine/relation/delete/after'] as $hook)add_action($hook,static function($parent,$child,$unused,$relation){if(!is_object($relation)||!method_exists($relation,'get_args'))return;$a=$relation->get_args();if(str_starts_with((string)($a['parent_object']??''),'posts::'))self::post((int)$parent);if(str_starts_with((string)($a['child_object']??''),'posts::'))self::post((int)$child);},40,4);
   add_action('template_redirect',[__CLASS__,'headers'],0);
   add_filter('rest_post_dispatch',[__CLASS__,'rest_headers'],999,3);
   add_filter('wp_headers',[__CLASS__,'early_headers'],999);
@@ -55,6 +55,103 @@ final class MAD4B_Cache_Lifecycle_V1 {
   ];
   return !in_array($key,$non_rendering,true);
  }
+ // MAD4B_SOURCE_RELATION_DEPENDENCY_BEGIN_V1
+ /**
+  * Read the active, original JetEngine relations for known public dependency
+  * edges. This is positive-only evidence: missing, failed or bounded reads
+  * never certify that a source has no downstream cache dependency.
+  * No writes, price changes, network calls or cache purge are performed here.
+  */
+ public static function source_relation_impact_preview(int $postId):array {
+  $post=$postId>0?get_post($postId):null;
+  $type=is_object($post)?(string)($post->post_type??''):'';
+  $base=['contract'=>'mad4b.cache.source-relation-impact.v1',
+    'source_post_id'=>$postId,'source_type'=>$type,
+    'status'=>'unproven','linked_property_ids'=>[],
+    'linked_tour_ids'=>[],'relations_checked'=>[],
+    'negative_impact_certified'=>false,'mutation_performed'=>false];
+  if(!$post||$postId<1||!in_array($type,['units','properties','transportations'],true))
+   return array_merge($base,['status'=>'unsupported_source_type']);
+  if(!function_exists('jet_engine'))
+   return array_merge($base,['status'=>'jetengine_relations_unavailable']);
+  try {
+   $engine=jet_engine();
+   $manager=is_object($engine)&&isset($engine->relations)?$engine->relations:null;
+   if(!is_object($manager)||!method_exists($manager,'get_active_relations'))
+    return array_merge($base,['status'=>'jetengine_relations_unavailable']);
+   $active=(array)$manager->get_active_relations();
+  } catch(Throwable $e) {
+   return array_merge($base,['status'=>'jetengine_relation_discovery_failed',
+     'relations_checked'=>['discovery'=>'failed']]);
+  }
+  $relations=[];$checks=[];$truncated=count($active)>200;$partial=false;
+  if($truncated)$active=array_slice($active,0,200);
+  foreach($active as $rel){
+   if(!is_object($rel)||!method_exists($rel,'get_args')){
+    $partial=true;$checks['definition_errors']=($checks['definition_errors']??0)+1;continue;
+   }
+   try{$args=(array)$rel->get_args();}
+   catch(Throwable $e){$partial=true;$checks['definition_errors']=($checks['definition_errors']??0)+1;continue;}
+   $parent=(string)($args['parent_object']??'');
+   $child=(string)($args['child_object']??'');
+   $key=$parent.'>'.$child;
+   if(in_array($key,[
+      'posts::properties>posts::units',
+      'posts::properties>posts::tours-and-activities',
+      'posts::tours-and-activities>posts::transportations'],true))
+    $relations[$key][]=$rel;
+  }
+  $read=function(string $key,int $id,string $method,string $expected)use(&$relations,&$checks,&$truncated,&$partial):array {
+   if(empty($relations[$key])){$checks[$key]='missing_or_unavailable';$partial=true;return [];}
+   $out=[];$inspected=0;$readFailed=false;
+   foreach($relations[$key] as $relation){
+    if(!method_exists($relation,$method)){$readFailed=true;continue;}
+    try{$rows=(array)$relation->$method($id,'ids');}
+    catch(Throwable $e){$readFailed=true;continue;}
+    $remaining=max(0,100-$inspected);
+    if(count($rows)>$remaining){$truncated=true;$rows=array_slice($rows,0,$remaining);}
+    $inspected+=count($rows);
+    foreach($rows as $value){
+     $linked=filter_var($value,FILTER_VALIDATE_INT,
+      ['options'=>['min_range'=>1]]);
+     if($linked===false)continue;
+     $linked=(int)$linked;
+     if(get_post_type($linked)===$expected&&get_post_status($linked)==='publish')
+      $out[$linked]=true;
+    }
+    if($inspected>=100)break;
+   }
+   if($readFailed){$checks[$key]='partial_read_failure';$partial=true;}
+   else $checks[$key]='read_partial';
+   return array_keys($out);
+  };
+  $propertyIds=[];$tourIds=[];
+  if($type==='units')
+   $propertyIds=$read('posts::properties>posts::units',$postId,'get_parents','properties');
+  elseif($type==='properties')$propertyIds=[$postId];
+  if($type==='transportations')
+   $tourIds=$read('posts::tours-and-activities>posts::transportations',
+       $postId,'get_parents','tours-and-activities');
+  else {
+   $propertiesToInspect=array_slice($propertyIds,0,40);
+   if(count($propertyIds)>40){$truncated=true;$checks['property_traversal']='bounded_40_properties';}
+   foreach($propertiesToInspect as $property){
+    $found=$read('posts::properties>posts::tours-and-activities',
+         (int)$property,'get_children','tours-and-activities');
+    foreach($found as $id)$tourIds[(int)$id]=(int)$id;
+   }
+  }
+  $tourIds=array_values(array_unique(array_map('intval',array_values($tourIds))));
+  sort($tourIds,SORT_NUMERIC);
+  $propertyIds=array_values(array_unique(array_map('intval',$propertyIds)));
+  sort($propertyIds,SORT_NUMERIC);
+  $status=$truncated?'partial_bounded_overflow':
+   ($partial?'partial_unverified':($tourIds?'known_tour_links_partial':'no_tour_links_observed'));
+  return array_merge($base,['status'=>$status,
+    'linked_property_ids'=>$propertyIds,'linked_tour_ids'=>$tourIds,
+    'relations_checked'=>$checks]);
+ }
+ // MAD4B_SOURCE_RELATION_DEPENDENCY_END_V1
  public static function post($id,$force=false){
   if($force)self::$membership_change=true;
   $p=get_post((int)$id);if(isset(self::$posts[(int)$id]))return;if(!$p||wp_is_post_revision($id)||wp_is_post_autosave($id))return;
@@ -70,6 +167,17 @@ final class MAD4B_Cache_Lifecycle_V1 {
    return;
   }
   if($p->post_status==='publish'||$force){self::$posts[(int)$id]=true;$link=get_permalink($id);if(self::safe_url($link))self::$extra[]=$link;
+   // MAD4B_SOURCE_RELATION_CASCADE_BEGIN_V1
+   // Add only directly proven public targets; original graph fallback
+   // remains in force for absent or incomplete supplier/rate relationships.
+   if(in_array($p->post_type,['units','properties','transportations'],true)){
+    $impact=self::source_relation_impact_preview((int)$id);
+    foreach((array)$impact['linked_property_ids'] as $parentId)
+     if((int)$parentId!==(int)$id)self::post((int)$parentId);
+    foreach((array)$impact['linked_tour_ids'] as $tourId)
+     self::post((int)$tourId);
+   }
+   // MAD4B_SOURCE_RELATION_CASCADE_END_V1
   }
  }
  public static function post_terms_changed($id,$terms,$tt_ids,$taxonomy,$append=false,$old_tt_ids=[]){
@@ -91,7 +199,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if(!function_exists('jet_engine')||!isset(jet_engine()->relations)||!method_exists(jet_engine()->relations,'get_active_relations'))return;
   $slugs=[];foreach(jet_engine()->relations->get_active_relations() as $relation){
    if(!method_exists($relation,'get_args'))continue;$a=$relation->get_args();
-   if(!(0===strpos((string)($a['child_object']??''),'cct::'))||!(0===strpos((string)($a['parent_object']??''),'posts::')))continue;
+   if(!str_starts_with((string)($a['child_object']??''),'cct::')||!str_starts_with((string)($a['parent_object']??''),'posts::'))continue;
    $type=substr($a['parent_object'],7);$pt=get_post_type_object($type);if(!$pt||!$pt->public||in_array($type,['tour_orders','tour_bookings','jet-engine-booking'],true))continue;
    $slug=substr($a['child_object'],5);if(preg_match('/^[a-z0-9_-]+$/D',$slug))$slugs[$slug]=true;
   }
@@ -104,7 +212,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if(!is_array($item)||!function_exists('jet_engine')||!isset(jet_engine()->relations))return;
   foreach(jet_engine()->relations->get_active_relations() as $relation){
    if(!method_exists($relation,'get_args')||!method_exists($relation,'get_parents'))continue;$a=$relation->get_args();
-   if(($a['child_object']??'')!=='cct::'.$slug||!(0===strpos((string)($a['parent_object']??''),'posts::')))continue;
+   if(($a['child_object']??'')!=='cct::'.$slug||!str_starts_with((string)($a['parent_object']??''),'posts::'))continue;
    $type=substr($a['parent_object'],7);$pt=get_post_type_object($type);if(!$pt||!$pt->public||in_array($type,['tour_orders','tour_bookings','jet-engine-booking'],true))continue;
    self::$dirty=true;self::$archive_types[$type]=true;
    foreach(array_unique([(int)($item['_ID']??0),(int)($prev['_ID']??0)]) as $id){if(!$id)continue;foreach(array_slice((array)$relation->get_parents($id,'ids'),0,100) as $parent)self::post((int)$parent);}
@@ -265,7 +373,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
  }
  public static function flush(){if(!self::$posts&&!self::$terms&&!self::$dirty)return;$urls=self::dependencies();self::$posts=[];self::$terms=[];self::$extra=[];self::queue_urls($urls);self::$removed=[];self::$dirty=false;self::$archive_types=[];self::$membership_change=false;self::$taxonomy_change=false;}
  public static function context(){
-  foreach(array_keys($_COOKIE) as $key)if(preg_match('/(?:currency|market|passport|traveller|traveler|woocommerce_items_in_cart|wp_woocommerce_session_)/i',(string)$key))return 'personalized_cookie';
+  foreach(array_keys($_COOKIE) as $key)if(preg_match('/(?:currency|market|passport|traveller|traveler|mad4b_country_selected_v1|travel_booking_nationality_preference_v1|woocommerce_items_in_cart|wp_woocommerce_session_)/i',(string)$key))return 'personalized_cookie';
   if(isset($_GET['_mad4b_cache_delivery']))return 'native_purge_delivery';
   // Unified Date Intent and WCML's URL currency selector are visitor context.
   // Protect them at WordPress origin even when the edge already bypasses queries.
@@ -283,7 +391,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
   // Native page cache stays enabled; shared edge HTML requires proven context isolation.
   if(defined('LITESPEED_ON')&&LITESPEED_ON&&get_option('mad4b_cache_lifecycle_edge_isolation_verified_v1',false)!==true){header('Cache-Control: private, max-age=0, must-revalidate',true);header('X-MAD4B-Edge-Policy: origin-page-cache');}
   header('Vary: Cookie',false);
-  header('X-MAD4B-Content-Revision: '.self::revision($url));header('X-MAD4B-Cache-Lifecycle: 1.0.4');
+  header('X-MAD4B-Content-Revision: '.self::revision($url));header('X-MAD4B-Cache-Lifecycle: '.self::VERSION);
  }
  public static function rest_headers($response,$server,$request){
   $route=$request->get_route();if(preg_match('~(?:quote|booking|checkout|payment|availability|pricing|calculate|cart)~i',$route)||self::context()){$response=rest_ensure_response($response);$response->header('Cache-Control','private, no-store, no-cache, max-age=0, must-revalidate');$response->header('X-MAD4B-Cache-Policy','private-commerce');}return $response;

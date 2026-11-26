@@ -76,22 +76,30 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
   update_option('mad4b_cache_lifecycle_fleet_v1',$validated,false);return ['state'=>'INGESTED','count'=>count($validated)];
  }
  public static function manifest($items){
-  if(!is_array($items))$items=[];$items[]=['provider_id'=>'cache_lifecycle','existing_registry_identity'=>'cache_lifecycle','implementation_version'=>'1.0.0',
+  if(!is_array($items))$items=[];$items[]=['provider_id'=>'cache_lifecycle','existing_registry_identity'=>'cache_lifecycle','implementation_version'=>MAD4B_Cache_Lifecycle_V1::VERSION,
    'supports'=>['cache_lifecycle_status','cache_targeted_invalidation','cache_freshness_verification','cache_private_context_policy'],
    'side_effects'=>[['effect_scope'=>'company_site','ownership'=>'provider','reversibility'=>'reversible','compensation_support'=>'manual','externality'=>'local']],
    'soft_elapsed_budget_ms'=>120000,'enforceable_deadline_supported'=>false];return $items;
  }
+ public static function private_rule_lines(): ?array {
+  $path=dirname(__DIR__).'/config/private-cache.htaccess';
+  if(!is_file($path)||is_link($path)||!is_readable($path))return null;
+  $block=file_get_contents($path);
+  if(!is_string($block)||$block==='')return null;
+  $lines=explode("\n",trim($block));
+  if(array_shift($lines)!=='# BEGIN MAD4B PRIVATE CACHE CONTEXT'||array_pop($lines)!=='# END MAD4B PRIVATE CACHE CONTEXT'||!$lines)return null;
+  return $lines;
+ }
  public static function activate(){
   $before=get_option('mad4b_cache_lifecycle_configuration_v1',[]);
-  $path=ABSPATH.'.htaccess';$result=['version'=>'1.1.0','enabled'=>true,'provider_changed'=>false,'private_rules'=>'SERVER_ADAPTER_REQUIRED'];
+  $path=ABSPATH.'.htaccess';$result=['version'=>'1.1.1','enabled'=>true,'provider_changed'=>false,'private_rules'=>'SERVER_ADAPTER_REQUIRED'];
   if(is_file($path)&&!is_link($path)&&is_writable($path)){
    require_once ABSPATH.'wp-admin/includes/misc.php';
-   $block=file_get_contents(dirname(__DIR__).'/config/private-cache.htaccess');
-   $lines=explode("\n",trim($block));array_shift($lines);array_pop($lines);
-   $result['private_rules']=insert_with_markers($path,'MAD4B PRIVATE CACHE CONTEXT',$lines)?'INSTALLED':'INSTALL_FAILED';
+   $lines=self::private_rule_lines();
+   $result['private_rules']=$lines===null?'CONFIG_MISSING_OR_INVALID':(insert_with_markers($path,'MAD4B PRIVATE CACHE CONTEXT',$lines)?'INSTALLED':'INSTALL_FAILED');
   }
   update_option('mad4b_cache_lifecycle_configuration_v1',$result,false);
-  if(($before['version']??'')!=='1.1.0'&&class_exists('Hostinger\\Cdn\\LiteSpeedHooks'))self::request_native_cdn_refresh('policy_migration');
+  if(($before['version']??'')!=='1.1.1'&&class_exists('Hostinger\\Cdn\\LiteSpeedHooks'))self::request_native_cdn_refresh('policy_migration');
   return $result;
  }
  /** Independent HTTP evidence is scoped to one response, not an entire release. */
@@ -134,7 +142,7 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
    else ++$pending;
    if($state!=='VERIFIED')$oldest=max($oldest,$now-(int)($r['updated']??$now));
   }
-  return ['contract'=>'mad4b.cache-lifecycle-status.v1','version'=>'1.0.4','enabled'=>true,'home'=>get_option('home'),'environment'=>wp_get_environment_type(),
+  return ['contract'=>'mad4b.cache-lifecycle-status.v1','version'=>MAD4B_Cache_Lifecycle_V1::VERSION,'enabled'=>true,'home'=>get_option('home'),'environment'=>wp_get_environment_type(),
    'edge_html_policy'=>get_option('mad4b_cache_lifecycle_edge_isolation_verified_v1',false)===true?'verified_public':'private_until_isolation_verified','object_cache_active'=>wp_using_ext_object_cache(),'native_purge_available'=>(bool)has_action('litespeed_purge_url'),
    'configuration'=>get_option('mad4b_cache_lifecycle_configuration_v1',[]),'pending'=>$pending,'verified'=>$verified,'failed'=>$failed,
    'observed_not_cacheable'=>$not_cacheable,'total_routes'=>count($rows),'oldest_unverified_seconds'=>$oldest,'verification_scope'=>'http_route_revision_only','full_lifecycle_accepted'=>false,
