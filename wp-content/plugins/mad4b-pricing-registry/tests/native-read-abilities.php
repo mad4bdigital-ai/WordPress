@@ -39,8 +39,7 @@ ck(is_wp_error(call_ability('sources')),'source registry requires manage_woocomm
 $x=call_ability('transport-source-candidates');
 ck($x['rows_count']===51&&$x['price_cells']===210&&!$x['checkout_authorized'],'actual transport source callback');
 $diff=$x['localized_consistency'];
-ck($diff['status']==='transcription_conflict'&&$diff['same_pdf_sha256']===true&&$diff['compared_cells']===255&&count($diff['mismatches'])===26&&!$diff['commercial_approval'],'detect actual source transcription conflict');
-ck(count(array_unique(array_column($diff['mismatches'],'source_key')))===13&&count(array_filter($diff['mismatches'],static fn($row)=>str_starts_with($row['source_key'],'Cairo:')&&in_array($row['vehicle'],['luxury_7_seats','hiace'],true)))===26,'localize conflict to thirteen Cairo rows and two vehicle columns');
+ck($diff['status']==='transcriptions_match'&&$diff['same_pdf_sha256']===true&&$diff['compared_cells']===255&&count($diff['mismatches'])===0&&!$diff['commercial_approval'],'verified transcriptions agree without commercial approval');
 ck(is_wp_error(call_ability('transport-source-candidates',['action'=>'save'])),'write-shaped input rejected');
 $GLOBALS['caps']=['manage_woocommerce'];
 $x=call_ability('sources',['domain'=>'tour']);
@@ -75,7 +74,7 @@ $GLOBALS['caps']=['manage_woocommerce','commerce_manage_pricing'];
 $x=call_ability('transport-self-catalog',['city'=>'Luxor']);
 ck(count($x['items'])===23&&!$x['checkout_authorized']&&!$x['public_price_written'],'actual original self catalog');
 $x=call_ability('transport-self-preview',['key'=>'Cairo:1','vehicle'=>'luxury_7_seats','quantity'=>2]);
-ck($x['status']==='currency_not_selected'&&$x['source_amount']===1600&&$x['extended_reference_amount']===3200.0&&!$x['checkout_ready'],'actual original self preview remains unapproved');
+ck($x['status']==='currency_not_selected'&&$x['source_amount']===1400&&$x['extended_reference_amount']===2800.0&&!$x['checkout_ready'],'actual original self preview remains unapproved');
 ck(is_wp_error(call_ability('transport-self-preview',['key'=>'Cairo:1','vehicle'=>'luxury_7_seats','quantity'=>31])),'reject quantity outside source limit');
 ck(is_wp_error(call_ability('transport-self-preview',['key'=>'Cairo:1','vehicle'=>'unknown','quantity'=>1])),'reject invalid vehicle');
 ck(is_wp_error(call_ability('transport-self-preview',['key'=>'Cairo:1','vehicle'=>'luxury_7_seats','quantity'=>1,'action'=>'save'])),'reject preview write-shaped input');
