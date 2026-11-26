@@ -411,3 +411,31 @@ relation writes, nested dependency propagation, concurrent transactions,
 or Redis across requests. Old namespaces expire under the fixture's
 60-second TTL; zero-TTL garbage collection is not qualified.
 No cache flush, production mutation, merge, or deployment.
+
+## Post meta and repeater cache lifecycle — phase 45
+
+Extended the disposable cache fixture with native Posts_Query meta
+predicates and native Repeater_Query custom-field reads. A first run
+passed the seven post meta assertions but stopped because the empty
+fixture had not initialized the native relation legacy reader needed
+by listing metadata. Initializing the native relation manager resolved
+the fixture bootstrap issue; no relation data mutations were performed.
+
+Native cached items and count were stale after changing a predicate
+field on a previously excluded post. The candidate generation is
+predicate-wide, not based only on the old result set, so newly eligible
+posts enter the refreshed results. Added, updated and deleted post meta
+events were exercised; unrelated keys preserved a warm cache hit.
+
+Native cached repeater items and count were stale after modifying the
+underlying array. An owner-and-field generation refreshed the changed
+owner's rows and count, preserving the other owner's warm cache.
+Deletion correctly returned zero rows; reinsertion restored results.
+
+Final isolated run: 42/42 checks, including 15 new meta and repeater
+checks and 27 prior checks. Generations remain local fixture state.
+Only explicit synthetic predicates and custom repeater sources were
+tested; no dynamic dependency extraction, persistent generation
+storage, concurrency, native relation writes, nested query
+propagation, or Redis/WPML across requests. No live change or cache
+flush, integration merge or deployment.

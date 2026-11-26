@@ -160,4 +160,71 @@ try{
     remove_action('edited_term',$edited,10);
     remove_action('jet-engine/query-builder/query/before-get-items',$watch,10);
 }
+if(!$j->relations->legacy)$j->relations->register_instances();
+// Explicit meta dependencies: predicate-wide vs owner-specific repeater.
+update_post_meta($p1,'fixture_active','yes');
+update_post_meta($p2,'fixture_active','no');
+update_post_meta($p1,'fixture_rows',array(array('label'=>'first')));
+update_post_meta($p2,'fixture_rows',array(array('label'=>'other')));
+$meta_generation=array('fixture_active'=>0,'fixture_rows:'.$p1=>0,'fixture_rows:'.$p2=>0);
+$meta_event=static function($mid,$id,$key)use(&$meta_generation){
+    $dep=$key==='fixture_rows'?$key.':'.$id:$key;
+    if(array_key_exists($dep,$meta_generation))$meta_generation[$dep]++;
+};
+foreach(array('added_post_meta','updated_post_meta','deleted_post_meta') as $event)add_action($event,$meta_event,10,3);
+$post_query=static function($scoped)use(&$meta_generation,$p1,$p2){
+    $q=new \Jet_Engine\Query_Builder\Queries\Posts_Query(array('id'=>'fixture-meta','type'=>'posts','query'=>array('post_type'=>'post','post_status'=>'publish','post__in'=>array($p1,$p2),'posts_per_page'=>-1,'meta_query'=>array(array('key'=>'fixture_active','value'=>'yes','compare'=>'='))),'cache_query'=>true,'cache_expires'=>60));
+    if($scoped)$q->cache_group='fixture-meta-active-'.$meta_generation['fixture_active'];
+    return $q;
+};
+$repeater_query=static function($id,$scoped)use(&$meta_generation){
+    $q=new \Jet_Engine\Query_Builder\Queries\Repeater_Query(array('id'=>'fixture-repeater','type'=>'repeater','query'=>array('source'=>'custom','custom_field'=>'fixture_rows','object_id'=>$id),'cache_query'=>true,'cache_expires'=>60));
+    if($scoped)$q->cache_group='fixture-meta-rows-'.$id.'-'.$meta_generation['fixture_rows:'.$id];
+    return $q;
+};
+$post_ids=static function($q){$out=array_map(static fn($p)=>(int)$p->ID,$q->get_items());sort($out);return $out;};
+$labels=static function($q){return array_map(static fn($r)=>$r->label,$q->get_items());};
+$hits=0;add_action('jet-engine/query-builder/query/before-get-items',$watch,10,2);
+try{
+    $q=$post_query(false);$s=$post_query(true);
+    check($post_ids($q)===array($p1)&&$q->get_items_total_count()===1,'native meta predicate baseline');
+    check($post_ids($s)===array($p1)&&$s->get_items_total_count()===1,'scoped meta predicate baseline');
+    $old_group=$s->cache_group;
+    update_post_meta($p2,'fixture_active','yes');
+    $q=$post_query(false);$s=$post_query(true);$both=array($p1,$p2);sort($both);
+    check($post_ids($q)===array($p1)&&$q->get_items_total_count()===1,'native predicate cache stale after meta update');
+    check($s->cache_group!==$old_group&&$post_ids($s)===$both&&$s->get_items_total_count()===2,'predicate-wide generation refreshes newly eligible post');
+    $group=$s->cache_group;
+    update_post_meta($p1,'fixture_unrelated_meta','unused');
+    $s=$post_query(true);$h=$hits;
+    check($s->cache_group===$group&&$post_ids($s)===$both&&$hits>$h,'unrelated meta preserves predicate cache hit');
+    delete_post_meta($p1,'fixture_active');
+    $s=$post_query(true);
+    check($post_ids($s)===array($p2)&&$s->get_items_total_count()===1,'meta deletion refreshes predicate');
+    add_post_meta($p1,'fixture_active','yes',true);
+    $s=$post_query(true);
+    check($post_ids($s)===$both&&$s->get_items_total_count()===2,'meta insertion refreshes predicate');
+
+    $GLOBALS['post']=get_post($p1);jet_engine()->listings->data->set_current_object($GLOBALS['post']);
+    $r=$repeater_query($p1,false);$rs=$repeater_query($p1,true);$other=$repeater_query($p2,true);
+    check($labels($r)===array('first')&&$r->get_items_total_count()===1,'native repeater baseline');
+    check($labels($rs)===array('first')&&$rs->get_items_total_count()===1,'scoped repeater baseline');
+    check($labels($other)===array('other'),'other owner repeater baseline');
+    $group=$other->cache_group;
+    update_post_meta($p1,'fixture_rows',array(array('label'=>'first updated'),array('label'=>'second')));
+    $r=$repeater_query($p1,false);$rs=$repeater_query($p1,true);
+    check($labels($r)===array('first')&&$r->get_items_total_count()===1,'native repeater items and count stale');
+    check($labels($rs)===array('first updated','second')&&$rs->get_items_total_count()===2,'owner-specific generation refreshes repeater');
+    $other=$repeater_query($p2,true);$h=$hits;
+    check($other->cache_group===$group&&$labels($other)===array('other')&&$hits>$h,'other owner repeater warm cache preserved');
+    delete_post_meta($p1,'fixture_rows');
+    $rs=$repeater_query($p1,true);
+    check($labels($rs)===array()&&$rs->get_items_total_count()===0,'repeater deletion refreshes empty results');
+    add_post_meta($p1,'fixture_rows',array(array('label'=>'restored')),true);
+    $rs=$repeater_query($p1,true);
+    check($labels($rs)===array('restored')&&$rs->get_items_total_count()===1,'repeater insertion refreshes results');
+}finally{
+    foreach(array('added_post_meta','updated_post_meta','deleted_post_meta') as $event)remove_action($event,$meta_event,10);
+    remove_action('jet-engine/query-builder/query/before-get-items',$watch,10);
+}
 echo 'CACHE_FIXTURE=PASS'.PHP_EOL;
