@@ -6,7 +6,7 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 	public function id() { return 'jetengine'; }
 	public function label() { return 'JetEngine'; }
 	public function is_available() { return function_exists( 'jet_engine' ) || class_exists( 'Jet_Engine' ); }
-	public function ability_names() { return array( 'read' => array( 'jetengine/status', 'jetengine/get-post-meta', 'jetengine/list-post-meta', 'jetengine/get-cpt-definition' ), 'content' => array( 'jetengine/update-post-meta' ), 'admin' => array() ); }
+	public function ability_names() { return array( 'read' => array( 'jetengine/status', 'jetengine/get-post-meta', 'jetengine/list-post-meta', 'jetengine/get-cpt-definition', 'jetengine/get-taxonomy-field-state' ), 'content' => array( 'jetengine/update-post-meta' ), 'admin' => array() ); }
 	public function reversible_contracts() { return array( 'jetengine/update-post-meta' => 'mad4b.rollback.jetengine-post-meta.v1' ); }
 	protected function detect_plugin_version() { return defined( 'JET_ENGINE_VERSION' ) ? JET_ENGINE_VERSION : ''; }
 	public function register_abilities() {
@@ -14,10 +14,47 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 		$this->add_ability( 'jetengine/get-post-meta', 'Get JetEngine Post Meta', 'get_post_meta_value', array( $this, 'can_read_post' ), $this->schema( array( 'post_id' => array( 'type' => 'integer', 'minimum' => 1 ), 'field' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 191 ) ), array( 'post_id', 'field' ) ) );
 		$this->add_ability( 'jetengine/list-post-meta', 'List JetEngine Post Meta', 'list_post_meta', array( $this, 'can_read_post' ), $this->schema( array( 'post_id' => array( 'type' => 'integer', 'minimum' => 1 ), 'prefix' => array( 'type' => 'string', 'maxLength' => 100, 'default' => '' ) ), array( 'post_id' ) ) );
 		$this->add_ability( 'jetengine/get-cpt-definition', 'Get JetEngine CPT Definition', 'get_cpt_definition', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array( 'post_type' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 20 ) ), array( 'post_type' ) ) );
+		$this->add_ability( 'jetengine/get-taxonomy-field-state', 'Read JetEngine Taxonomy Field State', 'get_taxonomy_field_state', array( $this, 'can_read_taxonomy_definition' ), $this->schema( array(
+			'taxonomy' => array( 'type' => 'string', 'pattern' => '^[a-z0-9_-]{1,32}$' ),
+			'field' => array( 'type' => 'string', 'pattern' => '^[a-z0-9_-]{1,191}$' ),
+		), array( 'taxonomy', 'field' ) ) );
 		$this->add_ability( 'jetengine/update-post-meta', 'Update JetEngine Post Meta', 'update_post_meta_value', array( $this, 'can_edit_post' ), $this->schema( array(
 			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ), 'field' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 191 ), 'value' => $this->json_value_schema(), 'expected_sha256' => array( 'type' => 'string', 'minLength' => 64, 'maxLength' => 64 ), 'allow_create' => array( 'type' => 'boolean', 'default' => false )
 		), array( 'post_id', 'field', 'value' ) ), 'content', false, true, true );
 	}
+	public function can_read_taxonomy_definition() { return current_user_can( 'manage_options' ); }
+
+	public function get_taxonomy_field_state( $input ) {
+		global $wpdb;
+		$taxonomy = $input['taxonomy'] ?? '';
+		$name = $input['field'] ?? '';
+		if ( ! is_string( $taxonomy ) || ! preg_match( '/^[a-z0-9_-]{1,32}$/D', $taxonomy )
+			|| ! is_string( $name ) || ! preg_match( '/^[a-z0-9_-]{1,191}$/D', $name ) ) {
+			return new WP_Error( 'mad4b_invalid_field_identity', 'An exact taxonomy and field name are required.' );
+		}
+		if ( ! $this->is_available() || ! taxonomy_exists( $taxonomy ) ) return $this->unavailable_error();
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT * FROM {$wpdb->prefix}jet_taxonomies WHERE slug = %s LIMIT 2", $taxonomy
+		), ARRAY_A );
+		if ( $wpdb->last_error || ! is_array( $rows ) || count( $rows ) !== 1 || $rows[0]['slug'] !== $taxonomy ) {
+			return new WP_Error( 'mad4b_taxonomy_identity_unresolved', 'Expected one exact JetEngine taxonomy definition.' );
+		}
+		$row = $rows[0];
+		$fields = maybe_unserialize( $row['meta_fields'] );
+		if ( is_string( $fields ) ) $fields = json_decode( $fields, true );
+		if ( ! is_array( $fields ) ) return new WP_Error( 'mad4b_invalid_taxonomy_fields', 'Field storage could not be decoded.' );
+		$matching = array();
+		foreach ( $fields as $field ) {
+			if ( ! is_array( $field ) || ! isset( $field['name'] ) ) return new WP_Error( 'mad4b_invalid_taxonomy_fields', 'Invalid field definition.' );
+			if ( $field['name'] === $name ) $matching[] = $field;
+		}
+		if ( count( $matching ) > 1 ) return new WP_Error( 'mad4b_ambiguous_taxonomy_field', 'Duplicate field name.' );
+		ksort( $row );
+		return array( 'taxonomy' => $taxonomy, 'field' => $name, 'exists' => ! empty( $matching ),
+			'definition_sha256' => hash( 'sha256', serialize( $row ) ),
+			'field_sha256' => $matching ? hash( 'sha256', serialize( $matching[0] ) ) : null );
+	}
+
 	public function can_read_post( $input ) { $id = isset( $input['post_id'] ) ? absint( $input['post_id'] ) : 0; return $id > 0 && current_user_can( 'read_post', $id ); }
 	public function can_edit_post( $input ) { $id = isset( $input['post_id'] ) ? absint( $input['post_id'] ) : 0; return $id > 0 && current_user_can( 'edit_post', $id ); }
 	public function status() {
