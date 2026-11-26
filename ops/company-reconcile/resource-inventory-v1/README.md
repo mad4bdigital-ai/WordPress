@@ -507,3 +507,15 @@ be verified in a fresh request; this fixture does not exercise their
 reconstruction, Redis drop-ins, cross-process race fencing, page caches,
 actual SQL migration or live authorization. No production cache flush is
 performed. The original vendor files remain unchanged.
+
+`tests/pricing-native-factory-rebuild-hermetic.php` exercises the installed
+JetEngine factory, meta-field parent and sanitizer in fresh isolated PHP
+processes for the legacy and neutral identities and an ambiguous registry.
+The component selling-basis registration now uses the shared stored-page
+resolver when available, since a factory is not yet registered while its
+raw-field filters run. Legacy standalone registration remains compatible.
+The fixture checks eight dynamically added fields, native prefix resolution,
+zero and repeater readback, partial update keys and updated hooks with
+synthetic option stubs. It does not qualify HTTP save authorization, all
+runtime providers, physical option migration, persistent cache, or the
+remaining legacy selling/booking readers. No vendor code or live data changes.

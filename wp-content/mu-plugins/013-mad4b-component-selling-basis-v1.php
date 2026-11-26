@@ -304,7 +304,14 @@ final class MAD4B_Component_Selling_Basis_V1 {
   ];
  }
  public static function admin_fields($fields,$page) {
-  if(!is_array($fields)||($page->slug??'')!==self::PAGE)return $fields;
+  if(!is_array($fields))return $fields;
+  // During native registration the factory is not yet in registered_pages.
+  // Reuse the stored-definition resolver; never instantiate another factory.
+  $slug=$page->slug??'';
+  if(function_exists('shared_product_pricing_options_page')){
+   $definition=shared_product_pricing_options_page();
+   if(!is_array($definition)||($definition['slug']??null)!==$slug)return $fields;
+  }elseif($slug!==self::PAGE)return $fields;
   $defined=array_column($fields,'name');
   $groups=[
     'default'=>['Company generic fallback',array_unique(array_merge(...array_values(self::UNITS)))],
