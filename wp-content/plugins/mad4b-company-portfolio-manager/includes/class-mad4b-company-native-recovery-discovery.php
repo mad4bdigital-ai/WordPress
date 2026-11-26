@@ -57,6 +57,7 @@ final class MAD4B_Company_Native_Recovery_Discovery_V1 {
             'execute_callback'=>[__CLASS__,'discover'],
             'input_schema'=>['type'=>'object','additionalProperties'=>false,'properties'=>[
                 'query'=>['type'=>'string','maxLength'=>160],
+                'catalog_scope'=>['type'=>'string','enum'=>is_callable([$core,'release_operation_catalog'])?['native','release']:['native']],
                 'filters'=>['type'=>'object','additionalProperties'=>false,'properties'=>array_fill_keys($facets,['type'=>'string','maxLength'=>160])],
                 'group_by'=>['type'=>'string','enum'=>$facets],
                 'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>$core::MAX_PAGE_SIZE],
@@ -71,7 +72,8 @@ final class MAD4B_Company_Native_Recovery_Discovery_V1 {
         if($descriptor===null)return new WP_Error('mad4b_native_catalog_unavailable','Original discovery service unavailable',['status'=>503]);
         $core='MAD4B_SCP_Progressive_Operation_Discovery';
         $facets=$core::facet_fields();
-        if(!is_array($input)||array_diff(array_keys($input),['query','filters','group_by','limit','offset'])
+        if(!is_array($input)||array_diff(array_keys($input),['query','filters','group_by','limit','offset','catalog_scope'])
+            ||!in_array($input['catalog_scope']??'native',$descriptor['definition']['input_schema']['properties']['catalog_scope']['enum'],true)
             ||!is_string($input['query']??'')||strlen($input['query']??'')>160
             ||!is_array($input['filters']??[])||!is_string($input['group_by']??'')
             ||(($input['group_by']??'')!==''&&!in_array($input['group_by'],$facets,true))
@@ -81,10 +83,12 @@ final class MAD4B_Company_Native_Recovery_Discovery_V1 {
         foreach($input['filters']??[] as $k=>$v)
             if(!in_array($k,$facets,true)||!is_string($v)||strlen($v)>160)
                 return new WP_Error('mad4b_native_catalog_filter_invalid','Invalid catalog facet',['status'=>422]);
-        $catalog=$core::native_operation_catalog();
+        $scope=$input['catalog_scope']??'native';
+        $catalog=$scope==='release'?$core::release_operation_catalog():$core::native_operation_catalog();
         $result=$core::select($catalog,$input['query']??'',$input['limit']??null,$input['offset']??0,
             $input['filters']??[],$input['group_by']??'');
-        return $result+['source_state'=>$catalog['state'],'source_observed_at'=>$catalog['observed_at']??null,
+        return $result+['catalog_scope'=>$scope,'release_source_coverage'=>$catalog['release_source_coverage']??null,
+            'source_state'=>$catalog['state'],'source_observed_at'=>$catalog['observed_at']??null,
             'candidate_state'=>$catalog['candidate_state']??'UNAVAILABLE','candidate_count'=>$catalog['candidate_count']??0,
             'candidate_source_state'=>$catalog['candidate_source_state']??'UNAVAILABLE',
             'registered_count'=>$catalog['registered_count']??0,

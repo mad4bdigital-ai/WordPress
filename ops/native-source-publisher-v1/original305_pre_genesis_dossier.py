@@ -89,5 +89,67 @@ def observe():
         raise ValueError('PRE_GENESIS_EVIDENCE_CHANGED_DURING_READ')
     return result
 
+def handoff(dossier,context,recurrent):
+    """Bind existing independent-review evidence, not an approval request."""
+    payload=dict(dossier); claimed=payload.pop('dossier_sha256',None)
+    if (claimed!=digest(canonical(payload))
+        or dossier.get('contract')!='mad4b.original305.pre-genesis-review-dossier.v1'
+        or dossier.get('state')!='EVIDENCE_ASSEMBLED_NEEDS_ORIGINAL_INDEPENDENT_REVIEW'
+        or context.get('contract')!='mad4b.original305.current-incident-review-context.v1'
+        or context.get('state')!='CURRENT_INCIDENT_CONTEXT_READY_FOR_INDEPENDENT_REVIEW'
+        or recurrent.get('contract')!='mad4b.original305.recurrent-incident-review.v1'
+        or recurrent.get('state')!='DISTINCT_RECURRENT_HOLD'
+        or recurrent.get('prior_receipt_applies_to_current_hold') is not False
+        or context.get('roles_verified')!=['original305','original312','original313']
+        or context.get('current_registry_provenance_verified') is not True
+        or context.get('historical_transition_documented') is not True
+        or not dossier.get('hold_sha256')==context.get('legacy_hold_sha256')==recurrent.get('current_hold_sha256')
+        or not dossier.get('current_index_sha256')==context.get('registry_sha256')==recurrent.get('current_registry_sha256')):
+        raise ValueError('EXACT_INDEPENDENT_REVIEW_HANDOFF_REQUIRED')
+    for row in (dossier,context,recurrent):
+        for key in ('historical_transition_signature_verified','incident_closed','automatic_retry_allowed','host_release_authorized','mutation_performed'):
+            if row.get(key) is not False:raise ValueError('NONAUTHORIZING_REVIEW_EVIDENCE_REQUIRED')
+    for key in ('supervisor_sha256','service_unit_sha256'):
+        value=context.get(key)
+        if not isinstance(value,str) or len(value)!=64 or any(c not in '0123456789abcdef' for c in value):
+            raise ValueError('INCIDENT_RUNTIME_BINDING_REQUIRED')
+    if (dossier.get('exact_failed_attempt_nonce_available') is not False
+        or recurrent.get('exact_failed_attempt_nonce_available') is not False
+        or dossier.get('review_request_issued') is not False or context.get('review_request_issued') is not False):
+        raise ValueError('INCIDENT_EVIDENCE_DISPOSITION_REQUIRED')
+    result={'contract':'mad4b.original305.independent-review-evidence-handoff.v1',
+        'state':'READY_FOR_INDEPENDENT_ASSESSMENT_NOT_ADMISSION',
+        'hold_sha256':dossier['hold_sha256'],'historical_index_sha256':dossier['historical_index_sha256'],
+        'current_index_sha256':dossier['current_index_sha256'],'supervisor_sha256':context['supervisor_sha256'],
+        'service_unit_sha256':context['service_unit_sha256'],'dossier_sha256':claimed,
+        'context_sha256':digest(canonical(context)),'recurrent_review_sha256':digest(canonical(recurrent)),
+        'required_disposition':['PRE_GENESIS_EVIDENCE_ACCEPTANCE','UNKNOWN_HISTORICAL_ATTEMPT_DISPOSITION','ORIGINAL_TICKET_ADMISSION','INDEPENDENT_MASTER_SIGNATURE'],
+        'historical_transition_signature_verified':False,'exact_failed_attempt_nonce_available':False,
+        'ticket_created':False,'review_request_issued':False,'incident_closed':False,
+        'automatic_retry_allowed':False,'host_release_authorized':False,'authorizing':False,'mutation_performed':False}
+    return {**result,'handoff_sha256':digest(canonical(result))}
+
+
+def observe_handoff():
+    import original305_incident_signed_review_v2 as review
+    import original305_recurrent_incident_review as recurrent
+    def snapshot():
+        return tuple(root_read(path,mode_private=private,max_bytes=maximum) for path,private,maximum in
+            ((HOLD,True,4096),(INDEX,False,100000),(review.SUPERVISOR,True,250000),(review.SERVICE,False,100000)))
+    before=snapshot()
+    dossier=observe()
+    context=review.current_incident_context()
+    recurrence=recurrent.observe()
+    result=handoff(dossier,context,recurrence)
+    if snapshot()!=before or any(result[k]!=digest(raw) for k,raw in zip(
+        ('hold_sha256','current_index_sha256','supervisor_sha256','service_unit_sha256'),before)):
+        raise ValueError('INDEPENDENT_REVIEW_HANDOFF_CHANGED_DURING_READ')
+    return {'handoff':result,'dossier':dossier,'context':context,'recurrent_review':recurrence}
+
+
 if __name__=='__main__':
-    print(json.dumps(observe(),sort_keys=True))
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--handoff',action='store_true',help='Assemble advisory evidence for independent assessment only')
+    args=parser.parse_args()
+    print(json.dumps(observe_handoff() if args.handoff else observe(),sort_keys=True))

@@ -48,3 +48,26 @@ class DossierTests(unittest.TestCase):
     def test_signed_history_claim_not_accepted(self):
         self.cov['historical_transition_signature_verified']=True
         with self.assertRaises(ValueError):self.go()
+
+    def test_handoff_preserves_independent_authority_boundary(self):
+        dossier=self.go()
+        context={'contract':'mad4b.original305.current-incident-review-context.v1',
+                 'state':'CURRENT_INCIDENT_CONTEXT_READY_FOR_INDEPENDENT_REVIEW',
+                 'legacy_hold_sha256':dossier['hold_sha256'],'registry_sha256':dossier['current_index_sha256'],
+                 'roles_verified':['original305','original312','original313'],
+                 'current_registry_provenance_verified':True,'historical_transition_documented':True,
+                 'supervisor_sha256':'a'*64,'service_unit_sha256':'b'*64,'review_request_issued':False}
+        recurrence={'contract':'mad4b.original305.recurrent-incident-review.v1','state':'DISTINCT_RECURRENT_HOLD',
+                    'current_hold_sha256':dossier['hold_sha256'],'current_registry_sha256':dossier['current_index_sha256'],
+                    'prior_receipt_applies_to_current_hold':False,'exact_failed_attempt_nonce_available':False}
+        for row in (context,recurrence):
+            for key in ('historical_transition_signature_verified','incident_closed','automatic_retry_allowed','host_release_authorized','mutation_performed'):
+                row[key]=False
+        result=d.handoff(dossier,context,recurrence)
+        self.assertFalse(result['authorizing'])
+        self.assertFalse(result['ticket_created'])
+        self.assertFalse(result['host_release_authorized'])
+        self.assertEqual(result['supervisor_sha256'],context['supervisor_sha256'])
+        with self.assertRaises(ValueError):d.handoff(dossier,dict(context,registry_sha256='f'*64),recurrence)
+        with self.assertRaises(ValueError):d.handoff(dossier,context,dict(recurrence,prior_receipt_applies_to_current_hold=True))
+        with self.assertRaises(ValueError):d.handoff(dossier,dict(context,host_release_authorized=True),recurrence)

@@ -416,6 +416,7 @@ final class MAD4B_SCP_Self_Update {
 					'public' => false,
 					'show_in_rest' => false,
 					'mcp' => $mcp,
+					'release_family' => 'control_plane_self_update',
 					'annotations' => array(
 						'readonly' => (bool) $readonly,
 						'destructive' => ! $readonly,

@@ -302,5 +302,148 @@ def lifecycle_observe(p, head, selected):
             "review_only":True,"authorizing":False,"release_approved":False}
     return result
 
+ORIGINAL_GUARD_UNIT=Path('/etc/systemd/system/mad4b-original-328-source-release.service')
+ORIGINAL_GUARD_ROOT=Path('/opt/mad4b-company-provisioning/spec-kit/company-reconcile-orchestrator/scripts')
+ORIGINAL_GUARD_REPORT=Path('/opt/mad4b-company-provisioning/reports/original-source-guard-matrix-current.json')
+ORIGINAL_SOURCE_REVIEW=Path(__file__).resolve().parents[2]/'review/original-execution-source-20261124'
+ORIGINAL_TRANSITION_CONTRACT='mad4b.original-source-guard-transition-review.v1'
+
+def original_guard_declaration(path,raw):
+    """Read supported literal declarations without importing guard scripts."""
+    import ast
+    tree=ast.parse(raw)
+    values={}
+    for node in tree.body:
+        if not isinstance(node,ast.Assign) or len(node.targets)!=1:continue
+        target=node.targets[0]
+        key=target.id if isinstance(target,ast.Name) else (
+            target.attr if isinstance(target,ast.Attribute) and isinstance(target.value,ast.Name)
+            and target.value.id=='guard' else None)
+        if key not in ('CORE','VETTED','EXPECTED_NEW'):continue
+        need(key not in values,'duplicate_original_guard_declaration')
+        v=node.value
+        if key=='EXPECTED_NEW':
+            need(isinstance(v,ast.Constant) and isinstance(v.value,str) and HEX.fullmatch(v.value),'invalid_original_guard_pin')
+            values[key]=v.value
+        else:
+            if isinstance(v,ast.Call) and isinstance(v.func,ast.Name) and v.func.id=='Path' and len(v.args)==1 and not v.keywords:
+                val=ast.literal_eval(v.args[0])
+                need(isinstance(val,str),'invalid_original_guard_path')
+                values[key]=Path(val)
+            elif isinstance(v,ast.BinOp) and isinstance(v.op,ast.Div) and ast.unparse(v.left)=='Path(__file__).resolve().parents[1]':
+                val=ast.literal_eval(v.right)
+                need(isinstance(val,str) and not Path(val).is_absolute() and '..' not in Path(val).parts,'invalid_original_guard_relative_path')
+                values[key]=path.parent.parent/val
+            else:raise ValueError('unsupported_original_guard_path')
+    need(set(values)=={'CORE','VETTED','EXPECTED_NEW'},'original_guard_declaration_incomplete')
+    need(all(values[k].is_absolute() for k in ('CORE','VETTED')),'invalid_original_guard_absolute_path')
+    return values
+
+def original_guard_review_rows(matrix, declarations, archived):
+    """Join independent observations and archived byte matches, never approvals."""
+    need(matrix.get('contract')=='mad4b.original-guard-source-matrix.v1'
+         and matrix.get('read_only') is True and matrix.get('source_release_apply_executed_by_observer') is False
+         and matrix.get('no_grants_issued') is True and matrix.get('no_jobs_created') is True
+         and matrix.get('wordpress_content_mutated') is False,'original_guard_matrix_invalid')
+    rows=matrix['guards']
+    need(isinstance(rows,list) and 0<len(rows)<=24 and len(rows)==matrix.get('guard_count')==len(declarations),
+         'original_guard_count_mismatch')
+    need([x['guard'] for x in rows]==[x['guard'] for x in declarations]
+         and len(set(x['guard'] for x in rows))==len(rows),'original_guard_order_mismatch')
+    out=[]
+    for row,d in zip(rows,declarations):
+        need(row.get('safe_observe_only') is True and row['state'] in ('PASS_ALREADY_CURRENT','DEFER','KNOWN_REGRESSION_REPAIR_AVAILABLE'),
+             'original_guard_observation_invalid')
+        need(all(isinstance(d.get(k),str) and HEX.fullmatch(d[k]) for k in ('guard_sha256','pinned_sha256','vetted_sha256','observed_sha256')),
+             'original_guard_digest_invalid')
+        need(d['pinned_sha256']==d['vetted_sha256'],'original_guard_vetted_pin_changed')
+        same=d['pinned_sha256']==d['observed_sha256']
+        need(same==(row['state']=='PASS_ALREADY_CURRENT'),'original_guard_verdict_bytes_mismatch')
+        matches=[a for a in archived if a['live_sha256']==d['observed_sha256'] and a['pinned_sha256']==d['pinned_sha256']]
+        need(len(matches)<=1,'ambiguous_original_guard_archive')
+        matched=bool(matches)
+        out.append({**d,'original_guard_state':row['state'],'original_guard_reason':row.get('reason'),
+            'archive_byte_match':matched,'review_state':'PINNED_CURRENT_OBSERVED' if same else
+            ('EXACT_ARCHIVE_MATCH_NEEDS_INDEPENDENT_TRANSITION' if matched else 'UNVERIFIED_SOURCE_REVIEW_REQUIRED'),
+            'independent_transition_signature_verified':False,'release_approved':False,'authorizing':False})
+    return out
+
+def original_guard_transition_observe():
+    """Read all effective main-unit guards; no apply, signing or pin update."""
+    unit=trusted_control(ORIGINAL_GUARD_UNIT)
+    # Bind effective drop-ins. Non-ExecStart settings do not replace the guard set.
+    def dropin_observations():
+        raw=subprocess.run(['systemctl','show',ORIGINAL_GUARD_UNIT.name,'-p','DropInPaths','--value'],
+                           capture_output=True,text=True,timeout=10,check=True).stdout
+        result=[]
+        for name in raw.split():
+            path=Path(name)
+            data=trusted_control(path)
+            need(not any(line.strip().startswith('ExecStart=') for line in data.decode().splitlines()),
+                 'original_guard_execstart_override_requires_review')
+            result.append({'path':name,'sha256':digest(data)})
+        return result
+    dropins=dropin_observations()
+    paths=[]
+    for line in unit.decode().splitlines():
+        if not line.startswith('ExecStart='):continue
+        m=re.fullmatch(r'ExecStart=/usr/bin/python3 (.+/guard_original_[a-z0-9_]+\.py) --apply',line)
+        need(m is not None,'original_guard_unit_unknown_form')
+        path=Path(m.group(1))
+        need(path.parent==ORIGINAL_GUARD_ROOT,'original_guard_outside_root')
+        paths.append(path)
+    need(0<len(paths)<=24 and len(set(paths))==len(paths),'original_guard_unit_invalid')
+    # Verify systemd's effective command paths as well as the stored main unit.
+    effective=subprocess.run(['systemctl','show',ORIGINAL_GUARD_UNIT.name,'-p','ExecStart','--value'],
+                            capture_output=True,text=True,timeout=10,check=True).stdout
+    need(re.findall(r'argv\[\]=/usr/bin/python3 ([^ ;]+) --apply',effective)==[str(p) for p in paths],
+         'original_guard_effective_unit_mismatch')
+    raw_matrix=trusted_control(ORIGINAL_GUARD_REPORT)
+    matrix=json.loads(raw_matrix)
+    def declarations():
+        result=[]
+        for path in paths:
+            raw=trusted_control(path);d=original_guard_declaration(path,raw)
+            result.append({'guard':path.name,'guard_sha256':digest(raw),'pinned_sha256':d['EXPECTED_NEW'],
+                           'vetted_sha256':digest(trusted_control(d['VETTED'])),'observed_sha256':digest(read(d['CORE']))})
+        return result
+    observed=declarations()
+    archive_raw=trusted_control(ORIGINAL_SOURCE_REVIEW/'MANIFEST.json')
+    manifest=json.loads(archive_raw)
+    need(manifest.get('contract')=='mad4b.original-source-reconciliation-review.v1'
+         and manifest.get('review_only') is True and manifest.get('release_authorized') is False
+         and manifest.get('source_guard_modified') is False,'original_review_archive_invalid')
+    archived=[]; archive_files=[]
+    root=ORIGINAL_SOURCE_REVIEW.parents[1]
+    for row in manifest['observed_sources']:
+        need(row.get('native_guard_approval') is False,'original_review_archive_authority_invalid')
+        for key in ('live','pinned'):
+            path=root/row[key+'_review_path']
+            need(path.is_relative_to(ORIGINAL_SOURCE_REVIEW) and digest(trusted_control(path))==row[key+'_sha256'],
+                 'original_review_archive_changed')
+            archive_files.append((path,row[key+'_sha256']))
+        archived.append(row)
+    rows=original_guard_review_rows(matrix,observed,archived)
+    try:catalog=original_catalog()
+    except (ValueError,OSError,TypeError,KeyError,subprocess.SubprocessError):catalog=None
+    valid=isinstance(catalog,dict) and catalog.get('contract')=='mad4b.remote-owner-intent-catalog.v1' and catalog.get('authorization_conferred') is False and isinstance(catalog.get('operations'),list)
+    advertised=valid and sum(isinstance(x,dict) and x.get('operation')==PROPOSED_OPERATION for x in catalog['operations'])==1
+    need(observed==declarations() and raw_matrix==trusted_control(ORIGINAL_GUARD_REPORT)
+         and unit==trusted_control(ORIGINAL_GUARD_UNIT) and dropins==dropin_observations()
+         and archive_raw==trusted_control(ORIGINAL_SOURCE_REVIEW/'MANIFEST.json')
+         and all(digest(trusted_control(path))==sha for path,sha in archive_files),
+         'original_guard_review_generation_changed')
+    body={'contract':ORIGINAL_TRANSITION_CONTRACT,'unit_sha256':digest(unit),'guard_matrix_sha256':digest(raw_matrix),
+          'archive_manifest_sha256':digest(archive_raw),'dropins':dropins,'guards':rows,'guard_count':len(rows),
+          'archive_match_count':sum(r['archive_byte_match'] for r in rows),
+          'original_catalog_observed':valid,'original_catalog_sha256':digest(canonical(catalog)) if valid else None,
+          'transition_operation_advertised':advertised,
+          'state':'NO_TRANSITION_REQUIRED' if all(r['original_guard_state']=='PASS_ALREADY_CURRENT' for r in rows) else
+          'AWAITING_INDEPENDENT_TRANSITION_REVIEW' if advertised else
+          'BLOCKED_TRANSITION_OPERATION_NOT_ADVERTISED' if valid else 'BLOCKED_ORIGINAL_CATALOG_UNAVAILABLE',
+          'independent_transition_signature_verified':False,'review_only':True,'authorizing':False,
+          'baseline_changed':False,'release_approved':False,'mutation_performed':False}
+    return {**body,'review_sha256':digest(canonical(body))}
+
 if __name__ == "__main__":
     print(json.dumps(safe_observe(), indent=2, sort_keys=True))

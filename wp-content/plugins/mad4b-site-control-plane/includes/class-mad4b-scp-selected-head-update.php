@@ -48,6 +48,7 @@ final class MAD4B_SCP_Selected_Head_Update {
                 'output_schema' => array( 'type' => 'object', 'additionalProperties' => true ),
                 'meta' => array(
                     'public' => false, 'show_in_rest' => false,
+                    'release_family' => 'selected_head_update',
                     'mcp' => array( 'public' => false, 'type' => 'tool',
                         'surface' => $a[3] ? 'read' : 'admin',
                         // Canonical Authorization owns the ticket claim and execute callback.
