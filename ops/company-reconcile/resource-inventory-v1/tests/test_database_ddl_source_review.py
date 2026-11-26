@@ -28,3 +28,13 @@ class DDLReviewTests(unittest.TestCase):
         self.assertEqual(r['tables'][0]['state'],'SHARED_COMPONENT_DDL_CANDIDATE')
         self.assertFalse(r['tables'][0]['migration_eligible'])
         self.assertFalse(r['runtime_identity_verified_by_scan'])
+
+    def test_token_boundaries_and_component_deduplication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);(root/'plugin').mkdir()
+            (root/'plugin/a.php').write_text("<?php 'items'; 'items'; 'items_long';")
+            (root/'plugin/b.php').write_text("<?php 'items';")
+            r,_=scan(root,{'items','item'},mode='table_token')
+            self.assertEqual(set(r),{'items'})
+            self.assertEqual(len(r['items']),1)
+            self.assertEqual(r['items'][0]['kind'],'EXACT_TABLE_NAME_TOKEN')

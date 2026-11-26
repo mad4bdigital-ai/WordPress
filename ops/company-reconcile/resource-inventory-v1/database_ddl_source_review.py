@@ -28,7 +28,12 @@ def candidates(text):
             result.append((rows[0].group(3),'UNIQUE_LITERAL_ASSIGNMENT_DDL_CANDIDATE',text.count('\n',0,m.start())+1))
     return sorted(set(result))
 
-def scan(root,tables):
+def scan(root,tables,*,mode='ddl'):
+    if mode not in ('ddl','table_token'):raise ValueError('UNKNOWN_SCAN_MODE')
+    if any(not isinstance(t,str) or not re.fullmatch('[A-Za-z0-9_]{1,64}',t) for t in tables):
+        raise ValueError('INVALID_TABLE_TOKEN')
+    pattern=(re.compile(r'(?<![A-Za-z0-9_])(?:'+ '|'.join(re.escape(t) for t in sorted(tables))+r')(?![A-Za-z0-9_])') if tables and mode=='table_token' else None)
+    seen=set()
     root=Path(root)
     if root.is_symlink() or not root.is_dir():raise ValueError('PLUGIN_ROOT_UNAVAILABLE')
     root=root.resolve()
@@ -49,10 +54,20 @@ def scan(root,tables):
                 fields=('st_dev','st_ino','st_size','st_mtime_ns','st_ctime_ns')
                 if len(raw)>MAX_FILE or any(getattr(before,k)!=getattr(after,k) for k in fields):
                     counts['changed_or_oversize_skipped']+=1;continue
-                if not re.search(rb'\bCREATE\s+TABLE\b',raw,re.I):continue
-                counts['ddl_files_seen']+=1
-                for table,kind,line in candidates(raw.decode('utf-8',errors='replace')):
+                if mode=='ddl':
+                    if not re.search(rb'\bCREATE\s+TABLE\b',raw,re.I):continue
+                    counts['ddl_files_seen']+=1
+                    matches=candidates(raw.decode('utf-8',errors='replace'))
+                elif pattern:
+                    text=raw.decode('utf-8',errors='replace')
+                    matches=((m.group(),'EXACT_TABLE_NAME_TOKEN',text.count('\n',0,m.start())+1) for m in pattern.finditer(text))
+                else:continue
+                for table,kind,line in matches:
                     if table not in tables:continue
+                    if mode=='table_token':
+                        identity=(table,rel.parts[0])
+                        if identity in seen:continue
+                        seen.add(identity)
                     evidence[table].append({'component':rel.parts[0],'path':rel.as_posix(),'line':line,
                         'kind':kind,'file_sha256':hashlib.sha256(raw).hexdigest()})
             except OSError:counts['unreadable_skipped']+=1
@@ -76,6 +91,26 @@ def review(census,source,target):
                      'target_components':bc,'source_evidence':a,'target_evidence':b,
                      'owner_verified':False,'activation_verified':False,'migration_eligible':False})
     return {'contract':'mad4b.database.installed-ddl-source-review.v1','census_sha256':digest(census),
+            'source_site_uuid':census['source_site_uuid'],'target_site_uuid':census['target_site_uuid'],
+            'target_environment':census['target_environment'],'tables':rows,
+            'offline_filesystem_observation':True,'runtime_identity_verified_by_scan':False,
+            'complete_discovery':False,'authorizing':False,'mutation_performed':False}
+
+def table_token_review(census,source,target):
+    """A name occurrence may be a consumer, comment or historical reference."""
+    if (census.get('contract')!='mad4b.database.structural-census-comparison.v1'
+        or census.get('authorizing') is not False or census.get('mutation_performed') is not False):
+        raise ValueError('EXACT_NONAUTHORIZING_CENSUS_REQUIRED')
+    names={r['table'] for r in census['tables']}
+    if len(names)!=len(census['tables']) or not set(source)<=names or not set(target)<=names:
+        raise ValueError('TABLE_TOKEN_SCOPE_MISMATCH')
+    rows=[]
+    for name in sorted(names):
+        a,b=source.get(name,[]),target.get(name,[])
+        rows.append({'table':name,'source_components':sorted({x['component'] for x in a}),
+            'target_components':sorted({x['component'] for x in b}),
+            'source_evidence':a,'target_evidence':b,'owner_verified':False,'migration_eligible':False})
+    return {'contract':'mad4b.database.installed-table-token-review.v1','census_sha256':digest(census),
             'source_site_uuid':census['source_site_uuid'],'target_site_uuid':census['target_site_uuid'],
             'target_environment':census['target_environment'],'tables':rows,
             'offline_filesystem_observation':True,'runtime_identity_verified_by_scan':False,

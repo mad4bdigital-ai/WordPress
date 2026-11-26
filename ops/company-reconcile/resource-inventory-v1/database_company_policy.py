@@ -5,7 +5,7 @@ from compare import digest
 import live_inventory as live
 from database_native_declarations import _collect_fixed
 from database_schema_census import CensusDeferred
-from database_resource_catalog import catalog
+from database_resource_catalog import catalog,CONTRACTS
 
 HERE=Path(__file__).resolve().parent
 POLICY=HERE.parents[2]/'wp-content/plugins/mad4b-platform/legacy-mu-tree/company-start-reconcile/policy.json'
@@ -39,12 +39,17 @@ def project(c,evidence,policy,s,t):
     merged=catalog(c,evidence)
     source,target=component_states(s),component_states(t)
     ddl={r['table']:r for r in evidence.get('ddl',{}).get('tables',[])}
+    tokens={r['table']:r for r in evidence.get('installed_tokens',{}).get('tables',[])}
     rows=[]
     for item in merged['tables']:
         name=item['table'];d=ddl.get(name,{})
         components=sorted(set(d.get('source_components',[]))|set(d.get('target_components',[])))
         activation={k:{'source':source.get(k,'NOT_INSTALLED_IN_OBSERVATION'),
                        'target':target.get(k,'NOT_INSTALLED_IN_OBSERVATION')} for k in components}
+        tok=tokens.get(name,{})
+        token_components=sorted(set(tok.get('source_components',[]))|set(tok.get('target_components',[])))
+        token_activation={k:{'source':source.get(k,'NOT_INSTALLED_IN_OBSERVATION'),
+                             'target':target.get(k,'NOT_INSTALLED_IN_OBSERVATION')} for k in token_components}
         state=item['schema_state']
         if state=='PRESERVE_TARGET_ONLY':decision='PRESERVE_TARGET_ONLY'
         elif item['review_reasons']:decision='CONFLICT_REVIEW'
@@ -56,7 +61,7 @@ def project(c,evidence,policy,s,t):
             decision='NO_ACTIVE_DDL_CANDIDATE_OBSERVED'
         else:decision='PROVIDER_APPLICABILITY_UNRESOLVED'
         rows.append({'table':name,'schema_state':state,'decision':decision,
-                     'ddl_candidate_activation':activation,'signals':item['signals'],
+                     'ddl_candidate_activation':activation,'installed_token_candidate_activation':token_activation,'signals':item['signals'],
                      'preserve_local_rows':True,'preserve_company_activation':True,
                      'owner_verified':False,'provider_required_by_company_verified':False,
                      'migration_eligible':False,'authorizing':False})
@@ -70,9 +75,9 @@ def project(c,evidence,policy,s,t):
 def main():
     p=argparse.ArgumentParser();p.add_argument('--company',required=True);p.add_argument('--environment',required=True,choices=('staging','production'))
     p.add_argument('--census',required=True,type=Path)
-    for key in ('references','native','ddl','jet'):p.add_argument('--'+key,type=Path)
+    for key in CONTRACTS:p.add_argument('--'+key,type=Path)
     a=p.parse_args();c=json.loads(a.census.read_text());e={}
-    for key in ('references','native','ddl','jet'):
+    for key in CONTRACTS:
         path=getattr(a,key)
         if path:
             doc=json.loads(path.read_text());e[key]=doc.get('review',doc)

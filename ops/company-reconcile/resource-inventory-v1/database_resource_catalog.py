@@ -8,6 +8,7 @@ CONTRACTS={
     'native':('mad4b.database.native-declaration-review.v1','census_sha256','table'),
     'ddl':('mad4b.database.installed-ddl-source-review.v1','census_sha256','table'),
     'jet':('mad4b.database.jet-storage-review.v1','census_sha256','table'),
+    'installed_tokens':('mad4b.database.installed-table-token-review.v1','census_sha256','table'),
 }
 
 def catalog(census,evidence):
@@ -32,7 +33,7 @@ def catalog(census,evidence):
     result=[]
     for base in census['tables']:
         name=base['table'];r={k:v[name] for k,v in indexes.items() if name in v}
-        n=r.get('native',{});j=r.get('jet',{});d=r.get('ddl',{});ref=r.get('references',{})
+        n=r.get('native',{});j=r.get('jet',{});d=r.get('ddl',{});ref=r.get('references',{});tok=r.get('installed_tokens',{})
         # Evidence channels remain separate: lexical DDL is not native ownership.
         signals=[]
         if n.get('source_providers') or n.get('target_providers'):signals.append('NATIVE_DECLARATION')
@@ -40,6 +41,7 @@ def catalog(census,evidence):
         if j.get('source_runtime_links') or j.get('target_runtime_links'):signals.append('REGISTERED_STORAGE_OBJECT')
         if d.get('source_components') or d.get('target_components'):signals.append('INSTALLED_DDL_CANDIDATE')
         if ref.get('components'):signals.append('SOURCE_REFERENCE')
+        if tok.get('source_components') or tok.get('target_components'):signals.append('INSTALLED_TABLE_NAME_TOKEN')
         conflicts=[]
         if n.get('state')=='DECLARATION_CONFLICT_REVIEW' or j.get('state')=='AMBIGUOUS_LOCAL_STORAGE_REVIEW':
             conflicts.append('DECLARATION_OR_STORAGE_AMBIGUITY')

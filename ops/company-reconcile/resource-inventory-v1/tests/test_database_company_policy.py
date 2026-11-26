@@ -32,3 +32,11 @@ class PolicyTests(unittest.TestCase):
     def test_unknown_provider_stays_unresolved(self):
         self.e={}
         self.assertEqual(self.result()['decision'],'PROVIDER_APPLICABILITY_UNRESOLVED')
+
+    def test_token_activation_does_not_change_ddl_decision(self):
+        from database_ddl_source_review import table_token_review
+        self.e={'installed_tokens':table_token_review(self.c,{'items':[{'component':'one'}]}, {})}
+        r=self.result()
+        self.assertEqual(r['decision'],'PROVIDER_APPLICABILITY_UNRESOLVED')
+        self.assertEqual(r['installed_token_candidate_activation']['one']['target'],'ACTIVE_OBSERVED')
+        self.assertFalse(r['migration_eligible'])

@@ -16,9 +16,18 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):catalog(self.c,{'jet':self.j})
     def test_missing_is_not_absent(self):
         r=catalog(self.c,{})
-        self.assertEqual(len(r['missing_evidence_channels']),4)
+        self.assertEqual(len(r['missing_evidence_channels']),5)
         self.assertEqual(r['tables'][0]['state'],'PROVIDER_UNOBSERVED')
         self.assertFalse(r['single_live_snapshot_verified'])
     def test_unknown_table_rejected(self):
         self.j['tables'][0]['table']='foreign'
         with self.assertRaises(ValueError):catalog(self.c,{'jet':self.j})
+
+    def test_token_is_not_provider_ownership(self):
+        from database_ddl_source_review import table_token_review
+        doc=table_token_review(self.c,{'items':[{'component':'fixture'}]}, {})
+        row=catalog(self.c,{'installed_tokens':doc})['tables'][0]
+        self.assertEqual(row['state'],'STATIC_CANDIDATE_ONLY')
+        self.assertEqual(row['signals'],['INSTALLED_TABLE_NAME_TOKEN'])
+        self.assertFalse(row['owner_verified'])
+        self.assertFalse(row['migration_eligible'])
