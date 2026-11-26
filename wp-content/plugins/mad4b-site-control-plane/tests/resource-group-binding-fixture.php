@@ -44,11 +44,12 @@ require_once '/package/includes/adapters/class-mad4b-scp-jetengine-adapter.php';
 // Provider marker for registration-only Rank Math fixture; no SEO plugin boot or mutation.
 define('RANK_MATH_VERSION','fixture-registration-only');
 require_once '/package/includes/adapters/class-mad4b-scp-seo-adapter.php';
+require_once '/package/includes/adapters/class-mad4b-scp-core-content-modeling-adapter.php';
 add_action('wp_abilities_api_categories_init',static function(){
- foreach([new MAD4B_SCP_Full_Content_Operations_Adapter(),new MAD4B_SCP_JetEngine_Adapter(),new MAD4B_SCP_SEO_Adapter()] as $a)$a->register_category();
+ foreach([new MAD4B_SCP_Full_Content_Operations_Adapter(),new MAD4B_SCP_JetEngine_Adapter(),new MAD4B_SCP_SEO_Adapter(),new MAD4B_SCP_Core_Content_Modeling_Adapter()] as $a)$a->register_category();
 });
 add_action('wp_abilities_api_init',static function(){
- foreach([new MAD4B_SCP_Full_Content_Operations_Adapter(),new MAD4B_SCP_JetEngine_Adapter(),new MAD4B_SCP_SEO_Adapter()] as $a)$a->register_abilities();
+ foreach([new MAD4B_SCP_Full_Content_Operations_Adapter(),new MAD4B_SCP_JetEngine_Adapter(),new MAD4B_SCP_SEO_Adapter(),new MAD4B_SCP_Core_Content_Modeling_Adapter()] as $a)$a->register_abilities();
 });
 require ABSPATH.'wp-content/plugins/jet-engine/jet-engine.php';
 $j=jet_engine();
@@ -176,6 +177,26 @@ check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_post_meta_impact('seo
 $oneGroup=MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('seo/update-meta',['post_id'=>$tour,'fields'=>['title']]);explain($oneGroup);
 check($oneGroup['meta_keys']===['rank_math_title']&&$oneGroup['definition_observation']['meta_impact']['per_field_query_ids']===['rank_math_title'=>[$seoQueries['title']]],'single selected group field retains group evidence shape');
 check(!$group['authorizing']&&!$group['cache_invalidation_authorized'],'group remains observation only');
+register_taxonomy('fixture_impact_tax',['fixture_tours'],['public'=>true]);
+$ta=wp_insert_term('Impact A','fixture_impact_tax');explain($ta);
+$tb=wp_insert_term('Impact B','fixture_impact_tax');explain($tb);
+$tidA=(int)$ta['term_id'];$tidB=(int)$tb['term_id'];
+$assigned=wp_set_object_terms($tour,[$tidA],'fixture_impact_tax');explain($assigned);
+$select=['object_id'=>$tour,'taxonomy'=>'fixture_impact_tax','term_ids'=>[$tidB],'expected_term_ids'=>[$tidA],'append'=>false];
+$membership=MAD4B_SCP_Resource_Dependencies::observe_registered_membership_impact('mad4b/taxonomy-set-object-terms',$select);explain($membership);
+check(count($membership['members'])===3&&$membership['candidate_additions']===[$tidB]&&$membership['candidate_removals']===[$tidA],'native replacement observes post and both term identities');
+check(!$membership['authorizing']&&!$membership['count_effect_verified']&&!$membership['effect_closure_verified'],'membership proposal is not execution evidence');
+check(in_array('taxonomy:fixture_impact_tax',$membership['definition_observation']['seed_declarations'],true),'taxonomy definition consumers included');
+$add=MAD4B_SCP_Resource_Dependencies::observe_registered_membership_impact('mad4b/taxonomy-set-object-terms',array_replace($select,['append'=>true]));explain($add);
+check(count($add['proposed_term_ids'])===2&&$add['candidate_removals']===[],'append preserves existing membership');
+$clear=MAD4B_SCP_Resource_Dependencies::observe_registered_membership_impact('mad4b/taxonomy-set-object-terms',array_replace($select,['term_ids'=>[]]));explain($clear);
+check($clear['candidate_removals']===[$tidA]&&$clear['proposed_term_ids']===[],'empty replacement observes removals');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_membership_impact('mad4b/taxonomy-set-object-terms',array_replace($select,['expected_term_ids'=>[]]))),'stale expected membership refused');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_membership_impact('mad4b/taxonomy-set-object-terms',array_replace($select,['term_ids'=>[999999999]]))),'missing proposed term refused');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_membership_impact('mad4b/taxonomy-set-object-terms',array_replace($select,['object_id'=>$rate]))),'wrong post type membership refused');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('mad4b/taxonomy-set-object-terms',['object_id'=>$tour,'key'=>'fixture_price'])),'membership contract not adopted as metadata');
+check(wp_get_object_terms($tour,'fixture_impact_tax',['fields'=>'ids'])===[$tidA],'impact observer does not write membership');
+wp_delete_term($tidA,'fixture_impact_tax');wp_delete_term($tidB,'fixture_impact_tax');unregister_taxonomy('fixture_impact_tax');
 check((bool)wp_delete_post($listing,true),'remove only synthetic listing after consumer observation');
 
 $schema=MAD4B_SCP_JetEngine_Definition_Schema::discover();explain($schema);

@@ -161,7 +161,9 @@ final class MAD4B_SCP_Core_Content_Modeling_Adapter extends MAD4B_SCP_Adapter_Ba
 				'content',
 				false,
 				true,
-				false
+				false,
+				'taxonomy_membership',
+				array('id_parameter'=>'object_id','taxonomy_parameter'=>'taxonomy','terms_parameter'=>'term_ids','expected_parameter'=>'expected_term_ids','append_parameter'=>'append')
 			);
 		}
 	}

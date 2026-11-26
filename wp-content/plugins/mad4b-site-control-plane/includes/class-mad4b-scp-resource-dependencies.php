@@ -273,7 +273,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 	public static function observe_post_meta_impact(string $ability,string $id,string $key){
 		require_once __DIR__.'/class-mad4b-scp-progressive-operation-discovery.php';
 		$binding=MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact($ability);
-		if(!$binding||isset($binding['field_map'])||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||!preg_match('/^[A-Za-z0-9_-]{1,191}$/D',$key)||
+		if(!$binding||$binding['selector_kind']!=='post_meta'||isset($binding['field_map'])||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||!preg_match('/^[A-Za-z0-9_-]{1,191}$/D',$key)||
 			is_wp_error(rest_validate_value_from_schema((int)$id,$binding['id_schema'],$binding['id_parameter']))||
 			is_wp_error(rest_validate_value_from_schema($key,$binding['key_schema'],$binding['key_parameter'])))
 			return new WP_Error('dependency_impact_input_invalid','Exact registered metadata operation required.');
@@ -296,7 +296,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 	public static function observe_registered_meta_impact(string $ability,array $selectors){
 		require_once __DIR__.'/class-mad4b-scp-progressive-operation-discovery.php';
 		$b=MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact($ability);
-		if(!$b||count($selectors)!==2||!is_int($selectors[$b['id_parameter']]??null))
+		if(!$b||$b['selector_kind']!=='post_meta'||count($selectors)!==2||!is_int($selectors[$b['id_parameter']]??null))
 			return new WP_Error('dependency_impact_input_invalid','Only exact registered identity selectors accepted.');
 		$id=$selectors[$b['id_parameter']];$selection=$selectors[$b['key_parameter']]??null;
 		if(!isset($b['field_map'])){
@@ -316,6 +316,75 @@ final class MAD4B_SCP_Resource_Dependencies {
 		return self::observe_bound_meta_impact($ability,(string)$id,$keys,$b);
 	}
 
+	/** Observe native membership identities before and after the definition
+	 * scan. Proposed additions/removals are not committed effects. */
+	private static function observe_membership_sample(int $id,string $taxonomy,array $desired):?array {
+		global $wpdb;
+		$guard='MAD4B_SCP_Database_Transaction_Guard';$schema='MAD4B_SCP_Schema';
+		if(!is_callable([$guard,'assert_no_external_transaction'])||$guard::assert_no_external_transaction()!==true||
+			!is_callable([$schema,'wordpress_term_resource_storage_status']))return null;
+		$before=$schema::wordpress_term_resource_storage_status();
+		if(empty($before['ready']))return null;
+		$lease=$guard::begin('resource_membership_impact',['outbox'],true);
+		if(is_wp_error($lease))return null;
+		$result=null;$closed=false;
+		try{
+			$read=static function()use($wpdb,$id,$taxonomy,$desired,$lease,$guard){
+				$p=$wpdb->get_row($wpdb->prepare("SELECT ID,post_type FROM {$wpdb->posts} WHERE ID=%d",$id),ARRAY_A);
+				if($wpdb->last_error||(string)($p['ID']??'')!==(string)$id||!post_type_exists($p['post_type']??'')||
+					!is_object_in_taxonomy($p['post_type'],$taxonomy))return null;
+				$rows=$wpdb->get_results($wpdb->prepare("SELECT tt.term_id FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id WHERE tr.object_id=%d AND tt.taxonomy=%s AND BINARY tt.taxonomy=BINARY %s ORDER BY tt.term_id LIMIT 101",$id,$taxonomy,$taxonomy),ARRAY_A);
+				if($wpdb->last_error||!is_array($rows)||count($rows)>100)return null;
+				$current=array_map(static fn($r)=>(int)$r['term_id'],$rows);
+				if(count(array_unique($current))!==count($current))return null;
+				$ids=array_values(array_unique(array_merge($current,$desired)));sort($ids,SORT_NUMERIC);
+				foreach($ids as $tid){
+					$t=$wpdb->get_results($wpdb->prepare("SELECT t.term_id,tt.taxonomy FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} tt ON tt.term_id=t.term_id WHERE t.term_id=%d LIMIT 2",$tid),ARRAY_A);
+					if($wpdb->last_error||!is_array($t)||count($t)!==1||(int)$t[0]['term_id']!==$tid||$t[0]['taxonomy']!==$taxonomy)return null;
+				}
+				if(is_wp_error($guard::observe_owned_transaction($lease)))return null;
+				return ['post_type'=>$p['post_type'],'current'=>$current,'term_ids'=>$ids];
+			};
+			$result=$read();if($result!==$read())$result=null;
+			$after=$schema::wordpress_term_resource_storage_status();
+			if(empty($after['ready'])||$before['observation_sha256']!==$after['observation_sha256'])$result=null;
+		}catch(Throwable $e){$result=null;}
+		finally{$closed=$guard::rollback($lease)===true;}
+		return $closed?$result:null;
+	}
+	public static function observe_registered_membership_impact(string $ability,array $selectors){
+		require_once __DIR__.'/class-mad4b-scp-progressive-operation-discovery.php';
+		$b=MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact($ability);
+		$invalid=static fn()=>new WP_Error('dependency_impact_input_invalid','Exact registered membership selectors required.');
+		if(!$b||$b['selector_kind']!=='taxonomy_membership'||count($selectors)!==5)return $invalid();
+		foreach($b['selector_schemas'] as $p=>$s){
+			if(!array_key_exists($p,$selectors)||is_wp_error(rest_validate_value_from_schema($selectors[$p],$s,$p)))return $invalid();
+		}
+		$id=$selectors[$b['id_parameter']];$taxonomy=$selectors[$b['taxonomy_parameter']];
+		$desired=$selectors[$b['terms_parameter']];$expected=$selectors[$b['expected_parameter']];$append=$selectors[$b['append_parameter']];
+		if(!is_int($id)||$id<1||$id>9999999999||!is_string($taxonomy)||!taxonomy_exists($taxonomy)||!is_bool($append))return $invalid();
+		foreach([$desired,$expected] as $ids){
+			if(!is_array($ids)||!array_is_list($ids)||count(array_unique($ids,SORT_REGULAR))!==count($ids))return $invalid();
+			foreach($ids as $tid)if(!is_int($tid)||$tid<1||$tid>9999999999)return $invalid();
+		}
+		sort($desired,SORT_NUMERIC);sort($expected,SORT_NUMERIC);
+		$sample=self::observe_membership_sample($id,$taxonomy,$desired);
+		if($sample===null)return new WP_Error('dependency_membership_unavailable','Physical membership identities unavailable.');
+		if($sample['current']!==$expected)return new WP_Error('dependency_membership_drift','Expected membership differs from physical membership.');
+		$target=$append?array_values(array_unique(array_merge($expected,$desired))):$desired;sort($target,SORT_NUMERIC);
+		$derived=self::inspect_definition_consumers(['posts::'.$sample['post_type'],'terms::'.$taxonomy]);
+		if(is_wp_error($derived))return $derived;
+		if($sample!==self::observe_membership_sample($id,$taxonomy,$desired)||$b!==MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact($ability))
+			return new WP_Error('dependency_instance_changed','Membership or registered contract changed during observation.');
+		$members=[['resource_type'=>'wordpress.post','resource_id'=>(string)$id]];
+		foreach($sample['term_ids'] as $tid)$members[]=['resource_type'=>'wordpress.term','resource_id'=>(string)$tid];
+		return ['contract'=>'mad4b.resource-membership-impact.v1','ability'=>$ability,'registered_impact_binding'=>$b,
+			'resource_key'=>'wordpress.post:'.$id,'taxonomy'=>$taxonomy,'append'=>$append,'members'=>$members,
+			'current_term_ids'=>$expected,'proposed_term_ids'=>$target,'candidate_additions'=>array_values(array_diff($target,$expected)),
+			'candidate_removals'=>array_values(array_diff($expected,$target)),'definition_observation'=>$derived,
+			'count_effect_verified'=>false,'effect_closure_verified'=>false,'snapshot_certified'=>false,
+			'cache_invalidation_authorized'=>false,'execution_ready'=>false,'authorizing'=>false];
+	}
 	private static function prioritize_meta_consumers(array $out,array $items,string|array $key) {
 		$perKey=[];$ids=[];$cached=[];
 		foreach((array)$key as $field){

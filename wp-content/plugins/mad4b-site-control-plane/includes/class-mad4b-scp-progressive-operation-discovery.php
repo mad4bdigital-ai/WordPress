@@ -871,6 +871,8 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
     private static function registered_impact_binding($meta,$schema):?array {
         $storage=self::registered_metadata_storage($meta);
         $b=$meta['resource_impact_binding']??null;
+        if(is_array($b)&&($b['selector_kind']??null)==='taxonomy_membership')
+            return self::registered_membership_impact($meta,$schema,$b);
         if(!$storage||!is_array($b)||count($b)!==($storage['scope']==='single_key'?5:6)||
             ($b['contract']??null)!=='mad4b.resource-impact-binding.v1'||($b['resource_type']??null)!=='wordpress.post'||
             ($b['selector_kind']??null)!=='post_meta'||!is_array($schema)||($schema['type']??null)!=='object')return null;
@@ -891,6 +893,27 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         }elseif(array_key_exists('field_map',$b))return null;
         return $b+['id_schema'=>$schema['properties'][$id],'key_schema'=>$schema['properties'][$key],
             'registration_sha256'=>hash('sha256',serialize([$storage,$b,$schema])),
+            'authorizing'=>false,'execution_ready'=>false];
+    }
+    private static function registered_membership_impact($meta,$schema,array $b):?array {
+        $rollback=$meta['mcp']['mad4b_reversible_contract']??null;
+        if(count($b)!==8||($meta['annotations']['readonly']??null)!==false||
+            !is_string($rollback)||!preg_match('/^mad4b\.rollback\.[a-z0-9._-]+\.v[0-9]+$/D',$rollback)||
+            ($b['contract']??null)!=='mad4b.resource-impact-binding.v1'||($b['resource_type']??null)!=='wordpress.post'||
+            !is_array($schema)||($schema['type']??null)!=='object'||!is_array($schema['required']??null))return null;
+        $kinds=['id_parameter'=>'integer','taxonomy_parameter'=>'string','terms_parameter'=>'array','expected_parameter'=>'array','append_parameter'=>'boolean'];
+        $fields=[];
+        foreach($kinds as $role=>$kind){
+            $p=$b[$role]??null;
+            if(!is_string($p)||!preg_match('/^[a-z][a-z0-9_]{0,63}$/D',$p)||isset($fields[$p])||
+                ($schema['properties'][$p]['type']??null)!==$kind||
+                ($role!=='append_parameter'&&!in_array($p,$schema['required'],true)))return null;
+            $f=$schema['properties'][$p];
+            if($kind==='array'&&(($f['items']['type']??null)!=='integer'||($f['uniqueItems']??null)!==true||
+                !is_int($f['maxItems']??null)||$f['maxItems']<1||$f['maxItems']>100))return null;
+            $fields[$p]=$f;
+        }
+        return $b+['selector_schemas'=>$fields,'registration_sha256'=>hash('sha256',serialize([$rollback,$b,$schema])),
             'authorizing'=>false,'execution_ready'=>false];
     }
     public static function observe_registered_impact(string $name):?array {
