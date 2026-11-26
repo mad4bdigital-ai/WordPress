@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Company Exact Resource Evidence
  * Description: Strict read-only, authenticated target resource evidence; no original authority or mutation.
- * Version: 1.0.6
+ * Version: 1.0.7
  */
 defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Company_Exact_Resource_Evidence_V1',false)) {
@@ -185,7 +185,7 @@ final class MAD4B_Company_Exact_Resource_Evidence_V1 {
         if(($identity['state']??null)!=='SITE_PROFILE_EXACT_MATCH')return self::hold('EXACT_SITE_IDENTITY_NOT_VERIFIED');
         try{
             $preservation=self::ownedPreservationDigest();
-            $read=static fn()=>match($type){'wordpress.post'=>self::ownedPostFacts($id),'wordpress.term'=>self::ownedTermFacts($id),'jetengine.cct'=>is_callable(['MAD4B_SCP_Resource_Registry','inspect_owned_cct_row'])?MAD4B_SCP_Resource_Registry::inspect_owned_cct_row($id,$lease):self::hold('CCT_READER_UNAVAILABLE'),default=>self::hold('RESOURCE_TYPE_NOT_DECLARED')};
+            $read=static fn()=>match($type){'wordpress.post'=>self::ownedPostFacts($id),'wordpress.term'=>self::ownedTermFacts($id),'jetengine.cct'=>is_callable(['MAD4B_SCP_Resource_Registry','inspect_owned_cct_row'])?MAD4B_SCP_Resource_Registry::inspect_owned_cct_row($id,$lease):self::hold('CCT_READER_UNAVAILABLE'),'jetengine.relation'=>is_callable(['MAD4B_SCP_Resource_Registry','inspect_owned_relation'])?MAD4B_SCP_Resource_Registry::inspect_owned_relation($id,$lease):self::hold('RELATION_READER_UNAVAILABLE'),default=>self::hold('RESOURCE_TYPE_NOT_DECLARED')};
             $facts=$read();
             if(($facts['state']??null)==='EXACT_RESOURCE_READBACK_HOLD')return $facts;
             $second=$read();
@@ -286,8 +286,8 @@ final class MAD4B_Company_Exact_Resource_Evidence_V1 {
             !is_callable([$schema,'wordpress_term_resource_storage_status']))return $out;
         $index=[];$hasTerm=false;
         foreach($members as $m){
-            if(!is_array($m)||count($m)!==2||!in_array($m['resource_type']??null,['wordpress.post','wordpress.term','jetengine.cct'],true)||
-                !is_string($m['resource_id']??null)||!preg_match($m['resource_type']==='jetengine.cct'?'/^[a-z0-9_-]{1,80}:[1-9][0-9]{0,9}:[1-9][0-9]{0,9}$/D':'/^[1-9][0-9]{0,9}$/D',$m['resource_id']))return $out;
+            if(!is_array($m)||count($m)!==2||!in_array($m['resource_type']??null,['wordpress.post','wordpress.term','jetengine.cct','jetengine.relation'],true)||
+                !is_string($m['resource_id']??null)||!preg_match($m['resource_type']==='jetengine.cct'?'/^[a-z0-9_-]{1,80}:[1-9][0-9]{0,9}:[1-9][0-9]{0,9}$/D':($m['resource_type']==='jetengine.relation'?'/^[1-9][0-9]{0,9}:[1-9][0-9]{0,9}:[1-9][0-9]{0,9}$/D':'/^[1-9][0-9]{0,9}$/D'),$m['resource_id']))return $out;
             $key=$m['resource_type'].':'.$m['resource_id'];if(isset($index[$key]))return $out;
             $index[$key]=$m;$hasTerm=$hasTerm||$m['resource_type']==='wordpress.term';
         }

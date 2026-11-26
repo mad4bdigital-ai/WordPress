@@ -107,29 +107,9 @@ final class MAD4B_SCP_Resource_Registry {
 			$db=$f->db;
 			if(!is_object($db)||get_class($db)!=='Jet_Engine\\Modules\\Custom_Content_Types\\DB'||
 				(new ReflectionMethod($db,'table'))->getDeclaringClass()->getName()!=='Jet_Engine_Base_DB')return $hold;
-			$table=$db->table();
-			if(!is_string($table)||!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$table)||!str_starts_with($table,$wpdb->prefix)||$wpdb->prefix==='')return $hold;
-			$status=$wpdb->get_row($wpdb->prepare('SHOW TABLE STATUS WHERE Name = %s',$table),ARRAY_A);
-			if($wpdb->last_error||($status['Name']??null)!==$table||strtolower($status['Engine']??'')!=='innodb')return $hold;
-			$cols=$wpdb->get_results("SHOW FULL COLUMNS FROM `{$table}`",ARRAY_A);
-			if($wpdb->last_error||!is_array($cols)||!$cols||count($cols)>200)return $hold;
-			$names=[];$columnSpec=[];
-			foreach($cols as $c){
-				$name=$c['Field']??null;
-				if(!is_string($name)||!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$name)||isset($columnSpec[$name]))return $hold;
-				$names[]=$name;$columnSpec[$name]=$c;
-			}
-			$indexes=$wpdb->get_results("SHOW INDEX FROM `{$table}`",ARRAY_A);
-			if($wpdb->last_error||!is_array($indexes))return $hold;
-			$primary=array_values(array_filter($indexes,static fn($i)=>($i['Key_name']??null)==='PRIMARY'));
-			if(count($primary)!==1||$primary[0]['Column_name']!=='_ID'||(string)$primary[0]['Non_unique']!=='0'||
-				$primary[0]['Sub_part']!==null||strtoupper($primary[0]['Index_type'])!=='BTREE'||
-				strtoupper($primary[0]['Ignored']??'NO')!=='NO'||strtoupper($primary[0]['Visible']??'YES')!=='YES'||
-				!preg_match('/^(?:bigint|int|mediumint)(?:\([0-9]+\))?(?: unsigned)?$/D',strtolower($columnSpec['_ID']['Type']??''))||
-				($columnSpec['_ID']['Null']??null)!=='NO')return $hold;
-			sort($names,SORT_STRING);ksort($columnSpec,SORT_STRING);
-			$projection=implode(',',array_map(static fn($n)=>'`'.$n.'`',$names));
-			$length=implode('+',array_map(static fn($n)=>'COALESCE(OCTET_LENGTH(`'.$n.'`),0)',$names));
+			$spec=self::native_jet_row_storage($db);
+			if($spec===null)return $hold;
+			extract($spec,EXTR_SKIP);
 			$rows=$wpdb->get_results($wpdb->prepare("SELECT {$projection} FROM `{$table}` WHERE `_ID`=%d AND ({$length})<=2097152 LIMIT 2",(int)$m[3]),ARRAY_A);
 			if($wpdb->last_error||!is_array($rows)||count($rows)!==1||(string)$rows[0]['_ID']!==$m[3]||
 				is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
@@ -137,6 +117,93 @@ final class MAD4B_SCP_Resource_Registry {
 			$manifest=['contract'=>'mad4b.jetengine.cct-physical-row.v1','identity'=>$id,'table'=>$table,
 				'definition_sha256'=>self::digest([$f->args,$f->fields,$db->schema]),'columns_sha256'=>self::digest($columnSpec),
 				'row_sha256'=>self::digest($rows[0])];
+			$digest=self::digest($manifest);
+			return ['ownership_scope'=>'unclassified','before_sha256'=>$digest,'resource_manifest_sha256'=>$digest];
+		}catch(Throwable $e){return $hold;}
+	}
+	/** Shared physical table observation for exact native JetEngine DB objects. */
+	private static function native_jet_row_storage($db):?array {
+		global $wpdb;
+		$table=$db->table();
+		if(!is_string($table)||!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$table)||!str_starts_with($table,$wpdb->prefix)||$wpdb->prefix==='')return null;
+		$status=$wpdb->get_row($wpdb->prepare('SHOW TABLE STATUS WHERE Name = %s',$table),ARRAY_A);
+		if($wpdb->last_error||($status['Name']??null)!==$table||strtolower($status['Engine']??'')!=='innodb')return null;
+		$cols=$wpdb->get_results("SHOW FULL COLUMNS FROM `{$table}`",ARRAY_A);
+		if($wpdb->last_error||!is_array($cols)||!$cols||count($cols)>200)return null;
+		$names=[];$columnSpec=[];
+		foreach($cols as $c){
+			$name=$c['Field']??null;
+			if(!is_string($name)||!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$name)||isset($columnSpec[$name]))return null;
+			$names[]=$name;$columnSpec[$name]=$c;
+		}
+		$indexes=$wpdb->get_results("SHOW INDEX FROM `{$table}`",ARRAY_A);
+		if($wpdb->last_error||!is_array($indexes))return null;
+		$primary=array_values(array_filter($indexes,static fn($i)=>($i['Key_name']??null)==='PRIMARY'));
+		if(count($primary)!==1||$primary[0]['Column_name']!=='_ID'||(string)$primary[0]['Non_unique']!=='0'||
+			$primary[0]['Sub_part']!==null||strtoupper($primary[0]['Index_type'])!=='BTREE'||
+			strtoupper($primary[0]['Ignored']??'NO')!=='NO'||strtoupper($primary[0]['Visible']??'YES')!=='YES'||
+			!preg_match('/^(?:bigint|int|mediumint)(?:\([0-9]+\))?(?: unsigned)?$/D',strtolower($columnSpec['_ID']['Type']??''))||
+			($columnSpec['_ID']['Null']??null)!=='NO')return null;
+		sort($names,SORT_STRING);ksort($columnSpec,SORT_STRING);
+		$projection=implode(',',array_map(static fn($n)=>'`'.$n.'`',$names));
+		$length=implode('+',array_map(static fn($n)=>'COALESCE(OCTET_LENGTH(`'.$n.'`),0)',$names));
+		return compact('table','columnSpec','projection','length','indexes');
+	}
+	/** Observe a single exact edge and its bounded metadata multiset.
+	 * The relation discriminator is required even for dedicated stores.
+	 */
+	public static function inspect_owned_relation(string $id,array $lease):array {
+		global $wpdb;
+		$hold=['state'=>'EXACT_RESOURCE_READBACK_HOLD','authorizing'=>false];
+		$guard='MAD4B_SCP_Database_Transaction_Guard';
+		if(!current_user_can('manage_options')||!preg_match('/^([1-9][0-9]{0,9}):([1-9][0-9]{0,9}):([1-9][0-9]{0,9})$/D',$id,$m)||
+			!function_exists('jet_engine')||!is_callable([$guard,'observe_owned_transaction'])||
+			is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
+		try{
+			$manager=jet_engine()->relations??null;
+			if(!is_object($manager)||get_class($manager)!=='Jet_Engine\\Relations\\Manager')return $hold;
+			$active=$manager->get_active_relations();
+			$rel=$active[(int)$m[1]]??null;
+			if(!is_object($rel)||get_class($rel)!=='Jet_Engine\\Relations\\Relation'||(string)$rel->get_id()!==$m[1])return $hold;
+			$manifest=['contract'=>'mad4b.jetengine.relation-edge.v1','identity'=>$id,'definition_sha256'=>self::digest($rel->get_args())];
+			$tables=[];
+			foreach(['edge'=>$rel->db,'meta'=>$rel->meta_db] as $role=>$db){
+				if(!is_object($db)||get_class($db)!=='Jet_Engine\\Relations\\Storage\\DB'||
+					(new ReflectionMethod($db,'table'))->getDeclaringClass()->getName()!=='Jet_Engine_Base_DB')return $hold;
+				$spec=self::native_jet_row_storage($db);
+				if($spec===null||in_array($spec['table'],$tables,true))return $hold;
+				$tables[]=$table=$spec['table'];
+				$c=$spec['columnSpec'];
+				$required=['rel_id','parent_object_id','child_object_id'];
+				if($role==='meta')$required=array_merge($required,['meta_key','meta_value']);
+				foreach($required as $key)if(!isset($c[$key]))return $hold;
+				if(!preg_match('/^varchar\([0-9]+\)$/D',strtolower($c['rel_id']['Type'])))return $hold;
+				foreach(['parent_object_id','child_object_id'] as $key)
+					if(!preg_match('/^bigint(?:\([0-9]+\))?(?: unsigned)?$/D',strtolower($c[$key]['Type'])))return $hold;
+				// Require a native leading parent or relation+parent lookup index.
+				$usable=false;$groups=[];
+				foreach($spec['indexes'] as $idx)$groups[$idx['Key_name']][(int)$idx['Seq_in_index']]=$idx;
+				$valid=static fn($i,$name)=>is_array($i)&&($i['Column_name']??null)===$name&&
+					$i['Sub_part']===null&&strtoupper($i['Index_type'])==='BTREE'&&
+					strtoupper($i['Ignored']??'NO')==='NO'&&strtoupper($i['Visible']??'YES')==='YES';
+				foreach($groups as $idx)if($valid($idx[1]??null,'parent_object_id')||
+					($valid($idx[1]??null,'rel_id')&&$valid($idx[2]??null,'parent_object_id')))$usable=true;
+				if(!$usable)return $hold;
+				$where=$wpdb->prepare('rel_id=%s AND BINARY rel_id=BINARY %s AND parent_object_id=%d AND child_object_id=%d',$m[1],$m[1],(int)$m[2],(int)$m[3]);
+				$limit=$role==='edge'?2:101;
+				// Bound the result size without silently excluding an oversized row.
+				$length=$spec['length'];$projection=[];
+				foreach(array_keys($c) as $name)$projection[]="CASE WHEN ({$length})<=32768 THEN `{$name}` ELSE NULL END AS `{$name}`";
+				$select=implode(',',$projection);
+				$rows=$wpdb->get_results("SELECT {$select} FROM `{$table}` WHERE {$where} ORDER BY `_ID` LIMIT {$limit}",ARRAY_A);
+				if($wpdb->last_error||!is_array($rows)||($role==='edge'?count($rows)!==1:count($rows)>100))return $hold;
+				foreach($rows as $row){
+					if(!isset($row['_ID'])||(string)$row['rel_id']!==$m[1]||(string)$row['parent_object_id']!==$m[2]||(string)$row['child_object_id']!==$m[3])return $hold;
+					foreach($row as $v)if($v!==null&&!is_string($v))return $hold;
+				}
+				$manifest[$role]=['table'=>$table,'columns_sha256'=>self::digest($c),'rows_sha256'=>self::digest($rows)];
+			}
+			if(is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
 			$digest=self::digest($manifest);
 			return ['ownership_scope'=>'unclassified','before_sha256'=>$digest,'resource_manifest_sha256'=>$digest];
 		}catch(Throwable $e){return $hold;}

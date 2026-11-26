@@ -261,6 +261,46 @@ if($phase==='reconcile-postimage'){
   ck($reader::observe_committed_resource_set($mixedMembers)['state']==='READBACK_UNAVAILABLE','nontransactional CCT refuses whole sample');
   ck($wpdb->query("ALTER TABLE `{$table}` ENGINE=InnoDB")!==false,'fixture CCT restored');
   ck($wpdb->delete($table,['_ID'=>(int)$rowid])===1&&$reader::observe_committed_resource_set($mixedMembers)['state']==='READBACK_UNAVAILABLE','missing CCT row refuses whole sample');
+  require_once $je->relations->component_path('relation.php');
+  $relations=[];
+  foreach([902=>false,903=>true,904=>false] as $rid=>$dedicated){
+   $rel=new \Jet_Engine\Relations\Relation($rid,['db_table'=>$dedicated,'parent_object'=>'posts::fixture_transport','child_object'=>'posts::fixture_transport','type'=>'many_to_many'],true);
+   if($rid!==904){$rel->db->create_table();$rel->meta_db->create_table();}$je->relations->add_active_relation($rid,$rel);
+   $rel->update($id,$id2);$rel->update_meta($id,$id2,'fixture_weight','old');
+   $relations[$rid]=$rel;
+  }
+  $edge=static fn($rid)=>['resource_type'=>'jetengine.relation','resource_id'=>$rid.':'.$id.':'.$id2];
+  $relMembers=[$edge(902),$edge(903),$members[0],$members[1]];
+  $before=$reader::observe_committed_resource_set($relMembers);
+  ck($before['state']==='PHYSICAL_SET_SAMPLE_OBSERVED'&&count($before['resources'])===4,'shared dedicated relations and native resources sampled together');
+  $relations[904]->update_meta($id,$id2,'fixture_weight','neighbor');
+  ck($reader::observe_committed_resource_set($relMembers)['observation_sha256']===$before['observation_sha256'],'shared table neighbor relation isolated');
+  $relations[902]->update_meta($id,$id2,'fixture_weight','new');
+  $after=$reader::observe_committed_resource_set($relMembers);
+  ck($after['state']==='PHYSICAL_SET_SAMPLE_OBSERVED'&&$before['resources'][0]['before_sha256']!==$after['resources'][0]['before_sha256'],'relation metadata changes exact digest');
+  ck($before['resources'][1]['before_sha256']===$after['resources'][1]['before_sha256'],'dedicated relation unchanged');
+  $targets=[];
+  foreach($before['resources'] as $i=>$r){
+   $t=array_intersect_key($r,array_flip(['site_uuid','canonical_origin','environment','ownership_scope','company_preservation_sha256','resource_type','resource_id']));
+   $targets[]=$t+['preimage_sha256'=>$r['before_sha256'],'postimage_sha256'=>$after['resources'][$i]['before_sha256'],'pre_manifest_sha256'=>$r['resource_manifest_sha256'],'post_manifest_sha256'=>$after['resources'][$i]['resource_manifest_sha256']];
+  }
+  $rd=MAD4B_SCP_Canonicalization::digest('resource-typed-postimage-target-set:v1',$targets);
+  $rr=$j::record_effect_observation($ctx,5,$cctRef['event_sha256'],['scope'=>'immediate','resource_set_sha256'=>$rd,'observation_sha256'=>$e['observation_sha256'],'job_identity_sha256'=>null]);
+  ck(is_array($rr),'mixed relation set bound to original journal');
+  ck($recovery::observe_typed_resource_postimage_set($ctx['operation_id'],array_reverse($targets))['state']==='ALL_POSTIMAGE_MATCH','relation set matches all postimages');
+  $relations[902]->update_meta($id,$id2,'fixture_weight','old');
+  ck($recovery::observe_typed_resource_postimage_set($ctx['operation_id'],$targets)['state']==='ALL_PREIMAGE_MATCH','relation set preimages distinguished');
+  ck($reader::observe_committed_resource_set([$edge(999)])['state']==='READBACK_UNAVAILABLE','unknown relation refused');
+  ck($reader::observe_committed_resource_set([['resource_type'=>'jetengine.relation','resource_id'=>'902:'.$id2.':'.$id]])['state']==='READBACK_UNAVAILABLE','reversed edge refused');
+  $rel=$relations[903];$rel->update_meta($id,$id2,'fixture_weight',str_repeat('x',33000));
+  ck($reader::observe_committed_resource_set([$edge(903)])['state']==='READBACK_UNAVAILABLE','oversized relation metadata refused rather than omitted');
+  $rel->update_meta($id,$id2,'fixture_weight','old');
+  ck($reader::observe_committed_resource_set([$edge(903)])['state']==='PHYSICAL_SET_SAMPLE_OBSERVED','bounded relation metadata restored');
+  $rel->delete_meta($id,$id2,'fixture_weight');
+  ck($reader::observe_committed_resource_set([$edge(903)])['state']==='PHYSICAL_SET_SAMPLE_OBSERVED','empty metadata set valid for existing edge');
+  $rel=$relations[902];$rel->db->insert(['rel_id'=>902,'parent_object_id'=>$id,'child_object_id'=>$id2,'parent_rel'=>0]);
+  ck($reader::observe_committed_resource_set([$edge(902)])['state']==='READBACK_UNAVAILABLE','duplicate native edge refused');
+
  }
  return;
 }
