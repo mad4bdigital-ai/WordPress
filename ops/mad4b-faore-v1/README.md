@@ -295,3 +295,7 @@ This probes original WordPress Site Profile and Company Registry through the exi
 - This change is limited to FAORE **source code** and read-only diagnostics.
   The earlier blocked Host Operator apply has NOT been replayed; no new
   WordPress grant was issued. The FAORE Python test suite passed 126 tests.
+
+## Recovered specification provenance (2026-11-26)
+
+The original FAORE specification workspace and six proposed FCP schemas/examples are preserved in `architecture/faore` in this same integration branch. They are historical design evidence, not an alternative operation registry or live admission policy. The examples satisfy both JSON Schema validation and current kernel envelope checks; the runtime and original signed provider boundaries remain authoritative.
