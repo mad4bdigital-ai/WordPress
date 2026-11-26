@@ -63,6 +63,12 @@ function recovery_phase($phase){
   ck(get_option($names['certificate'],false)===false,'history stale negative cache after commit');
  }elseif($phase==='history_readback'){
   $db=connection();ck(recovery_raw($db)===$c,'history independent bytes all seven rows');$db->close();
+  $observed=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);
+  $expected=MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::review('certificate_append',$b,$c,$c);
+  ck($observed['rows']===$expected['after']&&!$observed['authorizing']&&!$observed['cache_used'],'history shared source writer readback');
+  ck($observed['writer_topology_verified']===true,'history shared source topology verified');
+  try{MAD4B_Original313_Option_Storage_Readback_V1::observe(['job'=>$names['job'],'claim'=>$names['job']]);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+  catch(RuntimeException $e){ck($e->getMessage()==='DATABASE_RECEIPT_OBSERVATION_SCOPE_INVALID','history duplicate storage scope denied');}
   ck(recovery_append('certificate_append',$b,$c)==='ALREADY_MATCHED','history certificate exact replay');
   $different=$c;$different['certificate']['bytes'].='different';
   try{recovery_append('certificate_append',$b,$different);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}

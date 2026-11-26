@@ -30,6 +30,7 @@ for dependency in database-topology database-transaction-guard database-failure-
 done
 cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/compat/306-mad4b-central-vps-broker.php" "$t/wp/broker.php"
 cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-database-receipt-readback.php" "$t/wp/receipt-readback.php"
+cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-option-storage-readback.php" "$t/wp/"
 cp "$p/../../../../wp-content/plugins/mad4b-site-control-plane/tests/fixtures/redis-object-cache.php" "$t/wp/wp-content/object-cache.php"
 # Adapt only the disposable copy to a Unix socket.
 sed -i 's/\$this->redis->connect( \$host, \$port, 2.0 )/$this->redis->connect( "\/fixture-socket\/redis.sock", 0, 2.0 )/' "$t/wp/wp-content/object-cache.php"
