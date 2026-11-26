@@ -167,4 +167,74 @@ if(str_starts_with($phase,'actual-')){
   return;
  }
 }
+// Storage-level writer-coverage experiment, never installed outside the
+// disposable fixture. No DDL is part of any runtime plugin or migration.
+if(in_array($phase,['writer-closure','writer-observe'],true)){
+ require_once ABSPATH.'wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php';
+ $c=MAD4B_Cache_Lifecycle_V1::class;
+ $headName='mad4b_cache_resource_generation_v1_post_meta_'.$id;
+ $head=static fn($db,$post)=>$db->get_var($db->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",'mad4b_cache_resource_generation_v1_post_meta_'.$post));
+ if($phase==='writer-observe'){
+  $e=$c::observe_resource_generation($id);
+  ck($e['state']==='HEAD_OBSERVED','actual head remains readable after native writers');
+  $GLOBALS['fixture_generation_target']=$id;$GLOBALS['fixture_generation_binding']=$e['generation'];
+  ck($raw($wpdb)==='native-final'&&get_post_meta($id,'rate_title',true)==='native-final','fresh native request sees latest normal writer');
+  ck(get_post_meta($other,'rate_title',true)==='neighbor'&&$head($wpdb,$other)===null,'unmanaged resource unchanged');
+  ck((int)$wpdb->get_var("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() AND EVENT_OBJECT_TABLE='fixture_postmeta'")===0,'fixture triggers retired');
+  return;
+ }
+ ck($wpdb->prefix==='fixture_'&&$wpdb->postmeta==='fixture_postmeta'&&$wpdb->options==='fixture_options'&&$wpdb->get_var('SELECT DATABASE()')==='resource_fixture','exact disposable DDL boundary');
+ $old=$head($wpdb,$id);
+ ck(is_string($old)&&strlen($old)===64&&$head($wpdb,$other)===null,'only existing enrolled fixture head');
+ // Test alternative storage ownership: rotate only preexisting valid heads.
+ // UUID hash is a test token, not an approved production entropy provider.
+ $rotate=static fn($ref)=>"UPDATE fixture_options SET option_value=SHA2(UUID(),256) WHERE option_name=CONCAT('mad4b_cache_resource_generation_v1_post_meta_',".$ref.") AND autoload='no' AND option_value REGEXP '^[a-f0-9]{64}$'";
+ $ddl=[
+  'fixture_meta_insert'=>"CREATE TRIGGER fixture_meta_insert AFTER INSERT ON fixture_postmeta FOR EACH ROW ".$rotate('NEW.post_id'),
+  'fixture_meta_update'=>"CREATE TRIGGER fixture_meta_update AFTER UPDATE ON fixture_postmeta FOR EACH ROW BEGIN IF NOT (OLD.post_id <=> NEW.post_id) THEN ".$rotate('OLD.post_id')."; END IF; IF NOT (OLD.post_id <=> NEW.post_id AND BINARY OLD.meta_key <=> BINARY NEW.meta_key AND BINARY OLD.meta_value <=> BINARY NEW.meta_value) THEN ".$rotate('NEW.post_id')."; END IF; END",
+  'fixture_meta_delete'=>"CREATE TRIGGER fixture_meta_delete AFTER DELETE ON fixture_postmeta FOR EACH ROW ".$rotate('OLD.post_id')
+ ];
+ foreach($ddl as $name=>$sql)ck($wpdb->query($sql)!==false,'fixture trigger installed '.$name);
+ $GLOBALS['fixture_generation_target']=$id;$GLOBALS['fixture_generation_binding']=$old;
+ $changed=static function($before,$name)use($wpdb,$head,$id){
+  $now=$head($wpdb,$id);
+  ck(is_string($now)&&preg_match('/^[a-f0-9]{64}$/D',$now)&&$before!==$now,$name);
+  return $now;
+ };
+ try{
+  ck(get_post_meta($id,'rate_title',true)==='v5','old request starts on previous generation');
+  ck(update_post_meta($id,'rate_title','native-update')!==false,'old-bound native update succeeds');
+  $g=$changed($old,'native update rotates actual head in statement');
+  ck(update_post_meta($id,'rate_title','native-update')===false&&$head($wpdb,$id)===$g,'native no-op keeps head');
+  $mid=add_post_meta($id,'fixture_bulk','one');
+  ck(is_int($mid)&&$mid>0,'native add succeeds');
+  $g=$changed($g,'native add rotates actual head');
+  ck(update_metadata_by_mid('post',$mid,'two')===true,'native by-mid update');
+  $g=$changed($g,'by-mid update rotates head');
+  ck(delete_metadata_by_mid('post',$mid)===true,'native by-mid delete');
+  $g=$changed($g,'by-mid delete rotates head');
+  ck((bool)add_post_meta($id,'fixture_bulk','x')&&(bool)add_post_meta($other,'fixture_bulk','x'),'bulk fixture rows');
+  $g=$head($wpdb,$id);
+  ck(delete_metadata('post',0,'fixture_bulk','x',true)===true,'native global key delete');
+  $g=$changed($g,'bulk delete rotates enrolled resource');
+  ck($head($wpdb,$other)===null,'unenrolled resource never receives head');
+  ck((bool)add_post_meta($id,'fixture_delete','x'),'ordinary delete fixture row');
+  $g=$head($wpdb,$id);
+  ck(delete_post_meta($id,'fixture_delete')===true,'native delete succeeds');
+  $g=$changed($g,'native delete rotates head');
+  $observer=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+  ck($wpdb->query('START TRANSACTION')!==false,'caller transaction starts');
+  ck($wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE post_id=%d AND meta_key=%s",'rolled-back',$id,'rate_title'))===1,'direct SQL inside caller transaction');
+  $inside=$changed($g,'direct SQL rotates head inside transaction');
+  ck($raw($observer)==='native-update'&&$head($observer,$id)===$g,'uncommitted head and source invisible independently');
+  ck($wpdb->query('ROLLBACK')!==false&&$raw($observer)==='native-update'&&$head($observer,$id)===$g,'caller rollback restores both exactly');
+  ck($wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE post_id=%d AND meta_key=%s",'native-final',$id,'rate_title'))===1,'autocommit direct SQL changes row');
+  $g=$changed($g,'direct SQL advances committed head');
+  ck($raw($observer)==='native-final'&&$head($observer,$id)===$g,'independent source and head visible together');
+  $observer->close();
+ }finally{
+  foreach(array_keys($ddl) as $name)ck($wpdb->query("DROP TRIGGER $name")!==false,'fixture trigger removed '.$name);
+ }
+ return;
+}
 throw new RuntimeException('unexpected phase');
