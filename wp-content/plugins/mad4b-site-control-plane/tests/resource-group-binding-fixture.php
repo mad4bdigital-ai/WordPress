@@ -669,6 +669,20 @@ $physicalCore=static fn()=> $wpdb->get_results($wpdb->prepare("SELECT * FROM {$w
 $beforeCustom=$physicalCustom();$beforeCore=$physicalCore();
 $customPrior=MAD4B_SCP_Resource_Registry::observe_post_field_inventory($tour);
 check(is_array($beforeCustom)&&$beforeCustom['fixture_custom']==='original custom value','adapter fixture native custom row seeded');
+// Negative qualification: the native custom table hook ignores prev_value.
+// This is evidence against using the existing hook as a conditional writer.
+$coreProbe='fixture_cas_native_comparison';
+add_post_meta($tour,$coreProbe,'current core value',true);
+$coreAttempt=update_post_meta($tour,$coreProbe,'candidate core value','stale core value');
+check($coreAttempt===false&&get_post_meta($tour,$coreProbe,true)==='current core value','core native metadata update rejects stale nonempty previous value');
+delete_post_meta($tour,$coreProbe);
+$customAttempt=update_post_meta($tour,'fixture_custom','candidate custom value','stale custom value');
+check($customAttempt===true&&$physicalCustom()['fixture_custom']==='candidate custom value','JetEngine native hook ignores stale previous value: conditional writer not qualified');
+check(get_post_meta($tour,'fixture_custom',true)==='candidate custom value','JetEngine native hook invalidates custom cache after unconditional change');
+check($activityCustom()['native_target_fingerprint']===$customTargetBefore,'unconditional native custom write retains row identity but not CAS semantics');
+update_post_meta($tour,'fixture_custom','original custom value');
+check($physicalCustom()===$beforeCustom&&$physicalCore()===$beforeCore&&$activityCustom()===$activityCustomIdentity,'native CAS negative qualification restores synthetic fixture state');
+
 $nativeInput=['post_id'=>$tour,'field'=>'fixture_custom','value'=>'updated custom value','expected_sha256'=>hash('sha256',wp_json_encode('original custom value'))];
 check($nativeAdapter->can_edit_post($nativeInput),'original adapter permission callback accepts fixture administrator');
 $denied=$nativeAdapter->capture_reversible_state($nativeAbility,$nativeInput);
