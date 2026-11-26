@@ -17,7 +17,7 @@ register_post_type('fixture_transport',['public'=>true]);
 register_taxonomy('fixture_tax','fixture_transport');
 if($phase==='seed'){
  ck((int)$wpdb->get_var('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()')===0,'empty fixture database');
- make_db_current_silent('all');update_option('siteurl','https://fixture.invalid');update_option('home','https://fixture.invalid');
+ make_db_current_silent('all');populate_roles();update_option('siteurl','https://fixture.invalid');update_option('home','https://fixture.invalid');
  update_option('blogname','Fixture');
  update_option('mad4b_company_brand_kit',['color'=>'fixture']);
  $id=wp_insert_post(['post_type'=>'fixture_transport','post_status'=>'draft','post_title'=>'Fixture']);
@@ -303,10 +303,11 @@ if($phase==='reconcile-postimage'){
 
   require_once $je->cpt->component_path('custom-tables/db.php');
   require_once $je->cpt->component_path('custom-tables/meta-storage.php');
-  $custom=new \Jet_Engine\CPT\Custom_Tables\DB('fixture_custom_meta',['meta_ID'=>'bigint(20) NOT NULL AUTO_INCREMENT','object_ID'=>'bigint(20)','fixture_custom'=>'TEXT']);
+  $custom=new \Jet_Engine\CPT\Custom_Tables\DB('fixture_custom_meta',['meta_ID'=>'bigint(20) NOT NULL AUTO_INCREMENT','object_ID'=>'bigint(20)','fixture_custom'=>'TEXT','fixture_neighbor'=>'TEXT']);
   $custom->create_table();
-  $storage=new \Jet_Engine\CPT\Custom_Tables\Meta_Storage($custom,'post','fixture_transport',['fixture_custom']);
+  $storage=new \Jet_Engine\CPT\Custom_Tables\Meta_Storage($custom,'post','fixture_transport',['fixture_custom','fixture_neighbor']);
   update_post_meta($id,'fixture_custom','old');
+  update_post_meta($id,'fixture_neighbor','preserve');
   ck(get_post_meta($id,'fixture_custom',true)==='old','native custom metadata hook seeds and reads value');
   $cm=['resource_type'=>'jetengine.custom_post_meta','resource_id'=>'fixture_transport:'.$id];
   $cmMembers=[$cm,$members[0],$members[1],$edge(903)];
@@ -336,6 +337,39 @@ if($phase==='reconcile-postimage'){
   ck(is_array($lease),'field verification transaction opened');
   try {ck($reg::inspect_owned_custom_post_meta($identity,$lease,'fixture_custom')===$fieldBefore,'exact physical field observation restored after rollback');}
   finally {ck($guard::rollback($lease)===true,'field verification transaction closed');}
+  // Exercise the real adapter on synthetic records only. The fixture's exact
+  // allowlist is not installed on a company, nor is a dispatcher grant issued.
+  if(!defined('MAD4B_SCP_DIR'))define('MAD4B_SCP_DIR','/package/');
+  require_once '/package/includes/class-mad4b-scp-policy.php';
+  require_once '/package/includes/class-mad4b-scp-audit.php';
+  require_once '/package/includes/adapters/class-mad4b-scp-adapter-base.php';
+  require_once '/package/includes/adapters/class-mad4b-scp-jetengine-adapter.php';
+  $uid=wp_insert_user(['user_login'=>'fixture_meta_editor','user_pass'=>wp_generate_password(),'role'=>'administrator']);
+  ck(is_int($uid)&&$uid>0,'synthetic adapter editor created');
+  $previousUser=get_current_user_id();wp_set_current_user($uid);
+  $adapter=new MAD4B_SCP_JetEngine_Adapter();$ability='jetengine/update-post-meta';
+  $input=['post_id'=>$id,'field'=>'fixture_custom','value'=>'adapter_fixture_change','expected_sha256'=>hash('sha256',wp_json_encode('old'))];
+  $allow=static fn($allowed,$field,$postId)=>$field==='fixture_custom'&&(int)$postId===$id;
+  $physical=static function()use($wpdb,$customTable,$id){return $wpdb->get_row($wpdb->prepare("SELECT * FROM `{$customTable}` WHERE object_ID=%d",$id),ARRAY_A);};
+  $nativeBefore=$physical();$ordinaryBefore=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->postmeta} WHERE post_id=%d ORDER BY meta_id",$id),ARRAY_A);
+  try {
+   ck($adapter->can_edit_post($input),'original adapter permission callback permits synthetic editor');
+   ck(is_wp_error($adapter->capture_reversible_state($ability,$input)),'original field policy denies without fixture allowlist');
+   add_filter('mad4b_scp_jetengine_field_write_allowed',$allow,10,3);
+   try {
+    $snap=$adapter->capture_reversible_state($ability,$input);
+    ck(!is_wp_error($snap)&&$snap['state']===['exists'=>true,'value'=>'old'],'actual custom storage capture through adapter');
+    $result=$adapter->update_post_meta_value($input);
+    ck(!is_wp_error($result)&&$result['value']==='adapter_fixture_change','actual JetEngine adapter update returns desired value');
+    $expected=$nativeBefore;$expected['fixture_custom']='adapter_fixture_change';
+    ck($physical()===$expected,'adapter changed only declared custom column, preserving neighbor and row identity');
+    ck($wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->postmeta} WHERE post_id=%d ORDER BY meta_id",$id),ARRAY_A)===$ordinaryBefore,'adapter did not change ordinary postmeta rows');
+    ck($adapter->read_reversible_state($ability,$snap['target'])===['exists'=>true,'value'=>'adapter_fixture_change'],'native adapter readback matches physical postimage');
+    ck($adapter->restore_reversible_state($ability,$snap['target'],$snap['state'],[])===true,'original adapter restore succeeds');
+    ck($physical()===$nativeBefore&&$adapter->read_reversible_state($ability,$snap['target'])===$snap['state'],'adapter restore recovers complete custom row and API value');
+    ck($reader::observe_committed_resource_set($cmMembers)['resources'][0]['before_sha256']===$pre['resources'][0]['before_sha256'],'physical digest restored by actual adapter restore');
+   } finally {remove_filter('mad4b_scp_jetengine_field_write_allowed',$allow,10);}
+  } finally {wp_set_current_user($previousUser);}
   ck($wpdb->update($customTable,['fixture_custom'=>'new'],['object_ID'=>$id])===1,'synthetic physical custom metadata changed');
   ck(get_post_meta($id,'fixture_custom',true)==='old','native custom cache remains warm');
   $post=$reader::observe_committed_resource_set($cmMembers);
