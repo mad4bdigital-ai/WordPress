@@ -87,6 +87,76 @@ final class MAD4B_SCP_Resource_Registry {
 		$out['observation_sha256'] = self::digest( $out );
 		return $out;
 	}
+	/** Observe already registered row-store objects. No lazy storage creation,
+	 * schema setup, metadata callback invocation or record reads.
+	 */
+	private static function instance_targets( array $d, callable $add ): array {
+		global $wp_filter;
+		$seen = array(); $truncated = false; $errors = 0;
+		if ( ($d['provider'] ?? '') !== 'jetengine' || ! function_exists( 'jet_engine' ) )
+			return array( 'instances' => 0, 'truncated' => false, 'errors' => 0 );
+		$bind = static function( $db, $expected, $role, $selector ) use ( $add, &$errors ) {
+			if ( ! is_object( $db ) || get_class( $db ) !== $expected ) { ++$errors; return; }
+			try {
+				$m = new ReflectionMethod( $db, 'table' );
+				if ( $m->getDeclaringClass()->getName() !== 'Jet_Engine_Base_DB' ) { ++$errors; return; }
+				$add( $db->table(), $role, $selector );
+			} catch ( Throwable $e ) { ++$errors; }
+		};
+		$accept = static function( $key ) use ( &$seen, &$truncated ) {
+			if ( isset( $seen[$key] ) ) return false;
+			if ( count( $seen ) >= 100 ) { $truncated = true; return false; }
+			$seen[$key] = true; return true;
+		};
+		try {
+			$kind = $d['family'] ?? '';
+			if ( $kind === 'content_type' ) {
+				$module = 'Jet_Engine\\Modules\\Custom_Content_Types\\Module';
+				if ( class_exists( $module, false ) ) {
+					$manager = $module::instance()->manager ?? null;
+					if ( is_object( $manager ) && get_class( $manager ) === 'Jet_Engine\\Modules\\Custom_Content_Types\\Manager' )
+						foreach ( $manager->get_content_types() as $slug => $instance ) {
+							if ( ! is_object( $instance ) || get_class( $instance ) !== 'Jet_Engine\\Modules\\Custom_Content_Types\\Factory' ||
+								! is_string( $slug ) || ! preg_match( '/^[a-z0-9_-]{1,100}$/D', $slug ) ) { ++$errors; continue; }
+							if ( ! $accept( $slug ) ) continue;
+							$bind( $instance->db, 'Jet_Engine\\Modules\\Custom_Content_Types\\DB', 'content_rows', array( 'instance' => $slug, 'definition_id' => (string) $instance->type_id ) );
+						}
+				}
+			} elseif ( $kind === 'relation' ) {
+				$manager = jet_engine()->relations ?? null;
+				if ( is_object( $manager ) && get_class( $manager ) === 'Jet_Engine\\Relations\\Manager' )
+					foreach ( $manager->get_active_relations() as $id => $instance ) {
+						if ( ! is_object( $instance ) || get_class( $instance ) !== 'Jet_Engine\\Relations\\Relation' ||
+							! ctype_digit( (string) $id ) || (string) $instance->get_id() !== (string) $id ) { ++$errors; continue; }
+						if ( ! $accept( (string) $id ) ) continue;
+						$selector = array( 'relation_id' => (string) $id );
+						$bind( $instance->db, 'Jet_Engine\\Relations\\Storage\\DB', 'relation_edges', $selector );
+						$bind( $instance->meta_db, 'Jet_Engine\\Relations\\Storage\\DB', 'relation_metadata', $selector );
+					}
+			} elseif ( $kind === 'post_type' || $kind === 'meta_box' ) {
+				// A registered native metadata hook proves a storage object is
+				// attached, but not that all fields or writes route through it.
+				$visited = 0;
+				foreach ( array( 'post', 'term', 'user' ) as $type ) {
+					$hook = $wp_filter['update_'.$type.'_metadata'] ?? null;
+					if ( ! is_object( $hook ) || ! is_a( $hook, 'WP_Hook' ) ) continue;
+					foreach ( $hook->callbacks as $group ) foreach ( $group as $entry ) {
+						if ( ++$visited > 500 ) { $truncated = true; break 3; }
+						$cb = $entry['function'] ?? null;
+						if ( ! $cb instanceof Closure ) continue;
+						$instance = (new ReflectionFunction( $cb ))->getClosureThis();
+						if ( ! is_object( $instance ) || get_class( $instance ) !== 'Jet_Engine\\CPT\\Custom_Tables\\Meta_Storage' ) continue;
+						$slug = $instance->object_slug ?? null;
+						if ( $instance->object_type !== $type || ! is_string( $slug ) || ! preg_match( '/^[a-z0-9_-]{1,100}$/D', $slug ) ) { ++$errors; continue; }
+						if ( ($kind === 'post_type') !== ($type === 'post') ) continue;
+						if ( ! $accept( (string) spl_object_id( $instance ) ) ) continue;
+						$bind( $instance->db, 'Jet_Engine\\CPT\\Custom_Tables\\DB', 'custom_metadata_rows', array( 'object_type' => $type, 'object_slug' => $slug ) );
+					}
+				}
+			}
+		} catch ( Throwable $e ) { ++$errors; }
+		return array( 'instances' => count( $seen ), 'truncated' => $truncated, 'errors' => $errors );
+	}
 	/** Map only known native storage interfaces; never accept a request
 	 * supplied SQL identifier, execute a mutation, or read option values.
 	 * Physical existence/engine is not proof of mutation effect closure.
@@ -127,6 +197,7 @@ final class MAD4B_SCP_Resource_Registry {
 				}
 			}
 		}
+		$instances = self::instance_targets( $d, $add );
 		foreach ( $targets as &$t ) {
 			$table = $t['_native_table']; unset( $t['_native_table'] );
 			if ( ! array_key_exists( $table, $memo ) ) {
@@ -143,7 +214,7 @@ final class MAD4B_SCP_Resource_Registry {
 		} unset( $t );
 		$out = array( 'contract' => 'mad4b.resource-physical-storage-observation.v1',
 			'state' => $targets ? 'DECLARED_STORAGE_TARGETS_OBSERVED' : 'NO_STORAGE_TARGET_OBSERVED',
-			'targets' => $targets, 'physical_target_count' => count( array_filter( $targets, static fn( $t ) => $t['state'] === 'TABLE_OBSERVED' ) ),
+			'targets' => $targets, 'instance_observation' => $instances, 'physical_target_count' => count( array_filter( $targets, static fn( $t ) => $t['state'] === 'TABLE_OBSERVED' ) ),
 			'mutation_effects_verified' => false, 'storage_closure_verified' => false, 'authorizing' => false );
 		$out['observation_sha256'] = self::digest( $out );
 		return $out;

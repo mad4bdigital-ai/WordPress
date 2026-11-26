@@ -45,7 +45,7 @@ $j->framework->store_versions();
 $j->framework->include_modules();
 require_once ABSPATH.'wp-content/plugins/jet-engine/includes/core/db.php';
 Jet_Engine_DB::create_all_tables();
-update_option('jet_engine_modules',array('calendar','maps-listings'));
+update_option('jet_engine_modules',array('calendar','maps-listings','custom-content-types'));
 $j->init();
 $j->components->register_components();
 $j->components->init_components();
@@ -173,4 +173,41 @@ finally{remove_filter('query',$trace);}
 check($metaId==='meta-fixture-observation'&&isset($GLOBALS['fixture_meta_dml'][$wpdb->options]),'native meta box write trace matches options');
 check(isset(get_option('jet_engine_meta_boxes')['meta-fixture-observation']),'native meta box option readback');
 check($observed['registry_sha256']===MAD4B_SCP_Resource_Registry::discover()['registry_sha256'],'physical observation stable after fixture data write');
+// Synthetic registered native instance stores. Only this disposable DB
+// is changed; runtime discovery itself must issue no DDL or writes.
+$module=\Jet_Engine\Modules\Custom_Content_Types\Module::instance();
+if(!$module->manager)$module->init();
+$manager=$module->manager;
+$dir=$module->module_path('');
+require_once $dir.'single-item-factory.php';
+require_once $dir.'factory.php';
+$factory=new \Jet_Engine\Modules\Custom_Content_Types\Factory(['slug'=>'fixture_rows','name'=>'Fixture rows','has_single'=>false],[],901);
+$factory->db->create_table();
+$manager->register_instance('fixture_rows',$factory);
+require_once $j->relations->component_path('relation.php');
+foreach([902=>false,903=>true] as $id=>$dedicated){
+ $rel=new \Jet_Engine\Relations\Relation($id,['db_table'=>$dedicated,'parent_object'=>'posts::fixture_tours','child_object'=>'posts::fixture_rates','type'=>'many_to_many'],true);
+ $rel->db->create_table();$rel->meta_db->create_table();
+ $j->relations->add_active_relation($id,$rel);
+}
+require_once $j->cpt->component_path('custom-tables/db.php');
+require_once $j->cpt->component_path('custom-tables/meta-storage.php');
+$db=new \Jet_Engine\CPT\Custom_Tables\DB('fixture_custom_meta',['meta_ID'=>'bigint(20) NOT NULL AUTO_INCREMENT','object_ID'=>'bigint(20)','fixture_custom'=>'TEXT']);
+$db->create_table();
+$storage=new \Jet_Engine\CPT\Custom_Tables\Meta_Storage($db,'post','fixture_tours',['fixture_custom']);
+$writes=0;
+$watch=static function($sql)use(&$writes){if(preg_match('/^\s*(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|REPLACE)\b/i',$sql))++$writes;return $sql;};
+add_filter('query',$watch);
+try{$mapped=MAD4B_SCP_Resource_Registry::discover();}finally{remove_filter('query',$watch);}
+explain($mapped);check($writes===0,'instance discovery performs no DML or DDL');
+$rows=array_column($mapped['families'],null,'family');
+$targets=static function($family,$role)use($rows){return array_values(array_filter($rows[$family]['physical_storage_observation']['targets'],static fn($t)=>$t['role']===$role));};
+$cct=$targets('content_type','content_rows');
+check(count($cct)===1&&$cct[0]['table']===substr($factory->db->table(),strlen($wpdb->prefix))&&$cct[0]['state']==='TABLE_OBSERVED','registered CCT instance storage resolved physically');
+$edges=$targets('relation','relation_edges');$meta=$targets('relation','relation_metadata');
+check(count($edges)===2&&count($meta)===2&&count(array_unique(array_column($edges,'table')))===2,'shared and dedicated relation row stores distinct');
+foreach(array_merge($edges,$meta) as $t)check($t['state']==='TABLE_OBSERVED'&&$t['engine']==='innodb','relation instance table '.$t['table']);
+$custom=$targets('post_type','custom_metadata_rows');
+check(count($custom)===1&&$custom[0]['table']===substr($db->table(),strlen($wpdb->prefix))&&$custom[0]['state']==='TABLE_OBSERVED','registered custom metadata hook mapped to native table');
+check(!$rows['content_type']['physical_storage_observation']['storage_closure_verified'],'instance observation does not certify mutation closure');
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;
