@@ -450,3 +450,16 @@ currently has no database backup operation; its existing generic claimed-job
 admission requires WordPress scope and original signed WP-CLI authority.
 A separately qualified native database contract and original provider admission
 are required rather than repurposing the WordPress lane.
+
+The isolated multi-table CAS lab extends the earlier single-row revision
+fixture and the existing WordPress option CAS pattern without changing either
+production implementation. Two database sessions race an exact value and
+revision preimage; the contender is observed waiting on an InnoDB row lock
+and then rejects the stale preimage after the first transaction commits.
+The fixture checks rollback after a later table mismatch and after an actual
+child CHECK constraint violation, replay rejection, exact fresh postimage,
+and preservation of unselected rows. The stored procedure is a fixed
+synthetic fixture, not a generic SQL executor, not a live CAS provider, and
+not a substitute for original signed admission or tenant ownership policy.
+DDL is not transactional under this pattern; the earlier recovery lab covers
+implicit DDL commits separately.
