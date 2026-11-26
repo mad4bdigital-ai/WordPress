@@ -150,6 +150,28 @@ final class MAD4B_Company_Media_MCP_V1 {
                 'meta'=>self::ability_meta(true),
             ]);
     }
+    /** Observe the existing router; never substitute a binding for request authority. */
+    public static function media_transport_snapshot():array {
+        $result=['state'=>'router_unavailable','adapters'=>[],'count'=>0,
+            'observation_only'=>true,'execution_authorized'=>false];
+        if(!class_exists('MAD4B_Universal_Media_Apply_V1',false)
+            ||!is_callable(['MAD4B_Universal_Media_Apply_V1','adapters']))return $result;
+        try{$rows=MAD4B_Universal_Media_Apply_V1::adapters();}catch(Throwable $e){return array_replace($result,['state'=>'router_observation_failed']);}
+        if(!is_array($rows))return array_replace($result,['state'=>'router_observation_failed']);
+        foreach($rows as $name=>$row){
+            if(!is_string($name)||!preg_match('/^[a-z][a-z0-9_-]{2,63}$/D',$name)||!is_array($row))continue;
+            $observed=array_key_exists('signed_transport_ready',$row)&&is_bool($row['signed_transport_ready']);
+            $state=$row['signed_transport_state']??'';
+            $allowed=['provider_unavailable','policy_or_declaration_pending','signed_transport_binding_pending','binding_observed_request_proof_required'];
+            $result['adapters'][$name]=[
+                'declared'=>($row['signed_write_declared']??$row['signed_write']??null)===true,
+                'binding_observed'=>$observed&&$row['signed_transport_ready']===true&&$state==='binding_observed_request_proof_required',
+                'state'=>$observed&&in_array($state,$allowed,true)?$state:'transport_not_observed',
+                'execution_authorized'=>false];
+        }
+        $result['count']=count($result['adapters']);$result['state']='observed';
+        return $result;
+    }
     public static function state_snapshot():array {
         $effective=MAD4B_Media_Review_Hierarchy_V1::effective();
         $profile=MAD4B_SCP_Site_Profile::status();
@@ -168,6 +190,7 @@ final class MAD4B_Company_Media_MCP_V1 {
             'effective_media_policy'=>$effective,
             'content_jobs'=>MAD4B_Media_Review_Hierarchy_V1::media_queue_snapshot(),
             'media_apply_progress'=>MAD4B_Media_Review_Hierarchy_V1::applied_media_snapshot(),
+            'media_transport'=>self::media_transport_snapshot(),
             'central_policy_mutation_allowed'=>false,
             'company_local_control_supported'=>true,
             'mcp_oauth_write_available'=>!empty($oauth['effective'])
