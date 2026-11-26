@@ -498,11 +498,22 @@ check(MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($inventory,'fixture
 add_filter('get_post_metadata',$virtual,100,4);
 try{check(MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($inventory,'fixture_preserved')['state']==='SCALAR_VALUE_DRIFT','storage bound review refuses virtual read drift');}finally{remove_filter('get_post_metadata',$virtual,100);}
 add_post_meta($tour,'fixture_identity_replaced','before');
+$activityIdentityBinding=['entity_id'=>(string)$tour,'profile'=>['post_type'=>get_post_type($tour),'meta_keys'=>['fixture_identity_replaced']]];
+$activityIdentitySource=['field_bindings'=>['logical_field'=>['provider_field'=>'fixture_identity_replaced']]];
+$activityIdentity=static fn()=>MAD4B_SCP_Activity_Sync_Runtime::observe_wordpress_storage_identity($activityIdentitySource,'logical_field',$activityIdentityBinding);
+$firstActivityIdentity=$activityIdentity();
+check($firstActivityIdentity['state']==='ACTIVITY_NATIVE_STORAGE_MATCH'&&$firstActivityIdentity['storage']==='wordpress_postmeta'&&$firstActivityIdentity['selector']==='fixture_identity_replaced','activity logical field matches registered native row through explicit selector');
+check(!$firstActivityIdentity['authorizing']&&!$firstActivityIdentity['write_routing_verified']&&!$firstActivityIdentity['desired_value_verified']&&$activityIdentity()===$firstActivityIdentity,'activity storage identity stable and nonauthorizing');
+
 $replaceIdentity=MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_identity_replaced')['native_target_fingerprint'];
 $replacePrior=MAD4B_SCP_Resource_Registry::observe_post_field_inventory($tour);
 delete_post_meta($tour,'fixture_identity_replaced');add_post_meta($tour,'fixture_identity_replaced','after');
 check(MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_identity_replaced')['native_target_fingerprint']!==$replaceIdentity,'recreated row has a different native target fingerprint');
 check(MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($replacePrior,'fixture_identity_replaced')['state']==='ROW_IDENTITY_MISMATCH','recreated ordinary row not treated as same physical target');
+update_post_meta($tour,'fixture_identity_replaced','before');
+$secondActivityIdentity=$activityIdentity();
+check($secondActivityIdentity['state']==='ACTIVITY_NATIVE_STORAGE_MATCH'&&$secondActivityIdentity['value_revision']===$firstActivityIdentity['value_revision']&&$secondActivityIdentity['native_target_fingerprint']!==$firstActivityIdentity['native_target_fingerprint'],'activity review detects recreated row even when logical revision matches');
+
 delete_post_meta($tour,'fixture_identity_replaced');
 
 update_post_meta($tour,'fixture_preserved','Tour sentinel');delete_post_meta($tour,'fixture_new_inventory');
@@ -629,6 +640,11 @@ require_once '/package/includes/class-mad4b-scp-audit.php';
 $nativeAdapter=new MAD4B_SCP_JetEngine_Adapter();
 $nativeAbility='jetengine/update-post-meta';
 update_post_meta($tour,'fixture_custom','original custom value');
+$activityCustomBinding=['entity_id'=>(string)$tour,'profile'=>['post_type'=>get_post_type($tour),'meta_keys'=>['fixture_custom']]];
+$activityCustom=static fn()=>MAD4B_SCP_Activity_Sync_Runtime::observe_wordpress_storage_identity(['field_bindings'=>[]],'fixture_custom',$activityCustomBinding);
+$activityCustomIdentity=$activityCustom();
+check($activityCustomIdentity['state']==='ACTIVITY_NATIVE_STORAGE_MATCH'&&$activityCustomIdentity['storage']==='jetengine_custom_post_meta','activity reader dynamically recognizes JetEngine custom physical storage');
+
 $customTargetBefore=MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_custom')['native_target_fingerprint'];
 $physicalCustom=static fn()=> $wpdb->get_row($wpdb->prepare("SELECT * FROM {$db->table()} WHERE object_ID=%d",$tour),ARRAY_A);
 $physicalCore=static fn()=> $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->postmeta} WHERE post_id=%d ORDER BY meta_id",$tour),ARRAY_A);
@@ -664,6 +680,7 @@ try {
  check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage($nativeAbility,$wrongSaved)===null,'prospective receipt refuses mismatched native state');
  check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage('fixture/unregistered',$saved)===null,'prospective receipt refuses unregistered ability');
  $wpdb->insert($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom','meta_value'=>'shadow']);
+ check($activityCustom()['state']!=='ACTIVITY_NATIVE_STORAGE_MATCH','activity review refuses overlapping core and custom storage');
  check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage($nativeAbility,$saved)===null,'prospective receipt refuses overlapping stores');
  $wpdb->delete($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom']);
 

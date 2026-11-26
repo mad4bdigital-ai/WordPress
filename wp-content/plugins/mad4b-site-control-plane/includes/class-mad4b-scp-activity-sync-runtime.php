@@ -159,6 +159,26 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
         return array( 'resource_id' => (string) $id, 'revision' => self::digest( $values ),
             'observed_at' => gmdate( 'Y-m-d\\TH:i:s\\Z' ), 'state' => 'present', 'fields' => $values );
     }
+    /** Compare the original logical reader with the original physical observer.
+     * A supplied binding is a review selector, not a grant or desired source. */
+    public static function observe_wordpress_storage_identity(array $source,string $field,array $binding):array {
+        $out=['contract'=>'mad4b.activity-native-storage-review.v1','state'=>'ACTIVITY_STORAGE_UNAVAILABLE','authorizing'=>false,'execution_ready'=>false,'write_routing_verified'=>false,'desired_value_verified'=>false];
+        if(!current_user_can('manage_options')||!is_callable(['MAD4B_SCP_Resource_Registry','observe_native_field_parity']))return $out;
+        $entity=$binding['entity_id']??null;
+        if(!is_string($entity)||!preg_match('/^[1-9][0-9]{0,17}$/D',$entity)||!is_string($binding['profile']['post_type']??null)||!is_array($binding['profile']['meta_keys']??null))return $out;
+        $selector=$source['field_bindings'][$field]['provider_field']??$field;
+        if(!is_string($selector)||!in_array($selector,$binding['profile']['meta_keys'],true))return $out;
+        $read=static fn()=>self::read_wordpress($source,[$field],$binding);
+        $physical=static fn()=>MAD4B_SCP_Resource_Registry::observe_native_field_parity((int)$entity,$selector);
+        $logical=$read();if(is_wp_error($logical))return $out;
+        $p=$physical();if(($p['state']??null)!=='SCALAR_VALUE_MATCH'){$out['state']='ACTIVITY_PHYSICAL_PARITY_UNQUALIFIED';return $out;}
+        if(($p['native_value_sha256']??null)!==hash('sha256',wp_json_encode($logical['fields'][$field])))return $out;
+        $again=$read();
+        if(is_wp_error($again)||$logical['revision']!==$again['revision']||$logical['fields']!==$again['fields']||$p!==$physical()){$out['state']='ACTIVITY_STORAGE_CHANGED';return $out;}
+        $out['state']='ACTIVITY_NATIVE_STORAGE_MATCH';$out['post_id']=(int)$entity;$out['field']=$field;$out['selector']=$selector;$out['value_revision']=$logical['revision'];
+        foreach(['storage','native_target_fingerprint','storage_row_identity_sha256','native_state_sha256'] as $key)$out[$key]=$p[$key];
+        $out['review_sha256']=self::digest($out);return $out;
+    }
     public static function write_wordpress( $source, $field, $value, $expected, $binding ) {
         $scope_fence = self::authorize_provider_write( $binding );
         if ( is_wp_error( $scope_fence ) ) return $scope_fence;
