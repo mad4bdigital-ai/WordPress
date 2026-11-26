@@ -66,3 +66,13 @@ connectivity or execution admission. A source-owner claim and the original
 signed release are still needed to install the candidate. Per-target
 operation admission is still needed before dispatch. Local and unmatched
 targets are reported separately rather than silently omitted.
+
+`prepare_original_release.py` hands the exact single-file router candidate
+to the existing Host Source ownership plan builder only after verifying
+the original setup gates, enrolled source/target claim, installed preimage
+and immutable Git blob. It returns the original read-only plan, not a
+publication grant. A missing claim or Original305 readiness blocks plan
+preparation; no owner registration, HOLD removal or policy write is
+attempted. The original scalar regression suite was also run against
+the exact installed baseline and the candidate in isolated temporary
+directories, with the existing binding-guard test mock retained.
