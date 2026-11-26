@@ -82,6 +82,16 @@ def resolve(company,environment,selected,hold_budget_seconds,deadline,*,expected
             raise ValueError('DATABASE_BACKUP_PREIMAGE_CHANGED')
     return context
 
+def resolve_for_review(company,environment,selected,hold_budget_seconds,deadline,*,registry,review_directory):
+    """Explicit review-only entry point; normal resolver and execution callers
+    remain unchanged. Handoff only after original target revalidation.
+    """
+    context=resolve(company,environment,selected,hold_budget_seconds,deadline)
+    from database_backup_review_bundle import prepare_event
+    return {'target_observation':observation(context),
+            'catalog_handoff':prepare_event(context['reviewed_plan'],registry,review_directory)}
+
+
 def observation(context):
     """Return a metadata-only summary, not raw target details or execution authority."""
     plan=context['reviewed_plan']

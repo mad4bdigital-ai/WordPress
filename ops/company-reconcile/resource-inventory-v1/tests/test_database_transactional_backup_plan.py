@@ -36,3 +36,34 @@ class BackupPlanTests(unittest.TestCase):
         self.assertEqual(self.run_plan([r['table'] for r in self.r['tables']])['table_count'],1200)
     def test_plan_digest_changes_with_scope(self):
         self.assertNotEqual(candidate(self.run_plan(['a']),'f'*64)['payload_sha256'],candidate(self.run_plan(['b']),'f'*64)['payload_sha256'])
+
+
+    def test_review_event_from_original_planner(self):
+        import os,tempfile
+        sys.path.insert(0,str(Path(__file__).resolve().parents[3]/'dynamic-operation-registry-v1'))
+        import catalog_observation as catalog
+        from registry import Registry
+        from database_backup_review_bundle import plan_review
+        parent=Path(__file__).resolve().parent
+        if os.geteuid()!=0:
+            self.skipTest('protected root-owned review fixture required')
+        try:
+            catalog._review_directory(parent)
+        except (OSError,ValueError):
+            self.skipTest('protected test directory required')
+        # Descriptor validation only; no enrollment or runtime authority.
+        reg=Registry.__new__(Registry);reg.manifests={}
+        with tempfile.TemporaryDirectory(dir=parent) as dest:
+            directory=Path(dest)
+            first=plan_review(self.i,self.t,self.r,['a','b'],30,reg,directory)
+            self.assertEqual(first['reviewed_plan'],self.run_plan())
+            self.assertEqual(first['catalog_handoff']['state'],'REVIEW_BUNDLE_PREPARED')
+            repeat=plan_review(self.i,self.t,self.r,['a','b'],30,reg,directory)
+            self.assertEqual(repeat['catalog_handoff']['state'],'EXACT_REVIEW_ALREADY_PRESENT')
+            self.assertEqual(first['catalog_handoff']['candidate_sha256'],repeat['catalog_handoff']['candidate_sha256'])
+            with self.assertRaisesRegex(ValueError,'BACKUP_REVIEW_EVENT_CONFLICT'):
+                plan_review(self.i,self.t,self.r,['a'],30,reg,directory)
+            self.assertEqual(catalog.reviewed_candidate_source(reg,directory)['rows'][0]['candidate_sha256'],
+                first['catalog_handoff']['candidate_sha256'])
+            self.assertFalse(repeat['catalog_handoff']['execution_performed'])
+            self.assertEqual(reg.manifests,{})
