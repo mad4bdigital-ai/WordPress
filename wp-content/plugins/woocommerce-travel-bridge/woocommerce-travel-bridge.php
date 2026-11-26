@@ -34,7 +34,7 @@ final class ETG_WooCommerce_Bridge {
     }
     public static function init() {
         add_action('rest_api_init', static function() {
-            register_rest_route('etg-commerce/v1', '/status', array('methods'=>'GET', 'permission_callback'=>static function(){return current_user_can('manage_woocommerce');}, 'callback'=>static function(){return rest_ensure_response(array('version'=>self::VERSION,'pricing_ready'=>false,'booking_ready'=>false,'hpos_enabled'=>get_option('woocommerce_custom_orders_table_enabled')==='yes'));}));
+            register_rest_route('etg-commerce/v1', '/status', array('methods'=>'GET', 'permission_callback'=>static function(){return current_user_can('manage_woocommerce');}, 'callback'=>static function(){return rest_ensure_response(array('version'=>self::VERSION,'pricing_ready'=>false,'booking_ready'=>false,'hpos_enabled'=>get_option('woocommerce_custom_orders_table_enabled')==='yes','internal_rate_store'=>Travel_Internal_Rate_Store::schema_status()));}));
         });
     }
 }
