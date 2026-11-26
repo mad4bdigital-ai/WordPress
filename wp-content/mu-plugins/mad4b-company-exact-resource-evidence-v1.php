@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Company Exact Resource Evidence
  * Description: Strict read-only, authenticated target resource evidence; no original authority or mutation.
- * Version: 1.0.2
+ * Version: 1.0.3
  */
 defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Company_Exact_Resource_Evidence_V1',false)) {
@@ -197,6 +197,37 @@ final class MAD4B_Company_Exact_Resource_Evidence_V1 {
             'raw_sensitive_metadata_emitted'=>false,'authorizing'=>false,'mutation_performed'=>false,
             'original_313_signed'=>false,'original_312_signed'=>false,'native_job_created'=>false,
             'native_filter_parity_certified'=>false];
+    }
+    /** Observe a committed physical sample using the original reader and
+     * transaction guard. Never reset shared caches or accept a caller lease.
+     */
+    public static function observe_committed_post(string $id):array {
+        $out=['contract'=>'mad4b.resource-committed-post-observation.v1','state'=>'READBACK_UNAVAILABLE',
+            'authorizing'=>false,'mutation_performed'=>false,'causal_effect_verified'=>false];
+        $guard='MAD4B_SCP_Database_Transaction_Guard';
+        if(!current_user_can('manage_options')||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||
+            !is_callable([$guard,'assert_no_external_transaction'])||$guard::assert_no_external_transaction()!==true)
+            return $out;
+        $schema='MAD4B_SCP_Schema';
+        if(!is_callable([$schema,'wordpress_resource_storage_status']))return $out;
+        $before=$schema::wordpress_resource_storage_status();
+        if(empty($before['ready']))return $out;
+        $lease=$guard::begin('resource_committed_observation',['outbox'],true);
+        if(is_wp_error($lease))return $out;
+        $facts=null;$closed=false;
+        try{
+            $facts=self::inspect_owned_post($id,$lease);
+            $after=$schema::wordpress_resource_storage_status();
+            if(empty($after['ready'])||$before['observation_sha256']!==$after['observation_sha256'])$facts=null;
+        }catch(Throwable $e){$facts=null;}
+        finally{$closed=$guard::rollback($lease)===true;}
+        if(!$closed){$out['state']='READBACK_TRANSACTION_UNCERTAIN';return $out;}
+        if(($facts['state']??null)!=='EXACT_RESOURCE_READ_ONLY_OBSERVED')return $out;
+        $out['state']='PHYSICAL_SAMPLE_OBSERVED';
+        foreach(['site_uuid','canonical_origin','environment','resource_key','ownership_scope',
+            'before_sha256','resource_manifest_sha256','company_preservation_sha256'] as $key)$out[$key]=$facts[$key];
+        $out['observation_sha256']=self::hash($out);
+        return $out;
     }
     /** Advisory, request-scoped parity observation. Never use a matching
      * sample as a grant or as proof that arbitrary filters are invariant.

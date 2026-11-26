@@ -102,7 +102,7 @@ phases="seed warm change verify"
 if [ "$provider" = typed-meta ]; then phases="seed warm change stale deliver verify rollback rollback-verify"; fi
 if [ "$provider" = route-delivery ]; then phases="seed warm enqueue first-recover verify uncertain uncertain-verify newer final"; fi
 if [ "$provider" = atomic-route ]; then phases="seed fault-content fault-ledger fault-head commit observe supersede deliver confirm fault-existing-head fault-owner inverse inverse-confirm"; fi
-if [ "$provider" = owned-evidence ]; then phases="seed warm filter-parity lock-closure inspect-rollback verify inspect-commit verify-commit"; fi
+if [ "$provider" = owned-evidence ]; then phases="seed warm filter-parity lock-closure inspect-rollback verify inspect-commit verify-commit reconcile-postimage"; fi
 if [ "$provider" = native-generation-race ]; then phases="seed legacy-race legacy-observe fenced-race fenced-observe actual-seed actual-advance actual-api actual-old-write actual-observe actual-repair actual-final writer-closure writer-observe"; fi
 if [ "$provider" = native-absence ]; then phases="seed warm absent outage recover"; fi
 if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm replay-verify delivery-outage delivery-apply delivery-confirm delivery-warm"; fi

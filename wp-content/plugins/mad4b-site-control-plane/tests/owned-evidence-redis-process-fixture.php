@@ -144,4 +144,39 @@ if($phase==='verify-commit'){
  ck($compare($reader::inspect('wordpress.post',(string)$id),get_option('fixture_evidence_postimage')),'independent committed digest matches');
  return;
 }
+if($phase==='reconcile-postimage'){
+ foreach(['canonicalization','database-failure-semantics','operation-journal','dynamic-recovery','resource-registry'] as $n)require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
+ $j=MAD4B_SCP_Operation_Journal::class;$recovery=MAD4B_SCP_Dynamic_Recovery::class;
+ $post=get_option('fixture_evidence_postimage');
+ $sample=$reader::observe_committed_post((string)$id);
+ ck($sample['state']==='PHYSICAL_SAMPLE_OBSERVED'&&$compare($sample,$post),'original committed physical sample matches postimage');
+ $target=array_intersect_key($sample,array_flip(['site_uuid','canonical_origin','environment','ownership_scope','company_preservation_sha256']));
+ $target+=['resource_id'=>(string)$id,'preimage_sha256'=>$baseline['before_sha256'],'postimage_sha256'=>$post['before_sha256'],'pre_manifest_sha256'=>$baseline['resource_manifest_sha256'],'post_manifest_sha256'=>$post['resource_manifest_sha256']];
+ $ctx=['operation_id'=>wp_generate_uuid4(),'operation_key'=>'fixture.postimage','operation_binding_sha256'=>hash('sha256','fixture-operation'),'hard_deadline_at'=>gmdate('c',time()+3600)];
+ $gen=$j::begin($ctx,'planned');ck(is_array($gen),'original journal genesis');
+ ck($recovery::observe_resource_postimage($ctx['operation_id'],$target)['state']==='TARGET_REFERENCE_NOT_OBSERVED','unbound target refused');
+ $digest=MAD4B_SCP_Canonicalization::digest('resource-postimage-target:v1',$target);
+ $e=MAD4B_SCP_Resource_Registry::summarize_effect_observation([['kind'=>'table','name'=>'postmeta']]);
+ $ref=$j::record_effect_observation($ctx,1,$gen['event_sha256'],['scope'=>'immediate','resource_set_sha256'=>$digest,'observation_sha256'=>$e['observation_sha256'],'job_identity_sha256'=>null]);
+ ck(is_array($ref),'target reference recorded on original journal');
+ $out=$recovery::observe_resource_postimage($ctx['operation_id'],$target);
+ ck($out['state']==='POSTIMAGE_MATCH'&&!$out['causal_effect_verified']&&!$out['execution_receipt_eligible']&&!$out['retry_authorized'],'matching physical state not execution receipt');
+ ck($out['reference_event_sha256']===[$ref['event_sha256']],'comparison references original exact event');
+ $wrong=$target;$wrong['resource_id']=(string)($id+1);
+ ck($recovery::observe_resource_postimage($ctx['operation_id'],$wrong)['state']==='TARGET_REFERENCE_NOT_OBSERVED','different resource not accepted');
+ $lease=$guard::begin('fixture_postimage_nested',['outbox'],true);
+ ck(is_array($lease)&&$reader::observe_committed_post((string)$id)['state']==='READBACK_UNAVAILABLE'&&is_array($guard::observe_owned_transaction($lease)),'committed reader preserves caller transaction');
+ ck($guard::rollback($lease)===true,'caller rollback preserved');
+ ck($wpdb->update($wpdb->postmeta,['meta_value'=>'old'],['post_id'=>$id,'meta_key'=>'rate_title'])===1,'fixture restore preimage physically');
+ ck($recovery::observe_resource_postimage($ctx['operation_id'],$target)['state']==='PREIMAGE_MATCH','physical preimage distinguished despite warm cache');
+ ck($wpdb->update($wpdb->postmeta,['meta_value'=>'third'],['post_id'=>$id,'meta_key'=>'rate_title'])===1,'fixture other physical value');
+ ck($recovery::observe_resource_postimage($ctx['operation_id'],$target)['state']==='OTHER_PHYSICAL_STATE','other state requires review');
+ ck($wpdb->update($wpdb->postmeta,['meta_value'=>'new'],['post_id'=>$id,'meta_key'=>'rate_title'])===1,'fixture restore postimage');
+ update_option('mad4b_company_brand_kit',['color'=>'changed']);
+ ck($recovery::observe_resource_postimage($ctx['operation_id'],$target)['state']==='IDENTITY_OR_PRESERVATION_MISMATCH','preservation drift blocks comparison');
+ update_option('mad4b_company_brand_kit',['color'=>'fixture']);
+ ck($recovery::observe_resource_postimage($ctx['operation_id'],$target)['state']==='POSTIMAGE_MATCH','restored fixture postimage matches');
+ ck((int)$j::head($ctx['operation_id'])['latest_sequence']===2,'comparison does not append or advance operation');
+ return;
+}
 throw new RuntimeException('invalid fixture phase');

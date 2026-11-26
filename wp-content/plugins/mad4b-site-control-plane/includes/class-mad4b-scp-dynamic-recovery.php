@@ -37,6 +37,50 @@ final class MAD4B_SCP_Dynamic_Recovery {
 		);
 	}
 
+	/** Read-only comparison of an exact journal-bound expected postimage.
+	 * The caller-supplied target is not a signed plan or ownership proof.
+	 */
+	public static function observe_resource_postimage(string $operation_id, array $target):array {
+		$out=['contract'=>'mad4b.resource-postimage-comparison.v1','state'=>'READBACK_UNAVAILABLE',
+			'authorizing'=>false,'mutation_performed'=>false,'causal_effect_verified'=>false,
+			'retry_authorized'=>false,'execution_receipt_eligible'=>false];
+		$keys=['site_uuid','canonical_origin','environment','resource_id','ownership_scope','preimage_sha256',
+			'postimage_sha256','pre_manifest_sha256','post_manifest_sha256','company_preservation_sha256'];
+		if(!current_user_can('manage_options')||count($target)!==count($keys)||array_diff($keys,array_keys($target)))return $out;
+		foreach($keys as $key)if(!is_string($target[$key])||strlen($target[$key])>512)return $out;
+		foreach(['preimage_sha256','postimage_sha256','pre_manifest_sha256','post_manifest_sha256','company_preservation_sha256'] as $key)
+			if(!preg_match('/^[a-f0-9]{64}$/D',$target[$key]))return $out;
+		if(!preg_match('/^[1-9][0-9]{0,9}$/D',$target['resource_id']))return $out;
+		$digest=MAD4B_SCP_Canonicalization::digest('resource-postimage-target:v1',$target);
+		if(is_wp_error($digest))return $out;
+		$j='MAD4B_SCP_Operation_Journal';$reader='MAD4B_Company_Exact_Resource_Evidence_V1';
+		if(!is_callable([$j,'trace'])||!is_callable([$reader,'observe_committed_post']))return $out;
+		$head=$j::head($operation_id);$trace=$j::trace($operation_id,1000);
+		if(is_wp_error($head)||is_wp_error($trace)||empty($trace['complete'])||empty($trace['chain_valid'])||
+			$trace['count']!==(int)$head['latest_sequence']||
+			($trace['events'][$trace['count']-1]['event_sha256']??null)!==$head['latest_event_sha256'])return $out;
+		$references=[];
+		foreach($trace['events'] as $event){
+			$m=$event['safe_metadata'];
+			if($event['event_type']==='resource_effect_observed'&&($m['scope']??null)==='immediate'&&
+				($m['resource_set_sha256']??null)===$digest)$references[]=$event['event_sha256'];
+		}
+		if(!$references){$out['state']='TARGET_REFERENCE_NOT_OBSERVED';return $out;}
+		$sample=$reader::observe_committed_post($target['resource_id']);
+		$after=$j::head($operation_id);
+		if(is_wp_error($after)||$after!==$head){$out['state']='JOURNAL_CHANGED_DURING_READBACK';return $out;}
+		if(($sample['state']??null)!=='PHYSICAL_SAMPLE_OBSERVED')return $out;
+		foreach(['site_uuid','canonical_origin','environment','ownership_scope','company_preservation_sha256'] as $key)
+			if($target[$key]!==$sample[$key]){$out['state']='IDENTITY_OR_PRESERVATION_MISMATCH';return $out;}
+		if($sample['resource_key']!=='wordpress.post:'.$target['resource_id'])return $out;
+		$pre=$sample['before_sha256']===$target['preimage_sha256']&&$sample['resource_manifest_sha256']===$target['pre_manifest_sha256'];
+		$post=$sample['before_sha256']===$target['postimage_sha256']&&$sample['resource_manifest_sha256']===$target['post_manifest_sha256'];
+		$out['state']=$pre&&$post?'UNCHANGED_TARGET_MATCH':($post?'POSTIMAGE_MATCH':($pre?'PREIMAGE_MATCH':'OTHER_PHYSICAL_STATE'));
+		$out['target_sha256']=$digest;$out['journal_head_sha256']=$head['latest_event_sha256'];
+		$out['reference_event_sha256']=$references;$out['physical_observation_sha256']=$sample['observation_sha256'];
+		$out['operation_id']=$trace['operation_id'];
+		return $out;
+	}
 	public static function plan(array $input){
 		$operation_id=isset($input['operation_id'])?(string)$input['operation_id']:'';
 		$inspect=self::inspect($operation_id);
