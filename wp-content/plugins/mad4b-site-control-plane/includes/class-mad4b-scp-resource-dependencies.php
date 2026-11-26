@@ -228,7 +228,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 			return ['graphs'=>$graphs,'members'=>array_values($members),'blockers'=>array_keys($blockers)];
 		};
 		$before=$read();if($before===null)return $out;
-		$out['root_ids']=$roots;$out['candidate_members']=$before['members'];$out['discovery_blockers']=$before['blockers'];
+		$out['root_ids']=$roots;$out['depth_limit']=$depth;$out['candidate_members']=$before['members'];$out['discovery_blockers']=$before['blockers'];
 		$out['discovery_sha256']=hash('sha256',serialize($before));
 		if(count($before['members'])>20){$out['state']='CANDIDATE_SET_LIMIT';return $out;}
 		$sample=$reader::observe_committed_resource_set($before['members']);

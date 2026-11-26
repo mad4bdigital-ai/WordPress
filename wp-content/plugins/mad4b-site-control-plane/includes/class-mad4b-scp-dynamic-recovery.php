@@ -144,6 +144,79 @@ final class MAD4B_SCP_Dynamic_Recovery {
 		$out['operation_id']=$trace['operation_id'];
 		return $out;
 	}
+	/** Candidate samples are unsigned observations, not historical proof.
+	 * Never convert a changed discovery boundary into creation/deletion. */
+	public static function compare_cross_storage_samples(array $before,array $after):array {
+		$out=['contract'=>'mad4b.cross-storage-delta.v1','state'=>'SAMPLE_INVALID',
+			'authorizing'=>false,'execution_ready'=>false,'causal_effect_verified'=>false,
+			'effect_closure_verified'=>false,'snapshot_certified'=>false];
+		if(!current_user_can('manage_options'))return $out;
+		$identity=['site_uuid','canonical_origin','environment','company_preservation_sha256'];
+		$index=static function(array $s)use($identity){
+			$sha=$s['observation_sha256']??null;unset($s['observation_sha256']);
+			if(!is_string($sha)||!hash_equals($sha,hash('sha256',serialize($s)))||
+				($s['contract']??null)!=='mad4b.cross-storage-candidate-evidence.v1'||
+				($s['state']??null)!=='CANDIDATE_PHYSICAL_SET_OBSERVED'||
+				!is_array($s['root_ids']??null)||!is_int($s['depth_limit']??null)||
+				!is_array($s['discovery_blockers']??null)||!is_string($s['discovery_sha256']??null))return null;
+			$p=$s['physical_observation']??null;
+			if(!is_array($p)||($p['state']??null)!=='PHYSICAL_SET_SAMPLE_OBSERVED'||
+				($p['contract']??null)!=='mad4b.resource-committed-typed-set-observation.v1')return null;
+			$ps=$p['observation_sha256']??null;unset($p['observation_sha256']);
+			$json=wp_json_encode($p,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+			if(!is_string($ps)||!is_string($json)||!hash_equals($ps,hash('sha256',$json)))return null;
+			$rows=$p['resources']??null;$members=$s['candidate_members']??null;
+			if(!is_array($rows)||!array_is_list($rows)||!$rows||count($rows)>20||
+				!is_array($members)||!array_is_list($members)||count($members)!==count($rows))return null;
+			$index=[];$site=null;
+			foreach($rows as $i=>$r){
+				if(!is_array($r)||($r['state']??null)!=='EXACT_RESOURCE_READ_ONLY_OBSERVED')return null;
+				foreach(array_merge($identity,['resource_type','resource_id','resource_key','ownership_scope','before_sha256','resource_manifest_sha256']) as $k)
+					if(!is_string($r[$k]??null)||strlen($r[$k])>512||$r[$k]==='')return null;
+				foreach(['before_sha256','resource_manifest_sha256','company_preservation_sha256'] as $k)
+					if(!preg_match('/^[a-f0-9]{64}$/D',$r[$k]))return null;
+				$key=$r['resource_type'].':'.$r['resource_id'];
+				if($r['resource_key']!==$key||isset($index[$key])||$members[$i]!==['resource_type'=>$r['resource_type'],'resource_id'=>$r['resource_id']])return null;
+				$local=array_intersect_key($r,array_flip($identity));
+				if($site!==null&&$local!==$site)return null;
+				$site=$local;$index[$key]=$r;
+			}
+			return ['site'=>$site,'rows'=>$index,'roots'=>$s['root_ids'],'depth'=>$s['depth_limit'],'blockers'=>$s['discovery_blockers'],'graph'=>$s['discovery_sha256']];
+		};
+		$a=$index($before);$b=$index($after);
+		if(!$a||!$b)return $out;
+		if($a['site']!==$b['site']){$out['state']='IDENTITY_OR_PRESERVATION_MISMATCH';return $out;}
+		if($a['roots']!==$b['roots']||$a['depth']!==$b['depth']){$out['state']='DISCOVERY_SCOPE_MISMATCH';return $out;}
+		$keys=array_unique(array_merge(array_keys($a['rows']),array_keys($b['rows'])));sort($keys,SORT_STRING);
+		$changes=[];$targets=[];$sameSet=true;
+		foreach($keys as $key){
+			$x=$a['rows'][$key]??null;$y=$b['rows'][$key]??null;
+			if(!$x||!$y){$sameSet=false;$changes[]=['resource_key'=>$key,'state'=>$x?'CANDIDATE_NOT_REDISCOVERED':'CANDIDATE_NEWLY_DISCOVERED'];continue;}
+			if($x['ownership_scope']!==$y['ownership_scope']){$out['state']='IDENTITY_OR_PRESERVATION_MISMATCH';return $out;}
+			$same=$x['before_sha256']===$y['before_sha256']&&$x['resource_manifest_sha256']===$y['resource_manifest_sha256'];
+			$changes[]=['resource_key'=>$key,'state'=>$same?'OBSERVED_UNCHANGED':'OBSERVED_STATE_CHANGED'];
+			$targets[]=array_intersect_key($x,array_flip(array_merge($identity,['resource_type','resource_id','ownership_scope'])))+
+				['preimage_sha256'=>$x['before_sha256'],'postimage_sha256'=>$y['before_sha256'],
+				 'pre_manifest_sha256'=>$x['resource_manifest_sha256'],'post_manifest_sha256'=>$y['resource_manifest_sha256']];
+		}
+		$out['state']=$sameSet?'SAME_CANDIDATE_SET_COMPARED':'CANDIDATE_MEMBERSHIP_CHANGED';
+		$out['resources']=$changes;$out['graph_changed']=$a['graph']!==$b['graph'];
+		$out['before_blockers']=$a['blockers'];$out['after_blockers']=$b['blockers'];
+		$out['before_observation_sha256']=$before['observation_sha256'];$out['after_observation_sha256']=$after['observation_sha256'];
+		// Never offer a truncated intersection as a complete target set.
+		if($sameSet){
+			$digest=MAD4B_SCP_Canonicalization::digest('resource-typed-postimage-target-set:v1',$targets);
+			if(is_wp_error($digest))return $out;
+			$out['targets']=$targets;$out['target_sha256']=$digest;
+		}
+		return $out;
+	}
+	public static function observe_cross_storage_postimage(string $operation_id,array $before,array $after):array {
+		$delta=self::compare_cross_storage_samples($before,$after);
+		if(($delta['state']??null)!=='SAME_CANDIDATE_SET_COMPARED'||empty($delta['targets']))return $delta;
+		$delta['journal_comparison']=self::observe_typed_resource_postimage_set($operation_id,$delta['targets']);
+		return $delta;
+	}
 	public static function plan(array $input){
 		$operation_id=isset($input['operation_id'])?(string)$input['operation_id']:'';
 		$inspect=self::inspect($operation_id);
