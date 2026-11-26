@@ -277,6 +277,27 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 		if(self::state_hash($current)!==($r['after_sha256']??null)){$out['state']='RECORDED_POSTIMAGE_NOT_CURRENT';return $out;}
 		$observed=self::observe_verified_readback($adapter,$ability,$mutation,$targetType,$targetId,$target,$p['state'],$current,(string)($r['before_sha256']??''),(string)$r['after_sha256']);
 		if(is_wp_error($observed)||!$observed['native_state_matches']||$r!==MAD4B_SCP_Mutation_Manager::get($mutation))return $out;
+		if(array_key_exists('storage_preimage',$p)){
+			$out['state']='RECORDED_STORAGE_EVIDENCE_MISMATCH';
+			$old=$p['storage_preimage'];if(!is_array($old))return $out;
+			$copy=$old;unset($copy['evidence_sha256']);
+			if(($old['evidence_sha256']??null)!==hash('sha256',serialize($copy)))return $out;
+			try{$now=self::observe_scalar_storage_preimage($ability,['target'=>$target,'state'=>$current]);}catch(Throwable $e){$now=null;}
+			if($now===null||array_keys($old)!==array_keys($now)||$old['native_state_sha256']!==$r['before_sha256']||
+				$now['native_state_sha256']!==$r['after_sha256'])return $out;
+			foreach(['field_state_sha256','inventory_observation_sha256','native_state_sha256','evidence_sha256'] as $k){
+				if(!is_string($old[$k])||!preg_match('/^[a-f0-9]{64}$/D',$old[$k]))return $out;
+				unset($copy[$k],$now[$k]);
+			}
+			if($copy!==$now||$r!==MAD4B_SCP_Mutation_Manager::get($mutation))return $out;
+			$out['recorded_storage_identity_matches']=true;
+			$out['recorded_storage_evidence_sha256']=$old['evidence_sha256'];
+			$out['recorded_field_state_sha256']=$old['field_state_sha256'];
+			$out['recorded_inventory_sha256']=$old['inventory_observation_sha256'];
+			$out['resource_identity_sha256']=$old['resource_identity_sha256'];
+			$out['storage_row_identity_sha256']=$old['storage_row_identity_sha256'];
+			$out['registration_sha256']=$old['registration_sha256'];
+		}
 		$out['state']='RECORDED_SCALAR_PREIMAGE_MATCHED';$out['mutation_id']=$mutation;
 		$out['journal_payload_sha256']=$observed['journal_payload_sha256'];$out['recorded_before_sha256']=$r['before_sha256'];$out['recorded_after_sha256']=$r['after_sha256'];
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;

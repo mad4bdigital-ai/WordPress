@@ -607,6 +607,22 @@ try {
 
  $wpdb->update($mutations,['rollback_payload'=>$envelope,'rollback_payload_sha256'=>hash('sha256',$envelope)],['mutation_id'=>$metaMutation]);
  check(MAD4B_SCP_Reversible_Adapter_Mutations::can_undo_record(MAD4B_SCP_Mutation_Manager::get($metaMutation))&&$observePreimage()['state']==='RECORDED_SCALAR_PREIMAGE_MATCHED','extended stored rollback envelope compatible with original decoder');
+
+ $joinedStorage=$observePreimage();
+ check($joinedStorage['recorded_storage_identity_matches']===true&&$joinedStorage['storage_row_identity_sha256']===$customReview['storage_row_identity_sha256']&&$joinedStorage['recorded_field_state_sha256']===$customReview['prior_field_state_sha256'],'historical recorded identity matches current physical row and prior field digest');
+ check(!$joinedStorage['historical_storage_identity_verified']&&!$joinedStorage['desired_value_verified']&&!$joinedStorage['authorizing'],'local journal match does not certify historical authenticity or desired repair');
+ $badEnvelope=$envelopeDecoded;$badEnvelope['storage_preimage']['storage_row_identity_sha256']=str_repeat('0',64);
+ $badJson=$encode($badEnvelope);$wpdb->update($mutations,['rollback_payload'=>$badJson,'rollback_payload_sha256'=>hash('sha256',$badJson)],['mutation_id'=>$metaMutation]);
+ check($observePreimage()['state']==='RECORDED_STORAGE_EVIDENCE_MISMATCH','inner storage evidence digest corruption refused even with updated outer digest');
+ $badReceipt=$badEnvelope['storage_preimage'];unset($badReceipt['evidence_sha256']);$badReceipt['evidence_sha256']=hash('sha256',serialize($badReceipt));$badEnvelope['storage_preimage']=$badReceipt;
+ $badJson=$encode($badEnvelope);$wpdb->update($mutations,['rollback_payload'=>$badJson,'rollback_payload_sha256'=>hash('sha256',$badJson)],['mutation_id'=>$metaMutation]);
+ check($observePreimage()['state']==='RECORDED_STORAGE_EVIDENCE_MISMATCH','self-consistent but wrong physical identity refused');
+ $wpdb->update($mutations,['rollback_payload'=>$envelope,'rollback_payload_sha256'=>hash('sha256',$envelope)],['mutation_id'=>$metaMutation]);
+ $wpdb->insert($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom','meta_value'=>'shadow']);
+ check($observePreimage()['state']==='RECORDED_STORAGE_EVIDENCE_MISMATCH','historical storage join refuses current overlapping stores');
+ $wpdb->delete($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom']);
+ check($observePreimage()===$joinedStorage,'historical identity match restored after removing fixture overlap');
+
  $wpdb->update($mutations,['rollback_payload'=>$metaPayload,'rollback_payload_sha256'=>hash('sha256',$metaPayload)],['mutation_id'=>$metaMutation]);
 
  $wpdb->update($mutations,['rollback_payload'=>$metaPayload.' '],['mutation_id'=>$metaMutation]);
