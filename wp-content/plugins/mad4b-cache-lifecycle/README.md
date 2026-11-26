@@ -73,3 +73,27 @@ The callback is synthetic, not LiteSpeed or an independent provider receipt.
 Redis socket outage, simultaneous processes, ambiguous COMMIT, commercial
 atomic enqueue, and actual tenant dependency delivery are not qualified by
 this sequential fixture. No live install, cache purge or commercial write.
+
+## 1.0.10 shared route intent construction and atomic fixture
+
+The existing enqueue path now uses build_route_intents() to construct its
+route rows without persistence or delivery. It is not an authority, mutation
+or generic SQL interface. The existing isolated process runner adds atomic-route
+mode: 44 checks across nine PHP processes, using the original ledger and
+runtime recovery, with a fixed synthetic serialized metadata row and
+fixture-only transaction SQL. Independent connections verify that the typed
+data and READY intent commit together or roll back together. Simulated exit
+before delivery leaves both persisted; the original runtime recovers the
+intent despite a stale Redis view. Inverse exchange creates a distinct
+revision and restores the exact bytes. The existing 43-check real route
+delivery fixture and 93 source/behavior checks also passed.
+
+The production enqueue still owns its separate transaction. The fixture is
+not a production commercial outbox implementation, and no caller-transaction
+write interface or new commercial provider was introduced. The existing
+Control Plane transaction guard must be integrated with an independently
+qualified owner operation, including physical storage topology, exact
+scope and transaction ownership, cache effects, and receipt verification.
+The callback is synthetic, not LiteSpeed. Ambiguous commit, concurrent
+claims and actual tenant dependency coverage remain open. No live data,
+authority, cache configuration or installation changed.

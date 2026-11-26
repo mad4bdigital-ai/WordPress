@@ -5,7 +5,7 @@
 if (!defined('ABSPATH')) exit;
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.9';
+ const VERSION='1.0.10';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -396,14 +396,27 @@ final class MAD4B_Cache_Lifecycle_V1 {
   wp_cache_delete($name,'options');
   return true;
  }
+ /** Construct route intent rows only; no storage, dispatch or authority.
+  * Inputs must be the existing dependency owner's resolved safe URLs.
+  * Consumers still need an admitted mutation and its transaction owner.
+  */
+ public static function build_route_intents(array $urls,string $reason='content_change'):array {
+  $rows=[];$now=time();
+  foreach(array_values(array_unique(array_filter($urls,[__CLASS__,'safe_url']))) as $url){
+   $key=self::key($url);
+   $rows[$key]=['url'=>$url,'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),
+    'state'=>'PENDING_INVALIDATION','updated'=>$now,'reason'=>sanitize_key($reason),
+    'expect_absent'=>isset(self::$removed[$key]),'delivery_state'=>'READY'];
+  }
+  return $rows;
+ }
  public static function queue_urls($urls,$reason='content_change'){
   $safe=array_values(array_unique(array_filter($urls,[__CLASS__,'safe_url'])));if(!$safe)return [];
   if(self::ledger_connection(false)===null){error_log('MAD4B_CACHE_LIFECYCLE_CALLER_TRANSACTION');return [];}
   add_option(self::OPTION,[],'','no');
-  $created=[];
-  $ok=self::mutate_route_ledger(static function(array $rows)use($safe,$reason,&$created){
-   $now=time();
-   foreach($safe as $url){$key=self::key($url);$rows[$key]=['url'=>$url,'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),'state'=>'PENDING_INVALIDATION','updated'=>$now,'reason'=>sanitize_key($reason),'expect_absent'=>isset(self::$removed[$key]),'delivery_state'=>'READY'];$created[$key]=$rows[$key];}
+  $created=self::build_route_intents($safe,$reason);
+  $ok=self::mutate_route_ledger(static function(array $rows)use($created){
+   $now=time();$rows=array_replace($rows,$created);
    foreach($rows as $key=>$row)if(($row['state']??'')==='VERIFIED'&&($row['updated']??0)<$now-30*DAY_IN_SECONDS)unset($rows[$key]);
    return $rows;
   });

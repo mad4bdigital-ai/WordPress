@@ -1,0 +1,100 @@
+<?php
+/** Real WP core / MariaDB / fixture Redis. Synthetic records only. */
+if(PHP_SAPI!=='cli'||__DIR__!=='/fixture-wp'||file_exists(__DIR__.'/wp-config.php')||!file_exists('/fixture-socket/db.sock')||defined('ABSPATH'))throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
+define('ABSPATH',__DIR__.'/');
+define('DB_NAME','resource_fixture');define('DB_USER','root');define('DB_PASSWORD','');
+define('DB_HOST','localhost:/fixture-socket/db.sock');define('DB_CHARSET','utf8mb4');define('DB_COLLATE','');
+define('WP_INSTALLING',true);define('MAD4B_JE_ISOLATED_FIXTURE',true);define('WP_DEBUG',false);define('DISABLE_WP_CRON',true);
+define('WP_HOME','http://fixture.invalid');define('WP_SITEURL','http://fixture.invalid');
+$table_prefix='fixture_';$_SERVER['HTTP_HOST']='fixture.invalid';$_SERVER['REQUEST_URI']='/';$_SERVER['REQUEST_METHOD']='GET';$_SERVER['SERVER_PROTOCOL']='HTTP/1.1';
+require ABSPATH.'wp-settings.php';require_once ABSPATH.'wp-admin/includes/upgrade.php';
+global $wpdb;
+function ck($ok,$name){if(!$ok)throw new RuntimeException($name);echo "PASS $name\n";}
+ck($wpdb->get_var('SELECT DATABASE()')==='resource_fixture'&&wp_using_ext_object_cache()&&defined('MAD4B_CI_REDIS_OBJECT_CACHE'),'isolated database and Redis fixture');
+
+$phase=$argv[1]??'';$c=MAD4B_Cache_Lifecycle_V1::class;
+$url='https://fixture.invalid/atomic-tour/';$field='_fixture_vehicle_reference';
+$before=['hiace'=>1400,'luxury_7_seats'=>1600,'limousine'=>1300,'coaster'=>2600,'bus'=>4650];
+$after=$before;[$after['hiace'],$after['luxury_7_seats']]=[$after['luxury_7_seats'],$after['hiace']];
+if($phase==='seed'){
+ ck((int)$wpdb->get_var('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()')===0,'empty fixture database');
+ make_db_current_silent('all');update_option('siteurl','https://fixture.invalid');update_option('home','https://fixture.invalid');
+ add_option('mad4b_cache_lifecycle_routes_v1',[],'','no');
+ add_option('fixture_delivery_calls',0,'','no');
+ register_post_type('fixture_transport',['public'=>false]);
+ $id=wp_insert_post(['post_type'=>'fixture_transport','post_status'=>'draft','post_title'=>'Atomic fixture'],true);
+ ck(is_int($id)&&$id>0,'synthetic post created');
+ $mid=add_post_meta($id,$field,$before,true);ck(is_int($mid)&&$mid>0,'synthetic array created');
+ add_option('fixture_atomic_ids',[$id,$mid],'','no');
+}
+wp_installing(false);
+require ABSPATH.'wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php';
+[$id,$mid]=get_option('fixture_atomic_ids');
+$key=$c::key($url);
+$observer=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+$state=static function($db)use($wpdb,$c,$mid){
+ $v=$db->get_var($db->prepare("SELECT meta_value FROM {$wpdb->postmeta} WHERE meta_id=%d",$mid));
+ $r=$db->get_var($db->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$c::OPTION));
+ return [$v,$r];
+};
+$read=static fn()=>$c::read_route_ledger();
+$hook=static function()use($c,$url,$key){
+ add_action('litespeed_purge_url',static function($target)use($c,$url,$key){
+  ck($target===$url&&$c::read_route_ledger()[$key]['delivery_state']==='ENTERED'&&$c::ledger_connection(false)!==null,'synthetic provider sees committed intent outside transaction');
+  update_option('fixture_delivery_calls',1+(int)get_option('fixture_delivery_calls'),false);
+ });
+};
+$exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,$mid,$field,$url,$key){
+ // Fixture-only SQL, fixed synthetic row and known fixture database. No runtime write adapter.
+ $original=$state($observer);
+ $intent=$c::build_route_intents([$url],'fixture_atomic_change');
+ ck(count($intent)===1&&$intent[$key]['delivery_state']==='READY'&&$state($observer)===$original,'shared builder has no persistent effect');
+ ck($wpdb->query('START TRANSACTION')!==false,'fixture transaction starts');
+ try{
+  $n=$wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE meta_id=%d AND post_id=%d AND BINARY meta_key=BINARY %s AND BINARY meta_value=BINARY %s",serialize($to),$mid,$id,$field,serialize($from)));
+  if($n!==1)throw new RuntimeException('fixture exact preimage mismatch');
+  if($fault==='content')throw new RuntimeException('injected fixture content failure');
+  $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",$c::OPTION));
+  $rows=maybe_unserialize($raw);
+  if(!is_array($rows))throw new RuntimeException('invalid fixture ledger');
+  $next=array_replace($rows,$intent);
+  if($wpdb->update($wpdb->options,['option_value'=>serialize($next)],['option_name'=>$c::OPTION])!==1)throw new RuntimeException('fixture ledger failure');
+  ck($state($observer)===$original,'independent connection sees neither uncommitted change');
+  if($fault==='ledger')throw new RuntimeException('injected fixture ledger failure');
+  ck($wpdb->query('COMMIT')!==false,'both fixture state changes commit');
+  ck($state($observer)===[serialize($to),serialize($next)],'independent connection observes both committed changes');
+ }catch(Throwable $e){
+  if((string)$wpdb->get_var('SELECT @@in_transaction')==='1')$wpdb->query('ROLLBACK');
+  if($fault===''||$e->getMessage()!=='injected fixture '.$fault.' failure')throw $e;
+  ck($state($observer)===$original,'both fixture state changes rolled back '.$fault);
+ }
+};
+switch($phase){
+ case 'seed':
+  foreach([$wpdb->postmeta,$wpdb->options] as $table)ck($wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table))==='InnoDB','transactional fixture table '.$table);
+  ck($state($observer)===[serialize($before),serialize([])],'initial physical state');break;
+ case 'fault-content':$exchange($before,$after,'content');break;
+ case 'fault-ledger':$exchange($before,$after,'ledger');break;
+ case 'commit':
+  ck(get_option($c::OPTION)===[],'warm old option before commit');
+  $exchange($before,$after);
+  ck(get_option($c::OPTION)===[]&&$read()[$key]['delivery_state']==='READY','simulated process exit before cache invalidation or delivery');break;
+ case 'observe':
+  ck($state($observer)[0]===serialize($after)&&$read()[$key]['delivery_state']==='READY','fresh process recovers committed source and pending intent');
+  ck(get_option($c::OPTION)===[]&&(int)get_option('fixture_delivery_calls')===0,'stale cached ledger and zero dispatch');break;
+ case 'deliver':
+  $hook();$out=$c::recover_ready_delivery();
+  ck($out['returned']===1&&$read()[$key]['delivery_state']==='HOOK_RETURNED','original runtime recovers atomic fixture intent');break;
+ case 'confirm':
+  $hook();$out=$c::recover_ready_delivery();
+  ck($out['entered']===0&&(int)get_option('fixture_delivery_calls')===1,'no replay after independent process');
+  ck(get_option($c::OPTION)===$read()&&$state($observer)[0]===serialize($after),'corrected source and ledger independently observed');break;
+ case 'inverse':
+  $exchange($after,$before);ck($read()[$key]['delivery_state']==='READY','inverse creates distinct ready intent');break;
+ case 'inverse-confirm':
+  $hook();$out=$c::recover_ready_delivery();
+  ck($out['returned']===1&&(int)get_option('fixture_delivery_calls')===2,'inverse intent delivered independently');
+  ck($state($observer)[0]===serialize($before)&&get_option($c::OPTION)===$read(),'inverse exact bytes and current ledger');break;
+ default:throw new RuntimeException('invalid phase');
+}
+$observer->close();echo "ATOMIC_ROUTE_PHASE=$phase PASS\n";
