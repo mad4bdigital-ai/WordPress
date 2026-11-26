@@ -31,3 +31,18 @@ class NetworkBoundaryTests(unittest.TestCase):
         op=Mock()
         self.assertEqual(collect({key:self.i},p,{},key,op)['state'],'LOCAL_NATIVE_NETWORK_READER_NOT_ADMITTED')
         op.scoped_sql_runtime.assert_not_called()
+
+    def test_exact_owned_peer_matches_one_bridge(self):
+        self.p['established_ipv4_peer']={'source_sha256':'1'*64,'peer_sha256':'2'*64}
+        self.m['shared_networks'][0].update(app_ipv4_sha256='1'*64,database_ipv4_sha256='2'*64)
+        r=review(self.i,self.t,self.p,self.m,self.e)
+        self.assertTrue(r['established_ipv4_peer_matched'])
+        self.assertFalse(r['matched_network_internal'])
+        self.assertFalse(r['plaintext_policy_approved'])
+        self.p['established_ipv4_peer']['peer_sha256']='3'*64
+        self.assertFalse(review(self.i,self.t,self.p,self.m,self.e)['established_ipv4_peer_matched'])
+    def test_ambiguous_bridge_not_matched(self):
+        self.p['established_ipv4_peer']={'source_sha256':'1'*64,'peer_sha256':'2'*64}
+        self.m['shared_networks'][0].update(app_ipv4_sha256='1'*64,database_ipv4_sha256='2'*64)
+        self.m['shared_networks'].append(dict(self.m['shared_networks'][0]))
+        self.assertFalse(review(self.i,self.t,self.p,self.m,self.e)['established_ipv4_peer_matched'])

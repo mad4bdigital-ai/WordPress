@@ -2,14 +2,13 @@
 import json
 import subprocess
 import time
-import time
-import time
-import time
 import re
+import hashlib
+import ipaddress
 from compare import digest
 import live_inventory as live
 from database_backup_target import original_operator
-from database_schema_capture import target_key,available_read,available_read,available_read,available_read
+from database_schema_capture import target_key,available_read
 from database_native_declarations import _collect_fixed
 from database_connection_coverage import validate
 from database_wordpress_endpoint import verify_selected_endpoint
@@ -37,8 +36,14 @@ def snapshot(target):
         ids={row.get('NetworkID') for row in networks.values() if isinstance(row,dict)}
         if len(ids)!=len(networks) or not all(isinstance(n,str) and HEX.fullmatch(n) for n in ids):
             raise ValueError('DOCKER_NETWORK_IDENTITY_INVALID')
-        return sorted(ids),mode
-    a,am=container(app);b,bm=container(db)
+        addresses={}
+        for row in networks.values():
+            address=row.get('IPAddress')
+            if address:
+                ip=ipaddress.IPv4Address(address)
+                addresses[row['NetworkID']]=hashlib.sha256(ip.packed.hex().encode('ascii')).hexdigest()
+        return sorted(ids),mode,addresses
+    a,am,aa=container(app);b,bm,ba=container(db)
     ports=inspect('container',db,'{{json .NetworkSettings.Ports}}')
     if ports is not None and not isinstance(ports,dict):
         raise ValueError('DOCKER_PORT_METADATA_INVALID')
@@ -49,7 +54,8 @@ def snapshot(target):
         scope=inspect('network',n,'{{json .Scope}}')
         if not isinstance(driver,str) or type(internal) is not bool or not isinstance(scope,str):
             raise ValueError('DOCKER_NETWORK_METADATA_INVALID')
-        shared.append({'network_sha256':digest(n),'driver':driver,'internal':internal,'scope':scope})
+        shared.append({'network_sha256':digest(n),'driver':driver,'internal':internal,'scope':scope,
+                       'app_ipv4_sha256':aa.get(n),'database_ipv4_sha256':ba.get(n)})
     return {'app_network_count':len(a),'database_network_count':len(b),
             'app_host_network':am=='host','database_host_network':bm=='host',
             'database_published_port_count':sum(bool(v) for v in (ports or {}).values()),
@@ -65,6 +71,14 @@ def review(identity,target,profile,metadata,endpoint):
     local=any(n['driver']=='bridge' and n['scope']=='local' for n in shared)
     no_publish=metadata['database_published_port_count']==0
     candidate=local and no_publish and not metadata['app_host_network'] and not metadata['database_host_network']
+    peer=profile.get('established_ipv4_peer')
+    matched=[n for n in shared if isinstance(peer,dict)
+             and isinstance(peer.get('source_sha256'),str) and HEX.fullmatch(peer['source_sha256'])
+             and isinstance(peer.get('peer_sha256'),str) and HEX.fullmatch(peer['peer_sha256'])
+             and peer['source_sha256']==n.get('app_ipv4_sha256')
+             and peer['peer_sha256']==n.get('database_ipv4_sha256')
+             and n['driver']=='bridge' and n['scope']=='local']
+    exact=len(matched)==1
     return {'contract':'mad4b.database.network-boundary-observation.v1',
       'target':identity['company']+':'+identity['environment'],
       'state':'SHARED_LOCAL_BRIDGE_OBSERVED' if candidate else 'NETWORK_BOUNDARY_REVIEW_REQUIRED',
@@ -73,6 +87,8 @@ def review(identity,target,profile,metadata,endpoint):
       'database_published_port_count':metadata['database_published_port_count'],
       'app_network_count':metadata['app_network_count'],'database_network_count':metadata['database_network_count'],
       'network_metadata_sha256':digest(metadata),'tls_negotiated':profile['tls_negotiated'],
+      'established_ipv4_peer_matched':exact,
+      'matched_network_internal':matched[0]['internal'] if exact else None,
       'actual_packet_route_verified':False,'network_isolation_verified':False,
       'plaintext_policy_approved':False,'operational_transaction_ready':False,
       'authorizing':False,'mutation_performed':False}
@@ -87,7 +103,9 @@ def collect(registry,policy,bindings,key,op):
     target=op.scoped_sql_runtime(identity['company'],identity['environment'])
     target_key(target,identity)
     first=snapshot(target)
-    profile=validate(_collect_fixed(identity,policy,bindings[key],'database_connection_profile'),identity)
+    doc=_collect_fixed(identity,policy,bindings[key],'database_connection_profile')
+    profile=validate(doc,identity)
+    profile['established_ipv4_peer']=doc.get('established_ipv4_peer')
     endpoint=verify_selected_endpoint(target,profile)
     after=op.scoped_sql_runtime(identity['company'],identity['environment'])
     if target_key(after,identity)!=target_key(target,identity) or snapshot(after)!=first or op.authority()!=policy:
