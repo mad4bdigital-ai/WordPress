@@ -292,7 +292,7 @@ function recovery_phase($phase){
   $reconciler=MAD4B_Original313_Recovery_Commit_Review_V1::class;
   foreach(['production','staging'] as $env){
    $scopeProof=$proof+['company'=>'fixture-company','environment'=>$env,'operation_id'=>'company.code.release.receipt.reconcile',
-    'plan_sha256'=>str_repeat('a',64),'readback_sha256'=>str_repeat('b',64),'fixture_payload'=>'isolated only'];
+    'plan_sha256'=>str_repeat('a',64),'readback_sha256'=>str_repeat('b',64),'fixture_payload'=>'isolated only','site_uuid'=>'fixture-site','origin'=>'https://fixture.invalid','signature'=>'fixture-not-a-signature'];
    // Synthetic verification result is for storage mechanics only, never a signed admission.
    $checked=array_intersect_key($scopeProof,array_flip(['job_id','original_job_id','operation_id','plan_sha256','readback_sha256']))+['verified'=>true];
    $epoch=1700000000;
@@ -363,8 +363,25 @@ function recovery_phase($phase){
     $r=$classify(MAD4B_Original313_Option_Storage_Readback_V1::observe($fixtureNames));
     ck($r['state']==='EXACT_PREIMAGE_OBSERVED_HOLD'&&!$r['retry_allowed'],$env.' exact preimage holds without retry');
     // A separate explicit fixture attempt, not an automatic retry.
-    try{$run($certPlan,true);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
-    catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_COMMIT_UNCERTAIN_RECONCILE',$env.' committed without acknowledgement');}
+    $calls=0;
+    $dispatch=function()use($run,$certPlan,&$calls){$calls++;return $run($certPlan,true);};
+    $coordinated=MAD4B_Fixture_Native_Transaction::coordinate('/fixture-journal/'.$env,$scopeProof,'certificate_append',$fixtureNames,$certPlan,$dispatch);
+    ck($calls===1&&$coordinated['dispatch_attempted']&&$coordinated['dispatch_exception_observed'],$env.' journaled dispatch committed without acknowledgement');
+    ck($coordinated['review']['state']==='EXACT_POSTIMAGE_OBSERVED'&&$coordinated['cache']['state']==='CACHE_READBACK_MATCHED_OBSERVED'
+       &&!$coordinated['original_313_certified'],$env.' unified journal commit and cache reconciliation');
+    $again=MAD4B_Fixture_Native_Transaction::coordinate('/fixture-journal/'.$env,$scopeProof,'certificate_append',$fixtureNames,$certPlan,$dispatch);
+    ck($calls===1&&!$again['dispatch_attempted']&&!$again['retry_allowed']&&$again['review']['postimage_observed'],$env.' existing journal recovers without second dispatch');
+    $member=$fixtureNames['members'];$memberBytes=$certPost['members']['bytes'];
+    $st=$db->prepare("UPDATE fixture_options SET option_value='fixture-drift' WHERE option_name=?");
+    $st->bind_param('s',$member);$st->execute();$st->close();
+    try{
+     $drift=MAD4B_Fixture_Native_Transaction::coordinate('/fixture-journal/'.$env,$scopeProof,'certificate_append',$fixtureNames,$certPlan,$dispatch);
+     ck($calls===1&&$drift['review']['state']==='CONFLICT_OR_PARTIAL_HOLD'&&$drift['cache']===null&&!$drift['dispatch_attempted'],$env.' prior journal governs recovery despite storage drift');
+    }finally{
+     $st=$db->prepare('UPDATE fixture_options SET option_value=? WHERE option_name=?');
+     $st->bind_param('ss',$memberBytes,$member);$st->execute();$st->close();
+    }
+
     $read=MAD4B_Original313_Option_Storage_Readback_V1::observe($fixtureNames);
     $r=$classify($read);
     ck($r['state']==='EXACT_POSTIMAGE_OBSERVED'&&!$r['commit_attribution_verified']&&!$r['retry_allowed'],$env.' exact postimage reconciled without repeated write');

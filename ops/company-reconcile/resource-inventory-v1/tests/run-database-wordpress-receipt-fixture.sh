@@ -14,7 +14,9 @@ redis_name="$name-redis"
 cleanup() { if [ "$reader_started" = 1 ]; then docker rm -f "$reader_name" >/dev/null 2>&1 || true; fi; if [ "$redis_started" = 1 ]; then docker rm -f "$redis_name" >/dev/null 2>&1 || true; fi; if [ "$started" = 1 ]; then docker rm -f "$name" >/dev/null 2>&1 || true; fi; rm -rf -- "$t"; }
 trap cleanup EXIT
 chmod 755 "$t"
-mkdir "$t/socket" "$t/wp"
+mkdir "$t/socket" "$t/wp" "$t/journal"
+mkdir -m 700 "$t/journal/production" "$t/journal/staging"
+chown 33:33 "$t/journal/production" "$t/journal/staging"
 chmod 1777 "$t/socket"
 mkdir "$t/wp/wp-content" "$t/wp/wp-content/themes" "$t/wp/wp-content/plugins"
 cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
@@ -32,7 +34,7 @@ cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/compat/306-mad4b-ce
 cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/compat/305-mad4b-central-ssh-command-intake.php" "$t/wp/intake.php"
 cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-database-receipt-readback.php" "$t/wp/receipt-readback.php"
 cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-option-storage-readback.php" "$t/wp/"
-for component in option-storage-preflight receipt-recovery-readback receipt-only-finalizer dedicated-session-review database-endpoint-resolver option-trigger-review locked-storage-review atomic-option-mechanics atomic-transaction-lifecycle recovery-governance-review recovery-append-plan receipt-recovery-storage-transition recovery-commit-review receipt-cache-reconciliation; do
+for component in option-storage-preflight receipt-recovery-readback receipt-only-finalizer dedicated-session-review database-endpoint-resolver option-trigger-review locked-storage-review atomic-option-mechanics atomic-transaction-lifecycle recovery-governance-review recovery-append-plan receipt-recovery-storage-transition recovery-commit-review receipt-cache-reconciliation recovery-journal recovery-coordinator; do
  cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-$component.php" "$t/wp/"
 done
 cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/diagnostics/313-mad4b-broker-remote-ssh-diagnostic.php" "$t/wp/broker-diagnostic.php"
@@ -54,7 +56,7 @@ run_phase(){
  local phase=$1; shift
  local network=none
  if [ "$phase" = tcp_readback ]; then network="container:$name"; fi
- docker run --rm --pull=never --network="$network" --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly "$@" --entrypoint php sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 /fixture-wp/test.php "$phase" > "$t/$phase.log"
+ docker run --rm --pull=never --network="$network" --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --mount type=bind,source="$t/journal",target=/fixture-journal "$@" --entrypoint php sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 /fixture-wp/test.php "$phase" > "$t/$phase.log"
  cat "$t/$phase.log"
  grep -Fxq "PHASE_COMPLETE=$phase" "$t/$phase.log"
 }

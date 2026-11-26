@@ -2,7 +2,7 @@
 /** Shared transaction mechanics for the isolated fixture, not a live executor. */
 defined('ABSPATH') || exit;
 require_once __DIR__.'/class-mad4b-original313-atomic-transaction-lifecycle.php';
-require_once __DIR__.'/class-mad4b-original313-receipt-cache-reconciliation.php';
+require_once __DIR__.'/class-mad4b-original313-recovery-coordinator.php';
 final class MAD4B_Fixture_Native_Transaction {
     private static function scope():void {
         global $wpdb;
@@ -12,7 +12,13 @@ final class MAD4B_Fixture_Native_Transaction {
             throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
     }
     use MAD4B_Original313_Atomic_Transaction_Lifecycle_V1;
-    use MAD4B_Original313_Receipt_Cache_Reconciliation_V1;
+    use MAD4B_Original313_Recovery_Coordinator_V1;
+    public static function coordinate(string $directory,array $proof,string $phase,array $names,array $plan,callable $dispatch):array {
+        self::scope();
+        if(!in_array($directory,['/fixture-journal/production','/fixture-journal/staging'],true))
+            throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
+        return self::journaled_recovery_attempt($directory,$proof,$phase,$names,$plan,$dispatch);
+    }
     public static function repair_cache(array $names,array $review,string $writer):array {
         self::scope();
         return self::reconcile_receipt_cache($names,$review,$writer);
