@@ -12,6 +12,19 @@ foreach($rows as $id=>$r){
     if(($a['query_type']??null)!=='terms'||($a['terms']['taxonomy']??null)!==array('package_levels')||($a['cache_query']??null)!==false||!empty($a['api_endpoint']))throw new RuntimeException('Unexpected query contract');
 }
 $before=hash('sha256',serialize($rows));
+$candidate_mode=defined('MAD4B_QUERY_CONTEXT_CANDIDATE_TEST')&&MAD4B_QUERY_CONTEXT_CANDIDATE_TEST;
+$candidate_hook=null;$candidate_hits=0;
+if($candidate_mode){
+    if(!class_exists('MAD4B_SCP_Native_Query_Context_Candidate',false))throw new RuntimeException('Candidate implementation required');
+    $contracts=array();
+    $q=$m->get_query_by_id(350);$contracts['350']=array('sha256'=>MAD4B_SCP_Native_Query_Context_Candidate::fingerprint($q),'argument'=>'include','taxonomy'=>'package_levels');
+
+    $candidate_hook=static function($q)use($contracts,&$candidate_hits){
+        if(MAD4B_SCP_Native_Query_Context_Candidate::apply($q,$contracts))$candidate_hits++;
+    };
+    add_action('jet-engine/query-builder/query/after-query-setup',$candidate_hook,PHP_INT_MAX);
+}
+
 $posts=get_posts(array('post_type'=>'tour-rates','post_status'=>array('publish','draft'),'numberposts'=>-1,'fields'=>'ids','suppress_filters'=>true,'orderby'=>'ID','order'=>'ASC'));
 $checker=new \Jet_Engine\Modules\Dynamic_Visibility\Condition_Checker();
 $conditions=\Jet_Engine\Modules\Dynamic_Visibility\Module::instance()->conditions;
@@ -88,8 +101,9 @@ try{
     if($original_lang)do_action('wpml_switch_language',$original_lang);
     $GLOBALS['post']=$original_post;
     if(is_object($original_object))$data->set_current_object($original_object);else $data->reset_current_object();
+    if($candidate_hook)remove_action('jet-engine/query-builder/query/after-query-setup',$candidate_hook,PHP_INT_MAX);
     remove_filter('query',$sql_guard,PHP_INT_MAX);remove_filter('pre_http_request',$http_guard,PHP_INT_MAX);
 }
 $after=array();foreach($m->data->get_raw() as $r)if(isset($rows[(int)$r['id']]))$after[(int)$r['id']]=$r;
 if($before!==hash('sha256',serialize($after)))throw new RuntimeException('Query definition drift');
-echo 'BEHAVIOR='.wp_json_encode(array('cases'=>count($posts),'stats'=>$stats,'mismatch_examples'=>$examples,'blocked_sql'=>$blocked_sql,'blocked_http'=>$blocked_http,'definition_unchanged'=>true,'behavioral_scope'=>'wpcli_native_terms_query_current_object','browser_verified'=>false,'authorizing'=>false)).PHP_EOL;
+echo 'BEHAVIOR='.wp_json_encode(array('cases'=>count($posts),'stats'=>$stats,'mismatch_examples'=>$examples,'candidate_mode'=>$candidate_mode,'candidate_hits'=>$candidate_hits,'blocked_sql'=>$blocked_sql,'blocked_http'=>$blocked_http,'definition_unchanged'=>true,'behavioral_scope'=>'wpcli_native_terms_query_current_object','browser_verified'=>false,'authorizing'=>false)).PHP_EOL;

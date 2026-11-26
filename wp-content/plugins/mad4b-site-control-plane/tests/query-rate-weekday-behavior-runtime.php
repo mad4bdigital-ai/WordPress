@@ -11,6 +11,19 @@ foreach($rows as $id=>$r){
     if(($a['cache_query']??null)!==false||!empty($a['api_endpoint'])||($a['query_type']??null)!==($id===320?'posts':'terms'))throw new RuntimeException('Unexpected query contract');
 }
 $before=hash('sha256',serialize($rows));
+$candidate_mode=defined('MAD4B_QUERY_CONTEXT_CANDIDATE_TEST')&&MAD4B_QUERY_CONTEXT_CANDIDATE_TEST;
+$candidate_hook=null;$candidate_hits=0;
+if($candidate_mode){
+    if(!class_exists('MAD4B_SCP_Native_Query_Context_Candidate',false))throw new RuntimeException('Candidate implementation required');
+    $contracts=array();
+    $q=$m->get_query_by_id(323);$contracts['323']=array('sha256'=>MAD4B_SCP_Native_Query_Context_Candidate::fingerprint($q),'argument'=>'object_ids','taxonomy'=>'schudle-days-of-weak','strategy'=>'object_terms_include');
+
+    $candidate_hook=static function($q)use($contracts,&$candidate_hits){
+        if(MAD4B_SCP_Native_Query_Context_Candidate::apply($q,$contracts))$candidate_hits++;
+    };
+    add_action('jet-engine/query-builder/query/after-query-setup',$candidate_hook,PHP_INT_MAX);
+}
+
 $posts=get_posts(array('post_type'=>'tour-rates','post_status'=>array('publish','draft'),'numberposts'=>-1,'fields'=>'ids','suppress_filters'=>true,'orderby'=>'ID','order'=>'ASC'));
 $checker=new \Jet_Engine\Modules\Dynamic_Visibility\Condition_Checker();
 $visibility=array('jedv_enabled'=>'yes','jedv_type'=>'show','jedv_relation'=>'AND','jedv_conditions'=>array(array('jedv_condition'=>'query-has-items','query_id'=>'323')));
@@ -39,7 +52,7 @@ try{
         if($parent->post_status==='publish'&&$parent_lang===$lang){
             $expected=wp_get_object_terms($parent->ID,'schudle-days-of-weak',array('fields'=>'ids'));
             if(is_wp_error($expected))throw new RuntimeException('Native taxonomy unavailable');
-            $expected=array_map('intval',$expected);sort($expected);
+            $expected=array_values(array_unique(array_map('intval',$expected)));sort($expected);
         }
         $key=$lang.':'.$p->post_status;
         if(!isset($stats[$key]))$stats[$key]=array('cases'=>0,'expected_nonempty'=>0,'native_exact'=>0,'visibility_exact'=>0,'nested_exact'=>0,'nested_visibility_exact'=>0,'parent_scope_mismatch'=>0);
@@ -67,8 +80,9 @@ try{
     if($original_lang)do_action('wpml_switch_language',$original_lang);
     $GLOBALS['post']=$original_post;
     if(is_object($original_object))$d->set_current_object($original_object);else $d->reset_current_object();
+    if($candidate_hook)remove_action('jet-engine/query-builder/query/after-query-setup',$candidate_hook,PHP_INT_MAX);
     remove_filter('query',$sql_guard,PHP_INT_MAX);remove_filter('pre_http_request',$http_guard,PHP_INT_MAX);
 }
 $after=array();foreach($m->data->get_raw() as $r)if(isset($rows[(int)$r['id']]))$after[(int)$r['id']]=$r;
 if(hash('sha256',serialize($after))!==$before)throw new RuntimeException('Definition drift');
-echo 'WEEKDAY='.wp_json_encode(array('stats'=>$stats,'examples'=>$examples,'blocked_sql'=>$blocked_sql,'blocked_http'=>$blocked_http,'definitions_unchanged'=>true,'browser_verified'=>false,'authorizing'=>false)).PHP_EOL;
+echo 'WEEKDAY='.wp_json_encode(array('stats'=>$stats,'examples'=>$examples,'candidate_mode'=>$candidate_mode,'candidate_hits'=>$candidate_hits,'blocked_sql'=>$blocked_sql,'blocked_http'=>$blocked_http,'definitions_unchanged'=>true,'browser_verified'=>false,'authorizing'=>false)).PHP_EOL;

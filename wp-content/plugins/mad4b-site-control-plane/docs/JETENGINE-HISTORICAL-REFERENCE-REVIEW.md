@@ -141,3 +141,47 @@ Consumer reinspection:
 The two scripts are observations with explicit mismatch reporting, not
 all-green regression tests. No actual repairs, publication, merge, or
 deployment. Destination query behavioral validation remains pending.
+
+## Native query context correction candidate — phase 36
+
+Root cause evidence: Query 320 returned the exact translated related tour
+in the sampled failing ES, FR, and AR contexts. The standard get_terms
+object_ids argument returned no terms despite wp_get_object_terms
+returning the expected assignments. Using those relationship term IDs
+as include returned the expected translated terms in all three samples.
+An empty Query 320 result resolved to an empty object_ids selector in 323,
+which native get_terms treats as unrestricted. Query 350 similarly
+treated empty include as unrestricted.
+
+Corrected the weekday comparison baseline to deduplicate the expected
+term IDs, matching the set-based actual result. This corrects the phase
+35 baseline from 118/219 to 182/219 (64 false mismatches caused by
+duplicate expected IDs). The visibility baseline remains 182/219.
+
+A definition-bound candidate transforms only explicitly enrolled,
+cache-disabled native Terms_Query instances. Dynamic positive include
+selectors that are empty or malformed use JetEngine's own not-found
+sentinel. The selected object_ids strategy reads native object-term
+relationships and uses their unique IDs as include, or the same sentinel
+if empty. Existing include constraints are not overwritten. Unselected
+or changed definitions are untouched. No global hook is installed by
+the class itself; the test harness temporarily attaches the native
+after-query-setup hook, removing it after observation.
+
+Observed on all 219 source rates in six languages:
+- Query 350 exact term results 209/219 before, 219/219 with candidate,
+  both direct and nested contexts; all ten empty drafts return nothing.
+- Query 323 exact weekday sets 182/219 before, 219/219 with candidate,
+  both direct and nested contexts; visibility 219/219 in both.
+- 17 focused runtime assertions passed; 444 package and 627 weekday
+  candidate applications observed, zero non-read SQL or HTTP attempts
+  during guarded observation, stored definitions unchanged.
+- Query 351 was not changed; still matches only the ten empty drafts.
+
+This is a candidate implementation, not a deployed fix. Its selected
+strategies require explicit semantic enrollment; no broad policy is
+inferred for arbitrary includes, exclusions, or queries. Persistent
+policy admission, actual browser behavior, cache-enabled queries,
+invalid positive reference edge cases and destination query coverage
+remain unqualified. The six stored visibility references to 322 remain
+unchanged. No automatic activation or rebind has been performed.
