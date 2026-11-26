@@ -33,3 +33,17 @@ class UnifiedReview(unittest.TestCase):
         with self.assertRaises(ValueError):combine('a'*40,self.registry,{}, {'contract':'mad4b.release-source-reconciliation-preflight.v1','source':{'immutable_git_sha':'b'*40}})
     def test_authorizing_observation_rejected(self):
         with self.assertRaises(ValueError):review_target(self.target,self.source,dict(self.resource,authorizing=True))
+    def test_fleet_coverage_includes_unobserved(self):
+        coverage={k:{'target':v,'resource_reader_state':'UNOBSERVED'} for k,v in self.registry.items()}
+        doc=combine('a'*40,self.registry,{},coverage=coverage)
+        self.assertEqual(doc['environments']['fixture:staging']['reader_coverage']['resource_reader_state'],'UNOBSERVED')
+        with self.assertRaises(ValueError):combine('a'*40,self.registry,{},coverage={})
+    def test_original_catalog_preserves_target_only(self):
+        from unified_resource_review import attach_schema_catalog
+        from compare import digest
+        c=dict(self.schema,tables=[{'table':'local_table','state':'PRESERVE_TARGET_ONLY','source_sha256':None,'target_sha256':'a'*64}])
+        row=review_target(self.target,self.source,census=c)
+        attach_schema_catalog(row,{},'a'*40)
+        self.assertEqual(row['database_resource_catalog']['schema_state_breakdown']['PRESERVE_TARGET_ONLY'],{'PRESERVE_TARGET_ONLY':1})
+        self.assertFalse(row['database_resource_catalog']['tables'][0]['migration_eligible'])
+        with self.assertRaises(ValueError):attach_schema_catalog(row,{'references':{'source_commit':'b'*40}},'a'*40)

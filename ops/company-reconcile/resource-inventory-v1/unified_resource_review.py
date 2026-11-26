@@ -1,5 +1,5 @@
 """Compose original code, resource and schema observations; never apply changes."""
-import argparse, json, re, subprocess, sys, time
+import argparse, collections, json, re, subprocess, sys, time
 from pathlib import Path
 import live_inventory as live
 import database_inventory as db
@@ -43,6 +43,59 @@ def review_target(identity,source,resources=None,census=None,metadata=None):
             'tenant_business_rows_compared':False,'complete_schema_verified':False,
             'reconcile_closure_accepted':False,'authorizing':False,'mutation_performed':False}
 
+def attach_schema_catalog(row,evidence,head):
+    """Reuse original exact-census evidence, never infer provider ownership."""
+    from database_resource_catalog import catalog
+    census=row.get('schema_review')
+    if census is None:
+        raise ValueError('SCHEMA_COMPARISON_REQUIRED')
+    if 'references' in evidence and evidence['references'].get('source_commit')!=head:
+        raise ValueError('SOURCE_REFERENCE_GENERATION_MISMATCH')
+    result=catalog(census,evidence)
+    result['source_commit']=head
+    result['schema_state_breakdown']={}
+    for table in result['tables']:
+        counts=result['schema_state_breakdown'].setdefault(table['schema_state'],{})
+        counts[table['state']]=counts.get(table['state'],0)+1
+    row['database_resource_catalog']=result
+    return row
+
+
+def fleet_coverage(registry):
+    """Original registered reader coverage; discovery alone is not admission."""
+    reader,policy=live.host_reader()
+    bindings=live.local_bindings(reader)
+    rows={}
+    for key,identity in sorted(registry.items()):
+        scope=policy['scopes'].get(key)
+        rows[key]={'target':identity,
+                   'resource_reader_state':live.reader_selection(identity,scope,bindings.get(key)),
+                   'local_database_binding_observed':db.local_binding_matches(identity,scope,bindings.get(key)),
+                   'authorizing':False}
+    return rows
+
+
+def observe_fleet(registry,selected=None):
+    """One central resource reference; report every target and every failure."""
+    keys=sorted(set(registry)-{SOURCE}) if selected is None else sorted(set(selected))
+    if not set(keys)<=set(registry)-{SOURCE}:raise ValueError('UNREGISTERED_FLEET_TARGET')
+    coverage=fleet_coverage(registry)
+    source=live.source_snapshot()
+    central=registry[SOURCE]
+    if source.get('enrolled') is not True or any(source.get(k)!=central[k] for k in ('site_uuid','origin','environment')):
+        raise ValueError('CENTRAL_SOURCE_IDENTITY_MISMATCH')
+    reports={}
+    for key in keys:
+        try:reports[key]=observe_target(registry[key],registry,source=source)
+        except ERRORS as exc:
+            row=review_target(registry[key],central)
+            row['errors']={'observation':error_code(exc)}
+            reports[key]=row
+        reports[key]['reader_coverage']=coverage[key]
+    if live.registered_environments()!=registry:raise ValueError('REGISTERED_ENVIRONMENTS_CHANGED')
+    return reports,coverage
+
+
 def observe_target(identity,registry,source=None):
     central=registry[SOURCE]
     if identity==central:raise ValueError('DISTINCT_TARGET_REQUIRED')
@@ -74,7 +127,7 @@ def observe_target(identity,registry,source=None):
     result['errors']=errors
     return result
 
-def combine(head,registry,reports,code=None):
+def combine(head,registry,reports,code=None,coverage=None):
     if not isinstance(head,str) or not re.fullmatch('[a-f0-9]{40}',head):raise ValueError('EXACT_SOURCE_COMMIT_REQUIRED')
     if SOURCE not in registry or not registry[SOURCE].get('site_uuid'):raise ValueError('CENTRAL_SOURCE_REQUIRED')
     if code is not None and (code.get('contract')!='mad4b.release-source-reconciliation-preflight.v1'
@@ -92,6 +145,10 @@ def combine(head,registry,reports,code=None):
             if r['target']!=identity:raise ValueError('TARGET_REPORT_SCOPE_MISMATCH')
             rows[key]=r
         else:rows[key]={'target':identity,'resource_state':'NOT_OBSERVED','schema_state':'NOT_OBSERVED'}
+    if coverage is not None:
+        if set(coverage)!=set(registry) or any(coverage[k]['target']!=registry[k] for k in registry):
+            raise ValueError('FLEET_COVERAGE_SCOPE_MISMATCH')
+        for key,row in rows.items():row['reader_coverage']=coverage[key]
     body={'contract':CONTRACT,'source_commit':head,'source_identity':registry[SOURCE],
           'code_preflight':code,'code_preflight_sha256':digest(code) if code is not None else None,
           'environments':rows,'registered_environment_count':len(rows),
@@ -105,8 +162,10 @@ def combine(head,registry,reports,code=None):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--preflight',required=True,type=Path)
-    parser.add_argument('--company',required=True)
-    parser.add_argument('--environment',required=True,choices=('staging','production'))
+    selector=parser.add_mutually_exclusive_group(required=True)
+    selector.add_argument('--company')
+    selector.add_argument('--all-environments',action='store_true')
+    parser.add_argument('--environment',choices=('staging','production'))
     args=parser.parse_args()
     # Original report is advisory; bind to actual central source generation.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'central-execution-coordinator'))
@@ -117,9 +176,14 @@ def main():
     if code.get('source',{}).get('immutable_git_sha')!=before['development_head']:
         raise ValueError('CODE_PREFLIGHT_GENERATION_MISMATCH')
     registry=live.registered_environments()
-    key=args.company+':'+args.environment
-    if key not in registry or key==SOURCE:raise ValueError('EXACT_REGISTERED_TARGET_REQUIRED')
-    result=observe_target(registry[key],registry)
+    if args.all_environments:
+        if args.environment:parser.error('--environment requires --company')
+        reports,coverage=observe_fleet(registry)
+    else:
+        if not args.environment:parser.error('--company requires --environment')
+        key=args.company+':'+args.environment
+        if key not in registry or key==SOURCE:raise ValueError('EXACT_REGISTERED_TARGET_REQUIRED')
+        reports,coverage=observe_fleet(registry,[key])
     if source_observation()!=before:raise ValueError('SOURCE_CHANGED_DURING_RESOURCE_REVIEW')
-    print(json.dumps(combine(before['development_head'],registry,{key:result},code),sort_keys=True))
+    print(json.dumps(combine(before['development_head'],registry,reports,code,coverage),sort_keys=True))
 if __name__=='__main__':main()
