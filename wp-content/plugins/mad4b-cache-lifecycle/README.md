@@ -27,3 +27,30 @@ Qualification is source-only in an isolated PHP 8.5 container. No live activatio
 Enqueue and verification acknowledgement use the same existing option-ledger transaction owner. Both refuse an already active caller transaction, disabled autocommit, unobservable connection state, invalid stored ledger, failed write, failed commit or detected connection replacement. Only the original owned transaction may be rolled back. Object-cache deletion and the original one-time URL purge occur outside a successfully observed commit. Stale acknowledgements do not rotate or purge routes. Cron remains read-only with respect to purge dispatch.
 
 The fault-injection test covers both consumers using the real runtime classes and a database double; it does not certify automatic wpdb reconnect races during a statement, ambiguous commit recovery, actual LiteSpeed delivery, durable retry of a rejected enqueue, or cache availability. A rejected enqueue is not a persisted outbox event. The existing shutdown accumulator is request-local. Durable postcommit delivery and commercial provider admission remain separate. No live setting or cache changed.
+
+## 1.0.9 persistent first-delivery evidence
+
+The existing route ledger now includes delivery_state READY on newly committed
+revisions only. A revision-scoped transaction changes READY to ENTERED before
+the original LiteSpeed action is invoked. The same token and revision guard
+the completion observation. HOOK_RETURNED means the action returned, not a
+provider receipt; UNCERTAIN or ENTERED means the outcome needs observation.
+Neither is automatically redelivered. Legacy pending rows lack entry evidence
+and are not automatically replayed. The existing five-minute hook runs a
+bounded first-delivery scan (three routes) before its unchanged HTTP verification
+budget; the immediate enqueue path attempts up to twelve first deliveries.
+READY rows remain outside verification until entered. Delivery and verification
+read the original stored ledger, not a potentially stale options cache.
+The enqueue return denotes persisted URLs, not completed provider delivery.
+The new states appear in the existing status snapshot (which uses get_option).
+
+Tests cover absent provider, initial delivery recovery, exception, lost completion,
+reentrant claim, superseded revision, bounded backlog and legacy rows. This is
+not exactly-once provider delivery or an atomic outbox for external commercial
+mutations: a crash after ENTERED but before the action is conservatively
+ambiguous, as is provider shutdown or response loss. No automatic retry of an
+ambiguous native effect is claimed. A source mutation and this route enqueue
+are not yet committed atomically. Native provider receipts, outage/concurrent
+repopulation tests, real WordPress/MariaDB transaction qualification for this
+runtime, and wpdb reconnect races remain open. No live installation, cache purge,
+authority change or commercial write performed.

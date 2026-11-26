@@ -5,7 +5,7 @@
 if (!defined('ABSPATH')) exit;
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.8';
+ const VERSION='1.0.9';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -400,15 +400,71 @@ final class MAD4B_Cache_Lifecycle_V1 {
   $safe=array_values(array_unique(array_filter($urls,[__CLASS__,'safe_url'])));if(!$safe)return [];
   if(self::ledger_connection(false)===null){error_log('MAD4B_CACHE_LIFECYCLE_CALLER_TRANSACTION');return [];}
   add_option(self::OPTION,[],'','no');
-  $ok=self::mutate_route_ledger(static function(array $rows)use($safe,$reason){
+  $created=[];
+  $ok=self::mutate_route_ledger(static function(array $rows)use($safe,$reason,&$created){
    $now=time();
-   foreach($safe as $url){$key=self::key($url);$rows[$key]=['url'=>$url,'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),'state'=>'PENDING_INVALIDATION','updated'=>$now,'reason'=>sanitize_key($reason),'expect_absent'=>isset(self::$removed[$key])];}
+   foreach($safe as $url){$key=self::key($url);$rows[$key]=['url'=>$url,'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),'state'=>'PENDING_INVALIDATION','updated'=>$now,'reason'=>sanitize_key($reason),'expect_absent'=>isset(self::$removed[$key]),'delivery_state'=>'READY'];$created[$key]=$rows[$key];}
    foreach($rows as $key=>$row)if(($row['state']??'')==='VERIFIED'&&($row['updated']??0)<$now-30*DAY_IN_SECONDS)unset($rows[$key]);
    return $rows;
   });
   if(!$ok)return [];
-  foreach($safe as $url)do_action('litespeed_purge_url',$url);
-  return $safe;
+  self::deliver_ready_rows($created,12);
+  return $safe; // Durable enqueue, not a provider receipt.
+ }
+ /** Read authoritative pending rows even if the options object cache is stale. */
+ public static function read_route_ledger():?array {
+  global $wpdb;
+  $cid=self::ledger_connection(false);if($cid===null)return null;
+  $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",self::OPTION));
+  if($wpdb->last_error||!is_string($raw)||self::ledger_connection(false)!==$cid)return null;
+  $rows=maybe_unserialize($raw);return is_array($rows)?$rows:null;
+ }
+ /** First delivery only: no automatic repeat of an entered provider call.
+  * No synthetic receipt: WordPress action return is not LiteSpeed proof.
+  */
+ private static function deliver_ready_rows(array $rows,int $limit):array {
+  $out=['entered'=>0,'returned'=>0,'uncertain'=>0,'skipped'=>0,'provider_available'=>(bool)has_action('litespeed_purge_url')];
+  if(!$out['provider_available'])return $out;
+  $ready=[];
+  foreach($rows as $key=>$row){
+   if(!is_array($row)||($row['delivery_state']??null)!=='READY'||($row['state']??null)!=='PENDING_INVALIDATION'||
+      !self::safe_url($row['url']??null)||self::key($row['url'])!==$key||
+      !preg_match('/^[a-f0-9]{24}$/D',(string)($row['revision']??'')))continue;
+   $ready[$key]=$row;
+  }
+  uasort($ready,static fn($a,$b)=>(int)($a['updated']??0)<=>(int)($b['updated']??0));
+  foreach(array_slice($ready,0,$limit,true) as $key=>$row){
+   if(!has_action('litespeed_purge_url'))break;
+   $token=wp_generate_uuid4();$revision=$row['revision'];$url=$row['url'];
+   $claimed=self::mutate_route_ledger(static function(array $current)use($key,$revision,$url,$token){
+    $r=$current[$key]??[];
+    if(($r['revision']??null)!==$revision||($r['delivery_state']??null)!=='READY'||
+       ($r['state']??null)!=='PENDING_INVALIDATION'||($r['url']??null)!==$url)return null;
+    $current[$key]['delivery_state']='ENTERED';
+    $current[$key]['delivery_token']=$token;
+    $current[$key]['delivery_entered']=time();
+    return $current;
+   });
+   if(!$claimed){++$out['skipped'];continue;}
+   ++$out['entered'];$state='HOOK_RETURNED';
+   try{do_action('litespeed_purge_url',$url);}
+   catch(Throwable $e){$state='UNCERTAIN';error_log('MAD4B_CACHE_LIFECYCLE_DELIVERY_UNCERTAIN');}
+   $saved=self::mutate_route_ledger(static function(array $current)use($key,$revision,$token,$state){
+    $r=$current[$key]??[];
+    if(($r['revision']??null)!==$revision||($r['delivery_state']??null)!=='ENTERED'||
+       ($r['delivery_token']??null)!==$token)return null;
+    $current[$key]['delivery_state']=$state;
+    $current[$key]['delivery_observed']=time();
+    return $current;
+   });
+   if($saved&&$state==='HOOK_RETURNED')++$out['returned'];else ++$out['uncertain'];
+  }
+  return $out;
+ }
+ public static function recover_ready_delivery():array {
+  $rows=self::read_route_ledger();
+  if($rows===null)return ['state'=>'LEDGER_UNAVAILABLE','purge_reissued'=>false];
+  return ['state'=>'FIRST_DELIVERY_SCAN','purge_reissued'=>false]+self::deliver_ready_rows($rows,3);
  }
  public static function flush(){if(!self::$posts&&!self::$terms&&!self::$dirty)return;$urls=self::dependencies();self::$posts=[];self::$terms=[];self::$extra=[];self::queue_urls($urls);self::$removed=[];self::$dirty=false;self::$archive_types=[];self::$membership_change=false;self::$taxonomy_change=false;}
  public static function context(){

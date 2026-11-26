@@ -4,6 +4,8 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
  const HOOK='mad4b_cache_lifecycle_verify_pending_v1';
  public static function boot(){
   add_filter('cron_schedules',static function($s){$s['mad4b_cache_five_minutes']=['interval'=>300,'display'=>'MAD4B cache verification'];return $s;});
+  // Same existing schedule; first delivery is separate from HTTP verification.
+  add_action(self::HOOK,[MAD4B_Cache_Lifecycle_V1::class,'recover_ready_delivery'],5);
   add_action(self::HOOK,[__CLASS__,'drain']);
   add_action('init',[__CLASS__,'native_web_cdn_refresh'],30);
   add_action('init',static function(){if(!wp_next_scheduled(self::HOOK))wp_schedule_event(time()+120,'mad4b_cache_five_minutes',self::HOOK);});
@@ -119,7 +121,7 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
  public static function select_due(array $rows,int $now,int $limit=12): array {
   $eligible=[];
   foreach($rows as $key=>$row){
-   if(!is_array($row)||!in_array(($row['state']??''),['PENDING_INVALIDATION','VERIFY_FAILED','OBSERVED_NOT_CACHEABLE'],true))continue;
+   if(!is_array($row)||($row['delivery_state']??null)==='READY'||!in_array(($row['state']??''),['PENDING_INVALIDATION','VERIFY_FAILED','OBSERVED_NOT_CACHEABLE'],true))continue;
    if(in_array(($row['state']??''),['VERIFY_FAILED','OBSERVED_NOT_CACHEABLE'],true)
       && (int)($row['retry_after']??0)>$now)continue;
    $eligible[]=['key'=>$key,'row'=>$row,
@@ -133,9 +135,10 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
   return $out;
  }
  public static function status(){
-  $rows=get_option(MAD4B_Cache_Lifecycle_V1::OPTION,[]);$pending=0;$failed=0;$verified=0;$not_cacheable=0;$oldest=0;$now=time();
+  $rows=get_option(MAD4B_Cache_Lifecycle_V1::OPTION,[]);$pending=0;$failed=0;$verified=0;$not_cacheable=0;$oldest=0;$now=time();$delivery=['ready'=>0,'entered_unconfirmed'=>0,'hook_returned'=>0,'uncertain'=>0,'legacy_unknown'=>0];
   foreach($rows as $r){
    $state=$r['state']??'';
+   $d=['READY'=>'ready','ENTERED'=>'entered_unconfirmed','HOOK_RETURNED'=>'hook_returned','UNCERTAIN'=>'uncertain'][$r['delivery_state']??'']??'legacy_unknown';++$delivery[$d];
    if($state==='VERIFIED')++$verified;
    elseif($state==='VERIFY_FAILED')++$failed;
    elseif($state==='OBSERVED_NOT_CACHEABLE')++$not_cacheable;
@@ -145,12 +148,12 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
   return ['contract'=>'mad4b.cache-lifecycle-status.v1','version'=>MAD4B_Cache_Lifecycle_V1::VERSION,'enabled'=>true,'home'=>get_option('home'),'environment'=>wp_get_environment_type(),
    'edge_html_policy'=>get_option('mad4b_cache_lifecycle_edge_isolation_verified_v1',false)===true?'verified_public':'private_until_isolation_verified','object_cache_active'=>wp_using_ext_object_cache(),'native_purge_available'=>(bool)has_action('litespeed_purge_url'),
    'configuration'=>get_option('mad4b_cache_lifecycle_configuration_v1',[]),'pending'=>$pending,'verified'=>$verified,'failed'=>$failed,
-   'observed_not_cacheable'=>$not_cacheable,'total_routes'=>count($rows),'oldest_unverified_seconds'=>$oldest,'verification_scope'=>'http_route_revision_only','full_lifecycle_accepted'=>false,
+   'observed_not_cacheable'=>$not_cacheable,'total_routes'=>count($rows),'oldest_unverified_seconds'=>$oldest,'verification_scope'=>'http_route_revision_only','full_lifecycle_accepted'=>false,'delivery_observation'=>$delivery,
    'native_cdn_refresh'=>get_option('mad4b_cache_lifecycle_cdn_refresh_v1',null),'party_price_acceptance'=>get_option('mad4b_cache_lifecycle_party_acceptance_v1',null),'last_run'=>get_option('mad4b_cache_lifecycle_last_run_v1',null)];
  }
  private static function ack($key,$revision,$state,$proof){
   return MAD4B_Cache_Lifecycle_V1::mutate_route_ledger(static function(array $rows)use($key,$revision,$state,$proof){
-   if(($rows[$key]['revision']??'')!==$revision)return null;
+   if(($rows[$key]['revision']??'')!==$revision||($rows[$key]['delivery_state']??null)==='READY')return null;
    $now=time();$failures=$state==='VERIFY_FAILED'?min(10,1+(int)($rows[$key]['failure_count']??0)):0;
    $rows[$key]['state']=$state;$rows[$key]['proof']=$proof;$rows[$key]['checked']=$now;
    $rows[$key]['failure_count']=$failures;
@@ -162,11 +165,13 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
  }
  public static function drain(){
   // DB advisory lock is site-scoped and is released even on exceptions.
+  if(MAD4B_Cache_Lifecycle_V1::ledger_connection(false)===null)return ['state'=>'LEDGER_UNAVAILABLE','purge_reissued'=>false];
   global $wpdb;$lock='mad4b_cache_'.substr(hash('sha256',ABSPATH),0,24);
   if((string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$lock))!=='1')return ['state'=>'BUSY'];
   $out=['contract'=>'mad4b.cache-lifecycle-drain.v1','run_id'=>wp_generate_uuid4(),'checked'=>0,'verified'=>0,'failed'=>0,'observed_not_cacheable'=>0,'stale_revision_skipped'=>0,'observed_utc'=>gmdate('c'),'verification_scope'=>'http_route_revision_only','purge_reissued'=>false];
   try{
-   $rows=get_option(MAD4B_Cache_Lifecycle_V1::OPTION,[]);
+   $rows=MAD4B_Cache_Lifecycle_V1::read_route_ledger();
+   if($rows===null)return ['state'=>'LEDGER_UNAVAILABLE','purge_reissued'=>false];
    // Verification is only advisory; Cron may need to run WooCommerce,
    // Action Scheduler, Fluent Forms and other business hooks afterward.
    // Keep the total worst-case remote wait bounded to 3 x 3 seconds.
@@ -178,7 +183,7 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
      'per_request_timeout_seconds'=>$per_request_timeout_s,
      'max_wall_seconds'=>$max_wall_s];
    $pending=self::select_due(is_array($rows)?$rows:[],time(),$max_routes);
-   // Initial invalidation happens ONCE in MAD4B_Cache_Lifecycle_V1::queue_urls().
+   // First delivery is persisted and claimed outside this verification pass.
    // The verification timer must not issue another purge: failed or old
    // revisions can remain in the ledger for days. Repeating that action
    // would advance Nginx FastCGI generations on EVERY five-minute retry,
@@ -212,12 +217,12 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
    }
    $out['duration_ms']=round((microtime(true)-$started)*1000,1);
    $out['budget_deferred']=max(0,count($pending)-$out['checked']);
-   $remaining=get_option(MAD4B_Cache_Lifecycle_V1::OPTION,[]);
+   $remaining=MAD4B_Cache_Lifecycle_V1::read_route_ledger();
    $out['remaining_unverified']=is_array($remaining)?count(array_filter($remaining,
      static fn($r)=>($r['state']??'')!=='VERIFIED')):null;
-   $out['state']=$out['failed']?'RETRY_PENDING':
+   $out['state']=$remaining===null?'LEDGER_UNAVAILABLE':($out['failed']?'RETRY_PENDING':
       ($out['stale_revision_skipped']?'RECONCILE_REVISION_CHANGED':
-      ($out['remaining_unverified']?'PARTIAL_BACKLOG':'PASS'));
+      ($out['remaining_unverified']?'PARTIAL_BACKLOG':'PASS')));
    update_option('mad4b_cache_lifecycle_last_run_v1',$out,false);
   }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
   return $out;
