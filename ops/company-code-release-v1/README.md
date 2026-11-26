@@ -288,3 +288,11 @@ Any future remote apply requires a separately reviewed first-party operation,
 verified full backup/restore, current owner/Original313 evidence and exact
 per-site signed authority. No SSH transport or preview scope substitutes
 for that authority; do not upgrade rc.127 using the stale rc.104 pointer.
+
+### Canonical migration review (read-only)
+
+Run from the exact reviewed integration checkout on the trusted host:
+
+    python3 -B /opt/mad4b-company-provisioning/bin/release-source-preflight-v1/central_source_identity.py | python3 -B ops/company-code-release-v1/canonical_migration_review.py
+
+The review compares the original enrolled provider index and SHA-pinned components with the selected canonical Git candidate, and verifies immutable historical plan blobs through the existing canonical reader. It is deliberately non-authorizing. It neither changes the live policy nor enrolls a provider, issues grants, rewrites historical plans, declares a prior job terminal, or permits worktree retirement. Full original lifecycle and rollback qualification remain mandatory. The candidate manifest drift must be reconciled through the original provider upgrade, not by replacing the live pinned manifest.
