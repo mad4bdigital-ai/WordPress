@@ -34,7 +34,7 @@ def connection_profile_payload():
     return source+'\n'+(HERE/'database-established-peer.php').read_text().removeprefix('<?php')+'\n'+(HERE/'database-connection-profile-read.php').read_text().removeprefix('<?php')
 
 def _collect_fixed(identity,policy,binding,kind):
-    files={"native":"database-provider-read.php","jet_storage":"database-jet-table-read.php","components":"database-component-read.php","database_endpoint":"database-endpoint-read.php","database_connection_profile":"database-connection-profile-read.php"}
+    files={"native":"database-provider-read.php","jet_storage":"database-jet-table-read.php","components":"database-component-read.php","option_storage":"database-option-storage-read.php","database_endpoint":"database-endpoint-read.php","database_connection_profile":"database-connection-profile-read.php"}
     if kind not in files:raise ValueError("UNKNOWN_FIXED_OBSERVATION")
     scope=policy['scopes'].get(identity['company']+':'+identity['environment'])
     if (live.reader_selection(identity,scope,binding) not in ('CENTRAL_SOURCE','ORIGINAL_LOCAL_WPCLI_READ')

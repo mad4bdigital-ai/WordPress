@@ -99,7 +99,7 @@ def observe_fleet(registry,selected=None):
 def observe_target(identity,registry,source=None):
     central=registry[SOURCE]
     if identity==central:raise ValueError('DISTINCT_TARGET_REQUIRED')
-    resources=census=metadata=None
+    resources=census=metadata=option_review=None
     errors={}
     try:
         snapshot=live.source_snapshot() if source is None else source
@@ -117,6 +117,18 @@ def observe_target(identity,registry,source=None):
         b=schema.local_snapshot(identity,policy,bindings.get(key))
         census=schema.compare(a,b)
     except ERRORS as exc:errors['schema_comparison']=error_code(exc)
+    if census is not None:
+        try:
+            from database_option_storage import collect as collect_options,review as review_options
+            left=collect_options(central,policy,bindings.get(SOURCE))
+            right=collect_options(identity,policy,bindings.get(key))
+            original_policy=json.loads((live.ROOT/'wp-content/plugins/mad4b-platform/legacy-mu-tree/company-start-reconcile/policy.json').read_text())
+            option_review=review_options(left,right,original_policy)
+            if resources is not None and option_review['policy_sha256']!=resources['policy_sha256']:
+                raise ValueError('OPTION_STORAGE_POLICY_CHANGED')
+        except ERRORS as exc:
+            option_review=None
+            errors['option_storage']=error_code(exc)
     # For other targets use the original registered metadata operation only;
     # it does not return a schema comparison.
     if census is None:
@@ -124,6 +136,7 @@ def observe_target(identity,registry,source=None):
         except ERRORS as exc:errors['database_metadata']=error_code(exc)
     if live.registered_environments()!=registry:raise ValueError('REGISTERED_ENVIRONMENTS_CHANGED')
     result=review_target(identity,central,resources,census,metadata)
+    result['option_storage_review']=option_review
     result['errors']=errors
     return result
 
