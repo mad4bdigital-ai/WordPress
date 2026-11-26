@@ -459,6 +459,31 @@ $bad=$typed;$bad['operations'][0]['manifest_metadata']['manifest_sha256']='unkno
 check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Typed metadata invalid digest rejected');
 $typed['operations'][0]['manifest_metadata']['execution_enabled']=null;
 check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($typed)['rows'][0]['manifest_metadata']['execution_enabled']===null,'Unknown execution state preserved');
+// The original facet engine must consume typed native metadata without
+// treating a manifest declaration as admission or a selectable executor.
+$disc=MAD4B_SCP_Progressive_Operation_Discovery::class;
+$typed['operations'][0]['manifest_metadata']['execution_enabled']=false;
+$typed['operations'][]=array('operation_id'=>'fixture.other.operation','provider'=>'fixture-provider','version'=>1);
+$typed['operations'][]=array('operation_id'=>'fixture.future.operation','provider'=>'fixture-provider','version'=>3,
+ 'manifest_metadata'=>array_replace($typed['operations'][0]['manifest_metadata'],array('execution_enabled'=>true,'target_scope'=>'future_scope')));
+$typed['count']=3;
+$fixture_catalog=array('operations'=>$disc::native_host_rows($typed)['rows']);
+$selected=$disc::select($fixture_catalog,'',null,0,array('target_scope'=>'database','manifest_execution_state'=>'declared_disabled'));
+check($selected['match_count']===1&&$selected['auto_selection']===null&&!$selected['executor_invoked'],'Typed scope/state facet is descriptive');
+$selected=$disc::select($fixture_catalog,'database.plan.ref.v1');
+check($selected['match_count']===2&&$selected['auto_selection']===null,'Typed command format searchable');
+$grouped=$disc::select($fixture_catalog,'',null,0,array(),'manifest_execution_state');
+check($grouped['group_count']===3&&array_sum(array_column($grouped['results'],'operation_count'))===3,'Manifest state groups reconcile');
+foreach($grouped['results'] as $g){
+ $drill=$disc::select($fixture_catalog,'',null,0,$g['drilldown_filters'],'',array(),$g['drilldown_primary_filters']);
+ check($drill['match_count']===$g['operation_count']&&$drill['auto_selection']===null,'Manifest facet exact drilldown');
+}
+$hier=$disc::select($fixture_catalog,'',null,0,array(),'',array('target_scope','resource_kind','manifest_execution_state'));
+check($hier['group_count']===3&&array_sum(array_column($hier['results'],'operation_count'))===3,'Typed hierarchy preserves unknown and future scope');
+$future=$disc::select($fixture_catalog,'',null,0,array('target_scope'=>'future_scope','manifest_execution_state'=>'declared_enabled'));
+check($future['match_count']===1&&!$future['results'][0]['available']&&$future['auto_selection']===null,'New declared scope discovered without admission');
+$unknown=$disc::select($fixture_catalog,'',null,0,array('manifest_execution_state'=>'unknown'));
+check($unknown['match_count']===1&&$unknown['results'][0]['classification']['target_scope']==='unknown','Legacy state remains unknown');
 $native['observed_at']=time()-1201;
 check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($native)['state']==='STALE_OBSERVATION','Stale host snapshot must not appear fresh');
 $native['observed_at']=time();$native['authorizing']=true;
