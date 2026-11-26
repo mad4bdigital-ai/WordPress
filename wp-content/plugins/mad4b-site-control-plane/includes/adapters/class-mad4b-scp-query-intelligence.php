@@ -92,7 +92,7 @@ final class MAD4B_SCP_Query_Intelligence {
 		$args = self::decode( $row['args'] ?? null ); $type = $args['query_type'] ?? '';
 		return array( 'query_id' => (string) $row['id'], 'query_type' => $type, 'definition_sha256' => self::digest( $row ), 'settings_shape' => self::shape( $args ), 'write_qualified' => false );
 	}
-	public static function plan( array $input ) {
+	public static function plan( array $input, $internal = false ) {
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'query_access_denied', 'Administrator permission required.' );
 		$row = self::row( $input['query_id'] ?? '' ); if ( is_wp_error( $row ) ) return $row;
 		$sha = self::digest( $row );
@@ -128,6 +128,6 @@ final class MAD4B_SCP_Query_Intelligence {
 		$target[$leaf] = $input['value']; unset( $target );
 		$plan = array( 'query_id' => (string) $row['id'], 'query_type' => $type, 'definition_sha256' => $sha, 'schema_sha256' => $schema['schema_sha256'], 'path' => $input['path'], 'changed' => $candidate !== $args, 'candidate_sha256' => self::digest( $candidate ), 'native_execution_performed' => false, 'behavioral_qualification_complete' => false, 'write_qualified' => false );
 		$plan['plan_sha256'] = self::digest( $plan );
-		return $plan;
+		return $internal ? array( 'plan' => $plan, 'row' => $row, 'candidate' => $candidate ) : $plan;
 	}
 }
