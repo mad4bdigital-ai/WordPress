@@ -395,3 +395,13 @@ MEASUREMENT_REQUIRED: no qualified capture-rate, restore-space or duration
 measurement is available. Do not derive a live DDL fence time from InnoDB
 allocated bytes or assume the report filesystem is the restore destination.
 No original capacity setting, worker queue or native registry is changed.
+
+The isolated throughput lab measures single-transaction dump plus gzip,
+backup-session window, and restore on two synthetic fixtures (8192 and 32768
+rows), with bounded CPU/memory and a tmpfs database. It verifies row digests,
+row counts and a secondary index after restore. The benchmark reviewer rejects
+incomplete, duplicate or inconsistent measurements and derives conservative
+rates for the observed fixtures with clock-resolution allowance. Its explicit
+scenario adapter feeds the existing capacity review without treating synthetic
+measurements as live throughput or assigning a production hold budget. The
+fixture does not represent live table count, IO, contention or data distribution.
