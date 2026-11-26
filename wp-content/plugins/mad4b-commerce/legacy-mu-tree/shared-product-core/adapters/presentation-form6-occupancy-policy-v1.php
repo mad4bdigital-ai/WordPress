@@ -17,11 +17,11 @@ if(!function_exists('shared_form6_verified_rate_parent_v1')){
   $parent=absint(get_post_meta($rate,'related_tour_id',true));
   if($parent===$tour)return $parent;
   if(!class_exists('MAD4B_Tour_Rate_Language_Policy_V1',false) ||
-     !class_exists('ETG_Tour_Rate_Display',false))return 0;
+     !(class_exists('Travel_Tour_Rate_Display',false)||class_exists('ETG_Tour_Rate_Display',false)))return 0;
   $context=MAD4B_Tour_Rate_Language_Policy_V1::resolve_context($tour);
   if(($context['resolved_source']??'')!=='default_language' ||
      $parent!==absint($context['query_tour_id']??0))return 0;
-  if(!in_array($parent,array_map('intval',ETG_Tour_Rate_Display::language_ids($tour)),true)||
+  if(!in_array($parent,array_map('intval',(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class)::language_ids($tour)),true)||
      !MAD4B_Tour_Rate_Language_Policy_V1::eligible_rate($tour,$rate))return 0;
   return $parent;
  }
@@ -59,8 +59,8 @@ if(!function_exists('shared_form6_accommodation_policy_v1')){
    'source'=>'none','scope'=>'presentation_only'];
   if(get_post_type($tour)!=='tours-and-activities'||
      get_post_status($tour)!=='publish')return $result;
-  $siblings=class_exists('ETG_Tour_Rate_Display',false)
-    ?ETG_Tour_Rate_Display::language_ids($tour):[$tour];
+  $siblings=(class_exists('Travel_Tour_Rate_Display',false)||class_exists('ETG_Tour_Rate_Display',false))
+    ?(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class)::language_ids($tour):[$tour];
   $siblings=array_values(array_unique(array_filter(array_map('absint',(array)$siblings))));
   if(!$siblings)return $result;
   global $wpdb;

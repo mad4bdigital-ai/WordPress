@@ -142,8 +142,8 @@ final class Local_Native_Inquiry_Handoff_V1 {
         if($tourPost->post_password!==''||
            (string)get_post_meta($tour,'_booking_experience_qa_pricing_fixture',true)!=='')
             return new WP_Error('original_qa_fixture_write_protected');
-        $siblings=class_exists('ETG_Tour_Rate_Display')
-            ?ETG_Tour_Rate_Display::language_ids($tour):[$tour];
+        $siblings=(class_exists('Travel_Tour_Rate_Display')||class_exists('ETG_Tour_Rate_Display'))
+            ?(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class)::language_ids($tour):[$tour];
         if($mode==='rate' && ($rate<1||
            get_post_type($rate)!=='tour-rates'||
            get_post_status($rate)!=='publish'||

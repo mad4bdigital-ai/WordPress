@@ -419,8 +419,8 @@ final class MAD4B_Booking_Pickup_Fields {
     $ratePolicies=[];
     // Reuse linked published Rates, not another rate/pricing provider. Every
     // frontend decision is a lightweight source-backed option, not a quote.
-    $siblings=class_exists('ETG_Tour_Rate_Display',false)
-      ?ETG_Tour_Rate_Display::language_ids($tour):[$tour];
+    $siblings=(class_exists('Travel_Tour_Rate_Display',false)||class_exists('ETG_Tour_Rate_Display',false))
+      ?(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class)::language_ids($tour):[$tour];
     $rates=get_posts(['post_type'=>'tour-rates','post_status'=>'publish',
       'posts_per_page'=>100,'fields'=>'ids','suppress_filters'=>true,
       'meta_query'=>[['key'=>'related_tour_id','value'=>array_map('strval',(array)$siblings),'compare'=>'IN']]]);

@@ -42,14 +42,16 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
   if(!empty($scope['values']['stop_sale_global']))
    return ['status'=>'unavailable','reason'=>'stop_sale_global'];
  }
- $authority=ETG_Tour_Rate_Display::resolve($tour_id,$day);
+ if(!class_exists('Travel_Tour_Rate_Display')&&!class_exists('ETG_Tour_Rate_Display'))return ['status'=>'unavailable','reason'=>'retail_source_unavailable'];
+ $rateDisplay=(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class);
+ $authority=$rateDisplay::resolve($tour_id,$day);
  if(is_wp_error($authority)&&in_array($authority->get_error_code(),['etg_price_unavailable','etg_no_valid_tour_rate'],true)){
   $amount=get_post_meta($tour_id,'start_price',true);
   if(is_numeric($amount)&&(float)$amount>0){
    $own=strtoupper((string)get_post_meta($tour_id,'tour_base_currency',true));
    if(array_key_exists($own,get_woocommerce_currencies()))
     $authority=['source'=>'simple','rates'=>[$own=>['price'=>(float)$amount,'currency'=>$own]]];
-   if(is_wp_error($authority))foreach(ETG_Tour_Rate_Display::language_ids($tour_id) as $translation){
+   if(is_wp_error($authority))foreach($rateDisplay::language_ids($tour_id) as $translation){
     $lang=apply_filters('wpml_post_language_details',null,$translation);
     if(!is_array($lang)||($lang['language_code']??'')!=='en')continue;
     $original=get_post_meta($translation,'start_price',true);
@@ -73,7 +75,7 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
     'rate_count'=>0];
  }
  if($source!=='tour-rates')return ['status'=>'unavailable','reason'=>'unknown_source'];
- $ids=ETG_Tour_Rate_Display::language_ids($tour_id);
+ $ids=$rateDisplay::language_ids($tour_id);
  global $wpdb;
  // The catalog range adapter can supply a request-local relationship map
  // from the same postmeta authority. Single tours keep their original query.
@@ -98,11 +100,13 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
   if(!$start||!$end||$start>$end||$end<$today)continue;
   $terms=wp_get_object_terms($rid,'season',['fields'=>'ids']);
   if(is_wp_error($terms)||count($terms)!==1)continue;
-  $season=ETG_Season_Calendar::get_config((int)$terms[0]);
-  if(is_wp_error($season)||is_wp_error(ETG_Season_Calendar::validate($season))||
+  if(!class_exists('Travel_Season_Calendar')&&!class_exists('ETG_Season_Calendar'))continue;
+  $seasonCalendar=(class_exists('Travel_Season_Calendar',false)?Travel_Season_Calendar::class:ETG_Season_Calendar::class);
+  $season=$seasonCalendar::get_config((int)$terms[0]);
+  if(is_wp_error($season)||is_wp_error($seasonCalendar::validate($season))||
     !in_array((string)($season['season_enabled']??''),['1','true','on'],true))continue;
-  if(ETG_Season_Calendar::contains((int)$terms[0],gmdate('Y-m-d',$start))!==true||
-     ETG_Season_Calendar::contains((int)$terms[0],gmdate('Y-m-d',$end))!==true)continue;
+  if($seasonCalendar::contains((int)$terms[0],gmdate('Y-m-d',$start))!==true||
+     $seasonCalendar::contains((int)$terms[0],gmdate('Y-m-d',$end))!==true)continue;
   $currency=(string)get_post_meta($rid,'base_currency',true);
   if(!array_key_exists($currency,get_woocommerce_currencies()))continue;
   foreach(['single','double','triple'] as $occupancy){
@@ -150,7 +154,7 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
    'currency'=>$target,'best'=>$compare[0],'rate_count'=>count($compare)];
 }
 add_action('init',static function(){
- add_shortcode('etg_dynamic_tour_price',static function($atts){
+ $render=static function($atts){
   $data=shortcode_atts(['tour_id'=>get_the_ID(),'date'=>''],$atts,'etg_dynamic_tour_price');
   $tour=absint($data['tour_id']);
   $r=shared_lab_tour_price_resolve($tour,$data['date']?:null);
@@ -162,7 +166,9 @@ add_action('init',static function(){
    .'<span class="etg-price-icon">'.$icon.'</span><span class="etg-price-prefix">'.esc_html($label).'</span>'
    .'<strong class="etg-price-number">'.esc_html(number_format_i18n($b['final'],2)).'</strong>'
    .'<span class="etg-price-code">'.esc_html($r['currency']).'</span></span>';
- });
+ };
+ add_shortcode('travel_dynamic_tour_price',$render);
+ add_shortcode('etg_dynamic_tour_price',$render); // Legacy consumer compatibility.
 },70);
 add_action('wp_head',static function(){
  if(is_admin())return;

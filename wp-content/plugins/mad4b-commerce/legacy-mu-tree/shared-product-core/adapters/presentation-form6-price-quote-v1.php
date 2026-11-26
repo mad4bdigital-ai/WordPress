@@ -42,8 +42,8 @@ function shared_presentation_form6_price_quote($raw) {
  $pricingTour=$tour;
  if($source==='rate'){
   $pricingTour=absint(get_post_meta($rate,'related_tour_id',true));
-  $siblings=class_exists('ETG_Tour_Rate_Display')
-   ?ETG_Tour_Rate_Display::language_ids($tour):[$tour];
+  $siblings=(class_exists('Travel_Tour_Rate_Display')||class_exists('ETG_Tour_Rate_Display'))
+   ?(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class)::language_ids($tour):[$tour];
   if(!in_array($pricingTour,$siblings,true))return new WP_Error('form6_quote_wpml_rate_not_sibling');
   // Shared/default-language Rate fallback is source-specific, not a blanket
   // permission to quote any WPML sibling currency or market record.
@@ -628,8 +628,8 @@ add_action('fluentform/before_form_actions_processing',
         if($source==='direct'){
             if($rate!==0)return;
         }else{
-            $siblings=class_exists('ETG_Tour_Rate_Display')
-                ?ETG_Tour_Rate_Display::language_ids($tour):[$tour];
+            $siblings=(class_exists('Travel_Tour_Rate_Display')||class_exists('ETG_Tour_Rate_Display'))
+                ?(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class)::language_ids($tour):[$tour];
             if(get_post_type($rate)!=='tour-rates'||
                get_post_status($rate)!=='publish'||
                !in_array((int)get_post_meta($rate,'related_tour_id',true),
