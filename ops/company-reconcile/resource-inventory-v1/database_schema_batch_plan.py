@@ -4,7 +4,7 @@ from pathlib import Path
 import live_inventory as live
 from compare import digest
 from database_schema_census import validate,CensusDeferred
-from database_schema_capture import combined_observation,available_read,physical_name,check_scope
+from database_schema_capture import combined_observation,available_read,physical_name,check_scope,batch_digest
 
 # Existing capture provider's actual per-call contract, not a fleet limit.
 PROVIDER_MAX_TABLES=32
@@ -39,7 +39,7 @@ def plan(identity,snapshot,prefix,metadata_budget):
     by_table={name:i for i,b in enumerate(batches) for name in b['tables']}
     for i,b in enumerate(batches):
         names=b['tables']
-        b['batch_sha256']=digest({'identity':identity,'tables':{n:digest(snapshot['tables'][n]) for n in names}})
+        b['batch_sha256']=batch_digest(identity,snapshot,names)
         b['reference_tables_outside_batch']=sorted({r for n in names for r in refs[n] if by_table.get(r)!=i})
         b['external_or_unresolved_reference_observed']=any(
             k.get('reference_scope')=='external_or_unresolved' for n in names for k in snapshot['tables'][n]['keys'])

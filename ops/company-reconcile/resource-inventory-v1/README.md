@@ -291,3 +291,20 @@ existing 435-table review was round-tripped and revision 3 had zero changed
 batches. The original dynamic registry index was observed unchanged with
 six enrolled providers; no database backup provider is enrolled, and no
 native operation admission, signing, job or dispatch is created by this work.
+
+Plan-bound capture uses the same batch digest function as schema planning.
+The existing staging capture CLI accepts --expected-batch-sha256 and checks
+all selected table metadata plus exact registered identity before dump.
+A changed preimage rejects the capture before the dump command. The receipt
+records both digests and match state. Existing direct capture without a
+plan hash remains compatible and does not claim plan binding. This is a
+metadata comparison, not atomic CAS, complete DDL parity, queue admission,
+or a registered dynamic provider. The existing Original Registry is unchanged.
+
+A direct staging test captured the smallest existing full plan bundle (25
+base tables) with an exact planned batch hash, followed by network-isolated
+MariaDB restoration and matching same-options schema redump. The progress
+review now matches one of 14 original batches; the separate four-table
+artifact remains unassigned to a complete bundle. Checkpoint revision 4
+records the one changed batch. This is schema-only capture and restore,
+not transactional row recovery or automated worker enrollment.

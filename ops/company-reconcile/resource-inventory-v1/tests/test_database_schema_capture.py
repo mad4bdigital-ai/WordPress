@@ -82,3 +82,35 @@ class CaptureTests(unittest.TestCase):
         fn=Mock(side_effect=ValueError('identity drift'))
         with self.assertRaises(ValueError):c.available_read(fn,100)
         fn.assert_called_once()
+
+    def test_plan_drift_rejects_before_dump(self):
+        op=Mock()
+        op.authority.return_value=self.policy
+        wp={'table_prefix':'wp_'}
+        with patch.object(c,'target_key',return_value={'fixture':True}), \
+             patch.object(c,'combined_observation',return_value=(wp,self.snapshot)), \
+             patch.object(c,'verify_endpoint') as endpoint, \
+             patch.object(c,'dump_schema') as dump:
+            with self.assertRaisesRegex(ValueError,'PLANNED_BATCH_PREIMAGE_CHANGED'):
+                c.capture(self.i,op,self.policy,{},'items',Path('/unused'),expected_batch_sha256='a'*64)
+            endpoint.assert_not_called();dump.assert_not_called()
+    def test_exact_batch_digest_shared_with_plan(self):
+        from compare import digest
+        expected=digest({'identity':self.i,'tables':{'items':digest(self.snapshot['tables']['items'])}})
+        self.assertEqual(c.batch_digest(self.i,self.snapshot,['items']),expected)
+        with self.assertRaisesRegex(ValueError,'PLANNED_TABLE_MISSING'):
+            c.batch_digest(self.i,self.snapshot,['missing'])
+    def test_plan_bound_capture_retains_receipt_digest(self):
+        import tempfile
+        op=Mock();op.authority.return_value=self.policy
+        wp={'table_prefix':'wp_'}
+        expected=c.batch_digest(self.i,self.snapshot,['items'])
+        with tempfile.TemporaryDirectory() as d, \
+             patch.object(c,'target_key',return_value={'fixture':True}), \
+             patch.object(c,'combined_observation',return_value=(wp,self.snapshot)), \
+             patch.object(c,'verify_endpoint'), \
+             patch.object(c,'dump_schema',return_value=b'CREATE TABLE fixture (id INT);'):
+            r=c.capture(self.i,op,self.policy,{},'items',Path(d),expected_batch_sha256=expected)
+            self.assertTrue(r['planned_batch_preimage_matched'])
+            self.assertEqual(r['observed_batch_sha256'],expected)
+            self.assertFalse(r['authorizing'])

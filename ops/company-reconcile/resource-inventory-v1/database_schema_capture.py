@@ -115,8 +115,16 @@ def available_read(reader,deadline,*,clock=time.monotonic,sleep=time.sleep):
             if clock()>=deadline:raise CensusDeferred('ORIGINAL_READER_TIME_BUDGET_EXHAUSTED') from exc
             delay=min(delay*2,8.0)
 
-def capture(identity,op,policy,binding,table,destination,reader_deadline=None):
+def batch_digest(identity,snapshot,tables):
+    names=table_scope(tables)
+    if any(n not in snapshot['tables'] for n in names):
+        raise ValueError('PLANNED_TABLE_MISSING')
+    return digest({'identity':identity,'tables':{n:digest(snapshot['tables'][n]) for n in names}})
+
+def capture(identity,op,policy,binding,table,destination,reader_deadline=None,expected_batch_sha256=None):
     tables=table_scope(table)
+    if expected_batch_sha256 is not None and not re.fullmatch('[a-f0-9]{64}',expected_batch_sha256):
+        raise ValueError('EXPECTED_BATCH_DIGEST_INVALID')
     check_scope(identity,policy)
     op.root_session()
     check_scope(identity,op.authority())
@@ -125,6 +133,9 @@ def capture(identity,op,policy,binding,table,destination,reader_deadline=None):
     observe=lambda:combined_observation(identity,policy,binding)
     wp,before=observe() if reader_deadline is None else available_read(observe,reader_deadline)
     physical=[physical_name(wp.get('table_prefix'),t,before) for t in tables]
+    observed_batch_sha256=batch_digest(identity,before,tables)
+    if expected_batch_sha256 is not None and expected_batch_sha256!=observed_batch_sha256:
+        raise ValueError('PLANNED_BATCH_PREIMAGE_CHANGED')
     verify_endpoint(op,target,wp)
     data=dump_schema(target,physical)
     wp_after,after=observe() if reader_deadline is None else available_read(observe,reader_deadline)
@@ -140,6 +151,8 @@ def capture(identity,op,policy,binding,table,destination,reader_deadline=None):
              'target_sha256':digest(key),'site_uuid':identity['site_uuid'],'origin':identity['origin'],
              'environment':identity['environment'],'tables':tables,
              'physical_tables':physical,
+             'observed_batch_sha256':observed_batch_sha256,'expected_batch_sha256':expected_batch_sha256,
+             'planned_batch_preimage_matched':expected_batch_sha256 is not None,
              'observed_schema_sha256_by_table':{t:digest(before['tables'][t]) for t in tables},
              'observed_schema_sha256':digest({t:before['tables'][t] for t in tables}),
              'endpoint_observations_match':True,'artifact_sha256':hashlib.sha256(compressed).hexdigest(),
@@ -153,6 +166,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument('--company',required=True);p.add_argument('--table',action='append',required=True)
     p.add_argument('--destination',type=Path,required=True)
+    p.add_argument('--expected-batch-sha256')
     p.add_argument('--reader-budget-seconds',type=float,default=120.0);a=p.parse_args()
     if not math.isfinite(a.reader_budget_seconds) or a.reader_budget_seconds<0:raise ValueError('READER_BUDGET_INVALID')
     deadline=time.monotonic()+a.reader_budget_seconds
@@ -170,7 +184,7 @@ def main():
         registry=available_read(live.registered_environments,deadline)
         identity=registry[a.company+':staging']
         m,policy=live.host_reader();binding=live.local_bindings(m).get(a.company+':staging')
-        result=capture(identity,op,policy,binding,a.table,path,deadline)
+        result=capture(identity,op,policy,binding,a.table,path,deadline,a.expected_batch_sha256)
     except (CensusDeferred,subprocess.CalledProcessError) as exc:
         if isinstance(exc,subprocess.CalledProcessError) and exc.returncode!=75:raise
         print(json.dumps({'contract':'mad4b.database.staging-schema-capture.v2','state':'DEFERRED',
