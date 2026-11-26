@@ -94,3 +94,25 @@ independent live observation and transactional finalizer remain unimplemented
 and unenrolled. The fixed isolated acceptance runner now tests the handoff
 with actual fixture artifact and row digests and synthetic Central
 projections; fixture authority remains replayed with ephemeral keys.
+
+### Atomic Central receipt storage preconditions
+
+`database_atomic_receipt_review.py` binds the verified handoff to the
+canonical original job and claim documents and the exact pending/finished
+projection. Canonical document hashes are not serialized option byte hashes.
+The source review requires an independent original admission, exact
+serialized preimages, one transaction for the job/pending/finish rows,
+unchanged original claim, and independent postcommit readback plus the
+WordPress cache lifecycle. It cannot write or certify a receipt.
+
+The fixed network-isolated MariaDB fixture
+`resource-inventory-v1/tests/database-atomic-receipt-lab.sh` uses an
+InnoDB WordPress-shaped options table with synthetic serialized values.
+It exercises byte-exact comparisons, a late SQL exception rolling back the
+receipt and pending update, exact replay, conflict and partial state
+rejection, and a waiting finalizer reading the committed result of a
+separate transaction which stages all three expected postimages.
+The attempted trigger/named-lock race harness was not accepted; the
+deterministic two-session row-lock test replaced it. This is a storage
+mechanics fixture, not an installed WordPress transaction adapter, live
+Original313 finalizer, or central approval.
