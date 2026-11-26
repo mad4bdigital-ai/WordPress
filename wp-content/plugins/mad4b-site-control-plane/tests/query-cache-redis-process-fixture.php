@@ -28,7 +28,13 @@ function explain($x){if(is_wp_error($x))throw new RuntimeException($x->get_error
 check($wpdb->get_var('SELECT DATABASE()')==='resource_fixture','isolated database identity');
 $phase=$argv[1]??'';
 if(!in_array($phase,array('seed','warm','change','verify'),true))throw new RuntimeException('Invalid fixture phase');
-check(wp_using_ext_object_cache()&&defined('MAD4B_CI_REDIS_OBJECT_CACHE'),'disposable Redis drop-in loaded');
+$provider=$argv[2]??'ci';
+if($provider==='litespeed'){
+    check(wp_using_ext_object_cache()&&defined('LSCWP_OBJECT_CACHE')&&!defined('LITESPEED_OC_FAILURE')&&class_exists('LiteSpeed\\Object_Cache'),'native LiteSpeed drop-in loaded');
+    check(\LiteSpeed\Object_Cache::cls()->configured(),'native backend configured');
+}else{
+    check($provider==='ci'&&wp_using_ext_object_cache()&&defined('MAD4B_CI_REDIS_OBJECT_CACHE'),'disposable Redis drop-in loaded');
+}
 if($phase==='seed'){
     $count=$wpdb->get_var('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()');
     if(!in_array($count,array(0,'0'),true)||$wpdb->last_error)throw new RuntimeException('Empty fixture database required');

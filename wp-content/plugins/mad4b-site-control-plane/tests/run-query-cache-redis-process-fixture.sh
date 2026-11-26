@@ -1,7 +1,9 @@
 #!/bin/bash
 # Isolated real-engine acceptance. No live config, data, services or network.
 set -eu
-test "$#" = 1 || { echo "Usage: $0 /path/to/wordpress-core"; exit 2; }
+test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed]"; exit 2; }
+provider=${2:-ci}
+case "$provider" in ci|litespeed) ;; *) exit 2;; esac
 s=$(realpath "$1")
 p=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d /tmp/mad4b-je-fixture.XXXXXX)
@@ -19,6 +21,7 @@ cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
 cp "$s/wp-settings.php" "$t/wp/"
 for plugin in jet-engine; do cp -r "$s/wp-content/plugins/$plugin" "$t/wp/wp-content/plugins/"; done
 cp "$p/tests/query-cache-redis-process-fixture.php" "$t/wp/test.php"
+if [ "$provider" = ci ]; then
 # Derive a test-only socket adapter from the existing CI drop-in.
 python3 - "$p/tests/fixtures/redis-object-cache.php" "$t/wp/wp-content/object-cache.php" <<'PYDROP'
 from pathlib import Path
@@ -29,6 +32,17 @@ s=s.replace("$this->redis->connect( $host, $port, 2.0 )", "$this->redis->connect
 s=s.replace("return 'options' === (string)$group;", "return str_starts_with((string)$group, 'fixture-ledger-');")
 Path(sys.argv[2]).write_text(s)
 PYDROP
+else
+  # Use the original plugin and drop-in, with newly generated fixture configuration only.
+  cp -r "$s/wp-content/plugins/litespeed-cache" "$t/wp/wp-content/plugins/"
+  cp "$t/wp/wp-content/plugins/litespeed-cache/lib/object-cache.php" "$t/wp/wp-content/object-cache.php"
+  python3 - "$t/wp/wp-content/.litespeed_conf.php" <<'PYCONF'
+from pathlib import Path
+import json,sys
+config={"object":True,"object-kind":True,"object-host":"/fixture-socket/redis.sock","object-port":0,"object-persistent":False,"object-admin":True,"object-db_id":0,"object-global_groups":[],"object-non_persistent_groups":[],"object-life":120,"debug":False}
+Path(sys.argv[1]).write_text("<?php exit; // LiteSpeed Cache runtime configuration. Do not edit. ?>\n"+json.dumps(config))
+PYCONF
+fi
 chmod -R a+rX "$t/wp"
 docker run -d --name "$name" --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user mysql --pids-limit=80 --memory=512m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=350m,mode=1777 --mount type=bind,source="$t/socket",target=/fixture-socket --entrypoint /bin/bash sha256:f16d7a344413e519dff518f27bdb221388f84b0d274c97c4fb5f2cb0dc1b34fa -euc 'mkdir /tmp/fixture; mariadb-install-db --datadir=/tmp/fixture --auth-root-authentication-method=normal --skip-test-db >/tmp/install.log 2>&1; exec mariadbd --datadir=/tmp/fixture --skip-networking --socket=/fixture-socket/db.sock --pid-file=/tmp/fixture.pid --innodb-buffer-pool-size=64M --innodb-log-file-size=32M --max-connections=4 --log-error=/tmp/server.log' >/dev/null
 started=1
@@ -41,5 +55,5 @@ redis_started=1
 for i in $(seq 1 20); do if docker exec "$redis_name" redis-cli -s /fixture-socket/redis.sock ping | grep -qx PONG; then break;fi;sleep .2;done
 test -S "$t/socket/redis.sock"
 for phase in seed warm change verify; do
-docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --mount type=bind,source="$p",target=/package,readonly --entrypoint php sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 /fixture-wp/test.php "$phase"
+docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --mount type=bind,source="$p",target=/package,readonly --entrypoint php sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 /fixture-wp/test.php "$phase" "$provider"
 done

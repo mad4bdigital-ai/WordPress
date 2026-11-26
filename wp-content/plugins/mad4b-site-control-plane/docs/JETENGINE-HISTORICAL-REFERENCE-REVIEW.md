@@ -701,3 +701,29 @@ provider compatibility. Data change and generation advance remain
 separate explicit fixture operations. No automatic event delivery,
 runtime hooks, live Redis access, production mutation, integration
 merge or deployment.
+
+## Native LiteSpeed cross-process provider qualification — phase 55
+
+The live source LiteSpeed plugin reports version 7.9.2; its installed
+object-cache.php and bundled lib/object-cache.php have identical
+SHA-256 ae67b4ee2887aed97f9e9008dd7b5d729325fd1fc0593f97236be88e43ae3967.
+The existing isolated Redis runner now accepts ci or litespeed.
+The latter copies original plugin code and bundled drop-in, generates
+a new guarded runtime configuration with a disposable UNIX socket,
+and verifies the actual native LiteSpeed class and configured backend.
+No live cache configuration, credentials or data are copied.
+
+All four independent processes passed with native LiteSpeed:
+39/39 assertions (35 shared checks plus four backend configuration
+checks). The seed/warm/change/verify sequence proves native items
+and count persist in Redis, affected generation refresh, unaffected
+warm result preservation, and separation of the prior cached count.
+The existing CI adapter regression also passed 35/35.
+
+This is provider-level fixture evidence, not production activation.
+The test uses an isolated database, Redis 7, synthetic content,
+explicit generation advancement and fixture-only configuration.
+It does not qualify live settings, backend interruption/recovery,
+TTL expiry, generation cleanup, automatic durable event delivery,
+or shared query instance refresh. No live data/cache mutation,
+integration merge or deployment.
