@@ -1,9 +1,9 @@
 #!/bin/bash
 # Isolated real-engine acceptance. No live config, data, services or network.
 set -eu
-test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed|typed-meta]"; exit 2; }
+test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed|typed-meta|route-delivery]"; exit 2; }
 provider=${2:-ci}
-case "$provider" in ci|litespeed|typed-meta) ;; *) exit 2;; esac
+case "$provider" in ci|litespeed|typed-meta|route-delivery) ;; *) exit 2;; esac
 s=$(realpath "$1")
 p=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d /tmp/mad4b-je-fixture.XXXXXX)
@@ -21,6 +21,9 @@ cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
 cp "$s/wp-settings.php" "$t/wp/"
 if [ "$provider" = typed-meta ]; then
   cp "$p/tests/typed-meta-redis-process-fixture.php" "$t/wp/test.php"
+elif [ "$provider" = route-delivery ]; then
+  cp "$p/tests/route-delivery-redis-process-fixture.php" "$t/wp/test.php"
+  cp -r "$p/../mad4b-cache-lifecycle" "$t/wp/wp-content/plugins/"
 else
   for plugin in jet-engine; do cp -r "$s/wp-content/plugins/$plugin" "$t/wp/wp-content/plugins/"; done
   cp "$p/tests/query-cache-redis-process-fixture.php" "$t/wp/test.php"
@@ -36,6 +39,8 @@ s=s.replace("$this->redis->connect( $host, $port, 2.0 )", "$this->redis->connect
 s=s.replace("return 'options' === (string)$group;", "return str_starts_with((string)$group, 'fixture-ledger-');")
 if sys.argv[3] == "typed-meta":
     s=s.replace("return str_starts_with((string)$group, 'fixture-ledger-');", "return 'post_meta' === (string)$group;")
+if sys.argv[3] == "route-delivery":
+    s=s.replace("return str_starts_with((string)$group, 'fixture-ledger-');", "return 'options' === (string)$group;")
 Path(sys.argv[2]).write_text(s)
 PYDROP
 else
@@ -62,6 +67,7 @@ for i in $(seq 1 20); do if docker exec "$redis_name" redis-cli -s /fixture-sock
 test -S "$t/socket/redis.sock"
 phases="seed warm change verify"
 if [ "$provider" = typed-meta ]; then phases="seed warm change stale deliver verify rollback rollback-verify"; fi
+if [ "$provider" = route-delivery ]; then phases="seed warm enqueue first-recover verify uncertain uncertain-verify newer final"; fi
 if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm replay-verify delivery-outage delivery-apply delivery-confirm delivery-warm"; fi
 for phase in $phases; do
   if [ "$phase" = outage ] || [ "$phase" = delivery-outage ]; then

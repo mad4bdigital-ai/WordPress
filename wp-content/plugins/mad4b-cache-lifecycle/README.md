@@ -54,3 +54,22 @@ are not yet committed atomically. Native provider receipts, outage/concurrent
 repopulation tests, real WordPress/MariaDB transaction qualification for this
 runtime, and wpdb reconnect races remain open. No live installation, cache purge,
 authority change or commercial write performed.
+
+### Real database and persistent-cache acceptance
+
+The original isolated process runner now supports route-delivery mode. Nine
+fresh PHP processes passed 43 assertions against the unchanged 1.0.9 runtime
+with real WordPress, MariaDB and the existing CI Redis options drop-in. A
+missing provider leaves a READY revision persisted. A deliberately stale Redis
+ledger does not hide it from recovery. The test callback observes ENTERED
+outside the database transaction; completed and uncertain attempts are not
+replayed, and a new revision can be delivered independently. Final native
+option reads and raw database bytes agree, and an existing caller transaction
+remains intact. The fixture's initial installation flag and a phase name
+collision with the previous outage test were corrected before the successful
+run. No production runtime changes were needed in this batch.
+
+The callback is synthetic, not LiteSpeed or an independent provider receipt.
+Redis socket outage, simultaneous processes, ambiguous COMMIT, commercial
+atomic enqueue, and actual tenant dependency delivery are not qualified by
+this sequential fixture. No live install, cache purge or commercial write.
