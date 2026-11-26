@@ -383,3 +383,31 @@ production policy admission was tested. No live data or cache changed.
 No merge or deployment. The next qualification must establish actual
 context dimensions per provider, safe scoped invalidation and
 persistent-cache compatibility before activation.
+
+## Selective taxonomy cache lifecycle — phase 44
+
+Source runtime inspection: native query-builder full-flush-on-save
+filter is false; no save_post wp_cache_flush callback observed;
+external object cache enabled but flush_group capability not advertised.
+Native relation manager has update/delete/update-all-meta flush hooks
+commented out; native relation events exist, but their execution and
+invalidation were not tested in this phase.
+
+Extended the existing disposable cache fixture using actual WP
+taxonomy assignments and term edits. With native cache, changing an
+object from one assigned term to two leaves both result items and the
+count stale. A fixture-local dependency generation advances the
+affected taxonomy namespace upon set_object_terms or edited_term.
+Fresh native query instances use that generation, refreshing both
+items and count. The unrelated taxonomy retains its namespace and
+warm cache hit; an independent cache marker also survives. Term name
+edits refresh labels without affecting the unrelated cache.
+
+Final isolated run: 27/27 assertions, including the previous 15 and
+12 new lifecycle checks. Generation values are request-local fixture
+state, not a persistent production policy. This tests taxonomy scope,
+not minimum per-object invalidation, deletion/creation events, metadata,
+relation writes, nested dependency propagation, concurrent transactions,
+or Redis across requests. Old namespaces expire under the fixture's
+60-second TTL; zero-TTL garbage collection is not qualified.
+No cache flush, production mutation, merge, or deployment.

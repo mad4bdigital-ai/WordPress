@@ -107,4 +107,57 @@ $qa=$make_object($p1);$qb=$make_object($p2);
 check($qa->get_query_hash()!==$qb->get_query_hash(),'different explicit object arguments separate keys');
 check($ids($qa)===array($term_a)&&$ids($qb)===array($term_b),'explicit object results isolated');
 check(!wp_using_ext_object_cache(),'fixture uses request-local WP object cache');
+// Dependency generation observation: use a new cache namespace on an
+// observed taxonomy event; do not flush a cache group or the global cache.
+// This policy is scoped to the disposable fixture, not registered in production.
+register_taxonomy('fixture_unrelated','post');
+$other=wp_insert_term('Unrelated','fixture_unrelated');explain($other);
+$other_id=(int)$other['term_id'];
+explain(wp_set_object_terms($p2,array($other_id),'fixture_unrelated'));
+$native_stale=static function()use($p1){
+    return new \Jet_Engine\Query_Builder\Queries\Terms_Query(array('id'=>'fixture-native-stale','type'=>'terms','query'=>array('taxonomy'=>array('fixture_scope'),'object_ids'=>array($p1),'hide_empty'=>false),'cache_query'=>true,'cache_expires'=>60));
+};
+$generation=array('fixture_scope'=>0,'fixture_unrelated'=>0);
+$bump=static function($tax)use(&$generation){if(array_key_exists($tax,$generation))$generation[$tax]++;};
+$assignment=static function($id,$terms,$tt,$tax)use($bump){$bump($tax);};
+$edited=static function($id,$tt,$tax)use($bump){$bump($tax);};
+add_action('set_object_terms',$assignment,10,4);
+add_action('edited_term',$edited,10,3);
+$make_scoped=static function($tax,$id)use(&$generation){
+    $q=new \Jet_Engine\Query_Builder\Queries\Terms_Query(array('id'=>'fixture-generation','type'=>'terms','query'=>array('taxonomy'=>array($tax),'object_ids'=>array($id),'hide_empty'=>false),'cache_query'=>true,'cache_expires'=>60));
+    $q->cache_group='fixture-generation-'.$tax.'-'.$generation[$tax];
+    return $q;
+};
+$hits=0;add_action('jet-engine/query-builder/query/before-get-items',$watch,10,2);
+try{
+    $old=$native_stale();
+    check($ids($old)===array($term_a)&&$old->get_items_total_count()===1,'native baseline items and count');
+    $scoped=$make_scoped('fixture_scope',$p1);$unrelated=$make_scoped('fixture_unrelated',$p2);
+    check($ids($scoped)===array($term_a)&&$scoped->get_items_total_count()===1,'generation zero items and count');
+    check($ids($unrelated)===array($other_id),'unrelated cold result');
+    $scope_group=$scoped->cache_group;$other_group=$unrelated->cache_group;
+    $marker='fixture-unrelated-marker';
+    wp_cache_set('marker','preserve',$marker,60);
+    explain(wp_set_object_terms($p1,array($term_a,$term_b),'fixture_scope'));
+    $old=$native_stale();
+    check($ids($old)===array($term_a)&&$old->get_items_total_count()===1,'native items and count remain stale after assignment');
+    $new=$make_scoped('fixture_scope',$p1);$unrelated=$make_scoped('fixture_unrelated',$p2);
+    $expected=array($term_a,$term_b);sort($expected);
+    check($new->cache_group!==$scope_group,'affected generation advanced');
+    check($ids($new)===$expected&&$new->get_items_total_count()===2,'affected items and count refreshed');
+    $h=$hits;check($ids($new)===$expected&&$hits>$h,'new generation warm result');
+    $h=$hits;check($unrelated->cache_group===$other_group&&$ids($unrelated)===array($other_id)&&$hits>$h,'unrelated namespace and cache hit preserved');
+    check(wp_cache_get('marker',$marker)==='preserve','unrelated cache marker preserved');
+    $group=$new->cache_group;
+    explain(wp_update_term($term_b,'fixture_scope',array('name'=>'Fixture B renamed')));
+    $renamed=$make_scoped('fixture_scope',$p1);
+    check($renamed->cache_group!==$group,'term edit advances affected generation');
+    $names=array_column($renamed->get_items(),'name');
+    check(in_array('Fixture B renamed',$names,true),'term label refreshed');
+    $h=$hits;check($ids($unrelated)===array($other_id)&&$hits>$h,'unrelated hit survives term edit');
+}finally{
+    remove_action('set_object_terms',$assignment,10);
+    remove_action('edited_term',$edited,10);
+    remove_action('jet-engine/query-builder/query/before-get-items',$watch,10);
+}
 echo 'CACHE_FIXTURE=PASS'.PHP_EOL;
