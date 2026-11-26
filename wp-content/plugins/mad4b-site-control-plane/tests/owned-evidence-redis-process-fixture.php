@@ -361,6 +361,28 @@ if($phase==='reconcile-postimage'){
   ck(count($shallow['expanded_posts'])===1&&in_array('depth_frontier',$shallow['blockers'],true),'depth frontier explicitly marked');
   ck($deps::observe_post_instance_graph((string)$id,4)['state']==='READBACK_UNAVAILABLE','unsupported traversal depth refused');
   ck($deps::observe_post_instance_graph('9999999999')['state']==='READBACK_UNAVAILABLE','missing graph root refused');
+  ck($wpdb->insert($table,['cct_status'=>'draft'])===1,'synthetic CCT endpoint seeded');$ci=(string)$wpdb->insert_id;
+  ck($wpdb->insert($table,['cct_status'=>'draft'])===1,'second CCT endpoint seeded');$ci2=(string)$wpdb->insert_id;
+  $cross=[];
+  foreach([905=>['posts::fixture_transport','cct::fixture_rows',$id,$ci],906=>['cct::fixture_rows','cct::fixture_rows',$ci,$ci2],907=>['cct::fixture_rows','terms::fixture_tax',$ci2,(int)$tid]] as $rid=>$cfg){
+   $rel=new \Jet_Engine\Relations\Relation($rid,['db_table'=>true,'parent_object'=>$cfg[0],'child_object'=>$cfg[1],'type'=>'many_to_many'],true);
+   $rel->db->create_table();$rel->meta_db->create_table();$je->relations->add_active_relation($rid,$rel);
+   $rel->db->insert(['rel_id'=>$rid,'parent_object_id'=>$cfg[2],'child_object_id'=>$cfg[3],'parent_rel'=>0]);$cross[$rid]=$rel;
+  }
+  $graph=$deps::observe_typed_instance_graph((string)$id,3);
+  ck($graph['state']==='RECURSIVE_CANDIDATES_OBSERVED','typed traversal returns candidates');
+  $keys=array_map(static fn($m)=>$m['resource_type'].':'.$m['resource_id'],$graph['members']);
+  ck(in_array('jetengine.cct:fixture_rows:901:'.$ci,$keys,true),'post to native CCT endpoint resolved');
+  ck(in_array('jetengine.cct:fixture_rows:901:'.$ci2,$keys,true),'CCT to CCT endpoint resolved');
+  ck(in_array('wordpress.term:'.$tid,$keys,true),'CCT to native term endpoint resolved');
+  ck(($graph['expanded_resources']['jetengine.cct:fixture_rows:901:'.$ci]??null)===1&&($graph['expanded_resources']['jetengine.cct:fixture_rows:901:'.$ci2]??null)===2,'cross-provider expansion records actual hop distance');
+  ck(in_array(['from'=>'jetengine.cct:fixture_rows:901:'.$ci2,'to'=>'wordpress.term:'.$tid,'basis'=>'physical_relation_endpoint'],$graph['membership_links'],true),'term reached through CCT endpoint declaration');
+  ck(count($keys)===count(array_unique($keys))&&!$graph['effect_closure_verified'],'typed identities remain unique and advisory');
+  ck($deps::observe_typed_instance_graph((string)$id,3)['observation_sha256']===$graph['observation_sha256'],'typed graph stable');
+  $cross[905]->db->insert(['rel_id'=>905,'parent_object_id'=>$id,'child_object_id'=>999999999,'parent_rel'=>0]);
+  $missing=$deps::observe_typed_instance_graph((string)$id,3);
+  ck(in_array('wordpress.post:'.$id.':endpoint_identity_unverified',$missing['blockers'],true),'missing cross-provider endpoint is explicit blocker');
+  ck(!in_array('jetengine.cct:fixture_rows:901:999999999',array_map(static fn($m)=>$m['resource_type'].':'.$m['resource_id'],$missing['members']),true),'unverified endpoint excluded from candidate identities');
   $custom->insert(['object_ID'=>$id,'fixture_custom'=>'duplicate']);
   ck($reader::observe_committed_resource_set([$cm])['state']==='READBACK_UNAVAILABLE','duplicate custom rows refused');
   $custom->insert(['object_ID'=>$id2,'fixture_custom'=>'other']);

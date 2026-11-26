@@ -274,23 +274,71 @@ final class MAD4B_SCP_Resource_Registry {
 	/** Direct, local post dependencies. Candidate membership is not a
 	 * prediction of what a mutation will actually change.
 	 */
+	/** Resolve the exact native endpoint declaration without invoking its
+	 * extension callbacks or confusing numeric IDs across stores. */
+	private static function native_endpoint(string $decl,string $id,array $lease):?array {
+		global $wpdb;
+		if(!preg_match('/^[1-9][0-9]{0,9}$/D',$id))return null;
+		if(preg_match('/^posts::([a-z0-9_-]{1,20})$/D',$decl,$m)){
+			$r=$wpdb->get_row($wpdb->prepare("SELECT ID,post_type FROM {$wpdb->posts} WHERE ID=%d",(int)$id),ARRAY_A);
+			if($wpdb->last_error||(string)($r['ID']??'')!==$id||($r['post_type']??null)!==$m[1]||!post_type_exists($m[1]))return null;
+			return ['resource_type'=>'wordpress.post','resource_id'=>$id];
+		}
+		if(preg_match('/^terms::([a-z0-9_-]{1,32})$/D',$decl,$m)){
+			$r=$wpdb->get_results($wpdb->prepare("SELECT t.term_id,tt.taxonomy FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} tt ON t.term_id=tt.term_id WHERE t.term_id=%d LIMIT 2",(int)$id),ARRAY_A);
+			if($wpdb->last_error||!is_array($r)||count($r)!==1||(string)$r[0]['term_id']!==$id||$r[0]['taxonomy']!==$m[1]||!taxonomy_exists($m[1]))return null;
+			return ['resource_type'=>'wordpress.term','resource_id'=>$id];
+		}
+		if(preg_match('/^cct::([a-z0-9_-]{1,80})$/D',$decl,$m)){
+			$module='Jet_Engine\\Modules\\Custom_Content_Types\\Module';
+			if(!class_exists($module,false))return null;
+			$manager=$module::instance()->manager??null;
+			if(!is_object($manager)||get_class($manager)!=='Jet_Engine\\Modules\\Custom_Content_Types\\Manager')return null;
+			$f=$manager->get_content_types($m[1]);
+			if(!is_object($f)||get_class($f)!=='Jet_Engine\\Modules\\Custom_Content_Types\\Factory')return null;
+			$key=$m[1].':'.$f->type_id.':'.$id;
+			$r=self::inspect_owned_cct_row($key,$lease);
+			if(!isset($r['before_sha256']))return null;
+			return ['resource_type'=>'jetengine.cct','resource_id'=>$key];
+		}
+		return null;
+	}
 	public static function inspect_owned_post_dependencies(string $id,array $lease,bool $endpoints=false):array {
+		return self::inspect_owned_instance_dependencies('wordpress.post',$id,$lease,$endpoints,false);
+	}
+	public static function inspect_owned_typed_dependencies(string $type,string $id,array $lease):array {
+		return self::inspect_owned_instance_dependencies($type,$id,$lease,true,true);
+	}
+	private static function inspect_owned_instance_dependencies(string $type,string $id,array $lease,bool $endpoints,bool $typed):array {
 		global $wpdb,$wp_filter;
 		$guard='MAD4B_SCP_Database_Transaction_Guard';
 		$hold=['state'=>'READBACK_UNAVAILABLE','authorizing'=>false];
-		if(!current_user_can('manage_options')||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||
+		if(!current_user_can('manage_options')||!in_array($type,['wordpress.post','wordpress.term','jetengine.cct'],true)||!preg_match($type==='jetengine.cct'?'/^[a-z0-9_-]{1,80}:[1-9][0-9]{0,9}:[1-9][0-9]{0,9}$/D':'/^[1-9][0-9]{0,9}$/D',$id)||
 			!is_callable([$guard,'observe_owned_transaction'])||is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
 		try{
+			$numeric=$id;$decl=null;
+			if($type==='wordpress.post'){
 			$post=$wpdb->get_row($wpdb->prepare("SELECT ID,post_type FROM {$wpdb->posts} WHERE ID=%d",(int)$id),ARRAY_A);
 			if($wpdb->last_error||(string)($post['ID']??'')!==$id||!post_type_exists($post['post_type']??''))return $hold;
-			$slug=$post['post_type'];$nodes=[];$blockers=[];
+			$slug=$post['post_type'];$decl='posts::'.$slug;
+			}elseif($type==='wordpress.term'){
+				$rows=$wpdb->get_results($wpdb->prepare("SELECT taxonomy FROM {$wpdb->term_taxonomy} WHERE term_id=%d LIMIT 2",(int)$id),ARRAY_A);
+				if($wpdb->last_error||!is_array($rows)||count($rows)!==1)return $hold;
+				$decl='terms::'.$rows[0]['taxonomy'];
+			}else{
+				[$slug,$def,$numeric]=explode(':',$id);$decl='cct::'.$slug;
+			}
+			$root=self::native_endpoint($decl,$numeric,$lease);
+			if($root!==['resource_type'=>$type,'resource_id'=>$id])return $hold;
+			$nodes=[];$blockers=[];
 			$add=static function($type,$key,$reason)use(&$nodes,&$blockers){
 				$k=$type.':'.$key;
 				if(isset($nodes[$k]))return;
 				if(count($nodes)>=20){$blockers['candidate_limit']=true;return;}
 				$nodes[$k]=['resource_type'=>$type,'resource_id'=>$key,'basis'=>$reason];
 			};
-			$add('wordpress.post',$id,'root');
+			$add($type,$id,'root');
+			if($type==='wordpress.post'){
 			$terms=$wpdb->get_results($wpdb->prepare(
 				"SELECT tt.term_id,tt.taxonomy FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id WHERE tr.object_id=%d ORDER BY tr.term_taxonomy_id LIMIT 21",(int)$id),ARRAY_A);
 			if($wpdb->last_error||!is_array($terms))return $hold;
@@ -317,6 +365,7 @@ final class MAD4B_SCP_Resource_Registry {
 					if(!isset($sample['before_sha256']))$blockers['custom_row_unverified']=true;
 				}
 			}
+			}
 			$manager=function_exists('jet_engine')?jet_engine()->relations??null:null;
 			if(is_object($manager)&&get_class($manager)==='Jet_Engine\\Relations\\Manager'){
 				$active=$manager->get_active_relations();$checked=0;
@@ -324,7 +373,7 @@ final class MAD4B_SCP_Resource_Registry {
 					if(++$checked>32){$blockers['relation_definition_limit']=true;break;}
 					if(!is_object($rel)||get_class($rel)!=='Jet_Engine\\Relations\\Relation'||!preg_match('/^[1-9][0-9]{0,9}$/D',(string)$rid)||(string)$rel->get_id()!==(string)$rid){$blockers['relation_definition_unresolved']=true;continue;}
 					$roles=[];
-					foreach(['parent','child'] as $side)if($rel->get_args($side.'_object')==='posts::'.$slug)$roles[]=$side;
+					foreach(['parent','child'] as $side)if($rel->get_args($side.'_object')===$decl)$roles[]=$side;
 					if(!$roles)continue;
 					$db=$rel->db;
 					if(!is_object($db)||get_class($db)!=='Jet_Engine\\Relations\\Storage\\DB'||(new ReflectionMethod($db,'table'))->getDeclaringClass()->getName()!=='Jet_Engine_Base_DB'){$blockers['relation_storage_unverified']=true;continue;}
@@ -337,7 +386,7 @@ final class MAD4B_SCP_Resource_Registry {
 						$valid=static fn($i,$name)=>is_array($i)&&($i['Column_name']??null)===$name&&$i['Sub_part']===null&&strtoupper($i['Index_type'])==='BTREE'&&strtoupper($i['Ignored']??'NO')==='NO'&&strtoupper($i['Visible']??'YES')==='YES';
 						$indexed=false;foreach($groups as $ix)if($valid($ix[1]??null,$column)||($valid($ix[1]??null,'rel_id')&&$valid($ix[2]??null,$column)))$indexed=true;
 						if(!$indexed){$blockers['relation_lookup_unverified']=true;continue;}
-						$rows=$wpdb->get_results($wpdb->prepare("SELECT parent_object_id,child_object_id FROM `{$table}` WHERE rel_id=%s AND BINARY rel_id=BINARY %s AND `{$column}`=%d ORDER BY `_ID` LIMIT 21",(string)$rid,(string)$rid,(int)$id),ARRAY_A);
+						$rows=$wpdb->get_results($wpdb->prepare("SELECT parent_object_id,child_object_id FROM `{$table}` WHERE rel_id=%s AND BINARY rel_id=BINARY %s AND `{$column}`=%d ORDER BY `_ID` LIMIT 21",(string)$rid,(string)$rid,(int)$numeric),ARRAY_A);
 						if($wpdb->last_error||!is_array($rows)){$blockers['relation_read_unavailable']=true;continue;}
 						if(count($rows)>20)$blockers['relation_edge_limit']=true;
 						$seen=[];
@@ -349,11 +398,11 @@ final class MAD4B_SCP_Resource_Registry {
 							$seen[$key]=true;$add('jetengine.relation',$key,'physical_relation_membership');
 							if($endpoints){
 								$other=$side==='parent'?$c:$p;
-								$decl=$rel->get_args(($side==='parent'?'child':'parent').'_object');
-								if(!is_string($decl)||!preg_match('/^posts::([a-z0-9_-]{1,20})$/D',$decl,$match)){$blockers['endpoint_provider_unqualified']=true;continue;}
-								$peer=$wpdb->get_row($wpdb->prepare("SELECT ID,post_type FROM {$wpdb->posts} WHERE ID=%d",(int)$other),ARRAY_A);
-								if($wpdb->last_error||(string)($peer['ID']??'')!==$other||($peer['post_type']??null)!==$match[1]||!post_type_exists($match[1])){$blockers['endpoint_identity_unverified']=true;continue;}
-								$add('wordpress.post',$other,'physical_relation_endpoint');
+								$peerDecl=$rel->get_args(($side==='parent'?'child':'parent').'_object');
+								if(!is_string($peerDecl)||!preg_match($typed?'/^(?:posts|terms|cct)::[a-z0-9_-]+$/D':'/^posts::[a-z0-9_-]+$/D',$peerDecl)){$blockers['endpoint_provider_unqualified']=true;continue;}
+								$peer=self::native_endpoint($peerDecl,$other,$lease);
+								if(!$peer){$blockers['endpoint_identity_unverified']=true;continue;}
+								$add($peer['resource_type'],$peer['resource_id'],'physical_relation_endpoint');
 							}
 
 						}
@@ -362,7 +411,7 @@ final class MAD4B_SCP_Resource_Registry {
 			}else $blockers['native_relation_registry_unavailable']=true;
 			if(is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
 			ksort($nodes,SORT_STRING);ksort($blockers,SORT_STRING);
-			return ['state'=>'DIRECT_CANDIDATES_OBSERVED','root'=>'wordpress.post:'.$id,'members'=>array_values($nodes),
+			return ['state'=>'DIRECT_CANDIDATES_OBSERVED','root'=>$type.':'.$id,'members'=>array_values($nodes),
 				'blockers'=>array_keys($blockers),'authorizing'=>false,'effect_closure_verified'=>false,'recursive'=>false];
 		}catch(Throwable $e){return $hold;}
 	}
