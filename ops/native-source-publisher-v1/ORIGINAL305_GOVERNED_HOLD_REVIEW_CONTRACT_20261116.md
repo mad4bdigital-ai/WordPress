@@ -17,3 +17,21 @@ The **ability and original WordPress ticket admission are NOT registered by this
 Register a dedicated original Master review action in the governed approval console and ticket authority, with exact incident SHA-256, binding hash, nonce, review timestamp, current ticket status and registered ability. Require independently authenticated/revocable ticket status and a valid signed approval. Only then let an owner-authorized incident-reconciliation finalizer archive the old marker under CAS and retain a signed audit receipt, without changing Broker keys or Host 312/313 release permissions. Never use the existing `mad4b/host-source-release` ability for this incident because that is a different, more powerful authorization domain.
 
 When completed and reviewed through the provider-approved execution channel, enable **the existing** Original305 Systemd timer, verify at least two completed genuine signed renewal cycles and independent nonce-bound WordPress acceptance, and confirm `host_release_authorized=false`. Until then, keep the existing timer disabled and the historical HOLD unchanged. Previous upstream safety checks blocked an ad hoc attempt to directly alter this marker; this source-only reviewer does not evade those checks or make such an alteration possible without new signed governance.
+
+## Recurrent incident and future evidence (26 November 2026)
+
+The archived 16 November incident is distinct from the current 18 November
+V7 HOLD. `original305_recurrent_incident_review.py` compares the archived
+receipt and exact archived bytes with the current independently observed
+registry roles, HOLD and WordPress lease. The old receipt cannot authorize
+the current incident. The current historical transition is documented but
+not independently signed; the failed attempt nonce is unavailable.
+
+`original305_readiness_supervisor_v8.CANDIDATE.py` preserves the original
+fail-closed decisions and adds pre-dispatch issuer/registry digests, attempt
+start/observation timestamps and a safe detailed error code to future HOLD
+markers. These are diagnostic snapshots, not proof of the exact signed
+nonce, or permission to resume. The enrolled V7 source is unchanged. The
+V8 marker requires downstream review/observer compatibility and original
+release acceptance before enrollment. No current HOLD, timer or grant was
+modified by this source increment.
