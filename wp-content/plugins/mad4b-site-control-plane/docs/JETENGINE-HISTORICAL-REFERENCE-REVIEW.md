@@ -213,3 +213,37 @@ pagination is bound to the native configuration and macro registry.
 unknown macros, and combined object_ids/include replacement. The
 definition preimage was unchanged. No macro evaluation or new persistent
 runtime hook. No live MCP admission, merge or deployment.
+
+## Consumer context and destination observations — phase 38
+
+Existing read-only rooted graph inspection was used for four queries.
+No change to graph code or qualification code was made.
+
+- 323: six listing grid references in tour-rates listings and one CPT
+  field option source, tour-rates.related_day_of_week_term_id.
+  206 transitive dependent nodes.
+- 324: one CPT field option source,
+  tour-rates.related_origin_destination_term_id. 206 transitive nodes.
+- 334: one CPT field option source,
+  tours-and-activities.cruise_runs/origin. 207 transitive nodes.
+- 350: one listing grid and two dynamic expression observations in an
+  Elementor template. One transitive dependent node; template execution
+  context was not established by this observation.
+
+The same graph snapshot was observed for all four roots.
+The destinations taxonomy is hierarchical and attached to 16 registered
+post types, including tours-and-activities but not tour-rates.
+Of 265 published/draft tours, 256 have destination assignments and 9
+drafts have none. All 219 tour-rates lack direct destination assignments.
+
+Native Query 334 was evaluated without the correction candidate in
+221 published tour listing-object contexts, with WPML language switched
+per object, SQL restricted to read statements and outbound HTTP rejected.
+Expected results were unique native destination assignment IDs.
+Exact sets: EN 45/45, AR 21/24, FR 26/30, DE 26/30, ES 42/46,
+IT 45/46. Total 205/221; no empty actual result. This is a CLI
+listing-object baseline, not verification of the administrative field
+editor, repeater row, or business meaning of cruise origin selection.
+No query, field, or template settings were changed. Administrative field
+option consumers need separate behavioral evidence before activation.
+No new executable change, repair, integration merge or deployment.
