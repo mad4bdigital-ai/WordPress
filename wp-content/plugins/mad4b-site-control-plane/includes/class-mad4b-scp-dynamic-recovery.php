@@ -425,6 +425,38 @@ final class MAD4B_SCP_Dynamic_Recovery {
 		$out['observed_exists']=true;$out['schema_review_sha256']=$shapes['review_sha256'];$out['operations']=$rows;
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
+	/** Join local historical evidence to the exact current input basis.
+	 * This is a review, not a decision to restore a historically valid value. */
+	public static function review_scalar_journal_input_basis(array $prior,string $key,MAD4B_SCP_Adapter_Base $adapter,string $ability,string $mutation,string $targetType,string $targetId,array $target):array {
+		$out=['contract'=>'mad4b.scalar-journal-input-basis-review.v1','state'=>'JOURNAL_INPUT_BASIS_UNAVAILABLE',
+			'authorizing'=>false,'execution_ready'=>false,'desired_value_verified'=>false,'external_anchor_verified'=>false,
+			'later_mutation_conflicts_excluded'=>false,'write_routing_verified'=>false,'repair_input_generated'=>false];
+		if(!current_user_can('manage_options')||!is_callable(['MAD4B_SCP_Reversible_Adapter_Mutations','observe_scalar_journal_audit']))return $out;
+		$field=self::review_storage_bound_field($prior,$key);
+		if($field['state']!=='STORAGE_BOUND_SELECTOR_REVIEW'){$out['state']=$field['state'];return $out;}
+		$id=$field['post_id'];$basis=self::review_scalar_input_basis($id,$key);
+		if($basis['state']!=='SCALAR_INPUT_BASIS_OBSERVED'){$out['state']=$basis['state'];return $out;}
+		$refs=array_values(array_filter($field['registered_field_references'],static fn($r)=>$r['ability']===$ability));
+		$roles=array_values(array_filter($basis['operations'],static fn($r)=>$r['ability']===$ability));
+		if(count($refs)!==1||count($roles)!==1||$refs[0]['identity_selectors']!==$target||$refs[0]['registration_sha256']!==$roles[0]['registration_sha256']){$out['state']='REGISTERED_SET_TARGET_MISMATCH';return $out;}
+		$j='MAD4B_SCP_Reversible_Adapter_Mutations';
+		$pre=$j::observe_recorded_scalar_preimage($adapter,$ability,$mutation,$targetType,$targetId,$target);
+		if(($pre['recorded_storage_identity_matches']??false)!==true){$out['state']='STORAGE_BOUND_JOURNAL_REQUIRED';return $out;}
+		if($pre['recorded_inventory_sha256']!==$prior['observation_sha256']||$pre['recorded_field_state_sha256']!==$field['prior_field_state_sha256']||
+			$pre['registration_sha256']!==$roles[0]['registration_sha256']||$pre['recorded_after_sha256']!==$basis['native_state_sha256']||
+			$field['native_parity_observation_sha256']!==$basis['physical_observation_sha256']||$field['current_field_state_sha256']!==$basis['field_state_sha256']||$field['storage']!==$basis['storage']){$out['state']='HISTORICAL_INPUT_BASIS_MISMATCH';return $out;}
+		foreach(['resource_identity_sha256','storage_row_identity_sha256'] as $k)if($field[$k]!==$basis[$k]||$field[$k]!==$pre[$k]){$out['state']='HISTORICAL_INPUT_BASIS_MISMATCH';return $out;}
+		$audit=$j::observe_scalar_journal_audit($adapter,$ability,$mutation,$targetType,$targetId,$target);
+		if($audit['state']!=='LOCAL_JOURNAL_AND_AUDIT_MATCH'){$out['state']=$audit['state'];return $out;}
+		if($audit['preimage_review_sha256']!==$pre['review_sha256']||$field!==self::review_storage_bound_field($prior,$key)||
+			$basis!==self::review_scalar_input_basis($id,$key)||$audit!==$j::observe_scalar_journal_audit($adapter,$ability,$mutation,$targetType,$targetId,$target)){$out['state']='JOURNAL_INPUT_BASIS_CHANGED';return $out;}
+		$out['state']='LOCAL_HISTORICAL_INPUT_BASIS_MATCH';$out['post_id']=$id;$out['field']=$key;$out['ability']=$ability;$out['mutation_id']=$mutation;
+		$out['historical_state_sha256']=$pre['recorded_before_sha256'];$out['current_state_sha256']=$basis['native_state_sha256'];
+		$out['current_value_sha256']=$basis['native_value_sha256'];$out['field_review_sha256']=$field['review_sha256'];$out['input_basis_sha256']=$basis['review_sha256'];
+		$out['audit_review_sha256']=$audit['review_sha256'];$out['roles_sha256']=$roles[0]['roles_sha256'];
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
 	public static function plan(array $input){
 		$operation_id=isset($input['operation_id'])?(string)$input['operation_id']:'';
 		$inspect=self::inspect($operation_id);

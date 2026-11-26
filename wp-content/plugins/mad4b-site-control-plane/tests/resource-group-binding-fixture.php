@@ -662,6 +662,10 @@ try {
 
  $auditReview=static fn()=>MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_journal_audit($nativeAdapter,$nativeAbility,$metaMutation,$saved['target_type'],$saved['target_id'],$target);
  check($auditReview()['state']==='AUDIT_RECEIPT_UNAVAILABLE','storage bound journal without audit receipt remains unqualified');
+
+ $jointReview=static fn()=>MAD4B_SCP_Dynamic_Recovery::review_scalar_journal_input_basis($customPrior,'fixture_custom',$nativeAdapter,$nativeAbility,$metaMutation,$saved['target_type'],$saved['target_id'],$target);
+ check($jointReview()['state']==='AUDIT_RECEIPT_UNAVAILABLE','joined input basis requires original audit receipt');
+
  require_once '/package/includes/class-mad4b-scp-structural-redaction.php';
  $summary=['mutation_id'=>$metaMutation,'ability'=>$nativeAbility,'adapter'=>$nativeAdapter->id(),'provider'=>$nativeAdapter->provider_key(),'target_type'=>$saved['target_type'],'target_id'=>$saved['target_id'],'before_sha256'=>$metaBeforeSha,'after_sha256'=>$metaAfterSha,'journal_envelope_sha256'=>hash('sha256',$envelope)];
  $entry=MAD4B_SCP_Audit::record('mad4b/reversible-adapter-verified',$summary);explain($entry);
@@ -669,9 +673,18 @@ try {
  $joinedAudit=$auditReview();
  check($joinedAudit['state']==='LOCAL_JOURNAL_AND_AUDIT_MATCH'&&$joinedAudit['audit_receipt_sha256']===$entry['entry_hash']&&!$joinedAudit['external_anchor_verified']&&!$joinedAudit['desired_value_verified']&&!$joinedAudit['authorizing'],'exact stored envelope joined to original local audit chain without external trust claim');
  check($auditReview()===$joinedAudit,'journal audit join stable');
+
+ $joint=$jointReview();
+ check($joint['state']==='LOCAL_HISTORICAL_INPUT_BASIS_MATCH'&&$joint['historical_state_sha256']===$metaBeforeSha&&$joint['current_state_sha256']===$metaAfterSha&&$joint['current_value_sha256']===$customBasis['native_value_sha256'],'historical and current semantic input basis joined through exact original evidence');
+ check($joint['field_review_sha256']===$customReview['review_sha256']&&$joint['input_basis_sha256']===$customBasis['review_sha256']&&$joint['audit_review_sha256']===$joinedAudit['review_sha256'],'joined basis binds all original reviews');
+ check(!$joint['authorizing']&&!$joint['execution_ready']&&!$joint['desired_value_verified']&&!$joint['external_anchor_verified']&&!$joint['later_mutation_conflicts_excluded']&&!$joint['repair_input_generated']&&!str_contains(serialize($joint),'original custom value'),'joined review is advisory and excludes raw historical value');
+ check($jointReview()===$joint,'joined historical input basis stable');
+ check(MAD4B_SCP_Dynamic_Recovery::review_scalar_journal_input_basis($customPrior,'fixture_custom',$nativeAdapter,$nativeAbility,$metaMutation,$saved['target_type'],$saved['target_id'],['post_id'=>$tour,'field'=>'another_field'])['state']==='REGISTERED_SET_TARGET_MISMATCH','joined basis refuses different registered target');
+
  $otherEnvelope=$envelopeDecoded;$otherEnvelope['storage_preimage']['inventory_observation_sha256']=str_repeat('a',64);$receipt=$otherEnvelope['storage_preimage'];unset($receipt['evidence_sha256']);$receipt['evidence_sha256']=hash('sha256',serialize($receipt));$otherEnvelope['storage_preimage']=$receipt;
  $otherJson=$encode($otherEnvelope);$wpdb->update($mutations,['rollback_payload'=>$otherJson,'rollback_payload_sha256'=>hash('sha256',$otherJson)],['mutation_id'=>$metaMutation]);
  check($auditReview()['state']==='AUDIT_RECEIPT_MISMATCH','self-consistent altered journal envelope cannot match original audit receipt');
+ check($jointReview()['state']==='HISTORICAL_INPUT_BASIS_MISMATCH','joined basis rejects different historical inventory digest');
  $wpdb->update($mutations,['rollback_payload'=>$envelope,'rollback_payload_sha256'=>hash('sha256',$envelope)],['mutation_id'=>$metaMutation]);
  $auditTable=MAD4B_SCP_Schema::tables()['audit_events'];
  $auditRow=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$auditTable} WHERE event_id=%s",$entry['event_id']),ARRAY_A);
