@@ -29,3 +29,23 @@ class ResourceObservation(unittest.TestCase):
         self.assertTrue(r['source_generation_matches'])
         self.assertFalse(r['authorizing'])
         self.assertFalse(r['execution_performed'])
+
+    def test_exact_event_reuse_preserves_preparation_epoch(self):
+        doc,registry=self.fixture()
+        first=c.resource_evidence_event(doc,registry,'a'*40)
+        old=dict(first['observation'],prepared_at=1)
+        replay=c.resource_evidence_event(doc,registry,'a'*40,old)
+        self.assertEqual(replay['state'],'EXACT_OBSERVATION_ALREADY_PREPARED')
+        self.assertEqual(replay['observation'],old)
+        self.assertFalse(replay['published'])
+        self.assertFalse(replay['scheduler_invoked'])
+        changed=c.resource_evidence_event(doc,registry,'b'*40,old)
+        self.assertEqual(changed['state'],'NEW_OBSERVATION_PREPARED')
+        self.assertFalse(changed['observation']['source_generation_matches'])
+    def test_event_refuses_authorizing_previous_reuse(self):
+        doc,registry=self.fixture()
+        first=c.resource_evidence_event(doc,registry,'a'*40)
+        bad=dict(first['observation'],authorizing=True)
+        second=c.resource_evidence_event(doc,registry,'a'*40,bad)
+        self.assertEqual(second['state'],'NEW_OBSERVATION_PREPARED')
+        self.assertFalse(second['observation']['authorizing'])

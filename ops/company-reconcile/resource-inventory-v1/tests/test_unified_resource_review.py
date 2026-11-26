@@ -101,3 +101,13 @@ class UnifiedReview(unittest.TestCase):
         row['database_resource_catalog']['state_counts']={}
         bad=combine('a'*40,self.registry,{'fixture:staging':row})
         with self.assertRaises(ValueError):evidence_summary(bad)
+
+    def test_completed_review_host_event_output(self):
+        from unified_resource_review import output_review
+        doc=combine('a'*40,self.registry,{})
+        event=output_review(doc,self.registry,host_observation=True)
+        self.assertEqual(event['state'],'NEW_OBSERVATION_PREPARED')
+        self.assertEqual(event['observation']['summary']['original_review_sha256'],doc['review_sha256'])
+        self.assertFalse(event['published'])
+        with self.assertRaises(ValueError):output_review(doc,host_observation=True)
+        with self.assertRaises(ValueError):output_review(doc,self.registry,host_observation=True,summary=True)

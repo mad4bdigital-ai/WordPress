@@ -267,6 +267,24 @@ def prepare_resource_evidence_observation(review,registry,development_head):
         raise ValueError('resource evidence projection capacity')
     return result
 
+def resource_evidence_event(review,registry,development_head,previous=None):
+    """Plan refresh from a completed review; exact repeats retain preparation time.
+
+    No scheduler, source deployment, file publication or execution admission.
+    Only the original validated summary may supply a candidate observation.
+    """
+    prepared=prepare_resource_evidence_observation(review,registry,development_head)
+    keys=set(prepared)-{'prepared_at'}
+    exact=(isinstance(previous,dict) and set(previous)==set(prepared)
+        and type(previous.get('prepared_at')) is int
+        and 0<previous['prepared_at']<=prepared['prepared_at']
+        and all(previous[k]==prepared[k] for k in keys))
+    return {'contract':'mad4b.resource-evidence-refresh-review.v1',
+        'state':'EXACT_OBSERVATION_ALREADY_PREPARED' if exact else 'NEW_OBSERVATION_PREPARED',
+        'observation':previous if exact else prepared,
+        'published':False,'scheduler_invoked':False,'authorizing':False,
+        'execution_performed':False}
+
 def _candidate_context_matches(candidate,plan):
     if candidate['resource_kind']=='database_backup':
         return plan.get('target_sha256')==candidate['context_sha256']

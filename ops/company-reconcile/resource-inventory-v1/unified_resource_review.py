@@ -297,6 +297,18 @@ def combine(head,registry,reports,code=None,coverage=None):
           'read_only':True,'authorizing':False,'mutation_performed':False}
     return {**body,'review_sha256':digest(body)}
 
+def output_review(result,registry=None,host_observation=False,summary=False):
+    """Reuse the completed original review; no additional provider read."""
+    if host_observation:
+        if summary or registry is None:raise ValueError('EXACT_FLEET_REQUIRED_FOR_HOST_OBSERVATION')
+        directory=Path(__file__).resolve().parents[2]/'dynamic-operation-registry-v1'
+        sys.path.insert(0,str(directory))
+        try:
+            from catalog_observation import resource_evidence_event
+            return resource_evidence_event(result,registry,result['source_commit'])
+        finally:sys.path.remove(str(directory))
+    return evidence_summary(result) if summary else result
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--preflight',type=Path)
@@ -304,14 +316,16 @@ def main():
     parser.add_argument('--schema-evidence',action='append',default=[],metavar='KIND=FILE')
     parser.add_argument('--option-bundle',type=Path)
     parser.add_argument('--option-policy',type=Path)
-    parser.add_argument('--summary',action='store_true',help='Project metadata counts from the resulting unified review; never a live operation catalog')
+    outputs=parser.add_mutually_exclusive_group()
+    outputs.add_argument('--summary',action='store_true',help='Project metadata counts from the resulting unified review; never a live operation catalog')
+    outputs.add_argument('--host-observation',action='store_true',help='Prepare host evidence event from the completed live review; no publication')
     selector=parser.add_mutually_exclusive_group(required=True)
     selector.add_argument('--company')
     selector.add_argument('--all-environments',action='store_true')
     parser.add_argument('--environment',choices=('staging','production'))
     args=parser.parse_args()
     if args.archive:
-        if args.preflight or args.all_environments or not args.company or not args.environment:
+        if args.preflight or args.all_environments or args.host_observation or not args.company or not args.environment:
             parser.error('archive mode requires exact company/environment only')
         if bool(args.option_bundle)!=bool(args.option_policy):
             parser.error('option bundle and policy must be supplied together')
@@ -347,5 +361,5 @@ def main():
         reports,coverage=observe_fleet(registry,[key])
     if source_observation()!=before:raise ValueError('SOURCE_CHANGED_DURING_RESOURCE_REVIEW')
     result=combine(before['development_head'],registry,reports,code,coverage)
-    print(json.dumps(evidence_summary(result) if args.summary else result,sort_keys=True))
+    print(json.dumps(output_review(result,registry,args.host_observation,args.summary),sort_keys=True))
 if __name__=='__main__':main()
