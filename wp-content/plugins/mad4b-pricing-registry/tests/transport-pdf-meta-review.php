@@ -120,3 +120,31 @@ ck($provider['physical_storage_observation_sha256']===str_repeat('a',64)&&!in_ar
 ck($provider['provider_review_sha256']===$c::provider_review()['provider_review_sha256'],'provider review deterministic');
 
 ck($GLOBALS['source_query']['meta_query']['relation']==='OR'&&$GLOBALS['source_query']['meta_query'][0]['key']===$c::SHA_FIELD&&$GLOBALS['source_query']['meta_query'][1]['key']===$c::KEY_FIELD&&count($GLOBALS['source_query']['meta_query'][1]['value'])===13,'discovery includes exact keys independent of document hash');
+
+$prior=$c::review_storage();
+$rollback=$c::observe_outcome($prior,'rollback');
+ck($rollback['exact_observed_rows_match']&&count($rollback['rows'])===13&&!$rollback['original_313_signed']&&!$rollback['authorizing'],'exact original preimage readback without certification');
+$early=$c::observe_outcome($prior,'postimage');
+ck(!$early['exact_observed_rows_match'],'unapplied data not accepted as postimage');
+foreach($GLOBALS['by_type']['transportations'] as $id){
+ $v=&$GLOBALS['meta'][$id][$c::FIELD];[$v['hiace'],$v['luxury_7_seats']]=[$v['luxury_7_seats'],$v['hiace']];unset($v);
+}
+$out=$c::observe_outcome($prior,'postimage');
+ck($out['exact_observed_rows_match']&&count($out['rows'])===13&&!$out['atomic_snapshot_verified']&&!$out['independent_provider_receipt_verified'],'fresh exact postimage observed unsigned');
+ck(!$c::observe_outcome($prior,'rollback')['exact_observed_rows_match'],'postimage not accepted as rollback');
+$GLOBALS['wpdb']=new DriftDB();
+ck(!$c::observe_outcome($prior,'postimage')['exact_observed_rows_match'],'physical drift rejected despite logical match');
+class MovedMetaDB extends FixtureDB {
+ function get_results($q,$mode){$rows=parent::get_results($q,$mode);if($q[0]===101)$rows[0]['meta_id']='9999';return $rows;}
+}
+$GLOBALS['wpdb']=new MovedMetaDB();
+ck(!$c::observe_outcome($prior,'postimage')['exact_observed_rows_match'],'replaced metadata row rejected');
+$GLOBALS['wpdb']=new FixtureDB();
+$GLOBALS['meta'][101][$c::PROVIDER_FIELD]='supplier';
+ck(!$c::observe_outcome($prior,'postimage')['exact_observed_rows_match'],'changed source owner rejected');
+$GLOBALS['meta'][101][$c::PROVIDER_FIELD]='self';
+$x=$prior;$x['rows'][0]['meta_id']=9999;
+try{$c::observe_outcome($x,'postimage');throw new LogicException('accepted tampered prior');}catch(RuntimeException $e){ck($e->getMessage()==='outcome_prior_review_invalid','prior review digest tamper rejected');}
+$x=$prior;unset($x['storage_review_sha256']);$x['rows'][]=$x['rows'][0];
+$x['storage_review_sha256']=hash('sha256',wp_json_encode($x,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+try{$c::observe_outcome($x,'postimage');throw new LogicException('accepted duplicate');}catch(RuntimeException $e){ck($e->getMessage()==='outcome_prior_row_invalid','duplicate prior row rejected even with recomputed digest');}

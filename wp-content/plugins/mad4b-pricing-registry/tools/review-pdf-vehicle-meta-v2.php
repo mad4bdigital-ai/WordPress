@@ -174,4 +174,69 @@ final class MAD4B_Transport_PDF_Meta_Review_V2 {
   return $out;
  }
 
+ /** Compare a previously observed exact review with a fresh independent
+  * physical and logical read. No signing, writes, cache invalidation or
+  * authority; the prior review digest is NOT a trusted execution receipt.
+  */
+ public static function observe_outcome(array $prior,string $direction):array {
+  global $wpdb;
+  if(!in_array($direction,['postimage','rollback'],true))throw new RuntimeException('outcome_direction_invalid');
+  $digest=$prior['storage_review_sha256']??null;
+  unset($prior['storage_review_sha256']);
+  if(!is_string($digest)||!preg_match('/^[a-f0-9]{64}$/D',$digest)||
+     !hash_equals($digest,hash('sha256',wp_json_encode($prior,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)))||
+     ($prior['contract']??null)!=='mad4b.transport-pdf-meta-storage-review.v1'||
+     ($prior['authorizing']??null)!==false||($prior['mutation_performed']??null)!==false||
+     ($prior['issues']??null)!==[]||!is_array($prior['rows']??null)||!$prior['rows']||count($prior['rows'])>2048)
+   throw new RuntimeException('outcome_prior_review_invalid');
+  $source=require dirname(__DIR__).'/data/transport-pdf-2026-localized.php';
+  $current=self::review($source);
+  if($current['site']!==($prior['site']??null)||$current['source_sha256']!==($prior['source_sha256']??null))
+   throw new RuntimeException('outcome_site_or_source_changed');
+  $entries=[];foreach($current['entries'] as $e)$entries[$e['post_id']]=$e;
+  $observations=[];$issues=$current['issues'];$seen=[];
+  foreach($prior['rows'] as $r){
+   $id=$r['resource_id']??null;$mid=$r['meta_id']??null;
+   if(!is_string($id)||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||!is_int($mid)||$mid<1||
+      isset($seen[$id])||($r['resource_type']??null)!=='wordpress.post'||
+      ($r['post_type']??null)!=='transportations'||($r['meta_key']??null)!==self::FIELD||
+      ($r['storage_encoding']??null)!=='php.serialized.scalar-map.v1'||
+      ($r['authorizing']??null)!==false||($r['mutation_performed']??null)!==false||
+      !preg_match('/^[a-f0-9]{64}$/D',(string)($r['before_raw_sha256']??''))||
+      !preg_match('/^[a-f0-9]{64}$/D',(string)($r['after_raw_sha256']??''))||
+      $r['before_raw_sha256']===$r['after_raw_sha256']||
+      ($r['rollback_expected_raw_sha256']??null)!==$r['after_raw_sha256']||
+      ($r['rollback_restore_raw_sha256']??null)!==$r['before_raw_sha256'])
+    throw new RuntimeException('outcome_prior_row_invalid');
+   $seen[$id]=true;$entry=$entries[(int)$id]??null;
+   $want=$direction==='postimage'?'correct':'reversed';
+   $expected=$direction==='postimage'?$r['after_raw_sha256']:$r['before_raw_sha256'];
+   $raw=$wpdb->get_results($wpdb->prepare(
+    "SELECT meta_id, post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s ORDER BY meta_id",
+    (int)$id,self::FIELD),ARRAY_A);
+   $observed=null;$ok=false;
+   if(is_array($raw)&&count($raw)===1&&is_string($raw[0]['meta_value']??null)){
+    $row=$raw[0];$bytes=$row['meta_value'];$observed=hash('sha256',$bytes);
+    $ok=(string)($row['meta_id']??'')===(string)$mid&&(string)($row['post_id']??'')===$id&&
+     ($row['meta_key']??null)===self::FIELD&&is_array($entry)&&
+     $entry['source_key']===($r['source_key']??null)&&$entry['language']===($r['language']??null)&&
+     $entry['state']===$want&&serialize($entry['before'])===$bytes&&hash_equals($expected,$observed);
+   }
+   if(!$ok)$issues[]=['post_id'=>(int)$id,'issue'=>'outcome_exact_row_or_readback_mismatch'];
+   $observations[]=['resource_id'=>$id,'meta_id'=>$mid,'expected_raw_sha256'=>$expected,
+    'observed_raw_sha256'=>$observed,'matched'=>$ok];
+  }
+  // A whole-review comparison is a drift detector, not a locked snapshot.
+  if(self::review($source)['review_sha256']!==$current['review_sha256'])
+   $issues[]=['issue'=>'outcome_logical_review_changed'];
+  $out=['contract'=>'mad4b.transport-pdf-outcome-observation.v1','site'=>$current['site'],
+   'source_sha256'=>$current['source_sha256'],'prior_storage_review_sha256'=>$digest,
+   'direction'=>$direction,'rows'=>$observations,'issues'=>$issues,
+   'exact_observed_rows_match'=>!$issues,'atomic_snapshot_verified'=>false,
+   'original_313_signed'=>false,'independent_provider_receipt_verified'=>false,
+   'authorizing'=>false,'mutation_performed'=>false];
+  $out['observation_sha256']=hash('sha256',wp_json_encode($out,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+  return $out;
+ }
+
 }

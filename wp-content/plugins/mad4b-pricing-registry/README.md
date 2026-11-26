@@ -71,3 +71,20 @@ authority and live data remain unchanged. Seven additional hermetic checks
 passed; native WordPress query behavior and live identity coverage have not
 been rerun for this revision. Actual commercial owner operation and
 complete dependency coverage still require qualification.
+
+### Exact outcome observation
+
+The existing WP-CLI review offers observe_outcome(prior, direction) for
+postimage or rollback comparison. It requires an intact prior review digest
+and no recorded prior issues, then freshly compares each listed resource,
+source owner/language/key, physical meta_id, raw byte digest and logical
+WordPress value. It rejects duplicate prior rows, replacement metadata
+rows, mismatching values and detected drift. Nine new hermetic checks passed,
+alongside the previous PDF/source/market suites. This checks listed rows only;
+a recomputed untrusted prior digest is not an authenticated plan, a complete
+dependency proof, an atomic snapshot, a replay fence or an Original313
+receipt. No execution interface or signer was added. The existing commerce.write
+capability reader requires an independently signed Original312 proof and is
+not itself a writer. The current scalar CAS scope is unchanged. Actual
+commercial execution remains pending original provider admission and exact
+authorization, followed by independent signed readback. No live data changed.
