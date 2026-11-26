@@ -642,3 +642,27 @@ independent native SQL proof or backup authority. The release readiness
 review now includes the existing local native registry rather than treating
 local companies as missing remote router registrations. The original
 remote router still requires source publication and per-target admission.
+
+### Native WordPress receipt serialization and persistent cache acceptance
+
+The test-only `tests/run-database-wordpress-receipt-fixture.sh` copies
+WordPress core without live configuration or wp-content, then starts
+disposable network-none MariaDB and Redis instances with Unix sockets.
+It reuses the existing CI Redis drop-in in a disposable copy and runs
+four separate PHP processes (seed, commit, reconcile, readback).
+The fixture uses native WordPress option creation/serialization and
+a dedicated non-reconnecting mysqli transaction with exact byte preimages.
+It verifies rollback after late failure, commits the job/pending/finish
+rows, deliberately leaves persistent cached old values and missing
+receipt behind, then reconciles the already-committed exact receipt
+without replaying a write and invalidates the targeted options plus
+alloptions/notoptions. A fresh process checks database bytes and native
+get_option results and preservation of the claim/unrelated option.
+Each phase requires an exact completion marker because WordPress can
+exit through an HTML error page with status zero. The initial fixture
+bootstrap needed siteurl/home and normal non-installing cache behavior;
+the final four-phase run passed 24 checks.
+
+This is a fixture, not a production transaction adapter. It does not
+test a production cache drop-in, concurrent stale-cache repopulation,
+cache outage, revoked live authority or a live Central receipt.
