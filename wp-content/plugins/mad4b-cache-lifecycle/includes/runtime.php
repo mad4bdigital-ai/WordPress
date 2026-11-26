@@ -5,7 +5,7 @@
 if (!defined('ABSPATH')) exit;
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.12';
+ const VERSION='1.0.13';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -462,7 +462,15 @@ final class MAD4B_Cache_Lifecycle_V1 {
   // pending resource invalidation. A newer mutation of this same resource
   // supersedes the deletion intent, never a different resource.
   $objectKey='object:post_meta:'.$postId;
-  $intents[$objectKey]=['state'=>'OBJECT_INVALIDATION_PENDING','post_id'=>$postId,
+  $routeKeys=array_keys($intents);
+  if(isset($rows[$objectKey])){
+   $previous=self::object_route_keys($rows[$objectKey]);
+   // A legacy or malformed dependency map cannot be narrowed by a new edit.
+   $routeKeys=$previous===null?null:array_values(array_unique(array_merge($previous,$routeKeys)));
+  }
+  if(is_array($routeKeys)&&count($routeKeys)>400)$routeKeys=null;
+  if(is_array($routeKeys))sort($routeKeys,SORT_STRING);
+  $intents[$objectKey]=['state'=>'OBJECT_INVALIDATION_PENDING','post_id'=>$postId,'route_keys'=>$routeKeys,
    'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),'updated'=>time()];
   $next=serialize(array_replace($rows,$intents));
   if(strlen($next)>4194304||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
@@ -495,12 +503,27 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if($wpdb->last_error||!is_string($raw)||self::ledger_connection(false)!==$cid)return null;
   $rows=maybe_unserialize($raw);return is_array($rows)?$rows:null;
  }
+ /** A missing or malformed scope is unknown, never an empty dependency set. */
+ private static function object_route_keys($row):?array {
+  if(!is_array($row)||($row['state']??null)!=='OBJECT_INVALIDATION_PENDING'||
+     !is_array($keys=$row['route_keys']??null)||!$keys||count($keys)>400)return null;
+  foreach($keys as $key)if(!is_string($key)||!preg_match('/^[a-f0-9]{64}$/D',$key))return null;
+  return array_values(array_unique($keys));
+ }
+ private static function route_waits_for_object(array $rows,string $key):bool {
+  foreach($rows as $k=>$row){
+   if(!is_string($k)||!str_starts_with($k,'object:'))continue;
+   $scope=self::object_route_keys($row);
+   if($scope===null||in_array($key,$scope,true))return true;
+  }
+  return false;
+ }
  /** Idempotent targeted deletion, not replay of the source mutation.
   * A missing cache entry is an observation, not a backend health receipt.
   * Exact revision removal protects newer pending resource changes.
   */
  public static function recover_object_intents(int $limit=3):array {
-  $out=['observed_absent'=>0,'pending'=>0,'failed'=>0];
+  $out=['observed_absent'=>0,'pending'=>0,'failed'=>0,'unconfirmed_absence'=>0];
   $rows=self::read_route_ledger();
   if($rows===null)return $out+['state'=>'LEDGER_UNAVAILABLE'];
   $pending=array_filter($rows,static fn($r,$k)=>is_string($k)&&str_starts_with($k,'object:'),ARRAY_FILTER_USE_BOTH);
@@ -512,9 +535,15 @@ final class MAD4B_Cache_Lifecycle_V1 {
       !is_string($rev)||!preg_match('/^[a-f0-9]{24}$/D',$rev)){++$out['failed'];continue;}
    if(self::ledger_connection(false)===null){++$out['failed'];break;}
    try{
-    wp_cache_delete($id,'post_meta');
+    $deleted=wp_cache_delete($id,'post_meta');
     $found=null;wp_cache_get($id,'post_meta',true,$found);
     if($found!==false){++$out['failed'];continue;}
+    // A generic cache miss may be an outage or a fallback. Only accept
+    // a positive delete observation, or core's request-local cache with
+    // no external drop-in. Neither is an independent provider receipt.
+    $coreLocal=function_exists('wp_using_ext_object_cache')&&!wp_using_ext_object_cache()
+      &&defined('WP_CONTENT_DIR')&&!file_exists(WP_CONTENT_DIR.'/object-cache.php');
+    if($deleted!==true&&!$coreLocal){++$out['unconfirmed_absence'];++$out['failed'];continue;}
    }catch(Throwable $e){++$out['failed'];continue;}
    $ack=self::mutate_route_ledger(static function(array $current)use($key,$rev,$id){
     $r=$current[$key]??[];
@@ -536,12 +565,13 @@ final class MAD4B_Cache_Lifecycle_V1 {
   $out=['entered'=>0,'returned'=>0,'uncertain'=>0,'skipped'=>0,'provider_available'=>(bool)has_action('litespeed_purge_url')];
   if(!$out['provider_available'])return $out;
   $ledger=self::read_route_ledger();
-  if($ledger===null||array_filter(array_keys($ledger),static fn($k)=>is_string($k)&&str_starts_with($k,'object:')))return $out;
+  if($ledger===null)return $out;
   $ready=[];
   foreach($rows as $key=>$row){
    if(!is_array($row)||($row['delivery_state']??null)!=='READY'||($row['state']??null)!=='PENDING_INVALIDATION'||
       !self::safe_url($row['url']??null)||self::key($row['url'])!==$key||
       !preg_match('/^[a-f0-9]{24}$/D',(string)($row['revision']??'')))continue;
+   if(self::route_waits_for_object($ledger,$key))continue;
    $ready[$key]=$row;
   }
   uasort($ready,static fn($a,$b)=>(int)($a['updated']??0)<=>(int)($b['updated']??0));
@@ -549,7 +579,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
    if(!has_action('litespeed_purge_url'))break;
    $token=wp_generate_uuid4();$revision=$row['revision'];$url=$row['url'];
    $claimed=self::mutate_route_ledger(static function(array $current)use($key,$revision,$url,$token){
-    if(array_filter(array_keys($current),static fn($k)=>is_string($k)&&str_starts_with($k,'object:')))return null;
+    if(self::route_waits_for_object($current,$key))return null;
     $r=$current[$key]??[];
     if(($r['revision']??null)!==$revision||($r['delivery_state']??null)!=='READY'||
        ($r['state']??null)!=='PENDING_INVALIDATION'||($r['url']??null)!==$url)return null;

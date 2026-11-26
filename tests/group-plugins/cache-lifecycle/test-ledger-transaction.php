@@ -11,11 +11,14 @@ function add_option(...$a){$GLOBALS['events'][]='init';}
 function wp_cache_delete(...$a){
  $GLOBALS['events'][]='cache_delete';
  if(($a[1]??null)==='post_meta'&&!($GLOBALS['object_delete_failure']??false)){
+  $existed=isset($GLOBALS['object_cache'][$a[0]]);
   unset($GLOBALS['object_cache'][$a[0]]);
   if(isset($GLOBALS['during_object_delete']))($GLOBALS['during_object_delete'])();
+  return $existed;
  }
+ return false;
 }
-function wp_cache_get($id,$group,$force,&$found){$found=isset($GLOBALS['object_cache'][$id]);return $found?$GLOBALS['object_cache'][$id]:false;}
+function wp_cache_get($id,$group,$force,&$found){if($GLOBALS['cache_miss_outage']??false){$found=false;return false;}$found=isset($GLOBALS['object_cache'][$id]);return $found?$GLOBALS['object_cache'][$id]:false;}
 function has_action($name){return $GLOBALS['provider']??true;}
 function do_action($name,...$a){$GLOBALS['events'][]=$name;if(isset($GLOBALS['during_hook']))($GLOBALS['during_hook'])();}
 final class FixtureDB {
@@ -105,7 +108,29 @@ $GLOBALS['during_object_delete']=static function()use($objectKey){$GLOBALS['wpdb
 $out=$c::recover_ready_delivery();
 ck($out['object_cache_observation']['pending']===1&&$wpdb->rows[$objectKey]['revision']===str_repeat('b',24)&&$out['entered']===0,'stale object acknowledgement preserves newer resource revision');
 unset($GLOBALS['during_object_delete']);
+$GLOBALS['object_cache'][101]='newer stale';
 $out=$c::recover_ready_delivery();
 ck($out['object_cache_observation']['observed_absent']===1&&$out['object_cache_observation']['pending']===0&&$out['returned']===1&&$GLOBALS['object_cache'][202]==='unrelated','recovery removes only targeted key and then delivers route');
 $out=$c::recover_ready_delivery();
 ck($out['object_cache_observation']['observed_absent']===0&&$out['entered']===0,'completed object and route intents not replayed');
+
+reset_db();
+$object['route_keys']=[$key];
+$wpdb->rows[$objectKey]=$object;
+$GLOBALS['object_cache']=[101=>'old',202=>'unrelated'];
+$GLOBALS['object_delete_failure']=true;
+$other='https://fixture.invalid/unrelated/';
+$otherKey=$c::key($other);
+$provider=false;$c::queue_urls([$url,$other]);
+$provider=true;$out=$c::recover_ready_delivery();
+ck($out['returned']===1&&$wpdb->rows[$otherKey]['delivery_state']==='HOOK_RETURNED'&&$wpdb->rows[$key]['delivery_state']==='READY','scoped object hold allows unrelated route delivery');
+$GLOBALS['cache_miss_outage']=true;
+$out=$c::recover_ready_delivery();
+ck($out['object_cache_observation']['unconfirmed_absence']===1&&isset($wpdb->rows[$objectKey])&&$out['entered']===0,'outage-like cache miss cannot acknowledge object intent');
+$GLOBALS['cache_miss_outage']=false;$GLOBALS['object_delete_failure']=false;
+$out=$c::recover_ready_delivery();
+ck($out['returned']===1&&$out['object_cache_observation']['observed_absent']===1&&$GLOBALS['object_cache'][202]==='unrelated','scoped recovery releases affected route only after deletion');
+reset_db();$object['route_keys']=['malformed'];$wpdb->rows[$objectKey]=$object;
+$GLOBALS['object_delete_failure']=true;$provider=false;$c::queue_urls([$url,$other]);$provider=true;
+$out=$c::recover_ready_delivery();
+ck($out['entered']===0&&$out['object_cache_observation']['pending']===1,'unknown scope preserves conservative site hold');

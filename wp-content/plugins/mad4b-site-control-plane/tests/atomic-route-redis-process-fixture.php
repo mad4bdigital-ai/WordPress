@@ -83,7 +83,7 @@ $exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,
  ck(is_wp_error($guard::observe_owned_transaction($lease)),'completed lease cannot be observed as active');
   $actual=$state($observer);$committedRows=maybe_unserialize($actual[1]);
   $object=$committedRows['object:post_meta:'.$id]??[];
-  ck($actual[0]===serialize($to)&&$committedRows[$key]===$next[$key]&&($object['state']??null)==='OBJECT_INVALIDATION_PENDING'&&$object['post_id']===$id,'independent connection observes source route and object intents');
+  ck($actual[0]===serialize($to)&&$committedRows[$key]===$next[$key]&&($object['state']??null)==='OBJECT_INVALIDATION_PENDING'&&$object['post_id']===$id&&$object['route_keys']===[$key],'independent connection observes source route and object intents');
  }catch(Throwable $e){
   if((string)$wpdb->get_var('SELECT @@in_transaction')==='1')ck($guard::rollback($lease)===true,'original guard rolls back fixture transaction');
   if($fault===''||$e->getMessage()!=='injected fixture '.$fault.' failure')throw $e;
@@ -111,6 +111,9 @@ switch($phase){
   ck($c::queue_urls([$url],'newer_fixture_route')===[$url],'new independent route enqueue');
   ck($read()['object:post_meta:'.$id]===$pending&&$read()[$key]['revision']!==$rev,'newer route does not erase object intent');
   ck(get_post_meta($id,$field,true)===$before,'newer route does not hide stale object value');
+  $other='https://fixture.invalid/unrelated/';
+  $calls=0;add_action('litespeed_purge_url',static function($u)use($other,&$calls){if($u===$other)++$calls;});
+  ck($c::queue_urls([$other])===[$other]&&$calls===1&&$read()[$key]['delivery_state']==='READY','unrelated route delivered despite pending resource intent');
   break;
  case 'deliver':
   $hook();$out=$c::recover_ready_delivery();
