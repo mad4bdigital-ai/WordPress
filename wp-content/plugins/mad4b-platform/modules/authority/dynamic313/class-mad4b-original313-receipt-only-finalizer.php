@@ -47,7 +47,7 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
     }
     private static function encode(array $value):string {
         $text=wp_json_encode(self::canonical($value),
-            JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+            JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_LINE_TERMINATORS);
         return is_string($text)?$text:'';
     }
     /** Enrollment must come from a separate trusted First-party install. */
