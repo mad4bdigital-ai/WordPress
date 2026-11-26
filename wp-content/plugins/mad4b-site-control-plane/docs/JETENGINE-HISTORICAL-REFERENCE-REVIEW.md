@@ -185,3 +185,31 @@ policy admission, actual browser behavior, cache-enabled queries,
 invalid positive reference edge cases and destination query coverage
 remain unqualified. The six stored visibility references to 322 remain
 unchanged. No automatic activation or rebind has been performed.
+
+## Dynamic query context discovery — phase 37
+
+A read-only query-context qualification operation enumerates registered
+native query definitions and their runtime instances, with the native macro
+registry. It classifies dynamic positive and negative selectors, verifies
+the exact stored and runtime configuration, and lists candidate strategies
+without installing or activating a correction. Candidate selection is not
+based on company-specific query IDs.
+
+Source census: 204 queries, 100 with 112 observed selector occurrences.
+Positive: 91 (40 posts post__in, 36 terms object_ids, 15 terms include).
+Negative: 21 (9 posts post__not_in, 12 terms exclude). 39 positive selectors
+are cache-enabled. There are 33 structural strategy candidates: 22 native
+object-term include projections and 11 positive include empty guards.
+All retain consumer-intent and behavioral-evidence requirements. The
+combined include/object_ids case requires intersection semantics review;
+existing includes are not overwritten. Optional filter semantics, API
+consumers, cache-enabled queries, unknown macro contracts and unresolved
+taxonomy scopes require separate qualification.
+
+Operation declaration: jetengine/query-context-qualification. Snapshot
+pagination is bound to the native configuration and macro registry.
+14/14 CLI assertions passed, including automatic discovery of 350 and
+323, refusal of stale runtime configuration, cache-enabled strategies,
+unknown macros, and combined object_ids/include replacement. The
+definition preimage was unchanged. No macro evaluation or new persistent
+runtime hook. No live MCP admission, merge or deployment.
