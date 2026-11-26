@@ -191,6 +191,39 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 		}
 	}
 
+	/** Compare a recorded verified result against the original native reader.
+	 * This never invokes restore, grants or changes mutation state. */
+	public static function observe_verified_readback(MAD4B_SCP_Adapter_Base $adapter,string $ability,string $mutation,string $targetType,string $targetId,array $target,array $beforeState,array $afterState,string $beforeSha,string $afterSha){
+		$hold=static fn()=>new WP_Error('mad4b_mutation_readback_unavailable','Exact mutation journal evidence is unavailable or mismatched.');
+		if(!current_user_can('manage_options')||!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',$mutation)||
+			!preg_match('/^[a-f0-9]{64}$/D',$beforeSha)||!preg_match('/^[a-f0-9]{64}$/D',$afterSha)||
+			!hash_equals($beforeSha,self::state_hash($beforeState))||!hash_equals($afterSha,self::state_hash($afterState)))return $hold();
+		$contract=$adapter->reversible_contract_for($ability);
+		if($contract===''||!$adapter->is_available()||!class_exists('MAD4B_SCP_Database_Transaction_Guard')||
+			MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)return $hold();
+		$read=static fn()=>MAD4B_SCP_Mutation_Manager::get($mutation);
+		$r=$read();
+		if(!is_array($r)||($r['mutation_id']??null)!==$mutation||($r['status']??null)!=='verified'||
+			($r['verification_code']??null)!=='provider_readback_recorded'||($r['error_code']??null)!==''||
+			(int)($r['reversible']??0)!==1||($r['ability_name']??null)!==$ability||
+			($r['provider']??null)!==($adapter->provider_key()?:$adapter->id())||
+			($r['target_type']??null)!==$targetType||($r['target_id']??null)!==$targetId||
+			($r['before_sha256']??null)!==$beforeSha||($r['after_sha256']??null)!==$afterSha||
+			!is_string($r['rollback_payload']??null)||strlen($r['rollback_payload'])>self::MAX_ROLLBACK_BYTES)return $hold();
+		$payload=self::decode_payload($r);
+		if(is_wp_error($payload)||$payload['adapter_id']!==$adapter->id()||$payload['restore_contract']!==$contract||
+			$payload['target']!==$target||$payload['state']!==$beforeState)return $hold();
+		$current=$adapter->read_reversible_state($ability,$target);
+		if(!is_array($current)||$current!==$adapter->read_reversible_state($ability,$target)||
+			$r!==$read()||MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)return $hold();
+		$sha=self::state_hash($current);
+		return ['contract'=>'mad4b.mutation-native-readback-observation.v1','mutation_id'=>$mutation,
+			'journal_payload_sha256'=>$r['rollback_payload_sha256'],'recorded_after_sha256'=>$afterSha,'observed_sha256'=>$sha,
+			'state'=>hash_equals($afterSha,$sha)?'NATIVE_RECORDED_POSTIMAGE_MATCH':'NATIVE_RECORDED_POSTIMAGE_DRIFT',
+			'journal_target_matched'=>true,'native_state_matches'=>hash_equals($afterSha,$sha),
+			'physical_postimage_verified'=>false,'snapshot_certified'=>false,'authorizing'=>false,'execution_ready'=>false];
+	}
+
 	public static function can_undo_record( array $record ) {
 		if ( empty( $record['reversible'] ) ) return false;
 		$status = isset( $record['status'] ) ? (string) $record['status'] : '';

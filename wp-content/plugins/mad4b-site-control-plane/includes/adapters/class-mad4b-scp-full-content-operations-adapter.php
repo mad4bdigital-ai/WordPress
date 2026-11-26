@@ -635,6 +635,12 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 	/** Compare a persisted dispatcher result to the original physical
 	 * bundle reader. No replay admission or provider write is requested. */
 	public function observe_recorded_portable_import(array $bundle,string $status,string $scope,string $request,int $epoch,string $sha){
+		return $this->observe_recorded_portable_import_internal($bundle,$status,$scope,$request,$epoch,$sha,false);
+	}
+	public function observe_journal_bound_portable_import(array $bundle,string $status,string $scope,string $request,int $epoch,string $sha){
+		return $this->observe_recorded_portable_import_internal($bundle,$status,$scope,$request,$epoch,$sha,true);
+	}
+	private function observe_recorded_portable_import_internal(array $bundle,string $status,string $scope,string $request,int $epoch,string $sha,bool $journal){
 		require_once dirname(__DIR__).'/class-mad4b-scp-durable-execution.php';
 		require_once dirname(__DIR__).'/class-mad4b-scp-replay-policy.php';
 		$hold=static fn()=>new WP_Error('dependency_bundle_recorded_result_unavailable','Exact completed import result is unavailable or mismatched.');
@@ -658,11 +664,27 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		if($ids!==$mapped)return $hold();
 		$physical=$this->observe_portable_import_identity($bundle,$status,$out['binding'],$out['source_post_map']);
 		if(is_wp_error($physical))return $physical;
+		$journalObservation=null;
+		if($journal){
+			require_once dirname(__DIR__).'/class-mad4b-scp-mutation-manager.php';
+			require_once dirname(__DIR__).'/class-mad4b-scp-reversible-adapter-mutations.php';
+			$ability='mad4b/content-import-bundle';
+			foreach(['mutation_id','before_sha256','after_sha256','restore_contract'] as $k)if(!is_string($out[$k]??null))return $hold();
+			if($out['restore_contract']!==$this->reversible_contract_for($ability)||!is_array($fingerprints=$out['post_fingerprints']??null)||
+				count($fingerprints)!==count($ids))return $hold();
+			$fpIds=array_keys($fingerprints);sort($fpIds,SORT_NUMERIC);
+			if($fpIds!==$ids)return $hold();
+			foreach($fingerprints as $v)if(!is_string($v)||!preg_match('/^[a-f0-9]{64}$/D',$v))return $hold();
+			$journalObservation=MAD4B_SCP_Reversible_Adapter_Mutations::observe_verified_readback($this,$ability,$out['mutation_id'],
+				'content-import-bundle',$out['binding'],['binding'=>$out['binding']],['posts'=>[]],['posts'=>$fingerprints],$out['before_sha256'],$out['after_sha256']);
+			if(is_wp_error($journalObservation))return $journalObservation;
+			if($physical!==$this->observe_portable_import_identity($bundle,$status,$out['binding'],$out['source_post_map']))return $hold();
+		}
 		if($stored!==$read())return $hold();
 		return ['contract'=>'mad4b.recorded-portable-import-observation.v1','state'=>'RECORDED_RESULT_STRUCTURE_MATCH',
 			'result_sha256'=>$sha,'request_sha256'=>$request,'claim_epoch'=>$epoch,'physical_observation'=>$physical,
 			'local_result_integrity_observed'=>true,'journal_target_verified'=>false,'source_map_verified'=>false,
-			'effect_closure_verified'=>false,'authorizing'=>false,'execution_ready'=>false];
+			'effect_closure_verified'=>false,'authorizing'=>false,'execution_ready'=>false]+($journal?['mutation_journal_observation'=>$journalObservation]:[]);
 	}
 	private function import_binding( array $items ) {
 		$identity = MAD4B_SCP_Identity_Context::current();
