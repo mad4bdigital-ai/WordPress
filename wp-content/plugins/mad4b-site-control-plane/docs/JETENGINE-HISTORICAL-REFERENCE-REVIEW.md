@@ -536,3 +536,31 @@ on private/admin consumers or same-request reads. Relation metadata,
 CCT creation and transaction-aware persistence require independent
 qualification. No change to the existing lifecycle, no live mutation,
 cache invalidation, integration merge or deployment.
+
+## Unified cache event observation contract — phase 49
+
+Added a candidate normalized event contract and impact preview for
+the existing MAD4B Cache Lifecycle, not another running event bus.
+Recognizes native post/term meta add/update/delete, taxonomy assignment
+and term create/edit/delete, relation update/delete/meta update, and
+CCT create/update/delete event signatures. Events retain resource
+identities only, not record values. Exact owner scope and relation ID
+must be supplied by a trusted future native adapter; no REST/MCP
+request adapter is installed. Unsupported and malformed events fail
+closed. Impact preview combines predicate-wide field dependencies,
+exact resolved repeater owner/field matches, and transitive query
+references, including uncached intermediates.
+
+Native source review shows CCT updated-item fires before final DB error
+checking, and created-item plus updated-item both fire on insertion.
+Relation after-hooks can occur before native cache reset. These hooks
+are observations, not committed transaction receipts. Creation
+duplicates are flagged, not deduplicated. No successful commit or
+complete dependency coverage is inferred. CCT event matching is
+recognized but CCT query dependency discovery remains unqualified.
+
+13/13 synthetic assertions passed under source WordPress CLI, including
+identity-only payload, missing scope rejection, CCT create ID argument,
+possible duplicate, before-write event exclusion, exact repeater scope,
+transitive impact, and non-authorization. No live hooks, persistence,
+event dispatch, cache changes, integration merge or deployment.
