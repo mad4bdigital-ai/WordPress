@@ -320,9 +320,13 @@ check($adaptive['adaptive_page_size']&&$adaptive['count']===25&&$adaptive['next_
 $focused=MAD4B_SCP_Progressive_Operation_Discovery::select($full,'fixture.000',null,0);
 check($focused['match_count']===10&&$focused['count']===10&&$focused['next_offset']===null,'Adaptive focused browse');
 if (true) { class MAD4B_SCP_Provider_Compatibility_Certification {
+ public static function capability_certification($ref){
+  $GLOBALS['fixture_cert_calls']=($GLOBALS['fixture_cert_calls']??0)+1;
+  return ['contract'=>'mad4b.provider-capability-certification-result.v1','provider_id'=>$ref['provider_id'],'authorizing'=>!empty($GLOBALS['fixture_cert_authorizing']),'read_only'=>true,'artifact'=>['runtime_artifact_fingerprint'=>str_repeat('a',64),'private_fixture'=>'must not project'],'capabilities'=>['travel.create'=>['capability_id'=>'travel.create','abilities'=>[empty($GLOBALS['fixture_cert_mismatch'])?'vendor/create-cruise':'vendor/other'],'certification_level'=>'READ_COMPATIBLE','activation_stage'=>'shadow','structural_compatible'=>true,'write_eligible'=>false,'behavioral_evidence'=>['behavioral_verified'=>false,'rollback_verified'=>false],'capability_contract_digest'=>str_repeat('b',64)]]];
+ }
  public static function runtime_candidate_graph() {
   return array('contract'=>'mad4b.provider-runtime-candidate-graph.v1','authorizing'=>false,'candidates'=>array(
-   array('ability'=>'vendor/create-cruise','provider_key'=>'actual_vendor','adapter_id'=>'cruise_adapter','authorizing'=>false,'policy_state'=>'REVIEWED_POLICY_OVERLAY','policy_matches'=>array(array('capability_id'=>'travel.create'))),
+   array('ability'=>'vendor/create-cruise','provider_key'=>'actual_vendor','adapter_id'=>'cruise_adapter','authorizing'=>false,'policy_state'=>'REVIEWED_POLICY_OVERLAY','policy_matches'=>array(array('provider_id'=>'actual_vendor','capability_id'=>'travel.create'))),
    array('ability'=>'vendor/create-cruise','provider_key'=>'untrusted','adapter_id'=>'untrusted','authorizing'=>true)
   ));
  }
@@ -783,4 +787,16 @@ unset($GLOBALS['company_fixture_admin']);
 $q=MAD4B_SCP_Progressive_Requirements::discover(['federated'=>true,'include_descriptor'=>true,'group_by'=>'source']);
 check(!isset($q['provider_qualification_matrix']),'Grouping does not pretend to inspect operation rows');
 
+$query=['federated'=>true,'identity'=>'vendor/create-cruise','filters'=>['source'=>'runtime_adapter_declarations'],'include_descriptor'=>true];
+$GLOBALS['fixture_cert_calls']=0;
+$q=MAD4B_SCP_Progressive_Requirements::discover($query);$v=$q['results'][0];$e=$v['provider_certification_evidence'];$c=$e['capabilities'][0];
+check($GLOBALS['fixture_cert_calls']===1&&$c['provider_id']==='actual_vendor'&&$c['capability_id']==='travel.create'&&$c['ability']==='vendor/create-cruise','Exact provider capability ability selector');
+check($c['state']==='ORIGINAL_CERTIFICATION_OBSERVED'&&$c['certification_level']==='READ_COMPATIBLE'&&$c['behavioral_verified']===false&&$c['runtime_artifact_fingerprint']===str_repeat('a',64),'Original certification evidence projected');
+check(!$e['authorizing']&&!$e['functional_equivalence_proven']&&!$e['operation_admission_proven']&&!$v['available']&&!isset($c['private_fixture']),'No authority or arbitrary artifact data projected');
+$GLOBALS['fixture_cert_authorizing']=true;$q=MAD4B_SCP_Progressive_Requirements::discover($query);
+check($q['results'][0]['provider_certification_evidence']['capabilities'][0]['state']==='ORIGINAL_CERTIFICATION_UNAVAILABLE','Authorizing response rejected');unset($GLOBALS['fixture_cert_authorizing']);
+$GLOBALS['fixture_cert_mismatch']=true;$q=MAD4B_SCP_Progressive_Requirements::discover($query);
+check($q['results'][0]['provider_certification_evidence']['capabilities'][0]['state']==='ORIGINAL_CERTIFICATION_UNAVAILABLE','Wrong ability not accepted');unset($GLOBALS['fixture_cert_mismatch']);
+$q=MAD4B_SCP_Progressive_Requirements::discover(array_diff_key($query,['include_descriptor'=>true]));
+check(!isset($q['results'][0]['provider_certification_evidence'])&&$GLOBALS['fixture_cert_calls']===3,'Ordinary discovery does not assess providers');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";

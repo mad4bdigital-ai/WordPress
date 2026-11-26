@@ -162,6 +162,9 @@ final class MAD4B_SCP_Progressive_Requirements {
         $routing_epochs=array();
         $qualification_counts=array();
         $admission=null;
+        $provider_review=true===($input['federated']??false)&&true===($input['include_descriptor']??false)
+            &&class_exists('MAD4B_SCP_Policy',false)&&MAD4B_SCP_Policy::can_admin()===true;
+        $provider_cert_cache=array();
         if(true===($input['federated']??false)&&($routing||true===($input['include_descriptor']??false))
             &&class_exists('MAD4B_SCP_Policy',false)&&MAD4B_SCP_Policy::can_admin()===true
             &&class_exists('MAD4B_SCP_Servers',false)&&class_exists('MAD4B_SCP_Server_Registration_Evidence',false)){
@@ -180,6 +183,8 @@ final class MAD4B_SCP_Progressive_Requirements {
                 }
             }
             if(!empty($row['discovery_only'])){
+                if($provider_review&&($row['capability_family']??'')==='runtime_adapter_declarations')
+                    $row['provider_certification_evidence']=self::provider_certification_observation($row,$provider_cert_cache);
                 if($routing){
                     $row['routing_preview']=self::routing_preview($row,null,$scope_previews,$scope_preview_requests);
                     if($batch_routing){
@@ -264,6 +269,44 @@ final class MAD4B_SCP_Progressive_Requirements {
 		$result['authorizing'] = false;
 		return $result;
 	}
+
+    /** Read only the original certification engine for exact reviewed policy references. */
+    private static function provider_certification_observation(array $row,array &$cache):array {
+        $out=array('state'=>'NO_EXACT_POLICY_REFERENCE','capabilities'=>array(),
+            'functional_equivalence_proven'=>false,'operation_admission_proven'=>false,'authorizing'=>false);
+        if(($row['provider_policy_state']??'')!=='REVIEWED_POLICY_OVERLAY')return $out;
+        foreach($row['provider_policy_references']??array() as $ref){
+            $provider=$ref['provider_id'];$cap=$ref['capability_id'];$ability=$row['related_ability'];
+            $key=serialize(array($provider,$cap,$ability));
+            if(!array_key_exists($key,$cache)){
+                $item=$ref+array('ability'=>$ability,'state'=>'ORIGINAL_CERTIFICATION_UNAVAILABLE','authorizing'=>false);
+                try{
+                    $result=MAD4B_SCP_Provider_Compatibility_Certification::capability_certification($ref+array('ability'=>$ability));
+                    $c=$result['capabilities'][$cap]??null;
+                    if(($result['contract']??'')==='mad4b.provider-capability-certification-result.v1'&&
+                        ($result['provider_id']??'')===$provider&&($result['authorizing']??null)===false&&
+                        ($result['read_only']??null)===true&&is_array($c)&&($c['capability_id']??'')===$cap&&
+                        in_array($ability,$c['abilities']??array(),true)){
+                        $item['state']='ORIGINAL_CERTIFICATION_OBSERVED';
+                        foreach(array('certification_level','certification_source','activation_stage','risk') as $field){
+                            $v=$c[$field]??null;$item[$field]=is_string($v)&&preg_match('/^[a-zA-Z0-9_-]{1,100}$/D',$v)?$v:null;
+                        }
+                        foreach(array('structural_compatible','artifact_authority_bound','read_eligible','write_eligible') as $field)
+                            $item[$field]=is_bool($c[$field]??null)?$c[$field]:null;
+                        foreach(array('behavioral_verified','rollback_verified') as $field)
+                            $item[$field]=is_bool($c['behavioral_evidence'][$field]??null)?$c['behavioral_evidence'][$field]:null;
+                        foreach(array('capability_contract_digest'=>$c['capability_contract_digest']??null,
+                            'runtime_artifact_fingerprint'=>$result['artifact']['runtime_artifact_fingerprint']??null) as $field=>$v)
+                            $item[$field]=is_string($v)&&preg_match('/^[a-f0-9]{64}$/D',$v)?$v:null;
+                    }
+                }catch(Throwable $e){}
+                $cache[$key]=$item;
+            }
+            $out['capabilities'][]=$cache[$key];
+        }
+        if($out['capabilities'])$out['state']='EXACT_POLICY_REFERENCES_EVALUATED';
+        return $out;
+    }
 
     /** Summarize existing evidence, never promote a representation to an executor.
      * Counts describe returned catalog rows, not unique providers or operations.

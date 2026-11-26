@@ -305,15 +305,19 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 				if(($row['authorizing']??null)!==false||!is_string($name)||!preg_match('#^[a-z][a-z0-9._-]*/[a-z][a-z0-9._-]+$#D',$name)||!is_string($adapter)||!preg_match('/^[a-z0-9_-]{1,160}$/D',$adapter)||!is_string($provider)||!preg_match('/^[a-z0-9_-]{1,160}$/D',$provider)){++$invalid;continue;}
 				$key=$adapter.':'.$name;
 				if(isset($seen[$key])){++$invalid;continue;}$seen[$key]=true;
-				$caps=array();
+				$caps=array();$policy_refs=array();
 				if(($row['policy_state']??'')==='REVIEWED_POLICY_OVERLAY')foreach($row['policy_matches']??array() as $match){
 					$cap=$match['capability_id']??'';
-					if(is_string($cap)&&preg_match('/^[a-z0-9_.-]{1,160}$/D',$cap))$caps[$cap]=$cap;
+					if(is_string($cap)&&preg_match('/^[a-z0-9_.-]{1,160}$/D',$cap)){
+                        $caps[$cap]=$cap;$pid=$match['provider_id']??null;
+                        if(is_string($pid)&&preg_match('/^[a-z0-9_-]{1,160}$/D',$pid))
+                            $policy_refs[$pid.':'.$cap]=array('provider_id'=>$pid,'capability_id'=>$cap);
+                    }
 				}
 				$out['rows'][]=array('id'=>'adapter:'.$key,'source_identity'=>$key,'selector'=>'','planner'=>'','executor'=>'',
 					'kind'=>'runtime_adapter_metadata','capability_family'=>'runtime_adapter_declarations','available'=>false,'capability_verified'=>false,'discovery_only'=>true,
 					'related_ability'=>$name,'provider_declarations'=>array('providers'=>array($provider),'adapters'=>array($adapter),'capabilities'=>array_values($caps)),
-					'provider_policy_state'=>(string)($row['policy_state']??''),'supports'=>array_values(array_filter((array)($row['surfaces']??array()),'is_string')),
+					'provider_policy_state'=>(string)($row['policy_state']??''),'provider_policy_references'=>array_values($policy_refs),'supports'=>array_values(array_filter((array)($row['surfaces']??array()),'is_string')),
 					'classification_overrides'=>array('family'=>'adapter','namespace'=>explode('/',$name,2)[0],'function'=>'provider_declaration'));
 			}
 			$out['state']=$invalid?'PARTIAL_INVALID_ROWS':'OBSERVED_RUNTIME_DECLARATIONS';$out['invalid_count']=$invalid;
