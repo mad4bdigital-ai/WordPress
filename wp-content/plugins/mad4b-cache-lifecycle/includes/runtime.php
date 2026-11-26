@@ -5,7 +5,7 @@
 if (!defined('ABSPATH')) exit;
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.15';
+ const VERSION='1.0.16';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -469,16 +469,28 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if($row===null||self::ledger_connection(false)!==$cid)return $out+['state'=>'HEAD_UNAVAILABLE'];
   return $out+$row;
  }
+ /** Lock the existing generation before the source statement. The
+  * caller must already own the resource row locks and transaction.
+  * The result is a preimage observation, not a write grant.
+  */
+ public static function capture_owned_resource_generation(array $lease,int $id):?array {
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(!is_callable([$guard,'observe_owned_transaction'])||is_wp_error($guard::observe_owned_transaction($lease)))return null;
+  $cid=self::ledger_connection(true);if($cid===null)return null;
+  $row=self::generation_row($id,true);
+  if($row===null||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return null;
+  return ['post_id'=>$id,'connection_id'=>$cid,'lease_sha256'=>hash('sha256',(string)($lease['token']??'')),'head'=>$row];
+ }
  /** Private participant in the same existing CAS/cache transaction.
   * A fresh opaque generation is used rather than resetting a counter.
   * Never starts or commits a transaction; false requires caller rollback.
   */
- private static function advance_owned_generation(array $lease,int $id,string $cid):bool {
+ private static function advance_owned_generation(array $lease,int $id,string $cid,array $expected):bool {
   global $wpdb;
   $guard='MAD4B_SCP_Database_Transaction_Guard';
   if(self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
   $row=self::generation_row($id,true);
-  if($row===null)return false;
+  if($row===null||$expected!==['post_id'=>$id,'connection_id'=>$cid,'lease_sha256'=>hash('sha256',(string)($lease['token']??'')),'head'=>$row])return false;
   try{$next=bin2hex(random_bytes(32));}catch(Throwable $e){return false;}
   $name=self::resource_generation_option($id);
   if(self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
@@ -497,11 +509,11 @@ final class MAD4B_Cache_Lifecycle_V1 {
   * rollback, hooks, cache deletion or provider call. Caller must abort on
   * false. Only the original route option and READY intents are accepted.
   */
- public static function persist_owned_route_intents(array $lease,array $intents,int $postId):bool {
+ public static function persist_owned_route_intents(array $lease,array $intents,int $postId,?array $generationBefore=null):bool {
   global $wpdb;
   $guard='MAD4B_SCP_Database_Transaction_Guard';
   if(!is_callable([$guard,'observe_owned_transaction'])||
-     !$intents||count($intents)>200||$postId<1||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+     !$intents||count($intents)>200||$postId<1||$generationBefore===null||is_wp_error($guard::observe_owned_transaction($lease)))return false;
   $cid=self::ledger_connection(true);if($cid===null)return false;
   foreach($intents as $key=>$row){
    if(!is_array($row)||array_keys($row)!==['url','revision','state','updated','reason','expect_absent','delivery_state']||
@@ -510,6 +522,9 @@ final class MAD4B_Cache_Lifecycle_V1 {
      $row['state']!=='PENDING_INVALIDATION'||$row['delivery_state']!=='READY'||
      !is_int($row['updated'])||$row['reason']!=='original_rate_title_cas'||$row['expect_absent']!==false)return false;
   }
+  // Resource rows -> head -> route ledger. Reject an intervening
+  // generation owner rather than silently rotate twice.
+  if(!self::advance_owned_generation($lease,$postId,$cid,$generationBefore))return false;
   $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",self::OPTION));
   if($wpdb->last_error||!is_string($raw)||strlen($raw)>4194304)return false;
   $rows=@unserialize($raw,['allowed_classes'=>false,'max_depth'=>64]);
@@ -536,7 +551,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if($n!==1||$wpdb->last_error||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
   $observed=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",self::OPTION));
   if($wpdb->last_error||$observed!==$next||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
-  return self::advance_owned_generation($lease,$postId,$cid);
+  return true;
  }
  public static function queue_urls($urls,$reason='content_change'){
   $safe=array_values(array_unique(array_filter($urls,[__CLASS__,'safe_url'])));if(!$safe)return [];

@@ -103,8 +103,10 @@ if(str_starts_with($phase,'actual-')){
   $lease=$guard::begin('fixture_actual_generation',['outbox'],true);
   ck(is_array($lease),'actual guard transaction owns synthetic source');
   try{
+   $headBefore=$c::capture_owned_resource_generation($lease,$id);
+   ck(is_array($headBefore),'actual guarded generation preimage');
    ck($wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE post_id=%d AND meta_key=%s AND BINARY meta_value=BINARY %s",$to,$id,'rate_title',$from))===1,'exact synthetic source update');
-   ck($c::persist_owned_route_intents($lease,$c::build_route_intents(['https://fixture.invalid/actual-tour/'],'original_rate_title_cas'),$id),'actual runtime persists generation and intents');
+   ck($c::persist_owned_route_intents($lease,$c::build_route_intents(['https://fixture.invalid/actual-tour/'],'original_rate_title_cas'),$id,$headBefore),'actual runtime persists generation and intents');
    ck($guard::commit($lease)===true,'actual guard commits source and generation');
   }catch(Throwable $e){if((string)$wpdb->get_var('SELECT @@in_transaction')==='1')$guard::rollback($lease);throw $e;}
   $after=$read();
@@ -202,6 +204,17 @@ if(in_array($phase,['writer-closure','writer-observe'],true)){
   return $now;
  };
  try{
+  foreach(['database-topology','database-transaction-guard','resource-constraint-set','schema'] as $n)
+   require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
+  $guard=MAD4B_SCP_Database_Transaction_Guard::class;
+  $lease=$guard::begin('fixture_actual_generation',['outbox'],true);
+  ck(is_array($lease),'actual owner collision transaction begins');
+  $pre=$c::capture_owned_resource_generation($lease,$id);
+  ck(is_array($pre),'actual owner captures preimage before trigger');
+  ck($wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE post_id=%d AND meta_key=%s",'collision',$id,'rate_title'))===1,'fixture storage trigger rotates head during update');
+  ck($head($wpdb,$id)!==$old,'actual trigger advanced head');
+  ck(!$c::persist_owned_route_intents($lease,$c::build_route_intents(['https://fixture.invalid/actual-tour/'],'original_rate_title_cas'),$id,$pre),'actual participant rejects trigger ownership conflict');
+  ck($guard::rollback($lease)===true&&$raw($wpdb)==='v5'&&$head($wpdb,$id)===$old,'actual trigger conflict rollback exact');
   ck(get_post_meta($id,'rate_title',true)==='v5','old request starts on previous generation');
   ck(update_post_meta($id,'rate_title','native-update')!==false,'old-bound native update succeeds');
   $g=$changed($old,'native update rotates actual head in statement');

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Original Executor-Time Resource CAS V1
  * Description: Signed original-job-scoped, one-use transactional CAS for an exact WordPress resource. No public write routes.
- * Version: 1.0.4
+ * Version: 1.0.5
  */
 defined('ABSPATH') || exit;
 if(!class_exists('MAD4B_Company_Executor_Time_CAS_V1',false)){
@@ -315,7 +315,8 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
             return self::hold('CAS_NATIVE_PREIMAGE_UNAVAILABLE');
         $cache='MAD4B_Cache_Lifecycle_V1';
         if(!is_callable([$cache,'preview_rate_title_intents'])||
-            !is_callable([$cache,'persist_owned_route_intents']))
+            !is_callable([$cache,'persist_owned_route_intents'])||
+            !is_callable([$cache,'capture_owned_resource_generation']))
             return self::hold('CAS_ORIGINAL_CACHE_LIFECYCLE_UNAVAILABLE');
         try{$intents=$cache::preview_rate_title_intents($id);}
         catch(Throwable $e){return self::hold('CAS_CACHE_DEPENDENCY_PREVIEW_FAILED');}
@@ -365,6 +366,8 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                                hash('sha256',(string)$rows[0]['meta_value']))){
                             $result=self::hold('CAS_META_ROW_CHANGED_OR_NOT_UNIQUE');
                         }else{
+                            $generationBefore=$cache::capture_owned_resource_generation($lease,$id);
+                            if($generationBefore===null)throw new RuntimeException('CAS_GENERATION_PREIMAGE_UNAVAILABLE');
                             $once='mad4b_executor_cas_once_'.$proof['original_job_id'];
                             if(is_wp_error($guard::observe_owned_transaction($lease)))
                                 throw new RuntimeException('CAS_TRANSACTION_WRITER_OR_STATE_CHANGED');
@@ -399,7 +402,7 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                                     }elseif(is_wp_error($guard::observe_owned_transaction($lease))||
                                         (MAD4B_SCP_Schema::wordpress_resource_storage_status()['observation_sha256']??null)!==$physical['observation_sha256']){
                                         $result=self::hold('CAS_TRANSACTION_WRITER_OR_STORAGE_CHANGED');
-                                    }elseif(!$cache::persist_owned_route_intents($lease,$intents,$id)){
+                                    }elseif(!$cache::persist_owned_route_intents($lease,$intents,$id,$generationBefore)){
                                         $result=self::hold('CAS_ATOMIC_CACHE_INTENT_FAILED');
                                     }else{
                                         $commitAttempted=true;

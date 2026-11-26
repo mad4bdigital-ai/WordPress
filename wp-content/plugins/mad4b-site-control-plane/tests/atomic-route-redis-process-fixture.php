@@ -72,12 +72,14 @@ $exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,
  ck(is_wp_error($guard::observe_owned_transaction($wrong)),'altered lease rejected');
 
  try{
+  $headBefore=$c::capture_owned_resource_generation($lease,$id);
+  ck(is_array($headBefore),'locked generation preimage captured before source');
   $n=$wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE meta_id=%d AND post_id=%d AND BINARY meta_key=BINARY %s AND BINARY meta_value=BINARY %s",serialize($to),$mid,$id,$field,serialize($from)));
   if($n!==1)throw new RuntimeException('fixture exact preimage mismatch');
   if($fault==='content')throw new RuntimeException('injected fixture content failure');
   $rows=maybe_unserialize($original[1]);
   $next=array_replace($rows,$intent);
-  ck($c::persist_owned_route_intents($lease,$intent,$id),'original cache participant persists intent');
+  ck($c::persist_owned_route_intents($lease,$intent,$id,$headBefore),'original cache participant persists intent');
   $pendingHead=$head($wpdb);
   ck(is_array($pendingHead)&&$pendingHead['autoload']==='no'&&preg_match('/^[a-f0-9]{64}$/D',$pendingHead['option_value'])&&$pendingHead!==$original[2],'indexed resource generation changes inside source transaction');
   ck($c::observe_resource_generation($id)['state']==='HEAD_UNAVAILABLE','advisory head read never consumes caller transaction');
@@ -111,8 +113,10 @@ switch($phase){
   $original=$state($observer);
   $lease=$guard::begin('fixture_atomic_route',['outbox'],true);
   ck(is_array($lease),'malformed head test owns transaction');
+  $badHead=$c::capture_owned_resource_generation($lease,$id);
+  ck($badHead===null,'malformed preimage rejected before mutation');
   ck($wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE meta_id=%d",serialize($after),$mid))===1,'fixture source changed before head failure');
-  ck(!$c::persist_owned_route_intents($lease,$c::build_route_intents([$url],'original_rate_title_cas'),$id),'malformed head rejects cache participant');
+  ck(!$c::persist_owned_route_intents($lease,$c::build_route_intents([$url],'original_rate_title_cas'),$id,$badHead),'malformed head rejects cache participant');
   ck($guard::rollback($lease)===true&&$state($observer)===$original,'head failure rolls back source and ledger');
   ck($c::observe_resource_generation($id)['state']==='HEAD_UNAVAILABLE','malformed head never supplies generation');
   ck($wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name=%s",$headName))===1,'fixture malformed head removed');
@@ -154,6 +158,24 @@ switch($phase){
   $exchange($after,$before,'ledger');
   ck($head($observer)===$existing,'rollback preserves existing generation exactly');
   ck($c::observe_resource_generation($id)['generation']===$existing['option_value'],'existing generation remains observable after rollback');
+  break;
+ case 'fault-owner':
+  $original=$state($observer);
+  $lease=$guard::begin('fixture_atomic_route',['outbox'],true);
+  ck(is_array($lease),'competing owner fixture transaction');
+  $prior=$c::capture_owned_resource_generation($lease,$id);
+  ck(is_array($prior),'original head captured');
+  $observer->suppress_errors(true);
+  ck($observer->query('SET SESSION innodb_lock_wait_timeout=1')!==false,'independent lock wait bounded');
+  ck($observer->query('START TRANSACTION')!==false,'independent head lock attempt');
+  $locked=$observer->get_var($observer->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",$headName));
+  ck($locked===null&&stripos($observer->last_error,'Lock wait timeout')!==false,'competing connection cannot acquire locked generation');
+  $observer->query('ROLLBACK');
+  $observer->suppress_errors(false);
+  ck($wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE meta_id=%d",serialize($before),$mid))===1,'fixture source update');
+  ck($wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s",str_repeat('a',64),$headName))===1,'simulate second generation owner in same transaction');
+  ck(!$c::persist_owned_route_intents($lease,$c::build_route_intents([$url],'original_rate_title_cas'),$id,$prior),'second owner drift rejected without double rotation');
+  ck($guard::rollback($lease)===true&&$state($observer)===$original,'competing owner rollback restores source head ledger');
   break;
  case 'inverse':
   $priorHead=$head($observer);$exchange($after,$before);ck($read()[$key]['delivery_state']==='READY'&&$head($observer)!==$priorHead,'inverse creates distinct ready intent and fresh generation');break;
