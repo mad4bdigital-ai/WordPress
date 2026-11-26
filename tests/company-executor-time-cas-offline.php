@@ -103,7 +103,7 @@ class MAD4B_Cache_Lifecycle_V1 {
   if($GLOBALS['TX_BACKUP']!==null)throw new RuntimeException('PREVIEW_IN_TRANSACTION');
   return ($GLOBALS['NO_CACHE_PREVIEW']??false)?[]:['fixture-intent'];
  }
- public static function persist_owned_route_intents($lease,$intents){
+ public static function persist_owned_route_intents($lease,$intents,$id){
   if(is_wp_error(MAD4B_SCP_Database_Transaction_Guard::observe_owned_transaction($lease)))return false;
   if($GLOBALS['FAIL_CACHE_INTENT']??false)return false;
   $GLOBALS['CACHE_INTENTS']=$intents;return true;

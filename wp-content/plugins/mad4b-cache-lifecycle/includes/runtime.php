@@ -5,7 +5,7 @@
 if (!defined('ABSPATH')) exit;
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.11';
+ const VERSION='1.0.12';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -441,11 +441,11 @@ final class MAD4B_Cache_Lifecycle_V1 {
   * rollback, hooks, cache deletion or provider call. Caller must abort on
   * false. Only the original route option and READY intents are accepted.
   */
- public static function persist_owned_route_intents(array $lease,array $intents):bool {
+ public static function persist_owned_route_intents(array $lease,array $intents,int $postId):bool {
   global $wpdb;
   $guard='MAD4B_SCP_Database_Transaction_Guard';
   if(!is_callable([$guard,'observe_owned_transaction'])||
-     !$intents||count($intents)>200||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+     !$intents||count($intents)>200||$postId<1||is_wp_error($guard::observe_owned_transaction($lease)))return false;
   $cid=self::ledger_connection(true);if($cid===null)return false;
   foreach($intents as $key=>$row){
    if(!is_array($row)||array_keys($row)!==['url','revision','state','updated','reason','expect_absent','delivery_state']||
@@ -458,6 +458,12 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if($wpdb->last_error||!is_string($raw)||strlen($raw)>4194304)return false;
   $rows=@unserialize($raw,['allowed_classes'=>false,'max_depth'=>64]);
   if(!is_array($rows)||serialize($rows)!==$raw)return false;
+  // Independent reserved key: a later URL revision cannot discard a
+  // pending resource invalidation. A newer mutation of this same resource
+  // supersedes the deletion intent, never a different resource.
+  $objectKey='object:post_meta:'.$postId;
+  $intents[$objectKey]=['state'=>'OBJECT_INVALIDATION_PENDING','post_id'=>$postId,
+   'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),'updated'=>time()];
   $next=serialize(array_replace($rows,$intents));
   if(strlen($next)>4194304||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
   $n=$wpdb->query($wpdb->prepare(
@@ -489,12 +495,48 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if($wpdb->last_error||!is_string($raw)||self::ledger_connection(false)!==$cid)return null;
   $rows=maybe_unserialize($raw);return is_array($rows)?$rows:null;
  }
+ /** Idempotent targeted deletion, not replay of the source mutation.
+  * A missing cache entry is an observation, not a backend health receipt.
+  * Exact revision removal protects newer pending resource changes.
+  */
+ public static function recover_object_intents(int $limit=3):array {
+  $out=['observed_absent'=>0,'pending'=>0,'failed'=>0];
+  $rows=self::read_route_ledger();
+  if($rows===null)return $out+['state'=>'LEDGER_UNAVAILABLE'];
+  $pending=array_filter($rows,static fn($r,$k)=>is_string($k)&&str_starts_with($k,'object:'),ARRAY_FILTER_USE_BOTH);
+  uasort($pending,static fn($a,$b)=>(int)($a['updated']??0)<=>(int)($b['updated']??0));
+  foreach(array_slice($pending,0,max(0,min(3,$limit)),true) as $key=>$row){
+   $id=$row['post_id']??null;$rev=$row['revision']??null;
+   if(!is_int($id)||$id<1||$key!=='object:post_meta:'.$id||
+      ($row['state']??null)!=='OBJECT_INVALIDATION_PENDING'||
+      !is_string($rev)||!preg_match('/^[a-f0-9]{24}$/D',$rev)){++$out['failed'];continue;}
+   if(self::ledger_connection(false)===null){++$out['failed'];break;}
+   try{
+    wp_cache_delete($id,'post_meta');
+    $found=null;wp_cache_get($id,'post_meta',true,$found);
+    if($found!==false){++$out['failed'];continue;}
+   }catch(Throwable $e){++$out['failed'];continue;}
+   $ack=self::mutate_route_ledger(static function(array $current)use($key,$rev,$id){
+    $r=$current[$key]??[];
+    if(($r['revision']??null)!==$rev||($r['post_id']??null)!==$id||
+       ($r['state']??null)!=='OBJECT_INVALIDATION_PENDING')return null;
+    unset($current[$key]);return $current;
+   });
+   if($ack)++$out['observed_absent'];else ++$out['failed'];
+  }
+  $remaining=self::read_route_ledger();
+  if($remaining===null)return $out+['state'=>'LEDGER_UNAVAILABLE'];
+  $out['pending']=count(array_filter(array_keys($remaining),static fn($k)=>is_string($k)&&str_starts_with($k,'object:')));
+  return $out+['state'=>'OBJECT_CACHE_OBSERVATION','provider_receipt_verified'=>false];
+ }
  /** First delivery only: no automatic repeat of an entered provider call.
   * No synthetic receipt: WordPress action return is not LiteSpeed proof.
   */
  private static function deliver_ready_rows(array $rows,int $limit):array {
   $out=['entered'=>0,'returned'=>0,'uncertain'=>0,'skipped'=>0,'provider_available'=>(bool)has_action('litespeed_purge_url')];
   if(!$out['provider_available'])return $out;
+  $ledger=self::read_route_ledger();
+  if($ledger===null||array_filter(array_keys($ledger),static fn($k)=>is_string($k)&&str_starts_with($k,'object:')))return $out;
   $ready=[];
   foreach($rows as $key=>$row){
    if(!is_array($row)||($row['delivery_state']??null)!=='READY'||($row['state']??null)!=='PENDING_INVALIDATION'||
@@ -507,6 +549,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
    if(!has_action('litespeed_purge_url'))break;
    $token=wp_generate_uuid4();$revision=$row['revision'];$url=$row['url'];
    $claimed=self::mutate_route_ledger(static function(array $current)use($key,$revision,$url,$token){
+    if(array_filter(array_keys($current),static fn($k)=>is_string($k)&&str_starts_with($k,'object:')))return null;
     $r=$current[$key]??[];
     if(($r['revision']??null)!==$revision||($r['delivery_state']??null)!=='READY'||
        ($r['state']??null)!=='PENDING_INVALIDATION'||($r['url']??null)!==$url)return null;
@@ -532,9 +575,10 @@ final class MAD4B_Cache_Lifecycle_V1 {
   return $out;
  }
  public static function recover_ready_delivery():array {
+  $objects=self::recover_object_intents();
   $rows=self::read_route_ledger();
   if($rows===null)return ['state'=>'LEDGER_UNAVAILABLE','purge_reissued'=>false];
-  return ['state'=>'FIRST_DELIVERY_SCAN','purge_reissued'=>false]+self::deliver_ready_rows($rows,3);
+  return ['state'=>'FIRST_DELIVERY_SCAN','purge_reissued'=>false,'object_cache_observation'=>$objects]+self::deliver_ready_rows($rows,3);
  }
  public static function flush(){if(!self::$posts&&!self::$terms&&!self::$dirty)return;$urls=self::dependencies();self::$posts=[];self::$terms=[];self::$extra=[];self::queue_urls($urls);self::$removed=[];self::$dirty=false;self::$archive_types=[];self::$membership_change=false;self::$taxonomy_change=false;}
  public static function context(){

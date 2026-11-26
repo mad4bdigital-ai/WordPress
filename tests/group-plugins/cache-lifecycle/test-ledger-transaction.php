@@ -8,7 +8,14 @@ function sanitize_key($s){return $s;}
 function maybe_serialize($v){return serialize($v);}
 function maybe_unserialize($v){return unserialize($v);}
 function add_option(...$a){$GLOBALS['events'][]='init';}
-function wp_cache_delete(...$a){$GLOBALS['events'][]='cache_delete';}
+function wp_cache_delete(...$a){
+ $GLOBALS['events'][]='cache_delete';
+ if(($a[1]??null)==='post_meta'&&!($GLOBALS['object_delete_failure']??false)){
+  unset($GLOBALS['object_cache'][$a[0]]);
+  if(isset($GLOBALS['during_object_delete']))($GLOBALS['during_object_delete'])();
+ }
+}
+function wp_cache_get($id,$group,$force,&$found){$found=isset($GLOBALS['object_cache'][$id]);return $found?$GLOBALS['object_cache'][$id]:false;}
 function has_action($name){return $GLOBALS['provider']??true;}
 function do_action($name,...$a){$GLOBALS['events'][]=$name;if(isset($GLOBALS['during_hook']))($GLOBALS['during_hook'])();}
 final class FixtureDB {
@@ -81,3 +88,24 @@ $provider=true;$events=[];$out=$c::recover_ready_delivery();
 ck($out['returned']===1&&$wpdb->rows[$key]['reason']==='newer_change','new revision independently delivered');
 reset_db();$wpdb->tx=true;
 ck(MAD4B_Cache_Lifecycle_Control_V1::drain()['state']==='LEDGER_UNAVAILABLE'&&$events===[],'verification does not enter caller transaction');
+
+reset_db();
+$objectKey='object:post_meta:101';
+$object=['state'=>'OBJECT_INVALIDATION_PENDING','post_id'=>101,'revision'=>str_repeat('a',24),'updated'=>time()];
+$wpdb->rows[$objectKey]=$object;
+$GLOBALS['object_cache']=[101=>'old',202=>'unrelated'];
+$GLOBALS['object_delete_failure']=true;
+$provider=false;
+$c::queue_urls([$url],'newer_page');
+ck($wpdb->rows[$objectKey]===$object,'new route revision preserves pending object intent');
+$provider=true;$events=[];$out=$c::recover_ready_delivery();
+ck($out['object_cache_observation']['failed']===1&&$out['object_cache_observation']['pending']===1&&$out['entered']===0&&!in_array('litespeed_purge_url',$events),'failed object eviction retains intent and prevents route delivery');
+$GLOBALS['object_delete_failure']=false;
+$GLOBALS['during_object_delete']=static function()use($objectKey){$GLOBALS['wpdb']->rows[$objectKey]['revision']=str_repeat('b',24);};
+$out=$c::recover_ready_delivery();
+ck($out['object_cache_observation']['pending']===1&&$wpdb->rows[$objectKey]['revision']===str_repeat('b',24)&&$out['entered']===0,'stale object acknowledgement preserves newer resource revision');
+unset($GLOBALS['during_object_delete']);
+$out=$c::recover_ready_delivery();
+ck($out['object_cache_observation']['observed_absent']===1&&$out['object_cache_observation']['pending']===0&&$out['returned']===1&&$GLOBALS['object_cache'][202]==='unrelated','recovery removes only targeted key and then delivers route');
+$out=$c::recover_ready_delivery();
+ck($out['object_cache_observation']['observed_absent']===0&&$out['entered']===0,'completed object and route intents not replayed');

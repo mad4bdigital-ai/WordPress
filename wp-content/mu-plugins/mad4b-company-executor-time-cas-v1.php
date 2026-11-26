@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Original Executor-Time Resource CAS V1
  * Description: Signed original-job-scoped, one-use transactional CAS for an exact WordPress resource. No public write routes.
- * Version: 1.0.3
+ * Version: 1.0.4
  */
 defined('ABSPATH') || exit;
 if(!class_exists('MAD4B_Company_Executor_Time_CAS_V1',false)){
@@ -399,7 +399,7 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                                     }elseif(is_wp_error($guard::observe_owned_transaction($lease))||
                                         (MAD4B_SCP_Schema::wordpress_resource_storage_status()['observation_sha256']??null)!==$physical['observation_sha256']){
                                         $result=self::hold('CAS_TRANSACTION_WRITER_OR_STORAGE_CHANGED');
-                                    }elseif(!$cache::persist_owned_route_intents($lease,$intents)){
+                                    }elseif(!$cache::persist_owned_route_intents($lease,$intents,$id)){
                                         $result=self::hold('CAS_ATOMIC_CACHE_INTENT_FAILED');
                                     }else{
                                         $commitAttempted=true;
@@ -425,6 +425,7 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                                             'before_cas_verified'=>true,
                                             'atomic_mutation_applied'=>true,
                                             'cache_intent_persisted'=>true,
+                                            'object_cache_intent_persisted'=>true,
                                             'cache_delivery_verified'=>false,
                                             'original_313_signed'=>false,
                                             'automatic_retry_authorized'=>false,

@@ -73,7 +73,7 @@ $exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,
   if($fault==='content')throw new RuntimeException('injected fixture content failure');
   $rows=maybe_unserialize($original[1]);
   $next=array_replace($rows,$intent);
-  ck($c::persist_owned_route_intents($lease,$intent),'original cache participant persists intent');
+  ck($c::persist_owned_route_intents($lease,$intent,$id),'original cache participant persists intent');
   ck($state($observer)===$original,'independent connection sees neither uncommitted change');
   if($fault==='ledger')throw new RuntimeException('injected fixture ledger failure');
   ck(MAD4B_SCP_Schema::wordpress_typed_storage_status()['observation_sha256']===$physical['observation_sha256'],'native storage evidence remains stable before commit');
@@ -81,7 +81,9 @@ $exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,
  ck(is_array($obs)&&$obs['connection_fingerprint']===$lease['connection_fingerprint'],'original writer and transaction still bound');
  ck($guard::commit($lease)===true,'original guard commits both fixture state changes');
  ck(is_wp_error($guard::observe_owned_transaction($lease)),'completed lease cannot be observed as active');
-  ck($state($observer)===[serialize($to),serialize($next)],'independent connection observes both committed changes');
+  $actual=$state($observer);$committedRows=maybe_unserialize($actual[1]);
+  $object=$committedRows['object:post_meta:'.$id]??[];
+  ck($actual[0]===serialize($to)&&$committedRows[$key]===$next[$key]&&($object['state']??null)==='OBJECT_INVALIDATION_PENDING'&&$object['post_id']===$id,'independent connection observes source route and object intents');
  }catch(Throwable $e){
   if((string)$wpdb->get_var('SELECT @@in_transaction')==='1')ck($guard::rollback($lease)===true,'original guard rolls back fixture transaction');
   if($fault===''||$e->getMessage()!=='injected fixture '.$fault.' failure')throw $e;
@@ -96,24 +98,35 @@ switch($phase){
  case 'fault-ledger':$exchange($before,$after,'ledger');break;
  case 'commit':
   ck(get_option($c::OPTION)===[],'warm old option before commit');
+  ck(get_post_meta($id,$field,true)===$before,'warm old metadata before commit');
   $exchange($before,$after);
   ck(get_option($c::OPTION)===[]&&$read()[$key]['delivery_state']==='READY','simulated process exit before cache invalidation or delivery');break;
  case 'observe':
   ck($state($observer)[0]===serialize($after)&&$read()[$key]['delivery_state']==='READY','fresh process recovers committed source and pending intent');
-  ck(get_option($c::OPTION)===[]&&(int)get_option('fixture_delivery_calls')===0,'stale cached ledger and zero dispatch');break;
+  ck(get_option($c::OPTION)===[]&&(int)get_option('fixture_delivery_calls')===0,'stale cached ledger and zero dispatch');
+  ck(get_post_meta($id,$field,true)===$before,'fresh process sees stale shared metadata before recovery');break;
+ case 'supersede':
+  $pending=$read()['object:post_meta:'.$id];
+  $rev=$read()[$key]['revision'];
+  ck($c::queue_urls([$url],'newer_fixture_route')===[$url],'new independent route enqueue');
+  ck($read()['object:post_meta:'.$id]===$pending&&$read()[$key]['revision']!==$rev,'newer route does not erase object intent');
+  ck(get_post_meta($id,$field,true)===$before,'newer route does not hide stale object value');
+  break;
  case 'deliver':
   $hook();$out=$c::recover_ready_delivery();
+  ck($out['object_cache_observation']['observed_absent']===1&&$out['object_cache_observation']['pending']===0,'durable object deletion recovered first');
+  ck(get_post_meta($id,$field,true)===$after,'targeted deletion exposes committed metadata');
   ck($out['returned']===1&&$read()[$key]['delivery_state']==='HOOK_RETURNED','original runtime recovers atomic fixture intent');break;
  case 'confirm':
   $hook();$out=$c::recover_ready_delivery();
   ck($out['entered']===0&&(int)get_option('fixture_delivery_calls')===1,'no replay after independent process');
-  ck(get_option($c::OPTION)===$read()&&$state($observer)[0]===serialize($after),'corrected source and ledger independently observed');break;
+  ck(get_option($c::OPTION)===$read()&&$state($observer)[0]===serialize($after)&&get_post_meta($id,$field,true)===$after,'corrected source and ledger independently observed');break;
  case 'inverse':
   $exchange($after,$before);ck($read()[$key]['delivery_state']==='READY','inverse creates distinct ready intent');break;
  case 'inverse-confirm':
   $hook();$out=$c::recover_ready_delivery();
   ck($out['returned']===1&&(int)get_option('fixture_delivery_calls')===2,'inverse intent delivered independently');
-  ck($state($observer)[0]===serialize($before)&&get_option($c::OPTION)===$read(),'inverse exact bytes and current ledger');break;
+  ck($state($observer)[0]===serialize($before)&&get_option($c::OPTION)===$read()&&get_post_meta($id,$field,true)===$before,'inverse exact bytes and current ledger');break;
  default:throw new RuntimeException('invalid phase');
 }
 $observer->close();echo "ATOMIC_ROUTE_PHASE=$phase PASS\n";

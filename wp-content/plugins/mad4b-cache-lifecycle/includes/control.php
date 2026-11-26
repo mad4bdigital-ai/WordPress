@@ -136,7 +136,9 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
  }
  public static function status(){
   $rows=get_option(MAD4B_Cache_Lifecycle_V1::OPTION,[]);$pending=0;$failed=0;$verified=0;$not_cacheable=0;$oldest=0;$now=time();$delivery=['ready'=>0,'entered_unconfirmed'=>0,'hook_returned'=>0,'uncertain'=>0,'legacy_unknown'=>0];
-  foreach($rows as $r){
+  $object_pending=0;
+  foreach($rows as $key=>$r){
+   if(is_string($key)&&str_starts_with($key,'object:')){++$object_pending;continue;}
    $state=$r['state']??'';
    $d=['READY'=>'ready','ENTERED'=>'entered_unconfirmed','HOOK_RETURNED'=>'hook_returned','UNCERTAIN'=>'uncertain'][$r['delivery_state']??'']??'legacy_unknown';++$delivery[$d];
    if($state==='VERIFIED')++$verified;
@@ -148,7 +150,7 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
   return ['contract'=>'mad4b.cache-lifecycle-status.v1','version'=>MAD4B_Cache_Lifecycle_V1::VERSION,'enabled'=>true,'home'=>get_option('home'),'environment'=>wp_get_environment_type(),
    'edge_html_policy'=>get_option('mad4b_cache_lifecycle_edge_isolation_verified_v1',false)===true?'verified_public':'private_until_isolation_verified','object_cache_active'=>wp_using_ext_object_cache(),'native_purge_available'=>(bool)has_action('litespeed_purge_url'),
    'configuration'=>get_option('mad4b_cache_lifecycle_configuration_v1',[]),'pending'=>$pending,'verified'=>$verified,'failed'=>$failed,
-   'observed_not_cacheable'=>$not_cacheable,'total_routes'=>count($rows),'oldest_unverified_seconds'=>$oldest,'verification_scope'=>'http_route_revision_only','full_lifecycle_accepted'=>false,'delivery_observation'=>$delivery,
+   'observed_not_cacheable'=>$not_cacheable,'total_routes'=>count($rows)-$object_pending,'object_cache_pending'=>$object_pending,'oldest_unverified_seconds'=>$oldest,'verification_scope'=>'http_route_revision_only','full_lifecycle_accepted'=>false,'delivery_observation'=>$delivery,
    'native_cdn_refresh'=>get_option('mad4b_cache_lifecycle_cdn_refresh_v1',null),'party_price_acceptance'=>get_option('mad4b_cache_lifecycle_party_acceptance_v1',null),'last_run'=>get_option('mad4b_cache_lifecycle_last_run_v1',null)];
  }
  private static function ack($key,$revision,$state,$proof){

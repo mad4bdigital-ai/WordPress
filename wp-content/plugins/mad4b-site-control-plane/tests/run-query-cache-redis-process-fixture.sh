@@ -49,7 +49,9 @@ if sys.argv[3] == "typed-meta":
     s=s.replace("return str_starts_with((string)$group, 'fixture-ledger-');", "return 'post_meta' === (string)$group;")
 if sys.argv[3] == "owned-evidence":
     s=s.replace("return str_starts_with((string)$group, 'fixture-ledger-');", "return in_array((string)$group,['options','post_meta'],true);")
-if sys.argv[3] in ("route-delivery","atomic-route"):
+if sys.argv[3] == "atomic-route":
+    s=s.replace("return str_starts_with((string)$group, 'fixture-ledger-');", "return in_array((string)$group,['options','post_meta'],true);")
+if sys.argv[3] == "route-delivery":
     s=s.replace("return str_starts_with((string)$group, 'fixture-ledger-');", "return 'options' === (string)$group;")
 Path(sys.argv[2]).write_text(s)
 PYDROP
@@ -78,7 +80,7 @@ test -S "$t/socket/redis.sock"
 phases="seed warm change verify"
 if [ "$provider" = typed-meta ]; then phases="seed warm change stale deliver verify rollback rollback-verify"; fi
 if [ "$provider" = route-delivery ]; then phases="seed warm enqueue first-recover verify uncertain uncertain-verify newer final"; fi
-if [ "$provider" = atomic-route ]; then phases="seed fault-content fault-ledger commit observe deliver confirm inverse inverse-confirm"; fi
+if [ "$provider" = atomic-route ]; then phases="seed fault-content fault-ledger commit observe supersede deliver confirm inverse inverse-confirm"; fi
 if [ "$provider" = owned-evidence ]; then phases="seed warm filter-parity lock-closure inspect-rollback verify inspect-commit verify-commit"; fi
 if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm replay-verify delivery-outage delivery-apply delivery-confirm delivery-warm"; fi
 for phase in $phases; do
