@@ -1,9 +1,9 @@
 #!/bin/bash
 # Isolated real-engine acceptance. No live config, data, services or network.
 set -eu
-test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence]"; exit 2; }
+test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence]"; exit 2; }
 provider=${2:-ci}
-case "$provider" in ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence) ;; *) exit 2;; esac
+case "$provider" in ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence) ;; *) exit 2;; esac
 s=$(realpath "$1")
 p=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d /tmp/mad4b-je-fixture.XXXXXX)
@@ -21,6 +21,9 @@ cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
 cp "$s/wp-settings.php" "$t/wp/"
 if [ "$provider" = typed-meta ]; then
   cp "$p/tests/typed-meta-redis-process-fixture.php" "$t/wp/test.php"
+elif [ "$provider" = native-absence ]; then
+  cp "$p/tests/native-cache-absence-redis-process-fixture.php" "$t/wp/test.php"
+  cp -r "$p/../mad4b-cache-lifecycle" "$t/wp/wp-content/plugins/"
 elif [ "$provider" = owned-evidence ]; then
   cp "$p/tests/owned-evidence-redis-process-fixture.php" "$t/wp/test.php"
   cp "$p/../../mu-plugins/mad4b-company-exact-resource-evidence-v1.php" "$t/wp/evidence.php"
@@ -36,7 +39,7 @@ else
   for plugin in jet-engine; do cp -r "$s/wp-content/plugins/$plugin" "$t/wp/wp-content/plugins/"; done
   cp "$p/tests/query-cache-redis-process-fixture.php" "$t/wp/test.php"
 fi
-if [ "$provider" != litespeed ]; then
+if [ "$provider" != litespeed ] && [ "$provider" != native-absence ]; then
 # Derive a test-only socket adapter from the existing CI drop-in.
 python3 - "$p/tests/fixtures/redis-object-cache.php" "$t/wp/wp-content/object-cache.php" "$provider" <<'PYDROP'
 from pathlib import Path
@@ -82,6 +85,7 @@ if [ "$provider" = typed-meta ]; then phases="seed warm change stale deliver ver
 if [ "$provider" = route-delivery ]; then phases="seed warm enqueue first-recover verify uncertain uncertain-verify newer final"; fi
 if [ "$provider" = atomic-route ]; then phases="seed fault-content fault-ledger commit observe supersede deliver confirm inverse inverse-confirm"; fi
 if [ "$provider" = owned-evidence ]; then phases="seed warm filter-parity lock-closure inspect-rollback verify inspect-commit verify-commit"; fi
+if [ "$provider" = native-absence ]; then phases="seed warm absent outage recover"; fi
 if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm replay-verify delivery-outage delivery-apply delivery-confirm delivery-warm"; fi
 for phase in $phases; do
   if [ "$phase" = outage ] || [ "$phase" = delivery-outage ]; then

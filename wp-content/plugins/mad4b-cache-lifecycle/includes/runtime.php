@@ -5,7 +5,7 @@
 if (!defined('ABSPATH')) exit;
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.13';
+ const VERSION='1.0.14';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -523,7 +523,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
   * Exact revision removal protects newer pending resource changes.
   */
  public static function recover_object_intents(int $limit=3):array {
-  $out=['observed_absent'=>0,'pending'=>0,'failed'=>0,'unconfirmed_absence'=>0];
+  $out=['observed_absent'=>0,'pending'=>0,'failed'=>0,'unconfirmed_absence'=>0,'native_absence_observed'=>0];
   $rows=self::read_route_ledger();
   if($rows===null)return $out+['state'=>'LEDGER_UNAVAILABLE'];
   $pending=array_filter($rows,static fn($r,$k)=>is_string($k)&&str_starts_with($k,'object:'),ARRAY_FILTER_USE_BOTH);
@@ -543,7 +543,14 @@ final class MAD4B_Cache_Lifecycle_V1 {
     // no external drop-in. Neither is an independent provider receipt.
     $coreLocal=function_exists('wp_using_ext_object_cache')&&!wp_using_ext_object_cache()
       &&defined('WP_CONTENT_DIR')&&!file_exists(WP_CONTENT_DIR.'/object-cache.php');
-    if($deleted!==true&&!$coreLocal){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+    $native=false;
+    if(class_exists('LiteSpeed\Object_Cache',false)){
+     $diag='MAD4B_SCP_Object_Cache_Diagnostics';
+     $evidence=is_callable([$diag,'observe_native_post_meta_absence'])?$diag::observe_native_post_meta_absence($id):[];
+     $native=($evidence['backend_absence_observed']??false)===true;
+     if(!$native){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+    }elseif($deleted!==true&&!$coreLocal){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+    if($native)++$out['native_absence_observed'];
    }catch(Throwable $e){++$out['failed'];continue;}
    $ack=self::mutate_route_ledger(static function(array $current)use($key,$rev,$id){
     $r=$current[$key]??[];
