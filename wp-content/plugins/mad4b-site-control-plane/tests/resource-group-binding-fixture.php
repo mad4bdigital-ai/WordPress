@@ -247,6 +247,46 @@ check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_creation_i
 wp_delete_term($tnid,'fixture_other_tax');wp_delete_term($tcid,'fixture_creation_tax');
 check(MAD4B_SCP_Resource_Dependencies::observe_registered_creation_identity($termAbility,$termTarget)===$termAbsent,'term binding absence restored in fixture');
 unregister_taxonomy('fixture_creation_tax');unregister_taxonomy('fixture_other_tax');
+$importer=new MAD4B_SCP_Full_Content_Operations_Adapter();
+register_taxonomy('fixture_bundle_tax',['fixture_tours'],['public'=>true]);
+$bt=wp_insert_term('Portable destination','fixture_bundle_tax',['slug'=>'portable-destination']);explain($bt);$btid=(int)$bt['term_id'];
+$bundle=['contract'=>MAD4B_SCP_Full_Content_Operations_Adapter::EXPORT_CONTRACT,'source_home'=>'https://source.invalid','posts'=>[
+ ['source_post_id'=>900001,'post_type'=>'fixture_tours','post_title'=>'Portable parent','terms'=>['fixture_bundle_tax'=>[['slug'=>'portable-destination']]]],
+ ['source_post_id'=>900002,'source_parent_post_id'=>900001,'post_type'=>'fixture_tours','post_title'=>'Portable child','terms'=>['fixture_bundle_tax'=>[['slug'=>'portable-destination']]]]
+]];
+$plan=$importer->observe_portable_import_plan($bundle);explain($plan);
+check($plan['items'][0]['destination_post_id']===null&&$plan['items'][1]['source_parent_post_id']===900001,'portable plan preserves source parent without destination IDs');
+check($plan['items'][0]['destination_term_ids']===['fixture_bundle_tax'=>[$btid]],'native taxonomy slug resolves local term identity');
+check(in_array('post_type:fixture_tours',$plan['definition_observation']['seed_declarations'],true)&&!$plan['authorizing'],'portable plan links original definition consumers');
+$bad=$bundle;$bad['posts'][1]['source_parent_post_id']=999999;
+check(is_wp_error($importer->observe_portable_import_plan($bad)),'unresolved source parent refused');
+$bad=$bundle;$bad['posts'][0]['source_parent_post_id']=900002;
+check(is_wp_error($importer->observe_portable_import_plan($bad)),'cyclic source parent refused');
+$bad=$bundle;$bad['posts'][0]['terms']['fixture_bundle_tax'][0]['slug']='missing';
+check(is_wp_error($importer->observe_portable_import_plan($bad)),'missing portable taxonomy reference refused');
+$marker=MAD4B_SCP_Full_Content_Operations_Adapter::IMPORT_BINDING_META;$bind=hash('sha256','synthetic-portable-bundle');
+$dest1=wp_insert_post(['post_type'=>'fixture_tours','post_title'=>'Synthetic parent','post_status'=>'draft','meta_input'=>[$marker=>$bind]],true);explain($dest1);
+$dest2=wp_insert_post(['post_type'=>'fixture_tours','post_title'=>'Synthetic child','post_status'=>'draft','post_parent'=>$dest1,'meta_input'=>[$marker=>$bind]],true);explain($dest2);
+foreach([$dest1,$dest2] as $dest)explain(wp_set_object_terms($dest,[$btid],'fixture_bundle_tax'));
+$map=[900001=>$dest1,900002=>$dest2];
+$obs=$importer->observe_portable_import_identity($bundle,'draft',$bind,$map);explain($obs);
+check($obs['state']==='SUPPLIED_MAP_PHYSICAL_STRUCTURE_MATCH'&&$obs['members'][1]['destination_parent_id']===$dest1&&!$obs['source_map_verified'],'supplied map matches native group and remapped parent without provenance claim');
+$original=$importer->read_reversible_state('mad4b/content-import-bundle',['binding'=>$bind]);explain($original);
+$originalIds=array_map('intval',array_keys($original['posts']));sort($originalIds,SORT_NUMERIC);
+$expectedIds=[$dest1,$dest2];sort($expectedIds,SORT_NUMERIC);
+check($originalIds===$expectedIds,'original rollback group agrees with physical candidate membership');
+$extra=wp_insert_post(['post_type'=>'fixture_rates','post_title'=>'Synthetic extra member','post_status'=>'draft','meta_input'=>[$marker=>$bind]],true);explain($extra);
+check(is_wp_error($importer->observe_portable_import_identity($bundle,'draft',$bind,$map)),'extra bound destination member refused');
+wp_delete_post($extra,true);
+check(is_wp_error($importer->observe_portable_import_identity($bundle,'pending',$bind,$map)),'destination status drift refused');
+check(is_wp_error($importer->observe_portable_import_identity($bundle,'draft',$bind,[900001=>$dest2,900002=>$dest1])),'swapped parent child map refused');
+check(is_wp_error($importer->observe_portable_import_identity($bundle,'draft',$bind,[900001=>$dest1,900002=>$dest1])),'duplicate destination identity refused');
+explain(wp_set_object_terms($dest2,[],'fixture_bundle_tax'));
+check(is_wp_error($importer->observe_portable_import_identity($bundle,'draft',$bind,$map)),'destination term drift refused');
+explain(wp_set_object_terms($dest2,[$btid],'fixture_bundle_tax'));
+add_post_meta($dest2,$marker,hash('sha256','other-binding'));
+check(is_wp_error($importer->observe_portable_import_identity($bundle,'draft',$bind,$map)),'multiple group markers on destination refused');
+wp_delete_post($dest2,true);wp_delete_post($dest1,true);wp_delete_term($btid,'fixture_bundle_tax');unregister_taxonomy('fixture_bundle_tax');
 check((bool)wp_delete_post($listing,true),'remove only synthetic listing after consumer observation');
 
 $schema=MAD4B_SCP_JetEngine_Definition_Schema::discover();explain($schema);

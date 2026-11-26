@@ -309,6 +309,9 @@ abstract class MAD4B_SCP_Adapter_Base {
 		if ( ! $readonly && '' !== $reversible_contract && in_array($storage_scope,array('post_creation','term_creation'),true) && $impact_binding )
 			$args['meta']['resource_impact_binding'] = array('contract'=>'mad4b.resource-impact-binding.v1',
 				'resource_type'=>$storage_scope==='term_creation'?'wordpress.term':'wordpress.post','selector_kind'=>$storage_scope) + $impact_binding;
+		if ( ! $readonly && '' !== $reversible_contract && 'bundle_creation' === $storage_scope && $impact_binding )
+			$args['meta']['resource_impact_binding'] = array('contract'=>'mad4b.resource-impact-binding.v1',
+				'resource_type'=>'wordpress.post','selector_kind'=>'bundle_creation') + $impact_binding;
 		if ( is_array( $input_schema ) ) $args['input_schema'] = $input_schema;
 		if ( $readonly && 'read' === $surface ) {
 			$binding = $this->resource_catalog_binding( $method );

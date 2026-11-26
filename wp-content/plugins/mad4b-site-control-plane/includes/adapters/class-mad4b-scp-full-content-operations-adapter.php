@@ -135,7 +135,7 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		$this->add_ability( 'mad4b/content-import-bundle', 'Import Content Bundle', 'content_import_bundle', array( 'MAD4B_SCP_Policy', 'can_admin' ), $this->schema( array(
 			'bundle' => array( 'type' => 'object', 'additionalProperties' => true ),
 			'force_status' => array( 'type' => 'string', 'enum' => array( 'draft', 'pending', 'private' ), 'default' => 'draft' ),
-		), array( 'bundle' ) ), 'content', false, true, false );
+		), array( 'bundle' ) ), 'content', false, true, false, 'bundle_creation', array('bundle_parameter'=>'bundle','status_parameter'=>'force_status','binding_meta_key'=>self::IMPORT_BINDING_META,'bundle_contract'=>self::EXPORT_CONTRACT) );
 
 		if ( class_exists( 'MAD4B_SCP_Content_Experience_Profiles' ) ) {
 			foreach ( MAD4B_SCP_Content_Experience_Profiles::ability_definitions() as $definition ) {
@@ -522,6 +522,116 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		return $items;
 	}
 
+	/** Reuse original import normalization; never allocate destination IDs.
+	 * The observer does not authorize or validate all mutation effects. */
+	public function observe_portable_import_plan(array $bundle,string $status='draft'){
+		require_once dirname(__DIR__).'/class-mad4b-scp-progressive-operation-discovery.php';
+		require_once dirname(__DIR__).'/class-mad4b-scp-resource-dependencies.php';
+		$b=MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact('mad4b/content-import-bundle');
+		$invalid=static fn()=>new WP_Error('dependency_bundle_invalid','Exact portable v2 bundle required.');
+		if(!$b||$b['selector_kind']!=='bundle_creation'||$b['bundle_parameter']!=='bundle'||$b['status_parameter']!=='force_status'||
+			$b['binding_meta_key']!==self::IMPORT_BINDING_META||$b['bundle_contract']!==self::EXPORT_CONTRACT||
+			is_wp_error(rest_validate_value_from_schema($status,$b['status_schema'],'force_status'))||
+			($bundle['contract']??null)!==self::EXPORT_CONTRACT||!is_array($bundle['posts']??null)||!array_is_list($bundle['posts'])||
+			!$bundle['posts']||count($bundle['posts'])>self::MAX_IMPORT_POSTS)return $invalid();
+		$refs=0;
+		foreach($bundle['posts'] as $item){
+			if(!is_array($item)||!is_int($item['source_post_id']??null)||$item['source_post_id']<1||$item['source_post_id']>9999999999||
+				!is_int($item['source_parent_post_id']??0)||($item['source_parent_post_id']??0)<0||($item['source_parent_post_id']??0)>9999999999||
+				!is_string($item['post_type']??null)||!preg_match('/^[a-z0-9_-]{1,20}$/D',$item['post_type'])||
+				!is_string($item['post_title']??null)||!is_array($item['terms']??[]))return $invalid();
+			foreach($item['terms']??[] as $tax=>$terms){
+				if(!is_string($tax)||!preg_match('/^[a-z0-9_-]{1,32}$/D',$tax)||!is_array($terms)||!array_is_list($terms))return $invalid();
+				foreach($terms as $ref){
+					if(++$refs>100||!is_array($ref)||!is_string($ref['slug']??null)||$ref['slug']==='')return $invalid();
+				}
+			}
+		}
+		$items=$this->normalize_import_bundle($bundle,$status);
+		if(is_wp_error($items))return $items;
+		$rows=[];$declarations=[];
+		foreach($items as $item){
+			$source=$item['source_post_id'];$parent=$item['source_parent_post_id'];$type=$item['post_type'];$terms=$item['terms'];
+			ksort($terms,SORT_STRING);
+			$rows[$source]=['source_post_id'=>$source,'source_parent_post_id'=>$parent,'post_type'=>$type,
+				'destination_post_id'=>null,'destination_term_ids'=>$terms];
+			$declarations['posts::'.$type]=true;
+			foreach(array_keys($terms) as $tax)$declarations['terms::'.$tax]=true;
+		}
+		foreach($rows as $row){
+			$seen=[];$cursor=$row['source_post_id'];
+			while($cursor){
+				if(isset($seen[$cursor])||!isset($rows[$cursor]))return new WP_Error('dependency_bundle_parent_cycle','Portable parent chain is unresolved or cyclic.');
+				$seen[$cursor]=true;$cursor=$rows[$cursor]['source_parent_post_id'];
+			}
+		}
+		ksort($rows,SORT_NUMERIC);ksort($declarations,SORT_STRING);
+		$derived=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(array_keys($declarations));
+		if(is_wp_error($derived))return $derived;
+		if($b!==MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact('mad4b/content-import-bundle'))return $invalid();
+		return ['contract'=>'mad4b.portable-bundle-impact.v1','registered_impact_binding'=>$b,'items'=>array_values($rows),
+			'status'=>$status,'definition_observation'=>$derived,'source_map_verified'=>false,
+			'effect_closure_verified'=>false,'execution_ready'=>false,'authorizing'=>false];
+	}
+	/** Compare a supplied source map with physical group, parent and declared
+	 * taxonomy memberships. The shared binding cannot prove individual origin. */
+	public function observe_portable_import_identity(array $bundle,string $status,string $binding,array $source_map){
+		global $wpdb;
+		$plan=$this->observe_portable_import_plan($bundle,$status);
+		if(is_wp_error($plan))return $plan;
+		$hold=static fn()=>new WP_Error('dependency_bundle_identity_unavailable','Exact portable group identity unavailable or mismatched.');
+		if(!preg_match('/^[a-f0-9]{64}$/D',$binding)||count($source_map)!==count($plan['items']))return $hold();
+		$ids=[];
+		foreach($plan['items'] as $row){
+			$id=$source_map[$row['source_post_id']]??null;
+			if(!is_int($id)||$id<1||$id>9999999999||isset($ids[$id]))return $hold();
+			$ids[$id]=true;
+		}
+		$guard='MAD4B_SCP_Database_Transaction_Guard';$schema='MAD4B_SCP_Schema';
+		if(!is_callable([$guard,'assert_no_external_transaction'])||$guard::assert_no_external_transaction()!==true||
+			!is_callable([$schema,'wordpress_term_resource_storage_status']))return $hold();
+		$before=$schema::wordpress_term_resource_storage_status();
+		if(empty($before['ready']))return $hold();
+		$lease=$guard::begin('portable_bundle_identity',['outbox'],true);
+		if(is_wp_error($lease))return $hold();
+		$sample=null;$closed=false;
+		try{
+			$read=static function()use($wpdb,$plan,$binding,$source_map,$ids,$guard,$lease){
+				$key=self::IMPORT_BINDING_META;
+				$rows=$wpdb->get_results($wpdb->prepare("SELECT m.meta_id,m.post_id,p.ID,p.post_type,p.post_parent,p.post_status FROM {$wpdb->postmeta} m LEFT JOIN {$wpdb->posts} p ON p.ID=m.post_id WHERE m.meta_key=%s AND BINARY m.meta_key=BINARY %s AND BINARY m.meta_value=BINARY %s ORDER BY m.post_id,m.meta_id LIMIT 21",$key,$key,$binding),ARRAY_A);
+				if($wpdb->last_error||!is_array($rows)||count($rows)!==count($ids))return null;
+				$by=[];
+				foreach($rows as $r){
+					$id=(int)$r['post_id'];
+					if(!isset($ids[$id])||isset($by[$id])||(string)$r['ID']!==(string)$id)return null;
+					$by[$id]=$r;
+				}
+				$out=[];
+				foreach($plan['items'] as $item){
+					$source=$item['source_post_id'];$id=$source_map[$source];$r=$by[$id];
+					$parent=$item['source_parent_post_id']?$source_map[$item['source_parent_post_id']]:0;
+					if($r['post_type']!==$item['post_type']||$r['post_status']!==$plan['status']||(int)$r['post_parent']!==$parent)return null;
+					$keys=$wpdb->get_col($wpdb->prepare("SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s LIMIT 2",$id,$key));
+					if($wpdb->last_error||!is_array($keys)||count($keys)!==1||(string)$keys[0]!==(string)$r['meta_id'])return null;
+					foreach($item['destination_term_ids'] as $tax=>$expected){
+						$terms=$wpdb->get_col($wpdb->prepare("SELECT tt.term_id FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id JOIN {$wpdb->terms} t ON t.term_id=tt.term_id WHERE tr.object_id=%d AND tt.taxonomy=%s AND BINARY tt.taxonomy=BINARY %s ORDER BY tt.term_id LIMIT 101",$id,$tax,$tax));
+						if($wpdb->last_error||!is_array($terms)||array_map('intval',$terms)!==$expected)return null;
+					}
+					$out[]=['source_post_id'=>$source,'destination_post_id'=>$id,'destination_parent_id'=>$parent,'binding_row_id'=>(string)$r['meta_id'],'destination_term_ids'=>$item['destination_term_ids']];
+				}
+				return is_wp_error($guard::observe_owned_transaction($lease))?null:$out;
+			};
+			$sample=$read();if($sample!==$read())$sample=null;
+			$after=$schema::wordpress_term_resource_storage_status();
+			if(empty($after['ready'])||$before['observation_sha256']!==$after['observation_sha256'])$sample=null;
+		}catch(Throwable $e){$sample=null;}
+		finally{$closed=$guard::rollback($lease)===true;}
+		if(!$closed||$sample===null||$plan!==$this->observe_portable_import_plan($bundle,$status))return $hold();
+		return ['contract'=>'mad4b.portable-bundle-identity-observation.v1','binding'=>$binding,'members'=>$sample,
+			'state'=>'SUPPLIED_MAP_PHYSICAL_STRUCTURE_MATCH','source_map_verified'=>false,'journal_target_verified'=>false,
+			'effect_closure_verified'=>false,'snapshot_certified'=>false,'execution_ready'=>false,'authorizing'=>false,
+			'observation_sha256'=>hash('sha256',serialize([$binding,$sample,$plan]))];
+	}
 	private function import_binding( array $items ) {
 		$identity = MAD4B_SCP_Identity_Context::current();
 		if ( is_wp_error( $identity ) ) return $identity;
