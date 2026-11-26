@@ -20,7 +20,8 @@ cp "$t/pki/ca.pem" "$t/client/ca.pem"
 # Only the disposable database container receives the ephemeral server private key.
 chmod 644 "$t/pki/"* "$t/client/"*.pem
 cp "$p/database-tls-fixture.php" "$t/client/test.php"
-cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-database-tls-policy.php" "$t/client/tls-policy.php"
+cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-database-tls-policy.php" "$t/client/class-mad4b-original313-database-tls-policy.php"
+cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-database-tls-endpoint-review.php" "$t/client/"
 chmod 644 "$t/client/test.php"
 docker run -d --name "$name" --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user mysql --pids-limit=80 --memory=512m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=350m,mode=1777 --mount type=bind,source="$t/socket",target=/fixture-socket --mount type=bind,source="$t/pki",target=/fixture-pki,readonly --entrypoint /bin/bash sha256:f16d7a344413e519dff518f27bdb221388f84b0d274c97c4fb5f2cb0dc1b34fa -euc 'mkdir /tmp/fixture; mariadb-install-db --datadir=/tmp/fixture --auth-root-authentication-method=normal --skip-test-db >/tmp/install.log 2>&1; exec mariadbd --datadir=/tmp/fixture --bind-address=0.0.0.0 --port=3307 --socket=/fixture-socket/db.sock --pid-file=/tmp/fixture.pid --innodb-buffer-pool-size=64M --innodb-log-file-size=32M --max-connections=4 --ssl-ca=/fixture-pki/ca.pem --ssl-cert=/fixture-pki/server.pem --ssl-key=/fixture-pki/server.key --require-secure-transport=ON --log-error=/tmp/server.log' >/dev/null
 started=1
@@ -28,4 +29,6 @@ ready=0
 for i in $(seq 1 30); do if docker exec "$name" mariadb-admin --no-defaults --socket=/fixture-socket/db.sock -uroot ping >/dev/null 2>&1; then ready=1;break;fi;sleep .5;done
 test "$ready" = 1
 docker exec "$name" mariadb --no-defaults --socket=/fixture-socket/db.sock -uroot -e "CREATE DATABASE resource_fixture; CREATE USER 'fixture_reader'@'%' IDENTIFIED BY 'fixture-only' REQUIRE SSL; GRANT SELECT ON resource_fixture.* TO 'fixture_reader'@'%'"
+docker exec "$name" mariadb --no-defaults --socket=/fixture-socket/db.sock -uroot --database=resource_fixture --batch --skip-column-names -e 'SELECT SHA2(CONCAT_WS(CHAR(31), DATABASE(), @@hostname, @@port, @@version),256)' > "$t/client/endpoint.txt"
+chmod 644 "$t/client/endpoint.txt"
 docker run --rm --pull=never --network="container:$name" --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --memory=128m --cpus=.5 --mount type=bind,source="$t/client",target=/fixture-client,readonly --entrypoint php sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 /fixture-client/test.php
