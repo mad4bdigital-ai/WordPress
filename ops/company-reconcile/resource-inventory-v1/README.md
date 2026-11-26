@@ -474,3 +474,13 @@ read-only mapping, not a value snapshot, proof of consumer migration, or
 permission to rename or copy options. The existing JetEngine save handlers
 and authorization remain unchanged. Other storage modes are intentionally
 outside this migration review until separately observed.
+
+The isolated pricing option namespace fixture uses two synthetic InnoDB
+ tables to exercise a physical option-name and page-slug transaction. It
+ preserves raw bytes (including serialized repeaters, false, zero, empty and
+ opaque bytes), option IDs, autoload flags and unregistered legacy keys;
+ rejects destination collisions and same-length preimage drift; checks
+ rollback after a late SQL exception and a fixed reverse readback. It runs
+ only in a disposable empty tmpfs database, with no live connection. It does
+ not prove concurrent namespace fencing, JetEngine native save or cache
+ lifecycle, consumer compatibility, or authorized live migration.
