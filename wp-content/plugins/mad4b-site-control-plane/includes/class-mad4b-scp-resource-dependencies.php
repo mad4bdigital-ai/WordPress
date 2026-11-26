@@ -203,6 +203,46 @@ final class MAD4B_SCP_Resource_Dependencies {
 	public static function observe_typed_instance_graph(string $id,int $depth=2):array {
 		return self::observe_post_instance_internal($id,$depth,true);
 	}
+	/** Discover a bounded union and reuse the original typed physical set
+	 * reader. Current related resources are not proven operation effects. */
+	public static function observe_cross_storage_candidates(array $roots,int $depth=1):array {
+		$out=['contract'=>'mad4b.cross-storage-candidate-evidence.v1','state'=>'READBACK_UNAVAILABLE',
+			'authorizing'=>false,'execution_ready'=>false,'snapshot_certified'=>false,
+			'effect_closure_verified'=>false,'causal_effect_verified'=>false];
+		$reader='MAD4B_Company_Exact_Resource_Evidence_V1';
+		if(!current_user_can('manage_options')||!array_is_list($roots)||!$roots||count($roots)>20||
+			$depth<0||$depth>3||!is_callable([$reader,'observe_committed_resource_set']))return $out;
+		foreach($roots as $id)if(!is_string($id)||!preg_match('/^[1-9][0-9]{0,9}$/D',$id))return $out;
+		if(count(array_unique($roots))!==count($roots))return $out;
+		sort($roots,SORT_STRING);
+		$read=static function()use($roots,$depth){
+			$graphs=[];$members=[];$blockers=[];
+			foreach($roots as $id){
+				$g=self::observe_typed_instance_graph($id,$depth);
+				if(($g['state']??null)!=='RECURSIVE_CANDIDATES_OBSERVED')return null;
+				$graphs[$id]=$g;
+				foreach($g['members'] as $m)$members[$m['resource_type'].':'.$m['resource_id']]=$m;
+				foreach($g['blockers'] as $b)$blockers[$id.':'.$b]=true;
+			}
+			ksort($members,SORT_STRING);ksort($blockers,SORT_STRING);
+			return ['graphs'=>$graphs,'members'=>array_values($members),'blockers'=>array_keys($blockers)];
+		};
+		$before=$read();if($before===null)return $out;
+		$out['root_ids']=$roots;$out['candidate_members']=$before['members'];$out['discovery_blockers']=$before['blockers'];
+		$out['discovery_sha256']=hash('sha256',serialize($before));
+		if(count($before['members'])>20){$out['state']='CANDIDATE_SET_LIMIT';return $out;}
+		$sample=$reader::observe_committed_resource_set($before['members']);
+		if($before!==$read()){$out['state']='DISCOVERY_CHANGED';return $out;}
+		if(($sample['state']??null)!=='PHYSICAL_SET_SAMPLE_OBSERVED'){
+			$out['state']='CANDIDATE_PHYSICAL_READBACK_UNAVAILABLE';
+			$out['physical_reader_state']=$sample['state']??'UNKNOWN';
+			return $out;
+		}
+		$out['state']='CANDIDATE_PHYSICAL_SET_OBSERVED';
+		$out['physical_observation']=$sample;
+		$out['observation_sha256']=hash('sha256',serialize($out));
+		return $out;
+	}
 	public static function observe_post_instance_graph(string $id,int $depth=2):array {
 		return self::observe_post_instance_internal($id,$depth);
 	}
