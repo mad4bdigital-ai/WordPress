@@ -288,3 +288,36 @@ interval; native CPT and query definition hashes stayed identical.
 The script reports mismatch counts, not all-green certification.
 No actual admin browser or repeater-row execution, no REST invocation,
 no correction activation, no data mutation, no merge or deployment.
+
+## Field option contract census — phase 40
+
+Read-only CLI census traversed 117 native definitions in six families:
+21 CPT, 31 taxonomy, 7 meta box, 11 options page, 45 relation, 2 CCT.
+It records exact owner/field paths and definition/field/query fingerprints.
+The installed shared field template exposes query options for checkbox,
+select and radio fields; the top-level condition additionally requires
+object_type=field. The projection implements these observed conditions,
+not arbitrary filtered Vue conditions or extension-specific rendering.
+
+53 stored query option sources: 48 CPT and 5 CCT, including 16 nested
+fields. Of these, 37 meet the observed editor conditions and have a
+matching query definition (27 distinct queries, 12 nested, 13 cache-enabled).
+12 do not meet the shared editor conditions. Four meet those conditions
+but have missing/empty query IDs. Eight stored sources total lack a
+matching query, including four outside the observed editor conditions.
+33 distinct stored selector values includes the empty string.
+No duplicate sibling name was observed.
+
+Four unresolved editor candidates:
+- CPT 173: trans_pickup_destinations_allowed (empty query ID).
+- CPT 173: trans_dropoff_destinations_allowed (empty query ID).
+- CPT 122: tour_booking_property/type (query 220 missing).
+- CPT 122: tour_bookinxg_extras_addons/type (empty query ID).
+
+Empty selectors were not previously emitted as dependency edges.
+They are incomplete configurations, not necessarily runtime faults.
+The 12 editor-ineligible observations are retained, not deleted or
+automatically classified as inactive for every extension.
+Seven census assertions passed and the native definition preimage was
+unchanged. The census did not execute any query or render any field.
+No runtime resolver activation, MCP registration, merge or deployment.
