@@ -543,3 +543,14 @@ lifecycle leaves the migration dependent on independently verified writer
 quiescence. The fixture is synthetic, not a claim of HTTP, WP-CLI, cron or
 host SQL writer coverage. No new lock, lease acquisition on live sites,
 permission changes or alternate mutation channel is introduced.
+
+`pricing-writer-inventory.php` is an explicitly invoked read-only WordPress CLI
+inventory, not a registered remote write ability. It discovers the existing
+pricing definition and registered factory, actual REST mutation route methods,
+REST-exposed field names, context-specific admin save registration, cron and
+object-cache configuration, and the original maintenance preflight summary.
+No setting values or lease tokens are emitted. Absence of REST-exposed fields
+or an admin callback in CLI context does not establish writer exclusion.
+HTTP requests, CLI, cron, central execution and direct database writers require
+independent quiescence proof. The inventory never authorizes or performs a
+migration and does not acquire a maintenance lease.
