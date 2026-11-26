@@ -286,7 +286,36 @@ final class MAD4B_Universal_Media_Apply_V1 {
      'storage'=>'registered_composite','signed_write'=>true];
   }
   $all=apply_filters('mad4b/media/apply/adapters',$builtins);
-  return is_array($all)?$all:$builtins;
+  if(!is_array($all))$all=$builtins;
+  // Registry declarations describe capability, not an active signed request.
+  // Only the existing dispatcher branches can report a transport candidate.
+  $owners=[
+   'tour_association'=>['MAD4B_Tour_Media_Association_V1','execute'],
+   'term_featured_image'=>['MAD4B_Licensed_Term_Media_Apply_V1','validate'],
+   'post_featured_image'=>[__CLASS__,'reviewed_local'],
+   'post_registered_image'=>[__CLASS__,'reviewed_local'],
+   'term_registered_image'=>[__CLASS__,'reviewed_local'],
+   'post_registered_composite'=>['MAD4B_Composite_Media_Adapter_V1','run'],
+   'term_registered_composite'=>['MAD4B_Composite_Media_Adapter_V1','run'],
+  ];
+  if(isset($builtins['licensed_tour_source_image']))$owners['licensed_tour_source_image']=['MAD4B_Licensed_Media_Source_V1','run'];
+  $bound=false;
+  if(class_exists('MAD4B_SCP_Host_Agent_Bridge',false)&&is_callable(['MAD4B_SCP_Host_Agent_Bridge','binding_ready'])){
+   try{$bound=MAD4B_SCP_Host_Agent_Bridge::binding_ready()===true;}catch(Throwable $e){}
+  }
+  foreach($all as $name=>&$row){
+   if(!is_array($row))continue;
+   $owner=$owners[$name]??null;
+   $declared=isset($builtins[$name])&&($builtins[$name]['signed_write']??false)===true&&($row['signed_write']??false)===true;
+   $present=is_array($owner)&&class_exists($owner[0],false)&&is_callable($owner);
+   $row['signed_write_declared']=$declared;
+   $row['signed_transport_ready']=$declared&&$present&&$bound;
+   $row['signed_write']=$row['signed_transport_ready'];
+   $row['signed_transport_state']=!$present?'provider_unavailable':(!$declared?'policy_or_declaration_pending':(!$bound?'signed_transport_binding_pending':'binding_observed_request_proof_required'));
+   $row['execution_authorized']=false;
+  }
+  unset($row);
+  return $all;
  }
  private static function err(string $code):WP_Error {return new WP_Error($code,$code);}
  public static function check(array $input):array|WP_Error {
