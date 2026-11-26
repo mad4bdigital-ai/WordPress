@@ -150,6 +150,69 @@ final class MAD4B_SCP_Resource_Registry {
 		$out['post_id']=$postId;$out['key']=$key;$out['meta_id']=$metaId;$out['row']=$sample;
 		$out['observation_sha256']=hash('sha256',serialize($out));return $out;
 	}
+	private static function reviewable_metadata_key($key):bool {
+		return is_string($key)&&preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,190}$/D',$key)&&
+			is_callable(['MAD4B_SCP_Policy','is_sensitive_database_column'])&&!MAD4B_SCP_Policy::is_sensitive_database_column($key);
+	}
+	/** Enumerate safe physical field groups, without reading native values
+	 * or inferring which metadata filter routes a write. */
+	public static function observe_post_field_inventory(int $postId):array {
+		global $wpdb;
+		$out=['contract'=>'mad4b.post-field-inventory.v1','state'=>'READBACK_UNAVAILABLE','authorizing'=>false,
+			'field_routing_verified'=>false,'snapshot_certified'=>false];
+		$guard='MAD4B_SCP_Database_Transaction_Guard';$schema='MAD4B_SCP_Schema';
+		if($postId<1||!current_user_can('manage_options')||!current_user_can('read_post',$postId)||
+			!is_callable(['MAD4B_SCP_Policy','is_sensitive_database_column'])||
+			!is_callable([$guard,'assert_no_external_transaction'])||$guard::assert_no_external_transaction()!==true)return $out;
+		$before=$schema::wordpress_resource_storage_status();if(empty($before['ready']))return $out;
+		$lease=$guard::begin('post_field_inventory',['outbox'],true);if(is_wp_error($lease))return $out;
+		$sample=null;$closed=false;
+		try{
+			$read=static function()use($wpdb,$postId,$lease,$guard){
+				$p=$wpdb->get_row($wpdb->prepare("SELECT ID,post_type FROM {$wpdb->posts} WHERE ID=%d",$postId),ARRAY_A);
+				$type=$p['post_type']??null;$def=is_string($type)?get_post_type_object($type):null;
+				if($wpdb->last_error||(string)($p['ID']??'')!==(string)$postId||!$def||!$def->public||
+					in_array($type,['shop_order','shop_order_refund','shop_coupon','fluentform','fluentform_submissions','attachment'],true))return null;
+				$rows=$wpdb->get_results($wpdb->prepare("SELECT meta_id,meta_key FROM {$wpdb->postmeta} WHERE post_id=%d ORDER BY meta_id LIMIT 451",$postId),ARRAY_A);
+				if($wpdb->last_error||!is_array($rows)||count($rows)>450)return null;
+				$groups=[];$excluded=0;
+				foreach($rows as $r){
+					if(!self::reviewable_metadata_key($key=$r['meta_key'])){++$excluded;continue;}
+					$groups[$key][]=(string)$r['meta_id'];
+				}
+				if(count($groups)>64)return null;
+				$fields=[];
+				foreach($groups as $key=>$ids){
+					if(!is_string($key)||!preg_match('/^[1-9][0-9]{0,17}$/D',$ids[0]))return null;
+					$f=self::inspect_owned_post_meta_row($postId,$key,(int)$ids[0],$lease);
+					if(($f['state']??null)!=='EXACT_POST_META_ROW_OBSERVED'||$f['row_count']!==count($ids))return null;
+					$fields['postmeta:'.$key]=['field'=>$key,'storage'=>'wordpress_postmeta','row_count'=>$f['row_count'],
+						'state_sha256'=>$f['sibling_set_sha256'],'first_row_identity_sha256'=>$f['identity_sha256']];
+				}
+				$ownerState=null;$owner=self::native_custom_post_owner($type,$ownerState);$customIdentity=null;$customExcluded=0;
+				if($owner){
+					$f=self::inspect_owned_custom_post_meta($type.':'.$postId,$lease,null,true);
+					if(!isset($f['field_inventory']))return null;
+					$inv=$f['field_inventory'];$customIdentity=$inv['storage_identity_sha256'];$customExcluded=$inv['excluded_field_count'];
+					foreach($inv['fields'] as $key=>$v){
+						$fields['custom:'.$key]=['field'=>$key,'storage'=>'jetengine_custom_post_meta']+$v;
+					}
+				}elseif($ownerState!=='NO_NATIVE_OWNER_OBSERVED')return null;
+				ksort($fields,SORT_STRING);
+				return is_wp_error($guard::observe_owned_transaction($lease))?null:[
+					'post_type'=>$type,'identity_sha256'=>self::digest([home_url('/'),get_current_blog_id(),$wpdb->posts,$postId,$type]),
+					'custom_storage_identity_sha256'=>$customIdentity,'owner_state'=>$ownerState,'fields'=>$fields,
+					'excluded_postmeta_rows'=>$excluded,'excluded_custom_fields'=>$customExcluded];
+			};
+			$sample=$read();if($sample!==$read())$sample=null;
+			$after=$schema::wordpress_resource_storage_status();
+			if(empty($after['ready'])||$after['observation_sha256']!==$before['observation_sha256'])$sample=null;
+		}catch(Throwable $e){$sample=null;}
+		finally{$closed=$guard::rollback($lease)===true;}
+		if(!$closed||$sample===null)return $out;
+		$out['state']='PHYSICAL_FIELD_INVENTORY_OBSERVED';$out['post_id']=$postId;
+		$out+=$sample;$out['observation_sha256']=hash('sha256',serialize($out));return $out;
+	}
 	/** Recheck an exact previously observed preimage inside the caller's owned
 	 * transaction. Matching bytes are not a lock, grant or execution receipt.
 	 */
@@ -289,25 +352,25 @@ final class MAD4B_SCP_Resource_Registry {
 	/** Find exact already-bound native post metadata storage in both hooks.
 	 * Non-post object membership uses external filters and is not qualified.
 	 */
-	private static function native_custom_post_owner(string $slug):?object {
+	private static function native_custom_post_owner(string $slug,?string &$state=null):?object {
 		global $wp_filter;
-		$owners=[];$visited=0;
+		$owners=[];$visited=0;$state='OWNER_UNCONFIRMED';
 		foreach(['get_post_metadata','update_post_metadata'] as $hook){
 			$matches=[];$h=$wp_filter[$hook]??null;
-			if(!$h instanceof WP_Hook)return null;
-			foreach($h->callbacks as $group)foreach($group as $entry){
-				if(++$visited>500)return null;
-				$cb=$entry['function']??null;
-				if(!$cb instanceof Closure)continue;
+			if($h instanceof WP_Hook)foreach($h->callbacks as $group)foreach($group as $entry){
+				if(++$visited>500){$state='HOOK_LIMIT';return null;}
+				$cb=$entry['function']??null;if(!$cb instanceof Closure)continue;
 				$o=(new ReflectionFunction($cb))->getClosureThis();
 				if(is_object($o)&&get_class($o)==='Jet_Engine\\CPT\\Custom_Tables\\Meta_Storage'&&
 					$o->object_type==='post'&&$o->object_slug===$slug)$matches[spl_object_id($o)]=$o;
 			}
-			if(count($matches)!==1)return null;
-			$owners[]=reset($matches);
+			$owners[]=$matches;
 		}
-		return $owners[0]===$owners[1]?$owners[0]:null;
+		if(!$owners[0]&&!$owners[1]){$state='NO_NATIVE_OWNER_OBSERVED';return null;}
+		if(count($owners[0])!==1||count($owners[1])!==1||reset($owners[0])!==reset($owners[1]))return null;
+		$state='EXACT_NATIVE_OWNER_OBSERVED';return reset($owners[0]);
 	}
+
 	/** A registered instance is only a candidate; bind the field-set declaration
 	 * to the same native read/write owner used by exact physical readback.
 	 * Never infer field routing or disclose field values from hook membership.
@@ -330,7 +393,7 @@ final class MAD4B_SCP_Resource_Registry {
 		return $out;
 	}
 	/** Exact native custom post metadata row (not merged WP meta). */
-	public static function inspect_owned_custom_post_meta(string $id,array $lease,?string $field=null):array {
+	public static function inspect_owned_custom_post_meta(string $id,array $lease,?string $field=null,bool $inventory=false):array {
 		global $wpdb;
 		$hold=['state'=>'EXACT_RESOURCE_READBACK_HOLD','authorizing'=>false];
 		$guard='MAD4B_SCP_Database_Transaction_Guard';
@@ -379,6 +442,16 @@ final class MAD4B_SCP_Resource_Registry {
 					'field'=>$field,'fields_sha256'=>self::digest($fields),'column_schema_sha256'=>self::digest($c[$field]),
 					'row_cardinality'=>1,'physical_row_verified'=>true,'field_routing_verified'=>false,
 					'mutation_qualified'=>false,'authorizing'=>false];
+			}
+			if($inventory){
+				if(!is_callable(['MAD4B_SCP_Policy','is_sensitive_database_column'])||self::native_custom_post_owner($m[1])!==$o)return $hold;
+				$visible=[];$excluded=0;
+				foreach(array_keys($fields) as $f){
+					if(!self::reviewable_metadata_key($f)){++$excluded;continue;}
+					$visible[$f]=['state_sha256'=>self::digest([$id,$table,$f,$rows[0][$f]]),'row_count'=>1];
+				}
+				$out['field_inventory']=['fields'=>$visible,'excluded_field_count'=>$excluded,
+					'storage_identity_sha256'=>self::digest([$id,$table,$fields,$db->schema,$c,(string)$rows[0]['meta_ID']])];
 			}
 			return $out;
 		}catch(Throwable $e){return $hold;}

@@ -304,6 +304,60 @@ final class MAD4B_SCP_Dynamic_Recovery {
 		$out['registered_field_references']=$refs;
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
+	/** Compare bounded safe field inventories, never infer desired values. */
+	public static function review_post_field_inventory(array $prior):array {
+		$out=['contract'=>'mad4b.post-field-inventory-review.v1','state'=>'SAMPLE_INVALID',
+			'authorizing'=>false,'execution_ready'=>false,'historical_sample_authenticated'=>false,
+			'field_routing_verified'=>false,'desired_value_verified'=>false];
+		if(!current_user_can('manage_options'))return $out;
+		$sha=$prior['observation_sha256']??null;$copy=$prior;unset($copy['observation_sha256']);
+		if(!is_string($sha)||!hash_equals($sha,hash('sha256',serialize($copy)))||
+			($prior['contract']??null)!=='mad4b.post-field-inventory.v1'||($prior['state']??null)!=='PHYSICAL_FIELD_INVENTORY_OBSERVED'||
+			!is_int($id=$prior['post_id']??null)||!is_array($old=$prior['fields']??null)||count($old)>262)return $out;
+		require_once __DIR__.'/class-mad4b-scp-resource-registry.php';
+		require_once __DIR__.'/class-mad4b-scp-progressive-operation-discovery.php';
+		$read=static fn()=>MAD4B_SCP_Resource_Registry::observe_post_field_inventory($id);
+		$current=$read();$out['state']='CURRENT_INVENTORY_UNAVAILABLE';
+		if($current['state']!=='PHYSICAL_FIELD_INVENTORY_OBSERVED')return $out;
+		foreach(['identity_sha256','custom_storage_identity_sha256','owner_state'] as $k)
+			if(!array_key_exists($k,$prior)||$prior[$k]!==$current[$k]){$out['state']='STORAGE_IDENTITY_CHANGED';return $out;}
+		$now=$current['fields'];$keys=array_unique(array_merge(array_keys($old),array_keys($now)));sort($keys,SORT_STRING);
+		$changes=[];$refs=[];
+		foreach($keys as $k){
+			$x=$old[$k]??null;$y=$now[$k]??null;
+			foreach([$x,$y] as $f)if($f!==null&&(!is_array($f)||!is_string($f['field']??null)||
+				!preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,190}$/D',$f['field'])||
+				MAD4B_SCP_Policy::is_sensitive_database_column($f['field'])||
+				!in_array($f['storage']??null,['wordpress_postmeta','jetengine_custom_post_meta'],true)||
+				$k!==($f['storage']==='wordpress_postmeta'?'postmeta:':'custom:').$f['field']||
+				!is_int($f['row_count']??null)||$f['row_count']<1||
+				!is_string($f['state_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$f['state_sha256']))){
+					$out['state']='SAMPLE_INVALID';return $out;
+			}
+			if($x===$y)continue;
+			$f=$y??$x;$key=$f['field'];$overlap=(isset($old['postmeta:'.$key])||isset($now['postmeta:'.$key]))&&
+				(isset($old['custom:'.$key])||isset($now['custom:'.$key]));
+			$state=!$x?'FIELD_NEWLY_OBSERVED':(!$y?'FIELD_NOT_REOBSERVED':($overlap?'MULTIPLE_STORAGE_LOCATIONS_REVIEW':
+				($x['row_count']!==1||$y['row_count']!==1?'MULTI_ROW_REVIEW_REQUIRED':'FIELD_STATE_CHANGED')));
+			$links=[];
+			if($state==='FIELD_STATE_CHANGED'&&$f['storage']==='wordpress_postmeta'&&
+				($x['first_row_identity_sha256']??null)===($y['first_row_identity_sha256']??null)){
+				$links=MAD4B_SCP_Progressive_Operation_Discovery::observe_meta_field_review_bindings($id,$key);
+				$refs[$key]=$links;
+			}
+			$changes[]=['field'=>$key,'storage'=>$f['storage'],'state'=>$state,'storage_overlap_observed'=>$overlap,
+				'registered_field_references'=>$links,'exact_repair_operation'=>null];
+		}
+		if($current!==$read()){$out['state']='REVIEW_BASIS_CHANGED';return $out;}
+		foreach($refs as $key=>$links)if($links!==MAD4B_SCP_Progressive_Operation_Discovery::observe_meta_field_review_bindings($id,$key)){
+			$out['state']='REVIEW_BASIS_CHANGED';return $out;
+		}
+		$out['state']='FIELD_INVENTORY_REVIEW_PROJECTED';$out['changes']=$changes;
+		$out['before_observation_sha256']=$sha;$out['current_observation_sha256']=$current['observation_sha256'];
+		$out['excluded_scope_changed']=($prior['excluded_postmeta_rows']??null)!==$current['excluded_postmeta_rows']||
+			($prior['excluded_custom_fields']??null)!==$current['excluded_custom_fields'];
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
 	public static function plan(array $input){
 		$operation_id=isset($input['operation_id'])?(string)$input['operation_id']:'';
 		$inspect=self::inspect($operation_id);
