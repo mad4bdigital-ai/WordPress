@@ -40,3 +40,18 @@ class Lineage(unittest.TestCase):
         with self.assertRaises(ValueError):attach(w,o,'c'*64)
         o['rows']=[]
         with self.assertRaises(ValueError):attach(w,o,'b'*64)
+
+    def test_literal_interface_candidate_not_equivalence(self):
+        raw=b"<?php add_action('specific_hook', 'old'); register_rest_route('vendor/v1','/items', []);"
+        self.i.add('new.php',b"<?php add_action('specific_hook', 'new'); register_rest_route('vendor/v1','/items', []);")
+        r=self.i.review(dict(self.row,target_sha256=sha(raw)),raw,{})
+        self.assertEqual(r['state'],'LITERAL_INTERFACE_CANDIDATE')
+        self.assertEqual(r['interface_candidates'][0]['shared_interface_counts'],{'add_action':1,'rest_registration':1})
+        self.assertFalse(r['semantic_equivalence_verified'])
+    def test_consumer_not_registration(self):
+        raw=b"<?php add_action('specific_hook', 'old');"
+        self.i.add('new.php',b"<?php do_action('specific_hook', 1);")
+        self.assertEqual(self.i.review(dict(self.row,target_sha256=sha(raw)),raw,{})['state'],'UNRESOLVED')
+    def test_dynamic_calls_not_guessed(self):
+        from lineage import interfaces
+        self.assertEqual(interfaces(b"<?php add_action('prefix_' . $suffix, 'callback');"),set())
