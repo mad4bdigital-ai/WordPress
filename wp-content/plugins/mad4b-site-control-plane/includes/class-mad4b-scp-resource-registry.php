@@ -122,11 +122,28 @@ final class MAD4B_SCP_Resource_Registry {
 			if($selected===null||is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
 			$identity=['contract'=>'mad4b.wordpress-postmeta-row.v1','site'=>home_url('/'),'blog_id'=>get_current_blog_id(),
 				'table'=>$wpdb->postmeta,'post_id'=>(string)$postId,'post_type'=>$type,'meta_key'=>$key];
+			$others=$set;unset($others[$metaId]);
 			return ['state'=>'EXACT_POST_META_ROW_OBSERVED','identity_sha256'=>self::digest([$identity,(string)$metaId]),
 				'row_state_sha256'=>self::digest([$identity,$selected]),'sibling_set_sha256'=>self::digest([$identity,array_values($set)]),
+				'other_rows_sha256'=>self::digest([$identity,array_values($others)]),
 				'row_count'=>count($set),'physical_storage_verified'=>true,'field_routing_verified'=>false,
 				'lock_verified'=>false,'mutation_qualified'=>false,'authorizing'=>false];
 		}catch(Throwable $e){return $hold;}
+	}
+	/** Recheck an exact previously observed preimage inside the caller's owned
+	 * transaction. Matching bytes are not a lock, grant or execution receipt.
+	 */
+	public static function compare_owned_post_meta_row(int $postId,string $key,int $metaId,array $lease,array $expected):array {
+		$out=['state'=>'EXPECTED_PREIMAGE_INVALID','lock_verified'=>false,'mutation_qualified'=>false,'authorizing'=>false];
+		$keys=['identity_sha256','row_state_sha256','sibling_set_sha256'];
+		foreach($keys as $k)if(!is_string($expected[$k]??null)||!preg_match('/^[a-f0-9]{64}$/D',$expected[$k]))return $out;
+		$observed=self::inspect_owned_post_meta_row($postId,$key,$metaId,$lease);
+		$out['state']='EXACT_RESOURCE_READBACK_HOLD';
+		if(($observed['state']??null)!=='EXACT_POST_META_ROW_OBSERVED')return $out;
+		$out['state']='PREIMAGE_MISMATCH';$out['differences']=[];
+		foreach($keys as $k)if(!hash_equals($expected[$k],$observed[$k]))$out['differences'][]=$k;
+		if(!$out['differences'])$out['state']='EXACT_PREIMAGE_MATCH';
+		return $out;
 	}
 	/** Exact registered CCT physical row, only inside an original owned
 	 * transaction. No native CRUD, cache fill or arbitrary table input.

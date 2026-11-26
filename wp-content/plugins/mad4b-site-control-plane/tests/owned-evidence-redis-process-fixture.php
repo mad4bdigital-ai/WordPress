@@ -431,14 +431,44 @@ if($phase==='reconcile-postimage'){
       $observer->query('ROLLBACK');
      }
     } finally {$observer->close();}
-    ck(update_metadata_by_mid('post',$mid2,$v3)===true,'native row mutation inside original owned transaction');
+    // Test-only CAS rehearsal: original lock above, read-only exact comparison,
+    // native writer and full physical postimage check. No registered writer or grant.
+    $attempt=static function(array $expected,$value)use($reg,$mp,$key,$mid2,$lease,$rows){
+     $check=$reg::compare_owned_post_meta_row($mp,$key,$mid2,$lease,$expected);
+     if($check['state']!=='EXACT_PREIMAGE_MATCH')return $check;
+     $before=$rows();$desired=$before;
+     foreach($desired as &$r)if((int)$r['meta_id']===$mid2)$r['meta_value']=maybe_serialize($value);unset($r);
+     update_metadata_by_mid('post',$mid2,$value);
+     return ['state'=>$rows()===$desired?'FIXTURE_POSTIMAGE_MATCH':'FIXTURE_POSTIMAGE_MISMATCH','authorizing'=>false];
+    };
+    $wrong=$rowBefore;unset($wrong['sibling_set_sha256']);
+    ck($attempt($wrong,$v3)['state']==='EXPECTED_PREIMAGE_INVALID'&&$rows()===$before,'incomplete expected preimage refuses fixture write');
+    $wrong=$rowBefore;$wrong['identity_sha256']=str_repeat('0',64);
+    ck($attempt($wrong,$v3)['differences']===['identity_sha256']&&$rows()===$before,'wrong identity refuses fixture write');
+    $cmp=$reg::compare_owned_post_meta_row($mp,$key,$mid2,$lease,$rowBefore);
+    ck($cmp['state']==='EXACT_PREIMAGE_MATCH'&&!$cmp['lock_verified']&&!$cmp['mutation_qualified']&&!$cmp['authorizing'],'exact comparison is not a lock or grant');
+    ck($attempt($rowBefore,$v3)['state']==='FIXTURE_POSTIMAGE_MATCH','locked fixture CAS changes only exact native row');
+    $physicalAfter=$rows();$stale=$attempt($rowBefore,$v1);
+    ck($stale['state']==='PREIMAGE_MISMATCH'&&$stale['differences']===['row_state_sha256','sibling_set_sha256']&&$rows()===$physicalAfter,'stale target refuses second write');
+
     $changed=$reg::inspect_owned_post_meta_row($mp,$key,$mid2,$lease);
     ck($changed['identity_sha256']===$rowBefore['identity_sha256']&&$changed['row_state_sha256']!==$rowBefore['row_state_sha256']&&$changed['sibling_set_sha256']!==$rowBefore['sibling_set_sha256'],'row identity stable and exact state digests change');
-    ck(update_metadata_by_mid('post',$mid2,$v2)===true,'native row inverse inside original transaction');
+    ck($changed['other_rows_sha256']===$rowBefore['other_rows_sha256'],'non-target rows digest remains stable');
+    ck($attempt($changed,$v2)['state']==='FIXTURE_POSTIMAGE_MATCH','locked inverse uses fresh postimage');
     ck($reg::inspect_owned_post_meta_row($mp,$key,$mid2,$lease)===$rowBefore,'row inverse restores exact physical digests');
     ck(update_metadata_by_mid('post',$mid3,$v3)===true,'synthetic sibling row changes independently');
     $changed=$reg::inspect_owned_post_meta_row($mp,$key,$mid2,$lease);
     ck($changed['row_state_sha256']===$rowBefore['row_state_sha256']&&$changed['sibling_set_sha256']!==$rowBefore['sibling_set_sha256'],'sibling drift detected even when target value unchanged');
+    $physicalAfter=$rows();$stale=$attempt($rowBefore,$v3);
+    ck($stale['state']==='PREIMAGE_MISMATCH'&&$stale['differences']===['sibling_set_sha256']&&$rows()===$physicalAfter,'sibling-only drift refuses fixture write');
+    ck($changed['other_rows_sha256']!==$rowBefore['other_rows_sha256'],'non-target digest detects sibling drift');
+    // Native hooks may claim success without writing. The physical comparison
+    // must reject the false success, even with a fresh expected preimage.
+    $noop=static fn($check)=>true;
+    add_filter('update_post_metadata_by_mid',$noop,10,1);
+    try {ck($attempt($changed,$v3)['state']==='FIXTURE_POSTIMAGE_MISMATCH'&&$rows()===$physicalAfter,'false native success rejected by full physical postimage');}
+    finally {remove_filter('update_post_metadata_by_mid',$noop,10);}
+
    } finally {ck($guard::rollback($lease)===true,'original multi-row transaction rolled back');}
    ck($reg::inspect_owned_post_meta_row($mp,$key,$mid2,$lease)['state']==='EXACT_RESOURCE_READBACK_HOLD','closed transaction rejects exact row read');
    // The API may cache uncommitted values. Verify physical rollback first,
