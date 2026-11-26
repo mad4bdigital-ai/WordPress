@@ -628,6 +628,7 @@ class MAD4B_Company_Central_Preferred_Router_V1 {
  const ALLOWED_OPERATIONS=array('site.identity.read'=>'read','content.read'=>'read');
  public static function permitted(){return !empty($GLOBALS['company_fixture_admin']);}
  public static function plan_for($company,$env,$operation){
+  $GLOBALS['fixture_router_calls']=($GLOBALS['fixture_router_calls']??0)+1;
   return array('contract'=>'mad4b.company-central-preferred-router.v1.plan','company_id'=>$company,'environment'=>$env,'operation'=>$operation,'operation_class'=>'read','state'=>'ROUTE_READY_REQUIRES_ORIGINAL_READ_ADMISSION','selected_transport'=>'fixture_lane','write_execution_authorized'=>false,'original_operation_executed'=>false,'original_313_receipt_issued'=>false);
  }
 }
@@ -667,7 +668,7 @@ if(true){
 class MAD4B_Company_Site_Operations_V1 {
  const OPERATIONS=array('content.read'=>'Fixture read','site.presentation.inspect'=>'Fixture presentation');
  public static function owner(){return !empty($GLOBALS['company_fixture_admin']);}
- public static function plan($c,$e,$op){return array('contract'=>'mad4b.company.site-operations.v1.plan','company_code'=>$c,'environment'=>$e,'operation'=>$op,'operation_registered'=>true,'central_execution_authorized'=>false,'effect_executed'=>false,'credentials_returned'=>false,'state'=>'ENROLLED_TARGET_REQUIRES_INDEPENDENT_HOST_LOCAL_READBACK','requires_independent_host_local_wpcli_identity'=>true,'requires_original_site_policy'=>true,'host_local_operation_eligible_for_preflight'=>true);}
+ public static function plan($c,$e,$op){$GLOBALS['fixture_site_calls']=($GLOBALS['fixture_site_calls']??0)+1;return array('contract'=>'mad4b.company.site-operations.v1.plan','company_code'=>$c,'environment'=>$e,'operation'=>$op,'operation_registered'=>true,'central_execution_authorized'=>false,'effect_executed'=>false,'credentials_returned'=>false,'state'=>'ENROLLED_TARGET_REQUIRES_INDEPENDENT_HOST_LOCAL_READBACK','requires_independent_host_local_wpcli_identity'=>true,'requires_original_site_policy'=>true,'host_local_operation_eligible_for_preflight'=>true);}
 }
 }
 $GLOBALS['company_fixture_admin']=true;
@@ -687,6 +688,21 @@ $v=$q['results'][0]['routing_preview']['site_operation_provider_plan'];
 check($v['host_local_preflight_candidate']&&!$v['authorizing']&&!$v['execution_performed'],'Alternate provider plan not authority');
 $q=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'company-site-operation:fixture:staging:site.presentation.inspect','include_routing'=>true));
 check($q['match_count']===1&&$q['results'][0]['routing_preview']['site_operation_provider_plan']['requires_original_site_policy'],'Additional provider-only operation discoverable');
+$GLOBALS['fixture_router_calls']=0;$GLOBALS['fixture_site_calls']=0;
+$exact_scope=['federated'=>true,'identity'=>'fixture:staging:content.read','include_routing'=>true];
+$q=MAD4B_SCP_Progressive_Requirements::discover($exact_scope);
+check($q['match_count']===3&&$q['auto_selection']===null,'Three original scope representations preserved');
+check($GLOBALS['fixture_router_calls']===1&&$GLOBALS['fixture_site_calls']===1,'Each original planner invoked once per exact scope per request');
+check($q['scope_preflight_observation']['representation_count']===3&&$q['scope_preflight_observation']['unique_scope_operation_count']===1&&$q['scope_preflight_observation']['reused_preview_count']===2&&!$q['scope_preflight_observation']['authorizing'],'Scope preview reuse explicitly measured');
+$previews=array_column($q['results'],'routing_preview');
+check($previews[0]['original_route_plan']===$previews[1]['original_route_plan']&&$previews[1]['original_route_plan']===$previews[2]['original_route_plan'],'Shared original plan identical across representations');
+check(count(array_filter(array_column($previews,'candidate_reported')))===1,'Individual registry candidate evidence preserved');
+foreach($previews as $v)check($v['selected_transport']===null&&!$v['authorizing']&&!$v['execution_performed'],'No execution selected by shared preview');
+$q=MAD4B_SCP_Progressive_Requirements::discover($exact_scope);
+check($GLOBALS['fixture_router_calls']===2&&$GLOBALS['fixture_site_calls']===2,'New request rechecks both original planners');
+$q=MAD4B_SCP_Progressive_Requirements::discover($exact_scope+['limit'=>1]);
+check($q['match_count']===3&&$q['scope_preflight_observation']['representation_count']===1&&$q['scope_preflight_observation']['reused_preview_count']===0,'Page only evaluation remains explicit');
+
 unset($GLOBALS['company_fixture_admin']);
 $q=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'company_site_operations')));
 check($q['match_count']===0&&$q['source_coverage']['company_site_operations']['state']==='SOURCE_PERMISSION_REQUIRED','Provider permission preserved');

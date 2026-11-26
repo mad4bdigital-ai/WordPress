@@ -157,6 +157,7 @@ final class MAD4B_SCP_Progressive_Requirements {
 		$result = MAD4B_SCP_Progressive_Operation_Discovery::select(
 			$catalog, $query, $input['limit'] ?? null, $input['offset'] ?? 0, $filters, $group, $hierarchy, $primary, $identity );
         $routing_counts=array();
+        $scope_previews=array();$scope_preview_requests=0;
         $routing_transports=array();
         $routing_epochs=array();
         $qualification_counts=array();
@@ -175,7 +176,7 @@ final class MAD4B_SCP_Progressive_Requirements {
             }
             if(!empty($row['discovery_only'])){
                 if($routing){
-                    $row['routing_preview']=self::routing_preview($row,null);
+                    $row['routing_preview']=self::routing_preview($row,null,$scope_previews,$scope_preview_requests);
                     if($batch_routing){
                         $plan=$row['routing_preview']['original_route_plan']??array();
                         $state=$plan['state']??'ORIGINAL_ROUTER_PREFLIGHT_REQUIRED';
@@ -203,11 +204,16 @@ final class MAD4B_SCP_Progressive_Requirements {
                 }
 				} catch(Throwable $e) {}
 			}
-            if($routing)$row['routing_preview']=self::routing_preview($row,$descriptor);
+            if($routing)$row['routing_preview']=self::routing_preview($row,$descriptor,$scope_previews,$scope_preview_requests);
 			$row['planner_inputs'] = MAD4B_SCP_Progressive_Operation_Discovery::planner_variables(
 				(string) ( $row['planner'] ?? '' ) );
 		}
 		unset( $row );
+        if($routing&&$scope_preview_requests>0) $result['scope_preflight_observation']=array(
+            'scope'=>'current_request_returned_page','representation_count'=>$scope_preview_requests,
+            'unique_scope_operation_count'=>count($scope_previews),
+            'reused_preview_count'=>$scope_preview_requests-count($scope_previews),
+            'authorizing'=>false,'execution_performed'=>false);
         if($batch_routing){
             $result['auto_selection']=null;$result['unambiguous']=false;
             ksort($routing_counts);ksort($routing_transports);ksort($qualification_counts);
@@ -408,7 +414,7 @@ final class MAD4B_SCP_Progressive_Requirements {
     /** Structural dispatch and current-request transport evidence are separate.
      * This preview never prepares an execution receipt or evaluates a target's permission.
      */
-    private static function routing_preview(array $row,$descriptor) {
+    private static function routing_preview(array $row,$descriptor,array &$scope_previews,int &$scope_preview_requests) {
         $out=array('state'=>'DESCRIPTOR_UNAVAILABLE','authorizing'=>false,'execution_performed'=>false,
             'selected_transport'=>null,'exact_dispatch_revalidation_required'=>true);
         if(!empty($row['discovery_only'])) {
@@ -421,10 +427,21 @@ final class MAD4B_SCP_Progressive_Requirements {
                 $out['candidate_reported']=$row['candidate_reported']===true;
                 $out['channel_observations']=$row['scope_channel_observations']??array();
                 $out['remote_site_queried']=false;
-                $out['original_route_plan']=self::company_original_route_preview($out['scope']);
-                $site_plan=self::company_site_provider_preview($out['scope']);
-                if($site_plan!==null)$out['site_operation_provider_plan']=$site_plan;
-                $out['qualification_order']=self::company_qualification_order($out['original_route_plan'],$site_plan);
+                // Reuse descriptive plans only within this discover invocation.
+                // The exact company/environment/operation tuple is the key;
+                // row-specific connection and candidate observations stay separate.
+                $key=serialize($out['scope']);
+                ++$scope_preview_requests;
+                if(!array_key_exists($key,$scope_previews)){
+                    $route=self::company_original_route_preview($out['scope']);
+                    $site=self::company_site_provider_preview($out['scope']);
+                    $scope_previews[$key]=array('original_route_plan'=>$route,
+                        'site_plan'=>$site,'qualification_order'=>self::company_qualification_order($route,$site));
+                }
+                $shared=$scope_previews[$key];
+                $out['original_route_plan']=$shared['original_route_plan'];
+                if($shared['site_plan']!==null)$out['site_operation_provider_plan']=$shared['site_plan'];
+                $out['qualification_order']=$shared['qualification_order'];
             }
             return $out;
         }
