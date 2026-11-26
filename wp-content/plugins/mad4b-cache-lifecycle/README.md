@@ -115,3 +115,21 @@ or live data was changed. A production owner operation still needs exact
 commercial scope and physical table qualification, atomic intent persistence
 through its admitted transaction, independent receipts, and actual provider
 delivery. No live release is claimed.
+
+### Native typed storage observation
+
+The original SCP schema now observes the two native WordPress tables needed
+for typed metadata and the route ledger. Names derive from the current
+wpdb properties and prefix; InnoDB, required column types, single primary
+keys, a usable post_id lookup and full unique option_name lookup are
+observed, with a same-writer topology check and deterministic digest.
+No native table is added to the governance DDL registry. The disposable
+schema fixture passed 17 checks, including rejection of MyISAM, missing
+post lookup, nonunique option identity and narrow meta_value storage.
+The existing atomic-route fixture passed 65 checks, binding its original
+guard lease to the observed writer and checking the native storage digest
+again before commit. This observation is not an enrolled write capability,
+a complete physical schema certification or proof of locked metadata against
+all concurrent DDL. The production commercial executor, precise resource
+scope, cache effects and independent signed receipt remain pending. No
+live database, authority, cache or installation was changed.

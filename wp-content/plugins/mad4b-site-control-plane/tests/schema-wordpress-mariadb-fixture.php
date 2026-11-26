@@ -53,3 +53,27 @@ MAD4B_SCP_Schema::reset_request_cache();
 $status=MAD4B_SCP_Schema::status(true);
 check($x===true&&$status['installed_version']===14&&$status['physical_integrity']['ready']&&$status['migration']['receipt_valid'],'synthetic v13 to v14 repair');
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;
+
+// Native WordPress storage observation only; all destructive DDL below targets
+// the disposable fixture, never a live database.
+$native=MAD4B_SCP_Schema::wordpress_typed_storage_status();
+check($native['ready']&&!$native['authorizing']&&count($native['tables'])===2,'native storage contract ready');
+check($native['observation_sha256']===MAD4B_SCP_Schema::wordpress_typed_storage_status()['observation_sha256'],'native observation deterministic');
+check(!isset(MAD4B_SCP_Schema::tables()['postmeta']),'native tables not enrolled into governance DDL');
+$wpdb->query("ALTER TABLE {$wpdb->postmeta} ENGINE=MyISAM");
+$x=MAD4B_SCP_Schema::wordpress_typed_storage_status();
+check(!$x['ready']&&in_array('native_nontransactional:postmeta',$x['blockers'],true),'native MyISAM rejected');
+$wpdb->query("ALTER TABLE {$wpdb->postmeta} ENGINE=InnoDB");
+$wpdb->query("ALTER TABLE {$wpdb->postmeta} DROP INDEX post_id");
+$x=MAD4B_SCP_Schema::wordpress_typed_storage_status();
+check(!$x['ready']&&in_array('native_lookup_contract:postmeta',$x['blockers'],true),'missing native post lookup rejected');
+$wpdb->query("ALTER TABLE {$wpdb->postmeta} ADD KEY post_id(post_id)");
+$wpdb->query("ALTER TABLE {$wpdb->options} DROP INDEX option_name, ADD KEY option_name(option_name)");
+$x=MAD4B_SCP_Schema::wordpress_typed_storage_status();
+check(!$x['ready']&&in_array('native_lookup_contract:options',$x['blockers'],true),'nonunique option identity rejected');
+$wpdb->query("ALTER TABLE {$wpdb->options} DROP INDEX option_name, ADD UNIQUE KEY option_name(option_name)");
+$wpdb->query("ALTER TABLE {$wpdb->postmeta} MODIFY meta_value TEXT");
+$x=MAD4B_SCP_Schema::wordpress_typed_storage_status();
+check(!$x['ready']&&in_array('native_column_contract:postmeta:meta_value',$x['blockers'],true),'narrow typed storage rejected');
+$wpdb->query("ALTER TABLE {$wpdb->postmeta} MODIFY meta_value LONGTEXT");
+check(MAD4B_SCP_Schema::wordpress_typed_storage_status()['ready'],'native storage restored and reobserved');

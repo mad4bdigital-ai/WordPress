@@ -120,6 +120,91 @@ final class MAD4B_SCP_Schema {
 		return $status;
 	}
 
+	/**
+	 * Observe only the native WordPress tables required by a typed postmeta
+	 * and option-ledger transaction. These are not governance schema tables:
+	 * no dbDelta, installation, grants or generic table names are accepted.
+	 */
+	public static function wordpress_typed_storage_status(): array {
+		global $wpdb;
+		$topology = MAD4B_SCP_Database_Topology::status( true );
+		$blockers = array();
+		$tables = array();
+		if ( empty( $topology['ready'] ) || empty( $topology['read_your_writes'] ) ) $blockers[] = 'writer_topology_unready';
+		$contracts = array(
+			'postmeta' => array( 'primary' => 'meta_id', 'lookup' => 'post_id', 'unique' => false,
+				'columns' => array( 'meta_id' => 'bigint', 'post_id' => 'bigint', 'meta_key' => 'varchar', 'meta_value' => 'longtext' ) ),
+			'options' => array( 'primary' => 'option_id', 'lookup' => 'option_name', 'unique' => true,
+				'columns' => array( 'option_id' => 'bigint', 'option_name' => 'varchar', 'option_value' => 'longtext' ) ),
+		);
+		foreach ( $contracts as $key => $spec ) {
+			$table = $wpdb->$key ?? '';
+			if ( ! is_string( $table ) || ! preg_match( '/^[A-Za-z0-9_]+$/D', $table ) || $table !== $wpdb->prefix . $key ) {
+				$blockers[] = 'native_table_identity:' . $key; continue;
+			}
+			$status = $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS WHERE Name = %s', $table ), ARRAY_A );
+			if ( $wpdb->last_error || ! is_array( $status ) || ( $status['Name'] ?? null ) !== $table ) {
+				$blockers[] = 'native_table_unavailable:' . $key; continue;
+			}
+			if ( strtolower( $status['Engine'] ?? '' ) !== 'innodb' ) $blockers[] = 'native_nontransactional:' . $key;
+			$cols = $wpdb->get_results( "SHOW FULL COLUMNS FROM `{$table}`", ARRAY_A );
+			if ( $wpdb->last_error || ! is_array( $cols ) ) { $blockers[] = 'native_columns_unavailable:' . $key; continue; }
+			$observed = array();
+			foreach ( $cols as $col ) {
+				$name = $col['Field'] ?? '';
+				if ( isset( $spec['columns'][$name] ) ) $observed[$name] = array(
+					'type' => strtolower( $col['Type'] ?? '' ), 'null' => $col['Null'] ?? '',
+					'collation' => $col['Collation'] ?? null, 'extra' => $col['Extra'] ?? '',
+				);
+			}
+			ksort( $observed );
+			foreach ( $spec['columns'] as $name => $type ) {
+				$c = $observed[$name] ?? array();
+				$actual = $c['type'] ?? '';
+				if ( ! preg_match( '/^' . $type . '(?:\([0-9]+\))?(?: unsigned)?$/D', $actual )
+					|| ( $type === 'bigint' && ! str_ends_with( $actual, ' unsigned' ) )
+					|| ( $name === $spec['primary'] && ( $c['extra'] ?? '' ) !== 'auto_increment' )
+					|| ( in_array( $name, array( $spec['primary'], $spec['lookup'] ), true ) && ( $c['null'] ?? '' ) !== 'NO' )
+					|| ( $name === 'option_name' && ! preg_match( '/^varchar\((?:19[1-9]|[2-9][0-9]{2}|[1-9][0-9]{3,})\)$/D', $actual ) )
+				) $blockers[] = 'native_column_contract:' . $key . ':' . $name;
+			}
+			$indexes = $wpdb->get_results( "SHOW INDEX FROM `{$table}`", ARRAY_A );
+			if ( $wpdb->last_error || ! is_array( $indexes ) ) { $blockers[] = 'native_indexes_unavailable:' . $key; continue; }
+			$by_index = array();
+			foreach ( $indexes as $idx ) {
+				$name = $idx['Key_name'] ?? ''; $seq = (int) ( $idx['Seq_in_index'] ?? 0 );
+				if ( $name === '' || $seq < 1 ) continue;
+				$by_index[$name][$seq] = array(
+					'column' => $idx['Column_name'] ?? '', 'non_unique' => (string) ( $idx['Non_unique'] ?? '' ),
+					'sub_part' => $idx['Sub_part'] ?? null, 'type' => strtoupper( $idx['Index_type'] ?? '' ),
+					'ignored' => strtoupper( $idx['Ignored'] ?? 'NO' ), 'visible' => strtoupper( $idx['Visible'] ?? 'YES' ),
+				);
+			}
+			ksort( $by_index ); foreach ( $by_index as &$idx ) ksort( $idx ); unset( $idx );
+			$usable = static fn( $i, $column ) => is_array( $i ) && ( $i['column'] ?? '' ) === $column
+				&& $i['sub_part'] === null && $i['type'] === 'BTREE' && $i['ignored'] === 'NO' && $i['visible'] === 'YES';
+			$primary = $by_index['PRIMARY'] ?? array();
+			if ( count( $primary ) !== 1 || ! $usable( $primary[1] ?? null, $spec['primary'] ) || $primary[1]['non_unique'] !== '0' )
+				$blockers[] = 'native_primary_contract:' . $key;
+			$lookup = false;
+			foreach ( $by_index as $idx ) {
+				if ( $usable( $idx[1] ?? null, $spec['lookup'] ) &&
+					( ! $spec['unique'] || ( count( $idx ) === 1 && $idx[1]['non_unique'] === '0' ) ) ) $lookup = true;
+			}
+			if ( ! $lookup ) $blockers[] = 'native_lookup_contract:' . $key;
+			$tables[$key] = array( 'table' => $table, 'engine' => strtolower( $status['Engine'] ?? '' ),
+				'collation' => $status['Collation'] ?? '', 'columns' => $observed, 'indexes' => $by_index );
+		}
+		if ( is_wp_error( MAD4B_SCP_Database_Topology::assert_same_writer( $topology ) ) ) $blockers[] = 'writer_changed_during_observation';
+		$out = array( 'contract' => 'mad4b.wordpress-typed-storage-observation.v1',
+			'connection_fingerprint' => $topology['connection_fingerprint'] ?? '',
+			'tables' => $tables, 'blockers' => array_values( array_unique( $blockers ) ),
+			'ready' => count( $tables ) === 2 && empty( $blockers ),
+			'authorizing' => false, 'mutation_performed' => false, 'read_only' => true );
+		$out['observation_sha256'] = hash( 'sha256', self::stable_json( $out ) );
+		return $out;
+	}
+
 	public static function migration_contract() {
 		return array(
 			'contract' => self::MIGRATION_CONTRACT,

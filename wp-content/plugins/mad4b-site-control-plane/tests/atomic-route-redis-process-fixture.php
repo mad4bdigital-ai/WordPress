@@ -57,9 +57,11 @@ $exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,
  $original=$state($observer);
  $intent=$c::build_route_intents([$url],'fixture_atomic_change');
  ck(count($intent)===1&&$intent[$key]['delivery_state']==='READY'&&$state($observer)===$original,'shared builder has no persistent effect');
+ $physical=MAD4B_SCP_Schema::wordpress_typed_storage_status();
+ ck($physical['ready']&&!$physical['authorizing']&&count($physical['tables'])===2,'original schema observes exact native storage');
  $lease=$guard::begin('fixture_atomic_route',['outbox'],true);
  if(is_wp_error($lease))throw new RuntimeException($lease->get_error_code().':'.$lease->get_error_message());
- ck(is_array($lease),'original transaction guard owns fixture transaction');
+ ck(is_array($lease)&&$lease['connection_fingerprint']===$physical['connection_fingerprint'],'original transaction guard owns fixture transaction on observed writer');
  $obs=$guard::observe_owned_transaction($lease);
  ck(is_array($obs)&&$obs['owned_transaction_active']&&!$obs['authorizing'],'original owned transaction observed');
  $wrong=$lease;$wrong['connection_fingerprint']=str_repeat('0',64);
@@ -76,6 +78,7 @@ $exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,
   if($wpdb->update($wpdb->options,['option_value'=>serialize($next)],['option_name'=>$c::OPTION])!==1)throw new RuntimeException('fixture ledger failure');
   ck($state($observer)===$original,'independent connection sees neither uncommitted change');
   if($fault==='ledger')throw new RuntimeException('injected fixture ledger failure');
+  ck(MAD4B_SCP_Schema::wordpress_typed_storage_status()['observation_sha256']===$physical['observation_sha256'],'native storage evidence remains stable before commit');
   $obs=$guard::observe_owned_transaction($lease);
  ck(is_array($obs)&&$obs['connection_fingerprint']===$lease['connection_fingerprint'],'original writer and transaction still bound');
  ck($guard::commit($lease)===true,'original guard commits both fixture state changes');
