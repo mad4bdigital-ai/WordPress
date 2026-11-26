@@ -812,3 +812,34 @@ and journal enqueue remain separate operations; no transactional
 outbox or crash-gap recovery has been established. Confirmation is
 fixture-specific, not a production attestation. No live cache
 mutation, schema install, runtime activation, merge or deployment.
+
+## Atomic content mutation and transactional outbox — phase 59
+
+Reviewed the existing MAD4B database transaction guard, which owns
+transactions, checks transactional storage and rejects nested
+caller transactions. Added a disposable fixture experiment rather
+than a second live transaction manager. It verifies all three
+tables use InnoDB, locks the existing generation head and exact
+metadata row, checks the expected preimage, uses native
+update_post_meta, advances the generation and inserts a unique
+pending outbox receipt in one transaction.
+
+Three fault points (after content, generation and outbox insertion)
+roll back all three layers. An independent database connection
+observes the committed state only; retry of the same event and
+payload does not repeat the mutation or generation increment.
+Conflicting payload and stale preimage are rejected. A simulated
+response loss after successful COMMIT leaves the event durable;
+retry recognizes the committed identity, and the independent
+connection recovers both pending generations in order. Caller-owned
+transactions are not implicitly committed.
+
+115/115 checks in the request-local fixture (19 new, 96 regression).
+This experiment uses synthetic metadata, explicit fixture-issued
+event identities, one scope and request-local object cache. The
+postcommit fault is a simulated response loss, not a killed worker
+or database connection failure during COMMIT. Outbox dispatch,
+atomic handoff to Redis, persistent cache side effects before commit,
+concurrent mutation/outbox consumers, retention and real provider
+admission remain unqualified. No production schema, runtime hooks,
+live changes, merge or deployment.
