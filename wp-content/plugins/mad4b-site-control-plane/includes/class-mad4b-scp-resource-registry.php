@@ -87,6 +87,60 @@ final class MAD4B_SCP_Resource_Registry {
 		$out['observation_sha256'] = self::digest( $out );
 		return $out;
 	}
+	/** Exact registered CCT physical row, only inside an original owned
+	 * transaction. No native CRUD, cache fill or arbitrary table input.
+	 */
+	public static function inspect_owned_cct_row(string $id,array $lease):array {
+		global $wpdb;
+		$hold=['state'=>'EXACT_RESOURCE_READBACK_HOLD','authorizing'=>false];
+		$guard='MAD4B_SCP_Database_Transaction_Guard';
+		if(!current_user_can('manage_options')||!preg_match('/^([a-z0-9_-]{1,80}):([1-9][0-9]{0,9}):([1-9][0-9]{0,9})$/D',$id,$m)||
+			!is_callable([$guard,'observe_owned_transaction'])||is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
+		try{
+			$module='Jet_Engine\\Modules\\Custom_Content_Types\\Module';
+			if(!class_exists($module,false))return $hold;
+			$manager=$module::instance()->manager??null;
+			if(!is_object($manager)||get_class($manager)!=='Jet_Engine\\Modules\\Custom_Content_Types\\Manager')return $hold;
+			$f=$manager->get_content_types($m[1]);
+			if(!is_object($f)||get_class($f)!=='Jet_Engine\\Modules\\Custom_Content_Types\\Factory'||
+				(string)$f->type_id!==$m[2]||($f->args['slug']??null)!==$m[1])return $hold;
+			$db=$f->db;
+			if(!is_object($db)||get_class($db)!=='Jet_Engine\\Modules\\Custom_Content_Types\\DB'||
+				(new ReflectionMethod($db,'table'))->getDeclaringClass()->getName()!=='Jet_Engine_Base_DB')return $hold;
+			$table=$db->table();
+			if(!is_string($table)||!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$table)||!str_starts_with($table,$wpdb->prefix)||$wpdb->prefix==='')return $hold;
+			$status=$wpdb->get_row($wpdb->prepare('SHOW TABLE STATUS WHERE Name = %s',$table),ARRAY_A);
+			if($wpdb->last_error||($status['Name']??null)!==$table||strtolower($status['Engine']??'')!=='innodb')return $hold;
+			$cols=$wpdb->get_results("SHOW FULL COLUMNS FROM `{$table}`",ARRAY_A);
+			if($wpdb->last_error||!is_array($cols)||!$cols||count($cols)>200)return $hold;
+			$names=[];$columnSpec=[];
+			foreach($cols as $c){
+				$name=$c['Field']??null;
+				if(!is_string($name)||!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$name)||isset($columnSpec[$name]))return $hold;
+				$names[]=$name;$columnSpec[$name]=$c;
+			}
+			$indexes=$wpdb->get_results("SHOW INDEX FROM `{$table}`",ARRAY_A);
+			if($wpdb->last_error||!is_array($indexes))return $hold;
+			$primary=array_values(array_filter($indexes,static fn($i)=>($i['Key_name']??null)==='PRIMARY'));
+			if(count($primary)!==1||$primary[0]['Column_name']!=='_ID'||(string)$primary[0]['Non_unique']!=='0'||
+				$primary[0]['Sub_part']!==null||strtoupper($primary[0]['Index_type'])!=='BTREE'||
+				strtoupper($primary[0]['Ignored']??'NO')!=='NO'||strtoupper($primary[0]['Visible']??'YES')!=='YES'||
+				!preg_match('/^(?:bigint|int|mediumint)(?:\([0-9]+\))?(?: unsigned)?$/D',strtolower($columnSpec['_ID']['Type']??''))||
+				($columnSpec['_ID']['Null']??null)!=='NO')return $hold;
+			sort($names,SORT_STRING);ksort($columnSpec,SORT_STRING);
+			$projection=implode(',',array_map(static fn($n)=>'`'.$n.'`',$names));
+			$length=implode('+',array_map(static fn($n)=>'COALESCE(OCTET_LENGTH(`'.$n.'`),0)',$names));
+			$rows=$wpdb->get_results($wpdb->prepare("SELECT {$projection} FROM `{$table}` WHERE `_ID`=%d AND ({$length})<=2097152 LIMIT 2",(int)$m[3]),ARRAY_A);
+			if($wpdb->last_error||!is_array($rows)||count($rows)!==1||(string)$rows[0]['_ID']!==$m[3]||
+				is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
+			foreach($rows[0] as $v)if($v!==null&&!is_string($v))return $hold;
+			$manifest=['contract'=>'mad4b.jetengine.cct-physical-row.v1','identity'=>$id,'table'=>$table,
+				'definition_sha256'=>self::digest([$f->args,$f->fields,$db->schema]),'columns_sha256'=>self::digest($columnSpec),
+				'row_sha256'=>self::digest($rows[0])];
+			$digest=self::digest($manifest);
+			return ['ownership_scope'=>'unclassified','before_sha256'=>$digest,'resource_manifest_sha256'=>$digest];
+		}catch(Throwable $e){return $hold;}
+	}
 	/** Observe already registered row-store objects. No lazy storage creation,
 	 * schema setup, metadata callback invocation or record reads.
 	 */

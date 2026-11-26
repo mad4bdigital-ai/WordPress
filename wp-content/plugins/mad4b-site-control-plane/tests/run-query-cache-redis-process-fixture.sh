@@ -29,6 +29,7 @@ elif [ "$provider" = native-absence ]; then
   cp -r "$p/../mad4b-cache-lifecycle" "$t/wp/wp-content/plugins/"
 elif [ "$provider" = owned-evidence ]; then
   cp "$p/tests/owned-evidence-redis-process-fixture.php" "$t/wp/test.php"
+  if [ -d "$s/wp-content/plugins/jet-engine" ]; then cp -r "$s/wp-content/plugins/jet-engine" "$t/wp/wp-content/plugins/"; fi
   cp "$p/../../mu-plugins/mad4b-company-exact-resource-evidence-v1.php" "$t/wp/evidence.php"
   cp "$p/../../mu-plugins/mad4b-company-executor-time-cas-v1.php" "$t/wp/cas.php"
 elif [ "$provider" = route-delivery ] || [ "$provider" = atomic-route ]; then

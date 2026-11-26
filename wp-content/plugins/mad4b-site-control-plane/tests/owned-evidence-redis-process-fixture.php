@@ -227,6 +227,41 @@ if($phase==='reconcile-postimage'){
  ck($reader::observe_committed_resource_set([['resource_type'=>'woocommerce.order','resource_id'=>'1']])['state']==='READBACK_UNAVAILABLE','unimplemented provider refused');
  ck($reader::observe_committed_resource_set([$members[0],$members[0]])['state']==='READBACK_UNAVAILABLE','duplicate typed identity refused');
  ck((int)$j::head($ctx['operation_id'])['latest_sequence']===4,'typed comparison does not advance journal');
+ if(is_file(ABSPATH.'wp-content/plugins/jet-engine/jet-engine.php')){
+  require ABSPATH.'wp-content/plugins/jet-engine/jet-engine.php';
+  $je=jet_engine();$je->framework_loader();$je->framework->store_versions();$je->framework->include_modules();
+  require_once ABSPATH.'wp-content/plugins/jet-engine/includes/core/db.php';Jet_Engine_DB::create_all_tables();
+  update_option('jet_engine_modules',['custom-content-types']);$je->init();$je->components->register_components();$je->components->init_components();
+  $module=\Jet_Engine\Modules\Custom_Content_Types\Module::instance();if(!$module->manager)$module->init();
+  $dir=$module->module_path('');require_once $dir.'single-item-factory.php';require_once $dir.'factory.php';
+  $factory=new \Jet_Engine\Modules\Custom_Content_Types\Factory(['slug'=>'fixture_rows','name'=>'Fixture rows','has_single'=>false],[],901);
+  $factory->db->create_table();$module->manager->register_instance('fixture_rows',$factory);
+  $table=$factory->db->table();
+  ck($wpdb->insert($table,['cct_status'=>'draft'])===1,'synthetic CCT physical row seeded');$rowid=(string)$wpdb->insert_id;
+  $member=['resource_type'=>'jetengine.cct','resource_id'=>'fixture_rows:901:'.$rowid];
+  $mixedMembers=[$members[0],$member];
+  $cctPreSet=$reader::observe_committed_resource_set($mixedMembers);
+  ck($cctPreSet['state']==='PHYSICAL_SET_SAMPLE_OBSERVED','mixed native CCT and post sample');
+  $cctPre=$cctPreSet['resources'][0];
+  ck($cctPre['resource_type']==='jetengine.cct'&&$cctPre['ownership_scope']==='unclassified'&&!$cctPre['authorizing'],'CCT digest without inferred ownership');
+  ck($wpdb->update($table,['cct_status'=>'publish'],['_ID'=>(int)$rowid])===1,'synthetic CCT postimage');
+  $cctPost=$reader::observe_committed_resource_set($mixedMembers)['resources'][0];
+  ck($cctPre['before_sha256']!==$cctPost['before_sha256'],'physical CCT digest changes');
+  $cctTarget=array_replace($target,$member,['ownership_scope'=>$cctPre['ownership_scope'],'preimage_sha256'=>$cctPre['before_sha256'],'postimage_sha256'=>$cctPost['before_sha256'],'pre_manifest_sha256'=>$cctPre['resource_manifest_sha256'],'post_manifest_sha256'=>$cctPost['resource_manifest_sha256']]);
+  $cctTargets=[$cctTarget,array_merge($target,['resource_type'=>'wordpress.post'])];
+  $digest4=MAD4B_SCP_Canonicalization::digest('resource-typed-postimage-target-set:v1',$cctTargets);
+  $cctRef=$j::record_effect_observation($ctx,4,$mixedRef['event_sha256'],['scope'=>'immediate','resource_set_sha256'=>$digest4,'observation_sha256'=>$e['observation_sha256'],'job_identity_sha256'=>null]);
+  ck(is_array($cctRef),'CCT and post set journal binding');
+  ck($recovery::observe_typed_resource_postimage_set($ctx['operation_id'],$cctTargets)['state']==='ALL_POSTIMAGE_MATCH','CCT and post match declared postimages');
+  ck($reader::observe_committed_resource_set([array_replace($member,['resource_id'=>'fixture_rows:902:'.$rowid])])['state']==='READBACK_UNAVAILABLE','wrong CCT definition id refused');
+  ck($reader::observe_committed_resource_set([array_replace($member,['resource_id'=>'unregistered:901:'.$rowid])])['state']==='READBACK_UNAVAILABLE','unregistered CCT refused');
+  ck($wpdb->update($table,['cct_status'=>'draft'],['_ID'=>(int)$rowid])===1,'CCT preimage restored');
+  ck($recovery::observe_typed_resource_postimage_set($ctx['operation_id'],$cctTargets)['state']==='MIXED_OR_OTHER_PHYSICAL_STATE','mixed CCT and post not success');
+  ck($wpdb->query("ALTER TABLE `{$table}` ENGINE=MyISAM")!==false,'fixture CCT nontransactional');
+  ck($reader::observe_committed_resource_set($mixedMembers)['state']==='READBACK_UNAVAILABLE','nontransactional CCT refuses whole sample');
+  ck($wpdb->query("ALTER TABLE `{$table}` ENGINE=InnoDB")!==false,'fixture CCT restored');
+  ck($wpdb->delete($table,['_ID'=>(int)$rowid])===1&&$reader::observe_committed_resource_set($mixedMembers)['state']==='READBACK_UNAVAILABLE','missing CCT row refuses whole sample');
+ }
  return;
 }
 throw new RuntimeException('invalid fixture phase');

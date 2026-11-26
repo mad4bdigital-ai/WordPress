@@ -104,7 +104,7 @@ final class MAD4B_SCP_Dynamic_Recovery {
 				if(!preg_match('/^[a-f0-9]{64}$/D',$t[$key]))return $out;
 			$id=$t['resource_id'];
 			$type=$typed?$t['resource_type']:'wordpress.post';
-			if(!in_array($type,['wordpress.post','wordpress.term'],true)||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||isset($indexed[$type.':'.$id]))return $out;
+			if(!in_array($type,['wordpress.post','wordpress.term','jetengine.cct'],true)||!preg_match($type==='jetengine.cct'?'/^[a-z0-9_-]{1,80}:[1-9][0-9]{0,9}:[1-9][0-9]{0,9}$/D':'/^[1-9][0-9]{0,9}$/D',$id)||isset($indexed[$type.':'.$id]))return $out;
 			$indexed[$type.':'.$id]=$t;
 		}
 		ksort($indexed,SORT_STRING);$targets=array_values($indexed);
