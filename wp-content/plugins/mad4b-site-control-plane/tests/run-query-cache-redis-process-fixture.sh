@@ -1,9 +1,9 @@
 #!/bin/bash
 # Isolated real-engine acceptance. No live config, data, services or network.
 set -eu
-test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence]"; exit 2; }
+test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-generation-race]"; exit 2; }
 provider=${2:-ci}
-case "$provider" in ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence) ;; *) exit 2;; esac
+case "$provider" in ci|litespeed|typed-meta|route-delivery|atomic-route|owned-evidence|native-absence|native-generation-race) ;; *) exit 2;; esac
 s=$(realpath "$1")
 p=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d /tmp/mad4b-je-fixture.XXXXXX)
@@ -21,6 +21,8 @@ cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
 cp "$s/wp-settings.php" "$t/wp/"
 if [ "$provider" = typed-meta ]; then
   cp "$p/tests/typed-meta-redis-process-fixture.php" "$t/wp/test.php"
+elif [ "$provider" = native-generation-race ]; then
+  cp "$p/tests/native-cache-generation-race-fixture.php" "$t/wp/test.php"
 elif [ "$provider" = native-absence ]; then
   cp "$p/tests/native-cache-absence-redis-process-fixture.php" "$t/wp/test.php"
   cp -r "$p/../mad4b-cache-lifecycle" "$t/wp/wp-content/plugins/"
@@ -39,7 +41,7 @@ else
   for plugin in jet-engine; do cp -r "$s/wp-content/plugins/$plugin" "$t/wp/wp-content/plugins/"; done
   cp "$p/tests/query-cache-redis-process-fixture.php" "$t/wp/test.php"
 fi
-if [ "$provider" != litespeed ] && [ "$provider" != native-absence ]; then
+if [ "$provider" != litespeed ] && [ "$provider" != native-absence ] && [ "$provider" != native-generation-race ]; then
 # Derive a test-only socket adapter from the existing CI drop-in.
 python3 - "$p/tests/fixtures/redis-object-cache.php" "$t/wp/wp-content/object-cache.php" "$provider" <<'PYDROP'
 from pathlib import Path
@@ -62,6 +64,21 @@ else
   # Use the original plugin and drop-in, with newly generated fixture configuration only.
   cp -r "$s/wp-content/plugins/litespeed-cache" "$t/wp/wp-content/plugins/"
   cp "$t/wp/wp-content/plugins/litespeed-cache/lib/object-cache.php" "$t/wp/wp-content/object-cache.php"
+  if [ "$provider" = native-generation-race ]; then
+    # Deliberately test-only provider seam. Never patch the source tree.
+    python3 - "$t/wp/wp-content/plugins/litespeed-cache/src/object-cache-wp.cls.php" <<'PYGEN'
+from pathlib import Path
+import hashlib, sys
+p=Path(sys.argv[1])
+raw=p.read_bytes()
+assert hashlib.sha256(raw).hexdigest() in {
+ 'f542d01f5845a57fd387747c0aa6451ade65b99fe673818fbf79c302b76c5d26',
+ 'ca76509a1b5f866402d4e1c5c5a7484423092a265eb58d93beb24cb31d0d950a'}
+needle=b"private function _key( $key, $group = 'default' ) {"
+assert raw.count(needle)==1
+p.write_bytes(raw.replace(needle,needle+b"\n\t\tif ( defined( 'MAD4B_JE_ISOLATED_FIXTURE' ) && MAD4B_JE_ISOLATED_FIXTURE && ABSPATH === '/fixture-wp/' && function_exists( 'mad4b_fixture_bind_meta_key' ) ) { $key = mad4b_fixture_bind_meta_key( $key, $group ); }",1))
+PYGEN
+  fi
   python3 - "$t/wp/wp-content/.litespeed_conf.php" <<'PYCONF'
 from pathlib import Path
 import json,sys
@@ -85,6 +102,7 @@ if [ "$provider" = typed-meta ]; then phases="seed warm change stale deliver ver
 if [ "$provider" = route-delivery ]; then phases="seed warm enqueue first-recover verify uncertain uncertain-verify newer final"; fi
 if [ "$provider" = atomic-route ]; then phases="seed fault-content fault-ledger commit observe supersede deliver confirm inverse inverse-confirm"; fi
 if [ "$provider" = owned-evidence ]; then phases="seed warm filter-parity lock-closure inspect-rollback verify inspect-commit verify-commit"; fi
+if [ "$provider" = native-generation-race ]; then phases="seed legacy-race legacy-observe fenced-race fenced-observe"; fi
 if [ "$provider" = native-absence ]; then phases="seed warm absent outage recover"; fi
 if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm replay-verify delivery-outage delivery-apply delivery-confirm delivery-warm"; fi
 for phase in $phases; do
