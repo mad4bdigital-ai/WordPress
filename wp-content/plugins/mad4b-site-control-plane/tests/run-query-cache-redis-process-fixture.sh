@@ -1,9 +1,9 @@
 #!/bin/bash
 # Isolated real-engine acceptance. No live config, data, services or network.
 set -eu
-test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed]"; exit 2; }
+test "$#" -ge 1 && test "$#" -le 2 || { echo "Usage: $0 /path/to/wordpress-core [ci|litespeed|typed-meta]"; exit 2; }
 provider=${2:-ci}
-case "$provider" in ci|litespeed) ;; *) exit 2;; esac
+case "$provider" in ci|litespeed|typed-meta) ;; *) exit 2;; esac
 s=$(realpath "$1")
 p=$(cd "$(dirname "$0")/.." && pwd)
 t=$(mktemp -d /tmp/mad4b-je-fixture.XXXXXX)
@@ -19,17 +19,23 @@ chmod 1777 "$t/socket"
 mkdir "$t/wp/wp-content" "$t/wp/wp-content/themes" "$t/wp/wp-content/plugins"
 cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
 cp "$s/wp-settings.php" "$t/wp/"
-for plugin in jet-engine; do cp -r "$s/wp-content/plugins/$plugin" "$t/wp/wp-content/plugins/"; done
-cp "$p/tests/query-cache-redis-process-fixture.php" "$t/wp/test.php"
-if [ "$provider" = ci ]; then
+if [ "$provider" = typed-meta ]; then
+  cp "$p/tests/typed-meta-redis-process-fixture.php" "$t/wp/test.php"
+else
+  for plugin in jet-engine; do cp -r "$s/wp-content/plugins/$plugin" "$t/wp/wp-content/plugins/"; done
+  cp "$p/tests/query-cache-redis-process-fixture.php" "$t/wp/test.php"
+fi
+if [ "$provider" != litespeed ]; then
 # Derive a test-only socket adapter from the existing CI drop-in.
-python3 - "$p/tests/fixtures/redis-object-cache.php" "$t/wp/wp-content/object-cache.php" <<'PYDROP'
+python3 - "$p/tests/fixtures/redis-object-cache.php" "$t/wp/wp-content/object-cache.php" "$provider" <<'PYDROP'
 from pathlib import Path
 import sys
 s=Path(sys.argv[1]).read_text()
 s=s.replace("if ( ! defined( 'ABSPATH' ) ) { exit; }", "if ( ! defined( 'ABSPATH' ) || ABSPATH !== '/fixture-wp/' || !defined('MAD4B_JE_ISOLATED_FIXTURE') || !MAD4B_JE_ISOLATED_FIXTURE ) { exit; }")
 s=s.replace("$this->redis->connect( $host, $port, 2.0 )", "$this->redis->connect( '/fixture-socket/redis.sock', 0, 2.0 )")
 s=s.replace("return 'options' === (string)$group;", "return str_starts_with((string)$group, 'fixture-ledger-');")
+if sys.argv[3] == "typed-meta":
+    s=s.replace("return str_starts_with((string)$group, 'fixture-ledger-');", "return 'post_meta' === (string)$group;")
 Path(sys.argv[2]).write_text(s)
 PYDROP
 else
@@ -55,6 +61,7 @@ redis_started=1
 for i in $(seq 1 20); do if docker exec "$redis_name" redis-cli -s /fixture-socket/redis.sock ping | grep -qx PONG; then break;fi;sleep .2;done
 test -S "$t/socket/redis.sock"
 phases="seed warm change verify"
+if [ "$provider" = typed-meta ]; then phases="seed warm change stale deliver verify rollback rollback-verify"; fi
 if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm replay-verify delivery-outage delivery-apply delivery-confirm delivery-warm"; fi
 for phase in $phases; do
   if [ "$phase" = outage ] || [ "$phase" = delivery-outage ]; then

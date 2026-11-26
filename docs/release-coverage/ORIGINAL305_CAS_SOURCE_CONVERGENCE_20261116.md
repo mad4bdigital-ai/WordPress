@@ -73,3 +73,24 @@ rollback, with the existing authority chain. The fixture uses isolated core,
 synthetic records, an in-process WordPress cache and disposable MariaDB. Redis,
 cross-request cache races, actual tenant plugins and original signed receipts
 remain untested. No live provider, authorization or tenant data changed.
+
+## 2026-11-26 typed metadata persistent-cache fixture
+
+The existing Redis process runner has an additional typed-meta mode using
+only canonical WordPress core and the existing CI test drop-in, adapted to
+persist post_meta in a disposable Redis instance. Eight fresh PHP processes
+passed 31 checks: warm old data, exact physical commit, stale persistent
+readback, targeted native cache deletion, independent warm corrected
+readback, inverse physical exchange and independent rollback readback.
+An unrelated post's cache remains warm across all phases. JetEngine and
+LiteSpeed vendor source are absent from this Git checkout, so neither the
+native LiteSpeed drop-in nor actual dependency delivery was tested by this
+mode. No production drop-in or cache setting changed.
+
+Existing cache transactional outbox and delivery fixtures are experiments,
+not enrolled runtime operations. Cache Lifecycle queue_urls currently begins
+its own transaction without checking for an existing transaction and does
+not check COMMIT success before URL purge. That boundary needs remediation
+before calling it from a commercial postcommit owner. Durable delivery,
+outage recovery, concurrent repopulation, actual dependency coverage and
+Original313 certification remain separate. No provider or live data changed.
