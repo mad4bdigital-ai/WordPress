@@ -212,3 +212,15 @@ class ReviewedCandidateSource(unittest.TestCase):
         with self.assertRaises(ValueError):
             c.prepare_review_bundle(self.reg,output,candidate,dict(plan,authorizing=True),source)
         self.assertEqual(list(output.iterdir()),[])
+
+
+class GuardCandidateContextTests(unittest.TestCase):
+    def test_exact_review_context_and_non_authority(self):
+        import catalog_observation as c
+        p={'contract':'mad4b.original-source-guard-transition-review.v1','state':'BLOCKED_TRANSITION_OPERATION_NOT_ADVERTISED','review_only':True,'independent_transition_signature_verified':False,'authorizing':False,'baseline_changed':False,'release_approved':False,'mutation_performed':False}
+        p['review_sha256']=c.manifest_digest(p)
+        candidate={'resource_kind':'protected_configuration','operation_id':'guard.baseline.transition','context_sha256':p['review_sha256']}
+        self.assertTrue(c._candidate_context_matches(candidate,p))
+        for changed in ({'release_approved':True},{'state':'NO_TRANSITION_REQUIRED'},{'review_sha256':'0'*64}):
+            self.assertFalse(c._candidate_context_matches(candidate,dict(p,**changed)))
+        self.assertFalse(c._candidate_context_matches(dict(candidate,context_sha256='0'*64),p))

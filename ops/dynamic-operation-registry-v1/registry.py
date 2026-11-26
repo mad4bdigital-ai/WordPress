@@ -483,6 +483,7 @@ class Registry:
             "sql.execute": ("sql", "database", "mad4b.sql.exact-resource-plan.v1"),
             "database.schema.migrate": ("schema", "database", "mad4b.schema.exact-resource-plan.v1"),
             BACKUP_OPERATION: ("database_backup", "database", BACKUP_PLAN),
+            "guard.baseline.transition": ("protected_configuration", "host", "mad4b.original-source-guard-transition-review.v1"),
         }
         fields = {"contract", "operation_id", "resource_kind", "target_scope",
                   "plan_contract", "payload_sha256", "context_sha256",

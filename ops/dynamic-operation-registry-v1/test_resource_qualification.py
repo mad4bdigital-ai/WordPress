@@ -27,6 +27,12 @@ class Qualify(unittest.TestCase):
             self.reg.qualify_resource_candidate(dict(c,execution_enabled=True))
         with self.assertRaises(RegistryDenied):
             self.reg.qualify_resource_candidate(dict(c,resource_kind="sql"))
+    def test_guard_candidate_is_discovery_only(self):
+        c=dict(self.c,operation_id="guard.baseline.transition",resource_kind="protected_configuration",target_scope="host",plan_contract="mad4b.original-source-guard-transition-review.v1")
+        self.assertFalse(self.reg.qualify_resource_candidate(c)["execution_authorized"])
+        with self.assertRaisesRegex(RegistryDenied,"PROVIDER_NOT_ENROLLED"):self.reg.resolve(c["operation_id"])
+        with self.assertRaises(RegistryDenied):self.reg.qualify_resource_candidate(dict(c,execution_enabled=True))
+        with self.assertRaises(RegistryDenied):self.reg.qualify_resource_candidate(dict(c,target_scope="wordpress"))
     def test_rejects_execution(self):
         with self.assertRaises(RegistryDenied):self.reg.qualify_resource_candidate(dict(self.c,execution_enabled=True))
     def test_rejects_embedded_command(self):

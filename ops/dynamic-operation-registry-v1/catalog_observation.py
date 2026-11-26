@@ -237,6 +237,20 @@ def _review_file(path, maximum):
         return data
 
 
+def _candidate_context_matches(candidate,plan):
+    if candidate['resource_kind']=='database_backup':
+        return plan.get('target_sha256')==candidate['context_sha256']
+    if candidate['operation_id']=='guard.baseline.transition':
+        body=dict(plan); declared=body.pop('review_sha256',None)
+        return (declared==candidate['context_sha256']==manifest_digest(body)
+                and plan.get('review_only') is True
+                and plan.get('state') in ('BLOCKED_TRANSITION_OPERATION_NOT_ADVERTISED',
+                    'AWAITING_INDEPENDENT_TRANSITION_REVIEW','BLOCKED_ORIGINAL_CATALOG_UNAVAILABLE')
+                and all(plan.get(k) is False for k in ('independent_transition_signature_verified',
+                    'authorizing','baseline_changed','release_approved','mutation_performed')))
+    return True
+
+
 def reviewed_candidate_source(registry, directory=CANDIDATES):
     """Observe curated review bundles, not arbitrary report directories.
     The archived source digest binds the reviewed bytes, not installed execution.
@@ -266,7 +280,7 @@ def reviewed_candidate_source(registry, directory=CANDIDATES):
                 raise ValueError('candidate plan is not advisory')
             if candidate.get('payload_sha256')!=manifest_digest(plan) or candidate.get('source_sha256')!=hashlib.sha256(data[3]).hexdigest():
                 raise ValueError('candidate bundle digest mismatch')
-            if candidate.get('target_scope')=='database' and candidate.get('resource_kind')=='database_backup' and plan.get('target_sha256')!=candidate.get('context_sha256'):
+            if not _candidate_context_matches(candidate,plan):
                 raise ValueError('candidate context mismatch')
             if registry.qualify_resource_candidate(candidate)!=qualification:
                 raise ValueError('candidate qualification drift')
@@ -300,7 +314,7 @@ def prepare_review_bundle(registry,directory,candidate,plan,planning_source):
         or plan.get('contract')!=candidate['plan_contract']
         or plan.get('authorizing') is not False or plan.get('mutation_performed') is not False):
         raise ValueError('candidate review mismatch')
-    if candidate['resource_kind']=='database_backup' and plan.get('target_sha256')!=candidate['context_sha256']:
+    if not _candidate_context_matches(candidate,plan):
         raise ValueError('candidate context mismatch')
     op=qualification['operation_id']
     if not re.fullmatch(r'[a-z][a-z0-9_.-]{2,79}',op):
