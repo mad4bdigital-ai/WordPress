@@ -110,6 +110,49 @@ def component_source_review(declarations, scripts, read_script, verify_blob, obj
             'components':rows,'scope':'exact byte evidence within Git ops script index; no deployment mapping or owner inference',
             'authorizing':False,'publication_authorized':False,'mutation_performed':False}
 
+EFFECTIVE_PROPERTIES=('LoadState','ActiveState','UnitFileState','Result','NeedDaemonReload',
+    'FragmentPath','DropInPaths','ExecStart','ExecStartPre','ExecStartPost','TriggeredBy')
+def effective_service_review(declarations,read_unit):
+    """Observe manager-loaded commands, not execution or absence of indirect references."""
+    unavailable={x['installed_path'] for x in declarations['component_source_review']['components']
+        if x['state']=='INSTALLED_SCRIPT_UNAVAILABLE'}
+    units=collections.defaultdict(lambda: {'configs':set(),'references':set()})
+    for row in declarations['rows']:
+        refs={x['installed_path'] for x in row['components']} & unavailable
+        if not refs:continue
+        path=PurePosixPath(row['installed_config'])
+        unit=path.name if path.suffix=='.service' else path.parent.name.removesuffix('.d')
+        if not re.fullmatch(r'mad4b-[A-Za-z0-9_.@-]+\.service',unit):raise ValueError('UNIT_ID_INVALID')
+        units[unit]['configs'].add(str(path));units[unit]['references'].update(refs)
+    if len(units)>128:raise ValueError('UNIT_REVIEW_LIMIT')
+    rows=[]
+    for unit,group in sorted(units.items()):
+        try:d=read_unit(unit)
+        except (OSError,ValueError,subprocess.SubprocessError):d={}
+        valid=(isinstance(d,dict) and all(isinstance(d.get(k),str) for k in EFFECTIVE_PROPERTIES)
+            and d['LoadState']=='loaded' and d['NeedDaemonReload']=='no'
+            and group['configs'] <= ({d['FragmentPath']}|set(d['DropInPaths'].split())))
+        current=set()
+        if valid:
+            # Literal script tokens in the manager's serialized command properties.
+            # Do not interpret shell programs, variables, escapes or dependencies.
+            for key in ('ExecStart','ExecStartPre','ExecStartPost'):
+                current.update(re.findall(r'(?<![A-Za-z0-9_./-])/opt/mad4b-company-provisioning/[A-Za-z0-9_./-]+\.(?:py|sh)(?=\s|;|$)',d[key]))
+        for ref in sorted(group['references']):
+            state=('MANAGER_COMMANDS_UNOBSERVED' if not valid else
+                'OLD_REFERENCE_STILL_OBSERVED' if ref in current else 'OLD_REFERENCE_NOT_OBSERVED')
+            rows.append({'unit':unit,'old_reference':ref,'state':state,
+                'effective_script_references':sorted(current),
+                'active_state':d.get('ActiveState') if valid else None,
+                'unit_file_state':d.get('UnitFileState') if valid else None,
+                'result':d.get('Result') if valid else None,
+                'triggered_by':d['TriggeredBy'].split() if valid else [],
+                'execution_verified':False,'retirement_authorized':False})
+    return {'contract':'mad4b.provisioning-effective-service-review.v1','unit_count':len(units),
+        'reference_count':len(rows),'state_counts':dict(collections.Counter(x['state'] for x in rows)),
+        'rows':rows,'coverage':'manager-loaded literal command tokens only; no indirect execution or retirement proof',
+        'authorizing':False,'publication_authorized':False,'mutation_performed':False}
+
 def observe(commit):
     """Read only bounded, root-owned on-disk MAD4B unit declarations."""
     directory=Path(__file__).resolve().parents[1]/'native-source-publisher-v1'
@@ -172,6 +215,20 @@ def observe(commit):
                 return raw
         result['component_source_review']=component_source_review(result,scripts,read_script,
             lambda name:lifecycle.git_review_blob(repo,commit,name),object_format)
+        def read_unit(unit):
+            raw=subprocess.run(['systemctl','show','--no-pager',unit]+
+                ['--property='+k for k in EFFECTIVE_PROPERTIES],capture_output=True,check=True,timeout=10).stdout
+            if len(raw)>131072:raise ValueError('UNIT_OBSERVATION_SIZE')
+            values={}
+            for line in raw.decode().splitlines():
+                key,sep,value=line.partition('=')
+                if not sep or key not in EFFECTIVE_PROPERTIES or key in values:raise ValueError('UNIT_OBSERVATION_SHAPE')
+                values[key]=value
+            # systemctl omits unset command-list properties even with --all.
+            for key in ('ExecStart','ExecStartPre','ExecStartPost'):
+                values.setdefault(key,'')
+            return values
+        result['effective_service_review']=effective_service_review(result,read_unit)
         if original.checked_host_catalog()!=catalog:raise ValueError('OWNER_CATALOG_DRIFT')
         result.update(source_config_count=len(sources),installed_config_count=len(installed),
                       skipped_config_count=skipped,owner_catalog_sha256=original.digest(original.canon(catalog)),

@@ -51,3 +51,30 @@ class ComponentSource(unittest.TestCase):
   from provisioning_service_ownership import component_source_review
   with self.assertRaisesRegex(ValueError,'SOURCE_SCRIPT_DIGEST_MISMATCH'):
    component_source_review(self.declarations,{'ops/fixture/run.py':self.oid},lambda p:self.raw,lambda p:'0'*64,'sha1')
+
+class EffectiveService(unittest.TestCase):
+ def setUp(self):
+  from provisioning_service_ownership import EFFECTIVE_PROPERTIES
+  self.target='/opt/mad4b-company-provisioning/worktrees/old/ops/run.py'
+  self.config='/etc/systemd/system/mad4b-fixture.service'
+  self.doc={'rows':[{'installed_config':self.config,'components':[{'installed_path':self.target}]}],
+   'component_source_review':{'components':[{'installed_path':self.target,'state':'INSTALLED_SCRIPT_UNAVAILABLE'}]}}
+  self.props=dict.fromkeys(EFFECTIVE_PROPERTIES,'')
+  self.props.update(LoadState='loaded',NeedDaemonReload='no',FragmentPath=self.config,ActiveState='inactive',Result='success')
+ def result(self):
+  from provisioning_service_ownership import effective_service_review
+  return effective_service_review(self.doc,lambda unit:self.props)['rows'][0]
+ def test_retained_reference(self):
+  self.props['ExecStart']='{ argv[]=/usr/bin/python3 '+self.target+' ; }'
+  self.assertEqual(self.result()['state'],'OLD_REFERENCE_STILL_OBSERVED')
+ def test_replacement_not_retirement_proof(self):
+  self.props['ExecStart']='{ argv[]=/opt/mad4b-company-provisioning/bin/run.py ; }'
+  r=self.result()
+  self.assertEqual(r['state'],'OLD_REFERENCE_NOT_OBSERVED')
+  self.assertFalse(r['retirement_authorized'])
+ def test_pending_reload_unobserved(self):
+  self.props['NeedDaemonReload']='yes'
+  self.assertEqual(self.result()['state'],'MANAGER_COMMANDS_UNOBSERVED')
+ def test_unbound_fragment_unobserved(self):
+  self.props['FragmentPath']='/etc/systemd/system/other.service'
+  self.assertEqual(self.result()['state'],'MANAGER_COMMANDS_UNOBSERVED')
