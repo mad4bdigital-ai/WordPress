@@ -1,11 +1,11 @@
 """Staging-only, selected-table, schema-only capture using original host authority."""
-import argparse,gzip,hashlib,importlib.util,json,os,re,stat,subprocess,sys
+import argparse,gzip,hashlib,importlib.util,json,os,re,stat,subprocess,sys,time,math
 from pathlib import Path
 import live_inventory as live
 from compare import digest
 from database_endpoint_review import SQL,validate_wp
-from database_native_declarations import _collect_fixed
-from database_schema_census import local_snapshot,CensusDeferred
+from database_native_declarations import HERE
+from database_schema_census import validate,CensusDeferred
 
 ORIGINAL=Path('/opt/mad4b-company-transport/native-operator-v1')
 ID_KEYS=('company_id','environment','site_uuid','canonical_origin','coolify_service_uuid','target_container_id','database_container_id')
@@ -70,20 +70,64 @@ def write_private(path,data):
     with os.fdopen(os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600),'wb') as f:
         f.write(data);f.flush();os.fsync(f.fileno())
 
-def capture(identity,op,policy,binding,table,destination):
+def combined_observation(identity,policy,binding):
+    scope=policy['scopes'].get(identity['company']+':'+identity['environment'])
+    if (live.reader_selection(identity,scope,binding) not in ('CENTRAL_SOURCE','ORIGINAL_LOCAL_WPCLI_READ')
+        or not isinstance(scope,dict) or scope.get('allow_operator') is not True
+        or not isinstance(binding,dict) or binding.get('transport_kind')
+        or binding.get('site_uuid')!=identity['site_uuid'] or binding.get('canonical_origin')!=identity['origin']
+        or any(scope.get(k) not in (None,'',identity[v]) for k,v in
+               (('site_uuid','site_uuid'),('canonical_origin','origin')))):
+        raise ValueError('EXACT_LOCAL_SCHEMA_READER_REQUIRED')
+    # Compose the two existing fixed source-owned readers in one WP bootstrap.
+    # Each remains independently validated; no caller PHP is accepted.
+    endpoint=(HERE/'database-endpoint-read.php').read_text().removeprefix('<?php')
+    schema=(HERE/'database-schema-read.php').read_text().removeprefix('<?php')
+    php=('ob_start(); (static function(){'+endpoint+'})(); '
+         '$endpoint=json_decode(ob_get_clean(),true); '
+         'ob_start(); (static function(){'+schema+'})(); '
+         '$schema=json_decode(ob_get_clean(),true); '
+         'echo wp_json_encode(["endpoint"=>$endpoint,"schema"=>$schema]);')
+    m=live.local_operator()
+    row={'site_uuid':identity['site_uuid'],'canonical_origin':identity['origin'],'environment':identity['environment']}
+    try:
+        container,before=m.exact_container(row)
+        result=m.wp(container,['eval',php],75)
+        after=m.origin_proof(container)
+    except m.Deferred as exc:raise CensusDeferred('COMBINED_SCHEMA_READER_DEFERRED') from exc
+    except m.Blocked as exc:raise ValueError('COMBINED_SCHEMA_READER_BLOCKED') from exc
+    if before!=after:raise ValueError('SCHEMA_PROFILE_CHANGED_DURING_READ')
+    if not isinstance(result,dict) or set(result)!= {'endpoint','schema'}:
+        raise ValueError('COMBINED_SCHEMA_OBSERVATION_INVALID')
+    return validate_wp(result['endpoint'],identity),validate(result['schema'],identity)
+
+def available_read(reader,deadline,*,clock=time.monotonic,sleep=time.sleep):
+    """Retry only explicit reader contention, within the caller's time budget."""
+    delay=0.5
+    while True:
+        try:
+            return reader()
+        except (CensusDeferred,subprocess.CalledProcessError) as exc:
+            if isinstance(exc,subprocess.CalledProcessError) and exc.returncode!=75:raise
+            remaining=deadline-clock()
+            if remaining<=0:raise CensusDeferred('ORIGINAL_READER_TIME_BUDGET_EXHAUSTED') from exc
+            sleep(min(delay,remaining))
+            if clock()>=deadline:raise CensusDeferred('ORIGINAL_READER_TIME_BUDGET_EXHAUSTED') from exc
+            delay=min(delay*2,8.0)
+
+def capture(identity,op,policy,binding,table,destination,reader_deadline=None):
     tables=table_scope(table)
     check_scope(identity,policy)
     op.root_session()
     check_scope(identity,op.authority())
     target=op.scoped_sql_runtime(identity['company'],identity['environment'])
     key=target_key(target,identity)
-    wp=validate_wp(_collect_fixed(identity,policy,binding,'database_endpoint'),identity)
-    before=local_snapshot(identity,policy,binding)
+    observe=lambda:combined_observation(identity,policy,binding)
+    wp,before=observe() if reader_deadline is None else available_read(observe,reader_deadline)
     physical=[physical_name(wp.get('table_prefix'),t,before) for t in tables]
     verify_endpoint(op,target,wp)
     data=dump_schema(target,physical)
-    after=local_snapshot(identity,policy,binding)
-    wp_after=validate_wp(_collect_fixed(identity,policy,binding,'database_endpoint'),identity)
+    wp_after,after=observe() if reader_deadline is None else available_read(observe,reader_deadline)
     target_after=op.scoped_sql_runtime(identity['company'],identity['environment'])
     check_scope(identity,op.authority())
     if (target_key(target_after,identity)!=key or wp_after!=wp
@@ -108,7 +152,10 @@ def capture(identity,op,policy,binding,table,destination):
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--company',required=True);p.add_argument('--table',action='append',required=True)
-    p.add_argument('--destination',type=Path,required=True);a=p.parse_args()
+    p.add_argument('--destination',type=Path,required=True)
+    p.add_argument('--reader-budget-seconds',type=float,default=120.0);a=p.parse_args()
+    if not math.isfinite(a.reader_budget_seconds) or a.reader_budget_seconds<0:raise ValueError('READER_BUDGET_INVALID')
+    deadline=time.monotonic()+a.reader_budget_seconds
     path=a.destination
     st=path.lstat()
     if (not stat.S_ISDIR(st.st_mode) or st.st_uid!=0 or st.st_mode&0o077
@@ -120,10 +167,10 @@ def main():
     op=importlib.util.module_from_spec(spec);spec.loader.exec_module(op)
     op.root_session()
     try:
-        registry=live.registered_environments()
+        registry=available_read(live.registered_environments,deadline)
         identity=registry[a.company+':staging']
         m,policy=live.host_reader();binding=live.local_bindings(m).get(a.company+':staging')
-        result=capture(identity,op,policy,binding,a.table,path)
+        result=capture(identity,op,policy,binding,a.table,path,deadline)
     except (CensusDeferred,subprocess.CalledProcessError) as exc:
         if isinstance(exc,subprocess.CalledProcessError) and exc.returncode!=75:raise
         print(json.dumps({'contract':'mad4b.database.staging-schema-capture.v2','state':'DEFERRED',

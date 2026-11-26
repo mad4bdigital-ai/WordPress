@@ -43,3 +43,42 @@ class CaptureTests(unittest.TestCase):
     def test_extra_table_rejected(self):
         with patch.object(c.subprocess,'run',return_value=Mock(returncode=0,stdout=b'CREATE TABLE `wp_a` (id INT);\nCREATE TABLE `wp_b` (id INT);\n')):
             with self.assertRaises(ValueError):c.dump_schema({'database_container_id':'a'*64},'wp_a')
+
+    def test_combined_reader_keeps_scope_and_profile_checks(self):
+        from unittest.mock import Mock
+        m=Mock()
+        class Deferred(Exception): pass
+        class Blocked(Exception): pass
+        m.Deferred=Deferred;m.Blocked=Blocked
+        m.exact_container.return_value=('fixture',{'proof':'same'})
+        m.origin_proof.return_value={'proof':'same'}
+        m.wp.return_value={'endpoint':{'fixture':1},'schema':{'fixture':2}}
+        binding={'site_uuid':'site','canonical_origin':'https://example.test'}
+        with patch.object(c.live,'reader_selection',return_value='ORIGINAL_LOCAL_WPCLI_READ'), \
+             patch.object(c.live,'local_operator',return_value=m), \
+             patch.object(c,'validate_wp',side_effect=lambda r,i:r), \
+             patch.object(c,'validate',side_effect=lambda r,i:r):
+            self.assertEqual(c.combined_observation(self.i,self.policy,binding),({'fixture':1},{'fixture':2}))
+            self.assertEqual(m.wp.call_count,1)
+            m.origin_proof.return_value={'proof':'changed'}
+            with self.assertRaisesRegex(ValueError,'PROFILE_CHANGED'):
+                c.combined_observation(self.i,self.policy,binding)
+
+    def test_busy_read_retries_until_available_not_fixed_count(self):
+        t=[0.0];calls=[]
+        def read():
+            calls.append(1)
+            if len(calls)<8:raise c.CensusDeferred('busy')
+            return 'ready'
+        self.assertEqual(c.available_read(read,100,clock=lambda:t[0],sleep=lambda d:t.__setitem__(0,t[0]+d)),'ready')
+        self.assertEqual(len(calls),8)
+    def test_busy_budget_exhausted(self):
+        t=[0.0]
+        def read():raise c.CensusDeferred('busy')
+        with self.assertRaisesRegex(c.CensusDeferred,'BUDGET_EXHAUSTED'):
+            c.available_read(read,2,clock=lambda:t[0],sleep=lambda d:t.__setitem__(0,t[0]+d))
+        self.assertEqual(t[0],2)
+    def test_non_contention_error_never_retried(self):
+        fn=Mock(side_effect=ValueError('identity drift'))
+        with self.assertRaises(ValueError):c.available_read(fn,100)
+        fn.assert_called_once()

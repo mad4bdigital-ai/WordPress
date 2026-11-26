@@ -222,3 +222,15 @@ receipt replaces the singular table field with tables and per-table digests;
 historical v1 receipts remain unchanged. Foreign-key dependency closure,
 full DDL parity and transactional data backup are not claimed.
 Original reader contention returns a nonauthorizing deferred state.
+
+The capture reader now composes the existing endpoint and structural census
+probes in a single WP bootstrap per observation while retaining original
+exact-container selection, identity validation and before/after profile
+proofs. Explicit original-reader contention is retried with adaptive delay
+and no fixed attempt count, within the caller-selected reader retry budget
+(default 120 seconds; not a hard timeout for an in-flight original read).
+Identity and other non-contention errors are not retried. No concurrency
+admission, original per-call timeout or scope guard has been removed.
+The combined reader captured four central Staging JetEngine tables and an
+isolated MariaDB restore yielded an exact schema redump. The new retry
+behavior is unit-tested; that live capture preceded the retry addition.
