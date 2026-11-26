@@ -45,6 +45,16 @@ final class MAD4B_Original313_Receipt_Recovery_Readback_V1 {
             'original_consumed_claim'=>$intake::CLAIM_PREFIX.$proof['grant_id'].'_'.hash('sha256',$correlation)
         ];
     }
+    public static function governance_names(array $proof,array $job):array {
+        require_once __DIR__.'/class-mad4b-original313-recovery-governance-review.php';
+        foreach(['company','environment'] as $field)
+            if(!isset($proof[$field])||($job[$field]??null)!==$proof[$field])
+                throw new RuntimeException('RECOVERY_AUTHORITY_STORAGE_SCOPE_INVALID');
+        $names=self::authority_names($proof,$job)+MAD4B_Original313_Recovery_Governance_Review_V1::names($proof);
+        if(!in_array(count($names),[26,28],true)||count(array_unique($names))!==count($names))
+            throw new RuntimeException('RECOVERY_AUTHORITY_STORAGE_SCOPE_INVALID');
+        return $names;
+    }
     public static function observe_authority(array $proof,array $job):array {
         $names=self::authority_names($proof,$job);
         $result=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);

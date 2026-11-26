@@ -1,6 +1,7 @@
 <?php
 /** Source-only byte-level review of historical receipt storage. No I/O or authority. */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/class-mad4b-original313-recovery-governance-review.php';
 final class MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1 {
     const CONTRACT='mad4b.original313.receipt-recovery-storage-transition.v1';
     const KEYS=['trust','job','claim','pending','historical_job','proof','certificate'];
@@ -25,6 +26,13 @@ final class MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1 {
     public static function review_authority(string $phase,array $before,array $after,array $observed):array {
         return self::review_scope($phase,$before,$after,$observed,self::AUTHORITY_KEYS);
     }
+    /** Compare the full direct authority and observed governance option scope.
+     * Missing governance observations are preserved as null, not treated as enrollment.
+     */
+    public static function review_governance(array $proof,string $phase,array $before,array $after,array $observed):array {
+        $keys=array_merge(self::AUTHORITY_KEYS,array_keys(MAD4B_Original313_Recovery_Governance_Review_V1::names($proof)));
+        return self::review_scope($phase,$before,$after,$observed,$keys);
+    }
     private static function review_scope(string $phase,array $before,array $after,array $observed,array $keys):array {
         if(!in_array($phase,['proof_ingest','certificate_append'],true))
             throw new RuntimeException('RECOVERY_STORAGE_PHASE_INVALID');
@@ -35,7 +43,7 @@ final class MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1 {
             if($before[$k]!==$after[$k])
                 throw new RuntimeException('RECOVERY_STORAGE_IMMUTABLE_ROW_CHANGED');
         }
-        foreach(array_diff($keys,['proof','certificate']) as $k){
+        foreach(array_diff(array_intersect($keys,self::AUTHORITY_KEYS),['proof','certificate']) as $k){
             if($before[$k]===null)
                 throw new RuntimeException('RECOVERY_STORAGE_REQUIRED_ROW_MISSING');
         }
@@ -51,7 +59,7 @@ final class MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1 {
             return $out;
         };
         return ['contract'=>self::CONTRACT,'phase'=>$phase,'state'=>$state,'append_role'=>$append,
-            'direct_authority_scope'=>$keys===self::AUTHORITY_KEYS,'governance_dependencies_complete'=>false,
+            'direct_authority_scope'=>count($keys)>=count(self::AUTHORITY_KEYS),'governance_option_scope'=>count($keys)>count(self::AUTHORITY_KEYS),'governance_dependencies_complete'=>false,
             'before'=>$digest($before),'after'=>$digest($after),'observed'=>$digest($observed),
             'atomic_commit_verified'=>false,'independent_readback_verified'=>false,
             'authorizing'=>false,'original_313_certified'=>false,'recovery_certificate_issued'=>false,'mutation_performed'=>false];

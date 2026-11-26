@@ -19,13 +19,13 @@ trait MAD4B_Original313_Atomic_Option_Mechanics_V1 {
     private static function atomic_rows(mysqli $db,array $names,bool $lock=false):array {
         $table=self::atomic_table();
         if($lock&&!self::atomic_transaction_active($db))throw new RuntimeException('FIXTURE_ATOMIC_TRANSACTION_REQUIRED');
-        if(!$names||count($names)>16||count(array_unique(array_values($names)))!==count($names))
+        if(!$names||count($names)>32||count(array_unique(array_values($names)))!==count($names))
             throw new RuntimeException('FIXTURE_ROW_SCOPE_INVALID');
         foreach($names as $name)
-            if(!is_string($name)||!preg_match('/^[a-z0-9_]{1,191}$/D',$name))
+            if(!is_string($name)||!preg_match('/^[a-z0-9_-]{1,191}$/D',$name))
                 throw new RuntimeException('FIXTURE_ROW_NAME_INVALID');
         // A single deterministic physical-key ordering, regardless of resource.
-        $ordered=$names;asort($ordered,SORT_STRING);$observed=[];
+        $ordered=$names;asort($ordered,SORT_STRING);$observed=[];$total=0;
         foreach($ordered as $k=>$name){
             $st=$db->prepare('SELECT option_name,IF(OCTET_LENGTH(option_value)<=1048576,option_value,NULL),autoload FROM '. $table .' WHERE option_name=?'.($lock?' FOR UPDATE':''));
             if(!$st)throw new RuntimeException('FIXTURE_ROW_READ_FAILED');
@@ -36,6 +36,7 @@ trait MAD4B_Original313_Atomic_Option_Mechanics_V1 {
                 if($found===false)throw new RuntimeException('FIXTURE_ROW_READ_FAILED');
                 if($found===true&&($physical!==$name||!is_string($v)||!is_string($a)))
                     throw new RuntimeException('ORIGINAL313_ATOMIC_ROW_IDENTITY_OR_SIZE_MISMATCH');
+                if($found===true&&($total+=strlen($v))>16777216)throw new RuntimeException('ORIGINAL313_ATOMIC_SCOPE_SIZE_EXCEEDED');
                 $observed[$k]=$found===true?['bytes'=>$v,'autoload'=>$a]:null;
                 if($found===true&&$st->fetch()!==null)throw new RuntimeException('ORIGINAL313_ATOMIC_ROW_IDENTITY_OR_SIZE_MISMATCH');
             }finally{$st->close();}

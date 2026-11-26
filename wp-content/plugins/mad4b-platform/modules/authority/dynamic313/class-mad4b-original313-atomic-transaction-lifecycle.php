@@ -24,6 +24,13 @@ trait MAD4B_Original313_Atomic_Transaction_Lifecycle_V1 {
             ||(int)$session['port']!==(int)$writer['server_port']||(int)$session['ro']!==0||(int)$session['ac']!==1
             ||(int)$session['id']===(int)$writer['connection_id']||self::atomic_transaction_active($db))
             throw new RuntimeException('FIXTURE_WRITER_MISMATCH');
+        // Absent option names must be protected against concurrent insertions.
+        // The current native MariaDB adapter requires repeatable-read gap locks.
+        $r=$db->query('SELECT @@tx_isolation');
+        if(!$r)throw new RuntimeException('ORIGINAL313_TRANSACTION_ISOLATION_UNAVAILABLE');
+        $isolation=$r->fetch_row();$r->free();
+        if(($isolation[0]??null)!=='REPEATABLE-READ')
+            throw new RuntimeException('ORIGINAL313_TRANSACTION_ISOLATION_NOT_QUALIFIED');
         if(!$db->begin_transaction())throw new RuntimeException('FIXTURE_BEGIN_FAILED');
         $committing=false;
         try{

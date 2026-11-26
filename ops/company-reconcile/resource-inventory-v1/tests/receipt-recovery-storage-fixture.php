@@ -252,7 +252,7 @@ function recovery_phase($phase){
   ck(array_keys($typed['rows'])===MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::KEYS&&$typed['rows']['job']!==null&&$typed['rows']['claim']!==null
       &&$typed['rows']['historical_job']===null&&$typed['rows']['proof']===null&&$typed['rows']['certificate']===null,'typed recovery exact original namespaces');
   ck(!$typed['authorizing']&&!$typed['original_313_certified']&&!$typed['recovery_certificate_issued'],'typed recovery observation cannot certify');
-  require __DIR__.'/class-mad4b-original313-recovery-governance-review.php';
+  require_once __DIR__.'/class-mad4b-original313-recovery-governance-review.php';
   $g=MAD4B_Original313_Recovery_Governance_Review_V1::class;
   $gproof=['company'=>'fixture-company','environment'=>'production'];
   $gn=$g::names($gproof);
@@ -285,6 +285,54 @@ function recovery_phase($phase){
   try{$reader::authority_names($proof,array_replace($job,['transport_id'=>str_repeat('c',32)]));throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
   catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_AUTHORITY_STORAGE_SCOPE_INVALID','mismatched original transport denied');}
 
+  $transition=MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::class;
+  foreach(['production','staging'] as $env){
+   $scopeProof=$proof+['company'=>'fixture-company','environment'=>$env];
+   $scopeJob=$job+['company'=>'fixture-company','environment'=>$env];
+   $fullNames=$reader::governance_names($scopeProof,$scopeJob);
+   ck(count($fullNames)===($env==='staging'?28:26),$env.' exact combined original storage scope');
+   // Synthetic disposable keys, not enrolled authority records.
+   $fixtureNames=[];$pre=[];
+   foreach($fullNames as $role=>$unused){
+    $fixtureNames[$role]='fixture_combined-'.$env.'_'.$role;
+    $pre[$role]=in_array($role,['proof','certificate','legacy_profile'],true)?null:['bytes'=>serialize(['fixture'=>$role]),'autoload'=>'off'];
+   }
+   $db=connection();
+   try{
+    foreach($fixtureNames as $role=>$name){
+     if($pre[$role]===null)continue;
+     $st=$db->prepare("INSERT INTO fixture_options(option_name,option_value,autoload) VALUES (?,?,'off')");
+     $st->bind_param('ss',$name,$pre[$role]['bytes']);$st->execute();$st->close();
+    }
+    $post=$pre;$post['proof']=['bytes'=>serialize(['fixture'=>'proof']),'autoload'=>'off'];
+    $other=connection();$other->query('SET SESSION innodb_lock_wait_timeout=1');
+    try{
+     $state=MAD4B_Fixture_Native_Transaction::run($fixtureNames,$post,function($locked,$observed)use($scopeProof,$transition,$pre,$post,$fixtureNames,$other,$env){
+      $review=$transition::review_governance($scopeProof,'proof_ingest',$pre,$post,$observed);
+      ck($review['state']==='EXACT_PREIMAGE'&&$review['governance_option_scope']&&!$review['authorizing'],$env.' full locked preimage');
+      foreach(['members','legacy_profile'] as $role){
+       $name=$fixtureNames[$role];$blocked=false;
+       $st=$other->prepare($role==='members'?"UPDATE fixture_options SET option_value='drift' WHERE option_name=?":"INSERT INTO fixture_options(option_name,option_value,autoload) VALUES (?,'drift','off')");
+       $st->bind_param('s',$name);
+       try{$ok=$st->execute();$blocked=$ok===false&&$st->errno===1205;}
+       catch(mysqli_sql_exception $e){if($e->getCode()!==1205)throw $e;$blocked=true;}
+       finally{$st->close();}
+       ck($blocked,$env.' concurrent '.$role.' change blocked by lock');
+      }
+      MAD4B_Fixture_Native_Transaction::apply($locked,$fixtureNames,$pre,$post);
+      return $review['state'];
+     });
+     ck($state==='COMMITTED'&&MAD4B_Fixture_Native_Transaction::rows($other,$fixtureNames)===$post,$env.' full scope committed and independently read');
+     $digests=MAD4B_Original313_Option_Storage_Readback_V1::observe($fixtureNames);
+     ck($digests['rows']===$transition::review_governance($scopeProof,'proof_ingest',$pre,$post,$post)['after'],$env.' full scope independent digest readback');
+    }finally{$other->close();}
+    $wrong=$post;$wrong['members']['bytes']='drift';
+    ck($transition::review_governance($scopeProof,'proof_ingest',$pre,$post,$wrong)['state']==='CONFLICT_OR_PARTIAL',$env.' governance drift conflict');
+   }finally{
+    foreach($fixtureNames as $name){$st=$db->prepare('DELETE FROM fixture_options WHERE option_name=?');$st->bind_param('s',$name);$st->execute();$st->close();}
+    $db->close();
+   }
+  }
   try{MAD4B_Original313_Receipt_Recovery_Readback_V1::observe(str_repeat('d',32),str_repeat('d',32));throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
   catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_RECEIPT_OBSERVATION_SCOPE_INVALID','typed same job denied');}
   $observed=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);
