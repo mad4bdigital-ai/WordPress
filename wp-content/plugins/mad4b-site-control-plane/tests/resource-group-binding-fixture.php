@@ -731,6 +731,13 @@ try {
  check($checkpointBefore['state']==='LOCAL_AUDIT_CHAIN_HEAD_VERIFIED'&&$checkpointBefore['entry_sha256']===$entry['entry_hash']&&$checkpointBefore['sequence']===$entry['sequence'],'local checkpoint uses verified original chain head');
  check(!$checkpointBefore['authorizing']&&!$checkpointBefore['external_anchor_verified']&&!$checkpointBefore['independent_timestamp_verified']&&!$checkpointBefore['historical_signature_verified'],'local checkpoint is not external historical signature proof');
  check(MAD4B_SCP_Audit::observe_verified_chain_head()===$checkpointBefore,'local checkpoint observation stable');
+ $prefixReview=static fn()=>MAD4B_SCP_Audit::observe_checkpoint_continuity($checkpointBefore['sequence'],$checkpointBefore['entry_sha256'],$checkpointBefore['legacy_anchor_sha256']);
+ $prefixBefore=$prefixReview();
+ check($prefixBefore['state']==='LOCAL_AUDIT_PREFIX_MATCH'&&$prefixBefore['subsequent_event_count']===0&&!$prefixBefore['external_anchor_verified']&&!$prefixBefore['authorizing'],'current checkpoint matches exact local prefix without external trust');
+ check(MAD4B_SCP_Audit::observe_checkpoint_continuity($checkpointBefore['sequence'],str_repeat('0',64),$checkpointBefore['legacy_anchor_sha256'])['state']==='AUDIT_CHECKPOINT_PREFIX_MISMATCH','wrong historical entry hash refused');
+ check(MAD4B_SCP_Audit::observe_checkpoint_continuity($checkpointBefore['sequence'],$checkpointBefore['entry_sha256'],str_repeat('0',64))['state']==='AUDIT_CHECKPOINT_PREFIX_MISMATCH','wrong legacy anchor refused');
+ check(MAD4B_SCP_Audit::observe_checkpoint_continuity($checkpointBefore['sequence']+1,$checkpointBefore['entry_sha256'],$checkpointBefore['legacy_anchor_sha256'])['state']==='AUDIT_CHECKPOINT_PREFIX_MISMATCH','future checkpoint sequence refused');
+
 
  $wpdb->update($auditTable,['summary_json'=>$auditRow['summary_json'].' '],['event_id'=>$entry['event_id']]);
  // Whitespace alone decodes to the same entry; alter actual semantic content instead.
@@ -738,6 +745,7 @@ try {
  $wpdb->update($auditTable,['summary_json'=>$encode($badSummary)],['event_id'=>$entry['event_id']]);
  check(!MAD4B_SCP_Audit::verify_chain()&&$auditReview()['state']==='AUDIT_RECEIPT_MISMATCH','altered audit event refused');
  check(MAD4B_SCP_Audit::observe_verified_chain_head()['state']==='AUDIT_CHECKPOINT_CHAIN_INVALID','consistent head alone cannot qualify altered chain');
+ check($prefixReview()['state']==='AUDIT_CHECKPOINT_CHAIN_INVALID','altered chain cannot establish checkpoint continuity');
  $wpdb->update($auditTable,['summary_json'=>$auditRow['summary_json']],['event_id'=>$entry['event_id']]);
  check($auditReview()===$joinedAudit,'audit join restored after isolated fault injection');
  check(MAD4B_SCP_Audit::observe_verified_chain_head()===$checkpointBefore,'checkpoint restored after fixture fault removed');
@@ -745,6 +753,10 @@ try {
  $suffixEntry=MAD4B_SCP_Audit::record('fixture/observation',['scope'=>'read_only_fixture']);explain($suffixEntry);
  $checkpointAfter=MAD4B_SCP_Audit::observe_verified_chain_head();
  check($checkpointAfter['state']==='LOCAL_AUDIT_CHAIN_HEAD_VERIFIED'&&$checkpointAfter['sequence']===$checkpointBefore['sequence']+1&&$checkpointAfter['entry_sha256']===$suffixEntry['entry_hash']&&$checkpointAfter['review_sha256']!==$checkpointBefore['review_sha256'],'append advances cumulative checkpoint without separate receipt index');
+ $prefixAfter=$prefixReview();
+ check($prefixAfter['state']==='LOCAL_AUDIT_PREFIX_MATCH'&&$prefixAfter['subsequent_event_count']===1&&$prefixAfter['current_head_sha256']===$suffixEntry['entry_hash']&&$prefixAfter['checkpoint_sha256']===$checkpointBefore['entry_sha256'],'original checkpoint remains in extended local chain');
+ check($prefixReview()===$prefixAfter&&!$prefixAfter['historical_signature_verified']&&!$prefixAfter['independent_timestamp_verified'],'extended prefix review stable and nonauthorizing');
+
 
  $laterAudit=$auditReview();$laterJoint=$jointReview();
  check($laterAudit['receipt_sequence']===$entry['sequence']&&$laterAudit['audit_head_sequence']===$suffixEntry['sequence']&&$laterAudit['later_audit_event_count']===1&&$laterAudit['later_audit_review_required'],'original audit append advances review watermark');

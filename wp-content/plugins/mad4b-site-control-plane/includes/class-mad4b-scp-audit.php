@@ -206,6 +206,26 @@ final class MAD4B_SCP_Audit {
 	}
 
 
+	/** Compare a supplied checkpoint identity with the current verified local chain.
+	 * Matching a prefix is not proof of when or by whom it was observed. */
+	public static function observe_checkpoint_continuity(int $sequence,string $entryHash,string $legacyHash):array {
+		global $wpdb;
+		$out=['contract'=>'mad4b.audit-checkpoint-continuity-review.v1','state'=>'AUDIT_CHECKPOINT_IDENTITY_INVALID','authorizing'=>false,'external_anchor_verified'=>false,'independent_timestamp_verified'=>false,'historical_signature_verified'=>false];
+		if($sequence<1||!preg_match('/^[a-f0-9]{64}$/D',$entryHash)||!preg_match('/^[a-f0-9]{64}$/D',$legacyHash))return $out;
+		$head=self::observe_verified_chain_head();
+		if($head['state']!=='LOCAL_AUDIT_CHAIN_HEAD_VERIFIED'){$out['state']=$head['state'];return $out;}
+		if($sequence>$head['sequence']||$legacyHash!==$head['legacy_anchor_sha256']){$out['state']='AUDIT_CHECKPOINT_PREFIX_MISMATCH';return $out;}
+		$t=MAD4B_SCP_Schema::tables();
+		$rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$t['audit_events']} WHERE chain_name=%s AND sequence=%d LIMIT 2",self::CHAIN,$sequence),ARRAY_A);
+		if($wpdb->last_error||!is_array($rows)||count($rows)!==1){$out['state']='AUDIT_CHECKPOINT_PREFIX_UNAVAILABLE';return $out;}
+		$entry=MAD4B_SCP_Audit_Integrity::row_to_entry($rows[0]);
+		if(!is_array($entry)||$entry['sequence']!==$sequence||$entry['entry_hash']!==$entryHash||MAD4B_SCP_Audit_Integrity::entry_hash($entry)!==$entryHash){$out['state']='AUDIT_CHECKPOINT_PREFIX_MISMATCH';return $out;}
+		if($head!==self::observe_verified_chain_head()){$out['state']='AUDIT_CHECKPOINT_CONTINUITY_CHANGED';return $out;}
+		$out['state']='LOCAL_AUDIT_PREFIX_MATCH';$out['checkpoint_sequence']=$sequence;$out['checkpoint_sha256']=$entryHash;
+		$out['legacy_anchor_sha256']=$legacyHash;$out['current_head_sequence']=$head['sequence'];$out['current_head_sha256']=$head['entry_sha256'];
+		$out['subsequent_event_count']=$head['sequence']-$sequence;$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
 	/** Exact bounded lookup of the original verified adapter event. */
 	public static function observe_reversible_mutation_receipt(string $mutation,string $ability,string $adapter,string $provider,string $targetType,string $targetId,string $before,string $after,string $envelope):array {
 		global $wpdb;
