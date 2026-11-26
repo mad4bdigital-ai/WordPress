@@ -473,6 +473,16 @@ check($cv['candidate_state']==='INVALID_CANDIDATES'&&$cv['candidate_count']===0&
 $badCandidate=$candidate;$badCandidate['resource_candidates'][0]['operation_id']=$typed['operations'][0]['operation_id'];
 $cv=MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($badCandidate);
 check($cv['candidate_state']==='INVALID_CANDIDATES'&&count($cv['rows'])===1,'candidate cannot replace enrolled operation');
+$sourceState=$candidate;$sourceState['candidate_source_state']='INVALID_OR_CHANGED';
+$cv=MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($sourceState);
+check($cv['candidate_source_state']==='INVALID_OR_CHANGED'&&$cv['candidate_count']===0&&$cv['registered_count']===1,'invalid source cannot publish candidate rows');
+unset($sourceState['resource_candidates']);$sourceState['candidate_source_state']='UNAVAILABLE';
+$cv=MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($sourceState);
+check($cv['candidate_source_state']==='UNAVAILABLE'&&$cv['candidate_count']===0&&$cv['registered_count']===1,'unavailable source is not empty verified inventory');
+$sourceState=$candidate;$sourceState['candidate_source_state']='OBSERVED';
+$cv=MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($sourceState);
+check($cv['candidate_source_state']==='OBSERVED'&&$cv['candidate_count']===1,'observed source state propagated');
+
 
 
 $bad=$typed;$bad['operations'][0]['manifest_metadata']['execution_enabled']='true';

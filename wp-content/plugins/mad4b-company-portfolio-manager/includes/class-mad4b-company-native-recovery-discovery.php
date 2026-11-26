@@ -86,6 +86,7 @@ final class MAD4B_Company_Native_Recovery_Discovery_V1 {
             $input['filters']??[],$input['group_by']??'');
         return $result+['source_state'=>$catalog['state'],'source_observed_at'=>$catalog['observed_at']??null,
             'candidate_state'=>$catalog['candidate_state']??'UNAVAILABLE','candidate_count'=>$catalog['candidate_count']??0,
+            'candidate_source_state'=>$catalog['candidate_source_state']??'UNAVAILABLE',
             'registered_count'=>$catalog['registered_count']??0,
             'authorizing'=>false,'execution_ready'=>false,'complete_external_coverage_proven'=>false];
     }

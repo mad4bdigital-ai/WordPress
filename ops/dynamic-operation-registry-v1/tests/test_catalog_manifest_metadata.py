@@ -119,3 +119,65 @@ class CandidateCatalog(unittest.TestCase):
         with self.assertRaises(ValueError):c.candidate_observation(self.reg,[self.candidate])
     def test_execution_enabled_rejected(self):
         with self.assertRaises(ValueError):c.observe(self.reg,candidates=[dict(self.candidate,execution_enabled=True)])
+
+
+class ReviewedCandidateSource(unittest.TestCase):
+    def setUp(self):
+        import os,tempfile
+        from pathlib import Path
+        if os.geteuid()!=0:
+            self.skipTest('root-owned review fixture required')
+        parent=Path(__file__).resolve().parent
+        try:
+            c._review_directory(parent)
+        except (OSError,ValueError):
+            self.skipTest('protected test directory required')
+        self.temp=tempfile.TemporaryDirectory(dir=parent)
+        self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name)
+        self.reg=r.Registry.__new__(r.Registry)
+        self.reg.manifests={'fixture.operation':{'provider':'fixture','version':1}}
+        self.entry=self.root/r.BACKUP_OPERATION
+        self.entry.mkdir(mode=0o700)
+        source=b'# Archived inert planning source\n'
+        plan={'contract':r.BACKUP_PLAN,'target_sha256':'b'*64,'authorizing':False,'mutation_performed':False}
+        candidate={'contract':'mad4b.native-resource-provider-candidate.v1',
+            'operation_id':r.BACKUP_OPERATION,'resource_kind':'database_backup','target_scope':'database',
+            'plan_contract':r.BACKUP_PLAN,'payload_sha256':r.sha(r.canonical(plan)),
+            'context_sha256':plan['target_sha256'],'source_sha256':r.sha(source),'execution_enabled':False}
+        for name,value in [('candidate-review.json',candidate),('source-qualification.json',self.reg.qualify_resource_candidate(candidate)),('plan-review.json',plan)]:
+            f=self.entry/name;f.write_bytes(r.canonical(value));f.chmod(0o600)
+        f=self.entry/'planning-source.snapshot';f.write_bytes(source);f.chmod(0o600)
+
+    def test_observed_and_unavailable_are_distinct(self):
+        doc=c.with_reviewed_candidates(c.observe(self.reg),self.reg,self.root)
+        self.assertEqual(doc['candidate_source_state'],'OBSERVED')
+        self.assertEqual(doc['count'],1)
+        self.assertEqual(doc['resource_candidates'][0]['registration_state'],'DISCOVERED')
+        missing=c.with_reviewed_candidates(doc,self.reg,self.root/'missing')
+        self.assertEqual(missing['candidate_source_state'],'UNAVAILABLE')
+        self.assertNotIn('resource_candidates',missing)
+        self.assertEqual(missing['operations'],doc['operations'])
+
+    def test_changed_source_isolated(self):
+        (self.entry/'planning-source.snapshot').write_bytes(b'changed')
+        doc=c.with_reviewed_candidates(c.observe(self.reg),self.reg,self.root)
+        self.assertEqual(doc['candidate_source_state'],'INVALID_OR_CHANGED')
+        self.assertEqual(doc['count'],1)
+        self.assertNotIn('resource_candidates',doc)
+
+    def test_writable_or_symlink_file_rejected(self):
+        f=self.entry/'planning-source.snapshot'
+        f.chmod(0o666)
+        self.assertEqual(c.reviewed_candidate_source(self.reg,self.root)['state'],'INVALID_OR_CHANGED')
+        f.chmod(0o600);f.rename(self.entry/'archived')
+        f.symlink_to(self.entry/'archived')
+        self.assertEqual(c.reviewed_candidate_source(self.reg,self.root)['state'],'INVALID_OR_CHANGED')
+
+    def test_changed_plan_and_qualification_rejected(self):
+        f=self.entry/'plan-review.json'
+        old=f.read_bytes();f.write_bytes(b'{}')
+        self.assertEqual(c.reviewed_candidate_source(self.reg,self.root)['state'],'INVALID_OR_CHANGED')
+        f.write_bytes(old)
+        (self.entry/'source-qualification.json').write_bytes(b'{}')
+        self.assertEqual(c.reviewed_candidate_source(self.reg,self.root)['state'],'INVALID_OR_CHANGED')

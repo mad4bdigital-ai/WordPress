@@ -321,6 +321,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         $host=self::native_host_observation();
         return ['state'=>$host['state'],'operations'=>$host['rows'],'observed_at'=>$host['observed_at']??null,
             'candidate_state'=>$host['candidate_state']??'UNAVAILABLE','candidate_count'=>$host['candidate_count']??0,
+            'candidate_source_state'=>$host['candidate_source_state']??'UNAVAILABLE',
             'registered_count'=>$host['registered_count']??0,'authorizing'=>false];
     }
 
@@ -439,7 +440,12 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         foreach($items as &$item)$item['classification_overrides']['registration_state']='REGISTERED';
         unset($item);
         $candidate_state='NOT_OBSERVED';$candidate_rows=array();
-        if(array_key_exists('resource_candidates',$record)){
+        $candidate_source=$record['candidate_source_state']??'NOT_OBSERVED';
+        if(!in_array($candidate_source,array('NOT_OBSERVED','UNAVAILABLE','INVALID_OR_CHANGED','OBSERVED'),true))
+            $candidate_source='INVALID_OR_CHANGED';
+        if($candidate_source==='OBSERVED'&&!array_key_exists('resource_candidates',$record))$candidate_source='INVALID_OR_CHANGED';
+        if(array_key_exists('resource_candidates',$record)&&!in_array($candidate_source,array('OBSERVED','NOT_OBSERVED'),true))$candidate_state='INVALID_CANDIDATES';
+        if(array_key_exists('resource_candidates',$record)&&in_array($candidate_source,array('NOT_OBSERVED','OBSERVED'),true)){
             $candidate_state='INVALID_CANDIDATES';
             $candidates=$record['resource_candidates'];$candidate_seen=$seen;$valid=true;
             if(!is_array($candidates)||!array_is_list($candidates)||count($candidates)>128)$valid=false;
@@ -470,7 +476,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
             else $candidate_rows=array();
         }
         return array('state'=>'OBSERVED_FIRST_PARTY_REGISTRY','rows'=>$items,'observed_at'=>$record['observed_at'],'public_trust_pin_observation'=>$pins,
-            'candidate_state'=>$candidate_state,'candidate_count'=>count($candidate_rows),'registered_count'=>count($seen));
+            'candidate_state'=>$candidate_state,'candidate_source_state'=>$candidate_source,'candidate_count'=>count($candidate_rows),'registered_count'=>count($seen));
     }
 
 	/** Metadata projection only. Never promote a supplemental record to a planner. */
@@ -628,7 +634,9 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         $host=self::native_host_observation();
         $items=array_merge($items,$host['rows']);
         $coverage['native_host_registry']=array('state'=>$host['state'],'count'=>count($host['rows']),
-            'observed_at'=>$host['observed_at']??null,'public_trust_pin_observation'=>$host['public_trust_pin_observation']??null,'authorizing'=>false);
+            'observed_at'=>$host['observed_at']??null,'public_trust_pin_observation'=>$host['public_trust_pin_observation']??null,
+            'registered_count'=>$host['registered_count']??0,'candidate_count'=>$host['candidate_count']??0,
+            'candidate_source_state'=>$host['candidate_source_state']??'UNAVAILABLE','authorizing'=>false);
 		$graph=self::attach_identity_edges($items);$items=$graph['rows'];unset($graph['rows']);
 		$catalog['identity_graph']=$graph;
 		usort($items,static function($a,$b){return strcmp($a['id'],$b['id']);});
