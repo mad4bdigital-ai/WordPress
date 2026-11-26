@@ -439,3 +439,34 @@ tested; no dynamic dependency extraction, persistent generation
 storage, concurrency, native relation writes, nested query
 propagation, or Redis/WPML across requests. No live change or cache
 flush, integration merge or deployment.
+
+## Query cache dependency discovery — phase 46
+
+Read-only dependency projector reuses the existing dynamic expression
+registry and scanner. Native posts and terms controls identify post
+types, taxonomies, and meta predicates (including nested groups).
+Repeater source selectors retain owner-context requirements.
+Merged query members and literal expression references to queries
+and relations feed a reverse traversal with cycle termination.
+An uncached intermediate still propagates the observed dependency.
+The resulting cache selection is based on stored configuration, not
+an authorization or a complete proof of runtime impact.
+
+Live source census: 204 queries, 102 configured cached, 101 runtime
+cached. 428 dependency observations: 167 taxonomy, 95 post type,
+42 post meta, 31 term meta, 38 repeater source candidates, 22 query,
+33 relation. These include repeated occurrences, not unique edges.
+Observed destinations impact: 54 query definitions, 22 configured
+cached, including transitive query references. No cache invalidated.
+180 queries have nonempty dynamic settings, 121 have opaque expression
+observations, 28 have unresolved selectors. Three provider-specific
+query definitions require further discovery. Counts overlap.
+The projector deliberately marks coverage incomplete: dynamic selector
+overrides, unresolved references, contextual callbacks, additional
+provider controls, and backend invalidation remain unqualified.
+
+11/11 assertions passed against synthetic and native source definitions,
+including nested clauses, transitive propagation across an uncached
+member and cycle, no authorization, duplicate identity rejection,
+and exact definition integrity. No query execution, cache mutation,
+runtime hook, MCP admission, integration merge or deployment.
