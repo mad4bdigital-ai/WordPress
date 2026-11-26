@@ -1,0 +1,146 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) { exit; }
+
+/** Passive resource registry. Provider bindings are trusted PHP declarations, never request-supplied callbacks. */
+final class MAD4B_SCP_Resource_Registry {
+	private static function digest( $value ) { return hash( 'sha256', serialize( $value ) ); }
+	private static function decoded( $value ) {
+		if ( is_string( $value ) && is_serialized( $value ) ) $value = unserialize( $value, array( 'allowed_classes' => false ) );
+		return is_array( $value ) ? $value : array();
+	}
+	private static function native_rows( $data ) {
+		$out = array();
+		foreach ( $data->get_raw() as $row ) {
+			if ( ! is_array( $row ) || ! isset( $row['id'] ) ) continue;
+			$labels = self::decoded( $row['labels'] ?? null );
+			$args = self::decoded( $row['args'] ?? null );
+			$subtype = $args['query_type'] ?? $args['object_type'] ?? $args['storage_type'] ?? $args['type'] ?? '';
+			$out[] = array( 'id' => (string) $row['id'], 'slug' => (string) ( $row['slug'] ?? '' ), 'name' => (string) ( $labels['name'] ?? $args['name'] ?? '' ), 'subtype' => is_string( $subtype ) ? $subtype : '', 'definition_sha256' => self::digest( $row ) );
+		}
+		return $out;
+	}
+	private static function posts( $post_type, $entry = null ) {
+		$posts = get_posts( array( 'post_type' => $post_type, 'post_status' => array( 'publish', 'draft', 'pending', 'private', 'future' ), 'posts_per_page' => -1, 'orderby' => 'ID', 'order' => 'ASC', 'suppress_filters' => true, 'update_post_meta_cache' => true, 'update_post_term_cache' => false ) );
+		$out = array();
+		foreach ( $posts as $post ) {
+			$meta = get_post_meta( $post->ID );
+			$type = $meta['_entry_type'][0] ?? 'listing';
+			if ( null !== $entry && $entry !== $type ) continue;
+			if ( ! current_user_can( 'read_post', $post->ID ) ) continue;
+			unset( $meta['_edit_lock'], $meta['_edit_last'] );
+			ksort( $meta, SORT_STRING );
+			// No raw post/meta values returned; hash includes design and settings, not edit locks.
+			$out[] = array( 'id' => (string) $post->ID, 'slug' => $post->post_name, 'name' => $post->post_title, 'subtype' => (string) ( null === $entry ? ( $meta['_filter_type'][0] ?? '' ) : $entry ), 'status' => $post->post_status, 'definition_sha256' => self::digest( array( $post->post_title, $post->post_name, $post->post_status, $post->post_content, $meta ) ) );
+		}
+		return $out;
+	}
+	private static function setting_rows( array $settings ) {
+		$out = array();
+		foreach ( $settings as $key => $value ) {
+			if ( ! is_string( $key ) || preg_match( '/(?:password|secret|token|credential|private.key|api.key|nonce|session)/i', $key ) ) continue;
+			// Inventory exposes names and shapes only, not values or per-secret hashes.
+			$out[] = array( 'id' => $key, 'slug' => $key, 'name' => $key, 'subtype' => gettype( $value ), 'definition_sha256' => null );
+		}
+		return $out;
+	}
+	private static function declaration( $family, $provider, $storage, $reader, array $types = array(), $coverage = 'definition_digest' ) {
+		return array( 'family' => $family, 'provider' => $provider, 'storage' => $storage, 'reader' => $reader, 'registered_types' => array_values( $types ), 'coverage' => $coverage );
+	}
+	private static function declarations() {
+		$list = array();
+		if ( function_exists( 'jet_engine' ) ) {
+			$j = jet_engine();
+			foreach ( array( 'post_type'=>'cpt', 'taxonomy'=>'taxonomies', 'meta_box'=>'meta_boxes', 'options_page'=>'options_pages', 'relation'=>'relations', 'glossary'=>'glossaries' ) as $kind => $property ) {
+				$data = $j->$property->data ?? null;
+				if ( is_object( $data ) && is_callable( array( $data, 'get_raw' ) ) ) $list[] = self::declaration( $kind, 'jetengine', 'meta_box' === $kind ? 'shared_option' : 'native_definition_table', static function() use ( $data ) { return self::native_rows( $data ); } );
+			}
+			$cct = 'Jet_Engine\\Modules\\Custom_Content_Types\\Module';
+			if ( class_exists( $cct, false ) && isset( $cct::instance()->manager->data ) ) {
+				$data = $cct::instance()->manager->data;
+				$list[] = self::declaration( 'content_type', 'jetengine', 'native_definition_table_and_columns', static function() use ( $data ) { return self::native_rows( $data ); } );
+			}
+			$q = 'Jet_Engine\\Query_Builder\\Manager';
+			if ( class_exists( $q, false ) && isset( $q::instance()->data, $q::instance()->editor ) ) {
+				$query = $q::instance();
+				$list[] = self::declaration( 'query', 'jetengine', 'native_definition_table', static function() use ( $query ) { return self::native_rows( $query->data ); }, array_keys( $query->editor->get_types() ) );
+			}
+			$stores = 'Jet_Engine\\Modules\\Data_Stores\\Module';
+			if ( class_exists( $stores, false ) && isset( $stores::instance()->data ) ) {
+				$data = $stores::instance()->data;
+				$list[] = self::declaration( 'data_store', 'jetengine', 'native_definition_table', static function() use ( $data ) { return self::native_rows( $data ); } );
+			}
+			if ( isset( $j->listings->post_type ) ) {
+				$post_type = $j->listings->post_type->slug();
+				$list[] = self::declaration( 'listing', 'jetengine', 'wordpress_post_and_meta', static function() use ( $post_type ) { return self::posts( $post_type, 'listing' ); } );
+				if ( isset( $j->listings->components->registry ) ) $list[] = self::declaration( 'component', 'jetengine', 'wordpress_post_and_meta', static function() use ( $post_type ) { return self::posts( $post_type, 'component' ); } );
+			}
+			if ( isset( $j->misc_settings ) ) $list[] = self::declaration( 'jetengine_setting', 'jetengine', 'native_misc_settings', static function() use ( $j ) { return self::setting_rows( $j->misc_settings->get_settings() ); }, array(), 'keys_and_types_only' );
+			if ( isset( $j->modules ) ) $list[] = self::declaration( 'jetengine_module', 'jetengine', 'native_active_modules', static function() use ( $j ) {
+				$out = array(); $active = array();
+				foreach ( $j->modules->get_active_modules() as $key => $value ) {
+					$id = is_int( $key ) ? $value : $key;
+					if ( is_string( $id ) ) $active[$id] = is_int( $key ) || filter_var( $value, FILTER_VALIDATE_BOOLEAN );
+				}
+				foreach ( $j->modules->get_all_modules_for_js() as $module ) {
+					$id = $module['value']; $enabled = $active[$id] ?? false;
+					$out[] = array( 'id' => $id, 'slug' => $id, 'name' => $module['label'], 'subtype' => 'module', 'status' => $enabled ? 'active' : 'inactive', 'definition_sha256' => self::digest( array( $id, $enabled ) ) );
+					unset( $active[$id] );
+				}
+				foreach ( $active as $id => $enabled ) $out[] = array( 'id' => $id, 'slug' => $id, 'name' => $id, 'subtype' => 'unresolved_module', 'status' => $enabled ? 'active' : 'inactive', 'definition_sha256' => self::digest( array( $id, $enabled ) ) );
+				return $out;
+			} );
+		}
+		if ( function_exists( 'jet_smart_filters' ) ) {
+			$f = jet_smart_filters();
+			if ( isset( $f->post_type, $f->filter_types, $f->providers ) ) {
+				$post_type = $f->post_type->slug();
+				$d = self::declaration( 'smart_filter', 'jetsmartfilters', 'wordpress_post_and_meta', static function() use ( $post_type ) { return self::posts( $post_type ); }, array_keys( $f->filter_types->get_filter_types() ) );
+				$d['registered_providers'] = array_keys( $f->providers->get_providers() );
+				$list[] = $d;
+			}
+		}
+		return apply_filters( 'mad4b_scp_resource_family_declarations', $list );
+	}
+	private static function observe() {
+		$families = array(); $conflicts = array(); $invalid = 0;
+		foreach ( (array) self::declarations() as $d ) {
+			if ( ! is_array( $d ) || ! is_string( $d['family'] ?? null ) || ! preg_match( '/^[a-z][a-z0-9_]{0,63}$/D', $d['family'] ) || ! is_string( $d['provider'] ?? null ) || ! preg_match( '/^[a-z][a-z0-9_-]{0,63}$/D', $d['provider'] ) || ! is_string( $d['storage'] ?? null ) || ! is_callable( $d['reader'] ?? null ) ) { ++$invalid; continue; }
+			$id = $d['family'];
+			if ( isset( $families[$id] ) || isset( $conflicts[$id] ) ) { unset( $families[$id] ); $conflicts[$id] = true; continue; }
+			$families[$id] = $d;
+		}
+		ksort( $families, SORT_STRING );
+		return array( 'families' => $families, 'conflicts' => array_keys( $conflicts ), 'invalid' => $invalid );
+	}
+	public static function discover() {
+		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'resource_access_denied', 'Administrator permission required.' );
+		$o = self::observe(); $items = array();
+		foreach ( $o['families'] as $id => $d ) {
+			$d = array_intersect_key( $d, array_flip( array( 'family', 'provider', 'storage', 'registered_types', 'registered_providers', 'coverage' ) ) );
+			$d['write_qualified'] = false;
+			$items[] = $d;
+		}
+		return array( 'contract' => 'mad4b.resource-registry.v1', 'families' => $items, 'conflicts' => $o['conflicts'], 'invalid_declarations' => $o['invalid'], 'registry_sha256' => self::digest( $items ), 'authorizing' => false );
+	}
+	public static function inventory( array $input ) {
+		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'resource_access_denied', 'Administrator permission required.' );
+		$o = self::observe(); $id = $input['family'] ?? '';
+		if ( ! is_string( $id ) || ! isset( $o['families'][$id] ) ) return new WP_Error( 'resource_family_unavailable', 'Native resource family unavailable or ambiguous.' );
+		try { $rows = call_user_func( $o['families'][$id]['reader'] ); }
+		catch ( Throwable $e ) { return new WP_Error( 'resource_reader_failed', 'Native resource inventory failed.' ); }
+		if ( ! is_array( $rows ) ) return new WP_Error( 'resource_inventory_invalid', 'Provider did not return an inventory.' );
+		$unique = array();
+		foreach ( $rows as $r ) {
+			if ( ! is_array( $r ) || ! is_string( $r['id'] ?? null ) || $r['id'] === '' || isset( $unique[$r['id']] ) ) return new WP_Error( 'resource_identity_conflict', 'Missing or duplicate native resource identity.' );
+			// Only the public inventory contract may leave the reader.
+			$unique[$r['id']] = array_intersect_key( $r, array_flip( array( 'id', 'slug', 'name', 'subtype', 'status', 'definition_sha256' ) ) );
+		}
+		ksort( $unique, SORT_STRING ); $rows = array_values( $unique );
+		$sha = self::digest( $rows );
+		$offset = $input['offset'] ?? 0; $limit = $input['limit'] ?? 50;
+		if ( ! is_int( $offset ) || $offset < 0 || ! is_int( $limit ) || $limit < 1 || $limit > 200 ) return new WP_Error( 'resource_page_invalid', 'Invalid inventory page.' );
+		if ( $offset > 0 && ( ! is_string( $input['snapshot_sha256'] ?? null ) || ! hash_equals( $sha, $input['snapshot_sha256'] ) ) ) return new WP_Error( 'resource_snapshot_stale', 'Refresh inventory after a resource changed.' );
+		$page = array_slice( $rows, $offset, $limit );
+		return array( 'family' => $id, 'total' => count( $rows ), 'items' => $page, 'snapshot_sha256' => $sha, 'next_offset' => $offset + count( $page ) < count( $rows ) ? $offset + count( $page ) : null, 'write_qualified' => false );
+	}
+}

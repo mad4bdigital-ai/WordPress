@@ -2,6 +2,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
+require_once dirname( __DIR__ ) . '/class-mad4b-scp-resource-registry.php';
 require_once __DIR__ . '/class-mad4b-scp-jetengine-definition-schema.php';
 require_once __DIR__ . '/class-mad4b-scp-jetengine-definition-plan.php';
 
@@ -9,10 +10,16 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 	public function id() { return 'jetengine'; }
 	public function label() { return 'JetEngine'; }
 	public function is_available() { return function_exists( 'jet_engine' ) || class_exists( 'Jet_Engine' ); }
-	public function ability_names() { return array( 'read' => array( 'jetengine/status', 'jetengine/get-post-meta', 'jetengine/list-post-meta', 'jetengine/get-cpt-definition', 'jetengine/get-taxonomy-field-state', 'jetengine/get-post-type-field-state', 'jetengine/definition-schema', 'jetengine/definition-validate', 'jetengine/definition-inventory', 'jetengine/definition-read', 'jetengine/definition-plan' ), 'content' => array( 'jetengine/update-post-meta' ), 'admin' => array( 'jetengine/add-taxonomy-text-field', 'jetengine/add-post-type-text-field' ) ); }
+	public function ability_names() { return array( 'read' => array( 'jetengine/status', 'jetengine/get-post-meta', 'jetengine/list-post-meta', 'jetengine/get-cpt-definition', 'jetengine/get-taxonomy-field-state', 'jetengine/get-post-type-field-state', 'jetengine/definition-schema', 'jetengine/definition-validate', 'jetengine/definition-inventory', 'jetengine/definition-read', 'jetengine/definition-plan', 'jetengine/resource-discover', 'jetengine/resource-inventory' ), 'content' => array( 'jetengine/update-post-meta' ), 'admin' => array( 'jetengine/add-taxonomy-text-field', 'jetengine/add-post-type-text-field' ) ); }
 	public function reversible_contracts() { return array( 'jetengine/update-post-meta' => 'mad4b.rollback.jetengine-post-meta.v1' ); }
 	protected function detect_plugin_version() { return defined( 'JET_ENGINE_VERSION' ) ? JET_ENGINE_VERSION : ''; }
 	public function register_abilities() {
+		$this->add_ability( 'jetengine/resource-discover', 'Discover Native Resource Families', 'resource_discover', array( $this, 'can_read_taxonomy_definition' ) );
+		$this->add_ability( 'jetengine/resource-inventory', 'Inventory Native Resource Family', 'resource_inventory', array( $this, 'can_read_taxonomy_definition' ), $this->schema( array(
+			'family' => array( 'type' => 'string' ), 'offset' => array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 ),
+			'limit' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 200, 'default' => 50 ),
+			'snapshot_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
+		), array( 'family' ) ) );
 		$resource = array( 'resource_kind' => array( 'type' => 'string' ), 'resource_id' => array( 'type' => 'string', 'pattern' => '^[a-zA-Z0-9_-]{1,191}$' ) );
 		$this->add_ability( 'jetengine/definition-inventory', 'Inventory Native JetEngine Definitions', 'definition_inventory', array( $this, 'can_read_taxonomy_definition' ) );
 		$this->add_ability( 'jetengine/definition-read', 'Read Exact JetEngine Definition', 'definition_read', array( $this, 'can_read_taxonomy_definition' ), $this->schema( $resource, array_keys( $resource ) ) );
@@ -56,6 +63,8 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ), 'field' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 191 ), 'value' => $this->json_value_schema(), 'expected_sha256' => array( 'type' => 'string', 'minLength' => 64, 'maxLength' => 64 ), 'allow_create' => array( 'type' => 'boolean', 'default' => false )
 		), array( 'post_id', 'field', 'value' ) ), 'content', false, true, true );
 	}
+	public function resource_discover() { return MAD4B_SCP_Resource_Registry::discover(); }
+	public function resource_inventory( $input ) { return MAD4B_SCP_Resource_Registry::inventory( $input ); }
 	public function definition_inventory() { return MAD4B_SCP_JetEngine_Definition_Plan::inventory(); }
 	public function definition_read( $input ) { return MAD4B_SCP_JetEngine_Definition_Plan::read( $input ); }
 	public function definition_plan( $input ) { return MAD4B_SCP_JetEngine_Definition_Plan::plan( $input ); }
