@@ -711,3 +711,17 @@ event. The first run expected only one denial code for non-autocommit;
 the final test recognizes the original transaction guard's earlier denial
 as well. Production enrollment, live topology acceptance and the typed
 Central transaction finalizer remain pending.
+
+### Original native provider coverage and incremental review
+
+Add `--provider-review` to the existing `live_inventory.py` command. It queries
+Central's existing Company Repair Capability Discovery for every check in the
+original completeness policy and joins the result to the exact inventory scope.
+No second provider registry or operation-name inference. The fleet mode shares
+one Central discovery observation across its individually bound reports.
+A previous report can be used to re-evaluate only affected checks, including
+changes in provider capability fingerprints and dependent checks, even when
+resource counts are unchanged. An absent or ambiguous declaration is explicit;
+no candidate is treated as exact resource resolution, target preflight, grant,
+execution or independent certification. This review does not change existing
+repair jobs, router admission or provider enrollment.

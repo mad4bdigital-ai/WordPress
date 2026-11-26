@@ -224,6 +224,7 @@ if __name__=='__main__':
     selector.add_argument('--all-environments',action='store_true')
     parser.add_argument('--environment',default='staging')
     parser.add_argument('--previous-report',type=Path)
+    parser.add_argument('--provider-review',action='store_true',help='Join existing Original native capability discovery; read only')
     args=parser.parse_args()
     if args.all_remote_staging or args.all_environments:
         if args.previous_report:parser.error('--previous-report requires --company')
@@ -233,5 +234,15 @@ if __name__=='__main__':
         previous=json.loads(args.previous_report.read_text())['inventory_baseline'] if args.previous_report else None
         result=collect(args.company,previous,environment=args.environment)
         ok=True
+    if args.provider_review:
+        from provider_review import observe,project
+        policy=json.loads((ROOT/'wp-content/plugins/mad4b-platform/legacy-mu-tree/company-start-reconcile/policy.json').read_text())
+        capabilities=observe(central,policy)
+        if args.all_remote_staging or args.all_environments:
+            for report in result['reports'].values():
+                report['provider_review']=project(report,policy,capabilities)
+        else:
+            prior=json.loads(args.previous_report.read_text()).get('provider_review',{}).get('baseline') if args.previous_report else None
+            result['provider_review']=project(result,policy,capabilities,prior)
     print(json.dumps(result,ensure_ascii=False,indent=2))
     raise SystemExit(0 if ok else 1)
