@@ -484,3 +484,14 @@ The isolated pricing option namespace fixture uses two synthetic InnoDB
  only in a disposable empty tmpfs database, with no live connection. It does
  not prove concurrent namespace fencing, JetEngine native save or cache
  lifecycle, consumer compatibility, or authorized live migration.
+
+The vendor slug-migration hermetic contract in
+`tests/pricing-vendor-slug-migration-hermetic.php` loads the trusted installed
+JetEngine edit-options-page endpoint with synthetic controller and option
+stubs only. At unchanged separate-with-prefix storage type, the endpoint
+reports a successful definition edit but does not read or migrate old
+option values, even when update_and_delete is requested. The endpoint's
+original manage_options permission callback remains intact. Run against
+both installed vendor files in the isolated PHP build environment. This
+qualifies the observed code branch, not actual persistence or native save,
+and does not authorize a live slug change.

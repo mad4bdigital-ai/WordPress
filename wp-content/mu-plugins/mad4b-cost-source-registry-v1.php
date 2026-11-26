@@ -3,6 +3,7 @@
  * Tenant-scoped reference mappings. No receipt signing or commercial price authority.
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/000-mad4b-pricing-page-context.php';
 final class MAD4B_Cost_Source_Registry_V1 {
  const OPTION='mad4b_cost_source_registry_v1';
  const PAGE='mad4b-cost-source-registry';
@@ -159,7 +160,7 @@ final class MAD4B_Cost_Source_Registry_V1 {
    if(get_option(self::OPTION,[])!==$all)wp_die('Registry readback mismatch');
   }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
   $return=$_POST['return_page']??self::PAGE;
-  if(!in_array($return,[self::PAGE,'dynamic-pricing-controls','etg-dynamic-pricing-controls'],true))$return=self::PAGE;
+  if(!in_array($return,array_merge([self::PAGE],MAD4B_Pricing_Page_Context_V1::COMPATIBILITY_SLUGS),true))$return=self::PAGE;
   wp_safe_redirect(admin_url('admin.php?page='.$return));exit;
  }
  static function page():void {
