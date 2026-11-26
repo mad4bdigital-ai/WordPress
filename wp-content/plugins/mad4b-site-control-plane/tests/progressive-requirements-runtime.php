@@ -453,6 +453,12 @@ $typed['operations'][0]['manifest_metadata']=array('resource_kind'=>'database_ba
 $host=MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($typed);
 check(count($host['rows'])===1&&$host['rows'][0]['manifest_metadata']['target_scope']==='database'&&
  $host['rows'][0]['manifest_metadata']['execution_enabled']===false&&!$host['rows'][0]['available']&&$host['rows'][0]['discovery_only'],'Typed host metadata remains descriptive');
+$nativeSelection=MAD4B_SCP_Progressive_Operation_Discovery::select(['operations'=>$host['rows']],'',null,0,['target_scope'=>'database']);
+check($nativeSelection['match_count']===1&&$nativeSelection['auto_selection']===null
+ &&$nativeSelection['results'][0]['classification']['manifest_execution_state']==='declared_disabled','Native database discovery preserves disabled state without dispatch');
+$nativeGroups=MAD4B_SCP_Progressive_Operation_Discovery::select(['operations'=>$host['rows']],'',null,0,[],'source_family');
+check($nativeGroups['group_count']===1&&$nativeGroups['results'][0]['group']==='mad4b.native-database-operations.v1','Native family grouping derives from observed manifest');
+
 $bad=$typed;$bad['operations'][0]['manifest_metadata']['execution_enabled']='true';
 check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Typed metadata invalid boolean rejected');
 $bad=$typed;$bad['operations'][0]['manifest_metadata']['manifest_sha256']='unknown';

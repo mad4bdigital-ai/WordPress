@@ -23,11 +23,12 @@ final class MAD4B_Company_Native_Recovery_Discovery_V1 {
     public static function register_abilities():void {
         if(!function_exists('wp_register_ability')||!class_exists('MAD4B_Company_Portfolio_Manager_V1',false)
             ||!MAD4B_Company_Portfolio_Manager_V1::staging())return;
-        $descriptor=self::descriptor();
-        if($descriptor===null)return;
-        $ability=$descriptor['name'];
-        if(function_exists('wp_has_ability')&&wp_has_ability($ability))return;
-        wp_register_ability($ability,$descriptor['definition']);
+        foreach([self::descriptor(),self::catalog_descriptor()] as $descriptor){
+            if($descriptor===null)continue;
+            $ability=$descriptor['name'];
+            if(function_exists('wp_has_ability')&&wp_has_ability($ability))continue;
+            wp_register_ability($ability,$descriptor['definition']);
+        }
     }
     private static function descriptor():?array {
         $id=self::operation();
@@ -44,6 +45,47 @@ final class MAD4B_Company_Native_Recovery_Discovery_V1 {
                 'mcp'=>['public'=>false,'type'=>'tool','surface'=>'read'],
                 'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]],
         ]];
+    }
+    private static function catalog_descriptor():?array {
+        $core='MAD4B_SCP_Progressive_Operation_Discovery';
+        if(!class_exists($core,false)||!is_callable([$core,'native_operation_catalog']))return null;
+        $facets=array_values($core::facet_fields());
+        return ['name'=>'mad4b/company-native-operation-discover','definition'=>[
+            'label'=>'Company Native Operation Discovery',
+            'description'=>'Discover native Database Management, Recovery and other operation families from the current first-party catalog. Filter by provider, resource kind, source family and setup state. Read only.',
+            'category'=>'mad4b-read','permission_callback'=>[__CLASS__,'permission'],
+            'execute_callback'=>[__CLASS__,'discover'],
+            'input_schema'=>['type'=>'object','additionalProperties'=>false,'properties'=>[
+                'query'=>['type'=>'string','maxLength'=>160],
+                'filters'=>['type'=>'object','additionalProperties'=>false,'properties'=>array_fill_keys($facets,['type'=>'string','maxLength'=>160])],
+                'group_by'=>['type'=>'string','enum'=>$facets],
+                'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>$core::MAX_PAGE_SIZE],
+                'offset'=>['type'=>'integer','minimum'=>0]]],
+            'output_schema'=>['type'=>'object','additionalProperties'=>true],
+            'meta'=>['public'=>false,'show_in_rest'=>false,'mcp'=>['public'=>false,'type'=>'tool','surface'=>'read'],
+                'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]]]];
+    }
+    public static function discover($input=[]){
+        if(!self::permission())return new WP_Error('mad4b_recovery_read_denied','Central administrative read permission required',['status'=>403]);
+        $descriptor=self::catalog_descriptor();
+        if($descriptor===null)return new WP_Error('mad4b_native_catalog_unavailable','Original discovery service unavailable',['status'=>503]);
+        $core='MAD4B_SCP_Progressive_Operation_Discovery';
+        $facets=$core::facet_fields();
+        if(!is_array($input)||array_diff(array_keys($input),['query','filters','group_by','limit','offset'])
+            ||!is_string($input['query']??'')||strlen($input['query']??'')>160
+            ||!is_array($input['filters']??[])||!is_string($input['group_by']??'')
+            ||(($input['group_by']??'')!==''&&!in_array($input['group_by'],$facets,true))
+            ||(isset($input['limit'])&&(!is_int($input['limit'])||$input['limit']<1||$input['limit']>$core::MAX_PAGE_SIZE))
+            ||(isset($input['offset'])&&(!is_int($input['offset'])||$input['offset']<0)))
+            return new WP_Error('mad4b_native_catalog_input_invalid','Invalid discovery parameters',['status'=>422]);
+        foreach($input['filters']??[] as $k=>$v)
+            if(!in_array($k,$facets,true)||!is_string($v)||strlen($v)>160)
+                return new WP_Error('mad4b_native_catalog_filter_invalid','Invalid catalog facet',['status'=>422]);
+        $catalog=$core::native_operation_catalog();
+        $result=$core::select($catalog,$input['query']??'',$input['limit']??null,$input['offset']??0,
+            $input['filters']??[],$input['group_by']??'');
+        return $result+['source_state'=>$catalog['state'],'source_observed_at'=>$catalog['observed_at']??null,
+            'authorizing'=>false,'execution_ready'=>false,'complete_external_coverage_proven'=>false];
     }
     public static function status($input=[]){
         if(!self::permission())return new WP_Error('mad4b_recovery_read_denied','Central administrative read permission required',['status'=>403]);

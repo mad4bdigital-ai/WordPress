@@ -311,6 +311,18 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         return self::native_host_rows(json_decode($raw,true));
     }
 
+    /** Narrow Company Manager inventory view of the existing native catalog.
+     * Same validated projection and freshness checks as federated discovery.
+     */
+    public static function native_operation_catalog():array {
+        if(!class_exists('MAD4B_SCP_Policy',false)||MAD4B_SCP_Policy::can_admin()!==true
+            ||MAD4B_SCP_Policy::can_read()!==true)
+            return ['state'=>'SOURCE_PERMISSION_REQUIRED','operations'=>[],'authorizing'=>false];
+        $host=self::native_host_observation();
+        return ['state'=>$host['state'],'operations'=>$host['rows'],'observed_at'=>$host['observed_at']??null,
+            'authorizing'=>false];
+    }
+
     /** Aggregate observed setup facts, not a dispatch or authorization decision. */
     private static function native_setup_review($id,$metadata,$central,$finalizer,$recovery) {
         $format=$metadata['command_format']??null;

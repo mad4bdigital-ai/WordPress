@@ -21,3 +21,13 @@ ck($row['name']==='mad4b/'.str_replace('.','-',$source::OPERATION).'-status','ab
 ck($def['meta']['annotations']['readonly']===true&&$def['meta']['mcp']['surface']==='read'&&$def['meta']['mcp']['public']===false,'private read descriptor');
 ck($def['permission_callback']===[$c,'permission']&&$def['execute_callback']===[$c,'status'],'original permission and status callbacks bound');
 ck($def['input_schema']['additionalProperties']===false,'no caller provided operation or target accepted');
+
+$catalog=new ReflectionMethod($c,'catalog_descriptor');
+ck($catalog->invoke(null)===null,'catalog absent means no catalog descriptor');
+require $root.'/mad4b-site-control-plane/includes/class-mad4b-scp-progressive-operation-discovery.php';
+$disc=MAD4B_SCP_Progressive_Operation_Discovery::class;
+$spec=$catalog->invoke(null)['definition'];
+ck($spec['input_schema']['properties']['group_by']['enum']===$disc::facet_fields(),'group schema uses actual core facets');
+ck(array_keys($spec['input_schema']['properties']['filters']['properties'])===$disc::facet_fields(),'filters dynamically use actual core facets');
+ck($spec['meta']['annotations']['readonly']===true&&$spec['permission_callback']===[$c,'permission'],'native catalog remains private read');
+ck($disc::native_operation_catalog()['state']==='SOURCE_PERMISSION_REQUIRED','core catalog accessor denies missing admin context');
