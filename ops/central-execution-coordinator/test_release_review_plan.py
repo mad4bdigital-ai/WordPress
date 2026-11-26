@@ -67,4 +67,27 @@ class OriginalGuardHandoffTests(unittest.TestCase):
         self.assertEqual(r['original_router']['code'],'local_git_head_drift')
         self.assertIsNone(r['original_guard_review_handoff'])
 
+class GuardBehaviorEvidenceTests(unittest.TestCase):
+    make=OriginalGuardHandoffTests.make
+    def receipt(self,v):
+        return {'contract':'mad4b.original-guard-behavioral-review-observation.v1',
+            'source_transition_review_sha256':v['review_sha256'],'test_counts':{'fixture':3},
+            'artifact_sha256':{'fixture.log':'a'*64},'independent_certification':False,
+            'authorizing':False,'baseline_changed':False,'release_approved':False,'runtime_modified':False}
+    def test_exact_evidence_binds_handoff_without_authority(self):
+        from release_review_plan import attach_original_guard_review,attach_guard_behavior_review,canonical,digest
+        r,v=self.make();attach_original_guard_review(r,v);native=dict(r['original_router'])
+        attach_guard_behavior_review(r,self.receipt(v));e=r['original_guard_behavior_review'];h=dict(r['original_guard_review_handoff']);sha=h.pop('handoff_sha256')
+        self.assertEqual(e['state'],'MATCHED_REPORTED_TEST_EVIDENCE');self.assertEqual(sha,digest(canonical(h)))
+        self.assertFalse(e['artifact_digests_verified']);self.assertFalse(e['independent_certification_verified']);self.assertFalse(e['full_behavioral_coverage_verified']);self.assertFalse(h['authorizing']);self.assertFalse(h['operation_registered']);self.assertEqual(r['original_router'],native)
+    def test_stale_or_authorizing_receipts_rejected(self):
+        from release_review_plan import attach_original_guard_review,attach_guard_behavior_review
+        for change in ({'source_transition_review_sha256':'0'*64},{'authorizing':True},{'test_counts':{'fixture':True}},{'artifact_sha256':{'fixture.log':'bad'}}):
+            r,v=self.make();attach_original_guard_review(r,v);before=dict(r['original_guard_review_handoff']);e=self.receipt(v);e.update(change);attach_guard_behavior_review(r,e)
+            self.assertEqual(r['original_guard_behavior_review']['state'],'EVIDENCE_INVALID_OR_STALE');self.assertEqual(r['original_guard_review_handoff'],before)
+    def test_missing_receipt_not_claimed(self):
+        from release_review_plan import attach_original_guard_review,attach_guard_behavior_review
+        r,v=self.make();attach_original_guard_review(r,v);attach_guard_behavior_review(r,None)
+        self.assertEqual(r['original_guard_behavior_review']['state'],'EVIDENCE_NOT_SUPPLIED')
+
 if __name__=='__main__':unittest.main()

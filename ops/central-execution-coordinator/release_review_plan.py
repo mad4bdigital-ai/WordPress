@@ -6,7 +6,7 @@ from diagnostic_execution_contract import release_review as execution_observatio
 from release_impact_review import review
 from unified_source_inventory import run as source_inventory, source_observation
 from release_snapshot_review import check as snapshot_review
-from guard_baseline_review import safe_observe as guard_baseline_review, lifecycle_observe, original_guard_transition_observe, ORIGINAL_TRANSITION_CONTRACT, canonical, digest, PROPOSED_OPERATION
+from guard_baseline_review import safe_observe as guard_baseline_review, lifecycle_observe, original_guard_transition_observe, ORIGINAL_TRANSITION_CONTRACT, canonical, digest, PROPOSED_OPERATION, trusted_control
 BASE=Path('/opt/mad4b/operations/execution-preflight')
 ROUTER=Path('/opt/mad4b-company-provisioning/bin/mad4b-release-router')
 HISTORICAL_INDEX=Path('/opt/mad4b-company-provisioning/local-git/selected-unified-control-plane-candidate.json')
@@ -58,7 +58,37 @@ def attach_original_guard_review(result, observation):
     return result
 
 
-def run(site):
+def attach_guard_behavior_review(result, evidence):
+    """Attach a descriptive test receipt to its exact guard generation only.
+
+    A receipt is self-reported review evidence, not an independent certificate.
+    Do not change the original router verdict or infer authorization.
+    """
+    handoff=result.get('original_guard_review_handoff')
+    state='EVIDENCE_NOT_SUPPLIED' if evidence is None else 'EVIDENCE_INVALID_OR_STALE'
+    summary={'state':state,'review_only':True,'authorizing':False,
+             'independent_certification_verified':False,'full_behavioral_coverage_verified':False}
+    if isinstance(handoff,dict) and isinstance(evidence,dict):
+        counts=evidence.get('test_counts'); artifacts=evidence.get('artifact_sha256')
+        valid=(evidence.get('contract')=='mad4b.original-guard-behavioral-review-observation.v1'
+            and evidence.get('source_transition_review_sha256')==handoff.get('review_sha256')
+            and all(evidence.get(k) is False for k in ('independent_certification','authorizing',
+                'baseline_changed','release_approved','runtime_modified'))
+            and isinstance(counts,dict) and 0<len(counts)<=128
+            and all(isinstance(k,str) and re.fullmatch('[a-z0-9_-]{1,80}',k) and type(v) is int and 0<v<=100000 for k,v in counts.items())
+            and isinstance(artifacts,dict) and 0<len(artifacts)<=128
+            and all(isinstance(k,str) and 0<len(k)<=240 and isinstance(v,str) and re.fullmatch('[a-f0-9]{64}',v) for k,v in artifacts.items()))
+        if valid:
+            summary.update(state='MATCHED_REPORTED_TEST_EVIDENCE',test_counts=dict(counts),
+                evidence_sha256=digest(canonical(evidence)),artifact_digests_verified=False,
+                source_transition_review_sha256=handoff['review_sha256'])
+            request=dict(handoff);request.pop('handoff_sha256',None)
+            request['behavior_review_evidence_sha256']=summary['evidence_sha256']
+            result['original_guard_review_handoff']={**request,'handoff_sha256':digest(canonical(request))}
+    result['original_guard_behavior_review']=summary
+    return result
+
+def run(site, guard_behavior_evidence=None):
     if site not in SITES: raise ValueError('invalid_staging_target')
     source=source_observation()
     head=source['development_head'];selected=source['selected_candidate']
@@ -91,6 +121,7 @@ def run(site):
     except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError):
         guard_review=None
     attach_original_guard_review(result,guard_review)
+    attach_guard_behavior_review(result,guard_behavior_evidence)
     # Preserve existing target selection; use original company registry and readers.
     try:
         sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'company-reconcile/resource-inventory-v1'))
@@ -107,4 +138,16 @@ def run(site):
     return result
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--site',required=True,choices=SITES);a=p.parse_args();print(json.dumps(run(a.site),indent=2))
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--site',required=True,choices=SITES)
+    p.add_argument('--guard-behavior-evidence',type=Path,help='Optional root-controlled, absolute review receipt path; never a certificate')
+    a=p.parse_args()
+    evidence=None
+    if a.guard_behavior_evidence is not None:
+        try:
+            raw=trusted_control(a.guard_behavior_evidence)
+            if len(raw)>262144:raise ValueError('review_receipt_too_large')
+            evidence=json.loads(raw)
+        except (OSError,ValueError,TypeError):
+            evidence={}
+    print(json.dumps(run(a.site,evidence),indent=2))
