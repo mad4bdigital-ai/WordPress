@@ -5,7 +5,7 @@
 if (!defined('ABSPATH')) exit;
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.14';
+ const VERSION='1.0.15';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -437,6 +437,62 @@ final class MAD4B_Cache_Lifecycle_V1 {
    if(apply_filters('wpml_current_language',null)!==$language)do_action('wpml_switch_language',$language);
   }
  }
+ /** Indexed, tenant-local head. Never consume through the options cache.
+  * No public operation registration or cache-key binding is provided here.
+  */
+ private static function resource_generation_option(int $id):string {
+  return 'mad4b_cache_resource_generation_v1_post_meta_'.$id;
+ }
+ private static function generation_row(int $id,bool $lock):?array {
+  global $wpdb;
+  if($id<1||!is_string($wpdb->options??null)||$wpdb->options!==$wpdb->prefix.'options'||
+     !preg_match('/^[A-Za-z0-9_]+$/D',$wpdb->options))return null;
+  $name=self::resource_generation_option($id);
+  $rows=$wpdb->get_results($wpdb->prepare(
+   "SELECT option_name,option_value,autoload FROM {$wpdb->options} WHERE option_name=%s LIMIT 2".($lock?' FOR UPDATE':''),$name),ARRAY_A);
+  if($wpdb->last_error||!is_array($rows)||count($rows)>1)return null;
+  if(!$rows)return ['state'=>'HEAD_ABSENT'];
+  $r=$rows[0];
+  if(($r['option_name']??null)!==$name||($r['autoload']??null)!=='no'||
+     !is_string($r['option_value']??null)||!preg_match('/^[a-f0-9]{64}$/D',$r['option_value']))return null;
+  return ['state'=>'HEAD_OBSERVED','generation'=>$r['option_value']];
+ }
+ /** Advisory observation outside a transaction, not a provider key epoch
+  * certification. Absent is not a valid generation, and errors are distinct.
+  */
+ public static function observe_resource_generation(int $id):array {
+  $out=['contract'=>'mad4b.resource-cache-generation-observation.v1','post_id'=>$id,
+   'authorizing'=>false,'mutation_performed'=>false,'cache_binding_qualified'=>false];
+  $cid=self::ledger_connection(false);
+  if($cid===null)return $out+['state'=>'HEAD_UNAVAILABLE'];
+  $row=self::generation_row($id,false);
+  if($row===null||self::ledger_connection(false)!==$cid)return $out+['state'=>'HEAD_UNAVAILABLE'];
+  return $out+$row;
+ }
+ /** Private participant in the same existing CAS/cache transaction.
+  * A fresh opaque generation is used rather than resetting a counter.
+  * Never starts or commits a transaction; false requires caller rollback.
+  */
+ private static function advance_owned_generation(array $lease,int $id,string $cid):bool {
+  global $wpdb;
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  $row=self::generation_row($id,true);
+  if($row===null)return false;
+  try{$next=bin2hex(random_bytes(32));}catch(Throwable $e){return false;}
+  $name=self::resource_generation_option($id);
+  if(self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  if($row['state']==='HEAD_ABSENT'){
+   $n=$wpdb->query($wpdb->prepare("INSERT INTO {$wpdb->options} (option_name,option_value,autoload) VALUES (%s,%s,'no')",$name,$next));
+  }else{
+   if($row['generation']===$next)return false;
+   $n=$wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND BINARY option_value=BINARY %s AND autoload='no'",$next,$name,$row['generation']));
+  }
+  if($n!==1||$wpdb->last_error||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  $observed=self::generation_row($id,true);
+  return $observed===['state'=>'HEAD_OBSERVED','generation'=>$next]&&
+   self::ledger_connection(true)===$cid&&!is_wp_error($guard::observe_owned_transaction($lease));
+ }
  /** Participate in the existing guard-owned transaction. No begin, commit,
   * rollback, hooks, cache deletion or provider call. Caller must abort on
   * false. Only the original route option and READY intents are accepted.
@@ -479,7 +535,8 @@ final class MAD4B_Cache_Lifecycle_V1 {
     $next,self::OPTION,$raw));
   if($n!==1||$wpdb->last_error||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
   $observed=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",self::OPTION));
-  return !$wpdb->last_error&&$observed===$next&&self::ledger_connection(true)===$cid&&!is_wp_error($guard::observe_owned_transaction($lease));
+  if($wpdb->last_error||$observed!==$next||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  return self::advance_owned_generation($lease,$postId,$cid);
  }
  public static function queue_urls($urls,$reason='content_change'){
   $safe=array_values(array_unique(array_filter($urls,[__CLASS__,'safe_url'])));if(!$safe)return [];

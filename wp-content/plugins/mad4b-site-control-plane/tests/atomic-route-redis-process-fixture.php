@@ -40,10 +40,14 @@ if($phase==='seed'){
 [$id,$mid]=get_option('fixture_atomic_ids');
 $key=$c::key($url);
 $observer=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
-$state=static function($db)use($wpdb,$c,$mid){
+$headName='mad4b_cache_resource_generation_v1_post_meta_'.$id;
+$head=static function($db)use($wpdb,$headName){
+ return $db->get_row($db->prepare("SELECT option_name,option_value,autoload FROM {$wpdb->options} WHERE option_name=%s",$headName),ARRAY_A);
+};
+$state=static function($db)use($wpdb,$c,$mid,$head){
  $v=$db->get_var($db->prepare("SELECT meta_value FROM {$wpdb->postmeta} WHERE meta_id=%d",$mid));
  $r=$db->get_var($db->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$c::OPTION));
- return [$v,$r];
+ return [$v,$r,$head($db)];
 };
 $read=static fn()=>$c::read_route_ledger();
 $hook=static function()use($c,$url,$key){
@@ -52,7 +56,7 @@ $hook=static function()use($c,$url,$key){
   update_option('fixture_delivery_calls',1+(int)get_option('fixture_delivery_calls'),false);
  });
 };
-$exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,$mid,$field,$url,$key,$guard){
+$exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,$mid,$field,$url,$key,$guard,$head){
  // Fixture-only SQL, fixed synthetic row and known fixture database. No runtime write adapter.
  $original=$state($observer);
  $intent=$c::build_route_intents([$url],'original_rate_title_cas');
@@ -74,6 +78,9 @@ $exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,
   $rows=maybe_unserialize($original[1]);
   $next=array_replace($rows,$intent);
   ck($c::persist_owned_route_intents($lease,$intent,$id),'original cache participant persists intent');
+  $pendingHead=$head($wpdb);
+  ck(is_array($pendingHead)&&$pendingHead['autoload']==='no'&&preg_match('/^[a-f0-9]{64}$/D',$pendingHead['option_value'])&&$pendingHead!==$original[2],'indexed resource generation changes inside source transaction');
+  ck($c::observe_resource_generation($id)['state']==='HEAD_UNAVAILABLE','advisory head read never consumes caller transaction');
   ck($state($observer)===$original,'independent connection sees neither uncommitted change');
   if($fault==='ledger')throw new RuntimeException('injected fixture ledger failure');
   ck(MAD4B_SCP_Schema::wordpress_typed_storage_status()['observation_sha256']===$physical['observation_sha256'],'native storage evidence remains stable before commit');
@@ -83,7 +90,9 @@ $exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,
  ck(is_wp_error($guard::observe_owned_transaction($lease)),'completed lease cannot be observed as active');
   $actual=$state($observer);$committedRows=maybe_unserialize($actual[1]);
   $object=$committedRows['object:post_meta:'.$id]??[];
-  ck($actual[0]===serialize($to)&&$committedRows[$key]===$next[$key]&&($object['state']??null)==='OBJECT_INVALIDATION_PENDING'&&$object['post_id']===$id&&$object['route_keys']===[$key],'independent connection observes source route and object intents');
+  ck($actual[0]===serialize($to)&&$committedRows[$key]===$next[$key]&&($object['state']??null)==='OBJECT_INVALIDATION_PENDING'&&$object['post_id']===$id&&$object['route_keys']===[$key]&&$actual[2]===$pendingHead,'independent connection observes source route object intents and generation');
+  $e=$c::observe_resource_generation($id);
+  ck($e['generation']===$actual[2]['option_value']&&!$e['authorizing']&&!$e['cache_binding_qualified'],'committed head observation is not authority or binding proof');
  }catch(Throwable $e){
   if((string)$wpdb->get_var('SELECT @@in_transaction')==='1')ck($guard::rollback($lease)===true,'original guard rolls back fixture transaction');
   if($fault===''||$e->getMessage()!=='injected fixture '.$fault.' failure')throw $e;
@@ -93,9 +102,21 @@ $exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,
 switch($phase){
  case 'seed':
   foreach([$wpdb->postmeta,$wpdb->options] as $table)ck($wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table))==='InnoDB','transactional fixture table '.$table);
-  ck($state($observer)===[serialize($before),serialize([])],'initial physical state');break;
+  ck($state($observer)===[serialize($before),serialize([]),null],'initial physical state');
+  ck($c::observe_resource_generation($id)['state']==='HEAD_ABSENT','missing head is not a generation');break;
  case 'fault-content':$exchange($before,$after,'content');break;
  case 'fault-ledger':$exchange($before,$after,'ledger');break;
+ case 'fault-head':
+  ck($wpdb->query($wpdb->prepare("INSERT INTO {$wpdb->options} (option_name,option_value,autoload) VALUES (%s,%s,'no')",$headName,'invalid'))===1,'fixture malformed head inserted');
+  $original=$state($observer);
+  $lease=$guard::begin('fixture_atomic_route',['outbox'],true);
+  ck(is_array($lease),'malformed head test owns transaction');
+  ck($wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE meta_id=%d",serialize($after),$mid))===1,'fixture source changed before head failure');
+  ck(!$c::persist_owned_route_intents($lease,$c::build_route_intents([$url],'original_rate_title_cas'),$id),'malformed head rejects cache participant');
+  ck($guard::rollback($lease)===true&&$state($observer)===$original,'head failure rolls back source and ledger');
+  ck($c::observe_resource_generation($id)['state']==='HEAD_UNAVAILABLE','malformed head never supplies generation');
+  ck($wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name=%s",$headName))===1,'fixture malformed head removed');
+  break;
  case 'commit':
   ck(get_option($c::OPTION)===[],'warm old option before commit');
   ck(get_post_meta($id,$field,true)===$before,'warm old metadata before commit');
@@ -104,7 +125,11 @@ switch($phase){
  case 'observe':
   ck($state($observer)[0]===serialize($after)&&$read()[$key]['delivery_state']==='READY','fresh process recovers committed source and pending intent');
   ck(get_option($c::OPTION)===[]&&(int)get_option('fixture_delivery_calls')===0,'stale cached ledger and zero dispatch');
-  ck(get_post_meta($id,$field,true)===$before,'fresh process sees stale shared metadata before recovery');break;
+  ck(get_post_meta($id,$field,true)===$before,'fresh process sees stale shared metadata before recovery');
+  $current=$head($observer);
+  wp_cache_set($headName,'stale-fake-head','options',120);
+  ck($c::observe_resource_generation($id)['generation']===$current['option_value'],'head observation ignores stale options cache');
+  ck($c::observe_resource_generation($id+100000)['state']==='HEAD_ABSENT','unrelated head not created');break;
  case 'supersede':
   $pending=$read()['object:post_meta:'.$id];
   $rev=$read()[$key]['revision'];
@@ -124,8 +149,14 @@ switch($phase){
   $hook();$out=$c::recover_ready_delivery();
   ck($out['entered']===0&&(int)get_option('fixture_delivery_calls')===1,'no replay after independent process');
   ck(get_option($c::OPTION)===$read()&&$state($observer)[0]===serialize($after)&&get_post_meta($id,$field,true)===$after,'corrected source and ledger independently observed');break;
+ case 'fault-existing-head':
+  $existing=$head($observer);
+  $exchange($after,$before,'ledger');
+  ck($head($observer)===$existing,'rollback preserves existing generation exactly');
+  ck($c::observe_resource_generation($id)['generation']===$existing['option_value'],'existing generation remains observable after rollback');
+  break;
  case 'inverse':
-  $exchange($after,$before);ck($read()[$key]['delivery_state']==='READY','inverse creates distinct ready intent');break;
+  $priorHead=$head($observer);$exchange($after,$before);ck($read()[$key]['delivery_state']==='READY'&&$head($observer)!==$priorHead,'inverse creates distinct ready intent and fresh generation');break;
  case 'inverse-confirm':
   $hook();$out=$c::recover_ready_delivery();
   ck($out['returned']===1&&(int)get_option('fixture_delivery_calls')===2,'inverse intent delivered independently');
