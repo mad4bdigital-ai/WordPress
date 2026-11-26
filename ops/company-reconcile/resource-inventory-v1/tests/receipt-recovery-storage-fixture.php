@@ -63,6 +63,16 @@ function recovery_phase($phase){
   $db=connection();ck(recovery_raw($db)===$c,'history independent bytes all seven rows');
   try{MAD4B_Fixture_Native_Transaction::apply($db,$names,$c,$c);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
   catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_ATOMIC_TRANSACTION_REQUIRED','shared atomic adapter rejects absent transaction');}
+  $db->query("INSERT INTO fixture_options(option_name,option_value,autoload) VALUES ('Fixture_Alias_Probe','test','off'),('fixture_size_probe',REPEAT('a',1048577),'off')");
+  try{
+   foreach(['fixture_alias_probe','fixture_size_probe'] as $name){
+    try{MAD4B_Fixture_Native_Transaction::rows($db,['probe'=>$name]);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+    catch(RuntimeException $e){ck($e->getMessage()==='ORIGINAL313_ATOMIC_ROW_IDENTITY_OR_SIZE_MISMATCH','source atomic reader rejects '.$name);}
+   }
+   try{MAD4B_Fixture_Native_Transaction::rows($db,['probe'=>'fixture_size_probe'],true);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+   catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_ATOMIC_TRANSACTION_REQUIRED','source atomic lock requires active transaction');}
+  }finally{$db->query("DELETE FROM fixture_options WHERE option_name IN ('Fixture_Alias_Probe','fixture_size_probe')");}
+
   $db->close();
   require __DIR__.'/class-mad4b-original313-option-storage-preflight.php';
   require __DIR__.'/class-mad4b-original313-receipt-only-finalizer.php';
