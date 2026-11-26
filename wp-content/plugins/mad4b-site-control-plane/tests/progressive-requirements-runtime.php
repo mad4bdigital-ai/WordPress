@@ -593,7 +593,7 @@ $restgraph=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,
 check($restgraph['match_count']===0,'Hidden REST ability must not be linked');
 if(true){
 class MAD4B_SCP_Capability_Descriptor_Registry {
- public static function describe($name){return array('ability_name'=>$name,'authority_snapshot_is_grant'=>false,'execution_lane'=>'read','readonly'=>true);}
+ public static function describe($name){return array('ability_name'=>$name,'authority_snapshot_is_grant'=>false,'execution_lane'=>'read','readonly'=>true,'input_schema_sha256'=>str_repeat('a',64),'classification_sha256'=>'invalid');}
 }
 class MAD4B_SCP_Unified_Capability_Gateway {
  public static function describe_execution($d){return array('state'=>'governed_dispatch','dispatch_tool'=>'mad4b/read-execute');}
@@ -727,6 +727,18 @@ require_once dirname(__DIR__).'/includes/class-mad4b-scp-server-registration-evi
 if(true){class MAD4B_SCP_Servers {public static function registration_status(){return array('mad4b-read'=>array('registered'=>false,'capability_descriptor_evidence'=>array('blockers'=>array('vendor/create-cruise:descriptor_binding_unverified'))));}}}
 $ad=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'vendor/create-cruise','include_descriptor'=>true,'filters'=>array('source'=>'wordpress_abilities_runtime')));
 check($ad['results'][0]['catalog_admission_evidence']['servers']['mad4b-read']['state']==='DESCRIPTOR_QUARANTINED','Discovery exposes exact original catalog admission blocker');
+$v=$ad['results'][0];
+check($v['catalog_admission_reference']===['ability_name'=>'vendor/create-cruise','relation'=>'target_ability','operation_admission_proven'=>false,'authorizing'=>false],'Admission evidence tied to exact target reference');
+check($v['descriptor_evidence']['input_schema_sha256']===str_repeat('a',64)&&$v['descriptor_evidence']['classification_sha256']===null,'Only valid original schema/classification digests projected');
+check(!$v['descriptor_evidence']['functional_equivalence_proven']&&!$v['descriptor_evidence']['operation_admission_proven'],'Structural evidence never certifies equivalence or execution');
+$ad=MAD4B_SCP_Progressive_Requirements::discover(['federated'=>true,'identity'=>'remote:demo_remote','include_descriptor'=>true,'filters'=>['source'=>'remote_operation_parity']]);
+check($ad['results'][0]['catalog_admission_reference']['relation']==='related_ability'&&!$ad['results'][0]['catalog_admission_reference']['operation_admission_proven'],'Remote relation is not operation admission');
+$GLOBALS['company_fixture_admin']=true;
+$ad=MAD4B_SCP_Progressive_Requirements::discover(['federated'=>true,'identity'=>'company-site-operation:fixture:staging:content.read','include_descriptor'=>true]);
+$v=$ad['results'][0];
+check($v['catalog_admission_reference']['relation']==='planning_interface'&&$v['catalog_admission_reference']['ability_name']==='mad4b/company-site-operation-plan'&&!$v['catalog_admission_reference']['operation_admission_proven']&&!$v['available'],'Planner evidence cannot certify scoped execution');
+unset($GLOBALS['company_fixture_admin']);
+
 $ad=MAD4B_SCP_Progressive_Requirements::discover(array('intent'=>'vendor.create-cruise'));
 check(!isset($ad['results'][0]['catalog_admission_evidence']),'Ordinary discovery remains unchanged');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";

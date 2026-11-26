@@ -170,9 +170,14 @@ final class MAD4B_SCP_Progressive_Requirements {
 		foreach ( $result['results'] as &$row ) {
             if ( '' !== $group || $hierarchy ) continue;
             if(is_array($admission)){
+                $reference=isset($row['target_ability_name'])?'target_ability':(isset($row['related_ability'])?
+                    (($row['capability_family']??'')==='company_site_operations'?'planning_interface':'related_ability'):'declared_executor');
                 $exact=$row['target_ability_name']??$row['related_ability']??$row['executor']??'';
-                if(is_string($exact)&&$exact!=='')
+                if(is_string($exact)&&$exact!==''){
                     $row['catalog_admission_evidence']=MAD4B_SCP_Server_Registration_Evidence::observe_ability_admission($exact,$admission);
+                    $row['catalog_admission_reference']=array('ability_name'=>$exact,'relation'=>$reference,
+                        'operation_admission_proven'=>false,'authorizing'=>false);
+                }
             }
             if(!empty($row['discovery_only'])){
                 if($routing){
@@ -201,6 +206,13 @@ final class MAD4B_SCP_Progressive_Requirements {
 					if(is_array($d)&&($d['ability_name']??'')===$name&&($d['authority_snapshot_is_grant']??null)===false) {
                     $descriptor=$d;
 						$row['descriptor_evidence']=array('state'=>'STRUCTURAL_DESCRIPTOR_OBSERVED','execution_provider'=>$d['execution_provider']??'','execution_lane'=>$d['execution_lane']??'','descriptor_sha256'=>$d['descriptor_sha256']??'','authorizing'=>false);
+                    $row['descriptor_evidence']['ability_name']=$name;
+                    foreach(array('input_schema_sha256','classification_sha256') as $field){
+                        $value=$d[$field]??null;
+                        $row['descriptor_evidence'][$field]=is_string($value)&&preg_match('/^[a-f0-9]{64}$/D',$value)?$value:null;
+                    }
+                    $row['descriptor_evidence']['functional_equivalence_proven']=false;
+                    $row['descriptor_evidence']['operation_admission_proven']=false;
                 }
 				} catch(Throwable $e) {}
 			}
