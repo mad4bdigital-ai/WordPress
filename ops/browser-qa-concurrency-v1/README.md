@@ -96,3 +96,10 @@ original consecutive shared-lock and deferral statements. This is lexical
 evidence only. Their exact bound journal skips are reported separately;
 no admission or certificate completion is inferred from missing skips.
 Interpreter wrappers and indirect dependencies remain outside this view.
+
+The shared slot observation compares the existing lock file's device and
+inode before and after reading the local kernel lock table. It counts
+matching FLOCK holders separately from waiting entries. A missing or
+unreadable observation remains unknown. No lock is acquired or reserved,
+and the instantaneous result must never replace the original acquisition.
+Certificate freshness and dependency parity are not inferred.

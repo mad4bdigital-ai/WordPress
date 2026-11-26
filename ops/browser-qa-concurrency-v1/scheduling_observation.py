@@ -84,7 +84,7 @@ def journal_summary(entries,unit,job,now,start):
             'last_admitted_at':max((s//1000000 for s,a in events if a),default=None),
             'verified_at':None,'journal_is_certificate':False}
 
-def observation(timers,properties,journals,now,load):
+def observation(timers,properties,journals,now,load,slot_busy=None):
     rows=[];jobs=[];seen=set()
     for t in timers:
         unit=t.get('activates','')
@@ -112,7 +112,7 @@ def observation(timers,properties,journals,now,load):
     return {'contract':'mad4b.browser-qa-live-observation.v1','observed_at':now,
         'jobs':sorted(rows,key=lambda x:x['unit']),'observed_job_count':len(rows),
         'coverage':'direct coordinator services in manager timer list; journal window 24h, bounded tail',
-        'slot_observed':False,'review':review(jobs,now,slot_busy=None,load=load),
+        'slot_observed':slot_busy is not None,'review':review(jobs,now,slot_busy=slot_busy,load=load),
         'authorizing':False,'execution_performed':False}
 
 def read_command(args):
@@ -139,7 +139,10 @@ def observe():
         if not coordinator_job(p) and path not in workers:continue
         raw=read_command(['journalctl','-u',unit,'--since=@'+str(now-86400),'--until=@'+str(now),'--no-pager','-n','512','-o','json','--output-fields=MESSAGE,_SYSTEMD_UNIT,__REALTIME_TIMESTAMP'])
         journals[unit]=[json.loads(line) for line in raw.splitlines() if line.startswith('{')]
-    result=observation(timers,props,journals,now,os.getloadavg()[0])
+    from slot_observation import observe as observe_slot
+    slot=observe_slot()
+    result=observation(timers,props,journals,now,os.getloadavg()[0],slot_busy=slot['slot_busy'])
+    result['slot_observation']=slot
     result['direct_worker_observation']=direct_observation(timers,props,journals,workers,now)
     result['direct_worker_count']=len(result['direct_worker_observation'])
     result['coverage']+='; direct shell worker declarations reported separately, no indirect dependency discovery'
