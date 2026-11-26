@@ -21,6 +21,7 @@ require __DIR__.'/broker.php';
 require __DIR__.'/class-mad4b-scp-database-transaction-guard.php';
 require __DIR__.'/receipt-readback.php';
 require __DIR__.'/storage-transition.php';
+require __DIR__.'/fixture-native-transaction.php';
 require __DIR__.'/storage-adapter.php';
 $id=str_repeat('d',32);
 $reader=MAD4B_Original313_Database_Receipt_Readback_V1::class;

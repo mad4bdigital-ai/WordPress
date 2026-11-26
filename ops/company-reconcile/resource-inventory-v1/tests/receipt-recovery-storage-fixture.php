@@ -17,31 +17,12 @@ function recovery_expected(){
  return [$a,$b,$c];
 }
 function recovery_raw($db,$lock=false){
- $out=[];
- foreach(recovery_names() as $k=>$name){
-  $st=$db->prepare('SELECT option_value,autoload FROM fixture_options WHERE option_name=?'.($lock?' FOR UPDATE':''));
-  $st->bind_param('s',$name);$st->execute();$st->bind_result($v,$a);
-  $out[$k]=$st->fetch()===true?['bytes'=>$v,'autoload'=>$a]:null;$st->close();
- }
- return $out;
+ return MAD4B_Fixture_Native_Transaction::rows($db,recovery_names(),$lock);
 }
+
 function recovery_append($phase,$before,$after,$inject=false,$observe_wait=false){
- global $wpdb;
- if($wpdb->options!=='fixture_options'||MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)
-  throw new RuntimeException('FIXTURE_SCOPE_CHANGED');
- $writer=MAD4B_SCP_Database_Topology::assert_write_ready(true);
- if(is_wp_error($writer))throw new RuntimeException('FIXTURE_WRITER_NOT_READY');
- $db=connection();
- $session=$db->query('SELECT CONNECTION_ID() AS id,DATABASE() AS db,@@hostname AS host,@@port AS port,@@read_only AS ro,@@autocommit AS ac')->fetch_assoc();
- try{
-  if($session['db']!==$writer['database_name']||$session['host']!==$writer['server_hostname']||
-    (int)$session['port']!==$writer['server_port']||(int)$session['ro']!==0||(int)$session['ac']!==1)
-   throw new RuntimeException('FIXTURE_WRITER_CHANGED');
-  $engine=$db->query("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='fixture_options'")->fetch_row();
-  if(($engine[0]??null)!=='InnoDB')throw new RuntimeException('FIXTURE_NOT_TRANSACTIONAL');
-  $db->begin_transaction();$committing=false;
-  try{
-   $review=MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::review($phase,$before,$after,recovery_raw($db,true));
+ return MAD4B_Fixture_Native_Transaction::run(recovery_names(),$after,function($db,$observed)use($phase,$before,$after,$inject,$observe_wait){
+   $review=MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::review($phase,$before,$after,$observed);
    if($review['state']==='CONFLICT_OR_PARTIAL')throw new RuntimeException('FIXTURE_RECOVERY_CONFLICT');
    if($review['state']==='EXACT_PREIMAGE'){
     $k=$review['append_role'];$name=recovery_names()[$k];$v=$after[$k]['bytes'];
@@ -59,16 +40,10 @@ function recovery_append($phase,$before,$after,$inject=false,$observe_wait=false
      ck((int)$wait[0]===1,'history engine observed concurrent lock wait');
     }
    }
-   if($db->query('SELECT CONNECTION_ID() AS id,DATABASE() AS db,@@hostname AS host,@@port AS port,@@read_only AS ro,@@autocommit AS ac')->fetch_assoc()!==$session)
-    throw new RuntimeException('FIXTURE_WRITER_CHANGED');
-   $committing=true;$db->commit();
-   return $review['state']==='ALREADY_MATCHED'?'ALREADY_MATCHED':'COMMITTED';
-  }catch(Throwable $e){
-   if($committing)throw new RuntimeException('FIXTURE_RECOVERY_COMMIT_UNCERTAIN',0,$e);
-   $db->rollback();throw $e;
-  }
- }finally{$db->close();}
+   return $review['state'];
+ });
 }
+
 function recovery_phase($phase){
  [$a,$b,$c]=recovery_expected();$names=recovery_names();
  if($phase==='history_seed'){
