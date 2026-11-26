@@ -274,7 +274,7 @@ final class MAD4B_SCP_Resource_Registry {
 	/** Direct, local post dependencies. Candidate membership is not a
 	 * prediction of what a mutation will actually change.
 	 */
-	public static function inspect_owned_post_dependencies(string $id,array $lease):array {
+	public static function inspect_owned_post_dependencies(string $id,array $lease,bool $endpoints=false):array {
 		global $wpdb,$wp_filter;
 		$guard='MAD4B_SCP_Database_Transaction_Guard';
 		$hold=['state'=>'READBACK_UNAVAILABLE','authorizing'=>false];
@@ -347,6 +347,15 @@ final class MAD4B_SCP_Resource_Registry {
 							$key=$rid.':'.$p.':'.$c;
 							if(isset($seen[$key]))$blockers['duplicate_relation_edge']=true;
 							$seen[$key]=true;$add('jetengine.relation',$key,'physical_relation_membership');
+							if($endpoints){
+								$other=$side==='parent'?$c:$p;
+								$decl=$rel->get_args(($side==='parent'?'child':'parent').'_object');
+								if(!is_string($decl)||!preg_match('/^posts::([a-z0-9_-]{1,20})$/D',$decl,$match)){$blockers['endpoint_provider_unqualified']=true;continue;}
+								$peer=$wpdb->get_row($wpdb->prepare("SELECT ID,post_type FROM {$wpdb->posts} WHERE ID=%d",(int)$other),ARRAY_A);
+								if($wpdb->last_error||(string)($peer['ID']??'')!==$other||($peer['post_type']??null)!==$match[1]||!post_type_exists($match[1])){$blockers['endpoint_identity_unverified']=true;continue;}
+								$add('wordpress.post',$other,'physical_relation_endpoint');
+							}
+
 						}
 					}
 				}

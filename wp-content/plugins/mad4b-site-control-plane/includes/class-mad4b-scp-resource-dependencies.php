@@ -170,11 +170,46 @@ final class MAD4B_SCP_Resource_Dependencies {
 	}
 
 	/** Read-only instance discovery; existing definition graph stays separate. */
+	/** Bounded breadth-first traversal of verified post endpoints.
+	 * Membership links are not mutation prerequisites or execution order.
+	 */
+	private static function walk_post_instances(string $id,array $lease,int $depth):array {
+		$root='wordpress.post:'.$id;$queue=[[$id,0]];$queued=[$root=>true];
+		$nodes=[];$links=[];$expanded=[];$blockers=[];
+		while($queue){
+			[$post,$level]=array_shift($queue);$from='wordpress.post:'.$post;
+			$direct=MAD4B_SCP_Resource_Registry::inspect_owned_post_dependencies($post,$lease,true);
+			if(($direct['state']??null)!=='DIRECT_CANDIDATES_OBSERVED')return ['state'=>'READBACK_UNAVAILABLE'];
+			$expanded[$from]=$level;
+			foreach($direct['blockers'] as $b)$blockers[$from.':'.$b]=true;
+			foreach($direct['members'] as $m){
+				$key=$m['resource_type'].':'.$m['resource_id'];
+				if(!isset($nodes[$key])){
+					if(count($nodes)>=20){$blockers['global_candidate_limit']=true;continue;}
+					$nodes[$key]=['resource_type'=>$m['resource_type'],'resource_id'=>$m['resource_id']];
+				}
+				if($key!==$from)$links[$from.'>'.$key]=['from'=>$from,'to'=>$key,'basis'=>$m['basis']];
+				if($m['resource_type']!=='wordpress.post'||isset($queued[$key]))continue;
+				if($level>=$depth){$blockers['depth_frontier']=true;continue;}
+				$queued[$key]=true;$queue[]=[$m['resource_id'],$level+1];
+			}
+		}
+		ksort($nodes,SORT_STRING);ksort($links,SORT_STRING);ksort($expanded,SORT_STRING);ksort($blockers,SORT_STRING);
+		return ['state'=>'RECURSIVE_CANDIDATES_OBSERVED','root'=>$root,'members'=>array_values($nodes),
+			'membership_links'=>array_values($links),'expanded_posts'=>$expanded,'blockers'=>array_keys($blockers),
+			'depth_limit'=>$depth,'recursive'=>true,'effect_closure_verified'=>false,'authorizing'=>false];
+	}
+	public static function observe_post_instance_graph(string $id,int $depth=2):array {
+		return self::observe_post_instance_internal($id,$depth);
+	}
 	public static function observe_post_instance(string $id):array {
-		$out=['contract'=>'mad4b.resource-direct-instance-dependencies.v1','state'=>'READBACK_UNAVAILABLE',
+		return self::observe_post_instance_internal($id,null);
+	}
+	private static function observe_post_instance_internal(string $id,?int $depth):array {
+		$out=['contract'=>$depth===null?'mad4b.resource-direct-instance-dependencies.v1':'mad4b.resource-recursive-instance-dependencies.v1','state'=>'READBACK_UNAVAILABLE',
 			'authorizing'=>false,'effect_closure_verified'=>false,'execution_ready'=>false,'snapshot_certified'=>false];
 		$guard='MAD4B_SCP_Database_Transaction_Guard';$schema='MAD4B_SCP_Schema';
-		if(!current_user_can('manage_options')||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||
+		if(($depth!==null&&($depth<0||$depth>3))||!current_user_can('manage_options')||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||
 			!is_callable([$guard,'assert_no_external_transaction'])||$guard::assert_no_external_transaction()!==true||
 			!is_callable([$schema,'wordpress_term_resource_storage_status']))return $out;
 		$before=$schema::wordpress_term_resource_storage_status();if(empty($before['ready']))return $out;
@@ -182,14 +217,14 @@ final class MAD4B_SCP_Resource_Dependencies {
 		if(is_wp_error($lease))return $out;
 		$sample=null;$closed=false;
 		try{
-			$sample=MAD4B_SCP_Resource_Registry::inspect_owned_post_dependencies($id,$lease);
-			if($sample!==MAD4B_SCP_Resource_Registry::inspect_owned_post_dependencies($id,$lease))$sample=null;
+			$read=static fn()=>$depth===null?MAD4B_SCP_Resource_Registry::inspect_owned_post_dependencies($id,$lease):self::walk_post_instances($id,$lease,$depth);
+			$sample=$read();if($sample!==$read())$sample=null;
 			$after=$schema::wordpress_term_resource_storage_status();
 			if(empty($after['ready'])||$before['observation_sha256']!==$after['observation_sha256'])$sample=null;
 		}catch(Throwable $e){$sample=null;}
 		finally{$closed=$guard::rollback($lease)===true;}
 		if(!$closed){$out['state']='READBACK_TRANSACTION_UNCERTAIN';return $out;}
-		if(($sample['state']??null)!=='DIRECT_CANDIDATES_OBSERVED')return $out;
+		if(($sample['state']??null)!==($depth===null?'DIRECT_CANDIDATES_OBSERVED':'RECURSIVE_CANDIDATES_OBSERVED'))return $out;
 		$out=array_replace($out,$sample);
 		$out['observation_sha256']=hash('sha256',serialize($out));
 		return $out;
