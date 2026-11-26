@@ -328,6 +328,22 @@ if($phase==='reconcile-postimage'){
   ck(is_array($cr)&&$recovery::observe_typed_resource_postimage_set($ctx['operation_id'],$ct)['state']==='ALL_POSTIMAGE_MATCH','custom metadata set journal-bound postimage');
   ck($reader::observe_committed_resource_set([array_replace($cm,['resource_id'=>'fixture_transport:9999999999'])])['state']==='READBACK_UNAVAILABLE','missing custom object refused');
   ck($reader::observe_committed_resource_set([array_replace($cm,['resource_id'=>'post:'.$id])])['state']==='READBACK_UNAVAILABLE','wrong object type refused');
+  require_once '/package/includes/class-mad4b-scp-resource-dependencies.php';
+  $deps=MAD4B_SCP_Resource_Dependencies::class;
+  $graph=$deps::observe_post_instance((string)$id);
+  $keys=array_map(static fn($m)=>$m['resource_type'].':'.$m['resource_id'],$graph['members']??[]);
+  ck($graph['state']==='DIRECT_CANDIDATES_OBSERVED'&&!$graph['effect_closure_verified']&&!$graph['execution_ready'],'direct instance discovery is nonauthorizing');
+  ck(in_array('wordpress.post:'.$id,$keys,true)&&in_array('jetengine.custom_post_meta:fixture_transport:'.$id,$keys,true),'root and custom storage automatically discovered');
+  ck(count(array_filter($keys,static fn($k)=>str_starts_with($k,'wordpress.term:')))===1,'physical taxonomy membership discovered');
+  ck(in_array('jetengine.relation:903:'.$id.':'.$id2,$keys,true)&&in_array('jetengine.relation:904:'.$id.':'.$id2,$keys,true),'shared and dedicated outgoing edges discovered');
+  ck(in_array('duplicate_relation_edge',$graph['blockers'],true),'duplicate edge reported as blocker');
+  $incoming=$deps::observe_post_instance((string)$id2);
+  ck(in_array('jetengine.relation:903:'.$id.':'.$id2,array_map(static fn($m)=>$m['resource_type'].':'.$m['resource_id'],$incoming['members']),true),'incoming relation discovered');
+  ck(in_array('custom_row_unverified',$incoming['blockers'],true),'registered custom storage without row explicitly unresolved');
+  ck($deps::observe_post_instance((string)$id)['observation_sha256']===$graph['observation_sha256'],'stable direct graph fingerprint');
+  $lease=$guard::begin('fixture_dependencies_nested',['outbox'],true);
+  ck(is_array($lease)&&$deps::observe_post_instance((string)$id)['state']==='READBACK_UNAVAILABLE'&&is_array($guard::observe_owned_transaction($lease)),'discovery preserves caller transaction');
+  ck($guard::rollback($lease)===true,'caller dependency transaction closed');
   $custom->insert(['object_ID'=>$id,'fixture_custom'=>'duplicate']);
   ck($reader::observe_committed_resource_set([$cm])['state']==='READBACK_UNAVAILABLE','duplicate custom rows refused');
   $custom->insert(['object_ID'=>$id2,'fixture_custom'=>'other']);
@@ -335,6 +351,8 @@ if($phase==='reconcile-postimage'){
   ck($reader::observe_committed_resource_set([$other])['state']==='PHYSICAL_SET_SAMPLE_OBSERVED','different exact object remains readable');
   $duplicateOwner=new \Jet_Engine\CPT\Custom_Tables\Meta_Storage($custom,'post','fixture_transport',['fixture_custom']);
   ck($reader::observe_committed_resource_set([$other])['state']==='READBACK_UNAVAILABLE','ambiguous registered storage owners refused');
+  ck(in_array('custom_owner_ambiguous',$deps::observe_post_instance((string)$id2)['blockers'],true),'ambiguous custom owner reported in graph');
+
 
  }
  return;

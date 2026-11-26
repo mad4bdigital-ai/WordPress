@@ -169,6 +169,31 @@ final class MAD4B_SCP_Resource_Dependencies {
 		return array('contract'=>'mad4b.resource-group-plan.v1','group_count'=>count($groups),'ordered_group_count'=>$plan['ordered_count'],'ordered_resource_count'=>array_sum($layer_sizes),'layer_sizes'=>$layer_sizes,'cyclic_groups'=>array_values($cycle_groups),'binding_review_candidates'=>$binding_candidates,'internal_prerequisite_review'=>$unknown_internal,'groups_requiring_review'=>count($blocked),'groups'=>$groups,'group_layers'=>$plan['layers'],'all_edges_preserved'=>true,'complete_graph'=>false,'execution_ready'=>false,'authorizing'=>false);
 	}
 
+	/** Read-only instance discovery; existing definition graph stays separate. */
+	public static function observe_post_instance(string $id):array {
+		$out=['contract'=>'mad4b.resource-direct-instance-dependencies.v1','state'=>'READBACK_UNAVAILABLE',
+			'authorizing'=>false,'effect_closure_verified'=>false,'execution_ready'=>false,'snapshot_certified'=>false];
+		$guard='MAD4B_SCP_Database_Transaction_Guard';$schema='MAD4B_SCP_Schema';
+		if(!current_user_can('manage_options')||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||
+			!is_callable([$guard,'assert_no_external_transaction'])||$guard::assert_no_external_transaction()!==true||
+			!is_callable([$schema,'wordpress_term_resource_storage_status']))return $out;
+		$before=$schema::wordpress_term_resource_storage_status();if(empty($before['ready']))return $out;
+		$lease=$guard::begin('resource_direct_dependencies',['outbox'],true);
+		if(is_wp_error($lease))return $out;
+		$sample=null;$closed=false;
+		try{
+			$sample=MAD4B_SCP_Resource_Registry::inspect_owned_post_dependencies($id,$lease);
+			if($sample!==MAD4B_SCP_Resource_Registry::inspect_owned_post_dependencies($id,$lease))$sample=null;
+			$after=$schema::wordpress_term_resource_storage_status();
+			if(empty($after['ready'])||$before['observation_sha256']!==$after['observation_sha256'])$sample=null;
+		}catch(Throwable $e){$sample=null;}
+		finally{$closed=$guard::rollback($lease)===true;}
+		if(!$closed){$out['state']='READBACK_TRANSACTION_UNCERTAIN';return $out;}
+		if(($sample['state']??null)!=='DIRECT_CANDIDATES_OBSERVED')return $out;
+		$out=array_replace($out,$sample);
+		$out['observation_sha256']=hash('sha256',serialize($out));
+		return $out;
+	}
 	public static function inspect( array $input = array() ) {
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'dependency_access_denied', 'Administrator required.' );
 		$registry = MAD4B_SCP_Resource_Registry::discover(); if ( is_wp_error( $registry ) ) return $registry;

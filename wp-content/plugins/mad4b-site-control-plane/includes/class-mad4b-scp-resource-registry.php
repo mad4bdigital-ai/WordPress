@@ -271,6 +271,92 @@ final class MAD4B_SCP_Resource_Registry {
 			return ['ownership_scope'=>'unclassified','before_sha256'=>$digest,'resource_manifest_sha256'=>$digest];
 		}catch(Throwable $e){return $hold;}
 	}
+	/** Direct, local post dependencies. Candidate membership is not a
+	 * prediction of what a mutation will actually change.
+	 */
+	public static function inspect_owned_post_dependencies(string $id,array $lease):array {
+		global $wpdb,$wp_filter;
+		$guard='MAD4B_SCP_Database_Transaction_Guard';
+		$hold=['state'=>'READBACK_UNAVAILABLE','authorizing'=>false];
+		if(!current_user_can('manage_options')||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||
+			!is_callable([$guard,'observe_owned_transaction'])||is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
+		try{
+			$post=$wpdb->get_row($wpdb->prepare("SELECT ID,post_type FROM {$wpdb->posts} WHERE ID=%d",(int)$id),ARRAY_A);
+			if($wpdb->last_error||(string)($post['ID']??'')!==$id||!post_type_exists($post['post_type']??''))return $hold;
+			$slug=$post['post_type'];$nodes=[];$blockers=[];
+			$add=static function($type,$key,$reason)use(&$nodes,&$blockers){
+				$k=$type.':'.$key;
+				if(isset($nodes[$k]))return;
+				if(count($nodes)>=20){$blockers['candidate_limit']=true;return;}
+				$nodes[$k]=['resource_type'=>$type,'resource_id'=>$key,'basis'=>$reason];
+			};
+			$add('wordpress.post',$id,'root');
+			$terms=$wpdb->get_results($wpdb->prepare(
+				"SELECT tt.term_id,tt.taxonomy FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id WHERE tr.object_id=%d ORDER BY tr.term_taxonomy_id LIMIT 21",(int)$id),ARRAY_A);
+			if($wpdb->last_error||!is_array($terms))return $hold;
+			if(count($terms)>20)$blockers['taxonomy_limit']=true;
+			foreach(array_slice($terms,0,20) as $t){
+				if(!taxonomy_exists($t['taxonomy'])||!preg_match('/^[1-9][0-9]{0,9}$/D',(string)$t['term_id'])){$blockers['taxonomy_unresolved']=true;continue;}
+				$add('wordpress.term',(string)$t['term_id'],'physical_taxonomy_membership');
+			}
+			$customSeen=false;$visited=0;
+			foreach(['get_post_metadata','update_post_metadata'] as $hook){
+				$h=$wp_filter[$hook]??null;if(!$h instanceof WP_Hook)continue;
+				foreach($h->callbacks as $group)foreach($group as $entry){
+					if(++$visited>500){$blockers['metadata_hook_limit']=true;break 3;}
+					$cb=$entry['function']??null;if(!$cb instanceof Closure)continue;
+					$o=(new ReflectionFunction($cb))->getClosureThis();
+					if(is_object($o)&&get_class($o)==='Jet_Engine\\CPT\\Custom_Tables\\Meta_Storage'&&$o->object_type==='post'&&$o->object_slug===$slug)$customSeen=true;
+				}
+			}
+			if($customSeen){
+				if(self::native_custom_post_owner($slug)===null)$blockers['custom_owner_ambiguous']=true;
+				else{
+					$key=$slug.':'.$id;$add('jetengine.custom_post_meta',$key,'registered_native_metadata_storage');
+					$sample=self::inspect_owned_custom_post_meta($key,$lease);
+					if(!isset($sample['before_sha256']))$blockers['custom_row_unverified']=true;
+				}
+			}
+			$manager=function_exists('jet_engine')?jet_engine()->relations??null:null;
+			if(is_object($manager)&&get_class($manager)==='Jet_Engine\\Relations\\Manager'){
+				$active=$manager->get_active_relations();$checked=0;
+				foreach($active as $rid=>$rel){
+					if(++$checked>32){$blockers['relation_definition_limit']=true;break;}
+					if(!is_object($rel)||get_class($rel)!=='Jet_Engine\\Relations\\Relation'||!preg_match('/^[1-9][0-9]{0,9}$/D',(string)$rid)||(string)$rel->get_id()!==(string)$rid){$blockers['relation_definition_unresolved']=true;continue;}
+					$roles=[];
+					foreach(['parent','child'] as $side)if($rel->get_args($side.'_object')==='posts::'.$slug)$roles[]=$side;
+					if(!$roles)continue;
+					$db=$rel->db;
+					if(!is_object($db)||get_class($db)!=='Jet_Engine\\Relations\\Storage\\DB'||(new ReflectionMethod($db,'table'))->getDeclaringClass()->getName()!=='Jet_Engine_Base_DB'){$blockers['relation_storage_unverified']=true;continue;}
+					$spec=self::native_jet_row_storage($db);
+					if(!$spec||!isset($spec['columnSpec']['rel_id'],$spec['columnSpec']['parent_object_id'],$spec['columnSpec']['child_object_id'])){$blockers['relation_storage_unverified']=true;continue;}
+					$table=$spec['table'];
+					foreach($roles as $side){
+						$column=$side.'_object_id';$groups=[];
+						foreach($spec['indexes'] as $idx)$groups[$idx['Key_name']][(int)$idx['Seq_in_index']]=$idx;
+						$valid=static fn($i,$name)=>is_array($i)&&($i['Column_name']??null)===$name&&$i['Sub_part']===null&&strtoupper($i['Index_type'])==='BTREE'&&strtoupper($i['Ignored']??'NO')==='NO'&&strtoupper($i['Visible']??'YES')==='YES';
+						$indexed=false;foreach($groups as $ix)if($valid($ix[1]??null,$column)||($valid($ix[1]??null,'rel_id')&&$valid($ix[2]??null,$column)))$indexed=true;
+						if(!$indexed){$blockers['relation_lookup_unverified']=true;continue;}
+						$rows=$wpdb->get_results($wpdb->prepare("SELECT parent_object_id,child_object_id FROM `{$table}` WHERE rel_id=%s AND BINARY rel_id=BINARY %s AND `{$column}`=%d ORDER BY `_ID` LIMIT 21",(string)$rid,(string)$rid,(int)$id),ARRAY_A);
+						if($wpdb->last_error||!is_array($rows)){$blockers['relation_read_unavailable']=true;continue;}
+						if(count($rows)>20)$blockers['relation_edge_limit']=true;
+						$seen=[];
+						foreach(array_slice($rows,0,20) as $row){
+							$p=(string)$row['parent_object_id'];$c=(string)$row['child_object_id'];
+							if(!preg_match('/^[1-9][0-9]{0,9}$/D',$p)||!preg_match('/^[1-9][0-9]{0,9}$/D',$c)){$blockers['relation_endpoint_unresolved']=true;continue;}
+							$key=$rid.':'.$p.':'.$c;
+							if(isset($seen[$key]))$blockers['duplicate_relation_edge']=true;
+							$seen[$key]=true;$add('jetengine.relation',$key,'physical_relation_membership');
+						}
+					}
+				}
+			}else $blockers['native_relation_registry_unavailable']=true;
+			if(is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
+			ksort($nodes,SORT_STRING);ksort($blockers,SORT_STRING);
+			return ['state'=>'DIRECT_CANDIDATES_OBSERVED','root'=>'wordpress.post:'.$id,'members'=>array_values($nodes),
+				'blockers'=>array_keys($blockers),'authorizing'=>false,'effect_closure_verified'=>false,'recursive'=>false];
+		}catch(Throwable $e){return $hold;}
+	}
 	/** Observe already registered row-store objects. No lazy storage creation,
 	 * schema setup, metadata callback invocation or record reads.
 	 */
