@@ -6,7 +6,7 @@ class WP_Error { private $code; function __construct($code,$message=''){ $this->
 function is_wp_error($x){return $x instanceof WP_Error;}
 function wp_json_encode($value,$options=0){return json_encode($value,$options);}
 function current_user_can($cap,$id=0){return true;}
-function get_post_type($id){return in_array($id,array(101,102,103,104,105,106,107),true)?'vendor_profiles':'other';}
+function get_post_type($id){return in_array($id,array(101,102,103,104,105,106,107,108,109,110),true)?'vendor_profiles':'other';}
 function metadata_exists($type,$id,$field){return array_key_exists($field,$GLOBALS['wp_values'][$id]??array());}
 function get_post_meta($id,$field,$single){
  $v=$GLOBALS['wp_values'][$id][$field]??null;
@@ -402,3 +402,33 @@ ck(is_wp_error($actorDenied)&&$actorDenied->get_error_code()==='mad4b_sync_provi
  'Prior actor scope was accepted for a direct WordPress write');
 MAD4B_SCP_Operational_Integrity::$actor='actor-A';
 
+
+// Independent operation fixtures: row replacement after exact plan approval.
+foreach([108,109,110] as $id){
+ $GLOBALS['wp_values'][$id]=['biography'=>'Base '.$id];
+ $GLOBALS['drive_value']='Base '.$id;$GLOBALS['drive_revision']++;
+ $seed=MAD4B_SCP_Activity_Sync_Runtime::plan(scope($id));
+ ck(!is_wp_error($seed)&&$seed['ready_for_apply'],'fixture bootstrap plan');
+ ck(!is_wp_error(MAD4B_SCP_Activity_Sync_Runtime::begin(confirmed(array_merge(scope($id),['plan_sha256'=>$seed['plan_sha256']])))),'fixture bootstrap checkpoint');
+ $GLOBALS['wp_values'][$id]['biography']='Desired '.$id;
+ $p=MAD4B_SCP_Activity_Sync_Runtime::plan(scope($id));
+ $queued=MAD4B_SCP_Activity_Sync_Runtime::begin(confirmed(array_merge(scope($id),['plan_sha256'=>$p['plan_sha256']])));
+ ck(!is_wp_error($queued)&&$queued['state']==='queued','fixture exact operation queued');
+ $suffix=hash('sha256',MAD4B_SCP_Site_Profile::site_uuid().'|vendor|'.$id);
+ $key='mad4b_asyn_operation_'.$suffix;$cpKey='mad4b_asyn_checkpoint_'.$suffix;$lease='mad4b_asyn_lease_'.$suffix;
+ ck($GLOBALS['options'][$key]['native_storage_identity_sha256']===$p['native_storage_identity_sha256'],'journal retains approved storage digest');
+ $beforeCp=$GLOBALS['options'][$cpKey];
+ if($id===109){
+  $step=MAD4B_SCP_Activity_Sync_Runtime::advance(confirmed(scope($id)));
+  ck(!is_wp_error($step)&&$step['state']==='running','fixture initial step succeeds before row replacement');
+ }
+ if($id===110)unset($GLOBALS['options'][$key]['native_storage_identity_sha256']);
+ else MAD4B_SCP_Resource_Registry::$row_generation++;
+ $beforeDrive=$GLOBALS['drive_value'];$beforeRevision=$GLOBALS['drive_revision'];
+ $result=MAD4B_SCP_Activity_Sync_Runtime::advance(confirmed(scope($id)));
+ $expectedError=$id===110?'mad4b_sync_operation_storage_identity_missing':'mad4b_sync_operation_storage_identity_changed';
+ ck(is_wp_error($result)&&$result->get_error_code()===$expectedError,'advance refuses unqualified operation identity '.$id);
+ ck($GLOBALS['drive_value']===$beforeDrive&&$GLOBALS['drive_revision']===$beforeRevision,'refusal performs no additional provider write '.$id);
+ ck($GLOBALS['options'][$cpKey]===$beforeCp&&$GLOBALS['options'][$key]['state']==='needs_reconcile'&&!isset($GLOBALS['options'][$lease]),'refusal preserves checkpoint and records conflict '.$id);
+}
+echo "ACTIVITY_OPERATION_STORAGE_IDENTITY: 3/3 scenario groups PASS\n";

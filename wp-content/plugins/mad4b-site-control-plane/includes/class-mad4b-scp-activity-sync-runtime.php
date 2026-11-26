@@ -509,6 +509,7 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             'profile_revision' => (int) $binding['profile']['revision'],
             'authority_sha256' => $binding['profile']['authority_sha256'],
             'plan_sha256' => $plan['plan_sha256'], 'operation_key' => $operation_key,
+            'native_storage_identity_sha256' => $plan['native_storage_identity_sha256'],
             'state' => 'queued', 'next_step' => 0, 'steps' => $plan['steps'],
             'initial_checkpoint_sha256' => 'bootstrap_arbitrate' === $plan['mode']
                 ? null : self::digest( self::checkpoint( $binding ) ),
@@ -523,6 +524,16 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             return self::err( 'mad4b_sync_operation_begin_unverified', 'New operation journal was not read back; no provider write authorized.' );
         return array( 'contract' => self::CONTRACT, 'state' => 'queued', 'step_count' => count( $op['steps'] ),
             'operation_key' => $operation_key, 'mutation_performed' => true );
+    }
+    /** Require the exact identity recorded by the approved plan; no legacy backfill. */
+    private static function verify_operation_storage_identity(array $binding,array $observed,array $operation) {
+        $expected=$operation['native_storage_identity_sha256']??null;
+        if(!is_string($expected)||!preg_match('/^[a-f0-9]{64}$/D',$expected))
+            return self::err('mad4b_sync_operation_storage_identity_missing','Operation predates native storage binding; independent reconciliation required.');
+        $actual=self::plan_storage_identity($binding,$observed);
+        if(is_wp_error($actual))return $actual;
+        if(!hash_equals($expected,$actual))return self::err('mad4b_sync_operation_storage_identity_changed','Native storage identity changed since approval.');
+        return true;
     }
     public static function advance( $input = array() ) {
         if ( ! current_user_can( 'manage_options' ) || empty( $input['confirmed'] ) )
@@ -548,6 +559,8 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
         if ( $i >= count( $op['steps'] ) ) {
             $obs = self::observe( $binding );
             if ( is_wp_error( $obs ) ) return self::prewrite_failure( $binding, $key, $op, $obs );
+            $identity = self::verify_operation_storage_identity( $binding, $obs, $op );
+            if ( is_wp_error( $identity ) ) return self::prewrite_failure( $binding, $key, $op, $identity );
             $cp = ! empty( $op['bootstrap_arbitration'] )
                 ? get_option( self::key( $binding, 'checkpoint' ), false ) : self::checkpoint( $binding );
             if ( ( ! empty( $op['bootstrap_arbitration'] ) && false !== $cp ) ||
@@ -619,6 +632,8 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
         $step = $op['steps'][ $i ];
         $obs = self::observe( $binding );
         if ( is_wp_error( $obs ) ) return self::prewrite_failure( $binding, $key, $op, $obs );
+        $identity = self::verify_operation_storage_identity( $binding, $obs, $op );
+        if ( is_wp_error( $identity ) ) return self::prewrite_failure( $binding, $key, $op, $identity );
         $source = $obs['observations'][ $step['source'] ];
         $dest = $obs['observations'][ $step['destination'] ];
         $field = $step['field'];
