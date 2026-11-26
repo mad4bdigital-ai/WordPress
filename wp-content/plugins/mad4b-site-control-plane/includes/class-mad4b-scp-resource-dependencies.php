@@ -356,6 +356,26 @@ final class MAD4B_SCP_Resource_Dependencies {
 		return self::observe_bound_meta_impact($ability,(string)$id,$keys,$b);
 	}
 
+	/** Compare current consumer candidates through the original metadata impact observer.
+	 * Shared references are review hints; disjoint projections do not prove independence. */
+	public static function observe_registered_meta_dependency_overlap(string $leftAbility,array $left,string $rightAbility,array $right):array {
+		$out=['contract'=>'mad4b.meta-dependency-overlap-review.v1','state'=>'DEPENDENCY_OVERLAP_UNAVAILABLE','authorizing'=>false,
+			'execution_ready'=>false,'historical_effect_verified'=>false,'effect_closure_verified'=>false,'conflicts_excluded'=>false];
+		if(!current_user_can('manage_options'))return $out;
+		$read=static fn()=>[self::observe_registered_meta_impact($leftAbility,$left),self::observe_registered_meta_impact($rightAbility,$right)];
+		$pair=$read();foreach($pair as $r)if(is_wp_error($r)||!is_array($r)||!isset($r['definition_observation']['meta_impact']))return $out;
+		[$l,$r]=$pair;$ld=$l['definition_observation'];$rd=$r['definition_observation'];
+		if($ld['definition_graph_sha256']!==$rd['definition_graph_sha256']||$pair!==$read()){$out['state']='DEPENDENCY_OVERLAP_CHANGED';return $out;}
+		$intersection=static function(array $a,array $b):array{$v=array_values(array_intersect($a,$b));sort($v,SORT_STRING);return $v;};
+		$out['state']='CURRENT_DEPENDENCY_OVERLAP_OBSERVED';
+		$out['same_resource']=$l['resource_key']===$r['resource_key'];
+		$out['shared_field_reference_query_count']=count($intersection($ld['meta_impact']['field_reference_query_ids'],$rd['meta_impact']['field_reference_query_ids']));
+		$out['shared_configured_cached_query_count']=count($intersection($ld['meta_impact']['configured_cached_query_ids'],$rd['meta_impact']['configured_cached_query_ids']));
+		$out['shared_consumer_count']=count($intersection(array_column($ld['consumers'],'node'),array_column($rd['consumers'],'node')));
+		$out['left_impact_sha256']=hash('sha256',serialize($l));$out['right_impact_sha256']=hash('sha256',serialize($r));
+		$out['definition_graph_sha256']=$ld['definition_graph_sha256'];$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
 	/** Observe native membership identities before and after the definition
 	 * scan. Proposed additions/removals are not committed effects. */
 	private static function observe_membership_sample(int $id,string $taxonomy,array $desired):?array {

@@ -157,6 +157,14 @@ check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_post_meta_impact('mad
 $nativeImpact=MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('jetengine/update-post-meta',['post_id'=>$tour,'field'=>'fixture_price']);explain($nativeImpact);
 check($nativeImpact['definition_observation']===$impact['definition_observation'],'native JetEngine registration shares field impact without name allowlist');
 check($nativeImpact['registered_impact_binding']['key_parameter']==='field'&&$impact['registered_impact_binding']['key_parameter']==='key','original selector binding preserved');
+
+$overlap=MAD4B_SCP_Resource_Dependencies::observe_registered_meta_dependency_overlap('jetengine/update-post-meta',['post_id'=>$tour,'field'=>'fixture_price'],'mad4b/content-set-meta',['post_id'=>$tour,'key'=>'fixture_other']);
+check($overlap['state']==='CURRENT_DEPENDENCY_OVERLAP_OBSERVED'&&$overlap['same_resource']&&$overlap['shared_field_reference_query_count']>=1,'different registered fields share native merged query candidate');
+check($overlap['left_impact_sha256']===hash('sha256',serialize($nativeImpact))&&!$overlap['historical_effect_verified']&&!$overlap['conflicts_excluded']&&!$overlap['authorizing'],'overlap bound to original observer without historical effect claim');
+$disjoint=MAD4B_SCP_Resource_Dependencies::observe_registered_meta_dependency_overlap('jetengine/update-post-meta',['post_id'=>$tour,'field'=>'fixture_price'],'mad4b/content-set-meta',['post_id'=>$rate,'key'=>'fixture_unreferenced']);
+check($disjoint['state']==='CURRENT_DEPENDENCY_OVERLAP_OBSERVED'&&!$disjoint['same_resource']&&$disjoint['shared_field_reference_query_count']===0&&!$disjoint['conflicts_excluded'],'no shared field references is not proof of independence');
+check(MAD4B_SCP_Resource_Dependencies::observe_registered_meta_dependency_overlap('jetengine/get-post-meta',['post_id'=>$tour,'field'=>'fixture_price'],'mad4b/content-set-meta',['post_id'=>$tour,'key'=>'fixture_other'])['state']==='DEPENDENCY_OVERLAP_UNAVAILABLE','unregistered impact scope remains unavailable');
+
 check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('jetengine/update-post-meta',['post_id'=>$tour,'key'=>'fixture_price'])),'incorrect native selector rejected');
 check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('jetengine/get-post-meta',['post_id'=>$tour,'field'=>'fixture_price'])),'read-only operation not adopted');
 check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('jetengine/update-post-meta',['post_id'=>$tour,'field'=>'fixture_price','value'=>'new'])),'mutation payload not accepted by read-only impact observer');
