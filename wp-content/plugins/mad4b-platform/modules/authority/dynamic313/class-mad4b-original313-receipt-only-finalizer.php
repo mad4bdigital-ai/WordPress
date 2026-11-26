@@ -222,9 +222,17 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
             $names=MAD4B_Original313_Receipt_Recovery_Readback_V1::governance_names($proof,$job);
             $first=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);
             $snapshot=MAD4B_Original313_Dedicated_Session_Review_V1::observe_recovery($proof,$job);
+            $view=MAD4B_Original313_Option_Storage_Readback_V1::compare_wordpress_view($names,$first);
+            if(!$view['sampled_option_view_matched'])
+                return self::deny($view['state'])+['changed_roles'=>$view['changed_roles']];
+
             $checked_again=self::check_exact($proof);
             if($checked_again!==$checked)return self::deny('RECOVERY_STORAGE_AUTHORITY_CHANGED');
             $last=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);
+            $view_again=MAD4B_Original313_Option_Storage_Readback_V1::compare_wordpress_view($names,$last);
+            if(!$view_again['sampled_option_view_matched'])
+                return self::deny($view_again['state'])+['changed_roles'=>$view_again['changed_roles']];
+
             if($first!==$last||$first['rows']!==$snapshot['rows']
                 ||$first['writer_server_sha256']!==$snapshot['writer_server_sha256'])
                 return self::deny('RECOVERY_GOVERNANCE_STORAGE_CHANGED');
@@ -232,7 +240,7 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
             foreach(MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::AUTHORITY_KEYS as $role)
                 if(!in_array($role,['proof','certificate'],true)&&$snapshot['rows'][$role]===null)$missing[]=$role;
             return $snapshot+['missing_required_roles'=>$missing,'direct_option_scope_observed'=>!$missing,
-                'governance_dependencies_complete'=>false,'verified'=>false];
+                'governance_dependencies_complete'=>false,'wordpress_option_view_review'=>$view_again,'verified'=>false];
         }catch(Throwable $e){return self::deny('RECOVERY_AUTHORITY_STORAGE_OBSERVATION_FAILED');}
     }
     /** Append-only proof; does not yet certify. The certificate is distinct. */

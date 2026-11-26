@@ -2,6 +2,40 @@
 /** Internal, non-authorizing digest observation; no option values, routes or writes. */
 defined('ABSPATH') || exit;
 final class MAD4B_Original313_Option_Storage_Readback_V1 {
+    /** Compare observed WordPress option values to an exact storage digest.
+     * Never treat a matching sample as proof of all evaluator reads or future cache coherence.
+     */
+    public static function compare_wordpress_view(array $names,array $expected):array {
+        $first=self::observe($names);
+        $result=static fn($state,$changed=[])=>['state'=>$state,'changed_roles'=>$changed,
+            'sampled_option_view_matched'=>$state==='OPTION_VIEW_MATCHED_OBSERVED',
+            'evaluator_reads_bound'=>false,'global_cache_convergence_verified'=>false,
+            'authorizing'=>false,'database_mutation_performed'=>false];
+        if($first!==$expected)return $result('OPTION_VIEW_STORAGE_CHANGED_HOLD');
+        $changed=[];$missing=new stdClass();
+        try{
+            foreach($names as $role=>$name){
+                $value=get_option($name,$missing);$row=$first['rows'][$role];
+                if($value===$missing){if($row!==null)$changed[]=$role;continue;}
+                if($row===null){$changed[]=$role;continue;}
+                $budget=100000;
+                if(!self::plain_value($value,$budget,0)){
+                    $changed[]=$role;continue;
+                }
+                $bytes=maybe_serialize($value);
+                if(!is_scalar($bytes)||hash('sha256',(string)$bytes)!==$row['value_sha256'])
+                    $changed[]=$role;
+            }
+        }catch(Throwable $e){return $result('OPTION_VIEW_UNAVAILABLE_HOLD');}
+        if(self::observe($names)!==$first)return $result('OPTION_VIEW_STORAGE_CHANGED_HOLD');
+        return $changed?$result('OPTION_VIEW_MISMATCH_HOLD',$changed):$result('OPTION_VIEW_MATCHED_OBSERVED');
+    }
+    private static function plain_value($value,int &$budget,int $depth):bool {
+        if(--$budget<0||$depth>32)return false;
+        if(!is_array($value))return $value===null||is_scalar($value);
+        foreach($value as $item)if(!self::plain_value($item,$budget,$depth+1))return false;
+        return true;
+    }
     public static function observe(array $names):array {
         global $wpdb;
         if(!isset($wpdb->options)||!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$wpdb->options)

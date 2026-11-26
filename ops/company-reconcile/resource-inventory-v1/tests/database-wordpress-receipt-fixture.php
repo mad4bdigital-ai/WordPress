@@ -53,6 +53,12 @@ function finish_fixture($inject=false){
     $new=['job'=>$row($after,'on'),'claim'=>$row($cl,'off'),'pending'=>$row($p1,'off'),'finish'=>$row($receipt,'off')];
     return MAD4B_Fixture_Database_Receipt_Storage::finish($id,$old,$new,$inject);
 }
+function compare_database_option_view(){
+    global $job,$claim,$pending,$finish;
+    $names=['job'=>$job,'claim'=>$claim,'pending'=>$pending,'finish'=>$finish];
+    $raw=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);
+    return MAD4B_Original313_Option_Storage_Readback_V1::compare_wordpress_view($names,$raw);
+}
 function repair_database_cache($wrong=false){
     global $id,$before,$after,$cl,$p0,$p1,$receipt,$reader,$job,$claim,$pending,$finish;
     $row=static fn($v,$autoload)=>['bytes'=>maybe_serialize($v),'autoload'=>$autoload];
@@ -153,6 +159,9 @@ case 'stale_reader':
 case 'race_readback':
     ck(get_option($job)===$before,'fresh_request_observed_repopulated_stale_job');
     ck(storage_matches(),'storage_readback_ignores_stale_cache');
+    $view=compare_database_option_view();
+    ck($view['state']==='OPTION_VIEW_MISMATCH_HOLD'&&in_array('job',$view['changed_roles'],true)&&!$view['authorizing'],'stale repopulated option view denied despite exact storage');
+
     break;
 case 'repair':
     wp_cache_set('fixture_unrelated_marker','preserve','fixture_group');
@@ -163,6 +172,15 @@ case 'repair':
     ck(wp_cache_get('fixture_unrelated_marker','fixture_group')==='preserve','unrelated cache group preserved');
     ck(get_option($job)===$after&&get_option($pending)===$p1&&get_option($finish)===$receipt,'targeted_cache_invalidation');
     ck(finish_fixture()==='ALREADY_MATCHED','exact_replay_no_second_write');
+    $view=compare_database_option_view();
+    ck($view['sampled_option_view_matched']&&!$view['evaluator_reads_bound'],'repaired option sample matches without inferring evaluator binding');
+    $override=static fn()=>['fixture'=>'filter-override'];
+    add_filter('pre_option_'.$claim,$override);
+    try{
+        $view=compare_database_option_view();
+        ck($view['state']==='OPTION_VIEW_MISMATCH_HOLD'&&$view['changed_roles']===['claim'],'filtered authority option view denied');
+    }finally{remove_filter('pre_option_'.$claim,$override);}
+
     break;
 case 'outage_reader':
     wait_gate('release_outage');
@@ -170,6 +188,8 @@ case 'outage_reader':
     try{get_option($job);}catch(Throwable $e){$cache_failed=true;}
     ck($cache_failed,'fixture_redis_outage_observed');
     ck(storage_matches(),'raw_readback_survives_redis_outage');
+    ck(compare_database_option_view()['state']==='OPTION_VIEW_UNAVAILABLE_HOLD','authority option view unavailable during cache outage');
+
     $repair=repair_database_cache();
     ck($repair['state']==='CACHE_PROVIDER_UNAVAILABLE_HOLD'&&!$repair['database_retry_allowed']&&storage_matches(),'cache provider outage holds without database retry');
 
