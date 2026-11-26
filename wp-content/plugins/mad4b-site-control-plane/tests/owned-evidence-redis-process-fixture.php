@@ -1,0 +1,93 @@
+<?php
+/** Real WP core / MariaDB / fixture Redis. Synthetic records only. */
+if(PHP_SAPI!=='cli'||__DIR__!=='/fixture-wp'||file_exists(__DIR__.'/wp-config.php')||!file_exists('/fixture-socket/db.sock')||defined('ABSPATH'))throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
+define('ABSPATH',__DIR__.'/');
+define('DB_NAME','resource_fixture');define('DB_USER','root');define('DB_PASSWORD','');
+define('DB_HOST','localhost:/fixture-socket/db.sock');define('DB_CHARSET','utf8mb4');define('DB_COLLATE','');
+define('WP_INSTALLING',true);define('MAD4B_JE_ISOLATED_FIXTURE',true);define('WP_DEBUG',false);define('DISABLE_WP_CRON',true);
+define('WP_HOME','https://fixture.invalid');define('WP_SITEURL','https://fixture.invalid');
+$table_prefix='fixture_';$_SERVER['HTTP_HOST']='fixture.invalid';$_SERVER['REQUEST_URI']='/';$_SERVER['REQUEST_METHOD']='GET';$_SERVER['SERVER_PROTOCOL']='HTTP/1.1';
+require ABSPATH.'wp-settings.php';require_once ABSPATH.'wp-admin/includes/upgrade.php';
+global $wpdb;
+function ck($ok,$name){if(!$ok)throw new RuntimeException($name);echo "PASS $name\n";}
+ck($wpdb->get_var('SELECT DATABASE()')==='resource_fixture'&&wp_using_ext_object_cache()&&defined('MAD4B_CI_REDIS_OBJECT_CACHE'),'isolated database and Redis fixture');
+
+$phase=$argv[1]??'';
+register_post_type('fixture_transport',['public'=>true]);
+register_taxonomy('fixture_tax','fixture_transport');
+if($phase==='seed'){
+ ck((int)$wpdb->get_var('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()')===0,'empty fixture database');
+ make_db_current_silent('all');update_option('siteurl','https://fixture.invalid');update_option('home','https://fixture.invalid');
+ update_option('blogname','Fixture');
+ update_option('mad4b_company_brand_kit',['color'=>'fixture']);
+ $id=wp_insert_post(['post_type'=>'fixture_transport','post_status'=>'draft','post_title'=>'Fixture']);
+ ck(is_int($id)&&$id>0,'synthetic post');
+ add_post_meta($id,'rate_title','old');add_post_meta($id,'fixture_array',['x'=>1]);add_post_meta($id,'fixture_array',['x'=>2]);
+ $t=wp_insert_term('Fixture term','fixture_tax');ck(!is_wp_error($t),'synthetic term');
+ wp_set_object_terms($id,[(int)$t['term_id']],'fixture_tax');
+ add_option('fixture_evidence_id',$id,'','no');
+}
+wp_installing(false);
+class MAD4B_SCP_Site_Profile {
+ public static function profile(){return ['site_uuid'=>'11111111-1111-4111-8111-111111111111','canonical_origin'=>'https://fixture.invalid','environment'=>'production'];}
+ public static function status(){return ['configured'=>true,'origin_match'=>true,'environment_match'=>true,'deployment_binding_match'=>true,'site_uuid'=>'11111111-1111-4111-8111-111111111111'];}
+}
+add_filter('user_has_cap',static function($caps){$caps['manage_options']=true;return $caps;});
+foreach(['database-topology','database-transaction-guard','resource-constraint-set','schema'] as $n)require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
+require ABSPATH.'evidence.php';
+$guard=MAD4B_SCP_Database_Transaction_Guard::class;$reader=MAD4B_Company_Exact_Resource_Evidence_V1::class;
+$id=(int)get_option('fixture_evidence_id');
+$keys=['before_sha256','resource_manifest_sha256','company_preservation_sha256'];
+$compare=static fn($a,$b)=>array_intersect_key($a,array_flip($keys))===array_intersect_key($b,array_flip($keys))&&isset($a['before_sha256'],$b['before_sha256']);
+if($phase==='seed'){
+ ck(MAD4B_SCP_Schema::install_or_upgrade()===true,'original governance schema installed');
+ $native=$reader::inspect('wordpress.post',(string)$id);
+ ck($native['state']==='EXACT_RESOURCE_READ_ONLY_OBSERVED','native baseline read');
+ add_option('fixture_evidence_baseline',array_intersect_key($native,array_flip($keys)),'','no');
+ return;
+}
+$baseline=get_option('fixture_evidence_baseline');
+if($phase==='warm'){
+ ck($compare($reader::inspect('wordpress.post',(string)$id),$baseline),'fresh native digest matches baseline');
+ ck(get_post_meta($id,'rate_title',true)==='old','old value warm');
+ return;
+}
+if($phase==='inspect-rollback'){
+ $lease=$guard::begin('fixture_owned_evidence',['outbox'],true);
+ ck(is_array($lease),'owned transaction');
+ $first=$reader::inspect_owned_post((string)$id,$lease);
+ ck($compare($first,$baseline),'physical reader matches native baseline');
+ ck($wpdb->update($wpdb->postmeta,['meta_value'=>'new'],['post_id'=>$id,'meta_key'=>'rate_title'])===1,'fixture uncommitted update');
+ $after=$reader::inspect_owned_post((string)$id,$lease);
+ ck($after['state']==='EXACT_RESOURCE_READ_ONLY_OBSERVED'&&$after['before_sha256']!==$first['before_sha256']&&$after['company_preservation_sha256']===$first['company_preservation_sha256'],'physical reader sees changed postimage');
+ $found=false;$cached=wp_cache_get($id,'post_meta',false,$found);
+ ck($found&&$cached['rate_title'][0]==='old','shared metadata cache not populated with uncommitted value');
+ ck($guard::rollback($lease)===true,'original rollback');
+ ck($reader::inspect_owned_post((string)$id,$lease)['state']==='EXACT_RESOURCE_READBACK_HOLD','expired ownership rejected');
+ return;
+}
+if($phase==='verify'){
+ ck(get_post_meta($id,'rate_title',true)==='old'&&$compare($reader::inspect('wordpress.post',(string)$id),$baseline),'independent process observes original digest and value');
+ return;
+}
+if($phase==='inspect-commit'){
+ $lease=$guard::begin('fixture_owned_evidence',['outbox'],true);
+ ck(is_array($lease),'owned commit transaction');
+ ck($wpdb->update($wpdb->postmeta,['meta_value'=>'new'],['post_id'=>$id,'meta_key'=>'rate_title'])===1,'fixture postimage update');
+ $after=$reader::inspect_owned_post((string)$id,$lease);
+ ck($after['state']==='EXACT_RESOURCE_READ_ONLY_OBSERVED'&&$after['before_sha256']!==$baseline['before_sha256'],'owned postimage observed');
+ $found=false;$cached=wp_cache_get($id,'post_meta',false,$found);
+ ck($found&&$cached['rate_title'][0]==='old','old shared value preserved before commit');
+ ck($guard::commit($lease)===true,'original guard commit');
+ wp_cache_delete($id,'post_meta');
+ $native=$reader::inspect('wordpress.post',(string)$id);
+ ck($compare($native,$after),'native reader matches committed physical postimage');
+ add_option('fixture_evidence_postimage',array_intersect_key($after,array_flip($keys)),'','no');
+ return;
+}
+if($phase==='verify-commit'){
+ ck(get_post_meta($id,'rate_title',true)==='new','independent new committed value');
+ ck($compare($reader::inspect('wordpress.post',(string)$id),get_option('fixture_evidence_postimage')),'independent committed digest matches');
+ return;
+}
+throw new RuntimeException('invalid fixture phase');
