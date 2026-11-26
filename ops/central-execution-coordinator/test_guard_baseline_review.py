@@ -191,3 +191,51 @@ class UnifiedEvidenceTests(unittest.TestCase):
             self.assertFalse(packet["independent_transition_signature_verified"])
 
 if __name__=="__main__":unittest.main()
+
+
+class OriginalGuardReviewTests(unittest.TestCase):
+    def setUp(self):
+        import guard_baseline_review as g
+        self.g=g
+        self.d={'guard':'guard_original_fixture_release.py','guard_sha256':'a'*64,
+                'pinned_sha256':'b'*64,'vetted_sha256':'b'*64,'observed_sha256':'c'*64}
+        self.m={'contract':'mad4b.original-guard-source-matrix.v1','read_only':True,
+                'source_release_apply_executed_by_observer':False,'no_grants_issued':True,
+                'no_jobs_created':True,'wordpress_content_mutated':False,'guard_count':1,
+                'guards':[{'guard':self.d['guard'],'state':'DEFER','safe_observe_only':True,
+                           'reason':'UNKNOWN_RELEASE_SOURCE_DO_NOT_OVERWRITE'}]}
+        self.a=[{'pinned_sha256':'b'*64,'live_sha256':'c'*64}]
+    def rows(self):
+        return self.g.original_guard_review_rows(self.m,[self.d],self.a)
+    def test_archive_match_not_approval(self):
+        row=self.rows()[0]
+        self.assertEqual(row['review_state'],'EXACT_ARCHIVE_MATCH_NEEDS_INDEPENDENT_TRANSITION')
+        self.assertFalse(row['independent_transition_signature_verified'])
+        self.assertFalse(row['release_approved'])
+        self.assertFalse(row['authorizing'])
+    def test_unknown_source_remains_unverified(self):
+        self.a=[]
+        self.assertEqual(self.rows()[0]['review_state'],'UNVERIFIED_SOURCE_REVIEW_REQUIRED')
+    def test_pinned_match(self):
+        self.d['observed_sha256']=self.d['pinned_sha256']
+        self.m['guards'][0]['state']='PASS_ALREADY_CURRENT'
+        self.assertEqual(self.rows()[0]['review_state'],'PINNED_CURRENT_OBSERVED')
+    def test_vetted_changed(self):
+        self.d['vetted_sha256']='d'*64
+        with self.assertRaises(ValueError):self.rows()
+    def test_disagreement_with_original_guard(self):
+        self.m['guards'][0]['state']='PASS_ALREADY_CURRENT'
+        with self.assertRaises(ValueError):self.rows()
+    def test_ambiguous_archive(self):
+        self.a=self.a*2
+        with self.assertRaises(ValueError):self.rows()
+    def test_guard_scope_mismatch(self):
+        self.m['guards'][0]['guard']='other.py'
+        with self.assertRaises(ValueError):self.rows()
+    def test_declarations_never_execute(self):
+        from pathlib import Path
+        raw=b'CORE=Path("/fixture/live.php")\nVETTED=Path("/fixture/vetted.php")\nEXPECTED_NEW="'+b'b'*64+b'"\nraise RuntimeError("never executed")'
+        d=self.g.original_guard_declaration(Path('/fixture/scripts/guard.py'),raw)
+        self.assertEqual(d['EXPECTED_NEW'],'b'*64)
+        with self.assertRaises(ValueError):
+            self.g.original_guard_declaration(Path('/fixture/scripts/guard.py'),raw+b'\nEXPECTED_NEW="invalid"')
