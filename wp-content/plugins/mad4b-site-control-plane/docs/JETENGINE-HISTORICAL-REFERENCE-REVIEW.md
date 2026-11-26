@@ -247,3 +247,44 @@ editor, repeater row, or business meaning of cruise origin selection.
 No query, field, or template settings were changed. Administrative field
 option consumers need separate behavioral evidence before activation.
 No new executable change, repair, integration merge or deployment.
+
+## Native field options context observations — phase 39
+
+Source inspection of JetEngine 3.8.15.2 establishes:
+- Meta_Fields_Options_Source::parse_options returns a lazy callback that
+  resolves the configured query and projects value/label fields.
+- The native hook jet-engine/meta-fields/field-options supplies this
+  callback. The source itself does not bind the owner object or repeater
+  row explicitly.
+- The search-query-field-options GET endpoint and its condition-dialog
+  client pass q, query_id, value_field, label_field and values. This is a
+  condition-editor option lookup, not evidence of all admin field paths.
+  No owner or repeater-row argument is passed in that particular request.
+- Smart Filters query options use a different native provider.
+
+The new CLI observation script discovers 48 query-backed CPT field paths
+using 32 distinct queries, recursively including repeaters. It tests the
+native lazy field-options hook and callback for three exact field paths
+using stored field definitions (value=term_id, label=name).
+All 613 explicit published-object cases were compared to unique native
+taxonomy assignments on the tour or related published tour.
+
+Field path / exact sets:
+- tour-rates/related_day_of_week_term_id: 176/196
+- tour-rates/related_origin_destination_term_id: 152/196
+- tours-and-activities/cruise_runs/origin: 205/221
+Total 533/613. Twenty weekday cases returned empty despite expected
+assignments; the 60 destination mismatches had nonempty sets.
+
+With no explicit object in the fresh CLI context, the same providers
+returned 7 weekday options, 10 origin options, and 133 cruise origin
+options. These are context-free observations, not proof of intended
+business behavior for a new post or actual admin request. Existing
+selectors can intentionally return broad options, so no global empty
+result rule is inferred from these observations.
+
+SQL and HTTP guards recorded no rejected attempts in the observed
+interval; native CPT and query definition hashes stayed identical.
+The script reports mismatch counts, not all-green certification.
+No actual admin browser or repeater-row execution, no REST invocation,
+no correction activation, no data mutation, no merge or deployment.
