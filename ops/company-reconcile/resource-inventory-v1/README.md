@@ -279,3 +279,15 @@ larger evidence requires a future chunked format. The original Hub queue's
 claim path already includes a global mutex, active lease accounting and
 heartbeat; its database backup executor operation is not enrolled in the
 reviewed allowlist. No queue or authority is changed.
+
+Chunked review documents retain the original 64 KiB private receipt bound
+per file. Canonical JSON for a plan, progress report or review checkpoint
+is stored in linked, content-addressed chunks; the root binds document
+kind, exact byte length and SHA256. Missing, changed or out-of-order chunks
+fail readback. There is no fixed total chunk count, but reconstruction uses
+memory proportional to document size. The checkpoint CLI accepts both legacy
+private records and chunked roots; --chunked writes a chunked result. The
+existing 435-table review was round-tripped and revision 3 had zero changed
+batches. The original dynamic registry index was observed unchanged with
+six enrolled providers; no database backup provider is enrolled, and no
+native operation admission, signing, job or dispatch is created by this work.

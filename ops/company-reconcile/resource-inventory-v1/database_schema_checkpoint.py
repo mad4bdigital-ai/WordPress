@@ -71,11 +71,15 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument('--plan',type=Path,required=True);p.add_argument('--progress',type=Path,required=True)
     p.add_argument('--previous',type=Path);p.add_argument('--destination',type=Path,required=True)
-    a=p.parse_args()
+    p.add_argument('--chunked',action='store_true');a=p.parse_args()
     if not a.destination.resolve().is_relative_to(Path('/opt/mad4b-company-provisioning/reports')):
         raise ValueError('PRIVATE_REPORT_ROOT_REQUIRED')
-    r=checkpoint(read_receipt(a.plan),read_receipt(a.progress),read_receipt(a.previous) if a.previous else None)
-    path=save(a.destination,r)
+    from database_review_document import ROOT,read as read_document,write as write_document
+    def input_record(path):
+        record=read_receipt(path)
+        return read_document(path) if record.get('contract')==ROOT else record
+    r=checkpoint(input_record(a.plan),input_record(a.progress),input_record(a.previous) if a.previous else None)
+    path=write_document(a.destination,r) if a.chunked else save(a.destination,r)
     print(json.dumps({'checkpoint_sha256':digest(r),'revision':r['revision'],'changed_batches':len(r['changed_batches']),
                       'path':str(path),'authorizing':False,'mutation_performed':False}))
 if __name__=='__main__':main()
