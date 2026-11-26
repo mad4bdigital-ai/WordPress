@@ -570,6 +570,30 @@ try {
  $customReview=MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($customPrior,'fixture_custom');
  check($customReview['state']==='STORAGE_BOUND_SELECTOR_REVIEW'&&$customReview['storage']==='jetengine_custom_post_meta'&&$customReview['storage_row_identity_sha256']===$customPrior['custom_storage_identity_sha256'],'custom field binds exact native storage identity');
  check(in_array($nativeAbility,array_column($customReview['registered_field_references'],'ability'),true)&&!$customReview['write_routing_verified']&&!$customReview['execution_ready'],'custom selectors discovered dynamically without writer admission');
+
+ $metaMutation=wp_generate_uuid4();$target=$saved['target'];$metaState=$saved['state'];
+ $metaBeforeSha=hash('sha256',$encode($metaState));$metaAfterSha=hash('sha256',$encode(['exists'=>true,'value'=>'updated custom value']));
+ $metaPayload=$encode(['contract'=>'mad4b.rollback.adapter.v1','adapter_id'=>$nativeAdapter->id(),'ability'=>$nativeAbility,'restore_contract'=>$nativeAdapter->reversible_contract_for($nativeAbility),'target'=>$target,'state'=>$metaState]);
+ $metaJournal=['mutation_id'=>$metaMutation,'request_id'=>'fixture-meta-journal','server_id'=>'fixture','ability_name'=>$nativeAbility,'provider'=>$nativeAdapter->provider_key(),'target_type'=>$saved['target_type'],'target_id'=>$saved['target_id'],'impact'=>'high','status'=>'verified','reversible'=>1,'before_sha256'=>$metaBeforeSha,'after_sha256'=>$metaAfterSha,'rollback_payload'=>$metaPayload,'rollback_payload_sha256'=>hash('sha256',$metaPayload),'verification_code'=>'provider_readback_recorded','error_code'=>'','created_at'=>$now,'updated_at'=>$now];
+ check($wpdb->insert($mutations,$metaJournal)===1,'scalar preimage fixture mutation journal stored');
+ $observePreimage=static fn()=>MAD4B_SCP_Reversible_Adapter_Mutations::observe_recorded_scalar_preimage($nativeAdapter,$nativeAbility,$metaMutation,$saved['target_type'],$saved['target_id'],$target);
+ $metaEvidence=$observePreimage();
+ check($metaEvidence['state']==='RECORDED_SCALAR_PREIMAGE_MATCHED'&&$metaEvidence['recorded_before_sha256']===$metaBeforeSha,'original mutation journal scalar preimage verified');
+ check(!$metaEvidence['desired_value_verified']&&!$metaEvidence['authorizing']&&!$metaEvidence['historical_storage_identity_verified']&&!str_contains(serialize($metaEvidence),'original custom value'),'recorded scalar evidence does not disclose value or imply historical physical identity');
+ check($observePreimage()===$metaEvidence,'scalar journal evidence stable');
+ $wpdb->update($mutations,['rollback_payload'=>$metaPayload.' '],['mutation_id'=>$metaMutation]);
+ check($observePreimage()['state']==='JOURNAL_PREIMAGE_UNAVAILABLE','scalar journal payload corruption refused');
+ $wpdb->update($mutations,['rollback_payload'=>$metaPayload,'before_sha256'=>str_repeat('0',64)],['mutation_id'=>$metaMutation]);
+ check($observePreimage()['state']==='JOURNAL_PREIMAGE_UNAVAILABLE','scalar journal preimage digest mismatch refused');
+ $wpdb->update($mutations,['before_sha256'=>$metaBeforeSha,'after_sha256'=>str_repeat('0',64)],['mutation_id'=>$metaMutation]);
+ check($observePreimage()['state']==='RECORDED_POSTIMAGE_NOT_CURRENT','scalar journal current postimage mismatch refused');
+ $wpdb->update($mutations,['after_sha256'=>$metaAfterSha,'status'=>'undone'],['mutation_id'=>$metaMutation]);
+ check($observePreimage()['state']==='JOURNAL_PREIMAGE_UNAVAILABLE','undone scalar journal not eligible');
+ $wpdb->update($mutations,['status'=>'verified','target_id'=>'other'],['mutation_id'=>$metaMutation]);
+ check($observePreimage()['state']==='JOURNAL_PREIMAGE_UNAVAILABLE','wrong scalar journal target refused');
+ $wpdb->delete($mutations,['mutation_id'=>$metaMutation]);
+ check($observePreimage()['state']==='JOURNAL_PREIMAGE_UNAVAILABLE','missing scalar journal refused');
+
  $wpdb->insert($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom','meta_value'=>'shadow']);
  check(MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($customPrior,'fixture_custom')['state']==='MULTIPLE_STORAGE_LOCATIONS_REVIEW','storage bound review refuses overlapping physical stores');
  $wpdb->delete($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom']);

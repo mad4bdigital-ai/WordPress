@@ -224,6 +224,30 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 			'physical_postimage_verified'=>false,'snapshot_certified'=>false,'authorizing'=>false,'execution_ready'=>false];
 	}
 
+
+	/** Observe a bounded existing scalar preimage from the original mutation
+	 * record, without returning its value or treating its digest as authority. */
+	public static function observe_recorded_scalar_preimage(MAD4B_SCP_Adapter_Base $adapter,string $ability,string $mutation,string $targetType,string $targetId,array $target):array {
+		$out=['contract'=>'mad4b.recorded-scalar-preimage-review.v1','state'=>'JOURNAL_PREIMAGE_UNAVAILABLE',
+			'authorizing'=>false,'execution_ready'=>false,'desired_value_verified'=>false,'historical_storage_identity_verified'=>false];
+		if(!current_user_can('manage_options')||!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',$mutation)||
+			!class_exists('MAD4B_SCP_Database_Transaction_Guard')||MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)return $out;
+		$r=MAD4B_SCP_Mutation_Manager::get($mutation);
+		if(!is_array($r)||!is_string($r['rollback_payload']??null)||strlen($r['rollback_payload'])>self::MAX_ROLLBACK_BYTES||
+			($r['target_type']??null)!==$targetType||($r['target_id']??null)!==$targetId||($r['ability_name']??null)!==$ability)return $out;
+		$p=self::decode_payload($r);
+		if(is_wp_error($p)||$p['target']!==$target||$p['adapter_id']!==$adapter->id())return $out;
+		$scalar=static fn($v)=>is_array($v)&&count($v)===2&&($v['exists']??null)===true&&is_string($v['value']??null)&&strlen($v['value'])<=262144&&!is_serialized($v['value']);
+		if(!$scalar($p['state']))return $out;
+		$current=$adapter->read_reversible_state($ability,$target);
+		if(!$scalar($current))return $out;
+		if(self::state_hash($current)!==($r['after_sha256']??null)){$out['state']='RECORDED_POSTIMAGE_NOT_CURRENT';return $out;}
+		$observed=self::observe_verified_readback($adapter,$ability,$mutation,$targetType,$targetId,$target,$p['state'],$current,(string)($r['before_sha256']??''),(string)$r['after_sha256']);
+		if(is_wp_error($observed)||!$observed['native_state_matches']||$r!==MAD4B_SCP_Mutation_Manager::get($mutation))return $out;
+		$out['state']='RECORDED_SCALAR_PREIMAGE_MATCHED';$out['mutation_id']=$mutation;
+		$out['journal_payload_sha256']=$observed['journal_payload_sha256'];$out['recorded_before_sha256']=$r['before_sha256'];$out['recorded_after_sha256']=$r['after_sha256'];
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
 	public static function can_undo_record( array $record ) {
 		if ( empty( $record['reversible'] ) ) return false;
 		$status = isset( $record['status'] ) ? (string) $record['status'] : '';
