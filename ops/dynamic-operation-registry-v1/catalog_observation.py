@@ -524,6 +524,14 @@ def compare_site_receipts(rows, directory):
                 contract=host['result_contract'],result=host['result']),sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
             if host.get('contract')!='mad4b.company.site-operations.v1.host-receipt' or digest!=host.get('evidence_sha256'):
                 result = 'HOST_RECEIPT_INTEGRITY_MISMATCH'
+            elif ('plan_sha256' not in host and
+                  row.get('original_313_certified') is False and
+                  host.get('original_313_certified') is False and
+                  isinstance(row.get('plan_sha256'), str) and
+                  re.fullmatch(r'[a-f0-9]{64}', row['plan_sha256']) and
+                  all(host.get(k)==row.get(k) for k in fields if k!='plan_sha256')):
+                # Missing legacy plan binding remains incomplete evidence.
+                result = 'LEGACY_HOST_PLAN_BINDING_MISSING'
             elif any(host.get(k)!=row.get(k) for k in fields):
                 result = 'CENTRAL_HOST_RECEIPT_MISMATCH'
             elif row.get('original_313_certified') is not False or host.get('original_313_certified') is not False:
