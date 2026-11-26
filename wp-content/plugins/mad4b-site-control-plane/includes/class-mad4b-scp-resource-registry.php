@@ -468,7 +468,7 @@ final class MAD4B_SCP_Resource_Registry {
             $storage=$p['storage'];$type=get_post_type($postId);
             if(!is_string($type))return $out;
             $requirements=static function()use($storage,$type,$field){
-                if($storage==='wordpress_postmeta')return ['cache_group'=>'post_meta','cache_maintenance_symbols'=>['wp_cache_delete'],'row_cardinality_lock_required'=>true];
+                if($storage==='wordpress_postmeta')return ['cache_group'=>'post_meta','cache_maintenance_symbols'=>['wp_cache_delete'],'row_cardinality_lock_required'=>true,'range_lock_minimum_isolation'=>'REPEATABLE READ'];
                 if($storage!=='jetengine_custom_post_meta')return null;
                 $owner=self::native_custom_post_owner($type);
                 if(!$owner||!in_array($field,$owner->fields,true))return null;
@@ -479,12 +479,13 @@ final class MAD4B_SCP_Resource_Registry {
                 $unique=[];
                 foreach($spec['indexes'] as $index)if((string)$index['Non_unique']==='0')$unique[$index['Key_name']][]=$index;
                 $one=false;
-                foreach($unique as $group)if(count($group)===1&&$group[0]['Column_name']==='object_ID'&&$group[0]['Sub_part']===null&&strtoupper($group[0]['Index_type'])==='BTREE')$one=true;
+                foreach($unique as $group)if(count($group)===1&&$group[0]['Column_name']==='object_ID'&&$group[0]['Sub_part']===null&&strtoupper($group[0]['Index_type'])==='BTREE'&&strtoupper($group[0]['Ignored']??'NO')==='NO'&&strtoupper($group[0]['Visible']??'YES')==='YES')$one=true;
                 return ['owner_fields_sha256'=>$decl['fields_sha256'],'column_schema_sha256'=>self::digest($spec['columnSpec'][$field]),
                     'storage_schema_sha256'=>self::digest([$spec['table'],$spec['columnSpec'],$spec['indexes']]),
                     'cache_group'=>'jet_engine_custom_tables','cache_maintenance_symbols'=>['get_cache_key','reset_found_items_cache','wp_cache_delete'],
                     'cache_symbols_available'=>is_callable([$owner,'get_cache_key'])&&is_callable([$db,'reset_found_items_cache'])&&function_exists('wp_cache_delete'),
-                    'unique_object_index_observed'=>$one,'row_cardinality_lock_required'=>!$one];
+                    'unique_object_index_observed'=>$one,'row_cardinality_lock_required'=>!$one,
+                    'range_lock_minimum_isolation'=>$one?null:'REPEATABLE READ'];
             };
             $r=$requirements();if($r===null||$r!==$requirements()||$p!==self::observe_native_field_parity($postId,$field))return $out;
             $out['state']='NATIVE_WRITER_REQUIREMENTS_OBSERVED';$out['storage']=$storage;$out['post_id']=$postId;$out['field']=$field;

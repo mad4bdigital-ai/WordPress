@@ -700,6 +700,7 @@ $writerReview=static fn()=>MAD4B_SCP_Resource_Registry::observe_scalar_writer_re
 $customWriter=$writerReview();
 check($customWriter['state']==='NATIVE_WRITER_REQUIREMENTS_OBSERVED'&&$customWriter['storage']==='jetengine_custom_post_meta'&&$customWriter['native_target_fingerprint']===$customTargetBefore,'writer requirements bound to actual custom storage identity');
 check($customWriter['requirements']['cache_symbols_available']&&$customWriter['requirements']['cache_group']==='jet_engine_custom_tables'&&$customWriter['requirements']['row_cardinality_lock_required']&&!$customWriter['requirements']['unique_object_index_observed'],'writer requirements resolve native cache and nonunique cardinality');
+check($customWriter['requirements']['range_lock_minimum_isolation']==='REPEATABLE READ','nonunique custom writer explicitly requires range-lock isolation');
 check($writerReview()===$customWriter&&!$customWriter['authorizing']&&!$customWriter['execution_ready']&&!$customWriter['atomic_writer_certified']&&!$customWriter['cache_invalidation_certified'],'stable writer requirements are descriptive only');
 $coreWriter=MAD4B_SCP_Resource_Registry::observe_scalar_writer_requirements($tour,'fixture_preserved');
 check($coreWriter['state']==='NATIVE_WRITER_REQUIREMENTS_OBSERVED'&&$coreWriter['storage']==='wordpress_postmeta'&&$coreWriter['requirements']['cache_group']==='post_meta','same contract resolves ordinary metadata on custom-enabled CPT');
@@ -719,6 +720,38 @@ $actualCustom=$physicalCustom();$expectedCustom=$beforeCustom;$expectedCustom['f
 check($actualCustom===$expectedCustom&&$physicalCore()===$beforeCore,'custom CAS changes only the selected column and preserves core store');
 update_post_meta($tour,'fixture_custom','original custom value');
 check($physicalCustom()===$beforeCustom&&$activityCustom()===$activityCustomIdentity,'custom CAS synthetic state fully restored');
+// Exercise the original transaction owner and a genuinely independent SQL connection.
+// All writes are restricted to the synthetic fixture table and are rolled back.
+$lockTable=$db->table();$lockReader=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+$lockReader->suppress_errors(true);
+check($lockReader->get_var('SELECT CONNECTION_ID()')!==$wpdb->get_var('SELECT CONNECTION_ID()'),'cardinality probe uses independent database connection');
+check($lockReader->query('SET SESSION innodb_lock_wait_timeout=1')!==false,'cardinality probe has bounded lock wait');
+$originalIsolation=strtoupper((string)$wpdb->get_var('SELECT @@session.tx_isolation'));
+check(in_array($originalIsolation,['REPEATABLE-READ','READ-COMMITTED','READ-UNCOMMITTED','SERIALIZABLE'],true),'fixture isolation observed');
+try {
+ foreach(['REPEATABLE READ','READ COMMITTED'] as $isolation){
+  check($wpdb->query('SET SESSION TRANSACTION ISOLATION LEVEL '.$isolation)!==false,'fixture sets session isolation '.$isolation);
+  $lease=MAD4B_SCP_Database_Transaction_Guard::begin('fixture_custom_cardinality',['outbox'],true);
+  check(!is_wp_error($lease),'original transaction owner acquired '.$isolation);
+  try {
+   $locked=$wpdb->get_results($wpdb->prepare('SELECT meta_ID FROM `'.$lockTable.'` FORCE INDEX (`object_ID`) WHERE object_ID=%d FOR UPDATE',$tour),ARRAY_A);
+   check(count($locked)===1&&(int)$locked[0]['meta_ID']===$customMid&&!is_wp_error(MAD4B_SCP_Database_Transaction_Guard::observe_owned_transaction($lease)),'exact existing row locked '.$isolation);
+   $blocked=$lockReader->query($lockReader->prepare('UPDATE `'.$lockTable.'` SET fixture_custom=%s WHERE meta_ID=%d','fixture contender',$customMid));
+   check($blocked===false&&stripos($lockReader->last_error,'lock wait timeout')!==false,'independent existing row update blocked '.$isolation);
+   check($lockReader->query('START TRANSACTION')!==false,'contender transaction starts '.$isolation);
+   try {
+    $duplicate=$lockReader->query($lockReader->prepare('INSERT INTO `'.$lockTable.'` (object_ID,fixture_custom) VALUES (%d,%s)',$tour,'fixture duplicate'));
+    if($isolation==='REPEATABLE READ')check($duplicate===false&&stripos($lockReader->last_error,'lock wait timeout')!==false,'indexed range prevents same-object insertion at repeatable read');
+    else check($duplicate===1,'read committed permits same-object insertion despite existing row lock');
+   } finally { $lockReader->query('ROLLBACK'); }
+  } finally {check(MAD4B_SCP_Database_Transaction_Guard::rollback($lease)===true,'original transaction owner releases locks '.$isolation);}
+ }
+} finally {
+ $wpdb->query('SET SESSION TRANSACTION ISOLATION LEVEL '.str_replace('-',' ',$originalIsolation));
+ $lockReader->close();
+}
+check($physicalCustom()===$beforeCustom&&$activityCustom()===$activityCustomIdentity,'cardinality contention probe preserves fixture data and identity');
+
 
 
 
