@@ -119,8 +119,8 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ),
 			'expected_modified_gmt' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 32 ),
 		), array( 'post_id', 'expected_modified_gmt' ) ), 'content', false, true, false );
-		$this->add_ability( 'mad4b/content-set-meta', 'Set Post Meta', 'content_set_meta', array( $this, 'can_edit_post' ), $this->meta_write_schema( true ), 'content', false, true, true, 'single_key' );
-		$this->add_ability( 'mad4b/content-delete-meta', 'Delete Post Meta', 'content_delete_meta', array( $this, 'can_edit_post' ), $this->meta_write_schema( false ), 'content', false, true, true, 'single_key' );
+		$this->add_ability( 'mad4b/content-set-meta', 'Set Post Meta', 'content_set_meta', array( $this, 'can_edit_post' ), $this->meta_write_schema( true ), 'content', false, true, true, 'single_key', array('id_parameter'=>'post_id','key_parameter'=>'key') );
+		$this->add_ability( 'mad4b/content-delete-meta', 'Delete Post Meta', 'content_delete_meta', array( $this, 'can_edit_post' ), $this->meta_write_schema( false ), 'content', false, true, true, 'single_key', array('id_parameter'=>'post_id','key_parameter'=>'key') );
 		$this->add_ability( 'mad4b/taxonomy-update-term', 'Update Taxonomy Term', 'taxonomy_update_term', array( $this, 'can_manage_term' ), $this->schema( array(
 			'taxonomy' => $this->slug_schema(),
 			'term_id' => array( 'type' => 'integer', 'minimum' => 1 ),

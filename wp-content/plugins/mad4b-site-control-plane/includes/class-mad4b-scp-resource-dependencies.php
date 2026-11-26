@@ -271,21 +271,31 @@ final class MAD4B_SCP_Resource_Dependencies {
 	 * Missing explicit reference never means a consumer is unaffected.
 	 */
 	public static function observe_post_meta_impact(string $ability,string $id,string $key){
-		if(!current_user_can('manage_options')||!in_array($ability,['mad4b/content-set-meta','mad4b/content-delete-meta'],true)||
-			!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||!preg_match('/^[A-Za-z0-9_-]{1,191}$/D',$key))
-			return new WP_Error('dependency_impact_input_invalid','Exact bounded metadata operation required.');
+		require_once __DIR__.'/class-mad4b-scp-progressive-operation-discovery.php';
+		$binding=MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact($ability);
+		if(!$binding||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||!preg_match('/^[A-Za-z0-9_-]{1,191}$/D',$key)||
+			is_wp_error(rest_validate_value_from_schema((int)$id,$binding['id_schema'],$binding['id_parameter']))||
+			is_wp_error(rest_validate_value_from_schema($key,$binding['key_schema'],$binding['key_parameter'])))
+			return new WP_Error('dependency_impact_input_invalid','Exact registered metadata operation required.');
 		$before=self::observe_typed_instance_graph($id,0);
 		$decl=$before['expanded_declarations']['wordpress.post:'.$id]??null;
 		if(($before['state']??null)!=='RECURSIVE_CANDIDATES_OBSERVED'||!is_string($decl))
 			return new WP_Error('dependency_instance_unavailable','Physical root unavailable.');
 		$observed=self::inspect_internal([],[$decl],$key);
 		if(is_wp_error($observed))return $observed;
-		if($before!==self::observe_typed_instance_graph($id,0))
+		if($binding!==MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact($ability)||$before!==self::observe_typed_instance_graph($id,0))
 			return new WP_Error('dependency_instance_changed','Physical root graph changed during observation.');
 		return ['contract'=>'mad4b.resource-post-meta-impact.v1','ability'=>$ability,'resource_key'=>'wordpress.post:'.$id,
-			'meta_key'=>$key,'instance_graph_sha256'=>$before['observation_sha256'],'instance_blockers'=>$before['blockers'],
+			'meta_key'=>$key,'registered_impact_binding'=>$binding,'instance_graph_sha256'=>$before['observation_sha256'],'instance_blockers'=>$before['blockers'],
 			'definition_observation'=>$observed,'effect_closure_verified'=>false,'snapshot_certified'=>false,
 			'cache_invalidation_authorized'=>false,'execution_ready'=>false,'authorizing'=>false];
+	}
+	public static function observe_registered_meta_impact(string $ability,array $selectors){
+		require_once __DIR__.'/class-mad4b-scp-progressive-operation-discovery.php';
+		$b=MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact($ability);
+		if(!$b||count($selectors)!==2||!is_int($selectors[$b['id_parameter']]??null)||!is_string($selectors[$b['key_parameter']]??null))
+			return new WP_Error('dependency_impact_input_invalid','Only exact registered identity selectors accepted.');
+		return self::observe_post_meta_impact($ability,(string)$selectors[$b['id_parameter']],$selectors[$b['key_parameter']]);
 	}
 	private static function prioritize_meta_consumers(array $out,array $items,string $key) {
 		$affected=MAD4B_SCP_Query_Cache_Dependencies::affected($items,'post_meta',$key);

@@ -37,6 +37,16 @@ populate_roles();
 $uid=wp_insert_user(array('user_login'=>'fixture_admin','user_pass'=>wp_generate_password(),'role'=>'administrator'));
 explain($uid);wp_set_current_user($uid);
 check(current_user_can('manage_options'),'fixture administrator');
+require_once '/package/includes/class-mad4b-scp-policy.php';
+require_once '/package/includes/adapters/class-mad4b-scp-adapter-base.php';
+require_once '/package/includes/adapters/class-mad4b-scp-full-content-operations-adapter.php';
+require_once '/package/includes/adapters/class-mad4b-scp-jetengine-adapter.php';
+add_action('wp_abilities_api_categories_init',static function(){
+ foreach([new MAD4B_SCP_Full_Content_Operations_Adapter(),new MAD4B_SCP_JetEngine_Adapter()] as $a)$a->register_category();
+});
+add_action('wp_abilities_api_init',static function(){
+ foreach([new MAD4B_SCP_Full_Content_Operations_Adapter(),new MAD4B_SCP_JetEngine_Adapter()] as $a)$a->register_abilities();
+});
 require ABSPATH.'wp-content/plugins/jet-engine/jet-engine.php';
 $j=jet_engine();
 \Jet_Engine\MCP_Tools\Registry::instance()->load();
@@ -139,6 +149,12 @@ check(!$impact['cache_invalidation_authorized']&&!$impact['effect_closure_verifi
 $del=MAD4B_SCP_Resource_Dependencies::observe_post_meta_impact('mad4b/content-delete-meta',(string)$tour,'fixture_price');explain($del);
 check($del['definition_observation']===$impact['definition_observation'],'delete uses same observed field references');
 check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_post_meta_impact('mad4b/content-update-post',(string)$tour,'fixture_price')),'unsupported operation not guessed');
+$nativeImpact=MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('jetengine/update-post-meta',['post_id'=>$tour,'field'=>'fixture_price']);explain($nativeImpact);
+check($nativeImpact['definition_observation']===$impact['definition_observation'],'native JetEngine registration shares field impact without name allowlist');
+check($nativeImpact['registered_impact_binding']['key_parameter']==='field'&&$impact['registered_impact_binding']['key_parameter']==='key','original selector binding preserved');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('jetengine/update-post-meta',['post_id'=>$tour,'key'=>'fixture_price'])),'incorrect native selector rejected');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('jetengine/get-post-meta',['post_id'=>$tour,'field'=>'fixture_price'])),'read-only operation not adopted');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('jetengine/update-post-meta',['post_id'=>$tour,'field'=>'fixture_price','value'=>'new'])),'mutation payload not accepted by read-only impact observer');
 check((bool)wp_delete_post($listing,true),'remove only synthetic listing after consumer observation');
 
 $schema=MAD4B_SCP_JetEngine_Definition_Schema::discover();explain($schema);

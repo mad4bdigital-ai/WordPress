@@ -866,6 +866,31 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
             'physical_storage_verified'=>false,'target_cardinality_verified'=>false,'mutation_qualified'=>false,'authorizing'=>false);
     }
 
+    /** Validate the original explicit selector declaration, never infer
+     * operation semantics from a similar name or input schema alone. */
+    private static function registered_impact_binding($meta,$schema):?array {
+        $storage=self::registered_metadata_storage($meta);
+        $b=$meta['resource_impact_binding']??null;
+        if(!$storage||$storage['scope']!=='single_key'||!is_array($b)||count($b)!==5||
+            ($b['contract']??null)!=='mad4b.resource-impact-binding.v1'||($b['resource_type']??null)!=='wordpress.post'||
+            ($b['selector_kind']??null)!=='post_meta'||!is_array($schema)||($schema['type']??null)!=='object')return null;
+        $id=$b['id_parameter']??null;$key=$b['key_parameter']??null;
+        if(!is_string($id)||!is_string($key)||$id===$key||!preg_match('/^[a-z][a-z0-9_]{0,63}$/D',$id)||
+            !preg_match('/^[a-z][a-z0-9_]{0,63}$/D',$key)||!is_array($schema['required']??null)||
+            !in_array($id,$schema['required'],true)||!in_array($key,$schema['required'],true)||
+            ($schema['properties'][$id]['type']??null)!=='integer'||($schema['properties'][$key]['type']??null)!=='string')return null;
+        return $b+['id_schema'=>$schema['properties'][$id],'key_schema'=>$schema['properties'][$key],
+            'registration_sha256'=>hash('sha256',serialize([$storage,$b,$schema])),
+            'authorizing'=>false,'execution_ready'=>false];
+    }
+    public static function observe_registered_impact(string $name):?array {
+        if(!current_user_can('manage_options')||!function_exists('wp_get_abilities'))return null;
+        $all=wp_get_abilities();$a=$all[$name]??null;
+        if(!is_object($a)||!is_callable([$a,'get_name'])||$a->get_name()!==$name||
+            !is_callable([$a,'get_meta'])||!is_callable([$a,'get_input_schema']))return null;
+        return self::registered_impact_binding($a->get_meta(),$a->get_input_schema());
+    }
+
 	public static function catalog( $internal = array() ) {
 		if ( ! class_exists( 'MAD4B_SCP_Operation_Registry', false ) )
 			return new WP_Error( 'mad4b_progressive_operation_registry_unavailable',
@@ -936,6 +961,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 					'declared_release_family' => is_string($meta['release_family']??null)&&preg_match('/^[a-z][a-z0-9_-]{1,79}$/D',$meta['release_family'])?$meta['release_family']:null,
 					'native_execution_policy_required' => true,
 					'metadata_storage_observation' => self::registered_metadata_storage($meta),
+					'resource_impact_binding' => self::registered_impact_binding($meta,method_exists($ability,'get_input_schema')?$ability->get_input_schema():null),
 					'supports' => array(),
 				);
 			}
