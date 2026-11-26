@@ -572,7 +572,11 @@ if($phase==='reconcile-postimage'){
   $inv=MAD4B_SCP_Resource_Registry::observe_post_field_inventory($ev);
   ck($inv['state']==='PHYSICAL_FIELD_INVENTORY_OBSERVED'&&isset($inv['fields']['custom:fixture_extra']),'native custom column inventory discovered');
   ck(!isset($inv['fields']['postmeta:fixture_extra'])&&!$inv['field_routing_verified'],'custom storage not mislabeled as core or certified routing');
+  $parity=$reg::observe_native_field_parity($ev,'fixture_extra');
+  ck($parity['state']==='SCALAR_VALUE_MATCH'&&$parity['storage']==='jetengine_custom_post_meta'&&!$parity['write_routing_verified'],'custom native scalar parity observed without write claim');
   $wpdb->update($edb->table(),['fixture_extra'=>'second'],['object_ID'=>$ev]);
+  $driftParity=$reg::observe_native_field_parity($ev,'fixture_extra');
+  ck($driftParity['state']==='SCALAR_VALUE_DRIFT','custom warm cache drift detected');
   $fieldReview=$recovery::review_post_field_inventory($inv);
   ck($fieldReview['state']==='FIELD_INVENTORY_REVIEW_PROJECTED'&&count($fieldReview['changes'])===1&&$fieldReview['changes'][0]['storage']==='jetengine_custom_post_meta'&&$fieldReview['changes'][0]['field']==='fixture_extra','custom column drift detected without row selector');
   ck($fieldReview['changes'][0]['registered_field_references']===[]&&!$fieldReview['field_routing_verified'],'custom routing not inferred');
@@ -582,8 +586,21 @@ if($phase==='reconcile-postimage'){
   $wpdb->update($edb->table(),['fixture_extra'=>'third'],['object_ID'=>$ev]);
   $overlapReview=$recovery::review_post_field_inventory($overlap);
   ck($overlapReview['changes'][0]['state']==='MULTIPLE_STORAGE_LOCATIONS_REVIEW'&&$overlapReview['changes'][0]['registered_field_references']===[],'overlap not routed to writer');
+  ck($reg::observe_native_field_parity($ev,'fixture_extra')['state']==='MULTIPLE_STORAGE_LOCATIONS_REVIEW','overlapping storage refuses parity match');
   $wpdb->delete($wpdb->postmeta,['post_id'=>$ev,'meta_key'=>'fixture_extra']);
   $wpdb->update($edb->table(),['fixture_extra'=>'second'],['object_ID'=>$ev]);
+  // Native CRUD only in disposable fixture, never the live provider.
+  $beforeNative=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$edb->table()} WHERE object_ID=%d",$ev),ARRAY_A);
+  update_post_meta($ev,'fixture_extra','native fixture write');
+  $afterNative=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$edb->table()} WHERE object_ID=%d",$ev),ARRAY_A);
+  $expectedNative=$beforeNative;$expectedNative['fixture_extra']='native fixture write';
+  ck($afterNative===$expectedNative&&(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s",$ev,'fixture_extra'))===0,'fixture native update touches exact custom column not core');
+  ck($reg::observe_native_field_parity($ev,'fixture_extra')['state']==='SCALAR_VALUE_MATCH','native custom write readback parity');
+  delete_post_meta($ev,'fixture_extra');
+  $afterDelete=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$edb->table()} WHERE object_ID=%d",$ev),ARRAY_A);
+  ck(is_array($afterDelete)&&$afterDelete['meta_ID']===$beforeNative['meta_ID']&&$afterDelete['fixture_extra']===''&&metadata_exists('post',$ev,'fixture_extra'),'native custom delete clears column but preserves metadata existence');
+  update_post_meta($ev,'fixture_extra','second');
+  ck($reg::observe_native_field_parity($ev,'fixture_extra')['state']==='SCALAR_VALUE_MATCH','fixture native value restored');
   wp_set_current_user($fieldPreviousUser);
   $changedEvidence=$deps::observe_cross_storage_candidates([(string)$ev],1);
   ck($changedEvidence['discovery_sha256']===$evidence['discovery_sha256']&&$changedEvidence['observation_sha256']!==$evidence['observation_sha256'],'physical custom storage drift changes evidence without graph drift');

@@ -157,6 +157,9 @@ final class MAD4B_SCP_Resource_Registry {
 	/** Enumerate safe physical field groups, without reading native values
 	 * or inferring which metadata filter routes a write. */
 	public static function observe_post_field_inventory(int $postId):array {
+		return self::observe_post_field_inventory_internal($postId);
+	}
+	private static function observe_post_field_inventory_internal(int $postId,?array $parity=null):array {
 		global $wpdb;
 		$out=['contract'=>'mad4b.post-field-inventory.v1','state'=>'READBACK_UNAVAILABLE','authorizing'=>false,
 			'field_routing_verified'=>false,'snapshot_certified'=>false];
@@ -168,7 +171,7 @@ final class MAD4B_SCP_Resource_Registry {
 		$lease=$guard::begin('post_field_inventory',['outbox'],true);if(is_wp_error($lease))return $out;
 		$sample=null;$closed=false;
 		try{
-			$read=static function()use($wpdb,$postId,$lease,$guard){
+			$read=static function()use($wpdb,$postId,$lease,$guard,$parity){
 				$p=$wpdb->get_row($wpdb->prepare("SELECT ID,post_type FROM {$wpdb->posts} WHERE ID=%d",$postId),ARRAY_A);
 				$type=$p['post_type']??null;$def=is_string($type)?get_post_type_object($type):null;
 				if($wpdb->last_error||(string)($p['ID']??'')!==(string)$postId||!$def||!$def->public||
@@ -191,18 +194,31 @@ final class MAD4B_SCP_Resource_Registry {
 				}
 				$ownerState=null;$owner=self::native_custom_post_owner($type,$ownerState);$customIdentity=null;$customExcluded=0;
 				if($owner){
-					$f=self::inspect_owned_custom_post_meta($type.':'.$postId,$lease,null,true);
+					$f=self::inspect_owned_custom_post_meta($type.':'.$postId,$lease,null,true,$parity);
 					if(!isset($f['field_inventory']))return null;
 					$inv=$f['field_inventory'];$customIdentity=$inv['storage_identity_sha256'];$customExcluded=$inv['excluded_field_count'];
 					foreach($inv['fields'] as $key=>$v){
 						$fields['custom:'.$key]=['field'=>$key,'storage'=>'jetengine_custom_post_meta']+$v;
 					}
 				}elseif($ownerState!=='NO_NATIVE_OWNER_OBSERVED')return null;
+				$comparison=null;
+				if($parity!==null){
+					$key=$parity['key'];$core=$fields['postmeta:'.$key]??null;$custom=$fields['custom:'.$key]??null;
+					if($core&&$custom)$comparison=['state'=>'MULTIPLE_STORAGE_LOCATIONS_REVIEW'];
+					elseif($custom)$comparison=['state'=>isset($f['scalar_parity'])?($f['scalar_parity']?'SCALAR_VALUE_MATCH':'SCALAR_VALUE_DRIFT'):'SCALAR_VALUE_UNQUALIFIED',
+						'storage'=>'jetengine_custom_post_meta'];
+					elseif($core&&$core['row_count']===1){
+						$raw=$wpdb->get_var($wpdb->prepare("SELECT CASE WHEN OCTET_LENGTH(meta_value)<=262144 THEN meta_value ELSE NULL END FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s AND BINARY meta_key=BINARY %s LIMIT 1",$postId,$key,$key));
+						if($wpdb->last_error)return null;
+						$match=self::scalar_metadata_parity($raw,$parity['value']);
+						$comparison=['state'=>$match===null?'SCALAR_VALUE_UNQUALIFIED':($match?'SCALAR_VALUE_MATCH':'SCALAR_VALUE_DRIFT'),'storage'=>'wordpress_postmeta'];
+					}else $comparison=['state'=>$core?'MULTI_ROW_REVIEW_REQUIRED':'FIELD_NOT_OBSERVED'];
+				}
 				ksort($fields,SORT_STRING);
 				return is_wp_error($guard::observe_owned_transaction($lease))?null:[
 					'post_type'=>$type,'identity_sha256'=>self::digest([home_url('/'),get_current_blog_id(),$wpdb->posts,$postId,$type]),
 					'custom_storage_identity_sha256'=>$customIdentity,'owner_state'=>$ownerState,'fields'=>$fields,
-					'excluded_postmeta_rows'=>$excluded,'excluded_custom_fields'=>$customExcluded];
+					'excluded_postmeta_rows'=>$excluded,'excluded_custom_fields'=>$customExcluded]+($parity!==null?['scalar_comparison'=>$comparison]:[]);
 			};
 			$sample=$read();if($sample!==$read())$sample=null;
 			$after=$schema::wordpress_resource_storage_status();
@@ -212,6 +228,42 @@ final class MAD4B_SCP_Resource_Registry {
 		if(!$closed||$sample===null)return $out;
 		$out['state']='PHYSICAL_FIELD_INVENTORY_OBSERVED';$out['post_id']=$postId;
 		$out+=$sample;$out['observation_sha256']=hash('sha256',serialize($out));return $out;
+	}
+	/** Restrict comparison to bounded plain strings. Serialized values,
+	 * NULL and unsupported native cardinality remain unqualified. */
+	private static function scalar_metadata_parity($raw,string $native):?bool {
+		if(!is_string($raw)||strlen($raw)>262144||is_serialized($raw)||strlen($native)>262144||is_serialized($native))return null;
+		return $raw===$native;
+	}
+	public static function observe_native_field_parity(int $postId,string $key):array {
+		$out=['contract'=>'mad4b.native-field-parity.v1','state'=>'READBACK_UNAVAILABLE',
+			'authorizing'=>false,'execution_ready'=>false,'field_routing_verified'=>false,
+			'write_routing_verified'=>false,'native_filter_parity_certified'=>false,'snapshot_certified'=>false];
+		$guard='MAD4B_SCP_Database_Transaction_Guard';
+		if($postId<1||!current_user_can('manage_options')||!current_user_can('read_post',$postId)||
+			!self::reviewable_metadata_key($key)||!is_callable([$guard,'assert_no_external_transaction'])||
+			$guard::assert_no_external_transaction()!==true)return $out;
+		try{
+			$read=static function()use($postId,$key){
+				$exists=metadata_exists('post',$postId,$key);$rows=get_post_meta($postId,$key,false);$value=get_post_meta($postId,$key,true);
+				if($exists!==true||!is_array($rows)||count($rows)!==1||!is_string($value)||
+					reset($rows)!==$value||strlen($value)>262144||is_serialized($value))return null;
+				return ['key'=>$key,'value'=>$value];
+			};
+			$native=$read();
+			if($native===null){$out['state']='NATIVE_SINGLE_SCALAR_UNAVAILABLE';return $out;}
+			$physical=self::observe_post_field_inventory_internal($postId,$native);
+			if(($physical['state']??null)!=='PHYSICAL_FIELD_INVENTORY_OBSERVED')return $out;
+			if($native!==$read()||$physical!==self::observe_post_field_inventory_internal($postId,$native)){
+				$out['state']='READBACK_CHANGED';return $out;
+			}
+			$c=$physical['scalar_comparison'];
+			$out['state']=$c['state'];$out['storage']=$c['storage']??null;
+			$out['physical_observation_sha256']=$physical['observation_sha256'];
+			$out['observed_scalar_match']=$c['state']==='SCALAR_VALUE_MATCH';
+			$out['post_id']=$postId;$out['field']=$key;
+			return $out;
+		}catch(Throwable $e){return $out;}
 	}
 	/** Recheck an exact previously observed preimage inside the caller's owned
 	 * transaction. Matching bytes are not a lock, grant or execution receipt.
@@ -393,7 +445,7 @@ final class MAD4B_SCP_Resource_Registry {
 		return $out;
 	}
 	/** Exact native custom post metadata row (not merged WP meta). */
-	public static function inspect_owned_custom_post_meta(string $id,array $lease,?string $field=null,bool $inventory=false):array {
+	public static function inspect_owned_custom_post_meta(string $id,array $lease,?string $field=null,bool $inventory=false,?array $parity=null):array {
 		global $wpdb;
 		$hold=['state'=>'EXACT_RESOURCE_READBACK_HOLD','authorizing'=>false];
 		$guard='MAD4B_SCP_Database_Transaction_Guard';
@@ -452,6 +504,10 @@ final class MAD4B_SCP_Resource_Registry {
 				}
 				$out['field_inventory']=['fields'=>$visible,'excluded_field_count'=>$excluded,
 					'storage_identity_sha256'=>self::digest([$id,$table,$fields,$db->schema,$c,(string)$rows[0]['meta_ID']])];
+			}
+			if($inventory&&$parity!==null&&self::reviewable_metadata_key($parity['key']??null)&&
+				isset($fields[$parity['key']])&&is_string($parity['value']??null)){
+				$out['scalar_parity']=self::scalar_metadata_parity($rows[0][$parity['key']],$parity['value']);
 			}
 			return $out;
 		}catch(Throwable $e){return $hold;}

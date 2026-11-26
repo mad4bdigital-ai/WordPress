@@ -379,6 +379,18 @@ $tamperedRow=$priorRow;$tamperedRow['key']='fixture_preserved';
 check(MAD4B_SCP_Dynamic_Recovery::review_exact_meta_row($tamperedRow)['state']==='SAMPLE_INVALID','altered historical sample refused');
 delete_metadata_by_mid('post',$metaId);
 check(MAD4B_SCP_Dynamic_Recovery::review_exact_meta_row($priorRow)['state']==='CURRENT_ROW_UNAVAILABLE','missing row not inferred as repairable deletion');
+$parity=MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_preserved');
+check($parity['state']==='SCALAR_VALUE_MATCH'&&$parity['storage']==='wordpress_postmeta'&&!$parity['write_routing_verified'],'core native scalar parity observed without write claim');
+$virtual=static function($check,$id,$key,$single)use($tour){return $id===$tour&&$key==='fixture_preserved'?['virtual fixture']:$check;};
+add_filter('get_post_metadata',$virtual,100,4);
+try {
+ $drift=MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_preserved');
+ check($drift['state']==='SCALAR_VALUE_DRIFT'&&!$drift['observed_scalar_match'],'native metadata filter drift detected');
+} finally {remove_filter('get_post_metadata',$virtual,100);}
+check(MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'_protected')['state']==='READBACK_UNAVAILABLE','protected metadata parity refused');
+add_post_meta($tour,'fixture_parity_serialized',['value'=>'fixture'],true);
+check(MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_parity_serialized')['state']==='NATIVE_SINGLE_SCALAR_UNAVAILABLE','non-scalar native projection not qualified');
+delete_post_meta($tour,'fixture_parity_serialized');
 $inventory=MAD4B_SCP_Resource_Registry::observe_post_field_inventory($tour);
 check($inventory['state']==='PHYSICAL_FIELD_INVENTORY_OBSERVED'&&isset($inventory['fields']['postmeta:fixture_preserved']),'ordinary field inventory needs only post ID');
 add_post_meta($tour,'_fixture_inventory_protected','fixture-only');
