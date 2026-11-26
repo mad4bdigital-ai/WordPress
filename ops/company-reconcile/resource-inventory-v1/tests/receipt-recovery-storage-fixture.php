@@ -116,17 +116,42 @@ function recovery_phase($phase){
      ck($direct['visible_trigger_count']===1&&$direct['direct_table_trigger_grant_observed']&&!$direct['trigger_policy_verified'],'direct table trigger grant evidence observed');
      $restricted->rollback();
      $admin->query("REVOKE TRIGGER ON resource_fixture.fixture_options FROM 'fixture_select_only'@'localhost'");
+     $admin->query("GRANT TRIGGER ON resource_fixture.* TO 'fixture_select_only'@'localhost'");
+     $restricted->close();
+     $restricted=new mysqli('localhost','fixture_select_only','fixture-only','resource_fixture',0,'/fixture-socket/db.sock');
+     $restricted->begin_transaction(MYSQLI_TRANS_START_READ_ONLY);
+     $schema=MAD4B_Original313_Option_Trigger_Review_V1::observe($restricted,'fixture_options');
+     ck($schema['visible_trigger_count']===1&&$schema['direct_database_trigger_grant_observed']&&!$schema['direct_table_trigger_grant_observed'],'database trigger grant observed');
+     $restricted->rollback();
+     $admin->query("REVOKE TRIGGER ON resource_fixture.* FROM 'fixture_select_only'@'localhost'");
+     $admin->query("GRANT TRIGGER ON *.* TO 'fixture_select_only'@'localhost'");
+     $restricted->close();
+     $restricted=new mysqli('localhost','fixture_select_only','fixture-only','resource_fixture',0,'/fixture-socket/db.sock');
+     $restricted->begin_transaction(MYSQLI_TRANS_START_READ_ONLY);
+     $global=MAD4B_Original313_Option_Trigger_Review_V1::observe($restricted,'fixture_options');
+     ck($global['visible_trigger_count']===1&&$global['direct_global_trigger_grant_observed']&&!$global['direct_table_trigger_grant_observed'],'global trigger grant observed');
+     $restricted->rollback();
+     $admin->query("REVOKE TRIGGER ON *.* FROM 'fixture_select_only'@'localhost'");
+     $restricted->close();
+     $restricted=new mysqli('localhost','fixture_select_only','fixture-only','resource_fixture',0,'/fixture-socket/db.sock');
      $admin->query("CREATE ROLE fixture_trigger_role");
+     $admin->query("CREATE ROLE fixture_trigger_parent");
+
      try{
       $admin->query("GRANT TRIGGER ON resource_fixture.fixture_options TO fixture_trigger_role");
-      $admin->query("GRANT fixture_trigger_role TO 'fixture_select_only'@'localhost'");
-      $restricted->query("SET ROLE fixture_trigger_role");
+      $admin->query("GRANT fixture_trigger_role TO fixture_trigger_parent");
+      $admin->query("GRANT fixture_trigger_parent TO 'fixture_select_only'@'localhost'");
+      $restricted->begin_transaction(MYSQLI_TRANS_START_READ_ONLY);
+      $inactive=MAD4B_Original313_Option_Trigger_Review_V1::observe($restricted,'fixture_options');
+      ck($inactive['visible_trigger_count']===0&&!$inactive['active_role_observed'],'inactive nested role does not expose trigger');
+      $restricted->rollback();
+      $restricted->query("SET ROLE fixture_trigger_parent");
       $restricted->begin_transaction(MYSQLI_TRANS_START_READ_ONLY);
       $role=MAD4B_Original313_Option_Trigger_Review_V1::observe($restricted,'fixture_options');
-      ck($role['visible_trigger_count']===1&&!$role['direct_table_trigger_grant_observed']&&!$role['trigger_policy_verified'],'active role exposes trigger without direct grant');
+      ck($role['visible_trigger_count']===1&&!$role['direct_table_trigger_grant_observed']&&!$role['trigger_policy_verified']&&$role['active_role_observed']&&$role['enabled_role_count']>=2,'active nested roles expose trigger without direct grant');
       $restricted->rollback();
       $restricted->query("SET ROLE NONE");
-     }finally{$admin->query("DROP ROLE fixture_trigger_role");}
+     }finally{$admin->query("DROP ROLE fixture_trigger_parent");$admin->query("DROP ROLE fixture_trigger_role");}
      try{MAD4B_Original313_Option_Trigger_Review_V1::observe($restricted,'fixture_options');throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
      catch(RuntimeException $e){ck($e->getMessage()==='OPTION_TRIGGER_TRANSACTION_REQUIRED','trigger observation requires transaction');}
     }finally{$restricted->close();}
