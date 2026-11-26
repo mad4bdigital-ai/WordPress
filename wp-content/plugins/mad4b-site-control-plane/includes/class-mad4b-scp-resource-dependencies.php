@@ -291,6 +291,16 @@ final class MAD4B_SCP_Resource_Dependencies {
 			$matches = 'id' === $e['selector'] ? ( isset( $nodes[$target] ) ? array( $target ) : array() ) : ( $slugs[$e['target_family']][$e['reference']] ?? array() );
 			$e['state'] = count( $matches ) === 1 ? 'local_identity_resolved' : ( $matches ? 'ambiguous' : 'outside_inventory_or_missing' );
 			$e['to'] = count( $matches ) === 1 ? $matches[0] : null;
+			// Elementor legacy/native listing documents can reside in elementor_library.
+			// Resolve only the exact native Listing Grid control and actual registered document class.
+			$alternate = 'elementor_template:' . $e['reference'];
+			if ( !$matches && 'listing' === $e['target_family'] && 'id' === $e['selector'] && 'listing_grid_native_control' === $e['evidence'] && isset($nodes[$alternate]) && 'jet-listing-items' === ($nodes[$alternate]['subtype']??null) && class_exists('Elementor\\Plugin',false) && class_exists('Jet_Listing_Item_Document',false) ) {
+				$doc = \Elementor\Plugin::$instance->documents->get((int)$e['reference']);
+				if ( is_a($doc,'Jet_Listing_Item_Document') && (int)$doc->get_main_id() === (int)$e['reference'] ) {
+					$e['state']='local_identity_resolved';$e['to']=$alternate;
+					$e['resolution_evidence']='native_elementor_listing_document';
+				}
+			}
 			if ( ! $matches && 'slug' === $e['selector'] && ( ( 'post_type' === $e['target_family'] && post_type_exists( $e['reference'] ) ) || ( 'taxonomy' === $e['target_family'] && taxonomy_exists( $e['reference'] ) ) ) ) $e['state'] = 'registered_wordpress_object_outside_inventory';
 		} unset( $e );
 		usort( $edges, static fn($a,$b) => strcmp( serialize($a), serialize($b) ) );
@@ -309,6 +319,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 		$result['widget_contract_count'] = count($widget_contracts);
 		$result['expression_reference_states']=array_count_values(array_column(array_filter($edges,static fn($e)=>$e['evidence']==='dynamic_expression_reference_candidate'),'state'));
 		$result['expression_reference_count']=array_sum($result['expression_reference_states']);
+		$result['native_document_alias_count']=count(array_filter($edges,static fn($e)=>($e['resolution_evidence']??'')==='native_elementor_listing_document'));
 		$result['expression_opaque_count']=$signals['expression_opaque'];
 		$result['expression_unresolved_value_count']=$signals['expression_unresolved_value'];
 		$result['expression_candidates_runtime_verified']=false;

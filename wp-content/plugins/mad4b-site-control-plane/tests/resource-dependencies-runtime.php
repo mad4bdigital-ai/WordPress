@@ -77,3 +77,13 @@ rd_check(isset($d['edge_families']['elementor_template->smart_filter'],$d['edge_
 $g=MAD4B_SCP_Resource_Dependencies::group_plan(array('a','b','c'),array(array('from'=>'a','to'=>'b','evidence'=>'dynamic_expression_reference_candidate'),array('from'=>'c','to'=>'a')));
 $by=array();foreach($g['groups'] as $group)foreach($group['members'] as $n)$by[$n]=$group;
 rd_check(in_array('expression_runtime_review',$by['a']['review_reasons'],true)&&in_array('prerequisite_group_review',$by['c']['review_reasons'],true),'expression candidate review propagates');
+$aliases=$d['native_document_alias_count'];
+rd_check(is_int($aliases)&&$aliases>=0,'native document alias count exposed');
+if($aliases){
+    $templates=MAD4B_SCP_Resource_Registry::inventory(array('family'=>'elementor_template','limit'=>200));
+    rd_check(!is_wp_error($templates),'native template family available for alias resolution');
+    $unresolved=array_filter($d['unresolved_references'],static fn($e)=>$e['target_family']==='listing'&&$e['reference']==='66390');
+    $doc=\Elementor\Plugin::$instance->documents->get(66390);
+    if(is_a($doc,'Jet_Listing_Item_Document')&&(int)$doc->get_main_id()===66390)
+        rd_check(!$unresolved,'native listing document not reported missing merely by storage type');
+}
