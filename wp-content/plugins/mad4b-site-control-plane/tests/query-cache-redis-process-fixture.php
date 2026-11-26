@@ -142,4 +142,5 @@ if($phase==='seed'){
     $fresh=$make($p1,$keys[0],true);
     check($ids($fresh)===array($tb)&&$fresh->get_items_total_count()===1&&$ids($q2)===array($tb)&&$hits===2,'fresh request observes warm recovered generation');
 }
+if($provider==='litespeed')require '/package/tests/query-cache-post-meta-outage-fixture.php';
 echo 'REDIS_PHASE='.$phase.' PASS'.PHP_EOL;

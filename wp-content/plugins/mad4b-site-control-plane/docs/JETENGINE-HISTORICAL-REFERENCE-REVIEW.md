@@ -757,3 +757,32 @@ durable invalidation replay, term object/meta cache reconciliation,
 post-query coverage, Redis server restart, TTL cleanup or live
 activation was performed. No live Redis access or production changes,
 merge or deployment.
+
+## Post query and metadata recovery — phase 57
+
+Extended the native LiteSpeed outage suite with a synthetic post
+meta predicate and independently scoped post query generation.
+Two posts initially have yes/no metadata. Cold and warm native
+Posts_Query results contain only the first post. During Redis
+socket unavailability, native update_post_meta changes the second
+post to yes and the fixture advances the affected generation.
+Native database results correctly contain both posts.
+
+On recovery, direct SQL confirms both posts match while native
+WP_Query returns only the first, and get_post_meta returns the
+old no value for the second. Passing cache_results=false to a
+fresh affected Posts_Query corrects membership and count but does
+not repair the owner metadata cache. Exact wp_cache_delete(owner,
+'post_meta') followed by native readback corrects that cache while
+preserving an unrelated sentinel. A fresh PHP process then reads
+the corrected post query warm and the updated metadata.
+
+21 new checks pass together with the 78 existing native LiteSpeed
+checks (99/99) across seven independent phases. The repair targets
+one fixture owner and one post query; it is not a permanent native
+event replay or automatic outage policy. WordPress metadata cache
+is owner-wide, not per field. Other post object, term object, user,
+relation and CCT cache layers remain unqualified. Data writes,
+generation advance and recovery actions are explicit fixture
+operations, not a unified atomic production mechanism. No live
+data/cache changes, integration merge or deployment.
