@@ -321,3 +321,34 @@ automatically classified as inactive for every extension.
 Seven census assertions passed and the native definition preimage was
 unchanged. The census did not execute any query or render any field.
 No runtime resolver activation, MCP registration, merge or deployment.
+
+## Native cache contract observation — phase 42
+
+Independent cache review; the blocked cohort patch from phase 41 was
+not retried. All 204 definitions were enumerated. 102 configure
+cache_query=true; 101 runtime instances have cache enabled. Query 5
+has stored cache=true and runtime cache=false, with avoid_duplicates
+stored false. Cause of that runtime override remains unverified.
+99 of the 101 runtime cached instances have cache_expires=0, one 1800
+and one 3600. External object cache is enabled. Zero is the configured
+TTL, not proof of indefinite retention by the external backend.
+
+All 101 use the native Base_Query hash implementation and hash-args
+method. The key uses final_query JSON plus __cache_expires and an
+optional result-kind prefix. It does not explicitly include definition
+ID, language, user, or owner identity. Those dimensions may be
+represented indirectly by resolved arguments or isolated by the cache
+backend. Merged_Query instead hashes the child query keys; the current
+merged definition is not cache enabled.
+
+18/18 assertions passed, including synthetic resolved-argument key
+comparisons on four native query classes (terms, posts, repeater,
+users), result-kind and TTL separation, and definition integrity.
+Changing the query identity alone does not change the key; changing
+resolved arguments does. The script invokes native hash calculation
+on cloned objects with synthetic final arguments and no parsed macros.
+It does not execute query items or read/write cache results. This is
+not evidence of actual cross-language or cross-user data leakage.
+The next cache qualification step requires isolated cache-backed
+context switching and expected-result comparison, including nested
+dependencies and invalidation. No live policy, merge or deployment.
