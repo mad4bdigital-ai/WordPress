@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Company Exact Resource Evidence
  * Description: Strict read-only, authenticated target resource evidence; no original authority or mutation.
- * Version: 1.0.3
+ * Version: 1.0.4
  */
 defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Company_Exact_Resource_Evidence_V1',false)) {
@@ -226,6 +226,47 @@ final class MAD4B_Company_Exact_Resource_Evidence_V1 {
         $out['state']='PHYSICAL_SAMPLE_OBSERVED';
         foreach(['site_uuid','canonical_origin','environment','resource_key','ownership_scope',
             'before_sha256','resource_manifest_sha256','company_preservation_sha256'] as $key)$out[$key]=$facts[$key];
+        $out['observation_sha256']=self::hash($out);
+        return $out;
+    }
+    /** Bounded repeated physical samples in one original owned transaction.
+     * Not a certified snapshot across isolation modes or ABA changes.
+     */
+    public static function observe_committed_post_set(array $ids):array {
+        $out=['contract'=>'mad4b.resource-committed-post-set-observation.v1','state'=>'READBACK_UNAVAILABLE',
+            'authorizing'=>false,'mutation_performed'=>false,'causal_effect_verified'=>false,'snapshot_certified'=>false];
+        $guard='MAD4B_SCP_Database_Transaction_Guard';$schema='MAD4B_SCP_Schema';
+        if(!current_user_can('manage_options')||!array_is_list($ids)||!$ids||count($ids)>20||
+            !is_callable([$guard,'assert_no_external_transaction'])||$guard::assert_no_external_transaction()!==true||
+            !is_callable([$schema,'wordpress_resource_storage_status']))return $out;
+        foreach($ids as $id)if(!is_string($id)||!preg_match('/^[1-9][0-9]{0,9}$/D',$id))return $out;
+        if(count(array_unique($ids))!==count($ids))return $out;
+        sort($ids,SORT_STRING);
+        $before=$schema::wordpress_resource_storage_status();if(empty($before['ready']))return $out;
+        $lease=$guard::begin('resource_committed_set_observation',['outbox'],true);
+        if(is_wp_error($lease))return $out;
+        $rows=[];$closed=false;
+        try{
+            $sample=static function()use($ids,$lease){
+                $rows=[];
+                foreach($ids as $id){
+                    $r=self::inspect_owned_post($id,$lease);
+                    if(($r['state']??null)!=='EXACT_RESOURCE_READ_ONLY_OBSERVED')return [];
+                    $rows[]=$r;
+                }
+                return $rows;
+            };
+            $rows=$sample();
+            if($rows!==$sample())$rows=[];
+            foreach($rows as $r)foreach(['site_uuid','canonical_origin','environment','company_preservation_sha256'] as $key)
+                if($r[$key]!==$rows[0][$key]){$rows=[];break 2;}
+            $after=$schema::wordpress_resource_storage_status();
+            if(empty($after['ready'])||$before['observation_sha256']!==$after['observation_sha256'])$rows=[];
+        }catch(Throwable $e){$rows=[];}
+        finally{$closed=$guard::rollback($lease)===true;}
+        if(!$closed){$out['state']='READBACK_TRANSACTION_UNCERTAIN';return $out;}
+        if(count($rows)!==count($ids))return $out;
+        $out['state']='PHYSICAL_SET_SAMPLE_OBSERVED';$out['resources']=$rows;
         $out['observation_sha256']=self::hash($out);
         return $out;
     }

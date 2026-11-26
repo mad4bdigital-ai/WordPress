@@ -81,6 +81,61 @@ final class MAD4B_SCP_Dynamic_Recovery {
 		$out['operation_id']=$trace['operation_id'];
 		return $out;
 	}
+	/** Compare one exact declared set, never infer closure from a subset. */
+	public static function observe_resource_postimage_set(string $operation_id,array $targets):array {
+		$out=['contract'=>'mad4b.resource-postimage-set-comparison.v1','state'=>'READBACK_UNAVAILABLE',
+			'authorizing'=>false,'mutation_performed'=>false,'causal_effect_verified'=>false,
+			'retry_authorized'=>false,'execution_receipt_eligible'=>false,'snapshot_certified'=>false,'effect_closure_verified'=>false];
+		$keys=['site_uuid','canonical_origin','environment','resource_id','ownership_scope','preimage_sha256',
+			'postimage_sha256','pre_manifest_sha256','post_manifest_sha256','company_preservation_sha256'];
+		if(!current_user_can('manage_options')||!array_is_list($targets)||!$targets||count($targets)>20)return $out;
+		$indexed=[];
+		foreach($targets as $t){
+			if(!is_array($t)||count($t)!==count($keys)||array_diff($keys,array_keys($t)))return $out;
+			foreach($keys as $key)if(!is_string($t[$key])||strlen($t[$key])>512)return $out;
+			foreach(['preimage_sha256','postimage_sha256','pre_manifest_sha256','post_manifest_sha256','company_preservation_sha256'] as $key)
+				if(!preg_match('/^[a-f0-9]{64}$/D',$t[$key]))return $out;
+			$id=$t['resource_id'];
+			if(!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||isset($indexed['post:'.$id]))return $out;
+			$indexed['post:'.$id]=$t;
+		}
+		ksort($indexed,SORT_STRING);$targets=array_values($indexed);
+		$digest=MAD4B_SCP_Canonicalization::digest('resource-postimage-target-set:v1',$targets);
+		if(is_wp_error($digest))return $out;
+		$j='MAD4B_SCP_Operation_Journal';$reader='MAD4B_Company_Exact_Resource_Evidence_V1';
+		if(!is_callable([$j,'trace'])||!is_callable([$reader,'observe_committed_post_set']))return $out;
+		$head=$j::head($operation_id);$trace=$j::trace($operation_id,1000);
+		if(is_wp_error($head)||is_wp_error($trace)||empty($trace['complete'])||empty($trace['chain_valid'])||
+			$trace['count']!==(int)$head['latest_sequence']||
+			($trace['events'][$trace['count']-1]['event_sha256']??null)!==$head['latest_event_sha256'])return $out;
+		$references=[];
+		foreach($trace['events'] as $event){
+			$m=$event['safe_metadata'];
+			if($event['event_type']==='resource_effect_observed'&&($m['scope']??null)==='immediate'&&
+				($m['resource_set_sha256']??null)===$digest)$references[]=$event['event_sha256'];
+		}
+		if(!$references){$out['state']='TARGET_REFERENCE_NOT_OBSERVED';return $out;}
+		$sample=$reader::observe_committed_post_set(array_column($targets,'resource_id'));
+		$after=$j::head($operation_id);
+		if(is_wp_error($after)||$after!==$head){$out['state']='JOURNAL_CHANGED_DURING_READBACK';return $out;}
+		if(($sample['state']??null)!=='PHYSICAL_SET_SAMPLE_OBSERVED'||count($sample['resources'])!==count($targets))return $out;
+		$states=[];$allPre=true;$allPost=true;
+		foreach($targets as $i=>$t){
+			$r=$sample['resources'][$i];
+			foreach(['site_uuid','canonical_origin','environment','ownership_scope','company_preservation_sha256'] as $key)
+				if($t[$key]!==$r[$key]){$out['state']='IDENTITY_OR_PRESERVATION_MISMATCH';return $out;}
+			if($r['resource_key']!=='wordpress.post:'.$t['resource_id'])return $out;
+			$pre=$r['before_sha256']===$t['preimage_sha256']&&$r['resource_manifest_sha256']===$t['pre_manifest_sha256'];
+			$post=$r['before_sha256']===$t['postimage_sha256']&&$r['resource_manifest_sha256']===$t['post_manifest_sha256'];
+			$states[]=['resource_key'=>$r['resource_key'],'state'=>$pre&&$post?'UNCHANGED_TARGET_MATCH':($post?'POSTIMAGE_MATCH':($pre?'PREIMAGE_MATCH':'OTHER_PHYSICAL_STATE'))];
+			$allPre=$allPre&&$pre;$allPost=$allPost&&$post;
+		}
+		$out['state']=$allPre&&$allPost?'ALL_UNCHANGED_TARGET_MATCH':($allPost?'ALL_POSTIMAGE_MATCH':($allPre?'ALL_PREIMAGE_MATCH':'MIXED_OR_OTHER_PHYSICAL_STATE'));
+		$out['resources']=$states;$out['target_sha256']=$digest;$out['journal_head_sha256']=$head['latest_event_sha256'];
+		$out['reference_event_sha256']=$references;$out['physical_observation_sha256']=$sample['observation_sha256'];
+		$out['operation_id']=$trace['operation_id'];
+		return $out;
+	}
 	public static function plan(array $input){
 		$operation_id=isset($input['operation_id'])?(string)$input['operation_id']:'';
 		$inspect=self::inspect($operation_id);
