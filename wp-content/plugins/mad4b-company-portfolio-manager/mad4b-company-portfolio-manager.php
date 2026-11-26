@@ -1663,4 +1663,6 @@ add_action('plugins_loaded', static function (): void {
     require_once __DIR__ . '/includes/class-mad4b-company-task-origin-card.php';
     require_once __DIR__ . '/includes/class-mad4b-company-native-recovery-discovery.php';
     MAD4B_Company_Native_Recovery_Discovery_V1::boot();
+    require_once __DIR__ . '/includes/class-mad4b-company-cache-provider-discovery.php';
+    MAD4B_Company_Cache_Provider_Discovery_V1::boot();
 }, 40);
