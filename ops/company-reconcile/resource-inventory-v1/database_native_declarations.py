@@ -28,8 +28,13 @@ def validate(snapshot,identity):
         seen.add(p['provider'])
     return snapshot
 
+def connection_profile_payload():
+    resolver=HERE.parents[2]/'wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-database-endpoint-resolver.php'
+    source=resolver.read_text().removeprefix('<?php')
+    return source+'\n'+(HERE/'database-connection-profile-read.php').read_text().removeprefix('<?php')
+
 def _collect_fixed(identity,policy,binding,kind):
-    files={"native":"database-provider-read.php","jet_storage":"database-jet-table-read.php","components":"database-component-read.php","database_endpoint":"database-endpoint-read.php"}
+    files={"native":"database-provider-read.php","jet_storage":"database-jet-table-read.php","components":"database-component-read.php","database_endpoint":"database-endpoint-read.php","database_connection_profile":"database-connection-profile-read.php"}
     if kind not in files:raise ValueError("UNKNOWN_FIXED_OBSERVATION")
     scope=policy['scopes'].get(identity['company']+':'+identity['environment'])
     if (live.reader_selection(identity,scope,binding) not in ('CENTRAL_SOURCE','ORIGINAL_LOCAL_WPCLI_READ')
@@ -39,11 +44,14 @@ def _collect_fixed(identity,policy,binding,kind):
         or any(scope.get(k) not in (None,'',identity[v]) for k,v in
                (('site_uuid','site_uuid'),('canonical_origin','origin')))):
         raise ValueError('EXACT_LOCAL_DECLARATION_READER_REQUIRED')
+    payload=(HERE/files[kind]).read_text().removeprefix('<?php')
+    if kind=='database_connection_profile':
+        payload=connection_profile_payload()
     m=live.local_operator()
     row={'site_uuid':identity['site_uuid'],'canonical_origin':identity['origin'],'environment':identity['environment']}
     try:
         container,before=m.exact_container(row)
-        r=m.wp(container,['eval',(HERE/files[kind]).read_text().removeprefix('<?php')],75)
+        r=m.wp(container,['eval',payload],75)
         after=m.origin_proof(container)
     except m.Deferred as exc:raise CensusDeferred('NATIVE_DECLARATION_READER_DEFERRED') from exc
     except m.Blocked as exc:raise ValueError('NATIVE_DECLARATION_READER_BLOCKED') from exc
