@@ -502,3 +502,37 @@ actual relation event dispatch are not established by matching a row.
 identities, wrong field type, user selector review and unchanged
 native definitions. No query execution, live cache invalidation,
 MCP admission, integration merge or deployment.
+
+## Missing repeater storage evidence and lifecycle reuse — phase 48
+
+The new read-only evidence script derives missing repeater sources
+from the dependency projector/resolver, rather than a fixed field
+list. It checks runtime JetEngine CPT/metabox registration and
+WordPress registered post metadata, and counts exact metadata keys
+joined to existing posts across types/statuses without returning
+stored values. The first live observation was deferred because
+WP-CLI was busy; a later normal invocation completed.
+
+Five sources, twenty distinct dependent query definitions (seven
+configured cached): tours_package_1_prices 7/3, tours_package_2 6/2,
+tours_package_3 5/1, extra_items 1/0, itinerary_item_2 1/1.
+All five lack matching runtime JetEngine fields and subtype-specific
+WordPress registered meta, and have zero joined postmeta rows.
+Observed query-to-query propagation does not increase these counts.
+Native definition hashes were unchanged. This does not establish
+absence in custom tables, other storage providers, historical dumps,
+or the behavior of every browser/template consumer. No automatic
+replacement or deletion.
+
+Existing Git source mad4b-cache-lifecycle/includes/runtime.php
+(MAD4B_Cache_Lifecycle_V1) already receives post, post-meta, taxonomy,
+relation update/delete, and selected CCT update/delete events for
+public URL invalidation. It is intentionally not an object-cache
+flusher. Reuse this existing event lifecycle as an integration
+candidate instead of creating a competing event bus; keep page cache
+and query cache policies separate. Its public-content filters and
+shutdown batching are not sufficient for query-cache correctness
+on private/admin consumers or same-request reads. Relation metadata,
+CCT creation and transaction-aware persistence require independent
+qualification. No change to the existing lifecycle, no live mutation,
+cache invalidation, integration merge or deployment.
