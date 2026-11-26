@@ -7,8 +7,28 @@ defined('ABSPATH') || exit;
 
 final class MAD4B_Package_Component_Readiness_V1 {
  public const CONTRACT='mad4b.package-component-readiness.v1';
- private const TOURS=[60623,60627,60629,60443,60441,60439,60437,57562];
- private const TIERS=[2353=>'Silver',2354=>'Gold',2356=>'Diamond'];
+ /** Discover local package IDs and canonical native tier terms. No tenant ID or URL is used. */
+ public static function catalog():array {
+  if(!current_user_can('manage_options')||!class_exists('MAD4B_Package_Stage_Rate_Guard_V1'))return ['tours'=>[],'tiers'=>[]];
+  $guard=MAD4B_Package_Stage_Rate_Guard_V1::class;
+  $tours=[];
+  foreach(get_posts(['post_type'=>'tours-and-activities','post_status'=>'publish','fields'=>'ids','posts_per_page'=>-1,'no_found_rows'=>true,'suppress_filters'=>true,'meta_key'=>$guard::SOURCE,'orderby'=>'ID','order'=>'ASC']) as $raw){
+   $id=$guard::canonicalTour((int)$raw);
+   if($id>0&&get_post_status($id)==='publish'&&current_user_can('edit_post',$id)&&$guard::applies($id))$tours[$id]=$id;
+  }
+  $tiers=[];$terms=get_terms(['taxonomy'=>'package_levels','hide_empty'=>false,'suppress_filter'=>true]);
+  if(!is_wp_error($terms))foreach((array)$terms as $term){
+   if(!$term instanceof WP_Term)continue;
+   $id=$guard::canonicalTier((int)$term->term_id);if($id<1||isset($tiers[$id]))continue;
+   $canonical=get_term($id,'package_levels');if(!$canonical instanceof WP_Term)continue;
+   $name=trim((string)$canonical->name);if($name==='')continue;
+   $tiers[$id]=$name;
+  }
+  // Keep distinct native tier identities even if labels happen to collide.
+  $counts=array_count_values($tiers);foreach($tiers as $id=>$name)if($counts[$name]>1)$tiers[$id]=$name.' (#'.$id.')';
+  ksort($tours,SORT_NUMERIC);ksort($tiers,SORT_NUMERIC);
+  return ['tours'=>array_values($tours),'tiers'=>$tiers];
+ }
 
  private static function window($from,$to){
   if(!is_string($from)||!is_string($to)||strlen($from)!==10||strlen($to)!==10)
@@ -96,7 +116,8 @@ final class MAD4B_Package_Component_Readiness_V1 {
   $assume=filter_var($assume,FILTER_VALIDATE_BOOLEAN);
   $date=$input['travel_date']??null;
   $key=$input['stage_key']??null;
-  if(!in_array($tour,self::TOURS,true)||!isset(self::TIERS[(int)$tier])||
+  $catalog=self::catalog();
+  if(!in_array($tour,$catalog['tours'],true)||!isset($catalog['tiers'][(int)$tier])||
      !$property||$property<1||!in_array($adults,[2,3],true)||
      $children!==0 || !is_string($date)||!is_string($key)||
      !preg_match('/^[a-z0-9][a-z0-9_-]{2,75}$/D',$key))
@@ -406,16 +427,17 @@ final class MAD4B_Package_Component_Readiness_V1 {
       'start'=>$base['window_start'],'end'=>$base['window_end']];
    }
   }
+  $catalog=self::catalog();
   $out=['contract'=>self::CONTRACT,'site'=>home_url('/'),
    'travel_from'=>$from,'travel_to'=>$to,
-   'levels'=>self::TIERS,'tour_count'=>count(self::TOURS),
+   'levels'=>$catalog['tiers'],'tour_count'=>count($catalog['tours']),
    'tours'=>[],'totals'=>['stage_count'=>0,'hotel_resort_count'=>0,
      'cruise_count'=>0,'sleeper_train_count'=>0,'tour_rates_active'=>0,
      'transport_assignments'=>0,'price_ready_tier_reviews'=>0,
      'reviewed_tier_combinations'=>0,'unpriced_stages'=>0],
    'commercial_approval_granted'=>false,'checkout_authorized'=>false,
    'rate_created'=>false,'write_performed'=>false];
-  foreach(self::TOURS as $tour){
+  foreach($catalog['tours'] as $tour){
    if(get_post_type($tour)!=='tours-and-activities')continue;
    $plan=get_post_meta($tour,'_mad4b_package_accommodation_source_plan_v1',true);
    $bindings=get_post_meta($tour,'_mad4b_package_stay_verified_room_program_links_v1',true);
@@ -454,7 +476,7 @@ final class MAD4B_Package_Component_Readiness_V1 {
     if(is_array($stageBinding)&&!empty($stageBinding['stage_key']))
      $byStage[(string)$stageBinding['stage_key']]=$stageBinding;
    $levels=[];
-   foreach(self::TIERS as $tier=>$name){
+   foreach($catalog['tiers'] as $tier=>$name){
     $review=MAD4B_Package_Stage_Rate_Guard_V1::review($tour,$tier,$from,$to);
     $blockers=(array)($review['blockers']??[]);
     $rows=[];
