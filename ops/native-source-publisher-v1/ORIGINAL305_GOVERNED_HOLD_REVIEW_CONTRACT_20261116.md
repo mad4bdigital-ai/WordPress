@@ -35,3 +35,24 @@ nonce, or permission to resume. The enrolled V7 source is unchanged. The
 V8 marker requires downstream review/observer compatibility and original
 release acceptance before enrollment. No current HOLD, timer or grant was
 modified by this source increment.
+
+### Versioned HOLD evidence observation
+
+`original305_hold_evidence.py` is an additive read-only consumer for V1,
+V7 and the V8 candidate markers. It checks exact schema, rejects duplicate
+fields and any extra authorization fields, compares root-owned HOLD/index
+bytes before and after the original triage and distinguishes recorded
+registry digest from current registry digest. It reports clock ordering
+without refusing to record a HOLD after a backwards wall-clock step. It
+does not verify that a recorded issuer hash was used for a particular
+signed attempt or recover a missing nonce. Existing V7 enrollment and V2
+incident approval logic remain unchanged.
+
+Live verification on 26 November: the current marker is V7 without attempt
+evidence, and WordPress reports expired or unadmitted signed readiness.
+The installed incident UI has no review_preflight/current_incident_context
+methods despite those methods existing in the integration source. The
+existing observer publishes basic telemetry only. Publishing the newer
+review UI and completing its independently authorized incident workflow
+are still necessary. No attempt to clear a HOLD, sign a lease or modify
+live telemetry is made by this reader.

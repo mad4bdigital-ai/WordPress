@@ -71,7 +71,7 @@ def sticky_hold(reason:str,*,started:int,issuer_sha256:str,registry_sha256:str,d
     if HOLD.exists():return
     require(re.fullmatch('[A-Z][A-Z0-9_]{3,120}',reason) is not None,
             'INVALID_SAFE_HOLD_REASON')
-    require(type(started) is int and 0<started<=int(time.time()) and
+    require(type(started) is int and started>0 and
             all(isinstance(x,str) and re.fullmatch('[a-f0-9]{64}',x)
                 for x in (issuer_sha256,registry_sha256)),
             'INVALID_ATTEMPT_EVIDENCE')
