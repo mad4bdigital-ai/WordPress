@@ -57,11 +57,15 @@ def build_fleet(receipt):
         'release_admission_changed':False,'deployment_performed':False}
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--receipt',type=pathlib.Path,required=True);p.add_argument('--history',type=pathlib.Path);p.add_argument('--peer-inventory',type=pathlib.Path);p.add_argument('--fleet',action='store_true');p.add_argument('--output',type=pathlib.Path,required=True);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--receipt',type=pathlib.Path,required=True);p.add_argument('--history',type=pathlib.Path);p.add_argument('--peer-inventory',type=pathlib.Path);p.add_argument('--fleet',action='store_true');p.add_argument('--storage-review',type=pathlib.Path);p.add_argument('--output',type=pathlib.Path,required=True);a=p.parse_args()
     if a.fleet:
         if a.history or a.peer_inventory:p.error('fleet mode uses original target-bound deltas only')
-        report=build_fleet(json.loads(a.receipt.read_text()))
+        raw=a.receipt.read_bytes();report=build_fleet(json.loads(raw))
+        if a.storage_review:
+            from storage_contract import attach
+            attach(report,json.loads(a.storage_review.read_text()),hashlib.sha256(raw).hexdigest())
     else:
+        if a.storage_review:p.error('storage review requires fleet mode')
         if not a.history or not a.peer_inventory:p.error('history and peer inventory required')
         report=build(*(json.loads(f.read_text()) for f in (a.receipt,a.history,a.peer_inventory)))
     a.output.write_text(json.dumps(report,indent=2)+'\n');print(json.dumps({k:v for k,v in report.items() if k!='rows'}))
