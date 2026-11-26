@@ -6,7 +6,7 @@ class WP_Error { private $code; function __construct($code,$message=''){ $this->
 function is_wp_error($x){return $x instanceof WP_Error;}
 function wp_json_encode($value,$options=0){return json_encode($value,$options);}
 function current_user_can($cap,$id=0){return true;}
-function get_post_type($id){return in_array($id,array(101,102,103,104,105,106,107,108,109,110),true)?'vendor_profiles':'other';}
+function get_post_type($id){return in_array($id,array(101,102,103,104,105,106,107,108,109,110,111),true)?'vendor_profiles':'other';}
 function metadata_exists($type,$id,$field){return array_key_exists($field,$GLOBALS['wp_values'][$id]??array());}
 function get_post_meta($id,$field,$single){
  $v=$GLOBALS['wp_values'][$id][$field]??null;
@@ -98,6 +98,7 @@ function fake_drive_read($source,$fields,$binding){
 function fake_drive_write($source,$field,$value,$expected,$binding){
  if($expected['revision']!=='drive_r'.$GLOBALS['drive_revision'])return new WP_Error('drive_cas_mismatch');
  $GLOBALS['drive_value']=$value; $GLOBALS['drive_revision']++;
+ if(!empty($GLOBALS['fixture_replace_row_on_write']))MAD4B_SCP_Resource_Registry::$row_generation++;
  if($GLOBALS['drive_uncertain'])return new WP_Error('provider_timeout_after_write');
  return fake_drive_read($source,array($field),$binding);
 }
@@ -432,3 +433,31 @@ foreach([108,109,110] as $id){
  ck($GLOBALS['options'][$cpKey]===$beforeCp&&$GLOBALS['options'][$key]['state']==='needs_reconcile'&&!isset($GLOBALS['options'][$lease]),'refusal preserves checkpoint and records conflict '.$id);
 }
 echo "ACTIVITY_OPERATION_STORAGE_IDENTITY: 3/3 scenario groups PASS\n";
+
+// Same-value replacement occurs during a simulated provider effect.
+$id=111;$GLOBALS['wp_values'][$id]=['biography'=>'Original 111'];
+$GLOBALS['drive_value']='Original 111';$GLOBALS['drive_revision']++;
+$seed=MAD4B_SCP_Activity_Sync_Runtime::plan(scope($id));
+ck(!is_wp_error($seed)&&$seed['ready_for_apply'],'postwrite identity bootstrap plan');
+ck(!is_wp_error(MAD4B_SCP_Activity_Sync_Runtime::begin(confirmed(array_merge(scope($id),['plan_sha256'=>$seed['plan_sha256']])))),'postwrite identity bootstrap checkpoint');
+$GLOBALS['wp_values'][$id]['biography']='Desired 111';
+$p=MAD4B_SCP_Activity_Sync_Runtime::plan(scope($id));
+ck(!is_wp_error(MAD4B_SCP_Activity_Sync_Runtime::begin(confirmed(array_merge(scope($id),['plan_sha256'=>$p['plan_sha256']])))),'postwrite identity operation queued');
+$suffix=hash('sha256',MAD4B_SCP_Site_Profile::site_uuid().'|vendor|'.$id);
+$key='mad4b_asyn_operation_'.$suffix;$cpKey='mad4b_asyn_checkpoint_'.$suffix;
+$beforeCp=$GLOBALS['options'][$cpKey];$beforeRevision=$GLOBALS['drive_revision'];
+$GLOBALS['fixture_replace_row_on_write']=true;
+$result=MAD4B_SCP_Activity_Sync_Runtime::advance(confirmed(scope($id)));
+$GLOBALS['fixture_replace_row_on_write']=false;
+ck(is_wp_error($result)&&$result->get_error_code()==='mad4b_sync_postwrite_storage_identity_uncertain','immediate postwrite identity drift detected');
+ck($GLOBALS['drive_value']==='Desired 111'&&$GLOBALS['drive_revision']===$beforeRevision+1,'simulated effect occurred exactly once');
+$journal=$GLOBALS['options'][$key];
+ck($journal['state']==='needs_reconcile'&&$journal['inflight_step']===0&&$journal['next_step']===0&&$GLOBALS['options'][$cpKey]===$beforeCp,'uncertain effect retains inflight evidence and old checkpoint');
+$state=MAD4B_SCP_Activity_Sync_Runtime::status(scope($id));
+$review=array_merge(confirmed(scope($id)),['expected_operation_sha256'=>$state['operation_sha256']]);
+$r=MAD4B_SCP_Activity_Sync_Runtime::recover($review);
+ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_sync_operation_storage_identity_changed','recovery refuses changed row despite matching values');
+$r=MAD4B_SCP_Activity_Sync_Runtime::finalize_reconciled($review);
+ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_sync_operation_storage_identity_changed','finalization refuses changed row despite converged values');
+ck($GLOBALS['options'][$key]===$journal&&$GLOBALS['options'][$cpKey]===$beforeCp&&$GLOBALS['drive_revision']===$beforeRevision+1,'recovery refusals preserve evidence without replay');
+echo "ACTIVITY_POSTWRITE_RECOVERY_IDENTITY_CASES: 6/6 PASS\n";

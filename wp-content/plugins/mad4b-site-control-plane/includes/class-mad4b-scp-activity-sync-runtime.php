@@ -684,6 +684,17 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
                 if ( is_wp_error( $persisted ) ) return $persisted;
                 return self::err( 'mad4b_sync_provider_readback_uncertain', 'Provider write outcome has not passed exact readback.' );
         }
+        // Re-observe native storage after the effect. Never use the prewrite
+        // snapshot to certify a postwrite storage identity.
+        $postwrite_observed = self::observe( $binding );
+        $postwrite_identity = is_wp_error( $postwrite_observed ) ? $postwrite_observed
+            : self::verify_operation_storage_identity( $binding, $postwrite_observed, $op );
+        if ( is_wp_error( $postwrite_identity ) ) {
+            $op['state'] = 'needs_reconcile';
+            $persisted = self::persist_operation( $key, $op, 'mad4b_sync_postwrite_identity_journal_unverified' );
+            if ( is_wp_error( $persisted ) ) return $persisted;
+            return self::err( 'mad4b_sync_postwrite_storage_identity_uncertain', 'Provider effect may have occurred; native storage continuity requires independent reconciliation.' );
+        }
         // A provider may already have committed even if identity changed.
         // Preserve the uncertain journal; never silently repeat its effect.
         $postwrite_scope = MAD4B_SCP_Operational_Integrity::assert_unchanged( $scope_fence, true );
@@ -743,6 +754,8 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             $step = $op['steps'][ $i ];
             $observed = self::observe( $binding );
             if ( is_wp_error( $observed ) ) return $observed;
+            $identity = self::verify_operation_storage_identity( $binding, $observed, $op );
+            if ( is_wp_error( $identity ) ) return $identity;
             if ( ! isset( $observed['observations'][ $step['destination'] ]['fields'][ $step['field'] ],
                 $observed['observations'][ $step['source'] ]['fields'][ $step['field'] ] ) )
                 return self::err( 'mad4b_sync_recover_field_missing', 'No verified postwrite fields available.' );
@@ -794,6 +807,8 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
                 return self::err( 'mad4b_sync_recovery_journal_changed', 'Journal changed during recovery lock acquisition.' );
             $observed = self::observe( $binding );
             if ( is_wp_error( $observed ) ) return $observed;
+            $identity = self::verify_operation_storage_identity( $binding, $observed, $op );
+            if ( is_wp_error( $identity ) ) return $identity;
             $hashes = self::hashes( $observed['observations'] );
             foreach ( $op['steps'] as $step ) {
                 if ( ! isset( $hashes[ $step['source'] ]['field_hashes'][ $step['field'] ] ) ||
