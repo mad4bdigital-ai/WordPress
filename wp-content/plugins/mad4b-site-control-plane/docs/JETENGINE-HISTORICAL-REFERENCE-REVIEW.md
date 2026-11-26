@@ -470,3 +470,35 @@ including nested clauses, transitive propagation across an uncached
 member and cycle, no authorization, duplicate identity rejection,
 and exact definition integrity. No query execution, cache mutation,
 runtime hook, MCP admission, integration merge or deployment.
+
+## Native cache source definition resolution — phase 47
+
+Added a read-only resolver for exact native relation IDs and repeater
+owner/field selectors. It indexes native CPT/taxonomy definitions and
+relation definitions, rejects ambiguous owners/fields, and checks the
+field type. A matched definition produces an event candidate, not a
+runtime activation grant. Three-part repeater selectors (including
+users) require separate owner resolution.
+
+Live census of 71 reference occurrences from 204 query definitions:
+32 relation occurrences matched (25 distinct relation IDs, 28 cached
+occurrences); one missing relation 53 (cached). 18 repeater references
+matched (12 distinct sources, seven cached occurrences); 20 references
+to five missing direct CPT fields (seven cached occurrences).
+47 query definitions have at least one matched event candidate.
+One repeater query had no resolved source in the previous census and
+is outside these 71 occurrences.
+
+Missing direct fields on tours-and-activities: tours_package_1_prices,
+tours_package_2, tours_package_3, extra_items, itinerary_item_2.
+A separate recursive read of native CPT, taxonomy, meta box, options
+page and relation field definitions found none of those names.
+This is not evidence that stored metadata or extension-provided
+fields are absent. No replacement or deletion inferred. Relation 53
+remains a historical migration review item. Endpoint existence and
+actual relation event dispatch are not established by matching a row.
+
+10/10 checks passed, including exact match, missing and ambiguous
+identities, wrong field type, user selector review and unchanged
+native definitions. No query execution, live cache invalidation,
+MCP admission, integration merge or deployment.
