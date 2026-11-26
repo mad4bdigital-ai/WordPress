@@ -70,3 +70,14 @@ do not reset/suppress that failure as part of CPU or zombie cleanup.
 
 Permanent code exists in the original company-neutral ops source; Company
 specific service identifiers are adapters, not engine branding.
+
+## Advisory scheduling review
+
+`scheduling_review.review()` ranks supplied due jobs using the longest
+overdue period, then observed deferrals and the nearest known evidence
+expiry. It distinguishes source review, future due dates, busy shared slot
+and high host load. Missing source evidence is not treated as parity.
+A review order is not a dispatch plan, certificate renewal, evidence-reuse
+approval or a replacement for the original lock. Actual service discovery,
+evidence collection and scheduling integration must be qualified separately.
+The original coordinator and all installed timers remain unchanged.
