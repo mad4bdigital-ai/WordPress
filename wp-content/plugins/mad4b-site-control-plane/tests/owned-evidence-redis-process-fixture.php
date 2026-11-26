@@ -369,6 +369,49 @@ if($phase==='reconcile-postimage'){
     ck($physical()===$nativeBefore&&$adapter->read_reversible_state($ability,$snap['target'])===$snap['state'],'adapter restore recovers complete custom row and API value');
     ck($reader::observe_committed_resource_set($cmMembers)['resources'][0]['before_sha256']===$pre['resources'][0]['before_sha256'],'physical digest restored by actual adapter restore');
    } finally {remove_filter('mad4b_scp_jetengine_field_write_allowed',$allow,10);}
+   // Separate disposable ordinary metadata object: prove the exact-row native
+   // primitive without introducing a production ability or changing the single-row contract.
+   require_once '/package/includes/adapters/class-mad4b-scp-full-content-operations-adapter.php';
+   $content=new MAD4B_SCP_Full_Content_Operations_Adapter();
+   $mp=wp_insert_post(['post_type'=>'fixture_transport','post_status'=>'draft','post_title'=>'Multi-row fixture']);
+   ck(is_int($mp)&&$mp>0,'synthetic multi-row object created');
+   $key='fixture_multi';$v1=['x'=>1];$v2=['x'=>2];$v3=['x'=>3];
+   $mid1=add_post_meta($mp,$key,$v1);$mid2=add_post_meta($mp,$key,$v2);$mid3=add_post_meta($mp,$key,$v1);
+   ck($mid1&&$mid2&&$mid3&&count(array_unique([$mid1,$mid2,$mid3]))===3,'native rows include distinct IDs and repeated identical value');
+   $rows=static fn()=>$wpdb->get_results($wpdb->prepare("SELECT meta_id,post_id,meta_key,meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND BINARY meta_key=BINARY %s ORDER BY meta_id",$mp,$key),ARRAY_A);
+   $before=$rows();$beforeValues=get_post_meta($mp,$key,false);
+   ck(count($before)===3&&$beforeValues===[$v1,$v2,$v1],'actual API and physical multiset agree');
+   $mi=['post_id'=>$mp,'field'=>$key,'value'=>$v3,'expected_sha256'=>hash('sha256',wp_json_encode($v1))];
+   $ci=['post_id'=>$mp,'key'=>$key,'value'=>$v3,'expected_exists'=>true,'expected_sha256'=>$mi['expected_sha256']];
+   $permit=static fn($allowed,$field,$postId)=>$field===$key&&(int)$postId===$mp;
+   add_filter('mad4b_scp_jetengine_field_write_allowed',$permit,10,3);
+   try {
+    ck($adapter->can_edit_post($mi)&&$content->can_edit_post($ci),'original permission callbacks permit fixture editor');
+    $jt=['post_id'=>$mp,'field'=>$key];$ctarget=['post_id'=>$mp,'key'=>$key];
+    foreach([
+      'JetEngine capture'=>$adapter->capture_reversible_state($ability,$mi),
+      'JetEngine update'=>$adapter->update_post_meta_value($mi),
+      'JetEngine readback'=>$adapter->read_reversible_state($ability,$jt),
+      'JetEngine restore'=>$adapter->restore_reversible_state($ability,$jt,['exists'=>true,'value'=>$v1],[]),
+      'Content set capture'=>$content->capture_reversible_state('mad4b/content-set-meta',$ci),
+      'Content delete capture'=>$content->capture_reversible_state('mad4b/content-delete-meta',$ci),
+      'Content set'=>$content->content_set_meta($ci),
+      'Content delete'=>$content->content_delete_meta($ci),
+      'Content readback'=>$content->read_reversible_state('mad4b/content-set-meta',$ctarget),
+      'Content restore'=>$content->restore_reversible_state('mad4b/content-set-meta',$ctarget,['exists'=>true,'value'=>$v1],[])
+     ] as $label=>$out){
+      ck(is_wp_error($out)&&$out->get_error_code()==='mad4b_single_meta_contract_incomplete'&&$out->get_error_data()['storage_observation']['api_row_count']===3,$label.' refuses actual multi-row target');
+     }
+    ck($rows()===$before&&get_post_meta($mp,$key,false)===$beforeValues,'all multi-row values and physical IDs preserved by rejected contracts');
+   } finally {remove_filter('mad4b_scp_jetengine_field_write_allowed',$permit,10);}
+   $target=get_metadata_by_mid('post',$mid2);
+   ck($target&& (int)$target->post_id===$mp&&$target->meta_key===$key&&$target->meta_value===$v2,'original exact-row native read resolves ID and typed value');
+   // The native API alone is not CAS, an authority, or a general storage router.
+   ck(update_metadata_by_mid('post',$mid2,$v3)===true,'native exact-row primitive changes selected row');
+   $expectedRows=$before;$expectedRows[1]['meta_value']=maybe_serialize($v3);
+   ck($rows()===$expectedRows&&get_post_meta($mp,$key,false)===[$v1,$v3,$v1],'selected row changed with sibling rows and IDs intact');
+   ck(update_metadata_by_mid('post',$mid2,$v2)===true,'native exact-row inverse succeeds');
+   ck($rows()===$before&&get_post_meta($mp,$key,false)===$beforeValues,'native exact-row inverse restores complete physical row set and API values');
   } finally {wp_set_current_user($previousUser);}
   ck($wpdb->update($customTable,['fixture_custom'=>'new'],['object_ID'=>$id])===1,'synthetic physical custom metadata changed');
   ck(get_post_meta($id,'fixture_custom',true)==='old','native custom cache remains warm');
