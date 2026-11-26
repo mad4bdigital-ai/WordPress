@@ -371,3 +371,15 @@ Instance-wide impact, live preimage, application dependencies, independently
 verified restore and original provider admission are still required. Never
 split a single logical data snapshot across independent transactions and
 represent those as one consistent backup.
+
+Instance impact review uses a fixed information_schema aggregation through
+original native SQL read-only execution, with original scope and endpoint
+checks and target identity rechecked after the read. It distinguishes the
+selected database, system schemas and other visible schemas without returning
+schema names or business rows. Storage estimates are not dump size, duration,
+or proof of sufficient space. The central staging observation found 435
+InnoDB tables in the target database, no additional target-prefix-external
+objects or other visible application schemas, and four system schemas. The
+system metadata includes non-InnoDB engines. A live instance-wide backup fence
+still requires impact and capacity admission. This review does not alter the
+original signed execution contract or enroll an executor.
