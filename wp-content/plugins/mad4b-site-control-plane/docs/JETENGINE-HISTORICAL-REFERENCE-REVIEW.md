@@ -53,3 +53,42 @@ type conflict and definition conflict. Duplicate source scope is rejected.
 It does not attest historical source identity, grant authorization, or
 rewrite references. Six unit checks passed; the previous six observer checks
 also passed. The live graph remains unchanged at 108 unresolved references.
+
+## Query migration review — phase 34
+
+Native definitions establish that the old destination model used post
+types and relation macros, not taxonomy term queries. Relations 46 and
+47 still point to unregistered cities/countries post types. Current
+destination taxonomy exists. Do not reactivate the obsolete post types
+merely to satisfy dependency diagnostics.
+
+Historical 170 and current 94 have equal posts controls and dynamic
+expressions; differences are query_id, api_access_role, api_schema and
+cache_expires. Historical 171 and current 64 differ only in query_id.
+Both retain obsolete relation dependencies. Native destination queries
+273 and 330 are candidates for a different term-context model, not
+equivalent replacements. Query 278 adds a separate metadata restriction.
+Historical 93 returns country posts; current 334 returns destination
+terms attached to the current object. Country-only semantics and output
+type require review. Historical 220 returns CCT units via relation 219;
+225 returns units posts via relation 223, with availability and filter
+conditions. Neither output nor constraints are equivalent.
+
+For historical ARE 322 and current 351, query args differ only in
+preview_page_title; both historical ARE variants agree on the executable
+controls and dynamic expressions. The six consumers are Tour Rates
+Single Listing translations (EN, AR, FR, DE, ES, IT), whose native
+listing source is tour-rates posts. Query 350 is a rate-specific
+candidate using current_meta related_package_term_id; 351 additionally
+binds object_ids to current_id. Native CPT definitions expose
+related_package_term_id on tour-rates, not tours-and-activities.
+The expected consumer scope follows these observed definitions and query
+names; neither candidate has behavioral equivalence certification.
+Do not select 351 merely because the historical configuration matches.
+
+The query migration review helper compares native settings, dynamic
+expressions, full argument differences, and explicit consumer/dependency
+evidence without rewriting expressions or ignoring non-preview controls.
+Seven unit tests passed. Eleven candidate comparisons performed against
+five selected historical queries and current source definitions.
+No live mutations, no repair authorization, no merge or deployment.
