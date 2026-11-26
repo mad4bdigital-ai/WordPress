@@ -50,7 +50,9 @@ final class FormRouter
         $policy=self::policy($postId,$rateId);if(is_wp_error($policy))return $policy;
         $mode=$policy['display_mode']??null;
         if(!in_array($mode,['inquiry_only','booking_only','dual_tabs','dual_select'],true))return new \WP_Error('booking_form_mode_invalid');
-        $inquiry=(int)($policy['inquiry_form_id']??0);$booking=(int)($policy['booking_form_id']??0);
+        $inquiry=filter_var($policy['inquiry_form_id']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+        $booking=filter_var($policy['booking_form_id']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+        if($inquiry===false||$booking===false)return new \WP_Error('booking_form_id_invalid');
         return ['mode'=>$mode,
             'inquiry_form_id'=>in_array($mode,['inquiry_only','dual_tabs','dual_select'],true)&&self::published($inquiry)?$inquiry:null,
             'booking_form_id'=>in_array($mode,['booking_only','dual_tabs','dual_select'],true)&&self::published($booking)?$booking:null,

@@ -1,5 +1,5 @@
 === Booking Experience ===
-Version: 0.7.7
+Version: 0.7.8
 Requires PHP: 8.1
 License: Proprietary
 
@@ -48,3 +48,17 @@ Optional Pricing Presets v0.5: editable factory recipes, Save as New, Reset to D
 
 
 0.7.7 Local: Cross-Service Discovery & Recommendations is now configured entirely in the EXISTING JetEngine Service Activation Options Page (13 new admin fields), not in a duplicate settings page or a WooCommerce global setting. Controls: enable, page surfaces, independent directional targets, ranking priority, secondary sort, max results, exact locality vs child areas, optional/required/Rate-window date policies and search horizon, external supplier catalog opt-in. Published/supplier permissions, matching, caching, Tour Stay lazy widget and Elementor snippets read these settings dynamically. Licensed DMC content requires original source approvals and published local CPT/destination mapping; no supplier costs or checkout approvals displayed. Elementor Property, Transportation and Destination Term Content templates reuse [booking_destination_services]; existing native sections stay intact. Legacy Tour-only modes and Rate/Inventory approval boundaries are preserved.
+
+0.7.8 review candidate: stricter form identity and preview money validation; preserve native site policy, legacy identifiers and all existing checkout/QA boundaries.
+
+0.7.9 review candidate: pass exact native tour Rate render scope to the existing Commerce Composition owner; no client-authored scope or payment authorization.
+
+0.7.10 review candidate: original booking panel exposes its exact mapped form, product and rate to nonfinancial frontend projection. Inquiry panels do not expose a booking binding.
+
+0.7.11 review candidate: opt-in [booking_experience_panel dynamic_rates="yes"] renders native nonfinancial booking form instances once per distinct form ID. Switches according to eligible source Rate policy; preserves only mapped date/count fields between instances, not contact, consent or hidden financial fields. Unavailable or incompatible contexts remain on request. Live Fluent/browser acceptance pending.
+
+0.7.12 review candidate: accept the explicitly disabled optional form ID (0) in the saved global policy while keeping strict sparse override validation. Native WordPress/Fluent Forms/WooCommerce sandbox verified rendering and Y-m-d Flatpickr transfer; no financial acceptance.
+
+0.7.13 review candidate: original tour-stay overlay checks public source and exact IDs, verifies stage-derived dates, marks missing stages/occupancy and inquiry transport as unresolved; all-traveler stages cannot overlap subgroups. Included components never add a charge. No financial authority.
+
+0.7.14 review candidate: native approved Transport Rate quote uses the stage service date, exact Rate preset scope, strict explicit quantities and protected source rejection. No new transport supplier or checkout authority.

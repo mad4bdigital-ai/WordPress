@@ -52,7 +52,7 @@ final class MAD4B_Age_Aware_Stay {
   }
   if($rooms>1 && !$has_room_ages)return new WP_Error('stay_room_ages_required');
   if($rooms===1){
-   $ages=$input_ages?$input['child_ages']:($alloc[0]['child_ages']??null);
+   $ages=$has_room_ages?($alloc[0]['child_ages']??null):($input_ages?$input['child_ages']:null);
    $lists=[$ages];
   }else{
    $lists=[];
@@ -82,7 +82,7 @@ final class MAD4B_Age_Aware_Stay {
    $counts[]=$capacity;
   }
   if(count($flat)!==$children)return new WP_Error('stay_age_count_mismatch');
-  if($input_ages && $rooms>1){
+  if($input_ages && $has_room_ages){
    if(!is_array($input['child_ages'])||!array_is_list($input['child_ages']))return new WP_Error('stay_age_assignment_invalid');
    $global=$input['child_ages'];
    foreach($global as &$item){

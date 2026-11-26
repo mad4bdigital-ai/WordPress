@@ -1,6 +1,7 @@
 <?php
 /** Canonical JetEngine policy library: localized narrative + explicit Woo advance controls. */
 defined('ABSPATH')||exit;
+require_once __DIR__.'/LifecycleAccess.php';
 require_once __DIR__ . '/CompanyLegalRules.php';
 
 final class MAD4B_Customer_Policy_Control {
@@ -37,7 +38,7 @@ final class MAD4B_Customer_Policy_Control {
             elseif(in_array($k,['fixed_amount','percent','refund_percent','balance_due_days','refund_cutoff_days'],true)){
                 if(!is_scalar($v)||is_bool($v)||!is_numeric($v)||!is_finite((float)$v)||(float)$v<0||(float)$v>(in_array($k,['percent','refund_percent'],true)?100:(str_ends_with($k,'days')?36500:999999999)))return new WP_Error('customer_policy_invalid_'.$k);
                 if(str_ends_with($k,'days')&&(float)$v!==(float)(int)$v)return new WP_Error('customer_policy_invalid_days');$out[$k]=(string)$v;
-            }elseif($k==='currency') {if(!is_string($v)||!isset(get_woocommerce_currencies()[$v]))return new WP_Error('customer_policy_invalid_currency');$out[$k]=$v;}
+            }elseif($k==='currency') {if(!function_exists('get_woocommerce_currencies'))return new WP_Error('customer_policy_currency_provider_unavailable');if(!is_string($v)||!isset(get_woocommerce_currencies()[$v]))return new WP_Error('customer_policy_invalid_currency');$out[$k]=$v;}
         }
         if(!$partial&&($out['mode']??'')==='fixed'&&(float)($out['fixed_amount']??0)<=0)return new WP_Error('customer_policy_fixed_amount_required');
         if(!$partial&&($out['mode']??'')==='percent'&&(float)($out['percent']??0)<=0)return new WP_Error('customer_policy_percent_required');
@@ -73,11 +74,11 @@ final class MAD4B_Customer_Policy_Control {
         return ['html'=>'','source'=>'unconfigured'];
     }
     public static function values(array $p):array {
-        $l=self::labels();$mode=$p['mode']??'request_only';
-        $advance=match($mode){'percent'=>(string)($p['percent']??0).'% '.$l[2],'full'=>'100% '.$l[2],'fixed'=>$l[3].': '.wp_strip_all_tags(wc_price((float)($p['fixed_amount']??0),['currency'=>$p['currency']??get_woocommerce_currency()])),default=>$l[1]};
+        $l=self::labels();$available=function_exists('get_woocommerce_currencies')&&function_exists('get_woocommerce_currency')&&function_exists('wc_price');$mode=$available?($p['mode']??'request_only'):'request_only';
+        $advance=match($mode){'percent'=>$available?(string)($p['percent']??0):''.'% '.$l[2],'full'=>'100% '.$l[2],'fixed'=>$l[3].': '.wp_strip_all_tags(wc_price((float)($p['fixed_amount']??0),['currency'=>$p['currency']??get_woocommerce_currency()])),default=>$l[1]};
         $balance=match($p['balance_due_mode']??'manual'){'on_arrival'=>$l[7],'days_before_arrival'=>sprintf($l[8],(int)($p['balance_due_days']??0)),default=>$l[6]};
         $refund=match($p['refund_mode']??'manual_review'){'non_refundable'=>$l[11],'refundable'=>sprintf($l[12],(string)($p['refund_percent']??0),(int)($p['refund_cutoff_days']??0)),default=>$l[10]};
-        return ['advance'=>$advance,'balance'=>$balance,'refund'=>$refund,'currency'=>$p['currency']??get_woocommerce_currency(),'percent'=>(string)($p['percent']??0),'remaining_percent'=>($mode==='percent'?rtrim(rtrim(number_format(max(0,100-(float)($p['percent']??0)),2,'.',''),'0'),'.'):'pending agreement'),'fixed_amount'=>(string)($p['fixed_amount']??0),'notice'=>$l[4]];
+        return ['advance'=>$advance,'balance'=>$balance,'refund'=>$refund,'currency'=>$available?($p['currency']??get_woocommerce_currency()):'','percent'=>(string)($p['percent']??0),'remaining_percent'=>($mode==='percent'?rtrim(rtrim(number_format(max(0,100-(float)($p['percent']??0)),2,'.',''),'0'),'.'):'pending agreement'),'fixed_amount'=>$available?(string)($p['fixed_amount']??0):'','notice'=>$l[4]];
     }
     public static function summary(array $p):string {
         $l=self::labels();$v=self::values($p);$html='<dl class="mad4b-policy-controls">';
@@ -91,6 +92,9 @@ final class MAD4B_Customer_Policy_Control {
         return wp_kses_post(MAD4B_Company_Legal_Rules::expand(str_replace('[mad4b_policy_summary]',self::summary($p),$html)));
     }
     public static function complete(array $p,int $id,int $rate=0):array {
+        if(!function_exists('get_woocommerce_currencies')||!function_exists('get_woocommerce_currency')||!function_exists('wc_price')){
+            $p['enabled']='no';$p['mode']='request_only';$p['terms']='';$p['policy_validation_error']='customer_policy_currency_provider_unavailable';return $p;
+        }
         $valid=self::validate($p);if(is_wp_error($valid)){$p['enabled']='no';$p['terms']='';$p['policy_validation_error']=$valid->get_error_code();return $p;}
         $booking=self::narrative('booking',$id);$cancel=self::narrative('cancellation',$id);
         // Narrative is never parsed into a price rule. Empty/unapproved company text cannot authorize collection.
@@ -158,7 +162,7 @@ final class MAD4B_Customer_Policy_Control {
         }
     }
     public static function savePost(int $id):void {
-        if(!isset($_POST['mad4b_customer_policy_nonce'])||!wp_verify_nonce($_POST['mad4b_customer_policy_nonce'],'mad4b_customer_policy')||!\MAD4B_Lifecycle_Access::can('commerce_manage_policies')||!current_user_can('edit_post',$id)||wp_is_post_revision($id)||wp_is_post_autosave($id))return;
+        if(!isset($_POST['mad4b_customer_policy_nonce'])||!wp_verify_nonce($_POST['mad4b_customer_policy_nonce'],'mad4b_customer_policy')||!\Commerce\Composition\LifecycleAccess::can('commerce_manage_policies')||!current_user_can('edit_post',$id)||wp_is_post_revision($id)||wp_is_post_autosave($id))return;
         $raw=array_filter((array)wp_unslash($_POST['mad4b_customer_policy']??[]),static fn($v)=>$v!==''&&$v!=='inherit');$v=self::validate($raw,true);if(is_wp_error($v))return;
         $old=(array)get_post_meta($id,'_commerce_request_advance_policy',true);foreach(array_keys(self::controlFields()) as $key)unset($old[$key]);update_post_meta($id,'_commerce_request_advance_policy',array_replace($old,$v));
     }
@@ -171,7 +175,7 @@ final class MAD4B_Customer_Policy_Control {
         add_shortcode('mad4b_policy_summary',static fn($atts)=>self::summary(\Commerce\Composition\RequestAdvancePayments::policy(self::source())));
         add_shortcode('mad4b_policy_value',static function($atts){$a=shortcode_atts(['field'=>'advance'],$atts);return esc_html(self::values(\Commerce\Composition\RequestAdvancePayments::policy(self::source()))[$a['field']]??'');});
         add_action('elementor/dynamic_tags/register','mad4b_customer_policy_register_dynamic_tag');
-        add_action('rest_api_init',static function(){register_rest_route('commerce-composition/v1','/customer-policy/(?P<source_id>[0-9]+)',['methods'=>'GET','permission_callback'=>static fn()=>\MAD4B_Lifecycle_Access::can('commerce_manage_policies'),'callback'=>static fn($r)=>rest_ensure_response(self::snapshot((int)$r['source_id'],(int)($r['rate_id']??0)))]);});
+        add_action('rest_api_init',static function(){register_rest_route('commerce-composition/v1','/customer-policy/(?P<source_id>[0-9]+)',['methods'=>'GET','permission_callback'=>static fn()=>\Commerce\Composition\LifecycleAccess::can('commerce_manage_policies'),'callback'=>static fn($r)=>rest_ensure_response(self::snapshot((int)$r['source_id'],(int)($r['rate_id']??0)))]);});
     }
 }
 function mad4b_customer_policy_register_dynamic_tag($manager){

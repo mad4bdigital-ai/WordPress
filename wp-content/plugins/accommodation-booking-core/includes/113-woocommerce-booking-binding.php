@@ -38,6 +38,9 @@ function abk_bind_group($group_token,$order_id){
  try{
   $g=$wpdb->get_row($wpdb->prepare("SELECT * FROM `$groups` WHERE group_token=%s FOR UPDATE",$group_token),ARRAY_A);
   if(!$g)throw new Exception('booking_group_missing');
+  $shared=abk_inventory_shared_record_locked($group_token);
+  if(is_wp_error($shared))throw new Exception($shared->get_error_code());
+  if($shared)throw new Exception('booking_shared_group_requires_member_binding');
   $existing=$wpdb->get_row($wpdb->prepare("SELECT * FROM `$bindings` WHERE group_token=%s FOR UPDATE",$group_token),ARRAY_A);
   if($existing){
    if((int)$existing['order_id']!==(int)$order_id||$existing['resource_key']!==$g['resource_key'])throw new Exception('booking_binding_conflict');

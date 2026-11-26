@@ -75,7 +75,7 @@ function tour_stay_stage_validate($rate_id,$rows,$package_override=null){
  // Parallel legs may overlap if travel groups differ. Same group's two hotel
  // stays on the same night would double bill/allocate rooms: reject.
  foreach($output as $a=>$left)foreach($output as $b=>$right){
-  if($b<=$a||$left['traveler_group']!==$right['traveler_group'])continue;
+  if($b<=$a||($left['traveler_group']!==$right['traveler_group']&&$left['traveler_group']!=='all'&&$right['traveler_group']!=='all'))continue;
   if($left['day_offset']<$right['day_offset']+$right['nights']&&
     $right['day_offset']<$left['day_offset']+$left['nights'])
    return new \WP_Error('tour_stage_same_group_night_overlap');

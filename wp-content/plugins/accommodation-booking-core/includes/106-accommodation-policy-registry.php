@@ -8,6 +8,7 @@ function abk_accommodation_rules_registry(){
   'prop_rate_window'=>['state'=>'integrated','phase'=>'eligibility'],
   'unit_inventory_calendar'=>['state'=>'shadow_only','phase'=>'availability'],
   'prop_price_unit'=>['state'=>'shadow_only','phase'=>'base'],
+  'accommodation_sharing'=>['state'=>'preview_only','phase'=>'allocation','provider'=>'abk_accommodation_sharing_preview'],
   'prop_financial_policy'=>['state'=>'readiness_only','phase'=>'ledger'],
   'prop_board_type'=>['state'=>'not_integrated','phase'=>'addon'],
   'unit_extras'=>['state'=>'not_integrated','phase'=>'addon']]);

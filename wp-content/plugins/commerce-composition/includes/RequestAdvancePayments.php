@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
+require_once __DIR__.'/RequestSharingProjection.php';
 
 /** Woo owns gateways and receipts. A request advance never sells the travel service. */
 final class RequestAdvancePayments
@@ -49,6 +51,7 @@ final class RequestAdvancePayments
         });
         add_action('fluentform/submission_inserted',[self::class,'submitted'],110,3);
         add_filter('fluentform/filter_insert_data',[self::class,'captureContext'],35,1);
+        add_filter('fluentform/filter_insert_data',[self::class,'captureSharingChoice'],90,1);
         add_action('fluentform/form_element_start',[self::class,'renderedFormContext'],20,1);
         add_filter('fluentform/submission_confirmation',[self::class,'confirmation'],10001,5);
         add_filter('woocommerce_payment_complete_order_status',static function($s,$id,$o=null){
@@ -79,7 +82,7 @@ final class RequestAdvancePayments
         add_action('wp_abilities_api_init',[self::class,'ability'],60);
         add_filter('commerce_composition_payment_capabilities',static fn($v=[])=>self::status());
         add_filter('fluentform/find_submission',static function($entry,$fid){
-            if(!\MAD4B_Lifecycle_Access::can('commerce_manage_advances')||!is_object($entry))return $entry;
+            if(!\Commerce\Composition\LifecycleAccess::can('commerce_manage_advances')||!is_object($entry))return $entry;
             $orders=self::findBySource((int)$fid,(int)$entry->id,2);
             if($orders)$entry->request_advance_receipt=self::result($orders[0]);return $entry;
         },30,2);
@@ -234,7 +237,7 @@ final class RequestAdvancePayments
         if(!function_exists('wp_register_ability'))return;
         wp_register_ability('mad4b/request-advance-payment-status',[
             'label'=>'Request advance payment capabilities','description'=>'Discover native WooCommerce gateways and request advance policy. Payment amount is not a final trip total. No credentials or payment processing.',
-            'category'=>'mad4b-read','execute_callback'=>static fn($input=[])=>self::status(),'permission_callback'=>static fn()=>\MAD4B_Lifecycle_Access::can('commerce_manage_advances'),
+            'category'=>'mad4b-read','execute_callback'=>static fn($input=[])=>self::status(),'permission_callback'=>static fn()=>\Commerce\Composition\LifecycleAccess::can('commerce_manage_advances'),
             'input_schema'=>['type'=>'object','additionalProperties'=>false],
             'output_schema'=>['type'=>'object','additionalProperties'=>true],
             'meta'=>['public'=>false,'show_in_rest'=>true,'mcp'=>['public'=>false,'type'=>'tool','surface'=>'read'],'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]]
@@ -260,7 +263,7 @@ final class RequestAdvancePayments
         return apply_filters('commerce_composition_request_advance_policy',$p,$source,$rate);
     }
     public static function gateways():array {
-        if(!function_exists('WC')||!WC()->payment_gateways())return [];
+        if(!function_exists('WC')||!is_object(WC())||!WC()->payment_gateways())return [];
         $out=[];
         foreach(WC()->payment_gateways()->payment_gateways() as $id=>$g){
             $out[$id]=['id'=>$id,'title'=>wp_strip_all_tags((string)$g->get_title()),'enabled'=>$g->enabled==='yes','available_now'=>$g->is_available(),'advance_eligible'=>self::gatewayEligible($id,$g),
@@ -307,7 +310,7 @@ final class RequestAdvancePayments
         echo '</ul>';
     }
     public static function saveSettings():void {
-        if(!\MAD4B_Lifecycle_Access::can('commerce_manage_policies'))return;
+        if(!\Commerce\Composition\LifecycleAccess::can('commerce_manage_policies'))return;
         check_admin_referer('woocommerce-settings');
         $p=self::defaults();$p['enabled']=isset($_POST['request_advance_enabled'])?'yes':'no';
         foreach(['mode','currency','email_field','name_field'] as $k)$p[$k]=sanitize_text_field(wp_unslash($_POST['request_advance_'.$k]??$p[$k]));
@@ -332,10 +335,53 @@ final class RequestAdvancePayments
         $seal=$i['_request_advance_seal'];unset($i['_request_advance_seal']);
         return hash_equals(self::sealIntent($i,$form)['_request_advance_seal'],$seal)?$i:null;
     }
+    /** Read-only verification by the existing owner; never issue a mount or financial grant. */
+    private static ?array $nativeRenderScope=null;
+    /** Only the original server-rendered panel supplies this context. Never read browser attributes here. */
+    public static function withNativeRenderScope(int $source,int $rate,int $fid,callable $render) {
+        $previous=self::$nativeRenderScope;
+        self::$nativeRenderScope=['source_id'=>$source,'rate_id'=>$rate,'form_id'=>$fid];
+        try { return $render(); } finally { self::$nativeRenderScope=$previous; }
+    }
+    private static function nonfinancialRateMountAllowed(int $source,int $rate,int $fid):bool {
+        if($source<1||$rate<1||$fid<1||get_post_type($source)!=='tours-and-activities')return false;
+        $post=get_post($source);if(!$post||$post->post_status!=='publish'||$post->post_password!=='')return false;
+        $route=FormRouter::templateIdentity($source,$rate);
+        if(is_wp_error($route)||($route['booking_form_id']??null)!==$fid||($route['inquiry_form_id']??null)===$fid||($route['checkout_authority']??null)!==false)return false;
+        // A rate-only mount is not a financial source receipt. Leave all payment-owned paths unchanged.
+        foreach([0,$rate] as $r){$p=self::policy($source,$r);if(($p['enabled']??null)!=='no'&&($p['mode']??null)!=='request_only')return false;}
+        if(is_callable([SingleFluentPaymentRouter::class,'config'])){$cfg=SingleFluentPaymentRouter::config();if(($cfg['enabled']??'no')==='yes'&&(int)($cfg['form_id']??0)===$fid)return false;}
+        return true;
+    }
+    /** Reuse the original nonfinancial mount issuer for pre-rendered native form instances. */
+    public static function nativeRateMountToken(int $source,int $rate,int $fid):?array {
+        if(!self::nonfinancialRateMountAllowed($source,$rate,$fid))return null;
+        $token=['version'=>2,'source_id'=>$source,'rate_id'=>$rate,'form_id'=>$fid];
+        $token['seal']=hash_hmac('sha256',wp_json_encode(['fluent-native-rate-mount:v2',home_url('/'),$fid,$source,$rate]),wp_salt('secure_auth'));
+        return $token;
+    }
+    public static function verifyNativeMount($raw,int $fid,?int $expectedRate=null):int {
+        if($fid<1||!is_string($raw)||strlen($raw)>1024)return 0;
+        $m=json_decode($raw,true);
+        if(!is_array($m)||($m['form_id']??null)!==$fid||!is_int($m['source_id']??null)||$m['source_id']<1)return 0;
+        if(($m['version']??null)===2){
+            if(array_diff(array_keys($m),['version','form_id','source_id','rate_id','seal'])||!is_int($m['rate_id']??null)||$m['rate_id']<1||$expectedRate!==$m['rate_id']||!is_string($m['seal']??null))return 0;
+            $seal=hash_hmac('sha256',wp_json_encode(['fluent-native-rate-mount:v2',home_url('/'),$fid,$m['source_id'],$m['rate_id']]),wp_salt('secure_auth'));
+            return hash_equals($seal,$m['seal'])&&self::nonfinancialRateMountAllowed($m['source_id'],$m['rate_id'],$fid)?$m['source_id']:0;
+        }
+        return self::mountedSource($raw,$fid);
+    }
+    public static function verifySavedIntent(array $data,int $fid):?array {
+        return $fid>0?self::verifiedIntent($data,$fid):null;
+    }
     /** Native Fluent insertion hook, usable by every source/form routed by the existing domain owner. */
     /** Native form rendering attests placement independently from optional booking composition. */
     public static function renderedFormContext($form):void {
         if(!is_object($form)||!is_numeric($form->id??null))return;
+        $scope=self::$nativeRenderScope;
+        if(is_array($scope)&&$scope['rate_id']>0&&$scope['form_id']===(int)$form->id&&($token=self::nativeRateMountToken($scope['source_id'],$scope['rate_id'],$scope['form_id']))){
+            echo '<input type="hidden" name="commerce_request_mount" value="'.esc_attr(wp_json_encode($token)).'">';return;
+        }
         $source=(int)get_the_ID();$context='BookingExperience'.chr(92).'booking_experience_context';
         if(!function_exists($context)||is_wp_error($context($source,0,0)))return;
         $fid=(int)$form->id;$p=self::policy($source);$ids=array_map('intval',(array)$p['form_ids']);
@@ -366,7 +412,13 @@ final class RequestAdvancePayments
         unset($data['_request_advance_context']);
         $fields=[];if(is_string($_POST['data']??null))parse_str(wp_unslash($_POST['data']),$fields);
         $source=absint($_POST['__fluent_form_embded_post_id']??($fields['__fluent_form_embded_post_id']??0));
-        $mounted=self::mountedSource($fields['commerce_request_mount']??($_POST['commerce_request_mount']??null),$fid);
+        $rawMount=$fields['commerce_request_mount']??($_POST['commerce_request_mount']??null);
+        // Rate-scoped preview tokens never fall back into the legacy financial source attestation.
+        $decodedMount=is_string($rawMount)&&strlen($rawMount)<=1024?json_decode($rawMount,true):null;
+        if(is_array($decodedMount)&&array_key_exists('version',$decodedMount)){
+            $insert['response']=wp_json_encode($data,JSON_UNESCAPED_UNICODE);return $insert;
+        }
+        $mounted=self::mountedSource($rawMount,$fid);
         if($mounted)$source=$mounted;
         $p=get_post($source);
         if($p&&$p->post_status==='publish'&&$p->post_password===''){
@@ -378,6 +430,33 @@ final class RequestAdvancePayments
             }
         }
         $insert['response']=wp_json_encode($data,JSON_UNESCAPED_UNICODE);return $insert;
+    }
+    /** Late native insertion filter, after original intent adapters.
+     * Does not create an intent or establish verified traveler consent.
+     */
+    public static function captureSharingChoice($insert){
+        if(!is_array($insert))return $insert;
+        $fid=(int)($insert['form_id']??0);
+        $data=json_decode((string)($insert['response']??''),true);
+        if($fid<1||!is_array($data))return $insert;
+        $intent=self::verifiedIntent($data,$fid);
+        if(!$intent||!is_int($intent['rate_id']??null))return $insert;
+        // Preserve the first sealed receipt on repeated filtering.
+        if(array_key_exists('sharing_choice_receipt',$intent))return $insert;
+        $choice=RequestSharingProjection::captureChoice($intent['rate_id'],$fid,$data);
+        if($choice===null)return $insert;
+        $intent['sharing_choice_receipt']=$choice;
+        if($choice['classification']==='advance_shared_accommodation_review_required'&&
+           is_int($intent['tour_id']??null)&&function_exists('shared_product_form_booking_intent')){
+            $normalized=\shared_product_form_booking_intent($fid,$data,['product_id'=>$intent['tour_id'],'rate_id'=>$intent['rate_id']]);
+            if(is_array($normalized)){
+                $roster=RequestSharingProjection::issueRosterReceipt($fid,$intent['tour_id'],$intent['rate_id'],$normalized);
+                if($roster!==null)$intent['sharing_roster_receipt']=$roster;
+            }
+        }
+        $data['_shared_tour_booking_intent_v2']=self::sealIntent($intent,$fid);
+        $insert['response']=wp_json_encode($data,JSON_UNESCAPED_UNICODE);
+        return $insert;
     }
     public static function submissionContext(int $fid,int $sid):array|\WP_Error {
         global $wpdb;
@@ -414,6 +493,7 @@ final class RequestAdvancePayments
     public static function wooTaxSnapshot(float $amount,string $currency):array|\WP_Error {
         if(!is_finite($amount)||$amount<=0||!preg_match('/^[A-Z]{3}$/',$currency))
             return new \WP_Error('advance_tax_amount_invalid');
+        if(!function_exists('wc_get_price_decimals')||!function_exists('wc_tax_enabled'))return new \WP_Error('advance_woocommerce_missing');
         $round=static fn(float $n):float=>round($n,wc_get_price_decimals());
         $amount=$round($amount);
         if(!wc_tax_enabled()){
@@ -457,6 +537,7 @@ final class RequestAdvancePayments
     public static function amount(array $p,?array $reference=null):array|\WP_Error {
         if(!in_array($p['mode']??'', ['fixed','percent','full'],true))return new \WP_Error('advance_request_only');
         $currency=(string)($p['currency']??'');
+        if(!function_exists('get_woocommerce_currencies'))return new \WP_Error('advance_woocommerce_missing');
         if(!array_key_exists($currency,get_woocommerce_currencies()))return new \WP_Error('advance_currency_invalid');
         $base=null;
         if($p['mode']==='fixed')$amount=$p['fixed_amount']??0;
@@ -501,12 +582,14 @@ final class RequestAdvancePayments
         return $matched;
     }
     public static function create(int $fid,int $sid,?array $approvedReference=null):array|\WP_Error {
+        if(!LifecycleAccess::available())return new \WP_Error('advance_lifecycle_authority_unavailable');
         global $wpdb;
         if(!function_exists('wc_create_order'))return new \WP_Error('advance_woocommerce_missing');
         $row=$wpdb->get_row($wpdb->prepare("SELECT form_id,status,response FROM {$wpdb->prefix}fluentform_submissions WHERE id=%d",$sid),ARRAY_A);
         if(!$row||(int)$row['form_id']!==$fid||in_array($row['status'],['spam','trashed','deleted'],true))return new \WP_Error('advance_submission_invalid');
         $data=json_decode($row['response'],true);if(!is_array($data))return new \WP_Error('advance_submission_invalid');
         $intent=self::verifiedIntent($data,$fid);
+        if(($intent['source_adapter']??'')==='mad4b_dynamic_nonfinancial_projection_v1'&&$approvedReference===null)return new \WP_Error('advance_request_only');
         $ctx=SubmissionContext::read($fid,$sid);
         $nativeSource=self::contextSource($data,$fid);
         if(is_wp_error($ctx)&&!$intent&&!$nativeSource)return new \WP_Error('advance_verified_source_required');
@@ -514,6 +597,8 @@ final class RequestAdvancePayments
         $source=is_array($ctx)?(int)$ctx['parent_id']:($intent?(int)($intent['tour_id']??0):$nativeSource);
         $rate=self::resolveVerifiedRate($ctx,$intent);
         if($intent&&((int)($intent['tour_id']??0)!==$source||(int)($intent['rate_id']??0)!==$rate))return new \WP_Error('advance_source_context_conflict');
+        $sharing=RequestSharingProjection::paymentBlocker($rate,$fid,$data);
+        if($sharing!==null)return new \WP_Error($sharing);
         $post=get_post($source);
         if(!$post||$post->post_status!=='publish'||$post->post_password!==''||get_post_meta($source,'_booking_experience_qa_pricing_fixture',true)!=='')return new \WP_Error('advance_source_unavailable');
         if(in_array(strtolower((string)get_post_meta($source,'stop_sale',true)),['1','yes','true'],true))return new \WP_Error('advance_stop_sale');
@@ -542,7 +627,7 @@ final class RequestAdvancePayments
         $available=array_filter(self::gateways(),static fn($g)=>$g['enabled']&&$g['available_now']&&$g['advance_eligible']);
         if(!$available)return new \WP_Error('advance_gateway_unavailable');
         $email=sanitize_email($data[$p['email_field']]??'');if(!is_email($email))return new \WP_Error('advance_customer_email_required');
-        if($approvedReference!==null&&!\MAD4B_Lifecycle_Access::can('commerce_manage_advances'))return new \WP_Error('advance_reference_permission_denied');
+        if($approvedReference!==null&&!\Commerce\Composition\LifecycleAccess::can('commerce_manage_advances'))return new \WP_Error('advance_reference_permission_denied');
         $money=self::amount($effective,$approvedReference??self::reference($intent));if(is_wp_error($money))return $money;
         $money['payment_schedule']=$schedule;
         // Connection-scoped lock serializes duplicate submits/retries. Woo metadata recovers a crash after save.
@@ -575,6 +660,7 @@ final class RequestAdvancePayments
             }
             $o->add_item($item);
             foreach(['_request_advance_source'=>$key,'_request_form_id'=>$fid,'_request_submission_id'=>$sid,'_request_source_id'=>$source,'_request_rate_id'=>$rate,
+                '_request_sharing_choice_digest_v1'=>isset($intent['sharing_choice_receipt'])?hash('sha256',wp_json_encode($intent['sharing_choice_receipt'])):'',
                 '_request_collection_kind'=>'advance','_request_collection_state'=>'awaiting_payment','_request_operational_state'=>'under_agreement','_request_booking_confirmed'=>'no',
                 '_request_final_total_state'=>'not_agreed',
                 '_request_advance_terms'=>$p['terms'].($schedule==='full_due_now'
@@ -622,8 +708,32 @@ final class RequestAdvancePayments
      * "pending". The original rate must still be commercially published.
      * Also reject stale amount/tax receipts without mutating any order.
      */
+    /** Re-read the saved original choice for previously created pending advances.
+     * No payment is authorized by this check; ordinary checks still run.
+     */
+    public static function sharingPaymentBlocker($order):?string {
+        $rate=(int)$order->get_meta('_request_rate_id');
+        if($rate<1)return null;
+        $mapping=get_post_meta($rate,'_commerce_shared_accommodation_fields_v1',true);
+        $mapped=$mapping!==''&&$mapping!==null;
+        $expected=$order->get_meta('_request_sharing_choice_digest_v1');
+        $tracked=$expected!==''&&$expected!==null;
+        $fid=(int)$order->get_meta('_request_form_id');$sid=(int)$order->get_meta('_request_submission_id');
+        if($fid<1||$sid<1)return $mapped||$tracked?'advance_sharing_source_unverified':null;
+        $ctx=self::submissionContext($fid,$sid);
+        if(is_wp_error($ctx)||$ctx['rate_id']!==$rate||
+           $ctx['source_id']!==(int)$order->get_meta('_request_source_id'))
+            return $mapped||$tracked?'advance_sharing_source_unverified':null;
+        $receipt=RequestSharingProjection::savedChoice($rate,$fid,$ctx['data']);
+        if(is_wp_error($receipt))return $receipt->get_error_code();
+        if($tracked&&(!is_string($expected)||!is_array($receipt)||
+            !hash_equals($expected,hash('sha256',wp_json_encode($receipt)))))
+            return 'advance_sharing_evidence_changed';
+        return RequestSharingProjection::paymentBlocker($rate,$fid,$ctx['data']);
+    }
     public static function paymentLinkBlocker($order):?string {
         if(!self::isAdvance($order))return 'advance_order_invalid';
+        if(($sharing=self::sharingPaymentBlocker($order))!==null)return $sharing;
         if(!$order->needs_payment()||
            $order->get_meta('_request_collection_state')!=='awaiting_payment')
             return 'advance_not_awaiting_payment';
@@ -664,7 +774,13 @@ final class RequestAdvancePayments
         // Runs AFTER Fluent has committed the enquiry. A downstream Woo error
         // must never unwind that saved submission or block its thank-you page.
         try {
-            $r=self::create((int)$form->id,(int)$sid);
+            // The saved native projection owns the request-only confirmation. Do not
+            // attempt advance creation or overwrite it with a missing-authority message.
+            $intent=function_exists('shared_form6_verified_submission_projection_v1')
+                ?\shared_form6_verified_submission_projection_v1((int)$form->id,(int)$sid):null;
+            if(is_array($intent)&&($intent['source_adapter']??'')==='mad4b_dynamic_nonfinancial_projection_v1')
+                $r=new \WP_Error('advance_request_only');
+            else $r=self::create((int)$form->id,(int)$sid);
         } catch(\Throwable $e) {
             if(function_exists('wc_get_logger'))
                 wc_get_logger()->error('Advance preparation failed after Fluent submission was saved',
@@ -727,6 +843,7 @@ final class RequestAdvancePayments
     }
     public static function validatePayment($o):void {
         if(!self::isAdvance($o))return;
+        if(self::sharingPaymentBlocker($o)!==null)throw new \Exception(__('Accommodation sharing requires a reviewed payment reference.','commerce-composition'));
         if(($_POST['request_advance_accept']??'')!=='1')throw new \Exception(__('Please accept the request advance terms.','commerce-composition'));
         $p=self::policy((int)$o->get_meta('_request_source_id'),(int)$o->get_meta('_request_rate_id'));
         if($p['enabled']!=='yes'||$p['mode']==='request_only')throw new \Exception(__('Advance collection is currently unavailable. Please contact us.','commerce-composition'));
@@ -801,7 +918,7 @@ final class RequestAdvancePayments
         $rows['request_balance']=['label'=>__('Remaining trip balance:','commerce-composition'),'value'=>__('Not calculated until final agreement','commerce-composition')];return $rows;
     }
     public static function routes():void {
-        $auth=static fn()=>\MAD4B_Lifecycle_Access::can('commerce_manage_advances');
+        $auth=static fn()=>\Commerce\Composition\LifecycleAccess::can('commerce_manage_advances');
         register_rest_route('commerce-composition/v1','/request-advances/status',['methods'=>'GET','permission_callback'=>$auth,'callback'=>static function(){$r=rest_ensure_response(self::status());$r->header('Cache-Control','private,no-store');return $r;}]);
         register_rest_route('commerce-composition/v1','/request-advances/prepare',['methods'=>'POST','permission_callback'=>$auth,'callback'=>static function($r){
             $ref=$r->get_param('approved_reference');
@@ -809,16 +926,16 @@ final class RequestAdvancePayments
             $v=self::create(absint($r['form_id']),absint($r['submission_id']),$ref);return is_wp_error($v)?new \WP_Error($v->get_error_code(),'Advance preparation unavailable',['status'=>409]):rest_ensure_response($v);
         }]);
         register_rest_route('commerce-composition/v1','/request-advances/policy',[
-            ['methods'=>'GET','permission_callback'=>static fn()=>\MAD4B_Lifecycle_Access::can('commerce_manage_policies'),'callback'=>static fn()=>rest_ensure_response(self::policy())],
-            ['methods'=>'POST','permission_callback'=>static fn()=>\MAD4B_Lifecycle_Access::can('commerce_manage_policies'),'callback'=>static fn($r)=>self::writePolicy($r,0)]
+            ['methods'=>'GET','permission_callback'=>static fn()=>\Commerce\Composition\LifecycleAccess::can('commerce_manage_policies'),'callback'=>static fn()=>rest_ensure_response(self::policy())],
+            ['methods'=>'POST','permission_callback'=>static fn()=>\Commerce\Composition\LifecycleAccess::can('commerce_manage_policies'),'callback'=>static fn($r)=>self::writePolicy($r,0)]
         ]);
         register_rest_route('commerce-composition/v1','/request-advances/sources/(?P<source_id>[1-9][0-9]*)',[
-            ['methods'=>'GET','permission_callback'=>static fn()=>\MAD4B_Lifecycle_Access::can('commerce_manage_policies'),'callback'=>static fn($r)=>rest_ensure_response(self::policy((int)$r['source_id']))],
-            ['methods'=>'POST','permission_callback'=>static fn()=>\MAD4B_Lifecycle_Access::can('commerce_manage_policies'),'callback'=>static fn($r)=>self::writePolicy($r,(int)$r['source_id'])]
+            ['methods'=>'GET','permission_callback'=>static fn()=>\Commerce\Composition\LifecycleAccess::can('commerce_manage_policies'),'callback'=>static fn($r)=>rest_ensure_response(self::policy((int)$r['source_id']))],
+            ['methods'=>'POST','permission_callback'=>static fn()=>\Commerce\Composition\LifecycleAccess::can('commerce_manage_policies'),'callback'=>static fn($r)=>self::writePolicy($r,(int)$r['source_id'])]
         ]);
     }
     private static function writePolicy($r,int $source){
-        if(!\MAD4B_Lifecycle_Access::can('commerce_manage_policies'))return new \WP_Error('advance_policy_permission_denied','Policy permission required',['status'=>403]);
+        if(!\Commerce\Composition\LifecycleAccess::can('commerce_manage_policies'))return new \WP_Error('advance_policy_permission_denied','Policy permission required',['status'=>403]);
         $v=$r->get_json_params();
         if(!is_array($v)||array_is_list($v)||array_diff(array_keys($v),array_keys(self::defaults())))return new \WP_Error('advance_policy_invalid','Invalid policy',['status'=>400]);
         foreach($v as $k=>$value){

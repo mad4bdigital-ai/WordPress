@@ -1,3 +1,38 @@
+## 0.16.9 — Review candidate
+
+Capture mapped sharing choice classification and bounded answer/mapping digests inside the original server-sealed request intent. Keep captured shared requests review-only after mapping changes; bind a captured private receipt to new ordinary advance metadata. No independent immutable store or verified traveler consent; legacy unmapped requests retain original behavior.
+
+## 0.16.8 — Review candidate
+
+Mapped sharing selections remain inquiry-only in the original request advance create and pending-payment paths. Missing or contradictory sharing choices are not treated as private. Unmapped Rates retain existing behavior. No shared payment authority, order creation or form activation.
+
+## 0.16.7 — Review candidate
+
+Read-only operator projection of a shared-accommodation request from the original unpriced Request Registry, existing saved intent and explicitly mapped fields. Stage dates derive from native Tour Rate plan; native shared offer and property relation must validate. No form activation, matching, consent proof, inventory or financial authority.
+
+## 0.16.6 — Review candidate
+
+Missing Woo currency/format provider produces an explicit nonfinancial request-only policy; no fatal, guessed currency display or amount authorization. Native Woo amounts and policy behavior unchanged when available. Verified native nonfinancial submissions skip advance creation and retain the original request-only confirmation, including when lifecycle authority is unavailable.
+
+## 0.16.5 — Review candidate
+
+Reuse the existing nonfinancial rate mount issuer for native pre-rendered form selection. No new financial authority.
+
+## 0.16.4 — Review candidate
+
+Native rate-specific nonfinancial form mounts bind source, rate and exact form to the original site. No payment authority; the legacy financial context does not accept v2 preview tokens.
+
+## 0.16.3 — Review candidate
+
+Expose original mount/intent verification to native submission projection; an explicitly nonfinancial projection cannot automatically generate an advance. Existing separately approved reference and single-payment router retain their original checks.
+
+## 0.16.2 — Review candidate
+
+- Recover native request advance, customer policy, lifecycle and accounting sources from the integration snapshot.
+- Strict published template identity; delegate lifecycle decisions to the existing native authority, deny missing provider.
+- Separate historical source tests and evidence from runtime distribution.
+- No production or financial activation authority.
+
 # 0.16.0-qa.11 — 2026-10-26 (Rate overlap and quote bridge QA)
 
 - Added TourRateResolution for overlapping candidate Rates and explicit source-saved selection. Gold Tour 60645 has winter Rate 61148 and 61158 both eligible for the same date: never auto-pick the first or cheapest.
@@ -180,3 +215,9 @@
 
 # 0.8.0 — 2026-10-26
 - Distinct inquiry/CRM, independent unpriced Request Registry, and certified Woo-only sales.
+
+## 0.16.10 — Review candidate
+Capture a keyed roster fingerprint only for complete opted-in named adult sharing declarations using the native intake provider. No names in the seal or new payment authority.
+
+## 0.16.11 — Review candidate
+Original sealed roster v2 assigns independent server-random member identifiers once per complete opted-in named roster. V1 remains readable without invented IDs. No cross-booking identity or allocation/payment authority.

@@ -19,7 +19,7 @@ function booking_experience_global_defaults(){
  return ['display_mode'=>'inquiry_only','inquiry_form_id'=>0,'booking_form_id'=>0,'payment_plan'=>'request_only'];
 }
 /** All overrides are strictly typed. Sparse form IDs preserve inherited defaults. */
-function booking_experience_policy_validate($raw,$partial=false){
+function booking_experience_policy_validate($raw,$partial=false,$allow_disabled_form=false){
  if(!is_array($raw))return new WP_Error('booking_policy_not_array');
  $schema=booking_experience_policy_fields();
  if(array_diff(array_keys($raw),array_keys($schema)))return new WP_Error('booking_policy_unknown_field');
@@ -27,10 +27,10 @@ function booking_experience_policy_validate($raw,$partial=false){
  foreach($raw as $key=>$value){
   if($partial && ($value===''||$value===null||$value==='inherit'))continue;
   if($schema[$key]==='form'){
-   if(!is_scalar($value)||is_bool($value))return new WP_Error('booking_form_id_invalid');
+   if(!is_int($value)&&!is_string($value))return new WP_Error('booking_form_id_invalid');
    $id=filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
    if($id===false){
-    if(!$partial && (string)$value==='0')$id=0;
+    if((!$partial||$allow_disabled_form) && (string)$value==='0')$id=0;
     else return new WP_Error('booking_form_id_invalid');
    }
    $result[$key]=$id;
@@ -42,7 +42,8 @@ function booking_experience_policy_validate($raw,$partial=false){
 }
 function booking_experience_form_available($id){
  global $wpdb;
- $id=absint($id);
+ if(!is_int($id)&&!is_string($id))return false;
+ $id=filter_var($id,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
  if(!$id||!shortcode_exists('fluentform'))return false;
  $table=$wpdb->prefix.'fluentform_forms';
  // Form is a published existing Fluent Forms definition; empty or invalid IDs do not render.
@@ -140,7 +141,7 @@ function booking_experience_policy_resolve($product_id,$unit_id=0,$rate_id=0){
  if(is_wp_error($c))return $c;
  $global=get_option('booking_experience_global_policy',null);
  if($global===null)$global=get_option('_shared_lab_booking_global_policy',[]);
- $global=$global?booking_experience_policy_validate($global,true):[];
+ $global=$global?booking_experience_policy_validate($global,true,true):[];
  if(is_wp_error($global))return $global;
  $result=booking_experience_global_defaults();$trace=array_fill_keys(array_keys($result),'global_default');
  $apply=function($raw,$label)use(&$result,&$trace){
@@ -188,6 +189,7 @@ function booking_experience_deposit_preview($quote,$policy){
  if(!is_numeric($value)||!is_finite((float)$value)||(float)$value<0||(float)$value>1000000000
   ||!is_string($currency)||!preg_match('/^[A-Z]{3}$/D',$currency))return new WP_Error('booking_deposit_money_invalid');
  if(!empty($quote['mixed_currency']))return new WP_Error('booking_deposit_mixed_currency');
+ if(array_key_exists('checkout_ready',$quote)&&$quote['checkout_ready']!==false)return new WP_Error('booking_deposit_preview_boundary_invalid');
  $status=$quote['status']??null;
  if(!is_string($status)||!in_array($status,[
   'lab_preview_only_no_cart_or_payment','traceable_preview_only_no_cart_or_checkout_authority',

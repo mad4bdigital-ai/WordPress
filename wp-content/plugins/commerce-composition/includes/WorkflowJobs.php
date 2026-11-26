@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /**
  * Durable command/outbox with idempotency, principal preservation and
@@ -62,7 +63,7 @@ final class WorkflowJobs
         if(!preg_match('/^[A-Za-z0-9._:-]{16,128}$/D',$intentKey))
             return new \WP_Error('workflow_idempotency_key_invalid');
         if($actorId<1||!($action==='sync_request_lifecycle'
-            ?\MAD4B_Lifecycle_Access::can('commerce_run_workflows',$actorId):user_can($actorId,'manage_options')))
+            ?\Commerce\Composition\LifecycleAccess::can('commerce_run_workflows',$actorId):user_can($actorId,'manage_options')))
             return new \WP_Error('workflow_actor_not_authorized');
         // Publicly enqueued background jobs must not depend on an HTTP
         // customer's transient Woo session or gain sale/supplier authority.
@@ -229,7 +230,7 @@ final class WorkflowJobs
                 hash('sha256',$row['action_key'].':'.$row['payload_json'])))
             $result=new \WP_Error('workflow_job_payload_integrity_failed');
         elseif(!($row['action_key']==='sync_request_lifecycle'
-            ?\MAD4B_Lifecycle_Access::can('commerce_run_workflows',$actor):user_can($actor,'manage_options')))
+            ?\Commerce\Composition\LifecycleAccess::can('commerce_run_workflows',$actor):user_can($actor,'manage_options')))
             $result=new \WP_Error('workflow_job_actor_revoked');
         else {
             $previous=get_current_user_id();

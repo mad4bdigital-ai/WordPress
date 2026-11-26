@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /** Source-owned lifecycle projections. Queue payloads contain IDs, never customer answers. */
 final class RequestLifecycle
@@ -37,8 +38,8 @@ final class RequestLifecycle
         add_filter('woocommerce_settings_tabs_array',static function($s){$s['request_lifecycle']='Request lifecycle';return $s;},61);
         add_action('woocommerce_settings_tabs_request_lifecycle',[self::class,'settings']);
         add_action('woocommerce_update_options_request_lifecycle',[self::class,'saveSettings']);
-        add_action('rest_api_init',static function(){register_rest_route('commerce-composition/v1','/request-lifecycle/status',['methods'=>'GET','permission_callback'=>static fn()=>\MAD4B_Lifecycle_Access::can('commerce_view_lifecycle'),'callback'=>static fn()=>rest_ensure_response(self::status())]);});
-        add_action('wp_abilities_api_init',static function(){if(function_exists('wp_register_ability'))wp_register_ability('mad4b/request-lifecycle-status',['label'=>'Request lifecycle integrations','description'=>'Source-owned CRM fields, mail transport separation, Boards and ERP advance-accounting readiness. No customer data.','category'=>'mad4b-read','input_schema'=>['type'=>'object','additionalProperties'=>false],'output_schema'=>['type'=>'object','additionalProperties'=>true],'permission_callback'=>static fn()=>\MAD4B_Lifecycle_Access::can('commerce_view_lifecycle'),'execute_callback'=>static fn($input=[])=>self::status(),'meta'=>['show_in_rest'=>true,'mcp'=>['public'=>false,'type'=>'tool','surface'=>'read'],'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]]]);},61);
+        add_action('rest_api_init',static function(){register_rest_route('commerce-composition/v1','/request-lifecycle/status',['methods'=>'GET','permission_callback'=>static fn()=>\Commerce\Composition\LifecycleAccess::can('commerce_view_lifecycle'),'callback'=>static fn()=>rest_ensure_response(self::status())]);});
+        add_action('wp_abilities_api_init',static function(){if(function_exists('wp_register_ability'))wp_register_ability('mad4b/request-lifecycle-status',['label'=>'Request lifecycle integrations','description'=>'Source-owned CRM fields, mail transport separation, Boards and ERP advance-accounting readiness. No customer data.','category'=>'mad4b-read','input_schema'=>['type'=>'object','additionalProperties'=>false],'output_schema'=>['type'=>'object','additionalProperties'=>true],'permission_callback'=>static fn()=>\Commerce\Composition\LifecycleAccess::can('commerce_view_lifecycle'),'execute_callback'=>static fn($input=[])=>self::status(),'meta'=>['show_in_rest'=>true,'mcp'=>['public'=>false,'type'=>'tool','surface'=>'read'],'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]]]);},61);
     }
     public static function validPayload(array $p):bool {
         $keys=['form_id','submission_id','order_id','event','component','refund_id'];$actual=array_keys($p);sort($actual);sort($keys);
@@ -64,7 +65,7 @@ final class RequestLifecycle
             && (\MAD4B_SCP_Company_Communication::config()['notify_traveler']??'disabled')==='enabled';
     }
     public static function enqueue(int $fid,int $sid,int $order,string $event,int $refund=0):array {
-        $config=self::config();if(!$config['enabled']||!\MAD4B_Lifecycle_Access::can('commerce_run_workflows',(int)$config['actor_id']))return ['status'=>'operator_unconfigured'];
+        $config=self::config();if(!$config['enabled']||!\Commerce\Composition\LifecycleAccess::can('commerce_run_workflows',(int)$config['actor_id']))return ['status'=>'operator_unconfigured'];
         $ctx=RequestAdvancePayments::submissionContext($fid,$sid);
         $out=[];
         foreach(['crm','boards','mail','accounting'] as $component){
@@ -82,9 +83,9 @@ final class RequestLifecycle
         self::enqueue((int)$o->get_meta('_request_form_id'),(int)$o->get_meta('_request_submission_id'),$id,$event,$refund);
     }
     public static function execute(array $p):array|\WP_Error {
-        if(!\MAD4B_Lifecycle_Access::can('commerce_run_workflows')||!self::validPayload($p))return new \WP_Error('lifecycle_payload_or_permission_invalid');
+        if(!\Commerce\Composition\LifecycleAccess::can('commerce_run_workflows')||!self::validPayload($p))return new \WP_Error('lifecycle_payload_or_permission_invalid');
         $cfg=self::config();if(!$cfg['enabled']||!$cfg[$p['component']])return ['status'=>'component_disabled'];
-        $cap=['crm'=>'commerce_manage_crm','boards'=>'commerce_manage_request_tasks','mail'=>'commerce_run_workflows','accounting'=>'commerce_manage_accounting'][$p['component']];if(!\MAD4B_Lifecycle_Access::can($cap))return new \WP_Error('lifecycle_component_permission_denied');
+        $cap=['crm'=>'commerce_manage_crm','boards'=>'commerce_manage_request_tasks','mail'=>'commerce_run_workflows','accounting'=>'commerce_manage_accounting'][$p['component']];if(!\Commerce\Composition\LifecycleAccess::can($cap))return new \WP_Error('lifecycle_component_permission_denied');
         $ctx=self::jobContext($p);if(is_wp_error($ctx))return $ctx;
         $o=$p['order_id']?wc_get_order($p['order_id']):null;
         if($p['order_id']&&(!RequestAdvancePayments::isAdvance($o)||(int)$o->get_meta('_request_submission_id')!==$p['submission_id']||(int)$o->get_meta('_request_form_id')!==$p['form_id']))return new \WP_Error('lifecycle_order_source_mismatch');
@@ -170,7 +171,7 @@ final class RequestLifecycle
         return $out;
     }
     public static function projectCpt(int $contactId,int $postId):array|\WP_Error {
-        if(!\MAD4B_Lifecycle_Access::can('commerce_manage_crm')||!current_user_can('edit_post',$postId))return new \WP_Error('lifecycle_cpt_permission_denied');
+        if(!\Commerce\Composition\LifecycleAccess::can('commerce_manage_crm')||!current_user_can('edit_post',$postId))return new \WP_Error('lifecycle_cpt_permission_denied');
         $post=get_post($postId);if(!$post||in_array($post->post_status,['trash','auto-draft'],true))return new \WP_Error('lifecycle_cpt_inactive');
         $contact=FluentCrmApi('contacts')->getContact($contactId);if(!$contact)return new \WP_Error('lifecycle_contact_missing');
         $v=self::cptValues($postId);$contact->updateMeta('mad4b_cpt_'.$post->post_type.'_'.$postId,['source_id'=>$postId,'source_type'=>$post->post_type,'values'=>$v,'updated_utc'=>gmdate('c')],'commerce_request');
@@ -401,6 +402,7 @@ final class RequestLifecycle
         return $sent?['status'=>'mail_accepted_by_transport']:new \WP_Error('lifecycle_mail_send_failed');
     }
     public static function retryDue():void {
+        $cfg=self::config();if(!$cfg['enabled']||!LifecycleAccess::can('commerce_run_workflows',(int)$cfg['actor_id']))return;
         global $wpdb;$table=$wpdb->prefix.'commerce_workflow_jobs';
         $rows=$wpdb->get_results($wpdb->prepare("SELECT id,error_code FROM $table WHERE action_key=%s AND state='failed' AND attempts<3 AND updated_utc<%s LIMIT 20",self::ACTION,gmdate('Y-m-d H:i:s',time()-300)),ARRAY_A);
         foreach($rows as $r){if(in_array($r['error_code'],['lifecycle_mail_outcome_uncertain','accounting_journal_readback_uncertain'],true))continue;
@@ -422,13 +424,13 @@ final class RequestLifecycle
         echo '<p><a href="'.esc_url(admin_url('options-general.php?page=fluent-mail')).'">FluentSMTP transport</a> · <a href="'.esc_url(admin_url('admin.php?page=fluentcrm-admin')).'">FluentCRM</a> · <a href="'.esc_url(admin_url('admin.php?page=fluent-boards')).'">Fluent Boards</a> · <a href="'.esc_url(admin_url('admin.php?page=erp-accounting')).'">WP ERP Accounting</a></p><pre>'.esc_html(wp_json_encode(self::status(),JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre>';
     }
     public static function saveSettings():void {
-        if(!\MAD4B_Lifecycle_Access::can('commerce_manage_operations'))return;check_admin_referer('woocommerce-settings');
-        if(\MAD4B_Lifecycle_Access::can('commerce_manage_crm')&&isset($_POST['request_lifecycle_crm_mapping'])){
+        if(!\Commerce\Composition\LifecycleAccess::can('commerce_manage_operations'))return;check_admin_referer('woocommerce-settings');
+        if(\Commerce\Composition\LifecycleAccess::can('commerce_manage_crm')&&isset($_POST['request_lifecycle_crm_mapping'])){
             $map=json_decode(wp_unslash($_POST['request_lifecycle_crm_mapping']),true);$valid=is_array($map);
             foreach((array)$map as $type=>$rules){if(!post_type_exists($type)||!is_array($rules)){$valid=false;break;}foreach($rules as $target=>$rule)if(!preg_match('/^mad4b_[a-z0-9_]{1,60}$/D',(string)$target)||!is_array($rule)||!preg_match('/^_?[a-zA-Z][a-zA-Z0-9_-]{0,119}$/D',(string)($rule['meta_key']??''))){$valid=false;break;}}
             if(!$valid){\WC_Admin_Settings::add_error('Invalid CRM source mapping.');return;}update_option('commerce_crm_metadata_projection_v1',$map,false);self::registerFields();
         }
-        if(\MAD4B_Lifecycle_Access::can('commerce_manage_accounting')){$ac=RequestAdvanceAccounting::config();foreach(['clearing_ledger_id','advance_ledger_id'] as $k)if(isset($_POST['request_lifecycle_'.$k]))$ac[$k]=absint($_POST['request_lifecycle_'.$k]);update_option(RequestAdvanceAccounting::OPTION,$ac,false);}
-        $cfg=self::config();foreach(['crm'=>'commerce_manage_crm','boards'=>'commerce_manage_request_tasks','mail'=>'commerce_run_workflows','accounting'=>'commerce_manage_accounting'] as $part=>$cap)if(\MAD4B_Lifecycle_Access::can($cap))$cfg[$part]=isset($_POST['request_lifecycle_'.$part]);/* Preserve the configured worker; saving UI settings never impersonates the operator as a service actor. */update_option(self::OPTION,$cfg,false);
+        if(\Commerce\Composition\LifecycleAccess::can('commerce_manage_accounting')){$ac=RequestAdvanceAccounting::config();foreach(['clearing_ledger_id','advance_ledger_id'] as $k)if(isset($_POST['request_lifecycle_'.$k]))$ac[$k]=absint($_POST['request_lifecycle_'.$k]);update_option(RequestAdvanceAccounting::OPTION,$ac,false);}
+        $cfg=self::config();foreach(['crm'=>'commerce_manage_crm','boards'=>'commerce_manage_request_tasks','mail'=>'commerce_run_workflows','accounting'=>'commerce_manage_accounting'] as $part=>$cap)if(\Commerce\Composition\LifecycleAccess::can($cap))$cfg[$part]=isset($_POST['request_lifecycle_'.$part]);/* Preserve the configured worker; saving UI settings never impersonates the operator as a service actor. */update_option(self::OPTION,$cfg,false);
     }
 }

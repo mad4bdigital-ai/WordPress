@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Commerce Composition
  * Description: Channel-aware, policy-driven product and package composition. No product or order replacement.
- * Version: 0.16.1
+ * Version: 0.16.11
  * Requires PHP: 8.1
  */
 defined('ABSPATH') || exit;
@@ -23,6 +23,7 @@ require_once __DIR__ . '/includes/RequestBasket.php';
 require_once __DIR__ . '/includes/ClaimLedger.php';
 require_once __DIR__ . '/includes/RequestCheckout.php';
 require_once __DIR__ . '/includes/RequestReview.php';
+require_once __DIR__ . '/includes/RequestSharingProjection.php';
 require_once __DIR__ . '/includes/IntakeModePolicy.php';
 require_once __DIR__ . '/includes/IntakeCaseRegistry.php';
 require_once __DIR__ . '/includes/IntakeCaseApi.php';

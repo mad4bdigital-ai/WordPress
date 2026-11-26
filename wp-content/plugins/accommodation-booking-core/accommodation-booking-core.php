@@ -2,10 +2,11 @@
 /**
  * Plugin Name: Accommodation Booking Core
  * Description: Brand-neutral booking, inventory and WooCommerce adapters. Commercial mutation disabled pending certified authority.
- * Version: 0.1.3
+ * Version: 0.1.44
+ * Requires PHP: 8.0
  */
 if (!defined('ABSPATH')) exit;
-if (!defined('ABK_CORE_VERSION')) define('ABK_CORE_VERSION', '0.1.3');
+if (!defined('ABK_CORE_VERSION')) define('ABK_CORE_VERSION', '0.1.44');
 require_once __DIR__ . '/includes/099-entity-map.php';
 require_once __DIR__ . '/includes/098-price-unit-margin.php';
 require_once __DIR__ . '/includes/093-selling-basis-policy.php';
@@ -20,6 +21,10 @@ require_once __DIR__ . '/includes/117-filter-contracts.php';
 require_once __DIR__ . '/includes/118-context-browser.php';
 require_once __DIR__ . '/includes/119-tour-stay-adapter.php';
 require_once __DIR__ . '/includes/104-accommodation-shadow-quote.php';
+require_once __DIR__ . '/includes/120-accommodation-sharing.php';
+require_once __DIR__ . '/includes/122-sharing-compatibility-preview.php';
+require_once __DIR__ . '/includes/147-native-abilities.php';
+if (is_admin()) require_once __DIR__ . '/includes/124-sharing-simulator-admin.php';
 require_once __DIR__ . '/includes/105-accommodation-inventory.php';
 require_once __DIR__ . '/includes/106-accommodation-policy-registry.php';
 require_once __DIR__ . '/includes/107-accommodation-services.php';

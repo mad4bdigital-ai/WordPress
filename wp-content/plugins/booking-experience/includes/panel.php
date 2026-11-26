@@ -6,6 +6,7 @@ use WP_REST_Response;
 
 /** Cross-environment Elementor Shortcode/Fluent Forms adapter; no cart/order/charge writes. */
 if(!defined('ABSPATH'))return;
+require_once __DIR__.'/rate-form-bank.php';
 
 /** Augment the EXISTING server-authoritative Tours preview response, never client-submitted money. */
 add_filter('rest_request_after_callbacks',static function($response,$handler,$request){
@@ -32,7 +33,7 @@ add_filter('rest_request_after_callbacks',static function($response,$handler,$re
 },20,3);
 
 $booking_experience_render_panel = static function($atts){
- $a=shortcode_atts(['post_id'=>'0','rate_id'=>'0','unit_id'=>'0'],$atts,'booking_experience_panel');
+ $a=shortcode_atts(['post_id'=>'0','rate_id'=>'0','unit_id'=>'0','dynamic_rates'=>'no'],$atts,'booking_experience_panel');
  $post_id=absint($a['post_id']);
  if(!$post_id){
   $qid=get_queried_object_id();
@@ -54,6 +55,7 @@ $booking_experience_render_panel = static function($atts){
  $selected=$available[0];
  $labels=['inquiry'=>'Ask a question','booking'=>'Request booking'];
  $plan=$cfg['payment_plan'];
+ $bank=$a['dynamic_rates']==='yes'?booking_experience_rate_form_bank($policy):null;
  ob_start();
  ?>
  <section class="booking-experience-panel" id="<?php echo esc_attr($id); ?>" data-domain="<?php echo esc_attr($policy['context']['domain']); ?>"
@@ -84,7 +86,26 @@ $booking_experience_render_panel = static function($atts){
   <?php foreach($available as $type):?>
    <div id="<?php echo esc_attr($id.'-panel-'.$type); ?>" class="shared-booking-panel-body" data-body="<?php echo esc_attr($type); ?>" role="<?php echo $mode==='dual_tabs'?'tabpanel':'region'; ?>"
     <?php if($mode==='dual_tabs')echo 'aria-labelledby="'.esc_attr($id.'-tab-'.$type).'"'; ?>
-    <?php echo $type!==$selected?'hidden':''; ?>>
+    <?php
+    // The native panel identifies its exact rendered booking form; no template ID or guessed field names.
+    $projectionOwner='Commerce\\Composition\\RequestAdvancePayments';$paymentOwner='Commerce\\Composition\\SingleFluentPaymentRouter';
+    $nonfinancial=false;
+    if($type==='booking'&&($policy['context']['domain']??null)==='tour'&&is_callable([$projectionOwner,'policy'])){
+     $nonfinancial=true;
+     foreach(array_unique([0,(int)$policy['context']['rate_id']]) as $rid){
+      $p=$projectionOwner::policy((int)$policy['context']['product_id'],$rid);
+      if(($p['enabled']??null)!=='no'&&($p['mode']??null)!=='request_only')$nonfinancial=false;
+     }
+     if(is_callable([$paymentOwner,'config'])){$pc=$paymentOwner::config();if(($pc['enabled']??'no')==='yes'&&(int)($pc['form_id']??0)===(int)$cfg['booking_form_id'])$nonfinancial=false;}
+    }
+    if(!$bank&&$nonfinancial&&is_callable(['Commerce_Operations_Intake_Source_Bridge','verified_mapping'])){
+      $fid=(int)$cfg['booking_form_id'];$mapping=\Commerce_Operations_Intake_Source_Bridge::verified_mapping($fid);
+      if(!is_wp_error($mapping)&&($mapping['date_meaning']??null)==='requested_arrival'&&isset($mapping['date'],$mapping['adults'],$mapping['children'],$mapping['infants'])){
+       $binding=['formId'=>$fid,'tourId'=>(int)$policy['context']['product_id'],'rateId'=>(int)$policy['context']['rate_id'],'fields'=>array_intersect_key($mapping,array_flip(['date','adults','children','infants','flex_to']))];
+       echo ' data-mad4b-native-booking-binding="'.esc_attr(wp_json_encode($binding)).'"';
+      }
+    }
+    echo $type!==$selected?'hidden':''; ?>>
     <h3><?php echo esc_html($labels[$type]); ?></h3>
     <div class="shared-booking-quote-note" role="status" aria-live="polite" data-price-preview hidden></div>
     <?php if($type==='booking'):?>
@@ -98,7 +119,13 @@ $booking_experience_render_panel = static function($atts){
     <?php
       // Fluent Forms shortcode is reconstructed from an integer vetted against its published registry.
       $form_id=(int)$cfg[$type.'_form_id'];
-      echo do_shortcode('[fluentform id="'.$form_id.'"]');
+      $render=static fn()=>do_shortcode('[fluentform id="'.$form_id.'"]');
+      $owner='Commerce\\Composition\\RequestAdvancePayments';
+      $context=$policy['context'];
+      if($type==='booking'&&$bank)echo booking_experience_render_rate_form_bank($bank);
+      elseif(($context['domain']??null)==='tour'&&!empty($context['rate_id'])&&is_callable([$owner,'withNativeRenderScope']))
+       echo $owner::withNativeRenderScope((int)$context['product_id'],(int)$context['rate_id'],$form_id,$render);
+      else echo $render();
     ?>
     <?php if($type==='booking'):?><p class="shared-booking-customer-note">Submitting this form sends a request; it does not reserve inventory or charge a deposit.</p><?php endif;?>
    </div>

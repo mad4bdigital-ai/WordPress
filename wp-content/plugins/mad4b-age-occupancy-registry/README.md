@@ -1,4 +1,9 @@
-# MAD4B Age-Aware Occupancy Registry — Local integration
+# Age-Aware Occupancy Registry — 0.2.1 release candidate
+
+## 0.2.0
+- Decimal age normalization, policy-derived categories and site-configured Fluent Forms collection.
+- Recompute booking evidence against the trusted product context; form classification metadata does not authorize pricing.
+- Retain existing option/meta keys and policy contract. Full checkout and browser acceptance remain pending.
 
 ## Ownership and precedence
 
@@ -52,3 +57,6 @@ The `fluentform/form_element_start` hook emits one accessible age collector per 
 The request-form receipt is **not** an approved unit-specific accommodation quote: actual rate/occupancy validation is rerun by the booking quote engine. For tours with accommodation stages, `tour_stay_overlay_quote()` now forwards `child_ages` from stage choices to the native stay quote provider. When two or more rooms are selected, each `room_occupancy[]` must also contain matching `child_ages` for that room; age submissions alone do not guess room placement.
 
 Run isolated tests with `tests/fluent-form-runtime.php`, `tests/age-occupancy-runtime.php` and `tests/admin-policy-runtime.php`. A real browser/AJAX submission and stored entry readback must be certified before Staging/Production rollout.
+
+## 0.2.1
+Reject duplicate age band identities and verify matching global and per-room age lists even for a single room. No new pricing authority.

@@ -2,7 +2,8 @@
 /**
  * Plugin Name: Age-Aware Occupancy Registry
  * Description: Brand-neutral, read-only age bands and occupancy policy resolution; legacy booking prices remain authoritative.
- * Version: 0.1.0
+ * Version: 0.2.1
+ * Requires PHP: 8.1
  */
 if (!defined('ABSPATH')) exit;
 final class MAD4B_Age_Occupancy_Registry {
@@ -39,9 +40,10 @@ final class MAD4B_Age_Occupancy_Registry {
    if($record)$trace[]=$level;
   }
   if(!in_array($rules['age_reference'],['service_start','checkin'],true)||!is_bool($rules['count_in_capacity'])||!is_bool($rules['age_pricing_enabled'])||!is_array($rules['bands']))return new WP_Error('age_policy_schema_invalid');
-  $used=[];
+  $used=[];$ids=[];
   foreach($rules['bands'] as $band){
    if(!is_array($band)||!isset($band['id'],$band['min_age'],$band['max_age'])||!is_string($band['id'])||!preg_match('/^[a-z][a-z0-9_]*$/D',$band['id']))return new WP_Error('age_band_invalid');
+   if(isset($ids[$band['id']]))return new WP_Error('age_band_duplicate_id');$ids[$band['id']]=true;
    $min=$band['min_age'];$max=$band['max_age'];
    $lo=self::age_cents($min);$hi=self::age_cents($max);
    if(is_wp_error($lo)||is_wp_error($hi)||$lo>$hi)return new WP_Error('age_band_range_invalid');
@@ -66,8 +68,9 @@ final class MAD4B_Age_Occupancy_Registry {
 
  public static function booking_evidence($raw,array $context,int $persons){
   if(!is_array($raw))return new WP_Error('age_context_invalid');
-  $allowed=['version','children','infants','stay_children','child_ages','infant_ages','age_reference','pricing_authorized','source'];
+  $allowed=['version','children','infants','stay_children','child_ages','infant_ages','age_reference','pricing_authorized','source','context_mode','classification_status'];
   if(array_diff(array_keys($raw),$allowed))return new WP_Error('age_context_unexpected_keys');
+  // Form receipt metadata is informational. Recompute policy and classification from the trusted booking context.
   $counts=[];
   foreach(['children','infants'] as $key){
    $v=$raw[$key]??null;

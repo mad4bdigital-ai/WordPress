@@ -61,6 +61,9 @@ function transport_rate_source($id){
  if($post->post_status!=='publish'&&!transport_qa_rate_allowed($id,$parent))
   return new \WP_Error('transport_rate_not_published');
  if(get_post_type($parent)!=='transportations'||get_post_status($parent)!=='publish')return new \WP_Error('transport_rate_parent_invalid');
+ $parent_post=get_post($parent);
+ if(!$parent_post||!empty($post->post_password)||!empty($parent_post->post_password))return new \WP_Error('transport_rate_source_protected');
+ if(!transport_qa_rate_allowed($id,$parent)&&!current_user_can('manage_woocommerce')&&(get_post_meta($id,'_booking_experience_qa_pricing_fixture',true)!==''||get_post_meta($parent,'_booking_experience_qa_pricing_fixture',true)!==''))return new \WP_Error('transport_rate_source_protected');
  $currency=strtoupper(trim((string)get_post_meta($id,'currency',true)));
  if(!preg_match('/^[A-Z]{3}$/D',$currency))return new \WP_Error('transport_rate_currency_invalid');
  $price=get_post_meta($id,'base_amount',true);
@@ -140,7 +143,9 @@ function transport_rate_preview($transport_id,$quantities,$date=null,$rate_id=0,
   return new \WP_Error('transport_service_channel_disabled');
  $transport_id=absint($transport_id);
  if(get_post_type($transport_id)!=='transportations'||get_post_status($transport_id)!=='publish')return new \WP_Error('transport_not_published');
- $date=$date?:wp_date('Y-m-d');
+ $date=$date??wp_date('Y-m-d');
+ if(!is_array($quantities)||array_diff(array_keys($quantities),['persons','rooms','cabins','vehicles','days','trips','tables']))return new \WP_Error('transport_quantities_invalid');
+ foreach($quantities as $value)if((!is_int($value)&&!is_string($value))||filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>999]])===false)return new \WP_Error('transport_quantities_invalid');
  $rates=transport_rate_candidates($transport_id);
  if(!$rates)return new \WP_Error('transport_rate_cpt_not_configured');
  $eligible=[];$errors=[];
@@ -168,7 +173,7 @@ function transport_rate_preview($transport_id,$quantities,$date=null,$rate_id=0,
       'price_unit'=>$f['unit']])
   :['amount'=>$base,'status'=>'market_provider_unavailable'];
  if(is_wp_error($market))return $market;
- $preset=pricing_preset_apply($transport_id,null,$market['amount'],$currency,
+ $preset=pricing_preset_apply($transport_id,$id,$market['amount'],$currency,
   ['domain'=>'transportation','rate_id'=>$id,'legacy_receipts'=>['market_pricing'=>$market['receipt']??null]]);
  if(is_wp_error($preset))return $preset;
  $passenger_receipt=Transport_Extras_V1::passenger_review($transport_id,$passengers,$extras);

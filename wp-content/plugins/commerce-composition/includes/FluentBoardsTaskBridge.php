@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /** Native tasks linked to original source submissions and reviewed requests. */
 final class FluentBoardsTaskBridge
@@ -178,7 +179,7 @@ final class FluentBoardsTaskBridge
         $meta->fill(['response_id'=>$sid,'form_id'=>$fid,'meta_key'=>'_commerce_lifecycle_task_v1','value'=>wp_json_encode($record),'created_at'=>current_time('mysql'),'updated_at'=>current_time('mysql')])->save();
     }
     public static function ensureSubmission(array $p,array $ctx,$o,int $contactId):array|\WP_Error {
-        if(!\MAD4B_Lifecycle_Access::can('commerce_manage_request_tasks')||!function_exists('FluentBoardsApi'))return new \WP_Error('boards_lifecycle_provider_unavailable');
+        if(!\Commerce\Composition\LifecycleAccess::can('commerce_manage_request_tasks')||!function_exists('FluentBoardsApi'))return new \WP_Error('boards_lifecycle_provider_unavailable');
         $opt=get_option('commerce_request_review_board',[]);$board=(int)($opt['board_id']??0);$stage=(int)($opt['stage_id']??0);
         if(($opt['enabled']??false)!==true||!$board||!$stage)return new \WP_Error('boards_target_not_approved');
         global $wpdb;

@@ -3,19 +3,26 @@
 defined('ABSPATH') || exit;
 
 final class Commerce_Operations_Intake_Source_Bridge {
-    // Exact locally inspected Fluent Form fields, not a global guess by input name.
-    private const FORMS = [
-        5 => ['date'=>'datetime','date_meaning'=>'requested_departure','adults'=>'numeric_field'],
-        6 => ['date'=>'datetime','date_meaning'=>'requested_arrival','adults'=>'no_of_adults','children'=>'no_of_children','infants'=>'no_of_infants','flex_to'=>'datetime_2'],
-        7 => ['date'=>'datetime','date_meaning'=>'requested_arrival','adults'=>'no_of_adults','children'=>'no_of_children','infants'=>'no_of_infants','flex_to'=>'datetime_2'],
-        8 => ['date'=>'datetime','date_meaning'=>'requested_arrival','adults'=>'no_of_adults','children'=>'no_of_children','infants'=>'no_of_infants','flex_to'=>'datetime_2'],
-    ];
+    // Only site-owned explicit mappings; field existence and type are verified below.
+    public const MAPPING_OPTION='commerce_ops_intake_field_bindings_v1';
+    public static function mapping(int $id):array|WP_Error {
+        $all=get_option(self::MAPPING_OPTION,[]);
+        $m=is_array($all)?($all[$id]??null):null;
+        if(!is_array($m)||array_diff(array_keys($m),['date','date_meaning','adults','children','infants','flex_to'])||!in_array($m['date_meaning']??null,['requested_departure','requested_arrival'],true))return new WP_Error('intake_form_not_mapped');
+        $fields=[];
+        foreach(['date','adults','children','infants','flex_to'] as $key){
+            if(!array_key_exists($key,$m)){if(in_array($key,['date','adults'],true))return new WP_Error('intake_form_mapping_invalid');continue;}
+            if(!is_string($m[$key])||!preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,119}$/D',$m[$key])||in_array($m[$key],$fields,true))return new WP_Error('intake_form_mapping_invalid');
+            $fields[]=$m[$key];
+        }
+        return $m;
+    }
 
     private static function field_types($form_id): array|WP_Error {
         global $wpdb;
         $table=$wpdb->prefix.'fluentform_forms';
         $json=$wpdb->get_var($wpdb->prepare(
-            "SELECT form_fields FROM {$table} WHERE id=%d LIMIT 1", $form_id));
+            "SELECT form_fields FROM {$table} WHERE id=%d AND status='published' LIMIT 1", $form_id));
         if (!is_string($json) || $json==='')return new WP_Error('intake_form_not_available');
         $schema=json_decode($json,true);
         if (!is_array($schema))return new WP_Error('intake_form_schema_invalid');
@@ -26,7 +33,7 @@ final class Commerce_Operations_Intake_Source_Bridge {
                 $name=$node['attributes']['name']??null;
                 $element=$node['element']??null;
                 if(is_string($name)&&is_string($element)){
-                    if(isset($types[$name]) && $types[$name]!==$element){
+                    if(isset($types[$name])){
                         $types[$name]='ambiguous';
                     }else{$types[$name]=$element;}
                 }
@@ -38,22 +45,33 @@ final class Commerce_Operations_Intake_Source_Bridge {
         return $types;
     }
 
-    /** Only validate shape of synthetic input against live form schema, never submit. */
-    public static function preview_fluent_request($form_id,$values): array|WP_Error {
-        $id=filter_var($form_id,FILTER_VALIDATE_INT,
-            ['options'=>['min_range'=>1]]);
-        if(!$id || !isset(self::FORMS[$id]))return new WP_Error('intake_form_not_mapped');
-        if(!is_array($values))return new WP_Error('intake_values_not_array');
-        $mapping=self::FORMS[$id];
+    /** Shared native schema validation for consumers; does not authorize intake or writes. */
+    public static function verified_mapping(int $id): array|WP_Error {
+        if($id<1)return new WP_Error('intake_form_not_mapped');
+        $mapping=self::mapping((int)$id);
+        if(is_wp_error($mapping))return $mapping;
         $types=self::field_types((int)$id);
         if(is_wp_error($types))return $types;
         $expected_date=$mapping['date'];
         if(($types[$expected_date]??null)!=='input_date')
             return new WP_Error('intake_form_date_binding_changed');
+        if(isset($mapping['flex_to'])&&($types[$mapping['flex_to']]??null)!=='input_date')return new WP_Error('intake_form_date_binding_changed');
         foreach(['adults','children','infants'] as $k)
             if(isset($mapping[$k]) &&
               ($types[$mapping[$k]]??null)!=='input_number')
                 return new WP_Error('intake_form_occupancy_binding_changed');
+        return $mapping;
+    }
+
+    /** Only validate shape of synthetic input against live form schema, never submit. */
+    public static function preview_fluent_request($form_id,$values): array|WP_Error {
+        $id=(is_int($form_id)||is_string($form_id))?filter_var($form_id,FILTER_VALIDATE_INT,
+            ['options'=>['min_range'=>1]]):false;
+        if(!$id)return new WP_Error('intake_form_not_mapped');
+        if(!is_array($values))return new WP_Error('intake_values_not_array');
+        $mapping=self::verified_mapping((int)$id);
+        if(is_wp_error($mapping))return $mapping;
+        $expected_date=$mapping['date'];
         $date=$values[$expected_date]??null;
         $valid_date=is_string($date) && preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)
             && DateTimeImmutable::createFromFormat('!Y-m-d',$date)

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 /** Opt-in single Fluent form -> server-verified rate reference -> existing Woo advance checkout. */
 final class SingleFluentPaymentRouter {
  const OPTION='commerce_single_fluent_payment_routing_v1';
@@ -21,6 +22,7 @@ final class SingleFluentPaymentRouter {
   add_filter('woocommerce_coming_soon_exclude',[self::class,'allowCheckout'],70,1);
  }
  public static function active(int $source,int $form):bool {
+  if(!LifecycleAccess::available())return false;
   $c=self::config();
   if(($c['enabled']??'no')!=='yes'||(int)($c['form_id']??0)!==$form||$source<1||
    get_post_type($source)!==($c['source_post_type']??'')||

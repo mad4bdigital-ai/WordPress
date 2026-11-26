@@ -7,6 +7,32 @@ function abk_inventory_install(){global $wpdb;[$slots,$holds]=abk_inventory_tabl
  $b=$wpdb->query("CREATE TABLE IF NOT EXISTS `$holds` (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, hold_token VARCHAR(80) NOT NULL, resource_key VARCHAR(150) NOT NULL, slot_date DATE NOT NULL, quantity INT UNSIGNED NOT NULL, state VARCHAR(16) NOT NULL, created_at DATETIME NOT NULL, expires_at DATETIME NULL, UNIQUE KEY unique_hold (hold_token), KEY resource_state (resource_key,slot_date,state)) ENGINE=InnoDB $charset");
  return ($a===false||$b===false)?new WP_Error('inventory_schema_failed',$wpdb->last_error):true;
 }
+/**
+ * Read the shared allocation identity while the native group row is locked.
+ * Absent schema is the pre-sharing installation, not a reason to migrate.
+ * Partial/nontransactional schema or failed reads must not imply private.
+ */
+function abk_inventory_shared_record_locked(string $token):array|WP_Error|null {
+ global $wpdb;$a=$wpdb->prefix.'abk_shared_allocations';$m=$wpdb->prefix.'abk_shared_member_nights';
+ $schema=[];
+ foreach([$a,$m] as $t){
+  if(!preg_match('/^[a-zA-Z0-9_]+$/D',$t))return new WP_Error('inventory_shared_schema_unavailable');
+  $engine=$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$t));
+  if(!empty($wpdb->last_error))return new WP_Error('inventory_shared_schema_unavailable');
+  $schema[]=$engine;
+ }
+ if($schema===[null,null])return null;
+ if($schema!==['InnoDB','InnoDB'])return new WP_Error('inventory_shared_schema_unavailable');
+ $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM `$a` WHERE group_token=%s FOR UPDATE",$token),ARRAY_A);
+ if(!empty($wpdb->last_error))return new WP_Error('inventory_shared_record_unavailable');
+ return $row?:null;
+}
+function abk_inventory_lock_native_group(string $token):array|WP_Error|null {
+ global $wpdb;$groups=$wpdb->prefix.'abk_inventory_groups';
+ $g=$wpdb->get_row($wpdb->prepare("SELECT * FROM `$groups` WHERE group_token=%s FOR UPDATE",$token),ARRAY_A);
+ if(!empty($wpdb->last_error))return new WP_Error('inventory_group_read_failed');
+ return $g?:null;
+}
 function abk_inventory_hold($resource,$date,$qty,$token){
  global $wpdb;[$slots,$holds]=abk_inventory_tables();
  if(!preg_match('/^(unit|sailing):[0-9]+(:[0-9]+)?$/',$resource)||!preg_match('/^\d{4}-\d{2}-\d{2}$/',$date)||!preg_match('/^[A-Za-z0-9_-]{12,80}$/',$token)||!is_int($qty)||$qty<1)return new WP_Error('inventory_invalid_hold');
@@ -23,6 +49,9 @@ function abk_inventory_hold($resource,$date,$qty,$token){
  }catch(Throwable $e){$wpdb->query('ROLLBACK');return new WP_Error($e->getMessage());}
 }
 function abk_inventory_transition($token,$target){
+ // Native multi-night holds must transition atomically as a group.
+ if(is_string($token)&&preg_match('/^([A-Za-z0-9_-]{12,60})_[0-9]{8}$/D',$token,$match))
+  return new WP_Error('inventory_group_night_requires_stay_transition');
  global $wpdb;[$slots,$holds]=abk_inventory_tables();
  if(!in_array($target,['confirmed','released'],true))return new WP_Error('inventory_transition_invalid');
  $wpdb->query('START TRANSACTION');
@@ -93,6 +122,13 @@ function abk_inventory_transition_stay($resource,$checkin,$checkout,$token,$targ
  $days=[];foreach(new DatePeriod($a,new DateInterval('P1D'),$b) as $d)$days[]=$d->format('Y-m-d');
  if($wpdb->query('START TRANSACTION')===false)return new WP_Error('inventory_transaction_unavailable');
  try{
+  $g=abk_inventory_lock_native_group($token);
+  if(is_wp_error($g))throw new Exception($g->get_error_code());
+  if(!$g||$g['resource_key']!==$resource||$g['checkin']!==$checkin||$g['checkout']!==$checkout)
+   throw new Exception('inventory_group_identity_conflict');
+  $shared=abk_inventory_shared_record_locked($token);
+  if(is_wp_error($shared))throw new Exception($shared->get_error_code());
+  if($shared)throw new Exception('inventory_shared_group_requires_own_lifecycle');
   $entries=[];
   foreach($days as $day){
    $night_token=$token.'_'.str_replace('-','',$day);
@@ -111,6 +147,11 @@ function abk_inventory_transition_stay($resource,$checkin,$checkout,$token,$targ
    $delta=(int)$h['quantity'];$new=['held'=>(int)$s['held']-$delta];if($target==='confirmed')$new['sold']=(int)$s['sold']+$delta;
    if($wpdb->update($slots,$new,['id'=>$s['id']])!==1||$wpdb->update($holds,['state'=>$target],['id'=>$h['id']])!==1)throw new Exception('inventory_transition_write_failed');
   }
+  if($target==='released'){
+   require_once __DIR__.'/130-physical-unit-claims.php';
+   $release=ABK_Physical_Unit_Claims::releaseLocked($token);
+   if(is_wp_error($release))throw new Exception($release->get_error_code());
+  }
   if($wpdb->query('COMMIT')===false)throw new Exception('inventory_commit_failed');
   return ['state'=>$target,'idempotent'=>false,'nights'=>count($days),'checkout_ready'=>false];
  }catch(Throwable $e){$wpdb->query('ROLLBACK');return new WP_Error($e->getMessage());}
@@ -124,6 +165,18 @@ function abk_inventory_expire_stay($resource,$checkin,$checkout,$token){
  if(!$a||!$b||$a->format('Y-m-d')!==$checkin||$b->format('Y-m-d')!==$checkout||$b<=$a||$a->diff($b)->days>60)return new WP_Error('inventory_stay_invalid_dates');
  if($wpdb->query('START TRANSACTION')===false)return new WP_Error('inventory_transaction_unavailable');
  try{
+  $g=abk_inventory_lock_native_group($token);
+  if(is_wp_error($g))throw new Exception($g->get_error_code());
+  if(!$g||$g['resource_key']!==$resource||$g['checkin']!==$checkin||$g['checkout']!==$checkout)
+   throw new Exception('inventory_group_identity_conflict');
+  $shared=abk_inventory_shared_record_locked($token);
+  if(is_wp_error($shared))throw new Exception($shared->get_error_code());
+  if($shared){
+   if($wpdb->query('ROLLBACK')===false)return new WP_Error('inventory_transaction_unavailable');
+   require_once __DIR__.'/123-sharing-allocation-ledger.php';
+   return ABK_Sharing_Allocation_Ledger::close($token,(int)$shared['revision'],'expired',[
+    'resource_key'=>$resource,'checkin'=>$checkin,'checkout'=>$checkout]);
+  }
   $rows=[];foreach(new DatePeriod($a,new DateInterval('P1D'),$b) as $day){
    $date=$day->format('Y-m-d');$night=$token.'_'.str_replace('-','',$date);
    $h=$wpdb->get_row($wpdb->prepare("SELECT * FROM `$holds` WHERE hold_token=%s FOR UPDATE",$night),ARRAY_A);
@@ -139,6 +192,9 @@ function abk_inventory_expire_stay($resource,$checkin,$checkout,$token){
    if(!$slot||(int)$slot['held']<(int)$h['quantity'])throw new Exception('inventory_slot_inconsistent');
    if($wpdb->update($slots,['held'=>(int)$slot['held']-(int)$h['quantity']],['id'=>$slot['id']])!==1||$wpdb->update($holds,['state'=>'expired'],['id'=>$h['id']])!==1)throw new Exception('inventory_expire_write_failed');
   }
+  require_once __DIR__.'/130-physical-unit-claims.php';
+  $release=ABK_Physical_Unit_Claims::releaseLocked($token);
+  if(is_wp_error($release))throw new Exception($release->get_error_code());
   if($wpdb->query('COMMIT')===false)throw new Exception('inventory_commit_failed');
   return ['state'=>'expired','idempotent'=>false,'checkout_ready'=>false];
  }catch(Throwable $e){$wpdb->query('ROLLBACK');return new WP_Error($e->getMessage());}

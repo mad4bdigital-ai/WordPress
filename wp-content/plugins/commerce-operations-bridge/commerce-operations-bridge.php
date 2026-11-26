@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Commerce Operations Bridge
  * Description: Local-first governed event contracts connecting WooCommerce booking activity to operational adapters.
- * Version: 0.1.1
+ * Version: 0.1.3
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  */
@@ -11,11 +11,11 @@ require_once __DIR__.'/legacy-tour-bookings-adapter.php';
 require_once __DIR__.'/intake-source-bridge.php';
 
 /**
- * WordPress/HOPS native event envelope. This plugin is intentionally observe-only.
+ * WordPress/HPOS native event envelope. This plugin is intentionally observe-only.
  * No external sync, CRM enrollment, accounts posting, task creation or emails.
  */
 final class Commerce_Operations_Bridge {
-    public const VERSION = '0.1.1';
+    public const VERSION = '0.1.3';
 
     public static function sources(): array {
         return [
@@ -54,13 +54,14 @@ final class Commerce_Operations_Bridge {
      */
     public static function normalize($event): array|WP_Error {
         if (!is_array($event)) return new WP_Error('commerce_ops_event_not_array');
+        if (array_diff(array_keys($event),['type','entity','entity_id','event_key','attributes','schema_version','idempotency_hash']))return new WP_Error('commerce_ops_unapproved_event_fields');
         $type = $event['type'] ?? '';
         $entity = $event['entity'] ?? '';
         $id = filter_var($event['entity_id'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
         $key = $event['event_key'] ?? '';
         if (!is_string($type) || !in_array($type,self::allowed_event_types(),true))
             return new WP_Error('commerce_ops_event_type_invalid');
-        if (!in_array($entity,['order','booking'],true) || !$id)
+        if (!in_array($entity,['order','booking'],true) || !$id || is_bool($event['entity_id']??null))
             return new WP_Error('commerce_ops_entity_invalid');
         if (!is_string($key) || !preg_match('/^[A-Za-z0-9:._-]{8,180}$/D',$key))
             return new WP_Error('commerce_ops_event_key_invalid');

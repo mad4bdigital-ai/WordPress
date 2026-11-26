@@ -2,36 +2,52 @@
 /** Accommodation Booking: Accommodation shadow quote. No cart/order writes. */
 if (!defined('ABSPATH')) return;
 function abk_accommodation_shadow_quote($input){
+ // Whole-unit consumers must never interpret a shared-place fare as a private unit.
+ if(!is_array($input))return new WP_Error('stay_invalid_input');
+ if(array_key_exists('sharing',$input))return new WP_Error('stay_use_explicit_sharing_preview');
+ return abk_accommodation_quote_base($input);
+}
+/** Internal read-only native arithmetic. Shared offers use their own public contract. */
+function abk_accommodation_quote_base($input,bool $shared_preview=false){
  if(!is_array($input))return new WP_Error('stay_invalid_input');
  $availability_mode=$input['availability_mode']??'checked';
  if(!in_array($availability_mode,['checked','price_only'],true))return new WP_Error('stay_availability_mode_invalid');
  $map=abk_entity_map();if(is_wp_error($map))return $map;
  $meta_map=abk_meta_map();if(is_wp_error($meta_map))return $meta_map;
- $rate_id=absint($input['rate_id']??0);$rate=get_post($rate_id);
- if(!$rate||$rate->post_type!==$map['rate_post_type']||$rate->post_status!=='publish')return new WP_Error('stay_rate_not_published');
+ $raw_rate=$input['rate_id']??null;
+ if((!is_int($raw_rate)&&!is_string($raw_rate))||!($rate_id=filter_var($raw_rate,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]])))return new WP_Error('stay_rate_invalid');
+ $rate=get_post($rate_id);
+ if(!$rate||$rate->post_type!==$map['rate_post_type']||$rate->post_status!=='publish'||!empty($rate->post_password))return new WP_Error('stay_rate_not_published');
+ if(!$shared_preview){
+  $offer=get_post_meta($rate_id,'_abk_shared_rate_offer_v1',true);
+  if($offer!==''&&$offer!==null)return new WP_Error('stay_shared_rate_requires_sharing_preview');
+ }
  $unit_id=absint(abk_meta($rate_id,'related_unit'));$property_id=absint(abk_meta($rate_id,'related_property'));
  if(get_post_type($unit_id)!==$map['unit_post_type']||get_post_status($unit_id)!=='publish')return new WP_Error('stay_unit_invalid');
  if(get_post_type($property_id)!==$map['property_post_type']||get_post_status($property_id)!=='publish')return new WP_Error('stay_property_invalid');
+ foreach([$unit_id,$property_id] as $id){$entity=get_post($id);if(!$entity||!empty($entity->post_password))return new WP_Error('stay_source_protected');}
  global $wpdb;
  $linked=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}{$map['relation_table_suffix']} WHERE rel_id=%d AND parent_object_id=%d AND child_object_id=%d",(int)$map['relation_id'],$property_id,$unit_id));
  if($linked!==1)return new WP_Error('stay_relation_223_missing');
  if(abk_meta($unit_id,'unit_readiness')!=='validated')return new WP_Error('stay_unit_not_validated');
  if(abk_meta($property_id,'property_eligibility')!=='supported')return new WP_Error('stay_property_eligibility_not_certified');
  if(abk_meta($rate_id,'rate_stop_sale'))return new WP_Error('stay_stop_sale');
- $start=(string)($input['checkin']??'');$end=(string)($input['checkout']??'');
+ $start=$input['checkin']??null;$end=$input['checkout']??null;
+ if(!is_string($start)||!is_string($end))return new WP_Error('stay_invalid_dates');
  $a=DateTimeImmutable::createFromFormat('!Y-m-d',$start);$b=DateTimeImmutable::createFromFormat('!Y-m-d',$end);
  if(!$a||!$b||$a->format('Y-m-d')!==$start||$b->format('Y-m-d')!==$end||$b<=$a)return new WP_Error('stay_invalid_dates');
  $nights=(int)$a->diff($b)->days;if($nights>365)return new WP_Error('stay_nights_exceeded');
  foreach(['rate_start'=>$start,'rate_end'=>$end] as $key=>$date){$v=(string)abk_meta($rate_id,$key);if(!$v)return new WP_Error('stay_rate_window_unset');if($key==='rate_start'&&$date<$v||$key==='rate_end'&&$date>$v)return new WP_Error('stay_outside_rate_window');}
- $sailing=function_exists('abk_sailing_shadow_check')?abk_sailing_shadow_check($rate_id,$start,$end,$unit_id,$input['rooms']??1,false):null;
- if(is_wp_error($sailing))return $sailing;
  $min=(int)abk_meta($rate_id,'min_nights');$max=(int)abk_meta($rate_id,'max_nights');
  if($min<1||$max<$min||$nights<$min||$nights>$max)return new WP_Error('stay_length_not_allowed');
+ foreach(['adults','children','rooms'] as $key)if(array_key_exists($key,$input)&&!is_int($input[$key])&&!is_string($input[$key]))return new WP_Error('stay_occupancy_not_allowed');
  $adults=filter_var($input['adults']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>50]]);
  $children=filter_var($input['children']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>50]]);
  if($adults===false||$children===false)return new WP_Error('stay_occupancy_not_allowed');
  $requested_rooms=filter_var($input['rooms']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>99]]);
  if($requested_rooms===false)return new WP_Error('stay_rooms_invalid');
+ $sailing=function_exists('abk_sailing_shadow_check')?abk_sailing_shadow_check($rate_id,$start,$end,$unit_id,$requested_rooms,false):null;
+ if(is_wp_error($sailing))return $sailing;
  if(!class_exists('MAD4B_Age_Aware_Stay')&&(array_key_exists('child_ages',$input)||array_reduce((array)($input['room_occupancy']??[]),static fn($has,$row)=>$has||(is_array($row)&&array_key_exists('child_ages',$row)),false)))return new WP_Error('stay_age_registry_unavailable');
  $age_policy=class_exists('MAD4B_Age_Aware_Stay')?MAD4B_Age_Aware_Stay::preview($input,$property_id,$unit_id,$rate_id,$adults,$children,$requested_rooms):null;
  if(is_wp_error($age_policy))return $age_policy;
@@ -76,7 +92,7 @@ function abk_accommodation_shadow_quote($input){
  $allowed=abk_price_unit_choices();if(is_wp_error($allowed))return $allowed;
  if(!isset($allowed['values'][$basis]))return new WP_Error('stay_price_unit_not_in_glossary');
  $amount=abk_meta($rate_id,'base_amount');$currency=(string)abk_meta($rate_id,'currency');
- if(!is_numeric($amount)||(float)$amount<=0||!preg_match('/^[A-Z]{3}$/',$currency))return new WP_Error('stay_rate_amount_currency_invalid');
+ if(!is_numeric($amount)||!is_finite((float)$amount)||(float)$amount<=0||!preg_match('/^[A-Z]{3}$/',$currency))return new WP_Error('stay_rate_amount_currency_invalid');
  $result=['schema_version'=>1,'rate_id'=>$rate_id,'property_id'=>$property_id,'unit_id'=>$unit_id,'nights'=>$nights,'rooms'=>$rooms,'room_occupancy'=>$occupancy,'adults'=>$adults,'children'=>$children,'price_basis'=>$basis,'base_amount'=>(float)$amount,'total'=>round((float)$amount*$multiplier,2),'currency'=>$currency,'inventory_status'=>$inventory_status,'inventory_issue'=>$inventory_issue,'inventory_policy'=>$inventory,'availability_checked'=>$availability_mode==='checked'&&$inventory==='allotment','inventory_receipt'=>$calendar,'sailing_receipt'=>$sailing,'checkout_ready'=>false,'status'=>'shadow_preview_only','source'=>'property-rates'];
  if(is_array($age_policy))$result['age_policy_receipt']=$age_policy;
  if(!empty($input['preview_supplier_margin'])){
@@ -87,6 +103,7 @@ function abk_accommodation_shadow_quote($input){
   $result['quoted_base_amount']=$result['total'];
   // Diagnostic only: do not silently substitute cost-derived totals into bookings.
  }
+ if(!empty($input['addons']) && !function_exists('abk_stay_addons'))return new WP_Error('stay_addon_provider_unavailable');
  if(!empty($input['addons']) && function_exists('abk_stay_addons')){
   $addons=abk_stay_addons($result,$input['addons']);if(is_wp_error($addons))return $addons;
   $result['base_total']=$result['total'];$result['add_on_receipt']=$addons;

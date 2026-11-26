@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /** Native WP ERP balanced journals for advances only. Never issues sales invoices. */
 final class RequestAdvanceAccounting
@@ -12,7 +13,7 @@ final class RequestAdvanceAccounting
     }
     public static function post(array $p,$o):array|\WP_Error {
         if(!in_array($p['event'],['advance_received','refund_recorded'],true))return ['status'=>'no_accounting_event'];
-        if(!\MAD4B_Lifecycle_Access::can('commerce_manage_accounting'))return new \WP_Error('accounting_actor_not_authorized');
+        if(!\Commerce\Composition\LifecycleAccess::can('commerce_manage_accounting'))return new \WP_Error('accounting_actor_not_authorized');
         if(!function_exists('erp_acct_insert_journal'))return new \WP_Error('accounting_provider_unavailable');
         if(!RequestAdvancePayments::isAdvance($o)||!$o->get_meta('_request_received_utc')||!$o->get_date_paid('edit'))return new \WP_Error('accounting_received_receipt_required');
         $c=self::config();if(!$c['enabled'])return ['status'=>'accounting_disabled'];
