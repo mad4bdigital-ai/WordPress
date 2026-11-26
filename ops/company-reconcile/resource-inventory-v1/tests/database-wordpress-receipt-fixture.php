@@ -1,7 +1,7 @@
 <?php
 /** Disposable acceptance only. No live credentials, endpoints or authority. */
 if(PHP_SAPI!=='cli'||__DIR__!=='/fixture-wp'||file_exists(__DIR__.'/wp-config.php')||
-   !file_exists('/fixture-socket/db.sock')||defined('ABSPATH')||!in_array($argv[1]??'', ['seed','commit','reconcile','readback'],true))
+   !file_exists('/fixture-socket/db.sock')||defined('ABSPATH')||!in_array($argv[1]??'', ['seed','commit','reconcile','readback','stale_reader','race_readback','repair','outage_reader'],true))
     throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
 define('ABSPATH',__DIR__.'/');
 define('DB_NAME','resource_fixture');define('DB_USER','root');define('DB_PASSWORD','');
@@ -16,7 +16,13 @@ global $wpdb;
 function ck($ok,$name){if(!$ok)throw new RuntimeException($name);echo 'PASS '.$name.PHP_EOL;}
 ck($wpdb->get_var('SELECT DATABASE()')==='resource_fixture' && $wpdb->options==='fixture_options','fixture_database_identity');
 ck(defined('MAD4B_CI_REDIS_OBJECT_CACHE') && wp_using_ext_object_cache(),'fixture_persistent_cache');
-$job='fixture_database_job';$claim='fixture_database_claim';$pending='fixture_database_pending';$finish='fixture_database_finish';$other='fixture_unrelated';
+define('MAD4B_MU_MODULAR_LOADER_BOOTED',true);
+require __DIR__.'/broker.php';
+require __DIR__.'/receipt-readback.php';
+$id=str_repeat('d',32);
+$reader=MAD4B_Original313_Database_Receipt_Readback_V1::class;
+$job=MAD4B_Central_VPS_Broker_V1::JOB.$id;$claim=MAD4B_Central_VPS_Broker_V1::CLAIM.$id;
+$pending=$reader::PENDING.$id;$finish=$reader::FINISH.$id;$other='fixture_unrelated';
 $before=['state'=>'claimed','executed'=>false,'plan'=>str_repeat('a',64)];
 $after=['state'=>'finished','executed'=>true,'plan'=>str_repeat('a',64)];
 $cl=['nonce'=>str_repeat('b',32)];
@@ -60,6 +66,21 @@ function finish_fixture($inject=false){
         $db->commit();return 'COMMITTED';
     }catch(Throwable $e){$db->rollback();throw $e;}finally{$db->close();}
 }
+function wait_gate($name){
+    echo 'GATE_READY='.$name.PHP_EOL;flush();
+    $deadline=microtime(true)+25;
+    while(!file_exists('/fixture-socket/'.$name)){
+        if(microtime(true)>$deadline)throw new RuntimeException('FIXTURE_GATE_TIMEOUT');
+        usleep(50000);clearstatcache();
+    }
+}
+function storage_matches(){
+    global $reader,$id,$after,$cl,$p1,$receipt;
+    $r=$reader::observe($id);
+    foreach(['job'=>$after,'claim'=>$cl,'pending'=>$p1,'finish'=>$receipt] as $k=>$v)
+        if(($r['rows'][$k]['value_sha256']??null)!==hash('sha256',maybe_serialize($v)))return false;
+    return !$r['authorizing']&&!$r['original_313_certified']&&!$r['cache_used'];
+}
 if($argv[1]!=='seed')wp_installing(false);
 switch($argv[1]){
 case 'seed':
@@ -88,8 +109,34 @@ case 'reconcile':
     ck(get_option($job)===$before&&get_option($pending)===$p0&&get_option($finish,false)===false,'cross_process_stale_cache_after_commit');
     ck(finish_fixture()==='ALREADY_MATCHED','committed_receipt_recognized_without_replaying_write');
     invalidate_fixture([$job,$pending,$finish]);
+    ck(storage_matches(),'committed_raw_storage_matches');
+    // The paused native reader can publish its old alloptions after this point.
+    break;
+case 'stale_reader':
+    wp_cache_delete('alloptions','options');
+    add_filter('pre_cache_alloptions',function($all)use($job,$before){
+        ck(($all[$job]??null)===maybe_serialize($before),'native_reader_captured_old_autoload');
+        wait_gate('release_stale');
+        return $all;
+    });
+    wp_load_alloptions();
+    ck((wp_cache_get('alloptions','options')[$job]??null)===maybe_serialize($before),'native_reader_repopulated_stale_autoload');
+    break;
+case 'race_readback':
+    ck(get_option($job)===$before,'fresh_request_observed_repopulated_stale_job');
+    ck(storage_matches(),'storage_readback_ignores_stale_cache');
+    break;
+case 'repair':
+    invalidate_fixture([$job,$pending,$finish]);
     ck(get_option($job)===$after&&get_option($pending)===$p1&&get_option($finish)===$receipt,'targeted_cache_invalidation');
     ck(finish_fixture()==='ALREADY_MATCHED','exact_replay_no_second_write');
+    break;
+case 'outage_reader':
+    wait_gate('release_outage');
+    $cache_failed=false;
+    try{get_option($job);}catch(Throwable $e){$cache_failed=true;}
+    ck($cache_failed,'fixture_redis_outage_observed');
+    ck(storage_matches(),'raw_readback_survives_redis_outage');
     break;
 case 'readback':
     $db=connection();

@@ -666,3 +666,25 @@ the final four-phase run passed 24 checks.
 This is a fixture, not a production transaction adapter. It does not
 test a production cache drop-in, concurrent stale-cache repopulation,
 cache outage, revoked live authority or a live Central receipt.
+
+### Concurrent stale cache publication and outage acceptance
+
+The fixture now loads the original Broker class and the source-only
+`MAD4B_Original313_Database_Receipt_Readback_V1` candidate. The latter
+observes four exact option row byte digests in one SQL statement, without
+option caches, unserialization, routes, writes, or authority. The typed
+pending/finish namespaces are proposed, not enrolled. Its observation
+does not certify a writer topology, live claim, or receipt.
+
+A real WordPress `pre_cache_alloptions` hook pauses a reader after loading
+the old autoload snapshot and before cache publication. Another process
+commits and invalidates the cache. The paused reader then publishes its
+old snapshot, and a fresh request observes stale job state, while the
+raw storage reader observes all four exact committed rows. A separate
+repair process clears the cache again and a fresh process verifies
+native readback. Finally the fixture stops only its isolated Redis
+container after another PHP process has booted, and verifies that
+get_option fails while the raw reader still succeeds. This does not
+prove bootstrap during a cache outage or behavior of a production drop-in.
+Cache invalidation is not an authorization or concurrency barrier; the
+future finalizer must use writer-verified storage state for its decisions.

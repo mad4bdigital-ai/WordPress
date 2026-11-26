@@ -8,8 +8,10 @@ t=$(mktemp -d /tmp/mad4b-receipt-wp-fixture.XXXXXX)
 name="mad4b-receipt-wp-fixture-$(basename "$t" | cut -d. -f2)"
 started=0
 redis_started=0
+reader_started=0
+reader_name="$name-reader"
 redis_name="$name-redis"
-cleanup() { if [ "$redis_started" = 1 ]; then docker rm -f "$redis_name" >/dev/null 2>&1 || true; fi; if [ "$started" = 1 ]; then docker rm -f "$name" >/dev/null 2>&1 || true; fi; rm -rf -- "$t"; }
+cleanup() { if [ "$reader_started" = 1 ]; then docker rm -f "$reader_name" >/dev/null 2>&1 || true; fi; if [ "$redis_started" = 1 ]; then docker rm -f "$redis_name" >/dev/null 2>&1 || true; fi; if [ "$started" = 1 ]; then docker rm -f "$name" >/dev/null 2>&1 || true; fi; rm -rf -- "$t"; }
 trap cleanup EXIT
 chmod 755 "$t"
 mkdir "$t/socket" "$t/wp"
@@ -18,6 +20,8 @@ mkdir "$t/wp/wp-content" "$t/wp/wp-content/themes" "$t/wp/wp-content/plugins"
 cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
 cp "$s/wp-settings.php" "$t/wp/"
 cp "$p/database-wordpress-receipt-fixture.php" "$t/wp/test.php"
+cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/compat/306-mad4b-central-vps-broker.php" "$t/wp/broker.php"
+cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-database-receipt-readback.php" "$t/wp/receipt-readback.php"
 cp "$p/../../../../wp-content/plugins/mad4b-site-control-plane/tests/fixtures/redis-object-cache.php" "$t/wp/wp-content/object-cache.php"
 # Adapt only the disposable copy to a Unix socket.
 sed -i 's/\$this->redis->connect( \$host, \$port, 2.0 )/$this->redis->connect( "\/fixture-socket\/redis.sock", 0, 2.0 )/' "$t/wp/wp-content/object-cache.php"
@@ -32,9 +36,41 @@ docker run -d --name "$redis_name" --rm --pull=never --network=none --read-only 
 redis_started=1
 for i in $(seq 1 30); do if test -S "$t/socket/redis.sock"; then break;fi;sleep .2;done
 test -S "$t/socket/redis.sock"
-for phase in seed commit reconcile readback; do
-docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --entrypoint php sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 /fixture-wp/test.php "$phase" > "$t/$phase.log"
-cat "$t/$phase.log"
-grep -Fxq "PHASE_COMPLETE=$phase" "$t/$phase.log"
-done
+run_phase(){
+ local phase=$1; shift
+ docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly "$@" --entrypoint php sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 /fixture-wp/test.php "$phase" > "$t/$phase.log"
+ cat "$t/$phase.log"
+ grep -Fxq "PHASE_COMPLETE=$phase" "$t/$phase.log"
+}
+wait_ready(){
+ local phase=$1 marker=$2
+ for i in $(seq 1 100); do
+  if grep -Fxq "GATE_READY=$marker" "$t/$phase.log" 2>/dev/null;then return 0;fi
+  sleep .1
+ done
+ return 1
+}
+run_phase seed
+reader_started=1
+run_phase stale_reader --name "$reader_name" &
+reader_pid=$!
+wait_ready stale_reader release_stale
+run_phase commit
+run_phase reconcile
+touch "$t/socket/release_stale"
+wait "$reader_pid"
+reader_started=0
+run_phase race_readback
+run_phase repair
+run_phase readback
 grep -Fxq 'RESULT=ISOLATED_WP_PERSISTENT_CACHE_RECEIPT_VERIFIED' "$t/readback.log"
+reader_started=1
+run_phase outage_reader --name "$reader_name" &
+reader_pid=$!
+wait_ready outage_reader release_outage
+docker stop "$redis_name" >/dev/null
+redis_started=0
+touch "$t/socket/release_outage"
+wait "$reader_pid"
+reader_started=0
+echo 'RESULT=ISOLATED_RECEIPT_CACHE_RACE_AND_OUTAGE_VERIFIED'
