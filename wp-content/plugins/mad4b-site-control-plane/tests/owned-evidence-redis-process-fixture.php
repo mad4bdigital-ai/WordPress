@@ -77,6 +77,30 @@ if($phase==='filter-parity'){
  ck($guard::rollback($lease)===true,'caller rollback intact');
  return;
 }
+if($phase==='lock-closure'){
+ require ABSPATH.'cas.php';
+ $lock=new ReflectionMethod(MAD4B_Company_Executor_Time_CAS_V1::class,'lock_rows');
+ $term=$wpdb->get_row($wpdb->prepare(
+  "SELECT tt.term_taxonomy_id,tt.term_id FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id WHERE tr.object_id=%d",$id),ARRAY_A);
+ ck(is_array($term),'fixture linked taxonomy identity');
+ $lease=$guard::begin('fixture_lock_closure',['outbox'],true);
+ ck(is_array($lease)&&$lock->invoke(null,$id),'original executor locks resource closure');
+ $observer=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+ $observer->suppress_errors(true);
+ $observer->query('SET SESSION innodb_lock_wait_timeout=1');
+ foreach([[$wpdb->term_taxonomy,'term_taxonomy_id',(int)$term['term_taxonomy_id']],
+          [$wpdb->terms,'term_id',(int)$term['term_id']]] as [$table,$column,$value]){
+  $sql=$observer->prepare("SELECT $column FROM $table WHERE $column=%d FOR UPDATE",$value);
+  ck($observer->query('START TRANSACTION')!==false,'independent lock test starts');
+  $result=$observer->get_var($sql);
+  ck($result===null&&stripos($observer->last_error,'Lock wait timeout')!==false,'independent connection blocked by '.$column);
+  $observer->query('ROLLBACK');
+ }
+ ck($guard::rollback($lease)===true,'original lock closure released');
+ ck((int)$observer->get_var($observer->prepare("SELECT term_id FROM {$wpdb->terms} WHERE term_id=%d FOR UPDATE",(int)$term['term_id']))===(int)$term['term_id'],'term lock available after rollback');
+ $observer->close();
+ return;
+}
 if($phase==='inspect-rollback'){
  $physical=MAD4B_SCP_Schema::wordpress_resource_storage_status();
  ck($physical['ready']&&count($physical['tables'])===6,'resource storage dependency closure ready');

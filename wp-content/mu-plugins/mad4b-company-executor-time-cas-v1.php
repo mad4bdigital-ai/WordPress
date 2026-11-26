@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Original Executor-Time Resource CAS V1
  * Description: Signed original-job-scoped, one-use transactional CAS for an exact WordPress resource. No public write routes.
- * Version: 1.0.1
+ * Version: 1.0.2
  */
 defined('ABSPATH') || exit;
 if(!class_exists('MAD4B_Company_Executor_Time_CAS_V1',false)){
@@ -186,15 +186,36 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
         $post=$wpdb->get_row($wpdb->prepare(
             "SELECT ID FROM {$wpdb->posts} WHERE ID=%d FOR UPDATE",$postId),
             ARRAY_A);
-        if(!is_array($post)||!isset($post['ID']))return false;
+        if($wpdb->last_error||!is_array($post)||!isset($post['ID']))return false;
         $meta=$wpdb->get_results($wpdb->prepare(
-            "SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id=%d FOR UPDATE",
+            "SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id=%d ORDER BY meta_id LIMIT 451 FOR UPDATE",
             $postId),ARRAY_A);
         $terms=$wpdb->get_results($wpdb->prepare(
             "SELECT term_taxonomy_id FROM {$wpdb->term_relationships}
-             WHERE object_id=%d FOR UPDATE",$postId),ARRAY_A);
-        if(!is_array($meta)||!is_array($terms)
+             WHERE object_id=%d ORDER BY term_taxonomy_id LIMIT 201 FOR UPDATE",$postId),ARRAY_A);
+        if($wpdb->last_error||!is_array($meta)||!is_array($terms)
             ||count($meta)>450||count($terms)>200)return false;
+        // Lock each referenced taxonomy identity and term row explicitly.
+        // Relationship locks alone do not protect changes to joined rows.
+        $taxIds=[];$termIds=[];
+        foreach($terms as $row){
+            $tid=(int)($row['term_taxonomy_id']??0);
+            if($tid<1)return false;
+            $taxIds[$tid]=$tid;
+        }
+        sort($taxIds,SORT_NUMERIC);
+        foreach($taxIds as $tid){
+            $row=$wpdb->get_row($wpdb->prepare(
+                "SELECT term_taxonomy_id,term_id FROM {$wpdb->term_taxonomy} WHERE term_taxonomy_id=%d FOR UPDATE",$tid),ARRAY_A);
+            if($wpdb->last_error||!is_array($row)||(int)($row['term_taxonomy_id']??0)!==$tid||(int)($row['term_id']??0)<1)return false;
+            $termIds[(int)$row['term_id']]=(int)$row['term_id'];
+        }
+        sort($termIds,SORT_NUMERIC);
+        foreach($termIds as $tid){
+            $row=$wpdb->get_row($wpdb->prepare(
+                "SELECT term_id FROM {$wpdb->terms} WHERE term_id=%d FOR UPDATE",$tid),ARRAY_A);
+            if($wpdb->last_error||!is_array($row)||(int)($row['term_id']??0)!==$tid)return false;
+        }
         // Lock every company configuration source used by the existing
         // Evidence V1 digest, including missing-option index gaps.
         $names=['blogname','woocommerce_currency','rank_math_titles_options',
@@ -205,7 +226,7 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
             $value=$wpdb->get_results($wpdb->prepare(
                 "SELECT option_id FROM {$wpdb->options}
                  WHERE option_name=%s FOR UPDATE",$key),ARRAY_A);
-            if(!is_array($value)||count($value)>1)return false;
+            if($wpdb->last_error||!is_array($value)||count($value)>1)return false;
         }
         return true;
     }
@@ -276,17 +297,22 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
         // signed scope. Transaction observation is not additional authority.
         $guard='MAD4B_SCP_Database_Transaction_Guard';
         if(!class_exists($guard,false)||!is_callable([$guard,'observe_owned_transaction'])||
-            !is_callable(['MAD4B_SCP_Schema','wordpress_typed_storage_status']))
+            !is_callable(['MAD4B_SCP_Schema','wordpress_resource_storage_status'])||
+            !is_callable(['MAD4B_Company_Exact_Resource_Evidence_V1','inspect_owned_post']))
             return self::hold('CAS_ORIGINAL_TRANSACTION_GUARD_UNAVAILABLE');
-        $physical=MAD4B_SCP_Schema::wordpress_typed_storage_status();
-        if(empty($physical['ready'])||empty($physical['connection_fingerprint'])||
+        $physical=MAD4B_SCP_Schema::wordpress_resource_storage_status();
+        if(($physical['contract']??null)!=='mad4b.wordpress-resource-storage-observation.v1'||
+            empty($physical['ready'])||count($physical['tables']??[])!==6||empty($physical['connection_fingerprint'])||
             !self::sha($physical['observation_sha256']??null))
             return self::hold('CAS_NATIVE_STORAGE_NOT_READY');
-        // The original resource reader populates WordPress caches while
-        // reading an uncommitted postimage. Do not use shared cache until
-        // that reader has a qualified transaction-local implementation.
+        // Retain the shared-cache qualification hold pending native filter
+        // parity and durable postcommit delivery; no Redis setting changes.
         if(!function_exists('wp_using_ext_object_cache')||wp_using_ext_object_cache())
             return self::hold('CAS_SHARED_CACHE_SNAPSHOT_NOT_QUALIFIED');
+        if($guard::assert_no_external_transaction()!==true)return self::hold('CAS_TRANSACTION_NOT_AVAILABLE');
+        $nativeBefore=self::snapshot($id);
+        if(($nativeBefore['state']??null)!=='EXACT_RESOURCE_READ_ONLY_OBSERVED')
+            return self::hold('CAS_NATIVE_PREIMAGE_UNAVAILABLE');
         $lease=$guard::begin('original_resource_cas',['outbox'],true);
         if(is_wp_error($lease))return self::hold('CAS_TRANSACTION_NOT_AVAILABLE');
         $commitAttempted=false;
@@ -306,9 +332,12 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                     ||$post['post_type']!==$proof['post_type']){
                     $result=self::hold('CAS_POST_TYPE_CHANGED');
                 }else{
-                    $old=self::snapshot($id);
+                    $old=MAD4B_Company_Exact_Resource_Evidence_V1::inspect_owned_post((string)$id,$lease);
                     $matches=($old['state']??null)==='EXACT_RESOURCE_READ_ONLY_OBSERVED'
                       &&($old['resource_key']??null)==='wordpress.post:'.$id
+                      &&($old['before_sha256']??null)===($nativeBefore['before_sha256']??null)
+                      &&($old['resource_manifest_sha256']??null)===($nativeBefore['resource_manifest_sha256']??null)
+                      &&($old['company_preservation_sha256']??null)===($nativeBefore['company_preservation_sha256']??null)
                       &&hash_equals($proof['expected_before_sha256'],
                            $old['before_sha256'])
                       &&hash_equals($proof['expected_manifest_sha256'],
@@ -352,7 +381,7 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                                 if($n!==1){
                                     $result=self::hold('CAS_ATOMIC_META_COMPARE_FAILED');
                                 }else{
-                                    $after=self::snapshot($id);
+                                    $after=MAD4B_Company_Exact_Resource_Evidence_V1::inspect_owned_post((string)$id,$lease);
                                     $pass=($after['state']??null)==='EXACT_RESOURCE_READ_ONLY_OBSERVED'
                                       &&hash_equals($proof['expected_after_sha256'],
                                            $after['before_sha256'])
@@ -361,7 +390,7 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                                     if(!$pass){
                                         $result=self::hold('CAS_POSTIMAGE_OR_COMPANY_PRESERVATION_MISMATCH');
                                     }elseif(is_wp_error($guard::observe_owned_transaction($lease))||
-                                        (MAD4B_SCP_Schema::wordpress_typed_storage_status()['observation_sha256']??null)!==$physical['observation_sha256']){
+                                        (MAD4B_SCP_Schema::wordpress_resource_storage_status()['observation_sha256']??null)!==$physical['observation_sha256']){
                                         $result=self::hold('CAS_TRANSACTION_WRITER_OR_STORAGE_CHANGED');
                                     }else{
                                         $commitAttempted=true;

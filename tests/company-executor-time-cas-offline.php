@@ -37,8 +37,8 @@ class MAD4B_SCP_Schema {
  public static function transactional_storage_status($keys=[],$refresh=false){
   return ['ready'=>true,'contract'=>'fixture','connection_fingerprint'=>MAD4B_SCP_Database_Topology::assert_write_ready()['connection_fingerprint']];
  }
- public static function wordpress_typed_storage_status(){
-  return ['ready'=>!($GLOBALS['STORAGE_UNREADY']??false),'connection_fingerprint'=>MAD4B_SCP_Database_Topology::assert_write_ready()['connection_fingerprint'],'observation_sha256'=>str_repeat('d',64)];
+ public static function wordpress_resource_storage_status(){
+  return ['contract'=>'mad4b.wordpress-resource-storage-observation.v1','tables'=>array_fill(0,6,[]),'ready'=>!($GLOBALS['STORAGE_UNREADY']??false),'connection_fingerprint'=>MAD4B_SCP_Database_Topology::assert_write_ready()['connection_fingerprint'],'observation_sha256'=>str_repeat('d',64)];
  }
 }
 class MAD4B_SCP_Database_Failure_Semantics {
@@ -70,7 +70,18 @@ class MAD4B_SCP_Site_Profile{
  ];}
 }
 class MAD4B_Company_Exact_Resource_Evidence_V1{
+ public static function inspect_owned_post($id,$lease){
+  if(is_wp_error(MAD4B_SCP_Database_Transaction_Guard::observe_owned_transaction($lease)))return ['state'=>'EXACT_RESOURCE_READBACK_HOLD'];
+  $GLOBALS['OWNED_READS']=1+($GLOBALS['OWNED_READS']??0);
+  $row=self::facts('wordpress.post',$id);
+  if($GLOBALS['PHYSICAL_DRIFT']??false)$row['before_sha256']=str_repeat('e',64);
+  return $row;
+ }
  public static function inspect($type,$id){
+  if($GLOBALS['TX_BACKUP']!==null)throw new RuntimeException('NATIVE_READ_INSIDE_TRANSACTION');
+  return self::facts($type,$id);
+ }
+ private static function facts($type,$id){
   if($type!=='wordpress.post'||$id!=='61152')
    return ['state'=>'EXACT_RESOURCE_READBACK_HOLD'];
   $value=$GLOBALS['ROW_META'];
@@ -89,9 +100,14 @@ class MAD4B_Company_Exact_Resource_Evidence_V1{
 class FakeDB{
  public $last_error='';
  private $savepoints=[];
- public $posts='wp_posts',$postmeta='wp_postmeta',$term_relationships='wp_term_relationships',$options='wp_options';
+ public $posts='wp_posts',$postmeta='wp_postmeta',$term_relationships='wp_term_relationships',$term_taxonomy='wp_term_taxonomy',$terms='wp_terms',$options='wp_options';
  public function prepare($sql,...$args){return ['sql'=>$sql,'args'=>$args];}
- public function get_row($query,$mode=null){return ['ID'=>61152,'post_type'=>'tour-rates'];}
+ public function get_row($query,$mode=null){
+  $sql=is_array($query)?$query['sql']:$query;
+  if(str_contains($sql,'FROM wp_term_taxonomy'))return ($GLOBALS['MISSING_TAXONOMY']??false)?null:['term_taxonomy_id'=>1,'term_id'=>2];
+  if(str_contains($sql,'FROM wp_terms'))return ($GLOBALS['MISSING_TERM']??false)?null:['term_id'=>2];
+  return ['ID'=>61152,'post_type'=>'tour-rates'];
+ }
  public function get_results($query,$mode=null){
   $sql=is_array($query)?$query['sql']:$query;
   if(str_contains($sql,'FROM wp_postmeta')&&str_contains($sql,'meta_key=%s'))
@@ -231,6 +247,18 @@ $GLOBALS['TX_BACKUP']=['value'=>$old,'options'=>[]];
 $bad=$cls::apply_signed($proof,$new);
 $test('external_transaction_not_ended',$bad['reason']==='CAS_TRANSACTION_NOT_AVAILABLE'&&$GLOBALS['TX_BACKUP']!==null&&$GLOBALS['TX_COUNT']===0);
 $GLOBALS['TX_BACKUP']=null;
+$GLOBALS['MISSING_TAXONOMY']=true;
+$bad=$cls::apply_signed($proof,$new);
+$test('missing_taxonomy_row_denied',$bad['reason']==='CAS_RESOURCE_ROW_LOCK_FAILED'&&$GLOBALS['ROW_META']===$old&&count($GLOBALS['OPTIONS'])===0);
+$GLOBALS['MISSING_TAXONOMY']=false;
+$GLOBALS['MISSING_TERM']=true;
+$bad=$cls::apply_signed($proof,$new);
+$test('missing_term_row_denied',$bad['reason']==='CAS_RESOURCE_ROW_LOCK_FAILED'&&$GLOBALS['ROW_META']===$old&&count($GLOBALS['OPTIONS'])===0);
+$GLOBALS['MISSING_TERM']=false;
+$GLOBALS['PHYSICAL_DRIFT']=true;
+$bad=$cls::apply_signed($proof,$new);
+$test('native_physical_preimage_drift_denied',$bad['reason']==='CAS_EXECUTOR_TIME_BEFORE_IMAGE_CHANGED'&&$GLOBALS['ROW_META']===$old&&count($GLOBALS['OPTIONS'])===0);
+$GLOBALS['PHYSICAL_DRIFT']=false;
 $oldProof=$fields;$oldProof['expected_before_sha256']=str_repeat('0',64);
 $oldProof=$sign($oldProof);
 $bad=$cls::apply_signed($oldProof,$new);
@@ -279,6 +307,7 @@ $test('genuine_ephemeral_test_signature_atomic_apply_success',
  &&$ok['before_cas_verified']===true
  &&$ok['atomic_mutation_applied']===true
  &&$GLOBALS['ROW_META']===$new);
+$test('owned_reader_used_for_both_images',($GLOBALS['OWNED_READS']??0)>=2);
 $test('success_has_no_original313_claim',
  $ok['original_313_signed']===false
  &&$ok['automatic_retry_authorized']===false);

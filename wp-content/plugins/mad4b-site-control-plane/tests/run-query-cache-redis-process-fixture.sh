@@ -24,6 +24,7 @@ if [ "$provider" = typed-meta ]; then
 elif [ "$provider" = owned-evidence ]; then
   cp "$p/tests/owned-evidence-redis-process-fixture.php" "$t/wp/test.php"
   cp "$p/../../mu-plugins/mad4b-company-exact-resource-evidence-v1.php" "$t/wp/evidence.php"
+  cp "$p/../../mu-plugins/mad4b-company-executor-time-cas-v1.php" "$t/wp/cas.php"
 elif [ "$provider" = route-delivery ] || [ "$provider" = atomic-route ]; then
   if [ "$provider" = atomic-route ]; then
     cp "$p/tests/atomic-route-redis-process-fixture.php" "$t/wp/test.php"
@@ -78,7 +79,7 @@ phases="seed warm change verify"
 if [ "$provider" = typed-meta ]; then phases="seed warm change stale deliver verify rollback rollback-verify"; fi
 if [ "$provider" = route-delivery ]; then phases="seed warm enqueue first-recover verify uncertain uncertain-verify newer final"; fi
 if [ "$provider" = atomic-route ]; then phases="seed fault-content fault-ledger commit observe deliver confirm inverse inverse-confirm"; fi
-if [ "$provider" = owned-evidence ]; then phases="seed warm filter-parity inspect-rollback verify inspect-commit verify-commit"; fi
+if [ "$provider" = owned-evidence ]; then phases="seed warm filter-parity lock-closure inspect-rollback verify inspect-commit verify-commit"; fi
 if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm replay-verify delivery-outage delivery-apply delivery-confirm delivery-warm"; fi
 for phase in $phases; do
   if [ "$phase" = outage ] || [ "$phase" = delivery-outage ]; then
