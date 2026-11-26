@@ -1,0 +1,95 @@
+<?php
+if(!defined('ABSPATH'))exit;
+/** Observes saved expression grammar and registries. Never calls render, macro callbacks or condition checks. */
+final class MAD4B_SCP_Dynamic_Expression_Intelligence {
+	public static function registry(){
+		$tags=array();$macros=array();$conditions=array();$macro_args=array();
+		if(class_exists('Elementor\\Plugin',false)&&isset(\Elementor\Plugin::$instance->dynamic_tags))$tags=array_keys(\Elementor\Plugin::$instance->dynamic_tags->get_tags());
+		if(function_exists('jet_engine')&&isset(jet_engine()->listings->macros)){
+			$raw=jet_engine()->listings->macros->get_all();$macros=array_keys($raw);
+			foreach($raw as $name=>$desc)if(is_array($desc)&&is_array($desc['args']??null))$macro_args[$name]=array_keys($desc['args']);
+		}
+		if(class_exists('Jet_Engine\\Modules\\Dynamic_Visibility\\Module',false))$conditions=array_keys(\Jet_Engine\Modules\Dynamic_Visibility\Module::instance()->conditions->get_conditions_for_options());
+		sort($tags);sort($macros);sort($conditions);
+		return array('tags'=>$tags,'macros'=>$macros,'conditions'=>$conditions,'macro_args'=>$macro_args);
+	}
+	private static function reference(array &$out,$family,$id,$path){
+		if((is_int($id)||is_string($id))&&preg_match('/^[1-9][0-9]*$/D',(string)$id))$out['references'][]=array('family'=>$family,'local_id'=>(string)$id,'path'=>$path,'state'=>'literal_reference_candidate');
+		else $out['unresolved_reference_count']++;
+	}
+	public static function scan($value,array $registry,$manager=null){
+		$out=array('percent_placeholders'=>0,'tags'=>array(),'macros'=>array(),'conditions'=>array(),'references'=>array(),'unresolved_reference_count'=>0,'opaque_count'=>0);
+		$record=static function($kind,$name)use(&$out,$registry){
+			$state=in_array($name,$registry[$kind]??array(),true)?'registered':'unregistered';
+			$key=$state.':'.$name;$out[$kind][$key]=($out[$kind][$key]??0)+1;
+			return 'registered'===$state;
+		};
+		$walk=static function($v,$path,$depth=0)use(&$walk,&$out,$record,$manager,$registry){
+			if($depth>80){++$out['opaque_count'];return;}
+			if(is_array($v)){
+				if(is_string($v['jedv_condition']??null)&&''!==$v['jedv_condition']){
+					$name=$v['jedv_condition'];
+					if($record('conditions',$name)&&in_array($name,array('query-has-items','query-has-not-items'),true))self::reference($out,'query',$v['query_id']??null,array_merge($path,array('query_id')));
+				}
+				foreach($v as $k=>$item)$walk($item,array_merge($path,array($k)),$depth+1);
+				return;
+			}
+			if(!is_string($v)||''===$v)return;
+			if(strlen($v)>262144){++$out['opaque_count'];return;}
+			if(str_contains($v,'[elementor-tag')){
+				if(!preg_match('/^\[elementor-tag id="[A-Za-z0-9_-]+" name="[A-Za-z0-9_-]+" settings="[^"]*"\]$/D',$v)||!is_object($manager)){++$out['opaque_count'];return;}
+				$t=$manager->tag_text_to_tag_data($v);
+				if(!is_array($t)||!is_string($t['name']??null)||!is_array($t['settings']??null)){++$out['opaque_count'];return;}
+				if($record('tags',$t['name'])&&in_array($t['name'],array('jet-query-count','jet-query-calculations'),true))self::reference($out,'query',$t['settings']['query_id']??null,array_merge($path,array('tag_settings','query_id')));
+				if('jet-macros'===$t['name']&&is_string($t['settings']['macros']??null)){
+					$name=$t['settings']['macros'];
+					if($record('macros',$name)){
+						$first=$registry['macro_args'][$name][0]??null;
+						$family=in_array($name,array('query_count','query_results','query_calculations'),true)&&'query_id'===$first?'query':(in_array($name,array('rel_get_items','rel_get_items_count','rel_get_item_meta'),true)&&'rel_id'===$first?'relation':null);
+						if($family)self::reference($out,$family,$t['settings'][$first]??null,array_merge($path,array('tag_settings',$first)));
+					}
+				}
+				$walk($t['settings'],array_merge($path,array('tag_settings')),$depth+1);return;
+			}
+			if(str_contains($v,'%')){
+				preg_match_all('/%([a-z_-]+)(?:\|[^%]*)?%(?:\{[^}]*\})?/u',$v,$matches,PREG_SET_ORDER);
+				foreach($matches as $m){
+					if(!in_array($m[1],$registry['macros']??array(),true)){++$out['percent_placeholders'];continue;}
+					$record('macros',$m[1]);
+					$first=$registry['macro_args'][$m[1]][0]??null;
+					$family=in_array($m[1],array('query_count','query_results','query_calculations'),true)&&'query_id'===$first?'query':(in_array($m[1],array('rel_get_items','rel_get_items_count','rel_get_item_meta'),true)&&'rel_id'===$first?'relation':null);
+					if($family&&preg_match('/^%[a-z_-]+\|([1-9][0-9]*)(?:\||%)/D',$m[0],$arg))self::reference($out,$family,$arg[1],$path);
+					elseif(str_contains($m[0],'|')||str_contains($m[0],'{'))++$out['opaque_count'];
+				}
+			}
+		};
+		$walk($value,array());
+		return $out;
+	}
+	public static function census(){
+		if(!current_user_can('manage_options'))return new WP_Error('expression_access_denied','Administrator required.');
+		if(!function_exists('jet_engine')||!class_exists('Jet_Engine\\Query_Builder\\Manager',false))return new WP_Error('expression_provider_unavailable','Native provider required.');
+		$reg=self::registry();$manager=class_exists('Elementor\\Plugin',false)?\Elementor\Plugin::$instance->dynamic_tags:null;
+		$summary=array();$merge=static function($family,$r)use(&$summary){
+			if(!isset($summary[$family]))$summary[$family]=array('resources'=>0,'percent_placeholders'=>0,'tags'=>array(),'macros'=>array(),'conditions'=>array(),'references'=>0,'unresolved_reference_count'=>0,'opaque_count'=>0);
+			$s=&$summary[$family];$s['resources']++;$s['percent_placeholders']+=$r['percent_placeholders'];
+			foreach(array('tags','macros','conditions') as $kind)foreach($r[$kind] as $k=>$n)$s[$kind][$k]=($s[$kind][$k]??0)+$n;
+			$s['references']+=count($r['references']);$s['unresolved_reference_count']+=$r['unresolved_reference_count'];$s['opaque_count']+=$r['opaque_count'];
+		};
+		foreach(\Jet_Engine\Query_Builder\Manager::instance()->data->get_raw() as $row){
+			$a=maybe_unserialize($row['args']);$t=$a['query_type']??'';
+			$merge('query',self::scan($a['__dynamic_'.$t]??array(),$reg,$manager));
+		}
+		$j=jet_engine();$types=array('listing'=>$j->listings->post_type->slug(),'elementor_template'=>'elementor_library');
+		foreach($types as $family=>$type){
+			$ids=get_posts(array('post_type'=>$type,'post_status'=>array('publish','draft','pending','private','future'),'posts_per_page'=>-1,'fields'=>'ids','suppress_filters'=>true));
+			foreach($ids as $id){
+				if(!current_user_can('read_post',$id))continue;
+				$raw=get_post_meta($id,'_elementor_data',true);$tree=is_string($raw)?json_decode($raw,true):null;
+				if(!is_array($tree))$tree=array();
+				$merge($family,self::scan($tree,$reg,$manager));
+			}
+		}
+		return array('contract'=>'mad4b.dynamic-expression-observation.v1','registry_counts'=>array_map('count',$reg),'registry_sha256'=>hash('sha256',serialize($reg)),'families'=>$summary,'complete_expression_coverage'=>false,'evaluation_performed'=>false,'authorizing'=>false);
+	}
+}
