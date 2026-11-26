@@ -161,7 +161,40 @@ echo wp_json_encode((object)$out);""".replace('PAYLOAD',payload)
         return None
 
 
-def observe(registry, worker_counts=None, central_states=None, finalizer_states=None):
+RECOVERY_OPERATION='company.code.release.receipt.reconcile'
+RECOVERY_STATES=frozenset(('status_api_unavailable','setup_not_ready','setup_ready'))
+
+def observe_receipt_recovery(registry):
+    # The receipt-only finalizer is independent of the general WPCLI proof API.
+    if RECOVERY_OPERATION not in registry.manifests:
+        return None
+    try:
+        sys.path.insert(0,'/opt/mad4b-company-transport')
+        from central_wpcli_runtime import central_wp
+        code="""if(home_url()!=='https://tours.dev.mad4b.com'||wp_get_environment_type()!=='staging')WP_CLI::error('central scope required');
+$c='MAD4B_Original_313_Receipt_Recovery_Finalizer_V1';
+if(!is_callable([$c,'status'])){echo wp_json_encode(['available'=>false]);return;}
+$r=$c::status();
+echo wp_json_encode(array_intersect_key($r,array_flip(['contract','operation_id','operational_ready','independent_readback_ready','append_only_certificate_ready','original_313_certified','original_313_receipt_issued','production_mutation'])));"""
+        before=(ROOT/'index.json').read_bytes()
+        proc=subprocess.run(central_wp()+['eval',code],capture_output=True,text=True,timeout=40,check=True)
+        if before!=(ROOT/'index.json').read_bytes():return None
+        return recovery_state(json.loads(proc.stdout))
+    except (OSError,ValueError,TypeError,RuntimeError,ImportError,subprocess.SubprocessError):
+        return None
+
+def recovery_state(row):
+    if row=={'available':False}:return 'status_api_unavailable'
+    flags=('operational_ready','independent_readback_ready','append_only_certificate_ready')
+    if (not isinstance(row,dict) or row.get('contract')!='mad4b.original313.receipt-only-central-finalizer.v1'
+        or row.get('operation_id')!=RECOVERY_OPERATION
+        or any(type(row.get(k)) is not bool for k in flags)
+        or any(row.get(k) is not False for k in ('original_313_certified','original_313_receipt_issued','production_mutation'))):
+        raise ValueError('receipt-only status contract mismatch')
+    return 'setup_ready' if all(row[k] for k in flags) else 'setup_not_ready'
+
+
+def observe(registry, worker_counts=None, central_states=None, finalizer_states=None, recovery=None):
     rows = [
         {'operation_id': name, 'provider': m['provider'], 'version': m['version'],
          'manifest_metadata': {
@@ -193,6 +226,14 @@ def observe(registry, worker_counts=None, central_states=None, finalizer_states=
             row['wpcli313_observation']={'contract':'mad4b.native-wpcli313-observation.v1',
                 'manifest_sha256':row['manifest_metadata']['manifest_sha256'],
                 'state':finalizer_states[row['operation_id']],'authorizing':False}
+    if recovery is not None:
+        if recovery not in RECOVERY_STATES or RECOVERY_OPERATION not in registry.manifests:
+            raise ValueError('receipt-only observation mismatch')
+        for row in rows:
+            if row['operation_id']==RECOVERY_OPERATION:
+                row['receipt_recovery313_observation']={'contract':'mad4b.native-receipt-recovery313-observation.v1',
+                    'manifest_sha256':row['manifest_metadata']['manifest_sha256'],
+                    'state':recovery,'authorizing':False}
     return {'contract': CONTRACT, 'state': 'OBSERVED_FIRST_PARTY_REGISTRY',
             'observed_at': int(time.time()), 'count': len(rows), 'operations': rows,
             'public_trust_pin_observation':trust_pin_observation(registry),
@@ -308,7 +349,7 @@ def main():
     import registry
     try:
         current = registry.Registry(ROOT)
-        record = observe(current, observe_worker(current), observe_central(current), observe_finalizer(current))
+        record = observe(current, observe_worker(current), observe_central(current), observe_finalizer(current), observe_receipt_recovery(current))
     except Exception:
         record = {'contract': CONTRACT, 'state': 'SOURCE_UNAVAILABLE',
                   'observed_at': int(time.time()), 'count': 0, 'operations': [],

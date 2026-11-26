@@ -19,7 +19,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	}
 
 	public static function facet_fields() {
-		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis','company','environment','rest_method','resource_kind','target_scope','source_family','plan_contract','command_format','manifest_execution_state','worker_index_state','central305_state','wpcli313_state');
+		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis','company','environment','rest_method','resource_kind','target_scope','source_family','plan_contract','command_format','manifest_execution_state','worker_index_state','central305_state','wpcli313_state','provider_setup_state');
 	}
 	private static function provider_index() {
 		$index=array();
@@ -311,6 +311,29 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         return self::native_host_rows(json_decode($raw,true));
     }
 
+    /** Aggregate observed setup facts, not a dispatch or authorization decision. */
+    private static function native_setup_review($id,$metadata,$central,$finalizer,$recovery) {
+        $format=$metadata['command_format']??null;
+        $lane='unobserved';$state='unknown';$blockers=array();
+        if($id==='company.code.release.receipt.reconcile'){
+            $lane='receipt_only_313';$state=$recovery['state']??'unknown';
+        }elseif($format==='wpcli.argv.json.v1'){
+            $lane='wpcli_313';$state=$finalizer['state']??'unknown';
+        }elseif(in_array($format,array('host.source.ref.v1','host.anchor.ref.v2'),true)){
+            $lane='central305_host';$state=$central['state']??'unknown';
+        }
+        if(($metadata['execution_enabled']??null)===false)$blockers[]='manifest_declared_disabled';
+        if(in_array($state,array('not_enrolled_in_wpcli_finalizer','schema_mismatch','enrolled_not_ready',
+                'status_api_unavailable','setup_not_ready','profile_not_registered','profile_contract_mismatch',
+                'provider_readback_not_admitted'),true))$blockers[]=$state;
+        $status=$blockers?'observed_setup_blocker':
+            (in_array($state,array('setup_ready','provider_readback_admitted'),true)?'observed_setup_positive':'setup_evidence_incomplete');
+        return array('contract'=>'mad4b.native-provider-setup-review.v1','state'=>$status,
+            'observed_lane'=>$lane,'lane_state'=>$state,'observed_blockers'=>$blockers,
+            'complete_execution_readiness_verified'=>false,'target_authority_verified'=>false,
+            'exact_job_authority_required'=>true,'authorizing'=>false);
+    }
+
     /** Consume a descriptive projection only; it is not a trust store. */
     public static function native_host_rows($record) {
         $empty=array('state'=>'INVALID_OBSERVATION','rows'=>array());
@@ -378,10 +401,22 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
                 if($metadata['command_format']!=='wpcli.argv.json.v1'&&$finalizer['state']!=='not_observed')return $empty;
             }
             $typed_tags['wpcli313_state']=$finalizer['state']??'unknown';
+            $recovery=null;
+            if(array_key_exists('receipt_recovery313_observation',$row)){
+                $recovery=$row['receipt_recovery313_observation'];
+                if($id!=='company.code.release.receipt.reconcile'||$metadata===null||
+                    !is_array($recovery)||count($recovery)!==4||
+                    ($recovery['contract']??null)!=='mad4b.native-receipt-recovery313-observation.v1'||
+                    ($recovery['authorizing']??null)!==false||
+                    ($recovery['manifest_sha256']??null)!==$metadata['manifest_sha256']||
+                    !in_array($recovery['state']??null,array('status_api_unavailable','setup_not_ready','setup_ready'),true))return $empty;
+            }
+            $setup=self::native_setup_review($id,$metadata,$central,$finalizer,$recovery);
+            $typed_tags['provider_setup_state']=$setup['state'];
             $seen[$id]=true;
             $items[]=array('id'=>'native-host:'.$id,'source_identity'=>$id,'selector'=>'','planner'=>'','executor'=>'',
                 'kind'=>'native_host_operation_metadata','capability_family'=>'native_host_registry',
-                'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'provider_version'=>$version,'manifest_metadata'=>$metadata,'worker_index_observation'=>$worker,'central305_observation'=>$central,'wpcli313_observation'=>$finalizer,
+                'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'provider_version'=>$version,'manifest_metadata'=>$metadata,'worker_index_observation'=>$worker,'central305_observation'=>$central,'wpcli313_observation'=>$finalizer,'receipt_recovery313_observation'=>$recovery,'provider_setup_review'=>$setup,
                 'classification_overrides'=>array_merge($typed_tags,array('family'=>'native-host','provider'=>$provider,
                     'provider_basis'=>'first_party_host_registry_observation','semantic_family'=>explode('.',$id,2)[0],
                     'classification_basis'=>'first_party_host_registry_observation')));

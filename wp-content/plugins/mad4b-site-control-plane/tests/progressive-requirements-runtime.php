@@ -523,6 +523,31 @@ $bad=$typed;$bad['operations'][0]['wpcli313_observation']['state']='setup_ready'
 check($disc::native_host_rows($bad)['state']==='INVALID_OBSERVATION','WPCLI setup cannot transfer to typed database');
 $bad=$typed;$bad['public_trust_pin_observation']['database_312']='ready';
 check($disc::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Pin observation rejects readiness claim');
+$recovery=$typed;
+$recovery['operations'][0]['operation_id']='company.code.release.receipt.reconcile';
+$recovery['operations'][0]['manifest_metadata']['command_format']='wpcli.argv.json.v1';
+$recovery['operations'][0]['manifest_metadata']['execution_enabled']=null;
+$recovery['operations'][0]['wpcli313_observation']['state']='not_enrolled_in_wpcli_finalizer';
+$recovery['operations'][0]['receipt_recovery313_observation']=array(
+ 'contract'=>'mad4b.native-receipt-recovery313-observation.v1','manifest_sha256'=>str_repeat('a',64),
+ 'state'=>'status_api_unavailable','authorizing'=>false);
+$host=$disc::native_host_rows($recovery);
+$review=$host['rows'][0]['provider_setup_review'];
+check($review['observed_lane']==='receipt_only_313'&&$review['observed_blockers']===array('status_api_unavailable'),'Receipt-only lane is independent');
+$recovery['operations'][0]['receipt_recovery313_observation']['state']='setup_ready';
+$host=$disc::native_host_rows($recovery);
+$review=$host['rows'][0]['provider_setup_review'];
+check($review['state']==='observed_setup_positive'&&!$review['complete_execution_readiness_verified']&&
+ !$review['authorizing']&&$review['exact_job_authority_required'],'Positive setup does not authorize');
+$bad=$recovery;$bad['operations'][0]['operation_id']='fixture.other.recovery';
+check($disc::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Receipt-only status cannot transfer');
+$bad=$recovery;$bad['operations'][0]['receipt_recovery313_observation']['manifest_sha256']=str_repeat('b',64);
+check($disc::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Receipt-only observation bound to manifest');
+$bad=$recovery;$bad['operations'][0]['manifest_metadata']['execution_enabled']=false;
+$review=$disc::native_host_rows($bad)['rows'][0]['provider_setup_review'];
+check($review['state']==='observed_setup_blocker'&&in_array('manifest_declared_disabled',$review['observed_blockers'],true),'Explicit disable survives positive setup');
+$f=$disc::select(array('operations'=>$host['rows']),'',null,0,array('provider_setup_state'=>'observed_setup_positive'));
+check($f['match_count']>=1&&$f['auto_selection']===null,'Setup filter cannot select executor');
 $native['observed_at']=time()-1201;
 check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($native)['state']==='STALE_OBSERVATION','Stale host snapshot must not appear fresh');
 $native['observed_at']=time();$native['authorizing']=true;

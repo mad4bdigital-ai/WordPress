@@ -73,3 +73,20 @@ class CatalogMetadata(unittest.TestCase):
                               'database_312_public_key':None})()
         self.assertEqual(c.trust_pin_observation(idx),{'host_source_312':'public_pin_present',
             'host_anchor_312':'unknown','database_312':'public_pin_absent','independent_313':'unknown'})
+
+    def test_receipt_only_status_is_separate(self):
+        self.assertEqual(c.recovery_state({'available':False}),'status_api_unavailable')
+        row={'contract':'mad4b.original313.receipt-only-central-finalizer.v1',
+             'operation_id':c.RECOVERY_OPERATION,'operational_ready':True,
+             'independent_readback_ready':True,'append_only_certificate_ready':True,
+             'original_313_certified':False,'original_313_receipt_issued':False,'production_mutation':False}
+        self.assertEqual(c.recovery_state(row),'setup_ready')
+        self.assertEqual(c.recovery_state(dict(row,append_only_certificate_ready=False)),'setup_not_ready')
+        with self.assertRaises(ValueError):c.recovery_state(dict(row,original_313_certified=True))
+        with self.assertRaises(ValueError):c.recovery_state(dict(row,operation_id='fixture.other'))
+        idx=type('Fixture',(),{'manifests':{c.RECOVERY_OPERATION:{'provider':'fixture','version':1},
+            'fixture.other':{'provider':'fixture','version':1}}})()
+        rows=c.observe(idx,recovery='setup_ready')['operations']
+        self.assertEqual(rows[0]['receipt_recovery313_observation']['state'],'setup_ready')
+        self.assertFalse(rows[0]['receipt_recovery313_observation']['authorizing'])
+        self.assertNotIn('receipt_recovery313_observation',rows[1])
