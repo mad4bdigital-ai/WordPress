@@ -673,3 +673,31 @@ or stale in-flight response prevention. Late writes are namespace
 isolated, not prevented. Data mutation and ledger advancement are
 separate in this fixture; production atomicity across that boundary
 remains unqualified. No live change, integration merge or deployment.
+
+## Cross-process Redis query cache qualification — phase 54
+
+Reused the existing CI Redis object-cache fixture by deriving a
+disposable socket-only adapter persisting only fixture-ledger groups.
+Redis 7 and PHP Redis 6.3 were available locally. The live WordPress
+object-cache drop-in is LiteSpeed; no live configuration or cache
+data was copied. MariaDB and Redis run with network disabled in
+disposable containers and are removed by the runner cleanup.
+Four independent PHP processes share only disposable storage.
+
+Seed writes cold native Terms_Query items and counts to Redis.
+Warm verifies cache hits in a new process. Change reads the old
+generation, modifies synthetic taxonomy membership, advances one
+persistent head, and observes a cold current result and warm
+unrelated result. Verify reads both current and unaffected warm
+results from another fresh process and verifies the old count
+remains isolated in the old namespace.
+
+All four phases passed, 35 assertions in this separate suite.
+The existing 96-assertion request-local suite was not rerun in
+this phase. TTL is 120 seconds; expiration, cleanup, provider
+outages and generation reset protection were not tested. The
+adapter is not the actual LiteSpeed drop-in; no claim of production
+provider compatibility. Data change and generation advance remain
+separate explicit fixture operations. No automatic event delivery,
+runtime hooks, live Redis access, production mutation, integration
+merge or deployment.
