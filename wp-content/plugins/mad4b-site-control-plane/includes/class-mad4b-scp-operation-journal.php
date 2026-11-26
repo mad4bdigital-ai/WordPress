@@ -193,6 +193,21 @@ final class MAD4B_SCP_Operation_Journal {
 					($head['terminal_outcome']??null)!=='' )
 					throw new RuntimeException('operation_effect_lifecycle_closed');
 				$lifecycle=$head['lifecycle_state'];
+				// The existing head lock serializes all journal appends. Compare
+				// exact reference fields, including legacy observations without
+				// a separate reference digest. Do not trust an incomplete chain.
+				$trace=self::trace($context['operation_id'],self::MAX_EVENTS_PER_OPERATION);
+				if(is_wp_error($trace)||empty($trace['chain_valid'])||empty($trace['complete'])||
+					$trace['count']!==(int)$head['latest_sequence']||
+					($trace['events'][$trace['count']-1]['event_sha256']??null)!==$head['latest_event_sha256'])
+					throw new RuntimeException('operation_effect_trace_unverified');
+				foreach($trace['events'] as $event){
+					if($event['event_type']!=='resource_effect_observed')continue;
+					$previous_ref=$event['safe_metadata'];
+					$same=true;
+					foreach($keys as $key)if(!array_key_exists($key,$previous_ref)||$previous_ref[$key]!==$m[$key]){$same=false;break;}
+					if($same)throw new RuntimeException('operation_effect_reference_duplicate');
+				}
 			}
 			if ( (int) $head['latest_sequence'] >= self::MAX_EVENTS_PER_OPERATION ) throw new RuntimeException( 'operation_event_limit_exceeded' );
 			$sequence = (int) $head['latest_sequence'] + 1;

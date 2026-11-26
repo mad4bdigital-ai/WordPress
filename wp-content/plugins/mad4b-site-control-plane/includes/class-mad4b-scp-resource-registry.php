@@ -183,6 +183,40 @@ final class MAD4B_SCP_Resource_Registry {
 		$out['observation_sha256']=self::digest($out);
 		return $out;
 	}
+	/** Internal administrator readback of an exact native DB-backed action.
+	 * Do not invoke HybridStore fetch (which can migrate), claim, or execute.
+	 * A physical row observation is not a proof of callback/business effects.
+	 */
+	public static function observe_deferred_action(int $id, ?string $expected=null):array {
+		global $wpdb;
+		$out=array('contract'=>'mad4b.deferred-action-physical-observation.v1','state'=>'READBACK_UNAVAILABLE',
+			'authorizing'=>false,'effect_verified'=>false,'retry_authorized'=>false);
+		if(!current_user_can('manage_options')||$id<1||
+			($expected!==null&&!preg_match('/^[a-f0-9]{64}$/D',$expected))||
+			!class_exists('ActionScheduler',false)||!ActionScheduler::is_initialized())return $out;
+		$table=$wpdb->actionscheduler_actions??null;
+		if(!is_string($table)||$table!==$wpdb->prefix.'actionscheduler_actions'||!preg_match('/^[a-zA-Z0-9_]{1,64}$/D',$table))return $out;
+		$connection=static function()use($wpdb){
+			$r=$wpdb->get_row('SELECT CONNECTION_ID() AS cid, @@in_transaction AS tx, @@autocommit AS ac',ARRAY_A);
+			return is_array($r)&&!$wpdb->last_error&&(string)$r['tx']==='0'&&(string)$r['ac']==='1'?(string)$r['cid']:null;
+		};
+		$cid=$connection();if($cid===null)return $out;
+		$rows=$wpdb->get_results($wpdb->prepare(
+			"SELECT action_id,hook,status,scheduled_date_gmt,group_id,args,extended_args,attempts,claim_id FROM {$table} WHERE action_id=%d LIMIT 2",$id),ARRAY_A);
+		if($wpdb->last_error||!is_array($rows)||count($rows)>1||$connection()!==$cid)return $out;
+		if(!$rows){$out['state']='PHYSICAL_ROW_NOT_OBSERVED';return $out;}
+		$row=$rows[0];
+		if((string)$row['action_id']!==(string)$id||!in_array($row['status'],array('pending','in-progress','complete','failed','canceled'),true))return $out;
+		$identity=self::digest(array('contract'=>'mad4b.deferred-action-row-identity.v1','site'=>home_url('/'),'blog_id'=>get_current_blog_id(),
+			'table'=>$table,'action_id'=>(string)$id,'hook'=>$row['hook'],'group_id'=>(string)$row['group_id'],
+			'scheduled_date_gmt'=>$row['scheduled_date_gmt'],'args'=>$row['args'],'extended_args'=>$row['extended_args']));
+		if($expected!==null&&!hash_equals($expected,$identity)){$out['state']='IDENTITY_MISMATCH';return $out;}
+		$out['state']='PHYSICAL_ROW_OBSERVED';$out['job_identity_sha256']=$identity;
+		$out['scheduler_status']=$row['status'];$out['identity_matches_expected']=$expected!==null;
+		$out['attempts']=(int)$row['attempts'];$out['claimed']=(string)$row['claim_id']!=='0';
+		$out['observation_sha256']=self::digest($out);
+		return $out;
+	}
 	/** Observe the provider selection filter without constructing arbitrary
 	 * stores. The result is a selection candidate, not an execution receipt.
 	 */

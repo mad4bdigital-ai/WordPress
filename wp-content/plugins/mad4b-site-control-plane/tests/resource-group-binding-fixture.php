@@ -339,17 +339,34 @@ if(is_file(ABSPATH.'wp-content/plugins/woocommerce/woocommerce.php')){
   $id=as_schedule_single_action(time()-1,'fixture_deferred_effect',['ok'],'fixture-effects');
   check($id>0&&$store->get_status($id)===ActionScheduler_Store::STATUS_PENDING&&$calls===0,'native enqueue persists pending without executing effect');
   $action=$store->fetch_action($id);
+  $reg=MAD4B_SCP_Resource_Registry::class;
+  $pending=$reg::observe_deferred_action($id);
+  check($pending['state']==='PHYSICAL_ROW_OBSERVED'&&$pending['scheduler_status']==='pending'&&!$pending['effect_verified'],'independent physical pending observation');
+  $identity=$pending['job_identity_sha256'];
+  $admin=get_current_user_id();wp_set_current_user(0);
+  try{check($reg::observe_deferred_action($id)['state']==='READBACK_UNAVAILABLE','unprivileged physical action read denied');}
+  finally{wp_set_current_user($admin);}
+  check($reg::observe_deferred_action($id,str_repeat('a',64))['state']==='IDENTITY_MISMATCH','wrong job identity refused');
+  check($reg::observe_deferred_action($id+10000000)['state']==='PHYSICAL_ROW_NOT_OBSERVED','missing physical row is not completion');
  check((int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}actionscheduler_actions WHERE action_id=%d",$id))===1,'exact synthetic job physically stored');
   check($action->get_hook()==='fixture_deferred_effect'&&$action->get_args()===['ok']&&$action->get_group()==='fixture-effects','exact synthetic job identity readback');
   $runner->process_action($id,'fixture-only');
   check($store->get_status($id)===ActionScheduler_Store::STATUS_COMPLETE&&$calls===1&&get_option('fixture_deferred_effect_ok')==='applied','native exact job execution completes and effect observed');
+  $done=$reg::observe_deferred_action($id,$identity);
+  check($done['state']==='PHYSICAL_ROW_OBSERVED'&&$done['identity_matches_expected']&&$done['scheduler_status']==='complete'&&!$done['effect_verified'],'same physical job identity observed complete without effect certification');
   $runner->process_action($id,'fixture-only');
   check($calls===1,'completed job not executed again by native runner');
   $failed=as_schedule_single_action(time()-1,'fixture_deferred_effect',['fail'],'fixture-effects');
   check($failed>0&&$store->get_status($failed)===ActionScheduler_Store::STATUS_PENDING,'failure fixture job pending');
+  $failureIdentity=$reg::observe_deferred_action($failed)['job_identity_sha256'];
   $runner->process_action($failed,'fixture-only');
   check($store->get_status($failed)===ActionScheduler_Store::STATUS_FAILED&&$calls===2,'native job failure recorded');
   check(get_option('fixture_deferred_effect_fail')==='applied','failed job can retain earlier committed effect');
+  $failure=$reg::observe_deferred_action($failed,$failureIdentity);
+  check($failure['scheduler_status']==='failed'&&!$failure['retry_authorized'],'physical failure is not retry authority');
+  $reader=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+  check($reader->get_var("SELECT option_value FROM {$wpdb->options} WHERE option_name='fixture_deferred_effect_fail'")==='applied','separate connection verifies persisted partial effect despite failed job');
+  $reader->close();
   $cancel=as_schedule_single_action(time()+3600,'fixture_deferred_effect',['cancel'],'fixture-effects');
   check($cancel>0&&as_unschedule_action('fixture_deferred_effect',['cancel'],'fixture-effects')===$cancel,'native exact cancellation');
   check($store->get_status($cancel)===ActionScheduler_Store::STATUS_CANCELED&&$calls===2,'canceled job not executed');
@@ -359,7 +376,9 @@ if(is_file(ABSPATH.'wp-content/plugins/woocommerce/woocommerce.php')){
   check($wpdb->query('START TRANSACTION')!==false,'enqueue rollback fixture transaction starts');
   $rolled=as_schedule_single_action(time()+3600,'fixture_deferred_effect',['rollback'],'fixture-effects');
   check($rolled>0&&(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE action_id=%d",$rolled))===1,'pending job row visible in caller transaction');
+  check($reg::observe_deferred_action($rolled)['state']==='READBACK_UNAVAILABLE','physical readback does not consume caller transaction');
   check($wpdb->query('ROLLBACK')!==false&&(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE action_id=%d",$rolled))===0,'enqueue physical row rolls back despite stored signal');
+  check($reg::observe_deferred_action($rolled)['state']==='PHYSICAL_ROW_NOT_OBSERVED','rolled back job absent independently of stored signal');
   $o=MAD4B_SCP_Resource_Registry::summarize_effect_observation($signals);
   check(isset($o['deferred_signals']['as_stored'],$o['deferred_signals']['as_after_execute'],$o['deferred_signals']['as_failed_execution'],$o['deferred_signals']['as_execution_ignored'])&&!$o['deferred_completion_verified'],'native deferred lifecycle signal graph is nonauthorizing');
   echo 'DEFERRED_AS '.wp_json_encode($o['deferred_signals']).PHP_EOL;
