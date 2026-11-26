@@ -1,0 +1,358 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+require_once __DIR__ . '/class-mad4b-scp-resource-registry.php';
+require_once __DIR__ . '/class-mad4b-scp-dynamic-expression-intelligence.php';
+
+/** Local definition references; not a cross-site identity or execution contract. */
+final class MAD4B_SCP_Resource_Dependencies {
+	private static function decoded( $v ) {
+		return is_string( $v ) && is_serialized( $v ) ? unserialize( $v, array( 'allowed_classes' => false ) ) : $v;
+	}
+	private static function edge( array &$edges, $from, $family, $selector, $value, $path, $evidence ) {
+		if ( ! is_string( $value ) && ! is_int( $value ) ) return;
+		$value = (string) $value;
+		if ( '' === $value || '0' === $value || ! preg_match( '/^[A-Za-z0-9_-]{1,191}$/D', $value ) ) return;
+		$edges[] = array( 'from' => $from, 'target_family' => $family, 'selector' => $selector, 'reference' => $value, 'path' => $path, 'evidence' => $evidence );
+	}
+	private static function fields( array &$edges, $from, array $fields, $path = 'fields' ) {
+		foreach ( $fields as $i => $field ) {
+			if ( ! is_array( $field ) ) continue;
+			$p = $path . '.' . $i;
+			$source = $field['options_source'] ?? '';
+			if ( 'glossary' === $source || ! empty( $field['options_from_glossary'] ) ) self::edge( $edges, $from, 'glossary', 'id', $field['glossary_id'] ?? '', $p . '.glossary_id', 'field_option_source' );
+			if ( 'query' === $source ) self::edge( $edges, $from, 'query', 'id', $field['query_id'] ?? '', $p . '.query_id', 'field_option_source' );
+			if ( 'taxonomy' === $source || 'taxonomy' === ( $field['type'] ?? '' ) ) self::edge( $edges, $from, 'taxonomy', 'slug', $field['taxonomy'] ?? '', $p . '.taxonomy', 'field_taxonomy_binding' );
+			if ( is_array( $field['repeater-fields'] ?? null ) ) self::fields( $edges, $from, $field['repeater-fields'], $p . '.repeater-fields' );
+		}
+	}
+	private static function widgets( array &$edges, $from, array $nodes, array $widget_contracts, array &$signals, $path = 'elements' ) {
+		foreach ( $nodes as $i => $n ) {
+			if ( ! is_array( $n ) ) continue;
+			$p = $path . '.' . $i;
+			$s = $n['settings'] ?? array();
+			if ( 'jet-listing-grid' === ( $n['widgetType'] ?? '' ) && is_array( $s ) ) {
+				if ( empty( $s['__dynamic__']['lisitng_id'] ) ) self::edge( $edges, $from, 'listing', 'id', $s['lisitng_id'] ?? '', $p . '.lisitng_id', 'listing_grid_native_control' );
+				if ( filter_var( $s['custom_query'] ?? false, FILTER_VALIDATE_BOOLEAN ) && empty( $s['__dynamic__']['custom_query_id'] ) ) self::edge( $edges, $from, 'query', 'id', $s['custom_query_id'] ?? '', $p . '.custom_query_id', 'listing_grid_enabled_query' );
+			}
+			if ( is_array( $s ) ) {
+				$type = $n['widgetType'] ?? '';
+				if ( isset( $widget_contracts[$type]['filter_id'] ) && empty( $s['__dynamic__']['filter_id'] ) ) foreach ( (array) ( $s['filter_id'] ?? array() ) as $i=>$id ) self::edge( $edges, $from, 'smart_filter', 'id', $id, $p . '.filter_id.' . $i, 'registered_widget_filter_control' );
+				if ( isset( $widget_contracts[$type]['content_provider'] ) && ! empty( $s['content_provider'] ) && is_string( $s['content_provider'] ) ) {
+					$key = $s['content_provider']; $signals['provider_references'][$key] = ( $signals['provider_references'][$key] ?? 0 ) + 1;
+				}
+				$signals['dynamic_bindings'] += is_array( $s['__dynamic__'] ?? null ) ? count( $s['__dynamic__'] ) : 0;
+			}
+			if ( is_array( $n['elements'] ?? null ) ) self::widgets( $edges, $from, $n['elements'], $widget_contracts, $signals, $p . '.elements' );
+		}
+	}
+	/** Expression references are observed candidates, not proven active runtime dependencies. */
+	private static function expressions(array &$edges,$key,$value,array $registry,$manager,array &$signals,$prefix) {
+		$r=MAD4B_SCP_Dynamic_Expression_Intelligence::scan($value,$registry,$manager);
+		$signals['expression_opaque']+=$r['opaque_count'];
+		$signals['expression_unresolved_value']+=$r['unresolved_reference_count'];
+		foreach($r['references'] as $i=>$ref){
+			// Structured path retains escaped keys and occurrence index, even for composite strings.
+			self::edge($edges,$key,$ref['family'],'id',$ref['local_id'],$prefix.':'.wp_json_encode($ref['path']).'#'.$i,'dynamic_expression_reference_candidate');
+		}
+	}
+	/** Dependency-first ordering of observed local edges only. Residual includes cycles and their consumers. */
+	public static function order( array $nodes, array $edges ) {
+		$requires = array_fill_keys( $nodes, array() ); $dependents = $requires;
+		foreach ( $edges as $e ) {
+			$a = $e['from'] ?? null; $b = $e['to'] ?? null;
+			if ( null === $a || null === $b || ! isset( $requires[$a], $requires[$b] ) ) continue;
+			$requires[$a][$b] = true; $dependents[$b][$a] = true;
+		}
+		$ready = array(); $layers = array(); $done = array();
+		foreach ( $requires as $n=>$deps ) if ( ! $deps ) $ready[] = $n;
+		while ( $ready ) {
+			sort( $ready, SORT_STRING ); $layers[] = $ready; $next = array();
+			foreach ( $ready as $n ) {
+				$done[$n] = true;
+				foreach ( $dependents[$n] as $consumer=>$_ ) {
+					unset( $requires[$consumer][$n] );
+					if ( ! $requires[$consumer] ) $next[$consumer] = true;
+				}
+			}
+			$ready = array_keys( $next );
+		}
+		$residual = array_diff_key( $requires, $done );
+		// Tarjan on the residual distinguishes real cycles from blocked downstream consumers.
+		$idx = array(); $low = array(); $stack = array(); $on = array(); $cycles = array(); $serial = 0;
+		$visit = static function($n) use (&$visit,&$idx,&$low,&$stack,&$on,&$cycles,&$serial,$residual) {
+			$idx[$n] = $low[$n] = $serial++; $stack[] = $n; $on[$n] = true;
+			foreach ( $residual[$n] as $b=>$_ ) {
+				if ( ! isset( $idx[$b] ) ) { $visit($b); $low[$n] = min($low[$n],$low[$b]); }
+				elseif ( isset($on[$b]) ) $low[$n] = min($low[$n],$idx[$b]);
+			}
+			if ( $low[$n] === $idx[$n] ) {
+				$group = array(); do { $b = array_pop($stack); unset($on[$b]); $group[] = $b; } while ( $b !== $n );
+				if ( count($group)>1 || isset($residual[$n][$n]) ) { sort($group,SORT_STRING); $cycles[]=$group; }
+			}
+		};
+		foreach ( array_keys($residual) as $n ) if (!isset($idx[$n])) $visit($n);
+		$cycle_nodes = array(); foreach ($cycles as $group) foreach($group as $n) $cycle_nodes[$n]=true;
+		$blocked = array_keys(array_diff_key($residual,$cycle_nodes)); sort($blocked,SORT_STRING);
+		usort($cycles,static fn($a,$b)=>strcmp($a[0],$b[0]));
+		return array('layers'=>$layers,'ordered_count'=>count($done),'cycles'=>$cycles,'cycle_node_count'=>count($cycle_nodes),'blocked_by_cycle'=>$blocked,'execution_ready'=>false);
+	}
+
+	/** Condense SCCs without removing original edges. Phase candidates are advisory, not save capabilities. */
+	public static function group_plan( array $nodes, array $edges ) {
+		$ordered = self::order( $nodes, $edges );
+		$groups = array(); $owners = array();
+		$register = static function( array $members, $cyclic ) use ( &$groups, &$owners ) {
+			sort( $members, SORT_STRING );
+			$id = 'group:' . hash( 'sha256', serialize( $members ) );
+			$groups[$id] = array( 'members'=>$members, 'cyclic'=>$cyclic, 'prerequisite_groups'=>array(), 'internal_references'=>array(), 'unresolved_references'=>array(), 'external_object_references'=>0 );
+			foreach ( $members as $n ) $owners[$n] = $id;
+		};
+		foreach ( $ordered['cycles'] as $members ) $register( $members, true );
+		foreach ( $nodes as $n ) if ( ! isset( $owners[$n] ) ) $register( array( $n ), false );
+		$links = array(); $binding_candidates = 0; $unknown_internal = 0; $expression_review=array();
+		foreach ( $edges as $e ) {
+			$a = $e['from'] ?? ''; $b = $e['to'] ?? null;
+			if ( ! isset( $owners[$a] ) ) continue;
+			$g = $owners[$a];
+			if(($e['evidence']??'')==='dynamic_expression_reference_candidate')$expression_review[$g]=true;
+			if ( null === $b || ! isset( $owners[$b] ) ) {
+				if ( 'registered_wordpress_object_outside_inventory' === ( $e['state'] ?? '' ) ) ++$groups[$g]['external_object_references'];
+				else $groups[$g]['unresolved_references'][] = $e;
+				continue;
+			}
+			$h = $owners[$b];
+			if ( $g !== $h ) {
+				$groups[$g]['prerequisite_groups'][$h] = true;
+				$links[$g][$h] = true;
+				continue;
+			}
+			// A field options source can be a late-binding candidate. Whether the native editor
+			// accepts temporary omission is a distinct provider qualification, never inferred here.
+			$late = 'field_option_source' === ( $e['evidence'] ?? '' );
+			$reference = $e;
+			$reference['phase_candidate'] = $late ? 'deferred_binding_review' : 'native_prerequisite_review';
+			$reference['defer_qualified'] = false;
+			$groups[$g]['internal_references'][] = $reference;
+			if ( $late ) ++$binding_candidates; else ++$unknown_internal;
+		}
+		$condensed = array();
+		foreach ( $links as $a=>$targets ) foreach ( $targets as $b=>$_ ) $condensed[] = array( 'from'=>$a, 'to'=>$b );
+		$plan = self::order( array_keys( $groups ), $condensed );
+		$layer_sizes = array(); $cycle_groups = array(); $blocked = array();
+		foreach ( $plan['layers'] as $i=>$layer ) {
+			$size = 0;
+			foreach ( $layer as $g ) {
+				$r = &$groups[$g]; $size += count($r['members']);
+				$r['prerequisite_groups'] = array_keys($r['prerequisite_groups']); sort($r['prerequisite_groups'], SORT_STRING);
+				$reasons = array();
+				if ( $r['cyclic'] ) $reasons[] = 'native_cycle_split_unqualified';
+				if(isset($expression_review[$g]))$reasons[]='expression_runtime_review';
+				if ( $r['unresolved_references'] ) $reasons[] = 'unresolved_reference';
+				if ( $r['external_object_references'] ) $reasons[] = 'external_provider_review';
+				foreach ( $r['prerequisite_groups'] as $dep ) if ( isset($blocked[$dep]) ) { $reasons[] = 'prerequisite_group_review'; break; }
+				if ( $reasons ) $blocked[$g] = true;
+				$r['review_reasons'] = $reasons;
+				$r['layer'] = $i + 1;
+				$r['phases'] = $r['cyclic'] ? array('resolve_existing_identities','qualify_base_definition_and_deferred_bindings','reconcile_base_definitions','resolve_internal_references','verify_complete_group','review_activation') : array('resolve_identity','review_definition_plan','verify_resource');
+				$r['execution_ready'] = false;
+				if ( $r['cyclic'] ) {
+					$base_edges = array_values(array_filter($r['internal_references'],static fn($e)=>$e['phase_candidate']!=='deferred_binding_review'));
+					$base_order = self::order($r['members'],$base_edges);
+					$r['hypothetical_base_order'] = array('layers'=>$base_order['layers'],'remaining_cycles'=>$base_order['cycles'],'ordered_count'=>$base_order['ordered_count'],'deferred_reference_count'=>count($r['internal_references'])-count($base_edges),'provider_qualification_required'=>true,'execution_ready'=>false);
+					$cycle_groups[$g] = $r;
+				}
+				unset($r);
+			}
+			$layer_sizes[] = $size;
+		}
+		ksort($groups,SORT_STRING); ksort($cycle_groups,SORT_STRING);
+		return array('contract'=>'mad4b.resource-group-plan.v1','group_count'=>count($groups),'ordered_group_count'=>$plan['ordered_count'],'ordered_resource_count'=>array_sum($layer_sizes),'layer_sizes'=>$layer_sizes,'cyclic_groups'=>array_values($cycle_groups),'binding_review_candidates'=>$binding_candidates,'internal_prerequisite_review'=>$unknown_internal,'groups_requiring_review'=>count($blocked),'groups'=>$groups,'group_layers'=>$plan['layers'],'all_edges_preserved'=>true,'complete_graph'=>false,'execution_ready'=>false,'authorizing'=>false);
+	}
+
+	public static function inspect( array $input = array() ) {
+		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'dependency_access_denied', 'Administrator required.' );
+		$registry = MAD4B_SCP_Resource_Registry::discover(); if ( is_wp_error( $registry ) ) return $registry;
+		$nodes = array(); $slugs = array(); $edges = array(); $coverage = array(); $snapshots = array();
+		$signals = array( 'provider_references'=>array(), 'dynamic_bindings'=>0, 'expression_opaque'=>0, 'expression_unresolved_value'=>0 );
+		$expression_registry=MAD4B_SCP_Dynamic_Expression_Intelligence::registry();
+		$expression_manager=class_exists('Elementor\\Plugin',false)?\Elementor\Plugin::$instance->dynamic_tags:null;
+		$widget_contracts = array();
+		if ( function_exists('jet_smart_filters') && class_exists('\\Elementor\\Plugin',false) && isset( \Elementor\Plugin::$instance->widgets_manager ) ) {
+			foreach ( \Elementor\Plugin::$instance->widgets_manager->get_widget_types() as $name=>$w ) {
+				if ( ! is_a( $w, 'Elementor\\Jet_Smart_Filters_Base_Widget' ) ) continue;
+				$c = $w->get_controls();
+				if ( ( $c['filter_id']['query']['post_type'] ?? null ) === jet_smart_filters()->post_type->slug() ) $widget_contracts[$name]['filter_id'] = true;
+				if ( isset( $c['content_provider'] ) ) $widget_contracts[$name]['content_provider'] = true;
+			}
+		}
+		foreach ( $registry['families'] as $f ) {
+			$family = $f['family']; $offset = 0; $sha = null;
+			do {
+				$page = MAD4B_SCP_Resource_Registry::inventory( array( 'family' => $family, 'offset' => $offset, 'limit' => 200, 'snapshot_sha256' => $sha ) );
+				if ( is_wp_error( $page ) ) return $page;
+				$sha = $page['snapshot_sha256'];
+				foreach ( $page['items'] as $row ) {
+					$key = $family . ':' . $row['id']; $nodes[$key] = $row + array( 'family' => $family );
+					if ( ! empty( $row['slug'] ) ) $slugs[$family][$row['slug']][] = $key;
+				}
+				$offset = $page['next_offset'];
+			} while ( null !== $offset );
+			$snapshots[$family] = $sha; $coverage[$family] = 'inventory_only';
+		}
+		if ( function_exists( 'jet_engine' ) ) {
+			$j = jet_engine();
+			foreach ( array( 'post_type'=>'cpt', 'taxonomy'=>'taxonomies', 'meta_box'=>'meta_boxes', 'options_page'=>'options_pages', 'relation'=>'relations' ) as $family=>$prop ) {
+				$d = $j->$prop->data ?? null; if ( ! $d || ! isset( $coverage[$family] ) ) continue;
+				foreach ( $d->get_raw() as $r ) {
+					$key = $family . ':' . $r['id']; if ( ! isset( $nodes[$key] ) ) continue;
+					if ( $nodes[$key]['definition_sha256'] !== hash( 'sha256', serialize( $r ) ) ) return new WP_Error( 'dependency_snapshot_changed', 'Definition changed during observation.' );
+					$fields = self::decoded( $r['meta_fields'] ?? array() );
+					if ( is_array( $fields ) ) self::fields( $edges, $key, $fields );
+					$args = self::decoded( $r['args'] ?? array() );
+					if ( 'relation' === $family && is_array( $args ) ) self::edge( $edges, $key, 'relation', 'id', $args['parent_rel'] ?? '', 'parent_rel', 'native_parent_relation' );
+					if ( 'relation' === $family && is_array( $args ) ) foreach ( array( 'parent_object', 'child_object' ) as $control ) {
+						$parts = explode( '::', (string) ( $args[$control] ?? '' ) );
+						$kind = array( 'posts'=>'post_type', 'terms'=>'taxonomy', 'cct'=>'content_type' )[$parts[0]] ?? '';
+						if ( count( $parts ) === 2 && $kind ) self::edge( $edges, $key, $kind, 'slug', $parts[1], $control, 'relation_object_binding' );
+					}
+				}
+				$coverage[$family] = 'selected_native_definition_references';
+			}
+		}
+		if ( isset( $coverage['query'] ) && class_exists( '\\Jet_Engine\\Query_Builder\\Manager', false ) ) {
+			$q = \Jet_Engine\Query_Builder\Manager::instance();
+			foreach ( $q->data->get_raw() as $r ) {
+				$key = 'query:' . $r['id']; if ( ! isset( $nodes[$key] ) ) continue;
+				if ( $nodes[$key]['definition_sha256'] !== hash( 'sha256', serialize( $r ) ) ) return new WP_Error( 'dependency_snapshot_changed', 'Query changed during observation.' );
+				$a = self::decoded( $r['args'] ); $type = $a['query_type'] ?? '';
+				$b = $a[$type] ?? array(); $dynamic = $a['__dynamic_' . $type] ?? array();
+				self::expressions($edges,$key,$dynamic,$expression_registry,$expression_manager,$signals,'query_dynamic');
+				if ( ! is_array( $b ) ) continue;
+				if ( 'posts' === $type && empty( $dynamic['post_type'] ) ) foreach ( (array) ( $b['post_type'] ?? array() ) as $i=>$v ) self::edge( $edges, $key, 'post_type', 'slug', $v, 'posts.post_type.' . $i, 'query_post_type_control' );
+				if ( 'terms' === $type && empty( $dynamic['taxonomy'] ) ) foreach ( (array) ( $b['taxonomy'] ?? array() ) as $i=>$v ) self::edge( $edges, $key, 'taxonomy', 'slug', $v, 'terms.taxonomy.' . $i, 'query_taxonomy_control' );
+				if ( 'posts' === $type && empty( $dynamic['tax_query'] ) ) foreach ( (array) ( $b['tax_query'] ?? array() ) as $i=>$v ) if ( is_array( $v ) ) self::edge( $edges, $key, 'taxonomy', 'slug', $v['taxonomy'] ?? '', 'posts.tax_query.' . $i . '.taxonomy', 'query_tax_clause_control' );
+				if ( 'merged-query' === $type && empty( $dynamic['queries'] ) ) foreach ( (array) ( $b['queries'] ?? array() ) as $i=>$v ) if ( is_array( $v ) ) self::edge( $edges, $key, 'query', 'id', $v['query_id'] ?? '', 'merged-query.queries.' . $i . '.query_id', 'merged_query_member' );
+			}
+			$coverage['query'] = 'selected_native_definition_references';
+		}
+		foreach ( array( 'content_type'=>'Jet_Engine\\Modules\\Custom_Content_Types\\Module', 'data_store'=>'Jet_Engine\\Modules\\Data_Stores\\Module' ) as $family=>$class ) {
+			if ( ! isset( $coverage[$family] ) || ! class_exists( $class, false ) ) continue;
+			$m = $class::instance(); $d = 'content_type' === $family ? ( $m->manager->data ?? null ) : ( $m->data ?? null );
+			if ( ! $d ) continue;
+			foreach ( $d->get_raw() as $r ) {
+				$key = $family . ':' . $r['id']; if ( ! isset( $nodes[$key] ) ) continue;
+				if ( $nodes[$key]['definition_sha256'] !== hash( 'sha256', serialize( $r ) ) ) return new WP_Error( 'dependency_snapshot_changed', 'Module resource changed during observation.' );
+				$a = self::decoded( $r['args'] ?? array() );
+				if ( 'content_type' === $family ) {
+					$f = self::decoded( $r['meta_fields'] ?? array() );
+					if ( is_array( $f ) ) self::fields( $edges, $key, $f );
+				} elseif ( is_array( $a ) ) {
+					if ( filter_var( $a['is_cct'] ?? false, FILTER_VALIDATE_BOOLEAN ) ) self::edge( $edges, $key, 'content_type', 'slug', $a['related_cct'] ?? '', 'related_cct', 'store_cct_binding' );
+					if ( filter_var( $a['store_on_view'] ?? false, FILTER_VALIDATE_BOOLEAN ) ) self::edge( $edges, $key, 'post_type', 'slug', $a['on_post_type'] ?? '', 'on_post_type', 'store_on_view_binding' );
+				}
+				self::edge( $edges, $key, 'jetengine_module', 'id', 'content_type' === $family ? 'custom-content-types' : 'data-stores', 'runtime_module', 'native_module_owner' );
+			}
+			$coverage[$family] = 'selected_native_definition_references';
+		}
+		foreach ( $nodes as $key=>$row ) {
+			$family = $row['family']; if ( ! in_array( $family, array( 'listing', 'component', 'smart_filter', 'elementor_template' ), true ) ) continue;
+			$id = (int) $row['id']; $meta = get_post_meta( $id ); $post = get_post( $id );
+			unset( $meta['_edit_lock'], $meta['_edit_last'] ); ksort( $meta, SORT_STRING );
+			if ( ! $post || $row['definition_sha256'] !== hash( 'sha256', serialize( array( $post->post_title, $post->post_name, $post->post_status, $post->post_content, $meta ) ) ) ) return new WP_Error( 'dependency_snapshot_changed', 'Post changed during observation.' );
+			if ( 'smart_filter' === $family ) {
+				$source = $meta['_data_source'][0] ?? '';
+				$mapping = array( 'query_builder'=>array('query','id','_query_builder_query'), 'glossary'=>array('glossary','id','_glossary_id'), 'taxonomies'=>array('taxonomy','slug','_source_taxonomy'), 'posts'=>array('post_type','slug','_source_post_type') );
+				if ( isset( $mapping[$source] ) ) {
+					[$kind,$selector,$control] = $mapping[$source];
+					if ( count( $meta[$control] ?? array() ) === 1 ) self::edge( $edges, $key, $kind, $selector, $meta[$control][0], $control, 'filter_selected_data_source' );
+				}
+			} else {
+				$page = self::decoded( $meta['_elementor_page_settings'][0] ?? array() );
+				$data = self::decoded( $meta['_listing_data'][0] ?? array() );
+				if ( 'elementor_template' !== $family && is_array( $page ) && is_array( $data ) ) {
+					$source = $page['listing_source'] ?? $data['source'] ?? '';
+					if ( ! isset( $page['listing_source'], $data['source'] ) || $page['listing_source'] === $data['source'] ) {
+						if ( 'query' === $source && count( $meta['_query_id'] ?? array() ) === 1 ) self::edge( $edges, $key, 'query', 'id', $meta['_query_id'][0], '_query_id', 'listing_selected_source' );
+						if ( 'posts' === $source ) self::edge( $edges, $key, 'post_type', 'slug', $page['listing_post_type'] ?? '', 'listing_post_type', 'listing_selected_source' );
+						if ( 'terms' === $source ) self::edge( $edges, $key, 'taxonomy', 'slug', $page['listing_tax'] ?? '', 'listing_tax', 'listing_selected_source' );
+						if ( in_array( $source, array('custom_content_type','custom_content_type_repeater'), true ) ) self::edge( $edges, $key, 'content_type', 'slug', $page['cct_type'] ?? $page['listing_post_type'] ?? '', 'cct_type', 'listing_cct_source' );
+					}
+				}
+				$tree = json_decode( (string) ( $meta['_elementor_data'][0] ?? '' ), true );
+				if ( is_array( $tree ) ) {
+					self::widgets( $edges, $key, $tree, $widget_contracts, $signals );
+					self::expressions($edges,$key,$tree,$expression_registry,$expression_manager,$signals,'elementor_data');
+				}
+			}
+			$coverage[$family] = 'selected_native_definition_references';
+		}
+		foreach ( $edges as &$e ) {
+			$target = $e['target_family'] . ':' . $e['reference'];
+			$matches = 'id' === $e['selector'] ? ( isset( $nodes[$target] ) ? array( $target ) : array() ) : ( $slugs[$e['target_family']][$e['reference']] ?? array() );
+			$e['state'] = count( $matches ) === 1 ? 'local_identity_resolved' : ( $matches ? 'ambiguous' : 'outside_inventory_or_missing' );
+			$e['to'] = count( $matches ) === 1 ? $matches[0] : null;
+			// Elementor legacy/native listing documents can reside in elementor_library.
+			// Resolve only the exact native Listing Grid control and actual registered document class.
+			$alternate = 'elementor_template:' . $e['reference'];
+			if ( !$matches && 'listing' === $e['target_family'] && 'id' === $e['selector'] && 'listing_grid_native_control' === $e['evidence'] && isset($nodes[$alternate]) && 'jet-listing-items' === ($nodes[$alternate]['subtype']??null) && class_exists('Elementor\\Plugin',false) && class_exists('Jet_Listing_Item_Document',false) ) {
+				$doc = \Elementor\Plugin::$instance->documents->get((int)$e['reference']);
+				if ( is_a($doc,'Jet_Listing_Item_Document') && (int)$doc->get_main_id() === (int)$e['reference'] ) {
+					$e['state']='local_identity_resolved';$e['to']=$alternate;
+					$e['resolution_evidence']='native_elementor_listing_document';
+				}
+			}
+			if ( ! $matches && 'slug' === $e['selector'] && ( ( 'post_type' === $e['target_family'] && post_type_exists( $e['reference'] ) ) || ( 'taxonomy' === $e['target_family'] && taxonomy_exists( $e['reference'] ) ) ) ) $e['state'] = 'registered_wordpress_object_outside_inventory';
+		} unset( $e );
+		usort( $edges, static fn($a,$b) => strcmp( serialize($a), serialize($b) ) );
+		$graph = array( 'signals' => $signals, 'widget_contracts' => $widget_contracts, 'expression_registry'=>$expression_registry, 'nodes' => $nodes, 'edges' => $edges, 'coverage' => $coverage, 'family_snapshots' => $snapshots );
+		$sha = hash( 'sha256', serialize( $graph ) );
+		if ( isset( $input['snapshot_sha256'] ) && $input['snapshot_sha256'] !== $sha ) return new WP_Error( 'dependency_snapshot_stale', 'Refresh graph observation.' );
+		$root = $input['root'] ?? null;
+		if ( null !== $root && ( ! is_string( $root ) || ! isset( $nodes[$root] ) ) ) return new WP_Error( 'dependency_root_missing', 'Exact local resource required.' );
+		$result = array( 'contract'=>'mad4b.resource-dependencies.v1', 'snapshot_sha256'=>$sha, 'node_count'=>count($nodes), 'edge_count'=>count($edges), 'coverage'=>$coverage, 'complete_graph'=>false, 'cross_site_identity_verified'=>false, 'authorizing'=>false );
+		$order = self::order(array_keys($nodes),$edges);
+		$result['order_summary'] = array('layers'=>count($order['layers']),'ordered_count'=>$order['ordered_count'],'cycle_groups'=>count($order['cycles']),'cycle_nodes'=>$order['cycle_node_count'],'blocked_by_cycle'=>count($order['blocked_by_cycle']),'execution_ready'=>false);
+		$group_plan = self::group_plan(array_keys($nodes),$edges);
+		$result['group_plan_summary'] = array_intersect_key($group_plan,array_flip(array('contract','group_count','ordered_group_count','ordered_resource_count','layer_sizes','binding_review_candidates','internal_prerequisite_review','groups_requiring_review','all_edges_preserved','execution_ready','authorizing')));
+		$result['states'] = array_count_values( array_column( $edges, 'state' ) );
+		$result['edge_families'] = array();
+		$result['widget_contract_count'] = count($widget_contracts);
+		$result['expression_reference_states']=array_count_values(array_column(array_filter($edges,static fn($e)=>$e['evidence']==='dynamic_expression_reference_candidate'),'state'));
+		$result['expression_reference_count']=array_sum($result['expression_reference_states']);
+		$result['native_document_alias_count']=count(array_filter($edges,static fn($e)=>($e['resolution_evidence']??'')==='native_elementor_listing_document'));
+		$result['expression_opaque_count']=$signals['expression_opaque'];
+		$result['expression_unresolved_value_count']=$signals['expression_unresolved_value'];
+		$result['expression_candidates_runtime_verified']=false;
+		$result['family_node_counts']=array_count_values(array_column($nodes,'family'));
+
+		if ( true === ( $input['include_diagnostics'] ?? false ) ) {
+			$result['cycle_groups'] = $order['cycles'];
+			$result['cyclic_group_plans'] = $group_plan['cyclic_groups'];
+			$result['layer_sizes'] = array_map('count',$order['layers']);
+			$result['unresolved_references'] = array_values(array_filter($edges,static fn($e)=>in_array($e['state'],array('outside_inventory_or_missing','ambiguous'),true)));
+		}
+		$result['dynamic_binding_observations'] = $signals['dynamic_bindings'];
+		$result['provider_reference_counts'] = $signals['provider_references'];
+		$result['unresolved_by_family'] = array();
+		foreach ( $edges as $e ) if ( 'outside_inventory_or_missing' === $e['state'] || 'ambiguous' === $e['state'] ) {
+			$k = $nodes[$e['from']]['family'] . '->' . $e['target_family'];
+			$result['unresolved_by_family'][$k] = ($result['unresolved_by_family'][$k] ?? 0) + 1;
+		}
+		foreach ( $edges as $e ) { $k = $nodes[$e['from']]['family'] . '->' . $e['target_family']; $result['edge_families'][$k] = ( $result['edge_families'][$k] ?? 0 ) + 1; }
+		if ( null !== $root ) {
+			$seen = array( $root=>true ); $queue = array( $root ); $reverse = array();
+			foreach ( $edges as $e ) if ( null !== $e['to'] ) $reverse[$e['to']][] = $e['from'];
+			for ( $i=0; $i<count($queue); ++$i ) foreach ( $reverse[$queue[$i]] ?? array() as $n ) if ( ! isset($seen[$n]) ) { $seen[$n]=true; $queue[]=$n; }
+			$forward = array(); foreach($edges as $e) if(null!==$e['to']) $forward[$e['from']][]=$e['to'];
+			$requirements=array($root=>true);$pending=array($root);
+			for($i=0;$i<count($pending);++$i) foreach($forward[$pending[$i]]??array() as $n) if(!isset($requirements[$n])){$requirements[$n]=true;$pending[]=$n;}
+			$result['required_nodes']=array_slice($pending,1);
+			$result['observed_requirement_order']=self::order(array_keys($requirements),$edges);
+			$root_edges=array_values(array_filter($edges,static fn($e)=>isset($requirements[$e['from']])));
+			$result['observed_group_plan']=self::group_plan(array_keys($requirements),$root_edges);
+			$result['root'] = $root; $result['dependent_nodes'] = array_slice($queue,1);
+			$result['direct_references'] = array_values(array_filter($edges,static fn($e)=>$e['from']===$root||$e['to']===$root));
+		}
+		return $result;
+	}
+}

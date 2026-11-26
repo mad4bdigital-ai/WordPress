@@ -1,13 +1,20 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+require_once __DIR__ . '/class-mad4b-scp-smart-filter-intelligence.php';
 final class MAD4B_SCP_JetSmartFilters_Adapter extends MAD4B_SCP_Adapter_Base {
 	public function id() { return 'jetsmartfilters'; }
 	public function label() { return 'JetSmartFilters'; }
 	public function is_available() { return class_exists( 'Jet_Smart_Filters' ) || function_exists( 'jet_smart_filters' ) || null !== $this->filter_post_type(); }
-	public function ability_names() { return array( 'read' => array( 'jetsmartfilters/status', 'jetsmartfilters/list-filters', 'jetsmartfilters/get-filter', 'jetsmartfilters/get-query-binding' ), 'content' => array(), 'admin' => array( 'jetsmartfilters/update-filter-meta' ) ); }
+	public function ability_names() { return array( 'read' => array( 'jetsmartfilters/status', 'jetsmartfilters/list-filters', 'jetsmartfilters/get-filter', 'jetsmartfilters/get-query-binding', 'jetsmartfilters/definition-schema', 'jetsmartfilters/definition-shape', 'jetsmartfilters/definition-plan' ), 'content' => array(), 'admin' => array( 'jetsmartfilters/update-filter-meta' ) ); }
 	public function reversible_contracts() { return array( 'jetsmartfilters/update-filter-meta' => 'mad4b.rollback.jetsmartfilters-filter-meta.v1' ); }
 	protected function detect_plugin_version() { return defined( 'JET_SMART_FILTERS_VERSION' ) ? JET_SMART_FILTERS_VERSION : ''; }
 	public function register_abilities() {
+		$this->add_ability( 'jetsmartfilters/definition-schema', 'Discover Native Filter Controls', 'definition_schema', static function() { return current_user_can( 'manage_options' ); } );
+		$identity = array( 'filter_id' => array( 'type' => 'integer', 'minimum' => 1 ) );
+		$this->add_ability( 'jetsmartfilters/definition-shape', 'Read Native Filter Definition Shape', 'definition_shape', array( $this, 'can_read_filter' ), $this->schema( $identity, array_keys( $identity ) ) );
+		$this->add_ability( 'jetsmartfilters/definition-plan', 'Preview Native Filter Control Patch', 'definition_plan', array( $this, 'can_read_filter' ), $this->schema( array_merge( $identity, array(
+			'expected_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ), 'schema_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ), 'key' => array( 'type' => 'string' ), 'path' => array( 'type' => 'array', 'maxItems' => 2, 'items' => array( 'type' => array( 'string', 'integer' ) ) ), 'value' => $this->json_value_schema(),
+		) ), array( 'filter_id', 'expected_sha256', 'schema_sha256', 'key', 'value' ) ) );
 		$this->add_ability( 'jetsmartfilters/status', 'Get JetSmartFilters Status', 'status', array( 'MAD4B_SCP_Policy', 'can_read' ) );
 		$this->add_ability( 'jetsmartfilters/list-filters', 'List JetSmartFilters Filters', 'list_filters', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array( 'limit' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 50 ) ) ) );
 		$filter_schema = $this->schema( array( 'filter_id' => array( 'type' => 'integer', 'minimum' => 1 ) ), array( 'filter_id' ) );
@@ -20,6 +27,9 @@ final class MAD4B_SCP_JetSmartFilters_Adapter extends MAD4B_SCP_Adapter_Base {
 			'expected_sha256' => array( 'type' => 'string', 'minLength' => 64, 'maxLength' => 64, 'pattern' => '^[a-fA-F0-9]{64}$' ),
 		), array( 'filter_id', 'meta_key', 'value', 'expected_sha256' ) ), 'admin', false, false, true );
 	}
+	public function definition_schema() { return MAD4B_SCP_Smart_Filter_Intelligence::discover(); }
+	public function definition_shape( $input ) { return MAD4B_SCP_Smart_Filter_Intelligence::read( $input ); }
+	public function definition_plan( $input ) { return MAD4B_SCP_Smart_Filter_Intelligence::plan( $input ); }
 	public function status() {
 		$status = parent::status();
 		$status['filter_post_type'] = $this->filter_post_type();
