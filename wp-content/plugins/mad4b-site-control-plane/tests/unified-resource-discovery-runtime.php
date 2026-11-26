@@ -97,3 +97,23 @@ ck(count($rows['query']['supports'])===4&&count($rows['relation']['supports'])==
 ck(count($rows['glossary']['supports'])===6&&count($rows['data_store']['supports'])===4,'glossary and store source definitions linked');
 ck(count($rows['content_type']['supports'])===2&&count($rows['fixture_extension']['supports'])===2,'registry scope follows discovered families, semantic enum unchanged');
 ck($r['resource_source_coverage']['families_with_registered_bindings']===7,'all fixture registry families linked');
+
+// Future provider owner is observed from actual loaded symbols, never invoked.
+class FixtureMutationOwner {
+ public function update_row($id,$value){throw new RuntimeException('must not invoke writer');}
+ public function delete_row($id){throw new RuntimeException('must not invoke writer');}
+ public function get_raw(){throw new RuntimeException('must not invoke reader');}
+ private function save_secret(){throw new RuntimeException('must not expose private method');}
+}
+$GLOBALS['families']=[array_replace($one,['family'=>'future_writer','native_mutation_owner'=>new FixtureMutationOwner()])];
+$r=$c::resource_operation_catalog();
+$m=$r['operations'][0]['mutation_discovery'];
+ck($m['state']==='LOADED_CANDIDATE_SYMBOLS_OBSERVED'&&$m['symbol_count']===2,'loaded future provider mutation candidates observed without invocation');
+ck(array_column($m['symbols'],'symbol')===['FixtureMutationOwner::delete_row','FixtureMutationOwner::update_row'],'only public candidate symbols projected');
+ck(strlen($m['symbols'][0]['source_sha256'])===64&&!isset($m['symbols'][0]['file']),'source fingerprint without path');
+ck(!$m['transactional_writer_qualified']&&!$m['generation_binding_qualified']&&!$m['physical_storage_verified']&&!$m['authorizing'],'candidate observation cannot qualify writer');
+ck($r['resource_source_coverage']['families_with_mutation_symbols']===1&&!$r['resource_source_coverage']['mutation_qualification_complete'],'catalog aggregates candidate coverage separately');
+ck(MAD4B_SCP_Resource_Registry::discover()['families'][0]['mutation_discovery']['observation_sha256']===$m['observation_sha256'],'repeat observation stable');
+$GLOBALS['families']=[array_replace($one,['family'=>'future_writer'])];
+$r=$c::resource_operation_catalog();
+ck($r['operations'][0]['mutation_discovery']['state']==='NO_MUTATION_SYMBOL_OBSERVED','removed owner never inferred');

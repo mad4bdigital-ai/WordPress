@@ -139,4 +139,14 @@ foreach($queries as $name=>$id){
     check(count($ids)>0&&array_unique($ids)===array($expected_id),'native query results '.$name);
 }
 
+require_once '/package/includes/class-mad4b-scp-resource-registry.php';
+$observed=MAD4B_SCP_Resource_Registry::discover();
+explain($observed);
+$families=array_column($observed['families'],null,'family');
+foreach(['post_type','taxonomy','meta_box','query'] as $family){
+ $m=$families[$family]['mutation_discovery']??[];
+ check(($m['state']??null)==='LOADED_CANDIDATE_SYMBOLS_OBSERVED'&&!$m['transactional_writer_qualified']&&!$m['authorizing'],'actual JetEngine candidate writer symbols '.$family);
+ echo 'MUTATION_FAMILY='.$family.' SYMBOLS='.$m['symbol_count'].PHP_EOL;
+}
+check($observed['registry_sha256']===MAD4B_SCP_Resource_Registry::discover()['registry_sha256'],'actual mutation discovery stable');
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;

@@ -43,8 +43,52 @@ final class MAD4B_SCP_Resource_Registry {
 		}
 		return $out;
 	}
-	private static function declaration( $family, $provider, $storage, $reader, array $types = array(), $coverage = 'definition_digest' ) {
-		return array( 'family' => $family, 'provider' => $provider, 'storage' => $storage, 'reader' => $reader, 'registered_types' => array_values( $types ), 'coverage' => $coverage );
+	/** Observe loaded implementation symbols only. No callbacks, file contents
+	 * or absolute paths are returned. Names are candidate signals, not proof
+	 * of a physical write, transaction ownership or permission.
+	 */
+	private static function mutation_observation( array $d ): array {
+		$rows = array(); $owners = array(); $errors = 0;
+		$record = static function( ReflectionFunctionAbstract $m ) use ( &$rows, &$errors ) {
+			try {
+				$file = $m->getFileName();
+				if ( ! is_string( $file ) || ! is_file( $file ) || filesize( $file ) > 4194304 ) { ++$errors; return; }
+				$sha = hash_file( 'sha256', $file );
+				if ( ! is_string( $sha ) ) { ++$errors; return; }
+				$name = $m instanceof ReflectionMethod ? $m->getDeclaringClass()->getName() . '::' . $m->getName() : $m->getName();
+				$rows[$name] = array( 'symbol' => $name, 'source_sha256' => $sha,
+					'parameter_count' => $m->getNumberOfParameters(), 'required_parameter_count' => $m->getNumberOfRequiredParameters() );
+			} catch ( Throwable $e ) { ++$errors; }
+		};
+		$owner = $d['native_mutation_owner'] ?? null;
+		if ( is_object( $owner ) ) {
+			try {
+				$r = new ReflectionObject( $owner );
+				$owners[] = $r->getName();
+				foreach ( $r->getMethods( ReflectionMethod::IS_PUBLIC ) as $m ) {
+					if ( $m->isAbstract() || ! preg_match( '/^(?:add|insert|update|delete|remove|save|create|write|set|replace)(?:_|[A-Z]|$)/', $m->getName() ) ) continue;
+					$record( $m );
+				}
+			} catch ( Throwable $e ) { ++$errors; }
+		}
+		if ( ( $d['storage'] ?? '' ) === 'wordpress_post_and_meta' ) {
+			foreach ( array( 'wp_insert_post', 'wp_update_post', 'wp_delete_post', 'add_post_meta', 'update_post_meta', 'delete_post_meta', 'update_metadata_by_mid', 'delete_metadata_by_mid' ) as $fn ) {
+				if ( function_exists( $fn ) ) $record( new ReflectionFunction( $fn ) );
+			}
+		}
+		ksort( $rows, SORT_STRING );
+		$truncated = count( $rows ) > 64;
+		$out = array( 'contract' => 'mad4b.resource-mutation-discovery.v1',
+			'state' => $rows ? 'LOADED_CANDIDATE_SYMBOLS_OBSERVED' : 'NO_MUTATION_SYMBOL_OBSERVED',
+			'owners' => $owners, 'symbols' => array_values( array_slice( $rows, 0, 64, true ) ),
+			'symbol_count' => count( $rows ), 'truncated' => $truncated, 'observation_errors' => $errors,
+			'physical_storage_verified' => false, 'generation_binding_qualified' => false,
+			'transactional_writer_qualified' => false, 'authorizing' => false );
+		$out['observation_sha256'] = self::digest( $out );
+		return $out;
+	}
+	private static function declaration( $family, $provider, $storage, $reader, array $types = array(), $coverage = 'definition_digest', $owner = null ) {
+		return array( 'family' => $family, 'provider' => $provider, 'storage' => $storage, 'reader' => $reader, 'registered_types' => array_values( $types ), 'coverage' => $coverage, 'native_mutation_owner' => $owner );
 	}
 	private static function declarations() {
 		$list = array();
@@ -52,22 +96,22 @@ final class MAD4B_SCP_Resource_Registry {
 			$j = jet_engine();
 			foreach ( array( 'post_type'=>'cpt', 'taxonomy'=>'taxonomies', 'meta_box'=>'meta_boxes', 'options_page'=>'options_pages', 'relation'=>'relations', 'glossary'=>'glossaries' ) as $kind => $property ) {
 				$data = $j->$property->data ?? null;
-				if ( is_object( $data ) && is_callable( array( $data, 'get_raw' ) ) ) $list[] = self::declaration( $kind, 'jetengine', 'meta_box' === $kind ? 'shared_option' : 'native_definition_table', static function() use ( $data ) { return self::native_rows( $data ); } );
+				if ( is_object( $data ) && is_callable( array( $data, 'get_raw' ) ) ) $list[] = self::declaration( $kind, 'jetengine', 'meta_box' === $kind ? 'shared_option' : 'native_definition_table', static function() use ( $data ) { return self::native_rows( $data ); }, array(), 'definition_digest', $data );
 			}
 			$cct = 'Jet_Engine\\Modules\\Custom_Content_Types\\Module';
 			if ( class_exists( $cct, false ) && isset( $cct::instance()->manager->data ) ) {
 				$data = $cct::instance()->manager->data;
-				$list[] = self::declaration( 'content_type', 'jetengine', 'native_definition_table_and_columns', static function() use ( $data ) { return self::native_rows( $data ); } );
+				$list[] = self::declaration( 'content_type', 'jetengine', 'native_definition_table_and_columns', static function() use ( $data ) { return self::native_rows( $data ); }, array(), 'definition_digest', $data );
 			}
 			$q = 'Jet_Engine\\Query_Builder\\Manager';
 			if ( class_exists( $q, false ) && isset( $q::instance()->data, $q::instance()->editor ) ) {
 				$query = $q::instance();
-				$list[] = self::declaration( 'query', 'jetengine', 'native_definition_table', static function() use ( $query ) { return self::native_rows( $query->data ); }, array_keys( $query->editor->get_types() ) );
+				$list[] = self::declaration( 'query', 'jetengine', 'native_definition_table', static function() use ( $query ) { return self::native_rows( $query->data ); }, array_keys( $query->editor->get_types() ), 'definition_digest', $query->data );
 			}
 			$stores = 'Jet_Engine\\Modules\\Data_Stores\\Module';
 			if ( class_exists( $stores, false ) && isset( $stores::instance()->data ) ) {
 				$data = $stores::instance()->data;
-				$list[] = self::declaration( 'data_store', 'jetengine', 'native_definition_table', static function() use ( $data ) { return self::native_rows( $data ); } );
+				$list[] = self::declaration( 'data_store', 'jetengine', 'native_definition_table', static function() use ( $data ) { return self::native_rows( $data ); }, array(), 'definition_digest', $data );
 			}
 			if ( isset( $j->listings->post_type ) ) {
 				$post_type = $j->listings->post_type->slug();
@@ -119,7 +163,9 @@ final class MAD4B_SCP_Resource_Registry {
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'resource_access_denied', 'Administrator permission required.' );
 		$o = self::observe(); $items = array();
 		foreach ( $o['families'] as $id => $d ) {
+			$mutation = self::mutation_observation( $d );
 			$d = array_intersect_key( $d, array_flip( array( 'family', 'provider', 'storage', 'registered_types', 'registered_providers', 'coverage' ) ) );
+			$d['mutation_discovery'] = $mutation;
 			$d['write_qualified'] = false;
 			$items[] = $d;
 		}
