@@ -22,8 +22,9 @@ final class MAD4B_Original313_Recovery_Journal_V1 {
         }
         return hash('sha256',json_encode($fields,JSON_THROW_ON_ERROR));
     }
-    private static function document(array $proof,string $phase,array $names,array $expectation):string {
-        MAD4B_Original313_Recovery_Commit_Review_V1::review_persisted($proof,$phase,$names,$expectation,null);
+    private static function document(array $proof,string $phase,array $names,array $expectation,?array $job=null):string {
+        if($job===null)MAD4B_Original313_Recovery_Commit_Review_V1::review_persisted($proof,$phase,$names,$expectation,null);
+        else MAD4B_Original313_Recovery_Commit_Review_V1::review_persisted_linked($proof,$job,$phase,$names,$expectation,null);
         return json_encode(['contract'=>'mad4b.original313.recovery-journal.v1','identity_sha256'=>self::identity($proof),
             'expectation'=>$expectation],JSON_THROW_ON_ERROR)."\n";
     }
@@ -35,9 +36,9 @@ final class MAD4B_Original313_Recovery_Journal_V1 {
         return $s;
     }
     /** An existing or incomplete intent is never overwritten. */
-    public static function create(string $directory,array $proof,string $phase,array $names,array $expected):string {
+    public static function create(string $directory,array $proof,string $phase,array $names,array $expected,?array $job=null):string {
         $path=self::path($directory,$proof,$phase);
-        $data=self::document($proof,$phase,$names,$expected);
+        $data=self::document($proof,$phase,$names,$expected,$job);
         if(strlen($data)>65536)throw new RuntimeException('RECOVERY_JOURNAL_TOO_LARGE');
         $mask=umask(0077);
         try{$file=@fopen($path,'x+b');}finally{umask($mask);}
@@ -51,11 +52,11 @@ final class MAD4B_Original313_Recovery_Journal_V1 {
         if(!$dir)throw new RuntimeException('RECOVERY_JOURNAL_DURABILITY_UNCONFIRMED_HOLD');
         try{if(!fsync($dir))throw new RuntimeException('RECOVERY_JOURNAL_DURABILITY_UNCONFIRMED_HOLD');}
         finally{fclose($dir);}
-        if(self::load($directory,$proof,$phase,$names)!==$expected)
+        if(self::load($directory,$proof,$phase,$names,$job)!==$expected)
             throw new RuntimeException('RECOVERY_JOURNAL_READBACK_MISMATCH_HOLD');
         return hash('sha256',$data);
     }
-    public static function load(string $directory,array $proof,string $phase,array $names):array {
+    public static function load(string $directory,array $proof,string $phase,array $names,?array $job=null):array {
         $path=self::path($directory,$proof,$phase);
         clearstatcache(true,$path);
         if(is_link($path)||!is_file($path))throw new RuntimeException('RECOVERY_JOURNAL_UNAVAILABLE_HOLD');
@@ -75,7 +76,7 @@ final class MAD4B_Original313_Recovery_Journal_V1 {
         try{$row=json_decode($data,true,16,JSON_THROW_ON_ERROR);}
         catch(Throwable $e){throw new RuntimeException('RECOVERY_JOURNAL_INVALID_HOLD');}
         if(!is_array($row)||!is_array($row['expectation']??null)
-            ||self::document($proof,$phase,$names,$row['expectation'])!==$data)
+            ||self::document($proof,$phase,$names,$row['expectation'],$job)!==$data)
             throw new RuntimeException('RECOVERY_JOURNAL_INVALID_HOLD');
         return $row['expectation'];
     }

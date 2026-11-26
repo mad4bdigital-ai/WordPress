@@ -366,7 +366,8 @@ function recovery_phase($phase){
    foreach($linkedNames as $role=>$unused)
     $linkedPre[$role]=in_array($role,['proof','certificate','legacy_profile'],true)?null:
       ['bytes'=>serialize($parents[$role]??['fixture'=>$role]),'autoload'=>'off'];
-   $linkedPost=$linkedPre;$linkedPost['proof']=['bytes'=>serialize(['fixture'=>'append']),'autoload'=>'off'];
+   $linkedPre['job']=['bytes'=>serialize($scopeJob),'autoload'=>'off'];
+   $linkedPost=$linkedPre;$linkedPost['proof']=['bytes'=>serialize($scopeProof),'autoload'=>'off'];
    $linkedCheck=$transition::review_linked($scopeProof,$scopeJob,'proof_ingest',$linkedNames,$linkedPre,$linkedPost,$linkedPre);
    ck($linkedCheck['state']==='EXACT_PREIMAGE'&&$linkedCheck['linked_scope_verified']
       &&!$linkedCheck['transaction_bound']&&!$linkedCheck['authorizing'],$env.' linked scope reconstructed from preimage bytes');
@@ -382,6 +383,32 @@ function recovery_phase($phase){
    $incomplete=$linkedPre;unset($incomplete['native_principal_slot_grant']);
    try{MAD4B_Original313_Linked_Authority_Review_V1::names_from_preimage($scopeProof,$scopeJob,$incomplete);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
    catch(RuntimeException $e){ck($e->getMessage()==='LINKED_PREIMAGE_SCOPE_MISMATCH',$env.' omitted linked scope rejected');}
+   // Digest-only expectation tests; no original records are written or dispatched.
+   $captureRead=['rows'=>$linkedCheck['before'],'scope_sha256'=>$linkedCheck['scope_sha256'],
+     'writer_server_sha256'=>str_repeat('a',64),'cache_used'=>false,'writer_topology_verified'=>true,
+     'authorizing'=>false,'mutation_performed'=>false];
+   $expectedLinked=$reconciler::capture_linked($scopeProof,$scopeJob,'proof_ingest',$linkedNames,
+      ['before'=>$linkedPre,'after'=>$linkedPost],$captureRead);
+   ck($expectedLinked['names']===$linkedNames&&$expectedLinked['job_sha256']===hash('sha256',serialize($scopeJob)),
+      $env.' linked intent preserves original names and entire job digest');
+   $captureRead['rows']=$linkedCheck['after'];
+   $linkedReview=$reconciler::review_persisted_linked($scopeProof,$scopeJob,'proof_ingest',$linkedNames,$expectedLinked,$captureRead);
+   ck($linkedReview['state']==='EXACT_POSTIMAGE_OBSERVED'&&!$linkedReview['retry_allowed']&&!$linkedReview['authorizing'],
+      $env.' linked postimage compared without reconstructing raw plan');
+   $captureRead['rows']['native_principal_slot_grant']['value_sha256']=str_repeat('b',64);
+   ck($reconciler::review_persisted_linked($scopeProof,$scopeJob,'proof_ingest',$linkedNames,$expectedLinked,$captureRead)['state']==='CONFLICT_OR_PARTIAL_HOLD',
+      $env.' linked child digest drift held after attempt');
+   try{$reconciler::review_persisted_linked($scopeProof+['extra'=>'changed'],$scopeJob,'proof_ingest',$linkedNames,$expectedLinked,null);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+   catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_COMMIT_EXPECTATION_CHANGED',$env.' entire proof identity mismatch held');}
+   // Actual private journal on disposable fixture volume, with digest-only intent.
+   $journal=MAD4B_Original313_Recovery_Journal_V1::class;$directory='/fixture-journal/'.$env;
+   $journalHash=$journal::create($directory,$scopeProof,'proof_ingest',$linkedNames,$expectedLinked,$scopeJob);
+   ck(strlen($journalHash)===64&&$journal::load($directory,$scopeProof,'proof_ingest',$linkedNames,$scopeJob)===$expectedLinked,
+      $env.' expanded scope durable journal roundtrip');
+   try{$journal::create($directory,$scopeProof,'proof_ingest',$linkedNames,$expectedLinked,$scopeJob);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+   catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_JOURNAL_EXISTS_OR_UNAVAILABLE_HOLD',$env.' expanded intent cannot overwrite existing journal');}
+   try{$journal::load($directory,$scopeProof,'proof_ingest',$linkedNames);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+   catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_COMMIT_EXPECTATION_CHANGED',$env.' expanded intent cannot downgrade to legacy review');}
    // Synthetic disposable keys, not enrolled authority records.
    $fixtureNames=[];$pre=[];
    foreach($fullNames as $role=>$unused){
