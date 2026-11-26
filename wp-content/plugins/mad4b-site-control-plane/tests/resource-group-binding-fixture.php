@@ -522,6 +522,40 @@ foreach(array_merge($edges,$meta) as $t)check($t['state']==='TABLE_OBSERVED'&&$t
 $custom=$targets('post_type','custom_metadata_rows');
 check(count($custom)===1&&$custom[0]['table']===substr($db->table(),strlen($wpdb->prefix))&&$custom[0]['state']==='TABLE_OBSERVED','registered custom metadata hook mapped to native table');
 check(!$rows['content_type']['physical_storage_observation']['storage_closure_verified'],'instance observation does not certify mutation closure');
+
+// Exercise the original JetEngine adapter on an existing native custom field.
+// These are disposable fixture permissions, not changes to site policy.
+if(!defined('MAD4B_SCP_DIR'))define('MAD4B_SCP_DIR','/package/');
+require_once '/package/includes/class-mad4b-scp-audit.php';
+$nativeAdapter=new MAD4B_SCP_JetEngine_Adapter();
+$nativeAbility='jetengine/update-post-meta';
+update_post_meta($tour,'fixture_custom','original custom value');
+$physicalCustom=static fn()=> $wpdb->get_row($wpdb->prepare("SELECT * FROM {$db->table()} WHERE object_ID=%d",$tour),ARRAY_A);
+$physicalCore=static fn()=> $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->postmeta} WHERE post_id=%d ORDER BY meta_id",$tour),ARRAY_A);
+$beforeCustom=$physicalCustom();$beforeCore=$physicalCore();
+check(is_array($beforeCustom)&&$beforeCustom['fixture_custom']==='original custom value','adapter fixture native custom row seeded');
+$nativeInput=['post_id'=>$tour,'field'=>'fixture_custom','value'=>'updated custom value','expected_sha256'=>hash('sha256',wp_json_encode('original custom value'))];
+check($nativeAdapter->can_edit_post($nativeInput),'original adapter permission callback accepts fixture administrator');
+$denied=$nativeAdapter->capture_reversible_state($nativeAbility,$nativeInput);
+check(is_wp_error($denied)&&$denied->get_error_code()==='mad4b_jetengine_field_policy_denied'&&$physicalCustom()===$beforeCustom,'original field policy denies unapproved custom field capture');
+$allowFixture=static fn($allow,$key,$id)=>$allow||($key==='fixture_custom'&&$id===$tour);
+add_filter('mad4b_scp_jetengine_field_write_allowed',$allowFixture,10,3);
+try {
+ $saved=$nativeAdapter->capture_reversible_state($nativeAbility,$nativeInput);explain($saved);
+ check($saved['state']===['exists'=>true,'value'=>'original custom value'],'adapter captures existing custom value with original contract');
+ $stale=$nativeInput;$stale['expected_sha256']=str_repeat('0',64);
+ $rejected=$nativeAdapter->update_post_meta_value($stale);
+ check(is_wp_error($rejected)&&$rejected->get_error_code()==='mad4b_jetengine_stale_meta'&&$physicalCustom()===$beforeCustom&&$physicalCore()===$beforeCore,'adapter stale custom update rejected without physical mutation');
+ $updated=$nativeAdapter->update_post_meta_value($nativeInput);explain($updated);
+ $afterExpected=$beforeCustom;$afterExpected['fixture_custom']='updated custom value';
+ check($updated['value']==='updated custom value'&&$physicalCustom()===$afterExpected&&$physicalCore()===$beforeCore,'adapter writes only exact custom column preserving core and row identity');
+ check($nativeAdapter->read_reversible_state($nativeAbility,$saved['target'])===['exists'=>true,'value'=>'updated custom value'],'adapter native reversible readback matches custom postimage');
+ check(MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_custom')['state']==='SCALAR_VALUE_MATCH','adapter custom postimage matches physical observation');
+ $restored=$nativeAdapter->restore_reversible_state($nativeAbility,$saved['target'],$saved['state'],[]);explain($restored);
+ check($restored===true&&$physicalCustom()===$beforeCustom&&$physicalCore()===$beforeCore,'adapter restores exact existing custom row and preserves core rows');
+ check($nativeAdapter->read_reversible_state($nativeAbility,$saved['target'])===$saved['state'],'adapter native restored state matches original');
+} finally {remove_filter('mad4b_scp_jetengine_field_write_allowed',$allowFixture,10);}
+
 if(is_file(ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php')&&is_file(ABSPATH.'wp-content/plugins/woocommerce/includes/class-wc-data-store.php')){
  require_once ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php';
  jet_form_builder_init();
