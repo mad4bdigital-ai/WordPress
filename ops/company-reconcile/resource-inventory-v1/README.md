@@ -308,3 +308,13 @@ review now matches one of 14 original batches; the separate four-table
 artifact remains unassigned to a complete bundle. Checkpoint revision 4
 records the one changed batch. This is schema-only capture and restore,
 not transactional row recovery or automated worker enrollment.
+
+Transactional readiness reviews the current original structural census and
+classifies observed base-table engines and declared references without reading
+rows. InnoDB candidates are not proof of application dependency closure,
+transactional capture authority or live snapshot consistency. The isolated
+transaction snapshot lab coordinates two sessions to demonstrate consistent
+reads across a concurrent commit, then dumps and restores the committed
+fixture in one transaction. It does not simulate DDL during a dump or prove
+that a concurrent commit occurred during the dump itself. The live central
+review observed 435 InnoDB base-table candidates, no other observed engines.
