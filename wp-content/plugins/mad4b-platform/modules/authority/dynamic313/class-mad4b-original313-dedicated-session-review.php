@@ -65,8 +65,47 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
         }finally{$st->close();}
         return $out;
     }
+    /** Only account existence and digests of site-specific authorization metadata.
+     * No login names, password fields, email addresses, raw metadata or credentials.
+     */
+    private static function user_snapshot(mysqli $db,array $ids):array {
+        global $wpdb;
+        if(is_multisite()||!$ids||count($ids)>64||array_values(array_unique($ids))!==$ids
+            ||!preg_match('/^[A-Za-z0-9_]{1,48}$/D',$wpdb->prefix)
+            ||$wpdb->users!==$wpdb->prefix.'users'||$wpdb->usermeta!==$wpdb->prefix.'usermeta')
+            throw new RuntimeException('USER_AUTHORITY_SCOPE_NOT_QUALIFIED');
+        foreach($ids as $id)if(!is_int($id)||$id<1)throw new RuntimeException('USER_AUTHORITY_ID_INVALID');
+        $out=[];
+        $users=$db->prepare("SELECT ID FROM `{$wpdb->users}` WHERE ID=?");
+        $meta=$db->prepare("SELECT meta_key,SHA2(CAST(meta_value AS BINARY),256) FROM `{$wpdb->usermeta}` WHERE user_id=? AND meta_key IN (?,?) ORDER BY umeta_id LIMIT 3");
+        if(!$users||!$meta)throw new RuntimeException('USER_AUTHORITY_READ_FAILED');
+        try{
+            $cap=$wpdb->prefix.'capabilities';$level=$wpdb->prefix.'user_level';
+            foreach($ids as $id){
+                if(!$users->bind_param('i',$id)||!$users->execute()||!$users->bind_result($found))
+                    throw new RuntimeException('USER_AUTHORITY_READ_FAILED');
+                $has=$users->fetch();
+                if($has===false||($has===true&&((int)$found!==$id||$users->fetch()!==null)))
+                    throw new RuntimeException('USER_AUTHORITY_READ_FAILED');
+                $users->free_result();
+                $row=['exists'=>$has===true,'capabilities_sha256'=>null,'user_level_sha256'=>null];
+                if(!$meta->bind_param('iss',$id,$cap,$level)||!$meta->execute()||!$meta->bind_result($key,$hash))
+                    throw new RuntimeException('USER_AUTHORITY_READ_FAILED');
+                while(($next=$meta->fetch())===true){
+                    $role=$key===$cap?'capabilities_sha256':($key===$level?'user_level_sha256':null);
+                    if($role===null||$row[$role]!==null||!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash))
+                        throw new RuntimeException('USER_AUTHORITY_META_AMBIGUOUS');
+                    $row[$role]=$hash;
+                }
+                if($next!==null)throw new RuntimeException('USER_AUTHORITY_READ_FAILED');
+                $meta->free_result();
+                $out[(string)$id]=$row;
+            }
+        }finally{$users->close();$meta->close();}
+        return $out;
+    }
     /** Fixed read-only transaction; deliberately no callback or arbitrary SQL. */
-    private static function transaction_review(mysqli $db,array $session,string $table,array $names=[]):array {
+    private static function transaction_review(mysqli $db,array $session,string $table,array $names=[],array $ids=[]):array {
         if(!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$table)
             ||self::transaction_state($db)!==0||self::session_identity($db)!==$session)
             throw new RuntimeException('OPTION_SESSION_TRANSACTION_PREIMAGE_MISMATCH');
@@ -80,6 +119,7 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
             throw new RuntimeException('OPTION_SESSION_TRANSACTION_BEGIN_FAILED');
         $triggers=MAD4B_Original313_Option_Trigger_Review_V1::observe($db,$table);
         if($names)$triggers['rows']=self::snapshot($db,$table,$names);
+        if($ids)$triggers['user_rows']=self::user_snapshot($db,$ids);
         if(self::transaction_state($db)!==1||self::session_identity($db)!==$session)
             throw new RuntimeException('OPTION_SESSION_TRANSACTION_CONTINUITY_FAILED');
         if(!$db->rollback())throw new RuntimeException('OPTION_SESSION_TRANSACTION_RELEASE_UNCONFIRMED');
@@ -116,7 +156,52 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
             'linked_observation_state'=>$observed['state'],'snapshot_consistency_verified'=>true,
             'complete_dependency_graph'=>false,'authority_verified'=>false,'write_transaction_bound'=>false];
     }
-    private static function observe_scope(array $names):array {
+    /** Typed recovery user scope follows the original enrolled-owner enumeration.
+     * Storage observations cannot establish effective WordPress capabilities.
+     */
+    public static function observe_user_recovery(array $proof,array $job):array {
+        global $wpdb;
+        require_once __DIR__.'/class-mad4b-original313-receipt-recovery-readback.php';
+        $all=MAD4B_Original313_Receipt_Recovery_Readback_V1::governance_names($proof,$job);
+        if(!class_exists('MAD4B_SCP_Site_Profile',false)||is_multisite()
+            ||!is_int($job['central_principal_id']??null)||$job['central_principal_id']<1)
+            throw new RuntimeException('USER_AUTHORITY_SCOPE_NOT_QUALIFIED');
+        $names=array_intersect_key($all,array_flip(['job','profile','legacy_profile','home','siteurl','members','managers','assignments']));
+        $names['user_roles']=$wpdb->prefix.'user_roles';
+        $reader=MAD4B_Original313_Option_Storage_Readback_V1::class;
+        $first=$reader::observe($names);
+        if(get_option($names['job'],false)!==$job
+            ||hash('sha256',serialize($job))!==($first['rows']['job']['value_sha256']??null))
+            throw new RuntimeException('USER_AUTHORITY_JOB_VIEW_CHANGED');
+        $ids=MAD4B_SCP_Site_Profile::oauth_user_ids();
+        if(!is_array($ids)||count($ids)>63)throw new RuntimeException('USER_AUTHORITY_SCOPE_CAPACITY_HOLD');
+        $ids[]=$job['central_principal_id'];
+        foreach($ids as $id)if(!is_int($id)||$id<1)throw new RuntimeException('USER_AUTHORITY_ID_INVALID');
+        $ids=array_values(array_unique($ids));sort($ids,SORT_NUMERIC);
+        $snapshot=self::observe_scope($names,$ids);
+        $again=MAD4B_SCP_Site_Profile::oauth_user_ids();
+        if(!is_array($again))throw new RuntimeException('USER_AUTHORITY_SCOPE_CHANGED');
+        $again[]=$job['central_principal_id'];$again=array_values(array_unique($again));sort($again,SORT_NUMERIC);
+        if($again!==$ids||$reader::observe($names)!==$first||$snapshot['rows']!==$first['rows']
+            ||$snapshot['writer_server_sha256']!==$first['writer_server_sha256'])
+            throw new RuntimeException('USER_AUTHORITY_SCOPE_CHANGED');
+        // Return aggregate diagnostics only; user IDs and metadata hashes remain internal.
+        $missing=0;$without_caps=0;
+        foreach($snapshot['user_rows'] as $row){
+            if(!$row['exists'])$missing++;
+            if($row['capabilities_sha256']===null)$without_caps++;
+        }
+        return ['contract'=>'mad4b.original313.user-authority-storage-observation.v1',
+            'state'=>($missing||$without_caps||$snapshot['rows']['user_roles']===null)?'USER_AUTHORITY_STORAGE_INCOMPLETE':'USER_AUTHORITY_STORAGE_OBSERVED',
+            'user_count'=>count($ids),'missing_users'=>$missing,'missing_capability_rows'=>$without_caps,
+            'role_definition_present'=>$snapshot['rows']['user_roles']!==null,
+            'storage_scope_sha256'=>hash('sha256',json_encode([$first['scope_sha256'],$ids],JSON_THROW_ON_ERROR)),
+            'storage_snapshot_sha256'=>hash('sha256',json_encode([$snapshot['rows'],$snapshot['user_rows']],JSON_THROW_ON_ERROR)),
+            'writer_server_sha256'=>$snapshot['writer_server_sha256'],'read_only_snapshot_verified'=>true,
+            'effective_capabilities_verified'=>false,'profile_cache_bound'=>false,
+            'write_transaction_bound'=>false,'authorizing'=>false,'mutation_performed'=>false];
+    }
+    private static function observe_scope(array $names,array $ids=[]):array {
         global $wpdb;
         foreach(['DB_HOST','DB_NAME','DB_USER','DB_PASSWORD'] as $key)
             if(!defined($key)||!is_string(constant($key)))
@@ -163,7 +248,7 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
             foreach(['dbname','host','port','sid','version','ro'] as $key)
                 if((string)$session[$key]!==(string)$before[$key])
                     throw new RuntimeException('OPTION_SESSION_PHYSICAL_WRITER_MISMATCH');
-            $triggers=self::transaction_review($db,$session,$wpdb->options,$names);
+            $triggers=self::transaction_review($db,$session,$wpdb->options,$names,$ids);
             $after=self::session_identity($db);
             if($after!==$session||is_wp_error(MAD4B_SCP_Database_Topology::assert_same_writer($writer))
                 ||MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)
@@ -174,7 +259,7 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
                 'read_only_transaction_verified'=>true,'same_session_release_verified'=>true,
                 'visible_trigger_count'=>$triggers['visible_trigger_count'],'trigger_review_state'=>$triggers['state'],'trigger_visibility_complete'=>false,
                 'trigger_policy_verified'=>false,'operational_transaction_ready'=>false,
-                'authorizing'=>false,'mutation_performed'=>false]+($names?['rows'=>$triggers['rows']]:[]);
+                'authorizing'=>false,'mutation_performed'=>false]+($names?['rows'=>$triggers['rows']]:[])+($ids?['user_rows'=>$triggers['user_rows']]:[]);
         }catch(mysqli_sql_exception $e){
             // Do not expose connection strings, credentials or SQL driver diagnostics.
             throw new RuntimeException('OPTION_SESSION_DRIVER_FAILURE');

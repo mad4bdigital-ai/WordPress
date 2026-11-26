@@ -331,6 +331,15 @@ function recovery_phase($phase){
    $expanded=MAD4B_Original313_Dedicated_Session_Review_V1::observe_linked_recovery($scopeProof,$scopeJob);
    ck($expanded['rows']===$raw['rows']&&$expanded['physical_count']===count($fullNames)
       &&$expanded['scope_sha256']===$raw['scope_sha256'],$env.' linked scope consistent independent snapshot');
+   $reviewUser=new ReflectionMethod(MAD4B_Original313_Dedicated_Session_Review_V1::class,'observe_scope');
+   $userObservation=$reviewUser->invoke(null,['user_roles'=>'fixture_user_roles'],[910001,910002]);
+   ck(count($userObservation['user_rows'])===2
+      &&$userObservation['user_rows'][910001]===['exists'=>false,'capabilities_sha256'=>null,'user_level_sha256'=>null]
+      &&$userObservation['read_only_transaction_verified']&&!$userObservation['authorizing'],
+      $env.' independent user storage snapshot records missing accounts without authorization');
+   try{$reviewUser->invoke(null,['user_roles'=>'fixture_user_roles'],[910001,910001]);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+   catch(RuntimeException $e){ck($e->getMessage()==='USER_AUTHORITY_SCOPE_NOT_QUALIFIED',$env.' duplicate account scope rejected');}
+
    ck($expanded['linked_observation_state']==='LINKED_DEPENDENCIES_INCOMPLETE'
       &&count($expanded['linked_issues'])===3&&!$expanded['authority_verified']&&!$expanded['write_transaction_bound'],
       $env.' linked missing dependencies remain nonauthorizing');
