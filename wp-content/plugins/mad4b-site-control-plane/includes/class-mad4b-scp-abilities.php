@@ -1048,19 +1048,24 @@ final class MAD4B_SCP_Abilities {
 		}
 
 		$target_entered = false;
+		$committed_evidence = null;
 		if ( class_exists( 'MAD4B_SCP_Authorization' ) && method_exists( 'MAD4B_SCP_Authorization', 'begin_execution_callback_observation' ) ) {
 			MAD4B_SCP_Authorization::begin_execution_callback_observation( $ability_name );
 		}
-		$execute_target = static function () use ( $ability, $params, $ability_name, $actual_schema_sha256, &$target_entered ) {
+		$execute_target = static function () use ( $ability, $params, $ability_name, $actual_schema_sha256, &$target_entered, &$committed_evidence ) {
 			if ( ! class_exists( 'MAD4B_SCP_Transport_Context' ) || ! method_exists( 'MAD4B_SCP_Transport_Context', 'with_write_dispatch_target' ) ) {
 				return new WP_Error( 'mad4b_write_dispatch_transport_context_unavailable', 'Exact nested write-dispatch transport binding is unavailable.' );
 			}
 			return MAD4B_SCP_Transport_Context::with_write_dispatch_target(
 				$ability_name,
 				$actual_schema_sha256,
-				static function () use ( $ability, $params, $ability_name, &$target_entered ) {
+				static function () use ( $ability, $params, $ability_name, &$target_entered, &$committed_evidence ) {
 					try {
-						return $ability->execute( $params );
+						$result = $ability->execute( $params );
+						if ( !is_wp_error($result) && is_callable(['MAD4B_SCP_Authorization','take_execution_callback_evidence']) ) {
+							$committed_evidence = MAD4B_SCP_Authorization::take_execution_callback_evidence($ability_name,$result);
+						}
+						return $result;
 					} finally {
 						$target_entered = class_exists( 'MAD4B_SCP_Authorization' )
 							&& method_exists( 'MAD4B_SCP_Authorization', 'execution_callback_started' )
@@ -1216,7 +1221,7 @@ final class MAD4B_SCP_Abilities {
 				'authorizing'=>false,
 			),
 		);
-		$replay_completion = MAD4B_SCP_Replay_Policy::complete( $replay_admission, $dispatch_result );
+		$replay_completion = MAD4B_SCP_Replay_Policy::complete( $replay_admission, $dispatch_result, $committed_evidence );
 		if ( is_wp_error( $replay_completion ) ) return $replay_completion;
 		return $dispatch_result;
 	}

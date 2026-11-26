@@ -95,4 +95,26 @@ MAD4B_SCP_Preparation_Receipt::$claims['stale']=$claims('fixture/medium-write',s
 MAD4B_SCP_Preparation_Receipt::$claims['stale']['replay_policy_sha256']=str_repeat('f',64);
 $check('mad4b_preparation_replay_policy_stale'===$code(MAD4B_SCP_Replay_Policy::begin('stale','fixture/medium-write','core',array(), 'idem-x')),'stale replay-policy receipt was accepted');
 
+
+// Fixture signature verifier; actual cryptographic verifier exercised separately.
+class MAD4B_SCP_Execution_Receipt {
+ static function verify(array $r){return ($r['fixture_signature']??null)==='valid'?['valid'=>true,'cryptographic_signature_verified'=>true,'receipt_sha256'=>$r['receipt_sha256']]:new WP_Error('fixture_signature_invalid');}
+}
+MAD4B_SCP_Preparation_Receipt::$claims['evidence-token']=$claims('fixture/high-write',str_repeat('5',32));
+$admission=MAD4B_SCP_Replay_Policy::begin('evidence-token','fixture/high-write','core',['x'=>5],'evidence-key');
+$d=['contract'=>'mad4b.chatgpt-write-execute.v1','ability_name'=>'fixture/high-write','mutation_performed'=>true,'result'=>['ok'=>true]];
+$e=['execution_attempt_sha256'=>str_repeat('a',64),'execution_receipt'=>['ability'=>'fixture/high-write','receipt_sha256'=>str_repeat('b',64),'fixture_signature'=>'valid','authorizing'=>false]];
+$wrong=$e;$wrong['execution_receipt']['ability']='other/ability';
+$check($code(MAD4B_SCP_Replay_Policy::complete($admission,$d,$wrong))==='mad4b_replay_receipt_unqualified','wrong receipt ability refused');
+$wrong=$e;$wrong['execution_receipt']['fixture_signature']='invalid';
+$check($code(MAD4B_SCP_Replay_Policy::complete($admission,$d,$wrong))==='mad4b_replay_receipt_unqualified','invalid signature refused');
+$check(!empty(MAD4B_SCP_Replay_Policy::complete($admission,$d,$e)['completed']),'valid receipt completion succeeds');
+$id=$admission['durable_claim']['scope_key']."\0".$admission['durable_claim']['idempotency_key'];
+$stored=MAD4B_SCP_Durable_Execution::$rows[$id]['result']['dispatch_result'];
+$check($stored['execution_receipt']===$e['execution_receipt']&&$stored['execution_attempt_sha256']===$e['execution_attempt_sha256'],'receipt and attempt persisted exactly');
+$again=MAD4B_SCP_Replay_Policy::begin('evidence-token','fixture/high-write','core',['x'=>5],'evidence-key');
+$check($again['dispatch_result']===$d&&!empty($again['replayed']),'ordinary replay returns original result without receipt');
+$check($code(MAD4B_SCP_Replay_Policy::complete($admission,$d,$e))==='mad4b_replay_completion_uncertain','failed durable completion requires reconciliation');
+echo "REPLAY_RECEIPT_PERSISTENCE_CASES: 6/6 PASS\n";
+
 echo "mad4b.replay-policy.runtime.v1: PASS\n";

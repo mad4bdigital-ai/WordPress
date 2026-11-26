@@ -141,6 +141,7 @@ final class MAD4B_SCP_Replay_Policy {
 			$base['replayed'] = true;
 			$base['claimed'] = false;
 			$base['dispatch_result'] = $stored['dispatch_result'];
+			if(is_array($base['dispatch_result']))unset($base['dispatch_result']['execution_receipt'],$base['dispatch_result']['execution_attempt_sha256']);
 			return $base;
 		}
 
@@ -179,7 +180,7 @@ final class MAD4B_SCP_Replay_Policy {
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
 
-	public static function complete( array $admission, $dispatch_result ) {
+	public static function complete( array $admission, $dispatch_result, ?array $committed_evidence = null ) {
 		if ( self::CONTRACT !== ( isset( $admission['contract'] ) ? (string)$admission['contract'] : '' ) ) {
 			return new WP_Error( 'mad4b_replay_admission_invalid', 'Replay completion requires an exact replay admission.' );
 		}
@@ -191,6 +192,20 @@ final class MAD4B_SCP_Replay_Policy {
 		}
 		if ( ! is_array( $dispatch_result ) || empty( $dispatch_result['contract'] ) ) {
 			return new WP_Error( 'mad4b_replay_dispatch_result_invalid', 'An exact structured dispatch result is required for durable completion.', array( 'reconciliation_required'=>true, 'blind_retry_allowed'=>false ) );
+		}
+		// Internal evidence is persisted on a copy, never returned by ordinary replay.
+		unset($dispatch_result['execution_receipt'],$dispatch_result['execution_attempt_sha256']);
+		if($committed_evidence!==null){
+			$r=$committed_evidence['execution_receipt']??null;$attempt=$committed_evidence['execution_attempt_sha256']??null;
+			$v=null;
+			if(is_array($r)&&is_callable(['MAD4B_SCP_Execution_Receipt','verify'])){
+				try{$v=MAD4B_SCP_Execution_Receipt::verify($r);}catch(Throwable $e){}
+			}
+			if(($dispatch_result['contract']??null)!=='mad4b.chatgpt-write-execute.v1'||($dispatch_result['mutation_performed']??null)!==true||
+				!is_string($attempt)||!preg_match('/^[a-f0-9]{64}$/D',$attempt)||!is_array($v)||($v['valid']??null)!==true||
+				($v['cryptographic_signature_verified']??null)!==true||($v['receipt_sha256']??null)!==($r['receipt_sha256']??null)||
+				($r['ability']??null)!==($dispatch_result['ability_name']??null))return new WP_Error('mad4b_replay_receipt_unqualified','Committed evidence could not be qualified. Reconcile before retry.', ['reconciliation_required'=>true,'blind_retry_allowed'=>false]);
+			$dispatch_result['execution_receipt']=$r;$dispatch_result['execution_attempt_sha256']=$attempt;
 		}
 		$completed = MAD4B_SCP_Durable_Execution::complete_idempotency(
 			$admission['durable_claim'],
