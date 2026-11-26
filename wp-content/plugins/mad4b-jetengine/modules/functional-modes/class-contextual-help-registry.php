@@ -187,8 +187,7 @@ final class MAD4B_Pricing_Contextual_Help_V1 {
     }
     private static function page_allowed(): bool {
         $page=sanitize_key((string)($_GET['page']??''));
-        return in_array($page,[
-            'dynamic-pricing-controls','etg-dynamic-pricing-controls',
+        return MAD4B_Pricing_Page_Navigation_V1::matches($page)||in_array($page,[
             'mad4b-pricing-lab','mad4b-pricing-workspace',
             'mad4b-pricing-currencies','mad4b-policy-bindings',
         ],true)

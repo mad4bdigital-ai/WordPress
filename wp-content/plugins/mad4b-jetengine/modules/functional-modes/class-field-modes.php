@@ -174,7 +174,7 @@ final class MAD4B_JetEngine_Field_Modes_V1 {
     public static function admin_page(): void {
         if (!current_user_can('manage_options')) return;
         $pages = self::pages();
-        $slug = sanitize_key((string)($_GET['target'] ?? 'etg-dynamic-pricing-controls'));
+        $slug = sanitize_key((string)($_GET['target'] ?? MAD4B_Pricing_Page_Navigation_V1::source_slug()));
         if (!isset($pages[$slug])) $slug = array_key_first($pages) ?? '';
         if (isset($_POST['mad4b_field_modes_save']) && ($_SERVER['REQUEST_METHOD']??'')==='POST') {
             check_admin_referer('mad4b_field_modes_save_' . $slug);
@@ -225,7 +225,7 @@ final class MAD4B_JetEngine_Field_Modes_V1 {
         }
         echo '</select></label></p>';
         if (!isset($pages[$slug])) { echo '<p>No JetEngine Options Pages detected.</p></div>'; return; }
-        $native = admin_url('admin.php?page='.($slug==='etg-dynamic-pricing-controls'?'dynamic-pricing-controls':$slug));
+        $native = admin_url('admin.php?page='.($slug===MAD4B_Pricing_Page_Navigation_V1::source_slug()?MAD4B_Pricing_Page_Navigation_V1::public_slug():$slug));
         echo '<p><a class="button" href="' . esc_url($native) . '">Open native Options Page</a></p>';
         echo '<p><strong>Field width and inline/stacked layout follow JetEngine only.</strong> Historical MAD4B layout overrides are preserved for audit but no longer affect rendering. Set these properties in JetEngine.</p>';
         echo '<form method="post">';
@@ -265,8 +265,9 @@ final class MAD4B_JetEngine_Field_Modes_V1 {
     public static function enqueue(): void {
         $slug = sanitize_key((string)($_GET['page'] ?? ''));
         if ($slug === '') return;
-        if ($slug === 'dynamic-pricing-controls') $slug='etg-dynamic-pricing-controls';
-        if ($slug === 'etg-dynamic-pricing-controls') {
+        if ($slug === MAD4B_Pricing_Page_Navigation_V1::public_slug()) $slug=MAD4B_Pricing_Page_Navigation_V1::source_slug();
+        $isPricing=$slug===MAD4B_Pricing_Page_Navigation_V1::source_slug();
+        if ($isPricing) {
             if (!MAD4B_JetEngine_Pricing_Controls_Access_V1::authorized())return;
         } elseif (!current_user_can('manage_options'))return;
         $pages = self::pages();
@@ -320,12 +321,12 @@ final class MAD4B_JetEngine_Field_Modes_V1 {
         wp_enqueue_script('mad4b-jetengine-price-groups', $url.'price-group-controller.js',
             ['mad4b-jetengine-published-tours'], (string)filemtime(self::$dir.'/assets/price-group-controller.js'), true);
         wp_add_inline_script('mad4b-jetengine-functional-modes','window.MAD4BJetModePage='.wp_json_encode([
-            'slug'=>$slug,'pageLabel'=>$pages[$slug]['label'],'fields'=>$fields,
-            'nativePricingSaveNonce'=>$slug==='etg-dynamic-pricing-controls'
+            'slug'=>$slug,'isPricingPage'=>$isPricing,'pageLabel'=>$pages[$slug]['label'],'fields'=>$fields,
+            'nativePricingSaveNonce'=>$isPricing
                 ?wp_create_nonce(MAD4B_JetEngine_Pricing_Controls_Access_V1::SAVE_ACTION):null,
             'pageRecipe'=>class_exists('MAD4B_JetEngine_Page_Recipes_V1')
                 ?MAD4B_JetEngine_Page_Recipes_V1::config($slug):null,
-            'dimensions'=>$slug==='etg-dynamic-pricing-controls'
+            'dimensions'=>$isPricing
                 ?[
                     'ajax_url'=>admin_url('admin-ajax.php'),
                     'action'=>MAD4B_JetEngine_Pricing_Dimensions_V1::ACTION,
@@ -334,7 +335,7 @@ final class MAD4B_JetEngine_Field_Modes_V1 {
                     'pricing_lab'=>admin_url('admin.php?page=mad4b-pricing-lab'),
                     'saved_engine_on'=>in_array(
                         strtolower((string)get_option(
-                            'etg-dynamic-pricing-controls_pricing_engine_enabled','false')),
+                            MAD4B_Pricing_Page_Navigation_V1::source_slug().'_pricing_engine_enabled','false')),
                         ['true','yes','1','on'],true),
                 ]:null,
             'editor'=>current_user_can('manage_options')

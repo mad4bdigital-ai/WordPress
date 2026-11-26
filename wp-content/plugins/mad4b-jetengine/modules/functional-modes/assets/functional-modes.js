@@ -14,7 +14,8 @@
   if (!form || !top || !nativeSubmit) return;
   // The vendor form remains the sole writer; its scoped save must be a
   // verified POST even when the optional pricing dimension panel is closed.
-  if(cfg.slug==='etg-dynamic-pricing-controls' && cfg.nativePricingSaveNonce){
+  const isPricing=cfg.isPricingPage === true || (typeof cfg.isPricingPage !== 'boolean' && Boolean(cfg.nativePricingSaveNonce));
+  if(isPricing && cfg.nativePricingSaveNonce){
     const nonce=document.createElement('input');
     nonce.type='hidden';nonce.name='mad4b_native_pricing_controls_nonce';
     nonce.value=cfg.nativePricingSaveNonce;form.append(nonce);
@@ -26,7 +27,6 @@
     if (text !== undefined) node.textContent = String(text);
     return node;
   };
-  const isPricing=cfg.slug==='etg-dynamic-pricing-controls';
   const pageLabel=String(cfg.pageLabel||'JetEngine Options').trim();
   // Pricing-specific terminology is NOT applied to every JetEngine page.
   // Keep native field keys/types and the saved JetEngine schema unchanged.

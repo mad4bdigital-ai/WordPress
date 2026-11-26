@@ -15,7 +15,7 @@
   // Pricing Controls already renders each rule in its original JetEngine
   // repeater. A SECOND full listing above it is redundant. Keep its
   // inspector available on demand, instead of inserting a second card.
-  const compactPricing = cfg.slug === 'etg-dynamic-pricing-controls';
+  const compactPricing = cfg.isPricingPage === true || (typeof cfg.isPricingPage !== 'boolean' && Boolean(cfg.nativePricingSaveNonce));
   const fieldDefs = cfg.fields.filter(f => f?.type === 'repeater' && Array.isArray(f.repeater_fields));
   const toText = (value) => String(value ?? '').slice(0, 160).trim();
 

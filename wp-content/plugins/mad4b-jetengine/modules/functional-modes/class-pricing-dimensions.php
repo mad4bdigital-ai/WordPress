@@ -12,7 +12,7 @@ final class MAD4B_JetEngine_Pricing_Dimensions_V1 {
     public const OPTION='mad4b_pricing_dimension_preferences_v1';
     public const ACTION='mad4b_pricing_dimensions_catalog_v1';
     public const SAVE_ACTION='mad4b_pricing_dimensions_native_save_v1';
-    public const SLUG='etg-dynamic-pricing-controls';
+    public const SLUG=MAD4B_JetEngine_Pricing_Controls_Access_V1::SOURCE_SLUG;
     private const MAX_ITEMS=90;
     public static function boot(): void {
         if (!is_admin()) return;

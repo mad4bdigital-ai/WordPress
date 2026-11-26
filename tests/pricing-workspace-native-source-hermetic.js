@@ -18,3 +18,13 @@ ck('native Pricing Lab package inspector hook retained',()=>assert.ok(read('clas
 ck('quote testing remains admin-scoped',()=>assert.match(read('class-pricing-lab.php'),/if\(current_user_can\('manage_options'\)\)\{\s*wp_enqueue_style\('mad4b-pricing-lab-quote-testing'/));
 ck('workspace preserves property and pickup discovery',()=>{const s=read('class-pricing-workspace.php');assert.ok(s.includes('mad4b_property_rate_source_audit_v1'));assert.ok(s.includes("self::registered('mad4b-pickup-meeting-policy')"));});
 ck('pricing UI uses common native access policy',()=>{for(const f of ['class-pricing-lab.php','class-pricing-workspace.php'])assert.ok(read(f).includes('MAD4B_JetEngine_Pricing_Controls_Access_V1::authorized()'));});
+ck('server pricing context drives both UI consumers',()=>{
+ for(const [file,variable] of [['functional-modes.js','isPricing'],['repeater-overview.js','compactPricing']]){
+  const s=read('assets/'+file),m=s.match(new RegExp('const '+variable+'\\s*=\\s*([^;]+);'));
+  assert.ok(m);for(const [cfg,expected] of [[{isPricingPage:true},true],[{isPricingPage:false,nativePricingSaveNonce:'old'},false],[{nativePricingSaveNonce:'legacy'},true],[{},false]]){
+   assert.equal(vm.runInNewContext(m[1],{cfg}),expected);
+  }
+  assert.ok(!s.includes('etg-dynamic-pricing-controls'));
+ }
+ assert.ok(read('class-field-modes.php').includes("'isPricingPage'=>$isPricing"));
+});

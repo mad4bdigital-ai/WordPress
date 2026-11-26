@@ -8,7 +8,7 @@
 defined('ABSPATH') || exit;
 
 final class MAD4B_Provider_JetEngine_Bridge_V1 {
-    public const SLUG='etg-dynamic-pricing-controls';
+    public const SLUG=MAD4B_JetEngine_Pricing_Controls_Access_V1::SOURCE_SLUG;
     public const PROVIDERS='mad4b_provider_catalog_rows';
     public const RULES='mad4b_provider_source_policy_rows';
     public const AUDIT='mad4b_price_source_native_audit_v1';

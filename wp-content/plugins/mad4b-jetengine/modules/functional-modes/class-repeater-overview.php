@@ -67,7 +67,7 @@ final class MAD4B_JetEngine_Repeater_Overview_V1 {
         // Master pricing users are limited to the native pricing page,
         // while WordPress settings administrators keep existing behavior.
         if(!current_user_can('manage_options') &&
-            !($slug==='etg-dynamic-pricing-controls'
+            !($slug===MAD4B_Pricing_Page_Navigation_V1::source_slug()
               && MAD4B_JetEngine_Pricing_Controls_Access_V1::authorized()))
             wp_send_json_error(['message'=>'Forbidden'],403);
         $pages = MAD4B_JetEngine_Field_Modes_V1::pages();

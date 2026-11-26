@@ -109,7 +109,7 @@ final class MAD4B_JetEngine_Currency_Glossary_V1 {
     }
     public static function native_fields($fields,$page) {
         $slug=is_object($page)?(string)($page->slug??''):'';
-        if(!in_array($slug,['dynamic-pricing-controls','etg-dynamic-pricing-controls'],true)
+        if(!MAD4B_Pricing_Page_Navigation_V1::matches($slug)
           ||!is_array($fields)||!self::glossary_id())return $fields;
         foreach($fields as &$field) {
             if(!is_array($field)||($field['name']??'')!=='default_currency')continue;
@@ -130,7 +130,7 @@ final class MAD4B_JetEngine_Currency_Glossary_V1 {
         $manager=jet_engine()->options_pages??null;
         if(!is_object($manager)||!isset($manager->registered_pages)
             ||!is_array($manager->registered_pages))return;
-        foreach(['etg-dynamic-pricing-controls','dynamic-pricing-controls'] as $slug) {
+        foreach(array_unique([MAD4B_Pricing_Page_Navigation_V1::source_slug(),MAD4B_Pricing_Page_Navigation_V1::public_slug()]) as $slug) {
             $page=$manager->registered_pages[$slug]??null;
             if(!is_object($page)||!is_array($page->meta_box??null)
                 ||!is_callable([$page,'prepare_meta_fields']))continue;
@@ -157,8 +157,7 @@ final class MAD4B_JetEngine_Currency_Glossary_V1 {
         if(!current_user_can('edit_posts') && !current_user_can('commerce_manage_pricing'))return;
         $page=sanitize_key((string)($_GET['page']??''));
         if(!in_array((string)$hook,['post.php','post-new.php'],true)
-           &&$page!=='dynamic-pricing-controls'
-           &&$page!=='etg-dynamic-pricing-controls')return;
+           &&!MAD4B_Pricing_Page_Navigation_V1::matches($page))return;
         if(!self::choices())return; // fail closed without touching vendor fields
         $path=__DIR__.'/assets/currency-glossary-admin.js';
         wp_enqueue_script('mad4b-jetengine-currency-glossary',

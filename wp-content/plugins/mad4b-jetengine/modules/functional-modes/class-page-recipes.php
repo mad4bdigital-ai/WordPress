@@ -9,7 +9,7 @@ defined('ABSPATH') || exit;
 final class MAD4B_JetEngine_Page_Recipes_V1 {
     public const OPTION = 'mad4b_jetengine_page_recipe_mode_v1';
     public const ACTION = 'mad4b_jetengine_page_recipe_toggle_v1';
-    public const CANARY = 'etg-dynamic-pricing-controls';
+    public const CANARY = MAD4B_JetEngine_Pricing_Controls_Access_V1::SOURCE_SLUG;
     public static function boot(): void {
         if (!is_admin()) return;
         add_action('admin_post_'.self::ACTION, [__CLASS__, 'toggle']);
