@@ -110,11 +110,52 @@ function recovery_phase($phase){
      $visibility=MAD4B_Original313_Option_Trigger_Review_V1::observe($restricted,'fixture_options');
      ck($visibility['visible_trigger_count']===0&&$visibility['state']==='TRIGGER_VISIBILITY_UNPROVEN'&&!$visibility['trigger_policy_verified'],'restricted account cannot infer hidden trigger absence');
      $restricted->rollback();
+     $admin->query("GRANT TRIGGER ON resource_fixture.fixture_options TO 'fixture_select_only'@'localhost'");
+     $restricted->begin_transaction(MYSQLI_TRANS_START_READ_ONLY);
+     $direct=MAD4B_Original313_Option_Trigger_Review_V1::observe($restricted,'fixture_options');
+     ck($direct['visible_trigger_count']===1&&$direct['direct_table_trigger_grant_observed']&&!$direct['trigger_policy_verified'],'direct table trigger grant evidence observed');
+     $restricted->rollback();
+     $admin->query("REVOKE TRIGGER ON resource_fixture.fixture_options FROM 'fixture_select_only'@'localhost'");
+     $admin->query("CREATE ROLE fixture_trigger_role");
+     try{
+      $admin->query("GRANT TRIGGER ON resource_fixture.fixture_options TO fixture_trigger_role");
+      $admin->query("GRANT fixture_trigger_role TO 'fixture_select_only'@'localhost'");
+      $restricted->query("SET ROLE fixture_trigger_role");
+      $restricted->begin_transaction(MYSQLI_TRANS_START_READ_ONLY);
+      $role=MAD4B_Original313_Option_Trigger_Review_V1::observe($restricted,'fixture_options');
+      ck($role['visible_trigger_count']===1&&!$role['direct_table_trigger_grant_observed']&&!$role['trigger_policy_verified'],'active role exposes trigger without direct grant');
+      $restricted->rollback();
+      $restricted->query("SET ROLE NONE");
+     }finally{$admin->query("DROP ROLE fixture_trigger_role");}
      try{MAD4B_Original313_Option_Trigger_Review_V1::observe($restricted,'fixture_options');throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
      catch(RuntimeException $e){ck($e->getMessage()==='OPTION_TRIGGER_TRANSACTION_REQUIRED','trigger observation requires transaction');}
     }finally{$restricted->close();}
    }finally{$admin->query("DROP USER 'fixture_select_only'@'localhost'");}
   }finally{$admin->query("DROP TRIGGER fixture_visibility_test");$admin->close();}
+  $holder=connection();$ddl=connection();
+  try{
+   $ddl->query('SET SESSION lock_wait_timeout=1');
+   $holder->begin_transaction(MYSQLI_TRANS_START_READ_ONLY);
+   MAD4B_Original313_Option_Trigger_Review_V1::observe($holder,'fixture_options');
+   $read_ddl=false;
+   try{$read_ddl=$ddl->query("CREATE TRIGGER fixture_mdl_test BEFORE UPDATE ON fixture_options FOR EACH ROW SET NEW.autoload=NEW.autoload");}
+   catch(mysqli_sql_exception $e){if($e->getCode()!==1205)throw $e;}
+   if(!$read_ddl)ck($ddl->errno===1205,'read-only trigger DDL timeout confirmed');
+   $holder->rollback();
+   if($read_ddl)$ddl->query("DROP TRIGGER fixture_mdl_test");
+   echo 'OBSERVED_READ_ONLY_TRIGGER_DDL='.($read_ddl?'ALLOWED':'BLOCKED').PHP_EOL;
+   $holder->begin_transaction();
+   $holder->query("SELECT option_name FROM fixture_options WHERE option_name='fixture_history_job' FOR UPDATE")->free();
+   MAD4B_Original313_Option_Trigger_Review_V1::observe($holder,'fixture_options');
+   $blocked=false;
+   try{$ok=$ddl->query("CREATE TRIGGER fixture_mdl_test BEFORE UPDATE ON fixture_options FOR EACH ROW SET NEW.autoload=NEW.autoload");$blocked=$ok===false&&$ddl->errno===1205;}
+   catch(mysqli_sql_exception $e){if($e->getCode()!==1205)throw $e;$blocked=true;}
+   ck($blocked,'concurrent trigger DDL blocked by write transaction metadata lock');
+   $holder->rollback();
+   ck($ddl->query("CREATE TRIGGER fixture_mdl_test BEFORE UPDATE ON fixture_options FOR EACH ROW SET NEW.autoload=NEW.autoload"),'trigger DDL succeeds after transaction release');
+   $ddl->query("DROP TRIGGER fixture_mdl_test");
+  }finally{$holder->close();$ddl->close();}
+
 
   $parser=new ReflectionMethod(MAD4B_Original313_Dedicated_Session_Review_V1::class,'endpoint');
   foreach(['p:localhost:/fixture-socket/db.sock','remote.invalid:3306','localhost:3306'] as $unsupported){

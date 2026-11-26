@@ -24,11 +24,26 @@ final class MAD4B_Original313_Option_Trigger_Review_V1 {
             if(!$st->bind_param('s',$table)||!$st->execute()||!$st->bind_result($count)||$st->fetch()!==true)
                 throw new RuntimeException('OPTION_TRIGGER_METADATA_UNAVAILABLE');
         }finally{$st->close();}
+        // Direct grant evidence only: never infer absence of grants from
+        // incomplete information_schema visibility or unexpanded role graphs.
+        $direct=false;
+        $account=$db->query('SELECT CURRENT_USER()')->fetch_row()[0];
+        if(is_string($account)&&preg_match('/^([A-Za-z0-9_.-]+)@([A-Za-z0-9_.:%-]+)$/D',$account,$m)){
+            $grantee="'".$m[1]."'@'".$m[2]."'";
+            $q=$db->prepare("SELECT COUNT(*) FROM information_schema.TABLE_PRIVILEGES WHERE GRANTEE=? AND TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND PRIVILEGE_TYPE='TRIGGER'");
+            if(!$q)throw new RuntimeException('OPTION_TRIGGER_GRANT_METADATA_UNAVAILABLE');
+            try{
+                if(!$q->bind_param('ss',$grantee,$table)||!$q->execute()||!$q->bind_result($grants)||$q->fetch()!==true)
+                    throw new RuntimeException('OPTION_TRIGGER_GRANT_METADATA_UNAVAILABLE');
+                $direct=(int)$grants>0;
+            }finally{$q->close();}
+        }
         if($identity()!==$before)throw new RuntimeException('OPTION_TRIGGER_SESSION_CHANGED');
         // Metadata visibility depends on effective privileges, including roles.
         // Zero visible triggers is not proof that the table has no triggers.
         return ['state'=>(int)$count>0?'VISIBLE_TRIGGERS_PRESENT':'TRIGGER_VISIBILITY_UNPROVEN',
-            'visible_trigger_count'=>(int)$count,'trigger_visibility_complete'=>false,
+            'visible_trigger_count'=>(int)$count,'direct_table_trigger_grant_observed'=>$direct,
+            'trigger_visibility_complete'=>false,
             'trigger_policy_verified'=>false,'authorizing'=>false,'mutation_performed'=>false];
     }
 }
