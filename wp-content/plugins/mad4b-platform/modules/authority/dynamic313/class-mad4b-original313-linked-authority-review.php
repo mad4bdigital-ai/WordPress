@@ -35,6 +35,32 @@ final class MAD4B_Original313_Linked_Authority_Review_V1 {
             $issues['native_host_receipt']='COMPANY_RECEIPT_PAIR_MISMATCH';
         return ['names'=>$names,'edges'=>$edges,'issues'=>$issues];
     }
+    /** Reconstruct typed names from an exact byte preimage, without WordPress caches.
+     * A caller must separately establish that the rows are locked and authentic.
+     */
+    public static function names_from_preimage(array $proof,array $job,array $rows):array {
+        $base=MAD4B_Original313_Receipt_Recovery_Readback_V1::governance_names($proof,$job);
+        $parents=[];
+        foreach(['native_company_slot','native_host_receipt','native_principal_slot'] as $role){
+            $bytes=$rows[$role]['bytes']??null;
+            if(!is_string($bytes)||strlen($bytes)>65536)
+                throw new RuntimeException('LINKED_PREIMAGE_PARENT_UNAVAILABLE');
+            $r=@unserialize($bytes,['allowed_classes'=>false,'max_depth'=>2]);
+            if(!is_array($r)||count($r)>64)
+                throw new RuntimeException('LINKED_PREIMAGE_PARENT_INVALID');
+            foreach($r as $v)if($v!==null&&!is_scalar($v))
+                throw new RuntimeException('LINKED_PREIMAGE_PARENT_INVALID');
+            if(serialize($r)!==$bytes)throw new RuntimeException('LINKED_PREIMAGE_PARENT_INVALID');
+            $parents[$role]=$r;
+        }
+        $graph=self::graph($base,$proof,$parents);
+        if($graph['issues']||count($graph['names'])>32||array_keys($rows)!==array_keys($graph['names']))
+            throw new RuntimeException('LINKED_PREIMAGE_SCOPE_MISMATCH');
+        foreach($graph['edges'] as $pair)
+            foreach($pair as $role)if($rows[$role]===null)
+                throw new RuntimeException('LINKED_PREIMAGE_DEPENDENCY_MISSING');
+        return $graph['names'];
+    }
     /** Every parent value used to resolve a pointer must match its stored bytes. */
     public static function observe(array $proof,array $job):array {
         return self::capture($proof,$job,false)['observation'];

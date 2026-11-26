@@ -361,6 +361,27 @@ function recovery_phase($phase){
       &&array_intersect_key($resolved['names'],$fullNames)===$fullNames,$env.' dynamic scope retains all original roles and adds distinct pair');
 
 
+   // Pure comparison of synthetic byte rows; never an authority evaluation.
+   $linkedNames=$resolved['names'];$linkedPre=[];
+   foreach($linkedNames as $role=>$unused)
+    $linkedPre[$role]=in_array($role,['proof','certificate','legacy_profile'],true)?null:
+      ['bytes'=>serialize($parents[$role]??['fixture'=>$role]),'autoload'=>'off'];
+   $linkedPost=$linkedPre;$linkedPost['proof']=['bytes'=>serialize(['fixture'=>'append']),'autoload'=>'off'];
+   $linkedCheck=$transition::review_linked($scopeProof,$scopeJob,'proof_ingest',$linkedNames,$linkedPre,$linkedPost,$linkedPre);
+   ck($linkedCheck['state']==='EXACT_PREIMAGE'&&$linkedCheck['linked_scope_verified']
+      &&!$linkedCheck['transaction_bound']&&!$linkedCheck['authorizing'],$env.' linked scope reconstructed from preimage bytes');
+   $changed=$linkedPre;$changed['native_principal_slot_grant']['bytes'].='drift';
+   ck($transition::review_linked($scopeProof,$scopeJob,'proof_ingest',$linkedNames,$linkedPre,$linkedPost,$changed)['state']==='CONFLICT_OR_PARTIAL',
+      $env.' linked child drift prevents exact preimage');
+   $changed=$linkedPost;$changed['native_principal_slot_grant']['bytes'].='drift';
+   try{$transition::review_linked($scopeProof,$scopeJob,'proof_ingest',$linkedNames,$linkedPre,$changed,$linkedPre);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+   catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_STORAGE_IMMUTABLE_ROW_CHANGED',$env.' linked child cannot be changed by append plan');}
+   $wrong=$linkedNames;$wrong['native_principal_slot_grant']=$wrong['original_grant'];
+   try{$transition::review_linked($scopeProof,$scopeJob,'proof_ingest',$wrong,$linkedPre,$linkedPost,$linkedPre);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+   catch(RuntimeException $e){ck($e->getMessage()==='LINKED_PREIMAGE_SCOPE_MISMATCH',$env.' substituted linked physical name rejected');}
+   $incomplete=$linkedPre;unset($incomplete['native_principal_slot_grant']);
+   try{MAD4B_Original313_Linked_Authority_Review_V1::names_from_preimage($scopeProof,$scopeJob,$incomplete);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+   catch(RuntimeException $e){ck($e->getMessage()==='LINKED_PREIMAGE_SCOPE_MISMATCH',$env.' omitted linked scope rejected');}
    // Synthetic disposable keys, not enrolled authority records.
    $fixtureNames=[];$pre=[];
    foreach($fullNames as $role=>$unused){
@@ -374,6 +395,32 @@ function recovery_phase($phase){
      $st=$db->prepare("INSERT INTO fixture_options(option_name,option_value,autoload) VALUES (?,?,'off')");
      $st->bind_param('ss',$name,$pre[$role]['bytes']);$st->execute();$st->close();
     }
+    // Extra inert fixture records model linked dependencies. No real grant records.
+    $lockNames=$fixtureNames;$lockPre=$pre;
+    foreach(array_diff_key($linkedNames,$fullNames) as $role=>$unused){
+     $name='fixture_linked-'.$env.'_'.$role;$lockNames[$role]=$name;
+     $bytes=serialize(['fixture'=>'linked immutable row']);
+     $lockPre[$role]=['bytes'=>$bytes,'autoload'=>'off'];
+     $st=$db->prepare("INSERT INTO fixture_options(option_name,option_value,autoload) VALUES (?,?,'off')");
+     $st->bind_param('ss',$name,$bytes);$st->execute();$st->close();
+    }
+    $competitor=connection();$competitor->query('SET SESSION innodb_lock_wait_timeout=1');
+    try{
+     $state=MAD4B_Fixture_Native_Transaction::run($lockNames,$lockPre,
+       function($locked,$rows)use($lockPre,$lockNames,$competitor,$env){
+        ck($rows===$lockPre,$env.' expanded scope locked exact inert rows');
+        $name=$lockNames['native_principal_slot_grant'];$blocked=false;
+        $st=$competitor->prepare("UPDATE fixture_options SET option_value='fixture drift' WHERE option_name=?");
+        $st->bind_param('s',$name);
+        try{$ok=$st->execute();$blocked=$ok===false&&$st->errno===1205;}
+        catch(mysqli_sql_exception $e){if($e->getCode()!==1205)throw $e;$blocked=true;}
+        finally{$st->close();}
+        ck($blocked,$env.' concurrent linked resource update blocked by lock');
+        return 'ALREADY_MATCHED';
+       });
+     ck($state==='ALREADY_MATCHED'&&MAD4B_Fixture_Native_Transaction::rows($competitor,$lockNames)===$lockPre,
+      $env.' expanded scope released with no data changes');
+    }finally{$competitor->close();}
     $plan=$planner::prepare('proof_ingest',$scopeProof,$checked,$pre,$epoch);
     $post=$plan['after'];
     ck($plan['before']===$pre&&$post['proof']['bytes']===serialize($scopeProof)&&!$plan['review']['authorizing'],$env.' typed proof append plan');

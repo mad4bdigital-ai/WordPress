@@ -33,6 +33,17 @@ final class MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1 {
         $keys=array_merge(self::AUTHORITY_KEYS,array_keys(MAD4B_Original313_Recovery_Governance_Review_V1::names($proof)));
         return self::review_scope($phase,$before,$after,$observed,$keys);
     }
+    /** Exact linked scope, reconstructed from immutable parent bytes.
+     * Pure comparison only; no dispatch, transaction or authority is asserted.
+     */
+    public static function review_linked(array $proof,array $job,string $phase,array $names,array $before,array $after,array $observed):array {
+        require_once __DIR__.'/class-mad4b-original313-linked-authority-review.php';
+        if(MAD4B_Original313_Linked_Authority_Review_V1::names_from_preimage($proof,$job,$before)!==$names)
+            throw new RuntimeException('LINKED_PREIMAGE_SCOPE_MISMATCH');
+        return self::review_scope($phase,$before,$after,$observed,array_keys($names))
+            +['linked_scope_verified'=>true,'scope_sha256'=>hash('sha256',json_encode($names,JSON_THROW_ON_ERROR)),
+              'transaction_bound'=>false];
+    }
     private static function review_scope(string $phase,array $before,array $after,array $observed,array $keys):array {
         if(!in_array($phase,['proof_ingest','certificate_append'],true))
             throw new RuntimeException('RECOVERY_STORAGE_PHASE_INVALID');
