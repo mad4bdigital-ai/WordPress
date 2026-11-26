@@ -66,3 +66,38 @@ class UnifiedReview(unittest.TestCase):
         doc=combine('a'*40,self.registry,{'fixture:staging':review_target(self.target,self.source,census=c)})
         with self.assertRaises(ValueError):enrich_archive(doc,'fixture:staging',{'references':{'source_commit':'b'*40}})
         with self.assertRaises(ValueError):enrich_archive(doc,'fixture:staging',{}, {}, {})
+
+    def test_evidence_summary_keeps_unknown_environment(self):
+        from unified_resource_review import evidence_summary
+        from compare import digest
+        doc=combine('a'*40,self.registry,{})
+        out=evidence_summary(doc)
+        target=next(x for x in out['environments'] if x['environment_key']=='fixture:staging')
+        self.assertEqual(target['resource_state'],'NOT_OBSERVED')
+        self.assertIsNone(target['schema_summary'])
+        self.assertFalse(out['fresh_live_observation'])
+        body=dict(out);h=body.pop('summary_sha256');self.assertEqual(h,digest(body))
+        with self.assertRaises(ValueError):evidence_summary(dict(doc,source_commit='b'*40))
+    def test_summary_retains_observed_family_without_claimed_mapping(self):
+        from unified_resource_review import evidence_summary
+        r=dict(self.resource,checks=[{'state':'PARTIAL_INVENTORY_ONLY'}],observations={
+            'definition_reconciliation_review':{'families':{'unclassified:glossary':{
+                'state':'OBSERVED','candidates':[],'identity_kind':'candidate_label_only',
+                'source_only_definition_count':0,'target_only_definition_count':0,'ambiguous_identity_count':1}}}})
+        doc=combine('a'*40,self.registry,{'fixture:staging':review_target(self.target,self.source,resources=r)})
+        out=evidence_summary(doc)
+        family=next(x for x in out['environments'] if x['environment_key']=='fixture:staging')['definition_families'][0]
+        self.assertEqual(family['observed_family'],'unclassified:glossary')
+        self.assertFalse(family['catalog_family_binding_verified'])
+    def test_summary_catalog_counts_bound_to_census(self):
+        from unified_resource_review import evidence_summary,attach_schema_catalog
+        from compare import digest
+        c=dict(self.schema,tables=[{'table':'local_table','state':'PRESERVE_TARGET_ONLY','source_sha256':None,'target_sha256':'a'*64}])
+        row=review_target(self.target,self.source,census=c)
+        attach_schema_catalog(row,{},'a'*40)
+        doc=combine('a'*40,self.registry,{'fixture:staging':row})
+        out=evidence_summary(doc)
+        self.assertEqual(next(x for x in out['environments'] if x['environment_key']=='fixture:staging')['schema_summary']['table_count'],1)
+        row['database_resource_catalog']['state_counts']={}
+        bad=combine('a'*40,self.registry,{'fixture:staging':row})
+        with self.assertRaises(ValueError):evidence_summary(bad)

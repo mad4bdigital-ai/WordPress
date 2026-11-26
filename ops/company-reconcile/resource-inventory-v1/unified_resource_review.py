@@ -92,6 +92,100 @@ def enrich_archive(document,key,evidence,option_bundle=None,policy=None):
     out['historical_observation_reused']=True
     return {**out,'review_sha256':digest(out)}
 
+def evidence_summary(document):
+    """Bounded metadata projection of an existing report; no live read or dispatch."""
+    if (document.get('contract')!=CONTRACT or document.get('read_only') is not True
+        or any(document.get(k) is not False for k in ('authorizing','mutation_performed','complete_reconciliation_verified','single_cross_resource_snapshot_verified'))
+        or not re.fullmatch('[a-f0-9]{40}',document.get('source_commit',''))):
+        raise ValueError('UNIFIED_REVIEW_REQUIRED')
+    body=dict(document);receipt=body.pop('review_sha256',None)
+    if receipt!=digest(body):raise ValueError('UNIFIED_REVIEW_DIGEST_MISMATCH')
+    source=document['source_identity'];environments=document['environments']
+    if environments[SOURCE]['target']!=source or len(environments)!=document['registered_environment_count']:
+        raise ValueError('UNIFIED_SOURCE_SCOPE_MISMATCH')
+    def identity_view(value):
+        fields=('company','environment','site_uuid','origin')
+        if not all(isinstance(value.get(k),str) for k in fields):raise ValueError('IDENTITY_SHAPE_INVALID')
+        return {k:value[k] for k in fields}
+    rows=[]
+    for key,entry in sorted(environments.items()):
+        target=entry['target']
+        if key!=target['company']+':'+target['environment']:
+            raise ValueError('ENVIRONMENT_IDENTITY_MISMATCH')
+        item={'environment_key':key,'target':identity_view(target),'resource_state':entry['resource_state'],
+            'schema_state':entry['schema_state'],'definition_families':[],
+            'schema_summary':None,'option_storage_summary':None,'authorizing':False}
+        if key==SOURCE and (entry['resource_state']!='SOURCE_REFERENCE' or entry['schema_state']!='SOURCE_REFERENCE'):
+            raise ValueError('SOURCE_STATE_MISMATCH')
+        if key!=SOURCE:
+            r=entry.get('resource_review');c=entry.get('schema_review')
+            verified=review_target(target,source,r,c,entry.get('database_metadata'))
+            if any(verified[k]!=entry[k] for k in ('resource_state','schema_state')):
+                raise ValueError('ENVIRONMENT_REVIEW_STATE_MISMATCH')
+            if r is not None:
+                obs=r['observations']
+                families=obs.get('definition_reconciliation_review',{}).get('families',{})
+                for family,details in sorted(families.items()):
+                    if not isinstance(family,str) or not re.fullmatch('[a-z][a-z0-9_:-]{0,95}',family):
+                        raise ValueError('INVALID_OBSERVED_FAMILY')
+                    state=details['state']
+                    if state not in ('OBSERVED','NOT_OBSERVED'):raise ValueError('INVALID_DEFINITION_STATE')
+                    row={'observed_family':family,'state':state,'candidate_count':len(details['candidates']),
+                        'identity_kind':details.get('identity_kind'),'catalog_family_binding_verified':False}
+                    for k in ('source_only_definition_count','target_only_definition_count','ambiguous_identity_count'):
+                        v=details.get(k)
+                        if v is not None and (type(v) is not int or v<0):raise ValueError('INVALID_DEFINITION_COUNT')
+                        row[k]=v
+                    item['definition_families'].append(row)
+                item['resource_review_sha256']=digest(r)
+                item['check_states']=dict(collections.Counter(x['state'] for x in r['checks']))
+            catalog=entry.get('database_resource_catalog')
+            if catalog is not None:
+                if (c is None or catalog.get('contract')!='mad4b.database.resource-catalog.review.v1' or catalog.get('census_sha256')!=digest(c)
+                    or catalog.get('source_commit')!=document['source_commit']
+                    or any(catalog.get(k)!=c[k] for k in ('source_site_uuid','target_site_uuid','target_environment'))
+                    or catalog.get('authorizing') is not False or catalog.get('mutation_performed') is not False):
+                    raise ValueError('SCHEMA_CATALOG_BINDING_MISMATCH')
+                tables=catalog['tables'];expected={x['table']:x['state'] for x in c['tables']}
+                actual={x['table']:x['schema_state'] for x in tables}
+                if len(actual)!=len(tables) or expected!=actual or any(x.get('migration_eligible') is not False or x.get('owner_verified') is not False for x in tables):
+                    raise ValueError('SCHEMA_CATALOG_SCOPE_MISMATCH')
+                counts=dict(collections.Counter(x['state'] for x in tables))
+                if counts!=catalog['state_counts']:raise ValueError('SCHEMA_CATALOG_COUNT_MISMATCH')
+                item['schema_summary']={'table_count':len(tables),'state_counts':counts,
+                    'schema_state_counts':dict(collections.Counter(actual.values())),
+                    'evidence_channels':sorted(catalog['evidence_sha256']),
+                    'missing_evidence_channels':catalog['missing_evidence_channels'],
+                    'census_sha256':digest(c),'catalog_sha256':digest(catalog),'ownership_verified':False}
+            option=entry.get('option_storage_review')
+            if option is not None:
+                binding=entry.get('option_storage_evidence_binding',{})
+                if (r is None or option.get('contract')!='mad4b.database.option-storage-review.v1'
+                    or option.get('policy_sha256')!=r.get('policy_sha256')
+                    or option.get('source_site_uuid')!=source['site_uuid']
+                    or option.get('target_site_uuid')!=target['site_uuid']
+                    or option.get('target_environment')!=target['environment']
+                    or any(option.get(k) is not False for k in ('values_compared','authorizing','mutation_performed'))
+                    or any(option.get(k)!=binding.get(k) for k in ('source_sha256','target_sha256'))
+                    or binding.get('same_collection_generation_verified') is not False):
+                    raise ValueError('OPTION_STORAGE_BINDING_MISMATCH')
+                pages=option['pages']
+                item['option_storage_summary']={'page_count':len(pages),
+                    'page_states':dict(collections.Counter(x['state'] for x in pages)),
+                    'field_states':dict(collections.Counter(f['state'] for x in pages for f in x['fields'])),
+                    'source_unresolved_pages':option['source_unresolved_pages'],
+                    'target_unresolved_pages':option['target_unresolved_pages'],
+                    'option_review_sha256':digest(option),'values_compared':False,
+                    'same_collection_generation_verified':False}
+        rows.append(item)
+    result={'contract':'mad4b.unified-resource-evidence-summary.v1',
+        'source_commit':document['source_commit'],'source_identity':identity_view(source),
+        'original_review_sha256':receipt,'environments':rows,
+        'historical_observation_reused':document.get('historical_observation_reused') is True,
+        'fresh_live_observation':False,'single_cross_resource_snapshot_verified':False,
+        'complete_reconciliation_verified':False,'read_only':True,'authorizing':False,'mutation_performed':False}
+    return {**result,'summary_sha256':digest(result)}
+
 def fleet_coverage(registry):
     """Original registered reader coverage; discovery alone is not admission."""
     reader,policy=live.host_reader()
@@ -210,6 +304,7 @@ def main():
     parser.add_argument('--schema-evidence',action='append',default=[],metavar='KIND=FILE')
     parser.add_argument('--option-bundle',type=Path)
     parser.add_argument('--option-policy',type=Path)
+    parser.add_argument('--summary',action='store_true',help='Project metadata counts from the resulting unified review; never a live operation catalog')
     selector=parser.add_mutually_exclusive_group(required=True)
     selector.add_argument('--company')
     selector.add_argument('--all-environments',action='store_true')
@@ -228,8 +323,8 @@ def main():
             value=json.loads(Path(path).read_text());evidence[kind]=value.get('review',value)
         if not evidence:parser.error('at least one original schema evidence channel required')
         def load(path):return json.loads(path.read_text()) if path else None
-        print(json.dumps(enrich_archive(load(args.archive),args.company+':'+args.environment,evidence,
-            load(args.option_bundle),load(args.option_policy)),sort_keys=True))
+        result=enrich_archive(load(args.archive),args.company+':'+args.environment,evidence,load(args.option_bundle),load(args.option_policy))
+        print(json.dumps(evidence_summary(result) if args.summary else result,sort_keys=True))
         return
     if not args.preflight or args.schema_evidence or args.option_bundle or args.option_policy:
         parser.error('live review requires preflight; archived evidence is only valid in archive mode')
@@ -251,5 +346,6 @@ def main():
         if key not in registry or key==SOURCE:raise ValueError('EXACT_REGISTERED_TARGET_REQUIRED')
         reports,coverage=observe_fleet(registry,[key])
     if source_observation()!=before:raise ValueError('SOURCE_CHANGED_DURING_RESOURCE_REVIEW')
-    print(json.dumps(combine(before['development_head'],registry,reports,code,coverage),sort_keys=True))
+    result=combine(before['development_head'],registry,reports,code,coverage)
+    print(json.dumps(evidence_summary(result) if args.summary else result,sort_keys=True))
 if __name__=='__main__':main()
