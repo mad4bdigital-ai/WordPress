@@ -210,3 +210,15 @@ that specific schema artifact, not the excluded rows, triggers or full
 company recovery. The capture receipt and independent lab result remain
 separate. Run the restore lab only with the documented disposable tmpfs
 container and no company mounts or network.
+
+Staging schema capture v2 accepts 1–32 distinct existing base tables per
+bundle, using one fixed schema-only dump and deterministic sorted table
+names. The dump's observed CREATE TABLE name set must exactly match the
+requested physical scope. Each table's metadata is compared before/after
+capture and recorded in the receipt. The restore lab accepts the expected
+physical table names and checks the exact restored set and zero rows before
+redump. This bound is a per-bundle limit, not a discovery limit. The v2
+receipt replaces the singular table field with tables and per-table digests;
+historical v1 receipts remain unchanged. Foreign-key dependency closure,
+full DDL parity and transactional data backup are not claimed.
+Original reader contention returns a nonauthorizing deferred state.

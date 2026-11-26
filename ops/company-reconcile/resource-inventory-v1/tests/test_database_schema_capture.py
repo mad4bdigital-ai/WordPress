@@ -21,7 +21,7 @@ class CaptureTests(unittest.TestCase):
         for table in ('unknown','--all-databases','items;'):
             with self.assertRaises(ValueError):c.physical_name('wp_',table,self.snapshot)
     def test_fixed_schema_only_command(self):
-        with patch.object(c.subprocess,'run',return_value=Mock(returncode=0,stdout=b'CREATE TABLE items (id INT);\n')) as run:
+        with patch.object(c.subprocess,'run',return_value=Mock(returncode=0,stdout=b'CREATE TABLE `wp_items` (id INT);\n')) as run:
             c.dump_schema({'database_container_id':'a'*64},'wp_items')
             args=run.call_args.args[0]
             self.assertIn('--no-data',args[5]);self.assertIn('--skip-triggers',args[5])
@@ -29,3 +29,17 @@ class CaptureTests(unittest.TestCase):
     def test_failed_dump_rejected(self):
         with patch.object(c.subprocess,'run',return_value=Mock(returncode=1,stdout=b'')):
             with self.assertRaises(ValueError):c.dump_schema({'database_container_id':'a'*64},'wp_items')
+
+    def test_multi_table_scope_sorted_and_exact(self):
+        payload=b'CREATE TABLE `wp_a` (id INT);\nCREATE TABLE `wp_b` (id INT);\n'
+        with patch.object(c.subprocess,'run',return_value=Mock(returncode=0,stdout=payload)) as run:
+            self.assertEqual(c.dump_schema({'database_container_id':'a'*64},['wp_b','wp_a']),payload)
+            self.assertEqual(run.call_args.args[0][-2:],['wp_a','wp_b'])
+    def test_duplicate_and_missing_scope_rejected(self):
+        with self.assertRaises(ValueError):c.table_scope(['wp_a','wp_a'])
+        with self.assertRaises(ValueError):c.table_scope([])
+        with patch.object(c.subprocess,'run',return_value=Mock(returncode=0,stdout=b'CREATE TABLE `wp_a` (id INT);\n')):
+            with self.assertRaises(ValueError):c.dump_schema({'database_container_id':'a'*64},['wp_a','wp_b'])
+    def test_extra_table_rejected(self):
+        with patch.object(c.subprocess,'run',return_value=Mock(returncode=0,stdout=b'CREATE TABLE `wp_a` (id INT);\nCREATE TABLE `wp_b` (id INT);\n')):
+            with self.assertRaises(ValueError):c.dump_schema({'database_container_id':'a'*64},'wp_a')

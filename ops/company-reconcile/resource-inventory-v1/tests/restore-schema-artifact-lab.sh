@@ -16,10 +16,23 @@ done
 q(){ mariadb --no-defaults --socket="$sock" -uroot --batch --skip-column-names "$@"; }
 q -e 'CREATE DATABASE fixture_restore;'
 q fixture_restore
-table=$(q fixture_restore -e 'SHOW TABLES;')
-[[ "$table" =~ ^[A-Za-z0-9_]{1,64}$ ]]
-[[ "$(q fixture_restore -e "SELECT COUNT(*) FROM $table")" == 0 ]]
-echo 'RESTORED_TABLE_COUNT=1'
+names=$(q fixture_restore -e 'SHOW TABLES;' | LC_ALL=C sort)
+mapfile -t tables <<< "$names"
+count=0
+for table in "${tables[@]}";do
+    [[ "$table" =~ ^[A-Za-z0-9_]{1,64}$ ]]
+    [[ "$(q fixture_restore -e "SELECT COUNT(*) FROM $table")" == 0 ]]
+    count=$((count+1))
+done
+[[ "$count" -ge 1 && "$count" -le 32 ]]
+if [[ "$#" -gt 0 ]];then
+    [[ "$#" == "$count" ]]
+    for table in "$@";do [[ "$table" =~ ^[A-Za-z0-9_]{1,64}$ ]];done
+    [[ "$(printf '%s\n' "$@" | LC_ALL=C sort)" == "$(printf '%s\n' "${tables[@]}")" ]]
+else
+    [[ "$count" == 1 ]]
+fi
+echo "RESTORED_TABLE_COUNT=$count"
 echo 'RESTORED_ROW_COUNT=0'
-redump=$(mariadb-dump --no-defaults --socket="$sock" -uroot --no-data --skip-triggers --skip-lock-tables --skip-add-locks --skip-add-drop-table --skip-comments fixture_restore "$table" | sha256sum | cut -d' ' -f1)
+redump=$(mariadb-dump --no-defaults --socket="$sock" -uroot --no-data --skip-triggers --skip-lock-tables --skip-add-locks --skip-add-drop-table --skip-comments fixture_restore "${tables[@]}" | sha256sum | cut -d' ' -f1)
 echo "REDUMP_SHA256=$redump"
