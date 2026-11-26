@@ -350,6 +350,11 @@ explain(wp_set_object_terms($dest2,[$btid],'fixture_bundle_tax'));
 add_post_meta($dest2,$marker,hash('sha256','other-binding'));
 check(is_wp_error($importer->observe_portable_import_identity($bundle,'draft',$bind,$map)),'multiple group markers on destination refused');
 wp_delete_post($dest2,true);wp_delete_post($dest1,true);wp_delete_term($btid,'fixture_bundle_tax');unregister_taxonomy('fixture_bundle_tax');
+$reviewBindings=MAD4B_SCP_Progressive_Operation_Discovery::observe_existing_resource_review_bindings();
+$reviewNames=array_column($reviewBindings,'ability');
+check(in_array('mad4b/content-set-meta',$reviewNames,true)&&in_array('mad4b/taxonomy-set-object-terms',$reviewNames,true),'review catalog references original existing resource selectors');
+check(!in_array('mad4b/content-import-bundle',$reviewNames,true)&&!in_array('mad4b/content-create-post',$reviewNames,true)&&!in_array('mad4b/taxonomy-create-term',$reviewNames,true),'creation contracts not proposed for existing resource review');
+check(count(array_filter($reviewBindings,static fn($r)=>$r['authorizing']||$r['repair_qualified']||$r['target_match_verified']))===0,'catalog references are type-level only');
 check((bool)wp_delete_post($listing,true),'remove only synthetic listing after consumer observation');
 
 $schema=MAD4B_SCP_JetEngine_Definition_Schema::discover();explain($schema);

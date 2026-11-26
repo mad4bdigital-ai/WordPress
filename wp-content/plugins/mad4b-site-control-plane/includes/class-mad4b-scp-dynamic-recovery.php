@@ -217,6 +217,54 @@ final class MAD4B_SCP_Dynamic_Recovery {
 		$delta['journal_comparison']=self::observe_typed_resource_postimage_set($operation_id,$delta['targets']);
 		return $delta;
 	}
+	/** Advisory reconciliation review, deliberately separate from an
+	 * executable recovery plan. No operation is selected for mutation. */
+	public static function plan_cross_storage_review(string $operation_id,array $before,array $after):array {
+		$out=['contract'=>'mad4b.cross-storage-reconciliation-review.v1','state'=>'REVIEW_UNAVAILABLE',
+			'authorizing'=>false,'execution_ready'=>false,'mutation_performed'=>false,'retry_authorized'=>false,
+			'effect_closure_verified'=>false,'snapshot_certified'=>false];
+		if(!current_user_can('manage_options'))return $out;
+		$inspect=self::inspect($operation_id);if(is_wp_error($inspect))return $out;
+		$delta=self::observe_cross_storage_postimage($operation_id,$before,$after);
+		$out['delta_state']=$delta['state'];$out['operation_id']=$inspect['operation_id'];
+		$out['journal_head_sha256']=$inspect['journal_head_sha256'];
+		$out['blockers']=$inspect['blockers'];
+		if(!in_array($delta['state'],['SAME_CANDIDATE_SET_COMPARED','CANDIDATE_MEMBERSHIP_CHANGED'],true)){
+			$out['blockers'][]=$delta['state'];return $out;
+		}
+		$out['blockers']=array_values(array_unique(array_merge($out['blockers'],$delta['before_blockers'],$delta['after_blockers'])));
+		$comparison=$delta['journal_comparison']??null;$current=[];
+		if(is_array($comparison)&&isset($comparison['resources'])&&($comparison['journal_head_sha256']??null)===$inspect['journal_head_sha256'])
+			$current=array_column($comparison['resources'],'state','resource_key');
+		$out['journal_comparison_state']=$comparison['state']??'NOT_COMPARED';
+		require_once __DIR__.'/class-mad4b-scp-progressive-operation-discovery.php';
+		$bindings=MAD4B_SCP_Progressive_Operation_Discovery::observe_existing_resource_review_bindings();
+		$rows=[];
+		foreach($delta['resources'] as $r){
+			$key=$r['resource_key'];$state=$current[$key]??'CURRENT_STATE_UNVERIFIED';
+			$action=match($state){
+				'UNCHANGED_TARGET_MATCH','POSTIMAGE_MATCH'=>'PRESERVE_OBSERVED_STATE',
+				'PREIMAGE_MATCH'=>'REVIEW_ORIGINAL_OPERATION_OUTCOME',
+				'OTHER_PHYSICAL_STATE'=>'REVIEW_CONFLICTING_PHYSICAL_STATE',
+				default=>'REOBSERVE_EXACT_RESOURCE_AND_MEMBERSHIP'
+			};
+			$type=explode(':',$key,2)[0];
+			$refs=in_array($state,['PREIMAGE_MATCH','OTHER_PHYSICAL_STATE'],true)?
+				array_values(array_filter($bindings,static fn($b)=>$b['resource_type']===$type)):[];
+			$rows[]=['resource_key'=>$key,'historical_delta'=>$r['state'],'current_state'=>$state,'review_action'=>$action,
+				'registered_type_references'=>$refs,'exact_repair_operation'=>null,'execution_ready'=>false];
+		}
+		$end=self::inspect($operation_id);
+		if(is_wp_error($end)||$end['journal_head_sha256']!==$inspect['journal_head_sha256']||
+			$bindings!==MAD4B_SCP_Progressive_Operation_Discovery::observe_existing_resource_review_bindings()){
+			$out['blockers'][]='review_basis_changed';return $out;
+		}
+		$out['state']='ADVISORY_REVIEW_PROJECTED';$out['resources']=$rows;
+		$out['before_observation_sha256']=$delta['before_observation_sha256'];$out['after_observation_sha256']=$delta['after_observation_sha256'];
+		$out['target_sha256']=$delta['target_sha256']??null;
+		$out['review_sha256']=hash('sha256',serialize($out));
+		return $out;
+	}
 	public static function plan(array $input){
 		$operation_id=isset($input['operation_id'])?(string)$input['operation_id']:'';
 		$inspect=self::inspect($operation_id);
