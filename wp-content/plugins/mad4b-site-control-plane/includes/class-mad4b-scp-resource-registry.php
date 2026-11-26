@@ -252,10 +252,11 @@ final class MAD4B_SCP_Resource_Registry {
 		return $out;
 	}
 	/** Exact native custom post metadata row (not merged WP meta). */
-	public static function inspect_owned_custom_post_meta(string $id,array $lease):array {
+	public static function inspect_owned_custom_post_meta(string $id,array $lease,?string $field=null):array {
 		global $wpdb;
 		$hold=['state'=>'EXACT_RESOURCE_READBACK_HOLD','authorizing'=>false];
 		$guard='MAD4B_SCP_Database_Transaction_Guard';
+		if($field!==null&&!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$field))return $hold;
 		if(!current_user_can('manage_options')||!preg_match('/^([a-z0-9_-]{1,20}):([1-9][0-9]{0,9})$/D',$id,$m)||
 			!is_callable([$guard,'observe_owned_transaction'])||is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
 		try{
@@ -275,6 +276,7 @@ final class MAD4B_SCP_Resource_Registry {
 				if(!is_string($f)||!isset($c[$f])||in_array($f,['meta_ID','object_ID'],true)||isset($fields[$f]))return $hold;
 				$fields[$f]=true;
 			}
+			if($field!==null&&!isset($fields[$field]))return $hold;
 			$lookup=false;
 			foreach($spec['indexes'] as $i)if((int)$i['Seq_in_index']===1&&$i['Column_name']==='object_ID'&&$i['Sub_part']===null&&
 				strtoupper($i['Index_type'])==='BTREE'&&strtoupper($i['Ignored']??'NO')==='NO'&&strtoupper($i['Visible']??'YES')==='YES')$lookup=true;
@@ -289,7 +291,18 @@ final class MAD4B_SCP_Resource_Registry {
 			ksort($fields,SORT_STRING);
 			$digest=self::digest(['contract'=>'mad4b.jetengine.custom-post-meta-row.v1','identity'=>$id,'table'=>$table,
 				'fields_sha256'=>self::digest($fields),'schema_sha256'=>self::digest([$db->schema,$c]),'row_sha256'=>self::digest($rows[0])]);
-			return ['ownership_scope'=>'unclassified','before_sha256'=>$digest,'resource_manifest_sha256'=>$digest];
+			$out=['ownership_scope'=>'unclassified','before_sha256'=>$digest,'resource_manifest_sha256'=>$digest];
+			// Optional exact field evidence is bound to the same full-row sample.
+			// A column exists in this native store; API routing and write parity
+			// remain separate evidence. Never return a raw value or field-value hash.
+			if($field!==null){
+				if(!array_key_exists($field,$rows[0])||self::native_custom_post_owner($m[1])!==$o)return $hold;
+				$out['field_storage_observation']=['state'=>'DECLARED_PHYSICAL_COLUMN_OBSERVED',
+					'field'=>$field,'fields_sha256'=>self::digest($fields),'column_schema_sha256'=>self::digest($c[$field]),
+					'row_cardinality'=>1,'physical_row_verified'=>true,'field_routing_verified'=>false,
+					'mutation_qualified'=>false,'authorizing'=>false];
+			}
+			return $out;
 		}catch(Throwable $e){return $hold;}
 	}
 	/** Direct, local post dependencies. Candidate membership is not a

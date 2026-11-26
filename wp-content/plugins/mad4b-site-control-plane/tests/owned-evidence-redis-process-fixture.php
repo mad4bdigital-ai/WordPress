@@ -313,6 +313,29 @@ if($phase==='reconcile-postimage'){
   $pre=$reader::observe_committed_resource_set($cmMembers);
   ck($pre['state']==='PHYSICAL_SET_SAMPLE_OBSERVED'&&count($pre['resources'])===4,'mixed custom metadata, post, term and relation observed');
   $customTable=$custom->table();
+  // Exact field projection on the original owned transaction reader.
+  $reg=MAD4B_SCP_Resource_Registry::class;$identity=$cm['resource_id'];
+  ck($reg::inspect_owned_custom_post_meta($identity,[],'fixture_custom')['state']==='EXACT_RESOURCE_READBACK_HOLD','exact field read requires owned transaction');
+  $lease=$guard::begin('fixture_custom_field',['outbox'],true);
+  ck(is_array($lease),'exact field fixture transaction opened');
+  try {
+   $original=$reg::inspect_owned_custom_post_meta($identity,$lease);
+   $fieldBefore=$reg::inspect_owned_custom_post_meta($identity,$lease,'fixture_custom');
+   $f=$fieldBefore['field_storage_observation'];
+   ck($f['state']==='DECLARED_PHYSICAL_COLUMN_OBSERVED'&&$f['row_cardinality']===1&&$f['physical_row_verified'],'declared field matched to exact physical column and row');
+   ck($fieldBefore['before_sha256']===$original['before_sha256']&&$fieldBefore['resource_manifest_sha256']===$original['resource_manifest_sha256']&&!isset($original['field_storage_observation']),'original resource digest and result shape preserved');
+   ck(!$f['field_routing_verified']&&!$f['mutation_qualified']&&!$f['authorizing']&&!isset($f['value'],$f['value_sha256']),'column readback not routing or mutation authorization');
+   foreach(['missing_field','meta_ID','object_ID','fixture_custom`'] as $bad)
+    ck($reg::inspect_owned_custom_post_meta($identity,$lease,$bad)['state']==='EXACT_RESOURCE_READBACK_HOLD','unbound or invalid field rejected '.$bad);
+   ck($wpdb->update($customTable,['fixture_custom'=>'field_fixture_change'],['object_ID'=>$id])===1,'synthetic physical field changed inside owned transaction');
+   $fieldAfter=$reg::inspect_owned_custom_post_meta($identity,$lease,'fixture_custom');
+   ck($fieldAfter['before_sha256']!==$fieldBefore['before_sha256']&&$fieldAfter['field_storage_observation']===$f,'physical row digest changes while field schema remains stable');
+  } finally {ck($guard::rollback($lease)===true,'exact field fixture rolled back');}
+  ck($reg::inspect_owned_custom_post_meta($identity,$lease,'fixture_custom')['state']==='EXACT_RESOURCE_READBACK_HOLD','closed transaction cannot read field evidence');
+  $lease=$guard::begin('fixture_custom_field_verify',['outbox'],true);
+  ck(is_array($lease),'field verification transaction opened');
+  try {ck($reg::inspect_owned_custom_post_meta($identity,$lease,'fixture_custom')===$fieldBefore,'exact physical field observation restored after rollback');}
+  finally {ck($guard::rollback($lease)===true,'field verification transaction closed');}
   ck($wpdb->update($customTable,['fixture_custom'=>'new'],['object_ID'=>$id])===1,'synthetic physical custom metadata changed');
   ck(get_post_meta($id,'fixture_custom',true)==='old','native custom cache remains warm');
   $post=$reader::observe_committed_resource_set($cmMembers);
