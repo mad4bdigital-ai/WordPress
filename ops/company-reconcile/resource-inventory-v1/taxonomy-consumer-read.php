@@ -12,6 +12,16 @@ if (!is_array($fields)) WP_CLI::error('taxonomy_fields_unresolved');
 $matches = array_filter($fields, static function ($field) {
     return ($field['name'] ?? null) === 'excerpt';
 });
+// Preserve relative order and every stored attribute of the sibling definitions.
+$siblings = array_values(array_diff_key($fields, $matches));
+$value_rows = $wpdb->get_var($wpdb->prepare(
+    "SELECT COUNT(*) FROM {$wpdb->termmeta} m
+     WHERE m.meta_key = %s AND EXISTS (
+        SELECT 1 FROM {$wpdb->term_taxonomy} t
+        WHERE t.term_id = m.term_id AND t.taxonomy = %s)",
+    'excerpt', 'good-for'
+));
+if ($wpdb->last_error || $value_rows === null) WP_CLI::error('term_value_read_failed');
 // Co-occurrence only nominates templates for review; it cannot prove a runtime binding.
 $templates = $wpdb->get_var($wpdb->prepare(
     "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id=p.ID
@@ -44,6 +54,9 @@ if (class_exists('Jet_Engine\Query_Builder\Manager')) {
 $terms = get_terms(['taxonomy'=>'good-for','hide_empty'=>true,'number'=>1,'orderby'=>'term_id']);
 $link = !is_wp_error($terms) && $terms ? get_term_link($terms[0]) : null;
 echo wp_json_encode([
+    'sibling_count'=>count($siblings),
+    'sibling_definition_sha256'=>hash('sha256', serialize($siblings)),
+    'stored_value_rows'=>(int)$value_rows,
     'nonempty_term_url'=>is_string($link) ? $link : null,
     'query_count'=>$query_count, 'query_argument_candidates'=>$query_candidates,
     'site_uuid'=>MAD4B_SCP_Site_Profile::site_uuid(), 'origin'=>untrailingslashit(home_url()),
