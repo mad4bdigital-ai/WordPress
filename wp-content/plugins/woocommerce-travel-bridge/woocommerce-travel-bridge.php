@@ -1,12 +1,12 @@
 <?php
 /**
  * Plugin Name: WooCommerce Travel Bridge
- * Description: Lab foundation for mapping travel content to WooCommerce products and booking contracts; preserves legacy ETG integration identifiers.
+ * Description: Lab foundation for mapping travel content to WooCommerce products and booking contracts; with backward-compatible integration identifiers.
  * Version: 0.1.0
  * Requires Plugins: woocommerce
  */
 if (!defined('ABSPATH')) { exit; }
-final class ETG_WooCommerce_Bridge {
+final class Travel_WooCommerce_Bridge {
     const SOURCE_ID = '_etg_source_post_id';
     const SOURCE_TYPE = '_etg_source_post_type';
     const VERSION = '0.1.0';
@@ -34,14 +34,16 @@ final class ETG_WooCommerce_Bridge {
     }
     public static function init() {
         add_action('rest_api_init', static function() {
-            register_rest_route('etg-commerce/v1', '/status', array('methods'=>'GET', 'permission_callback'=>static function(){return current_user_can('manage_woocommerce');}, 'callback'=>static function(){return rest_ensure_response(array('version'=>self::VERSION,'pricing_ready'=>false,'booking_ready'=>false,'hpos_enabled'=>get_option('woocommerce_custom_orders_table_enabled')==='yes','internal_rate_store'=>Travel_Internal_Rate_Store::schema_status()));}));
+            $route = array('methods'=>'GET', 'permission_callback'=>static function(){return current_user_can('manage_woocommerce');}, 'callback'=>static function(){return rest_ensure_response(array('version'=>self::VERSION,'pricing_ready'=>false,'booking_ready'=>false,'hpos_enabled'=>get_option('woocommerce_custom_orders_table_enabled')==='yes','internal_rate_store'=>Travel_Internal_Rate_Store::schema_status()));});
+            register_rest_route('travel-commerce/v1', '/status', $route);
+            register_rest_route('etg-commerce/v1', '/status', $route); // Legacy compatibility.
         });
     }
 }
 
 
 /** Language-independent rate relations and fail-closed pricing input validation. */
-final class ETG_Rate_Domain {
+final class Travel_Rate_Domain {
     public static function canonical_post_id($post_id) {
         $post_id = absint($post_id);
         if (!$post_id || !get_post($post_id)) return new WP_Error('etg_missing_post','Source post is missing');
@@ -76,10 +78,10 @@ final class ETG_Rate_Domain {
     }
 }
 
-add_action('plugins_loaded', array('ETG_WooCommerce_Bridge','init'), 20);
+add_action('plugins_loaded', array('Travel_WooCommerce_Bridge','init'), 20);
 
 /** Deterministic expression evaluator. No eval, PHP execution, functions or arbitrary identifiers. */
-final class ETG_Safe_Formula {
+final class Travel_Safe_Formula {
     private const VARS = ['base','travelers','nights','days','occupancy','extras','tax_rate','fee_rate'];
     public static function controls() {
         $prefix = 'etg-dynamic-pricing-controls_';
@@ -135,17 +137,23 @@ final class ETG_Safe_Formula {
         if (empty($config['pricing_engine_enabled']))return new WP_Error('etg_pricing_disabled','Pricing disabled');
         $key=['tour'=>'tour_formula','property'=>'property_formula','transport'=>'transport_formula'][$service]??null;
         if(!$key)return new WP_Error('etg_service_invalid','Unsupported service');
-        $valid=ETG_Rate_Domain::validate_pricing_controls($config);if(is_wp_error($valid))return $valid;
+        $valid=Travel_Rate_Domain::validate_pricing_controls($config);if(is_wp_error($valid))return $valid;
         return self::calculate((string)($config[$key]??''),$variables);
     }
 }
 
-require_once __DIR__ . '/includes/class-etg-supplier-repricing.php';
+require_once __DIR__ . '/includes/class-travel-supplier-repricing.php';
 
 require_once __DIR__ . "/includes/class-etg-internal-rate-store.php";
 
-require_once __DIR__ . "/includes/class-etg-tour-rate-display.php";
+require_once __DIR__ . "/includes/class-travel-tour-rate-display.php";
 
-require_once __DIR__ . "/includes/class-etg-season-calendar.php";
+require_once __DIR__ . "/includes/class-travel-season-calendar.php";
 
-require_once __DIR__ . "/includes/class-etg-rate-period-mode.php";
+require_once __DIR__ . "/includes/class-travel-rate-period-mode.php";
+
+if (!class_exists('ETG_WooCommerce_Bridge',false)) { class_alias(Travel_WooCommerce_Bridge::class,'ETG_WooCommerce_Bridge'); }
+
+if (!class_exists('ETG_Rate_Domain',false)) { class_alias(Travel_Rate_Domain::class,'ETG_Rate_Domain'); }
+
+if (!class_exists('ETG_Safe_Formula',false)) { class_alias(Travel_Safe_Formula::class,'ETG_Safe_Formula'); }
