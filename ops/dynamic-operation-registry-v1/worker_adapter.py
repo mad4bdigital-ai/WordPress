@@ -165,6 +165,11 @@ def provider_preclaim(index: registry.Registry, plan_store: Path,
         if not isinstance(entry,dict):
             return False
         operation=entry["operation"]
+        # Discovery of a historical plan is not admission to the generic
+        # apply lane. Until the independently reviewed receipt-only adapter
+        # is released, do not claim or reserve this operation.
+        if operation=="company.code.release.receipt.reconcile":
+            return False
         manifest=index.resolve(operation)
         # The Registry owns source verification/import for ALL provider
         # hooks, including legacy Preclaim and new optional capabilities.
@@ -242,6 +247,8 @@ def execute_claimed(original_job: dict, original_pending: dict) -> dict:
                      "FIRST_PARTY_DYNAMIC_REGISTRY_NOT_INSTALLED")
     index=registry.Registry(INSTALLED_REGISTRY)
     candidate=select(index,INSTALLED_PLANS,original_job,original_pending)
+    registry.require(candidate["operation_id"]!="company.code.release.receipt.reconcile",
+                     "RECEIPT_ONLY_SPECIALIZED_EXECUTOR_NOT_ENROLLED")
     authority=admission.fresh_original_312(
         candidate["job_id"],candidate["command_sha256"])
     checked=admission.verify_claimed_312(candidate,authority)
