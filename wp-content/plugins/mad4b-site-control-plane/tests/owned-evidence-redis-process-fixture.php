@@ -412,6 +412,40 @@ if($phase==='reconcile-postimage'){
    ck($rows()===$expectedRows&&get_post_meta($mp,$key,false)===[$v1,$v3,$v1],'selected row changed with sibling rows and IDs intact');
    ck(update_metadata_by_mid('post',$mid2,$v2)===true,'native exact-row inverse succeeds');
    ck($rows()===$before&&get_post_meta($mp,$key,false)===$beforeValues,'native exact-row inverse restores complete physical row set and API values');
+   // Use the existing executor closure lock, not an alternate mutation path.
+   require_once ABSPATH.'cas.php';$lock=new ReflectionMethod(MAD4B_Company_Executor_Time_CAS_V1::class,'lock_rows');
+   ck($reg::inspect_owned_post_meta_row($mp,$key,$mid2,[])['state']==='EXACT_RESOURCE_READBACK_HOLD','exact row evidence requires original transaction');
+   $lease=$guard::begin('fixture_meta_row_lock',['outbox'],true);ck(is_array($lease),'exact row transaction opened');
+   try {
+    ck($lock->invoke(null,$mp),'original executor locks multi-row resource');
+    $rowBefore=$reg::inspect_owned_post_meta_row($mp,$key,$mid2,$lease);
+    ck($rowBefore['state']==='EXACT_POST_META_ROW_OBSERVED'&&$rowBefore['row_count']===3&&!$rowBefore['authorizing']&&!$rowBefore['lock_verified']&&!$rowBefore['mutation_qualified'],'exact row and siblings observed without authority or implied lock');
+    foreach([[$id,$key,$mid2],[$mp,'Fixture_multi',$mid2],[$mp,$key,999999999],[$mp,'fixture_token',$mid2]] as [$pid,$mk,$mid])
+     ck($reg::inspect_owned_post_meta_row($pid,$mk,$mid,$lease)['state']==='EXACT_RESOURCE_READBACK_HOLD','mismatched or sensitive exact row refused');
+    $observer=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);$observer->suppress_errors(true);$observer->query('SET SESSION innodb_lock_wait_timeout=1');
+    try {
+     foreach([$mid2,$mid3] as $mid){
+      ck($observer->query('START TRANSACTION')!==false,'independent metadata lock probe starts');
+      $locked=$observer->get_var($observer->prepare("SELECT meta_id FROM {$wpdb->postmeta} WHERE meta_id=%d FOR UPDATE",$mid));
+      ck($locked===null&&stripos($observer->last_error,'Lock wait timeout')!==false,'original resource lock blocks independent metadata row writer');
+      $observer->query('ROLLBACK');
+     }
+    } finally {$observer->close();}
+    ck(update_metadata_by_mid('post',$mid2,$v3)===true,'native row mutation inside original owned transaction');
+    $changed=$reg::inspect_owned_post_meta_row($mp,$key,$mid2,$lease);
+    ck($changed['identity_sha256']===$rowBefore['identity_sha256']&&$changed['row_state_sha256']!==$rowBefore['row_state_sha256']&&$changed['sibling_set_sha256']!==$rowBefore['sibling_set_sha256'],'row identity stable and exact state digests change');
+    ck(update_metadata_by_mid('post',$mid2,$v2)===true,'native row inverse inside original transaction');
+    ck($reg::inspect_owned_post_meta_row($mp,$key,$mid2,$lease)===$rowBefore,'row inverse restores exact physical digests');
+    ck(update_metadata_by_mid('post',$mid3,$v3)===true,'synthetic sibling row changes independently');
+    $changed=$reg::inspect_owned_post_meta_row($mp,$key,$mid2,$lease);
+    ck($changed['row_state_sha256']===$rowBefore['row_state_sha256']&&$changed['sibling_set_sha256']!==$rowBefore['sibling_set_sha256'],'sibling drift detected even when target value unchanged');
+   } finally {ck($guard::rollback($lease)===true,'original multi-row transaction rolled back');}
+   ck($reg::inspect_owned_post_meta_row($mp,$key,$mid2,$lease)['state']==='EXACT_RESOURCE_READBACK_HOLD','closed transaction rejects exact row read');
+   // The API may cache uncommitted values. Verify physical rollback first,
+   // then invalidate only the disposable target cache before API comparison.
+   ck($rows()===$before,'transaction rollback restores complete physical row set');
+   wp_cache_delete($mp,'post_meta');ck(get_post_meta($mp,$key,false)===$beforeValues,'targeted cache refresh matches rolled-back rows');
+
   } finally {wp_set_current_user($previousUser);}
   ck($wpdb->update($customTable,['fixture_custom'=>'new'],['object_ID'=>$id])===1,'synthetic physical custom metadata changed');
   ck(get_post_meta($id,'fixture_custom',true)==='old','native custom cache remains warm');

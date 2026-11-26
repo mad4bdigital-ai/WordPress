@@ -87,6 +87,47 @@ final class MAD4B_SCP_Resource_Registry {
 		$out['observation_sha256'] = self::digest( $out );
 		return $out;
 	}
+	/** Internal exact core postmeta row and sibling-set observation. No raw values,
+	 * locks, mutation or inference that metadata filters use this physical store.
+	 * Caller must own the original transaction; this is not an executor or CAS.
+	 */
+	public static function inspect_owned_post_meta_row(int $postId,string $key,int $metaId,array $lease):array {
+		global $wpdb;
+		$hold=['state'=>'EXACT_RESOURCE_READBACK_HOLD','authorizing'=>false];
+		$guard='MAD4B_SCP_Database_Transaction_Guard';
+		if($postId<1||$metaId<1||!preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,190}$/D',$key)||
+			!current_user_can('manage_options')||!current_user_can('read_post',$postId)||
+			!is_callable(['MAD4B_SCP_Policy','is_sensitive_database_column'])||MAD4B_SCP_Policy::is_sensitive_database_column($key)||
+			!is_callable([$guard,'observe_owned_transaction'])||is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
+		try {
+			if(!is_callable(['MAD4B_SCP_Schema','wordpress_resource_storage_status']))return $hold;
+			$storage=MAD4B_SCP_Schema::wordpress_resource_storage_status();
+			if(empty($storage['ready']))return $hold;
+			$post=$wpdb->get_row($wpdb->prepare("SELECT ID,post_type FROM {$wpdb->posts} WHERE ID=%d",$postId),ARRAY_A);
+			if($wpdb->last_error||(string)($post['ID']??'')!==(string)$postId)return $hold;
+			$type=$post['post_type']??'';$definition=get_post_type_object($type);
+			if(!$definition||!$definition->public||in_array($type,['shop_order','shop_order_refund','shop_coupon','fluentform','fluentform_submissions','attachment'],true))return $hold;
+			// Use native collation for the candidate set, then reject aliases with
+			// nonidentical key bytes. SQL hashes avoid loading value payloads.
+			$rows=$wpdb->get_results($wpdb->prepare("SELECT meta_id,post_id,meta_key,OCTET_LENGTH(meta_value) AS value_bytes,SHA2(meta_value,256) AS value_digest FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s ORDER BY meta_id LIMIT 451",$postId,$key),ARRAY_A);
+			if($wpdb->last_error||!is_array($rows)||!$rows||count($rows)>450)return $hold;
+			$set=[];$selected=null;$bytes=0;
+			foreach($rows as $row){
+				$mid=(string)($row['meta_id']??'');$n=(string)($row['value_bytes']??'');$hash=$row['value_digest']??null;
+				if(!preg_match('/^[1-9][0-9]{0,19}$/D',$mid)||(string)($row['post_id']??'')!==(string)$postId||($row['meta_key']??null)!==$key||
+					!preg_match('/^[0-9]{1,7}$/D',$n)||!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash)||isset($set[$mid]))return $hold;
+				$bytes+=(int)$n;if($bytes>2097152)return $hold;
+				$set[$mid]=[$mid,$n,$hash];if($mid===(string)$metaId)$selected=$set[$mid];
+			}
+			if($selected===null||is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
+			$identity=['contract'=>'mad4b.wordpress-postmeta-row.v1','site'=>home_url('/'),'blog_id'=>get_current_blog_id(),
+				'table'=>$wpdb->postmeta,'post_id'=>(string)$postId,'post_type'=>$type,'meta_key'=>$key];
+			return ['state'=>'EXACT_POST_META_ROW_OBSERVED','identity_sha256'=>self::digest([$identity,(string)$metaId]),
+				'row_state_sha256'=>self::digest([$identity,$selected]),'sibling_set_sha256'=>self::digest([$identity,array_values($set)]),
+				'row_count'=>count($set),'physical_storage_verified'=>true,'field_routing_verified'=>false,
+				'lock_verified'=>false,'mutation_qualified'=>false,'authorizing'=>false];
+		}catch(Throwable $e){return $hold;}
+	}
 	/** Exact registered CCT physical row, only inside an original owned
 	 * transaction. No native CRUD, cache fill or arbitrary table input.
 	 */
