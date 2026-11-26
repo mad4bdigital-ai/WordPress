@@ -194,6 +194,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 					$fields = self::decoded( $r['meta_fields'] ?? array() );
 					if ( is_array( $fields ) ) self::fields( $edges, $key, $fields );
 					$args = self::decoded( $r['args'] ?? array() );
+					if ( 'relation' === $family && is_array( $args ) ) self::edge( $edges, $key, 'relation', 'id', $args['parent_rel'] ?? '', 'parent_rel', 'native_parent_relation' );
 					if ( 'relation' === $family && is_array( $args ) ) foreach ( array( 'parent_object', 'child_object' ) as $control ) {
 						$parts = explode( '::', (string) ( $args[$control] ?? '' ) );
 						$kind = array( 'posts'=>'post_type', 'terms'=>'taxonomy', 'cct'=>'content_type' )[$parts[0]] ?? '';
