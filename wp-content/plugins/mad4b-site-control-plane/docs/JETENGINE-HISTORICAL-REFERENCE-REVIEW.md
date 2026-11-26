@@ -352,3 +352,34 @@ not evidence of actual cross-language or cross-user data leakage.
 The next cache qualification step requires isolated cache-backed
 context switching and expected-result comparison, including nested
 dependencies and invalidation. No live policy, merge or deployment.
+
+## Isolated native cache behavior — phase 43
+
+The independent fixture uses the existing isolated runner pattern:
+copied WordPress core and JetEngine only, disposable resource_fixture
+database over a Unix socket, network disabled, no production config,
+data, persistent object cache, or credentials. The first two runs
+failed because the empty native query inventory had not loaded the
+factory. The final run uses the native Manager::include_factory and
+Query_Factory to initialize the query classes.
+
+A synthetic get_terms_args filter represents a context-sensitive
+downstream restriction absent from the native query arguments. Native
+Terms_Query with identical arguments returns term A in context A.
+The same key returns the cached term A in context B, while a cache-off
+native query returns term B. This reproduces a contextual cache
+collision in a synthetic, request-local WordPress cache, not in live
+WPML or Redis.
+
+Explicit fixture-only cache_group separation yields correct cold and
+warm results for A and B, including A after B, with native hit
+observations. Explicit distinct object_ids already yield different
+native keys and correct results, so blindly adding every context
+dimension to every key is not justified.
+
+Final isolated run: 15/15 checks passed. No actual language plugin,
+persistent cross-request cache, nested query invalidation, or
+production policy admission was tested. No live data or cache changed.
+No merge or deployment. The next qualification must establish actual
+context dimensions per provider, safe scoped invalidation and
+persistent-cache compatibility before activation.
