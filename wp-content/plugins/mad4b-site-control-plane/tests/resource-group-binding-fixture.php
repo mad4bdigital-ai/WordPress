@@ -280,5 +280,42 @@ if(is_file(ABSPATH.'wp-content/plugins/woocommerce/woocommerce.php')){
  }finally{remove_filter('woocommerce_order_data_store',$override,10000);}
  check($read()['commerce_selection']['selected'][1]['mode']==='ORDER_HPOS','removing override restores native HPOS observation');
 
+ // Synthetic draft/pending commerce only; no checkout, payment or real delivery.
+ $trace=function($label,$fn)use($wpdb){
+  $events=[];$overflow=false;
+  $record=static function($kind,$name)use(&$events,&$overflow){if(count($events)>=4096){$overflow=true;return;}$events[]=['kind'=>$kind,'name'=>$name];};
+  $query=static function($sql)use($wpdb,$record){
+   if(preg_match('/^\s*(?:INSERT(?: IGNORE)? INTO|UPDATE|DELETE FROM|REPLACE INTO)\s+`?([A-Za-z0-9_]+)`?/i',$sql,$m)&&str_starts_with($m[1],$wpdb->prefix))$record('table',substr($m[1],strlen($wpdb->prefix)));
+   return $sql;
+  };
+  $hook=static function($name)use($record){if(is_string($name)&&preg_match('/^woocommerce_(?:before|after|new|update|delete|order|product)/',$name))$record('hook',$name);};
+  $mail=static function($pre)use($record){$record('external','mail_attempt');return false;};
+  $http=static function($pre)use($record){$record('external','http_attempt');return new WP_Error('fixture_http_blocked');};
+  add_filter('query',$query);add_action('all',$hook);add_filter('pre_wp_mail',$mail,999);add_filter('pre_http_request',$http,999);
+  try{$result=$fn();}finally{remove_filter('query',$query);remove_action('all',$hook);remove_filter('pre_wp_mail',$mail,999);remove_filter('pre_http_request',$http,999);}
+  $o=MAD4B_SCP_Resource_Registry::summarize_effect_observation($events);
+  check(!$overflow&&!$o['truncated']&&!$o['invalid_events']&&!$o['effect_closure_verified'],'bounded effect trace '.$label);
+  echo 'EFFECT '.$label.' '.wp_json_encode(['tables'=>array_keys($o['tables']),'hooks'=>array_keys($o['hooks']),'external_attempts'=>$o['external_attempts']]).PHP_EOL;
+  return [$result,$o];
+ };
+ update_option('woocommerce_custom_orders_table_data_sync_enabled','no');
+ [$product,$effect]=$trace('product-create',static function(){
+  $p=new WC_Product_Simple();$p->set_name('Fixture product');$p->set_status('draft');$p->set_regular_price('20');$p->set_manage_stock(true);$p->set_stock_quantity(10);$p->save();return $p;
+ });
+ check($product->get_id()>0&&isset($effect['tables']['posts'],$effect['tables']['postmeta'],$effect['tables']['wc_product_meta_lookup']),'native product write reaches lookup beyond primary tables');
+ foreach(['no'=>'CPT','yes'=>'HPOS'] as $enabled=>$mode){
+  update_option('woocommerce_custom_orders_table_enabled',$enabled);
+  [$order,$effect]=$trace('order-create-'.$mode,static function()use($product){
+   $o=new WC_Order();$o->set_status('pending');$o->set_created_via('fixture');$o->set_currency('USD');$o->set_billing_first_name('Fixture');
+   $item=new WC_Order_Item_Product();$item->set_product($product);$item->set_quantity(1);$item->set_subtotal('20');$item->set_total('20');$o->add_item($item);$o->set_total('20');$o->save();return $o;
+  });
+  check($order->get_id()>0&&isset($effect['tables']['woocommerce_order_items'],$effect['tables']['woocommerce_order_itemmeta']),'native '.$mode.' order reaches item stores');
+  check(isset($effect['tables'][$enabled==='yes'?'wc_orders':'posts']),'native '.$mode.' order reaches selected primary store');
+  [$note,$effect]=$trace('order-note-'.$mode,static fn()=>$order->add_order_note('Fixture internal note',0,false));
+  check($note>0&&isset($effect['tables']['comments']),'native '.$mode.' internal note reaches comments');
+  check((string)$wpdb->get_var($wpdb->prepare("SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s",$product->get_id(),'_stock'))==='10','pending fixture order preserves physical stock '.$mode);
+  check($order->get_status()==='pending'&&!$order->get_date_paid(),'no paid state '.$mode);
+ }
+
 }
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;

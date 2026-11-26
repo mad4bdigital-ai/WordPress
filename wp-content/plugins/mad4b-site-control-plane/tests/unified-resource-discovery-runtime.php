@@ -135,3 +135,11 @@ $GLOBALS['families']=[array_replace($one,['family'=>'commerce_data_store','nativ
 $r=$c::resource_operation_catalog();$m=$r['operations'][0]['action_store_observation'];
 ck($m['count']===2&&!$m['entries'][0]['loaded']&&$m['entries'][0]['source_sha256']===null,'unloaded future store not autoloaded');
 ck(in_array('possible_commercial_effect',$m['entries'][1]['effect_hints'])&&!$m['selected_runtime_store_verified'],'commerce declaration is not resolved store proof');
+
+$e=MAD4B_SCP_Resource_Registry::summarize_effect_observation([
+ ['kind'=>'table','name'=>'postmeta'],['kind'=>'table','name'=>'postmeta'],
+ ['kind'=>'hook','name'=>'woocommerce_after_order_object_save'],['kind'=>'external','name'=>'mail_attempt'],
+ ['kind'=>'table','name'=>'bad sql value'],['kind'=>'external','name'=>'https://fixture.invalid/private']]);
+ck($e['tables']===['postmeta'=>2]&&$e['external_attempts']===['mail_attempt'=>1]&&$e['invalid_events']===2,'bounded effect observation aggregates identifiers only');
+ck(!$e['authorizing']&&!$e['committed_effects_verified']&&!$e['effect_closure_verified'],'attempts never certify effect closure');
+ck(MAD4B_SCP_Resource_Registry::summarize_effect_observation(array_fill(0,4097,['kind'=>'table','name'=>'posts']))['truncated'],'effect observation truncation explicit');

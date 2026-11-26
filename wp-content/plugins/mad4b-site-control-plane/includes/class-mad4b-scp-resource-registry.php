@@ -157,6 +157,28 @@ final class MAD4B_SCP_Resource_Registry {
 		} catch ( Throwable $e ) { ++$errors; }
 		return array( 'instances' => count( $seen ), 'truncated' => $truncated, 'errors' => $errors );
 	}
+	/** Normalize caller-observed effect events. Pure, no registration or
+	 * execution. Observed statement attempts are not committed effects.
+	 * Hook names are not evidence of successful external delivery.
+	 */
+	public static function summarize_effect_observation( array $events ): array {
+		$tables=array(); $hooks=array(); $external=array(); $invalid=0;
+		$truncated=count($events)>4096;
+		foreach(array_slice($events,0,4096) as $event){
+			if(!is_array($event)||count($event)!==2||!is_string($event['kind']??null)||!is_string($event['name']??null)){++$invalid;continue;}
+			$kind=$event['kind'];$name=$event['name'];
+			if($kind==='table'&&preg_match('/^[a-zA-Z0-9_]{1,64}$/D',$name))$tables[$name]=($tables[$name]??0)+1;
+			elseif($kind==='hook'&&preg_match('/^[a-zA-Z0-9_\/-]{1,120}$/D',$name))$hooks[$name]=($hooks[$name]??0)+1;
+			elseif($kind==='external'&&in_array($name,array('mail_attempt','http_attempt'),true))$external[$name]=($external[$name]??0)+1;
+			else ++$invalid;
+		}
+		foreach(array(&$tables,&$hooks,&$external) as &$group)ksort($group,SORT_STRING);unset($group);
+		$out=array('contract'=>'mad4b.resource-effect-observation.v1','basis'=>'caller_observed_attempts',
+			'tables'=>$tables,'hooks'=>$hooks,'external_attempts'=>$external,'invalid_events'=>$invalid,
+			'truncated'=>$truncated,'committed_effects_verified'=>false,'effect_closure_verified'=>false,'authorizing'=>false);
+		$out['observation_sha256']=self::digest($out);
+		return $out;
+	}
 	/** Observe the provider selection filter without constructing arbitrary
 	 * stores. The result is a selection candidate, not an execution receipt.
 	 */
