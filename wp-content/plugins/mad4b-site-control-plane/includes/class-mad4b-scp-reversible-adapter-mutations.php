@@ -314,7 +314,7 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 		if($pre!==$read()){$out['state']='JOURNAL_REVIEW_CHANGED';return $out;}
 		$out['state']='LOCAL_JOURNAL_AND_AUDIT_MATCH';$out['mutation_id']=$mutation;$out['preimage_review_sha256']=$pre['review_sha256'];
 		$out['audit_receipt_sha256']=$audit['receipt_sha256'];$out['audit_head_sha256']=$audit['audit_head_sha256'];
-		foreach(['receipt_sequence','audit_head_sequence','later_audit_event_count','later_audit_review_required','later_mutation_conflicts_excluded'] as $k)$out[$k]=$audit[$k];
+		foreach(['receipt_sequence','audit_head_sequence','later_audit_event_count','later_audit_review_required','later_mutation_conflicts_excluded','suffix_review'] as $k)$out[$k]=$audit[$k];
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
 	public static function can_undo_record( array $record ) {

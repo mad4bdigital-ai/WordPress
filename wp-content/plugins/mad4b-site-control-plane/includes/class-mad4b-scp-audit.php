@@ -209,7 +209,39 @@ final class MAD4B_SCP_Audit {
 		$out['receipt_sequence']=$sequence;$out['audit_head_sequence']=$end;$out['later_audit_event_count']=$end-$sequence;
 		$out['later_audit_review_required']=$end>$sequence;
 		// Audit order describes recorded events, not execution order or full coverage.
-		$out['later_mutation_conflicts_excluded']=false;return $out;
+		$out['later_mutation_conflicts_excluded']=false;
+		$out['suffix_review']=self::observe_receipt_suffix($entry,$head,$mutation,$targetId);
+		if($head!==self::storage_status())return ['state'=>'AUDIT_REVIEW_CHANGED','authorizing'=>false,'external_anchor_verified'=>false];
+		return $out;
+	}
+
+	/** Review recorded identifier hints only, within the already verified head.
+	 * Neither a matching identifier nor an absent identifier proves an effect. */
+	private static function observe_receipt_suffix(array $entry,array $head,string $mutation,string $targetId):array {
+		global $wpdb;
+		$out=['state'=>'AUDIT_SUFFIX_UNAVAILABLE','complete'=>false,'effect_scope_verified'=>false,'authorizing'=>false];
+		$start=$entry['sequence'];$end=$head['head_sequence'];
+		if($end-$start>256){$out['state']='AUDIT_SUFFIX_REVIEW_BOUND_EXCEEDED';return $out;}
+		$t=MAD4B_SCP_Schema::tables();
+		$rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$t['audit_events']} WHERE chain_name=%s AND sequence>%d AND sequence<=%d ORDER BY sequence ASC LIMIT 256",self::CHAIN,$start,$end),ARRAY_A);
+		if($wpdb->last_error||!is_array($rows)||count($rows)!==$end-$start)return $out;
+		$resource=preg_match('/^([1-9][0-9]*):.+$/D',$targetId,$m)?$m[1]:null;
+		$counts=['same_mutation_reference'=>0,'exact_target_identifier'=>0,'related_resource_identifier'=>0,'other_identifier'=>0,'unscoped_event'=>0];
+		$previous=$entry['entry_hash'];$seq=$start;
+		foreach($rows as $row){
+			$e=MAD4B_SCP_Audit_Integrity::row_to_entry($row);
+			if(!is_array($e)||$e['sequence']!==++$seq||$e['previous_hash']!==$previous||$e['entry_hash']!==MAD4B_SCP_Audit_Integrity::entry_hash($e))return $out;
+			$previous=$e['entry_hash'];$s=$e['summary'];$id=$s['target_id']??null;$post=$s['post_id']??null;
+			if(($s['mutation_id']??null)===$mutation||($s['parent_mutation_id']??null)===$mutation||($s['recovery_mutation_id']??null)===$mutation)$kind='same_mutation_reference';
+			elseif(is_string($id)&&$id===$targetId)$kind='exact_target_identifier';
+			elseif($resource!==null&&($post===$resource||$id===$resource||(is_string($id)&&str_starts_with($id,$resource.':'))))$kind='related_resource_identifier';
+			elseif((is_string($id)&&$id!=='')||(is_string($post)&&$post!==''))$kind='other_identifier';
+			else $kind='unscoped_event';
+			$counts[$kind]++;
+		}
+		if($seq!==$end||$previous!==$head['head_entry_hash'])return $out;
+		$out['state']='AUDIT_SUFFIX_IDENTIFIERS_OBSERVED';$out['complete']=true;$out['counts']=$counts;
+		$out['suffix_sha256']=hash('sha256',serialize([$entry['entry_hash'],$previous,$counts]));return $out;
 	}
 
 	public static function tail( $limit = 50 ) {

@@ -703,6 +703,18 @@ try {
  check($laterJoint['state']==='LOCAL_HISTORICAL_INPUT_BASIS_MATCH'&&$laterJoint['later_audit_event_count']===1&&$laterJoint['later_audit_review_required']&&!$laterJoint['later_mutation_conflicts_excluded']&&!$laterJoint['authorizing'],'later audit activity propagated without inferring mutation conflict');
  check($laterJoint['review_sha256']!==$joint['review_sha256']&&$jointReview()===$laterJoint,'later audit head invalidates previous review fingerprint');
 
+ check($joint['suffix_review']['complete']&&array_sum($joint['suffix_review']['counts'])===0&&!$joint['suffix_review']['effect_scope_verified'],'empty verified suffix remains nonauthorizing');
+ check($laterJoint['suffix_review']['counts']['unscoped_event']===1&&!$laterJoint['suffix_review']['effect_scope_verified'],'unscoped audit event remains unresolved');
+ explain(MAD4B_SCP_Audit::record('fixture/observation',['target_id'=>$saved['target_id']]));
+ explain(MAD4B_SCP_Audit::record('fixture/observation',['post_id'=>$tour]));
+ explain(MAD4B_SCP_Audit::record('fixture/observation',['target_id'=>'other-resource']));
+ explain(MAD4B_SCP_Audit::record('fixture/observation',['mutation_id'=>$metaMutation]));
+ $classified=$jointReview();$suffix=$classified['suffix_review'];
+ check($suffix['state']==='AUDIT_SUFFIX_IDENTIFIERS_OBSERVED'&&$suffix['complete']&&$suffix['counts']===['same_mutation_reference'=>1,'exact_target_identifier'=>1,'related_resource_identifier'=>1,'other_identifier'=>1,'unscoped_event'=>1],'verified suffix distinguishes five identifier relations');
+ check($classified['later_audit_event_count']===5&&array_sum($suffix['counts'])===5&&!$classified['later_mutation_conflicts_excluded']&&!$suffix['effect_scope_verified'],'identifier classification does not infer actual effect or conflict closure');
+ check($jointReview()===$classified&&$classified['review_sha256']!==$laterJoint['review_sha256'],'suffix classification stable and bound to new audit head');
+
+
 
 
  $wpdb->update($mutations,['rollback_payload'=>$metaPayload,'rollback_payload_sha256'=>hash('sha256',$metaPayload)],['mutation_id'=>$metaMutation]);

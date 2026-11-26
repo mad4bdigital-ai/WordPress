@@ -454,7 +454,7 @@ final class MAD4B_SCP_Dynamic_Recovery {
 		$out['historical_state_sha256']=$pre['recorded_before_sha256'];$out['current_state_sha256']=$basis['native_state_sha256'];
 		$out['current_value_sha256']=$basis['native_value_sha256'];$out['field_review_sha256']=$field['review_sha256'];$out['input_basis_sha256']=$basis['review_sha256'];
 		$out['audit_review_sha256']=$audit['review_sha256'];$out['roles_sha256']=$roles[0]['roles_sha256'];
-		foreach(['receipt_sequence','audit_head_sequence','later_audit_event_count','later_audit_review_required'] as $k)$out[$k]=$audit[$k];
+		foreach(['receipt_sequence','audit_head_sequence','later_audit_event_count','later_audit_review_required','suffix_review'] as $k)$out[$k]=$audit[$k];
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
 
