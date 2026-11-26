@@ -42,6 +42,11 @@ final class MAD4B_Component_Selling_Basis_V1 {
   $mode=(string)get_post_meta($id,'tour_mode',true);
   return in_array($mode,['tour','cruise_tour','activity','extra_trip'],true)?$mode:'tour';
  }
+ private static function pricing_policy(string $key) {
+  if(!function_exists('shared_product_pricing_policy_observation_v1'))return get_option(self::PAGE.'_'.$key,'');
+  $r=shared_product_pricing_policy_observation_v1($key,'');
+  return $r['state']==='unverified'?new WP_Error('component_basis_pricing_storage_unverified'):$r['value'];
+ }
  private static function allowed_currency($v):string {
   $s=is_scalar($v)?strtoupper(trim((string)$v)):'';
   return preg_match('/^[A-Z]{3}$/D',$s)&&
@@ -141,7 +146,8 @@ final class MAD4B_Component_Selling_Basis_V1 {
    if($currencyRaw===''){
     // JetEngine Dynamic Pricing is the explicit company selling-currency policy.
     // It is NOT a WCML display currency or an FX conversion instruction.
-    $candidate=get_option(self::PAGE.'_default_currency','');
+    $candidate=self::pricing_policy('default_currency');
+    if($candidate instanceof WP_Error)return $candidate;
     if(!is_scalar($candidate))return new WP_Error('component_basis_dynamic_currency_policy_invalid');
     $candidate=trim((string)$candidate);
     if($candidate!==''){
@@ -166,17 +172,20 @@ final class MAD4B_Component_Selling_Basis_V1 {
   }
   if($unitRaw===''){
    // No globally forced per-person unit: each component inherits its mode.
-   $candidate=get_option(self::PAGE.'_component_sale_unit_'.$mode,'');
+   $candidate=self::pricing_policy('component_sale_unit_'.$mode);
+   if($candidate instanceof WP_Error)return $candidate;
    if(!is_scalar($candidate))return new WP_Error('component_basis_mode_policy_invalid');
    $candidate=trim((string)$candidate);
    if($candidate!==''){$unitRaw=$candidate;$unitSource='dynamic_pricing_mode';}
    else{
-    $candidate=get_option(self::PAGE.'_component_sale_unit_'.$kind,'');
+    $candidate=self::pricing_policy('component_sale_unit_'.$kind);
+    if($candidate instanceof WP_Error)return $candidate;
     if(!is_scalar($candidate))return new WP_Error('component_basis_kind_policy_invalid');
     $candidate=trim((string)$candidate);
     if($candidate!==''){$unitRaw=$candidate;$unitSource='dynamic_pricing_component';}
     else{
-      $candidate=get_option(self::PAGE.'_component_sale_unit_default','');
+      $candidate=self::pricing_policy('component_sale_unit_default');
+      if($candidate instanceof WP_Error)return $candidate;
       // A company-wide unit cannot override the domain's own glossary
       // unless that unit actually belongs to its pricing kind.
       $candidate=is_scalar($candidate)?trim((string)$candidate):'';
@@ -252,17 +261,20 @@ final class MAD4B_Component_Selling_Basis_V1 {
   $unit=$explicitUnit;
   $unitOrigin=$unit!==''?'explicit_source':'';
   if($unit===''){
-   $x=get_option(self::PAGE.'_component_sale_unit_'.$mode,'');
+   $x=self::pricing_policy('component_sale_unit_'.$mode);
+   if($x instanceof WP_Error)return $x;
    $unit=is_scalar($x)?trim((string)$x):'';
    if($unit!=='')$unitOrigin='dynamic_pricing_mode';
   }
   if($unit===''){
-   $x=get_option(self::PAGE.'_component_sale_unit_'.$kind,'');
+   $x=self::pricing_policy('component_sale_unit_'.$kind);
+   if($x instanceof WP_Error)return $x;
    $unit=is_scalar($x)?trim((string)$x):'';
    if($unit!=='')$unitOrigin='dynamic_pricing_component';
   }
   if($unit===''){
-   $x=get_option(self::PAGE.'_component_sale_unit_default','');
+   $x=self::pricing_policy('component_sale_unit_default');
+   if($x instanceof WP_Error)return $x;
    $x=is_scalar($x)?trim((string)$x):'';
    if(in_array($x,self::UNITS[$kind],true)){$unit=$x;$unitOrigin='dynamic_pricing_company';}
   }

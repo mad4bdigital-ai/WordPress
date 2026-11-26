@@ -115,3 +115,25 @@ function shared_product_pricing_controls_raw_v1(): array {
     }
     return $out;
 }
+
+/** Read only the existing selling/fulfillment policy family from the native storage.
+ * Runtime-added fields have known logical roles even before factory registration.
+ * An ambiguous definition is not an invitation to read the legacy namespace.
+ */
+function shared_product_pricing_policy_observation_v1(string $key,$default=''): array {
+    $known=['default_currency','booking_fulfillment_mode','component_sale_unit_default',
+        'component_sale_unit_tour','component_sale_unit_cruise_tour','component_sale_unit_activity',
+        'component_sale_unit_extra_trip','component_sale_unit_accommodation',
+        'component_sale_unit_transport','component_sale_unit_guide','component_sale_unit_woocommerce'];
+    $inventory=shared_product_pricing_field_inventory_v1();
+    if($inventory===null)return ['state'=>'unverified','source'=>null,'value'=>$default];
+    if(!in_array($key,$known,true) && !(preg_match('/^component_sale_unit_[a-z0-9_-]+$/D',$key)
+        && in_array($key,$inventory['effective_names'],true)))
+        return ['state'=>'unregistered','source'=>null,'value'=>$default];
+    $slug=$inventory['slug'];
+    $separate=$inventory['storage_type']==='separate';
+    $physical=$separate?($inventory['option_prefix']?$slug.'_'.$key:$key):$slug;
+    $stored=get_option($physical,$default);
+    $value=$separate?$stored:(is_array($stored)&&array_key_exists($key,$stored)?$stored[$key]:$default);
+    return ['state'=>'observed','source'=>$physical,'value'=>$value];
+}

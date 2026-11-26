@@ -130,8 +130,10 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         // the original physical option as a standalone compatibility reader.
         $owner = class_exists('MAD4B_Booking_Fulfillment_Policy_V1', false)
             && is_callable(['MAD4B_Booking_Fulfillment_Policy_V1', 'global_mode']);
-        $policy = $owner ? MAD4B_Booking_Fulfillment_Policy_V1::global_mode()
-            : get_option(self::BOOKING_OPTION, 'inquiry_only');
+        $observation = $owner && is_callable(['MAD4B_Booking_Fulfillment_Policy_V1','global_observation'])
+            ? MAD4B_Booking_Fulfillment_Policy_V1::global_observation() : null;
+        $policy = $observation !== null ? $observation['mode'] : ($owner
+            ? MAD4B_Booking_Fulfillment_Policy_V1::global_mode() : get_option(self::BOOKING_OPTION, 'inquiry_only'));
         if (!is_string($policy) || !in_array($policy, ['inquiry_only', 'request_to_book', 'instant_booking'], true)) {
             $policy = 'inquiry_only';
         }
@@ -144,7 +146,7 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return [
             'contract' => 'mad4b.company-runtime-capability.readonly.v1',
             'runtime_mode' => $mode,
-            'booking_policy_source' => self::BOOKING_OPTION,
+            'booking_policy_source' => $observation !== null ? $observation['source'] : self::BOOKING_OPTION,
             'booking_policy' => $policy,
             'readiness' => [
                 'native_price_display' => $read,
