@@ -447,7 +447,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
     }
 
     /** Original resource-family declarations in the existing discovery surface.
-     * No resource inventory callback, remote target read or host report import.
+     * No resource inventory callback or remote target read; historical evidence is descriptive.
      */
     public static function resource_operation_catalog():array {
         $base=['state'=>'RESOURCE_REGISTRY_UNAVAILABLE','operations'=>[],'authorizing'=>false,
@@ -482,14 +482,20 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
             $row['operation_binding_state']=$links?'REGISTERED_DESCRIPTOR_REFERENCES':'NO_BINDING_OBSERVED';
             $linked+=(int)(bool)$links;
         }unset($row);
+        $family_count=count($rows);
+        require_once __DIR__.'/class-mad4b-scp-resource-host-evidence.php';
+        $host=MAD4B_SCP_Resource_Host_Evidence::observe();
+        $rows=array_merge($rows,$host['rows']);
         usort($rows,static fn($a,$b)=>strcmp($a['id'],$b['id']));
         return array_replace($base,['state'=>'RESOURCE_FAMILIES_OBSERVED','operations'=>$rows,
-            'resource_source_coverage'=>['scope'=>'current_site_only','family_count'=>count($rows),
+            'unified_host_review_observed'=>$host['state']==='HISTORICAL_REVIEW_OBSERVED',
+            'resource_source_coverage'=>['scope'=>'current_site_only','family_count'=>$family_count,
                 'families_with_registered_bindings'=>$linked,
                 'conflict_count'=>count((array)($source['conflicts']??[])),
                 'invalid_declarations'=>(int)($source['invalid_declarations']??0),
                 'registry_sha256'=>$source['registry_sha256']??null,
-                'host_review_state'=>'NOT_OBSERVED']]);
+                'host_review_state'=>$host['state'],'host_evidence_row_count'=>count($host['rows']),
+                'host_evidence_source_commit'=>$host['evidence_source_commit']??null]]);
     }
 
     /** Aggregate observed setup facts, not a dispatch or authorization decision. */
