@@ -52,6 +52,31 @@ if($phase==='warm'){
  ck(get_post_meta($id,'rate_title',true)==='old','old value warm');
  return;
 }
+if($phase==='filter-parity'){
+ $out=$reader::observe_native_post_parity((string)$id);
+ ck($out['matched']&&!$out['authorizing']&&!$out['native_filter_parity_certified'],'observed parity is nonauthorizing');
+ $option=static fn()=>['color'=>'virtual'];
+ add_filter('pre_option_mad4b_company_brand_kit',$option);
+ $out=$reader::observe_native_post_parity((string)$id);
+ ck(!$out['matched']&&in_array('company_preservation_sha256',$out['differences'],true),'virtual option mismatch observed');
+ remove_filter('pre_option_mad4b_company_brand_kit',$option);
+ $meta=static fn($v,$object,$key)=>$key===''?['rate_title'=>['virtual']]:$v;
+ add_filter('get_post_metadata',$meta,10,3);
+ $out=$reader::observe_native_post_parity((string)$id);
+ ck(!$out['matched']&&in_array('before_sha256',$out['differences'],true),'virtual metadata mismatch observed');
+ remove_filter('get_post_metadata',$meta,10);
+ $terms=static fn()=>[];
+ add_filter('wp_get_object_terms',$terms);
+ $out=$reader::observe_native_post_parity((string)$id);
+ ck(!$out['matched']&&in_array('resource_manifest_sha256',$out['differences'],true),'filtered taxonomy visibility mismatch observed');
+ remove_filter('wp_get_object_terms',$terms);
+ ck($reader::observe_native_post_parity((string)$id)['matched'],'native parity restored without cache reset');
+ $lease=$guard::begin('fixture_parity_nested',['outbox'],true);
+ ck(is_array($lease),'caller owns transaction');
+ ck($reader::observe_native_post_parity((string)$id)['state']==='PARITY_PRECONDITION_HOLD'&&is_array($guard::observe_owned_transaction($lease)),'parity never enters caller transaction');
+ ck($guard::rollback($lease)===true,'caller rollback intact');
+ return;
+}
 if($phase==='inspect-rollback'){
  $lease=$guard::begin('fixture_owned_evidence',['outbox'],true);
  ck(is_array($lease),'owned transaction');

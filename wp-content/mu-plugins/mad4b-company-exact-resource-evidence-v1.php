@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Company Exact Resource Evidence
  * Description: Strict read-only, authenticated target resource evidence; no original authority or mutation.
- * Version: 1.0.1
+ * Version: 1.0.2
  */
 defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Company_Exact_Resource_Evidence_V1',false)) {
@@ -197,6 +197,46 @@ final class MAD4B_Company_Exact_Resource_Evidence_V1 {
             'raw_sensitive_metadata_emitted'=>false,'authorizing'=>false,'mutation_performed'=>false,
             'original_313_signed'=>false,'original_312_signed'=>false,'native_job_created'=>false,
             'native_filter_parity_certified'=>false];
+    }
+    /** Advisory, request-scoped parity observation. Never use a matching
+     * sample as a grant or as proof that arbitrary filters are invariant.
+     * Native reads occur only outside our transaction, never after a write
+     * in an open transaction. No hooks are removed or replaced.
+     */
+    public static function observe_native_post_parity(string $id):array {
+        $out=['contract'=>'mad4b.resource-native-physical-parity.v1',
+            'resource_id'=>$id,'matched'=>false,'differences'=>[],
+            'authorizing'=>false,'mutation_performed'=>false,
+            'native_filter_parity_certified'=>false];
+        $guard='MAD4B_SCP_Database_Transaction_Guard';
+        if(!current_user_can('manage_options')||!is_callable([$guard,'observe_owned_transaction'])||
+            !preg_match('/^[1-9][0-9]{0,9}$/D',$id)||
+            $guard::assert_no_external_transaction()!==true)
+            return $out+['state'=>'PARITY_PRECONDITION_HOLD'];
+        $native=self::inspect('wordpress.post',$id);
+        if(($native['state']??null)!=='EXACT_RESOURCE_READ_ONLY_OBSERVED')
+            return $out+['state'=>'PARITY_NATIVE_UNAVAILABLE'];
+        $lease=$guard::begin('resource_reader_parity',['outbox'],true);
+        if(is_wp_error($lease))return $out+['state'=>'PARITY_TRANSACTION_UNAVAILABLE'];
+        $physical=null;$closed=false;
+        try{$physical=self::inspect_owned_post($id,$lease);}
+        catch(Throwable $e){}
+        finally{$closed=$guard::rollback($lease)===true;}
+        if(!$closed)return $out+['state'=>'PARITY_TRANSACTION_OUTCOME_UNCERTAIN'];
+        if(($physical['state']??null)!=='EXACT_RESOURCE_READ_ONLY_OBSERVED')
+            return $out+['state'=>'PARITY_PHYSICAL_UNAVAILABLE'];
+        $after=self::inspect('wordpress.post',$id);
+        if(($after['state']??null)!=='EXACT_RESOURCE_READ_ONLY_OBSERVED')
+            return $out+['state'=>'PARITY_NATIVE_UNAVAILABLE'];
+        foreach(['site_uuid','canonical_origin','environment','resource_key','ownership_scope',
+            'before_sha256','resource_manifest_sha256','company_preservation_sha256'] as $key){
+            if(!isset($native[$key],$physical[$key],$after[$key])||
+               $native[$key]!==$physical[$key]||$native[$key]!==$after[$key])$out['differences'][]=$key;
+        }
+        $out['matched']=!$out['differences'];
+        $out['state']=$out['matched']?'OBSERVED_PARITY_SAMPLE_MATCH':'OBSERVED_PARITY_MISMATCH';
+        $out['sample_sha256']=self::hash($out);
+        return $out;
     }
     private static function termSnapshot(string $id):array {
         if(!preg_match('/^[1-9][0-9]{0,9}$/D',$id))
