@@ -11,7 +11,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 	public function is_available() { return defined( 'ELEMENTOR_VERSION' ) || class_exists( '\\Elementor\\Plugin' ); }
 	public function ability_names() {
 		$names = array(
-			'read' => array( 'elementor/status', 'elementor/get-document', 'elementor/list-widgets', 'elementor/get-dynamic-tags', 'elementor/validate-document', 'elementor/compare-documents', 'elementor/font-css-origin-audit' ),
+			'read' => array( 'elementor/status', 'elementor/get-document', 'elementor/list-widgets', 'elementor/get-dynamic-tags', 'elementor/validate-document', 'elementor/compare-documents', 'elementor/font-css-origin-audit', 'elementor/plan-widget-settings', 'elementor/plan-dynamic-tag' ),
 			'content' => array( 'elementor/update-widget-settings', 'elementor/clone-subtree', 'elementor/move-element', 'elementor/delete-element', 'elementor/set-dynamic-tag', 'elementor/set-etg-dynamic-tag' ),
 			'admin' => array(),
 		);
@@ -39,6 +39,9 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 				'production_host' => array( 'type' => 'string', 'minLength' => 4, 'maxLength' => 253 ),
 			), array( 'production_host' ) )
 		);
+		$this->add_ability( 'elementor/plan-widget-settings', 'Preview Exact Widget Control Patch', 'plan_widget_settings', array( $this, 'can_edit_post' ), $this->schema( array(
+			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ), 'widget_id' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 100 ), 'expected_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ), 'settings' => array( 'type' => 'object' ), 'remove_settings' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ), 'maxItems' => 20 ),
+		), array( 'post_id', 'widget_id', 'expected_sha256', 'settings' ) ) );
 		$post_schema = $this->schema( array( 'post_id' => array( 'type' => 'integer', 'minimum' => 1 ) ), array( 'post_id' ) );
 		$this->add_ability( 'elementor/get-document', 'Get Elementor Document', 'get_document', array( $this, 'can_read_post' ), $post_schema );
 		$this->add_ability( 'elementor/list-widgets', 'List Elementor Widgets', 'list_widgets', array( $this, 'can_read_post' ), $post_schema );
@@ -143,6 +146,9 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			'content', false, true, true
 		);
 
+		$this->add_ability( 'elementor/plan-dynamic-tag', 'Preview Dynamic Tag Copy', 'plan_dynamic_tag', array( $this, 'can_set_dynamic_tag' ), $this->schema( array(
+			'source_post_id' => array( 'type' => 'integer', 'minimum' => 1 ), 'target_post_id' => array( 'type' => 'integer', 'minimum' => 1 ), 'source_element_id' => $element_id_schema, 'target_element_id' => $element_id_schema, 'source_setting' => $element_id_schema, 'target_setting' => $element_id_schema, 'expected_source_sha256' => $sha_schema, 'expected_target_sha256' => $sha_schema,
+		), array( 'source_post_id', 'target_post_id', 'source_element_id', 'target_element_id', 'source_setting', 'target_setting', 'expected_source_sha256', 'expected_target_sha256' ) ) );
 		$this->add_ability(
 			'elementor/set-dynamic-tag',
 			'Set Elementor Dynamic Tag From Exact Source',
@@ -401,6 +407,41 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		);
 	}
 
+	/** Read-only plan: native control discovery is evidence, never write authorization. */
+	public function plan_widget_settings( $input ) {
+		if ( ! $this->can_edit_post( $input ) ) return new WP_Error( 'mad4b_elementor_plan_denied', 'Editable document required.' );
+		if ( ! is_string( $input['widget_id'] ?? null ) || ! is_string( $input['expected_sha256'] ?? null ) || ! is_array( $input['settings'] ?? null ) ) return new WP_Error( 'mad4b_elementor_plan_invalid', 'Exact widget and settings required.' );
+		$id = absint( $input['post_id'] );
+		$document = $this->document_with_expected_sha( $id, $input['expected_sha256'] ); if ( is_wp_error( $document ) ) return $document;
+		$target = $this->widget_target( $document['elements'], $input['widget_id'] ); if ( is_wp_error( $target ) ) return $target;
+		$settings = $input['settings'];
+		if ( ! class_exists( '\\Elementor\\Plugin', false ) ) return new WP_Error( 'mad4b_elementor_plan_widget_unregistered', 'Native registry unavailable.' );
+		$remove = $input['remove_settings'] ?? array();
+		if ( ! is_array( $remove ) || array_values( $remove ) !== $remove || count( $remove ) > 20 ) return new WP_Error( 'mad4b_elementor_plan_invalid', 'Removal list required.' );
+		$manager = \Elementor\Plugin::$instance->widgets_manager ?? null;
+		$widget = $manager ? $manager->get_widget_types( $target['widget_type'] ) : null;
+		if ( ! is_object( $widget ) || ! is_callable( array( $widget, 'get_controls' ) ) ) return new WP_Error( 'mad4b_elementor_plan_widget_unregistered', 'Registered native widget required.' );
+		$observations = array();
+		foreach ( array_merge( array_keys( $settings ), $remove ) as $key ) {
+			if ( ! is_string( $key ) || ! preg_match( '/^[A-Za-z0-9_-]{1,100}$/D', $key ) || in_array( $key, array( '__dynamic__', '__globals__' ), true ) || preg_match( '/password|secret|token|credential|api.key|private.key|nonce|authorization/i', $key ) ) return new WP_Error( 'mad4b_elementor_plan_control_invalid', 'Exact non-sensitive control required.' );
+			$control = $widget->get_controls( $key );
+			if ( ! is_array( $control ) ) return new WP_Error( 'mad4b_elementor_plan_control_unregistered', 'Control not registered by native widget.' );
+			if ( array_key_exists( $key, $settings ) && ( in_array( $key, $remove, true ) || ! $this->safe_setting_value( $settings[$key] ) ) ) return new WP_Error( 'mad4b_elementor_plan_value_invalid', 'Conflicting or unsupported control value.' );
+			$observations[$key] = array( 'type' => $control['type'] ?? '', 'conditional' => isset( $control['condition'] ) || isset( $control['conditions'] ), 'responsive' => ! empty( $control['responsive'] ), 'dynamic_bound' => isset( $target['settings']['__dynamic__'][$key] ), 'global_bound' => isset( $target['settings']['__globals__'][$key] ) );
+		}
+		$payload = wp_json_encode( array( 'settings' => $settings, 'remove_settings' => $remove ) );
+		if ( false === $payload || strlen( $payload ) > 65536 ) return new WP_Error( 'mad4b_elementor_plan_payload', 'Patch exceeds bounded settings contract.' );
+		ksort( $observations, SORT_STRING );
+		$elements = $document['elements'];
+		if ( 1 !== $this->apply_widget_settings( $elements, $input['widget_id'], $settings, $remove, 0 ) ) return new WP_Error( 'mad4b_elementor_plan_cardinality', 'Target must exist exactly once.' );
+		$guard = MAD4B_SCP_Elementor_Native_Template_Parity::verify( $document['elements'], $elements ); if ( is_wp_error( $guard ) ) return $guard;
+		$encoded = wp_json_encode( $elements ); if ( false === $encoded || strlen( $encoded ) > 4194304 ) return new WP_Error( 'mad4b_elementor_plan_encode', 'Candidate exceeds document contract.' );
+		$policy = $this->validate_settings_policy( $target['widget_type'], $settings, $remove );
+		$plan = array( 'post_id' => $id, 'widget_id' => $input['widget_id'], 'widget_type' => $target['widget_type'], 'definition_sha256' => $document['sha256'], 'candidate_sha256' => hash( 'sha256', $encoded ), 'changed' => $elements !== $document['elements'], 'controls' => $observations, 'bounded_policy_allows' => true === $policy, 'policy_blocker' => is_wp_error( $policy ) ? $policy->get_error_code() : null, 'provider_certified' => $this->exact_provider_certified(), 'write_qualified' => false, 'native_execution_performed' => false );
+		$plan['plan_sha256'] = hash( 'sha256', wp_json_encode( $plan ) );
+		return $plan;
+	}
+
 	public function update_widget_settings( $input ) {
 		if ( ! $this->exact_provider_certified( 'elementor/update-widget-settings', $input ) ) return new WP_Error( 'mad4b_elementor_provider_not_certified', 'The exact installed Elementor package is not certified for governed document mutation.' );
 		$id = absint( $input['post_id'] );
@@ -494,6 +535,32 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		if ( ! is_wp_error( $read ) || 'mad4b_elementor_element_missing' !== $read->get_error_code() ) return new WP_Error( 'mad4b_elementor_delete_readback_mismatch', 'Deleted element is still present after mutation.' );
 		MAD4B_SCP_Audit::record( 'elementor/delete-element', array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'from_parent_id' => $old['parent_id'], 'from_index' => $old['index'], 'before_sha256' => $document['sha256'], 'after_sha256' => $after['sha256'], 'deleted_subtree_sha256' => $this->hash_value( $removed ), 'mode' => 'certified_governed_structural_fallback' ) );
 		return array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'deleted' => true, 'sha256' => $after['sha256'], 'mode' => 'certified_governed_structural_fallback' );
+	}
+
+	/** Preview the exact existing source-copy operation without admitting a write. */
+	public function plan_dynamic_tag( $input ) {
+		if ( ! $this->can_set_dynamic_tag( $input ) ) return new WP_Error( 'mad4b_elementor_plan_denied', 'Readable source and editable target required.' );
+		foreach ( array( 'source_element_id', 'source_setting', 'target_element_id', 'target_setting', 'expected_source_sha256', 'expected_target_sha256' ) as $key ) if ( ! is_string( $input[$key] ?? null ) ) return new WP_Error( 'mad4b_elementor_plan_invalid', 'Exact source and target required.' );
+		$source = $this->document_with_expected_sha( $input['source_post_id'], $input['expected_source_sha256'] ); if ( is_wp_error( $source ) ) return $source;
+		$target = $this->document_with_expected_sha( $input['target_post_id'], $input['expected_target_sha256'] ); if ( is_wp_error( $target ) ) return $target;
+		$from = $this->element_target( $source['elements'], $input['source_element_id'] ); if ( is_wp_error( $from ) ) return $from;
+		$to = $this->element_target( $target['elements'], $input['target_element_id'] ); if ( is_wp_error( $to ) ) return $to;
+		$bounded = $this->bounded_element_snapshot( $to['element'] ); if ( is_wp_error( $bounded ) ) return $bounded;
+		$tag = $this->dynamic_tag_from_source( $from['element'], $input['source_setting'] ); if ( is_wp_error( $tag ) ) return $tag;
+		$name = $this->allowed_dynamic_tag_name( $tag );
+		if ( '' === $name ) return new WP_Error( 'mad4b_elementor_dynamic_tag_not_allowlisted', 'Exact canonical source binding and site policy required.' );
+		$key = $input['target_setting'];
+		if ( ! preg_match( '/^[A-Za-z0-9_-]{1,100}$/D', $key ) ) return new WP_Error( 'mad4b_elementor_dynamic_setting_invalid', 'Exact target control required.' );
+		$manager = \Elementor\Plugin::$instance->widgets_manager ?? null;
+		$widget_type = $to['element']['widgetType'] ?? '';
+		$widget = $manager && is_string( $widget_type ) ? $manager->get_widget_types( $widget_type ) : null;
+		$control = is_object( $widget ) ? $widget->get_controls( $key ) : null;
+		if ( ! is_array( $control ) || empty( $control['dynamic']['active'] ) ) return new WP_Error( 'mad4b_elementor_dynamic_control_unqualified', 'Target widget does not declare a dynamic control.' );
+		$elements = $target['elements'];
+		if ( 1 !== $this->apply_dynamic_tag( $elements, $input['target_element_id'], $key, $tag, 0 ) ) return new WP_Error( 'mad4b_elementor_dynamic_target_cardinality', 'Target must exist exactly once.' );
+		$guard = MAD4B_SCP_Elementor_Native_Template_Parity::verify( $target['elements'], $elements ); if ( is_wp_error( $guard ) ) return $guard;
+		$encoded = wp_json_encode( $elements ); if ( false === $encoded || strlen( $encoded ) > 4194304 ) return new WP_Error( 'mad4b_elementor_plan_encode', 'Candidate exceeds document contract.' );
+		return array( 'source_sha256' => $source['sha256'], 'target_sha256' => $target['sha256'], 'candidate_sha256' => hash( 'sha256', $encoded ), 'tag_name' => $name, 'binding_sha256' => hash( 'sha256', $tag ), 'changed' => $elements !== $target['elements'], 'dependency_review_required' => true, 'write_qualified' => false, 'native_execution_performed' => false );
 	}
 
 	public function set_dynamic_tag( $input ) {
