@@ -17,6 +17,7 @@ ROOT = Path('/opt/mad4b-company-transport/native-313-independent/dynamic-operati
 OUTPUT = Path('/opt/hostinger-migrations/hosting-3/etg-commerce-staging/runtime/native-ability-authority/native-host-catalog.json')
 CONTRACT = 'mad4b.native-host-catalog-observation.v1'
 WORKER = ROOT.parents[1] / 'claimed-job-worker.py'
+CANDIDATES = ROOT.parent / 'reviewed-resource-candidates'
 
 def manifest_digest(m):
     return hashlib.sha256(json.dumps(m, sort_keys=True, ensure_ascii=False,
@@ -214,6 +215,85 @@ def candidate_observation(registry, candidates):
     return sorted(rows,key=lambda row:row['operation_id'])
 
 
+def _review_directory(path):
+    if not path.is_absolute():
+        raise ValueError('candidate source must be absolute')
+    for part in (path,*path.parents):
+        st=part.lstat()
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid!=0 or st.st_mode&0o022:
+            raise ValueError('candidate source directory not protected')
+
+
+def _review_file(path, maximum):
+    # Do not follow symlinks or interpret source code.
+    with os.fdopen(os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK),'rb') as stream:
+        st=os.fstat(stream.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_uid!=0 or st.st_mode&0o022 or st.st_nlink!=1 or not 0<st.st_size<=maximum:
+            raise ValueError('candidate review file not protected')
+        data=stream.read(maximum+1)
+        end=os.fstat(stream.fileno())
+        if len(data)!=st.st_size or (st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns)!=(end.st_dev,end.st_ino,end.st_size,end.st_mtime_ns,end.st_ctime_ns):
+            raise ValueError('candidate review file changed')
+        return data
+
+
+def reviewed_candidate_source(registry, directory=CANDIDATES):
+    """Observe curated review bundles, not arbitrary report directories.
+    The archived source digest binds the reviewed bytes, not installed execution.
+    Invalid or missing candidate input never hides enrolled registry rows.
+    """
+    try:
+        if not directory.exists() and not directory.is_symlink():
+            return {'state':'UNAVAILABLE','rows':[]}
+        _review_directory(directory)
+        entries=sorted(directory.iterdir())
+        if len(entries)>128:
+            raise ValueError('candidate source capacity')
+        candidates=[]
+        observations=[]
+        for entry in entries:
+            if not re.fullmatch(r'[a-z][a-z0-9_.-]{2,79}',entry.name):
+                raise ValueError('candidate bundle identity')
+            _review_directory(entry)
+            paths=[entry/'candidate-review.json',entry/'source-qualification.json',entry/'plan-review.json',entry/'planning-source.snapshot']
+            data=[_review_file(f,n) for f,n in zip(paths,(65536,65536,1048576,2097152))]
+            candidate,qualification,plan=(json.loads(raw) for raw in data[:3])
+            if not all(isinstance(x,dict) for x in (candidate,qualification,plan)):
+                raise ValueError('candidate bundle shape')
+            if candidate.get('operation_id')!=entry.name or plan.get('contract')!=candidate.get('plan_contract'):
+                raise ValueError('candidate bundle identity mismatch')
+            if plan.get('authorizing') is not False or plan.get('mutation_performed') is not False:
+                raise ValueError('candidate plan is not advisory')
+            if candidate.get('payload_sha256')!=manifest_digest(plan) or candidate.get('source_sha256')!=hashlib.sha256(data[3]).hexdigest():
+                raise ValueError('candidate bundle digest mismatch')
+            if candidate.get('target_scope')=='database' and candidate.get('resource_kind')=='database_backup' and plan.get('target_sha256')!=candidate.get('context_sha256'):
+                raise ValueError('candidate context mismatch')
+            if registry.qualify_resource_candidate(candidate)!=qualification:
+                raise ValueError('candidate qualification drift')
+            candidates.append(candidate)
+            observations.append((paths,data))
+        # Recheck inventory and bytes before exposing the descriptive projection.
+        if sorted(directory.iterdir())!=entries:
+            raise ValueError('candidate source changed')
+        for paths,data in observations:
+            _review_directory(paths[0].parent)
+            if any(_review_file(f,n)!=raw for f,n,raw in zip(paths,(65536,65536,1048576,2097152),data)):
+                raise ValueError('candidate bundle changed')
+        return {'state':'OBSERVED','rows':candidate_observation(registry,candidates)}
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):
+        return {'state':'INVALID_OR_CHANGED','rows':[]}
+
+
+def with_reviewed_candidates(record,registry,directory=CANDIDATES):
+    result=dict(record)
+    result.pop('resource_candidates',None)
+    review=reviewed_candidate_source(registry,directory)
+    result['candidate_source_state']=review['state']
+    if review['state']=='OBSERVED':
+        result['resource_candidates']=review['rows']
+    return result
+
+
 def observe(registry, worker_counts=None, central_states=None, finalizer_states=None, recovery=None, candidates=None):
     rows = [
         {'operation_id': name, 'provider': m['provider'], 'version': m['version'],
@@ -373,6 +453,7 @@ def main():
     try:
         current = registry.Registry(ROOT)
         record = observe(current, observe_worker(current), observe_central(current), observe_finalizer(current), observe_receipt_recovery(current))
+        record = with_reviewed_candidates(record,current)
     except Exception:
         record = {'contract': CONTRACT, 'state': 'SOURCE_UNAVAILABLE',
                   'observed_at': int(time.time()), 'count': 0, 'operations': [],
