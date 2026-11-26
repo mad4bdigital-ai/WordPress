@@ -1,0 +1,142 @@
+<?php
+/** Standalone fixture: mount ONLY copied WordPress core, no wp-config or live wp-content. */
+if (PHP_SAPI !== 'cli' || __DIR__ !== '/fixture-wp' || file_exists(__DIR__.'/wp-config.php')
+    || !file_exists('/fixture-socket/db.sock') || defined('ABSPATH'))
+    throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
+define('ABSPATH',__DIR__.'/');
+define('DB_NAME','resource_fixture');
+define('DB_USER','root');
+define('DB_PASSWORD','');
+define('DB_HOST','localhost:/fixture-socket/db.sock');
+define('DB_CHARSET','utf8mb4');
+define('DB_COLLATE','');
+define('WP_INSTALLING',true);
+define('MAD4B_JE_ISOLATED_FIXTURE',true);
+define('WP_DEBUG',false);
+define('DISABLE_WP_CRON',true);
+define('WP_HOME','http://fixture.invalid');
+define('WP_SITEURL','http://fixture.invalid');
+$table_prefix='fixture_';
+$_SERVER['HTTP_HOST']='fixture.invalid';
+$_SERVER['REQUEST_URI']='/';
+$_SERVER['SERVER_PROTOCOL']='HTTP/1.1';
+require ABSPATH.'wp-settings.php';
+require_once ABSPATH.'wp-admin/includes/upgrade.php';
+global $wpdb;
+function check($ok,$name){if(!$ok)throw new RuntimeException($name);echo 'PASS '.$name.PHP_EOL;}
+function explain($x){if(is_wp_error($x))throw new RuntimeException($x->get_error_code().':'.$x->get_error_message());}
+check($wpdb->get_var('SELECT DATABASE()')==='resource_fixture','isolated database identity');
+$count=$wpdb->get_var('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()');
+if (!in_array($count,[0,'0'],true) || $wpdb->last_error)
+    throw new RuntimeException('EMPTY_FIXTURE_DATABASE_REQUIRED');
+make_db_current_silent('all');
+update_option('siteurl','http://fixture.invalid');
+update_option('home','http://fixture.invalid');
+
+populate_roles();
+$uid=wp_insert_user(array('user_login'=>'fixture_admin','user_pass'=>wp_generate_password(),'role'=>'administrator'));
+explain($uid);wp_set_current_user($uid);
+check(current_user_can('manage_options'),'fixture administrator');
+require ABSPATH.'wp-content/plugins/jet-engine/jet-engine.php';
+$j=jet_engine();
+\Jet_Engine\MCP_Tools\Registry::instance()->load();
+$j->framework_loader();
+$j->framework->store_versions();
+$j->framework->include_modules();
+require_once ABSPATH.'wp-content/plugins/jet-engine/includes/core/db.php';
+Jet_Engine_DB::create_all_tables();
+update_option('jet_engine_modules',array('calendar','maps-listings'));
+$j->init();
+$j->components->register_components();
+$j->components->init_components();
+check(isset($j->cpt->data,$j->taxonomies->data),'native JetEngine providers loaded');
+$base='/package/includes/adapters/';
+foreach(array('schema','plan','executor') as $n)require_once $base.'class-mad4b-scp-jetengine-definition-'.$n.'.php';
+$m=\Jet_Engine\Query_Builder\Manager::instance();
+$m->register_instances();
+rest_get_server();
+if(!$m->editor->get_types())$m->editor->register_query_types();
+require_once ABSPATH.'wp-admin/includes/admin.php';
+require_once $j->plugin_path('includes/base/base-admin-page.php');
+require_once $j->plugin_path('includes/components/meta-boxes/pages/edit.php');
+require_once $j->plugin_path('includes/components/meta-boxes/fields-options/option-sources.php');
+Jet_Engine_Meta_Boxes_Option_Sources::instance();
+
+require_once '/package/includes/class-mad4b-scp-resource-dependencies.php';
+function fixture_native_create($route,$params){
+    $req=new WP_REST_Request('POST',rtrim(jet_engine()->api->get_route($route),'/'));
+    $req->set_body_params($params);$res=rest_do_request($req);$b=$res->get_data();
+    if($res->is_error()||empty($b['success'])||empty($b['item_id']))throw new RuntimeException('native create failed '.$route);
+    jet_engine()->db->query_cache=array();
+    return (string)$b['item_id'];
+}
+$cpts=array();
+foreach(array('fixture_tours','fixture_rates') as $slug){
+    $id=fixture_native_create('add-post-type',array('general_settings'=>array('name'=>$slug,'slug'=>$slug,'custom_storage'=>false,'delete_metadata'=>false),'advanced_settings'=>array('public'=>true,'show_ui'=>true,'map_meta_cap'=>true),'meta_fields'=>array()));
+    $j->cpt->data->reset_raw_cache();$cpts[$slug]=$id;
+    check(ctype_digit($id),'native base CPT '.$slug);
+    // Reproduce registration on the next request using the native manager.
+}
+$j->cpt->register_instances();
+check(post_type_exists('fixture_tours')&&post_type_exists('fixture_rates'),'native base definitions registered');
+$tour=wp_insert_post(array('post_type'=>'fixture_tours','post_title'=>'Existing tour','post_status'=>'publish'),true);
+$rate=wp_insert_post(array('post_type'=>'fixture_rates','post_title'=>'Existing rate','post_status'=>'publish'),true);
+explain($tour);explain($rate);update_post_meta($tour,'fixture_preserved','Tour sentinel');update_post_meta($rate,'fixture_preserved','Rate sentinel');
+$before_posts=$wpdb->get_results("SELECT * FROM {$wpdb->posts} ORDER BY ID",ARRAY_A);
+$before_meta=$wpdb->get_results("SELECT * FROM {$wpdb->postmeta} ORDER BY meta_id",ARRAY_A);
+$queries=array();
+foreach(array('tours_a'=>'fixture_tours','tours_b'=>'fixture_tours','rates'=>'fixture_rates') as $name=>$slug){
+    $id=fixture_native_create('add-query',array('general_settings'=>array('name'=>$name,'query_type'=>'posts','posts'=>array('post_type'=>array($slug),'post_status'=>array('publish'),'posts_per_page'=>10),'__dynamic_posts'=>array(),'api_endpoint'=>false,'cache_query'=>false)));
+    $m->data->reset_raw_cache();$queries[$name]=$id;check(ctype_digit($id),'native posts query '.$name);
+}
+$queries['merged']=fixture_native_create('add-query',array('general_settings'=>array('name'=>'Merged tours','query_type'=>'merged-query','merged-query'=>array('base_query_type'=>'posts','queries'=>array(array('_id'=>101,'query_id'=>$queries['tours_a']),array('_id'=>102,'query_id'=>$queries['tours_b']))),'__dynamic_merged-query'=>array(),'api_endpoint'=>false,'cache_query'=>false)));
+$m->data->reset_raw_cache();check(ctype_digit($queries['merged']),'native merged query');
+$schema=MAD4B_SCP_JetEngine_Definition_Schema::discover();explain($schema);
+$cases=array(
+    array('fixture_tours','fixture_queried_rates','checkbox','rates'),
+    array('fixture_tours','fixture_extras','select','merged'),
+    array('fixture_rates','fixture_related_tour','posts','merged')
+);
+$apply=static function($case,$fault=false)use($cpts,$queries,$schema,$j){
+    list($slug,$field,$type,$q)=$case;
+    $i=array('resource_kind'=>'post_type','resource_id'=>$cpts[$slug],'schema_sha256'=>$schema['schema_sha256'],'field_path'=>array($field),'settings'=>array('type'=>$type,'title'=>$field,'options_source'=>'query','query_id'=>$queries[$q]),'include_preflight'=>true);
+    $r=MAD4B_SCP_JetEngine_Definition_Plan::read($i);explain($r);$i['expected_sha256']=$r['definition_sha256'];
+    $p=MAD4B_SCP_JetEngine_Definition_Plan::plan($i);explain($p);$i['plan_sha256']=$p['plan_sha256'];
+    $seen=false;
+    $inject=static function($res,$handler,$req)use($p,&$seen){if($req->get_route()===$p['native_preflight']['native_route']){$seen=!is_wp_error($res)&&!empty(rest_ensure_response($res)->get_data()['success']);return new WP_Error('fixture_fault','Injected failure',array('status'=>500));}return $res;};
+    if($fault)add_filter('rest_request_after_callbacks',$inject,100,3);
+    try{$x=MAD4B_SCP_JetEngine_Definition_Executor::execute_fixture($i);}finally{if($fault)remove_filter('rest_request_after_callbacks',$inject,100);}
+    if($fault){
+        check(is_wp_error($x)&&$seen,'native callback before injected failure');
+        $after=MAD4B_SCP_JetEngine_Definition_Plan::read($i);explain($after);
+        check($after['definition_sha256']===$r['definition_sha256'],'failed binding rolled back exactly');
+        return;
+    }
+    explain($x);
+    $after=MAD4B_SCP_JetEngine_Definition_Plan::read($i);explain($after);
+    $matches=array_values(array_filter($after['fields'],static fn($f)=>($f['name']??'')===$field));
+    check(count($matches)===1&&($matches[0]['options_source']??null)==='query'&&(string)($matches[0]['query_id']??'')===$queries[$q],'native binding readback '.$field);
+    return $x;
+};
+$first=$apply($cases[0]);check($first['changed'],'first phase committed');
+$apply($cases[1],true);
+foreach($cases as $case)$apply($case);
+foreach($cases as $case){$x=$apply($case);check(!$x['changed']&&$x['verified'],'idempotent completed binding '.$case[1]);}
+check($before_posts===$wpdb->get_results("SELECT * FROM {$wpdb->posts} ORDER BY ID",ARRAY_A),'all fixture posts preserved exactly');
+check($before_meta===$wpdb->get_results("SELECT * FROM {$wpdb->postmeta} ORDER BY meta_id",ARRAY_A),'all fixture postmeta preserved exactly');
+$g=MAD4B_SCP_Resource_Dependencies::inspect(array('include_diagnostics'=>true));explain($g);
+$expected=array('post_type:'.$cpts['fixture_tours'],'post_type:'.$cpts['fixture_rates']);
+foreach($queries as $id)$expected[]='query:'.$id;sort($expected,SORT_STRING);
+$found=false;foreach($g['cyclic_group_plans'] as $cycle)if($cycle['members']===$expected&&$cycle['hypothetical_base_order']['ordered_count']===6)$found=true;
+check($found,'final graph retains all six cyclic resources');
+$m->data->reset_raw_cache();$j->db->query_cache=array();$m->setup_queries();
+foreach($queries as $name=>$id){
+    $query=$m->get_query_by_id($id);
+    check(is_object($query),'native runtime query registered '.$name);
+    $items=$query->get_items();
+    $ids=array_map(static fn($item)=>(int)($item->ID??0),(array)$items);
+    $expected_id=$name==='rates'?$rate:$tour;
+    check(count($ids)>0&&array_unique($ids)===array($expected_id),'native query results '.$name);
+}
+
+echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;
