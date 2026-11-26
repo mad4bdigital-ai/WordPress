@@ -24,4 +24,9 @@ def release_review(result):
         checks['original_guard_no_transition_required']=guard.get('state')=='NO_TRANSITION_REQUIRED'
         if not checks['original_guard_no_transition_required']:
             blockers=list(blockers)+['original_guard_review:'+str(guard.get('state','OBSERVATION_UNAVAILABLE'))]
+    resources=result.get('unified_resource_review')
+    if isinstance(resources,dict):
+        checks['complete_resource_reconciliation_verified']=resources.get('complete_reconciliation_verified') is True
+        if not checks['complete_resource_reconciliation_verified']:
+            blockers=list(blockers)+['unified_resource_reconciliation_incomplete']
     return envelope(operation='local_release_review',target=result['site']+':staging',environment='staging',transport='host_pinned_local_git',phase='source_review',state=native['state'],checks=checks,blockers=blockers)

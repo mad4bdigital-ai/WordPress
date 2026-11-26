@@ -91,6 +91,17 @@ def run(site):
     except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError):
         guard_review=None
     attach_original_guard_review(result,guard_review)
+    # Preserve existing target selection; use original company registry and readers.
+    try:
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'company-reconcile/resource-inventory-v1'))
+        import unified_resource_review as resources
+        registry=resources.live.registered_environments()
+        key={'are':'all-royal-egypt:staging','etg':'egypt-tour-gates:staging'}[site]
+        observed=resources.observe_target(registry[key],registry)
+        result['unified_resource_review']=resources.combine(head,registry,{key:observed})
+    except (OSError,ValueError,KeyError,TypeError,RuntimeError,ImportError,subprocess.SubprocessError):
+        result['unified_resource_review']={'state':'OBSERVATION_UNAVAILABLE','authorizing':False,'complete_reconciliation_verified':False}
+
     if source_observation()['development_head']!=head:raise ValueError('source_changed_during_review')
     result['execution_observation']=execution_observation(result)
     return result
