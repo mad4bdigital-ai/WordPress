@@ -194,7 +194,27 @@ def recovery_state(row):
     return 'setup_ready' if all(row[k] for k in flags) else 'setup_not_ready'
 
 
-def observe(registry, worker_counts=None, central_states=None, finalizer_states=None, recovery=None):
+def candidate_observation(registry, candidates):
+    """Project explicitly supplied reviewed descriptors, never enroll them."""
+    if not isinstance(candidates,list) or len(candidates)>128:
+        raise ValueError('resource candidate inventory invalid')
+    seen=set()
+    rows=[]
+    for candidate in candidates:
+        qualified=registry.qualify_resource_candidate(candidate)
+        op=qualified['operation_id']
+        if op in seen or qualified['provider_enrolled'] is not False or qualified['execution_authorized'] is not False:
+            raise ValueError('resource candidate observation invalid')
+        seen.add(op)
+        rows.append({'operation_id':op,'resource_kind':candidate['resource_kind'],
+            'target_scope':candidate['target_scope'],'plan_contract':candidate['plan_contract'],
+            'candidate_sha256':qualified['candidate_sha256'],'qualification_state':qualified['state'],
+            'registration_state':'DISCOVERED','execution_enabled':False,
+            'certified':False,'execution_ready':False,'authorizing':False})
+    return sorted(rows,key=lambda row:row['operation_id'])
+
+
+def observe(registry, worker_counts=None, central_states=None, finalizer_states=None, recovery=None, candidates=None):
     rows = [
         {'operation_id': name, 'provider': m['provider'], 'version': m['version'],
          'manifest_metadata': {
@@ -234,10 +254,13 @@ def observe(registry, worker_counts=None, central_states=None, finalizer_states=
                 row['receipt_recovery313_observation']={'contract':'mad4b.native-receipt-recovery313-observation.v1',
                     'manifest_sha256':row['manifest_metadata']['manifest_sha256'],
                     'state':recovery,'authorizing':False}
-    return {'contract': CONTRACT, 'state': 'OBSERVED_FIRST_PARTY_REGISTRY',
+    result={'contract': CONTRACT, 'state': 'OBSERVED_FIRST_PARTY_REGISTRY',
             'observed_at': int(time.time()), 'count': len(rows), 'operations': rows,
             'public_trust_pin_observation':trust_pin_observation(registry),
             'authorizing': False, 'execution_performed': False}
+    if candidates is not None:
+        result['resource_candidates']=candidate_observation(registry,candidates)
+    return result
 
 def publish(record, destination=OUTPUT):
     if os.geteuid() != 0 or destination.parent.is_symlink() or not destination.parent.is_dir():

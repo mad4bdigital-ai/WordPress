@@ -458,6 +458,22 @@ check($nativeSelection['match_count']===1&&$nativeSelection['auto_selection']===
  &&$nativeSelection['results'][0]['classification']['manifest_execution_state']==='declared_disabled','Native database discovery preserves disabled state without dispatch');
 $nativeGroups=MAD4B_SCP_Progressive_Operation_Discovery::select(['operations'=>$host['rows']],'',null,0,[],'source_family');
 check($nativeGroups['group_count']===1&&$nativeGroups['results'][0]['group']==='mad4b.native-database-operations.v1','Native family grouping derives from observed manifest');
+$candidate=$typed;
+$candidate['resource_candidates']=[['operation_id'=>'database.backup.capture','resource_kind'=>'database_backup',
+ 'target_scope'=>'database','plan_contract'=>'mad4b.database.transactional-backup-plan.v1','candidate_sha256'=>str_repeat('b',64),
+ 'qualification_state'=>'TYPED_DESCRIPTOR_VALID_SOURCE_AND_EXECUTOR_REVIEW_REQUIRED','registration_state'=>'DISCOVERED',
+ 'execution_enabled'=>false,'certified'=>false,'execution_ready'=>false,'authorizing'=>false]];
+$cv=MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($candidate);
+check($cv['candidate_state']==='OBSERVED'&&$cv['registered_count']===1&&$cv['candidate_count']===1,'candidate and enrolled inventory kept separate');
+$cq=MAD4B_SCP_Progressive_Operation_Discovery::select(['operations'=>$cv['rows']],'',null,0,['registration_state'=>'DISCOVERED','target_scope'=>'database']);
+check($cq['match_count']===1&&$cq['auto_selection']===null&&!$cq['results'][0]['available'],'candidate discovered but never auto selected');
+$badCandidate=$candidate;$badCandidate['resource_candidates'][0]['certified']=true;
+$cv=MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($badCandidate);
+check($cv['candidate_state']==='INVALID_CANDIDATES'&&$cv['candidate_count']===0&&count($cv['rows'])===1,'invalid candidate cannot hide enrolled registry');
+$badCandidate=$candidate;$badCandidate['resource_candidates'][0]['operation_id']=$typed['operations'][0]['operation_id'];
+$cv=MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($badCandidate);
+check($cv['candidate_state']==='INVALID_CANDIDATES'&&count($cv['rows'])===1,'candidate cannot replace enrolled operation');
+
 
 $bad=$typed;$bad['operations'][0]['manifest_metadata']['execution_enabled']='true';
 check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Typed metadata invalid boolean rejected');

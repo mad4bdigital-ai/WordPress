@@ -90,3 +90,32 @@ class CatalogMetadata(unittest.TestCase):
         self.assertEqual(rows[0]['receipt_recovery313_observation']['state'],'setup_ready')
         self.assertFalse(rows[0]['receipt_recovery313_observation']['authorizing'])
         self.assertNotIn('receipt_recovery313_observation',rows[1])
+
+
+class CandidateCatalog(unittest.TestCase):
+    def setUp(self):
+        self.reg=r.Registry.__new__(r.Registry)
+        self.reg.manifests={}
+        self.candidate={'contract':'mad4b.native-resource-provider-candidate.v1',
+            'operation_id':r.BACKUP_OPERATION,'resource_kind':'database_backup','target_scope':'database',
+            'plan_contract':r.BACKUP_PLAN,'payload_sha256':'a'*64,'context_sha256':'b'*64,
+            'source_sha256':'c'*64,'execution_enabled':False}
+    def test_candidate_distinct_from_registry(self):
+        doc=c.observe(self.reg,candidates=[self.candidate])
+        self.assertEqual(doc['count'],0)
+        self.assertEqual(doc['operations'],[])
+        row=doc['resource_candidates'][0]
+        self.assertEqual(row['registration_state'],'DISCOVERED')
+        for key in ('execution_enabled','certified','execution_ready','authorizing'):
+            self.assertIs(row[key],False)
+        self.assertEqual(self.reg.manifests,{})
+    def test_candidate_absence_not_invented(self):
+        self.assertNotIn('resource_candidates',c.observe(self.reg))
+        self.assertEqual(c.observe(self.reg,candidates=[])['resource_candidates'],[])
+    def test_duplicate_candidate_rejected(self):
+        with self.assertRaises(ValueError):c.observe(self.reg,candidates=[self.candidate,self.candidate])
+    def test_enrolled_collision_rejected(self):
+        self.reg.manifests[r.BACKUP_OPERATION]={}
+        with self.assertRaises(ValueError):c.candidate_observation(self.reg,[self.candidate])
+    def test_execution_enabled_rejected(self):
+        with self.assertRaises(ValueError):c.observe(self.reg,candidates=[dict(self.candidate,execution_enabled=True)])

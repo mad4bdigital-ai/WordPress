@@ -85,6 +85,8 @@ final class MAD4B_Company_Native_Recovery_Discovery_V1 {
         $result=$core::select($catalog,$input['query']??'',$input['limit']??null,$input['offset']??0,
             $input['filters']??[],$input['group_by']??'');
         return $result+['source_state'=>$catalog['state'],'source_observed_at'=>$catalog['observed_at']??null,
+            'candidate_state'=>$catalog['candidate_state']??'UNAVAILABLE','candidate_count'=>$catalog['candidate_count']??0,
+            'registered_count'=>$catalog['registered_count']??0,
             'authorizing'=>false,'execution_ready'=>false,'complete_external_coverage_proven'=>false];
     }
     public static function status($input=[]){
