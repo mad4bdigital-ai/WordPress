@@ -236,11 +236,15 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
             if($first!==$last||$first['rows']!==$snapshot['rows']
                 ||$first['writer_server_sha256']!==$snapshot['writer_server_sha256'])
                 return self::deny('RECOVERY_GOVERNANCE_STORAGE_CHANGED');
+            $linked=MAD4B_Original313_Dedicated_Session_Review_V1::observe_linked_recovery($proof,$job);
+            if(array_intersect_key($linked['rows'],$names)!==$last['rows']
+                ||$linked['writer_server_sha256']!==$last['writer_server_sha256'])
+                return self::deny('RECOVERY_LINKED_STORAGE_CHANGED');
             $missing=[];
             foreach(MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::AUTHORITY_KEYS as $role)
                 if(!in_array($role,['proof','certificate'],true)&&$snapshot['rows'][$role]===null)$missing[]=$role;
             return $snapshot+['missing_required_roles'=>$missing,'direct_option_scope_observed'=>!$missing,
-                'governance_dependencies_complete'=>false,'wordpress_option_view_review'=>$view_again,'verified'=>false];
+                'governance_dependencies_complete'=>false,'wordpress_option_view_review'=>$view_again,'linked_storage_review'=>$linked,'verified'=>false];
         }catch(Throwable $e){return self::deny('RECOVERY_AUTHORITY_STORAGE_OBSERVATION_FAILED');}
     }
     /** Append-only proof; does not yet certify. The certificate is distinct. */

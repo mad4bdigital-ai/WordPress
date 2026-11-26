@@ -328,6 +328,16 @@ function recovery_phase($phase){
    $raw=MAD4B_Original313_Option_Storage_Readback_V1::observe($fullNames);
    ck($dedicated['rows']===$raw['rows']&&count($dedicated['rows'])===count($fullNames),$env.' dedicated consistent snapshot matches exact original scope');
    ck($dedicated['snapshot_consistency_verified']&&$dedicated['same_session_release_verified']&&!$dedicated['authorizing']&&!$dedicated['authority_verified'],$env.' dedicated snapshot released without authority');
+   $expanded=MAD4B_Original313_Dedicated_Session_Review_V1::observe_linked_recovery($scopeProof,$scopeJob);
+   ck($expanded['rows']===$raw['rows']&&$expanded['physical_count']===count($fullNames)
+      &&$expanded['scope_sha256']===$raw['scope_sha256'],$env.' linked scope consistent independent snapshot');
+   ck($expanded['linked_observation_state']==='LINKED_DEPENDENCIES_INCOMPLETE'
+      &&count($expanded['linked_issues'])===3&&!$expanded['authority_verified']&&!$expanded['write_transaction_bound'],
+      $env.' linked missing dependencies remain nonauthorizing');
+   $resolved=$graph->invoke(null,$fullNames,$scopeProof,$parents);
+   ck(count($resolved['names'])===count($fullNames)+2
+      &&array_intersect_key($resolved['names'],$fullNames)===$fullNames,$env.' dynamic scope retains all original roles and adds distinct pair');
+
 
    // Synthetic disposable keys, not enrolled authority records.
    $fixtureNames=[];$pre=[];

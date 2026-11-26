@@ -37,8 +37,15 @@ final class MAD4B_Original313_Linked_Authority_Review_V1 {
     }
     /** Every parent value used to resolve a pointer must match its stored bytes. */
     public static function observe(array $proof,array $job):array {
+        return self::capture($proof,$job,false)['observation'];
+    }
+    /** Internal typed snapshot handoff; physical names are not a public API. */
+    public static function capture_full(array $proof,array $job):array {
+        return self::capture($proof,$job,true);
+    }
+    private static function capture(array $proof,array $job,bool $full):array {
         $scope=MAD4B_Original313_Receipt_Recovery_Readback_V1::governance_names($proof,$job);
-        $base=array_intersect_key($scope,array_flip(['original_grant','original_transport','native_host_receipt','native_company_slot','native_principal_slot']));
+        $base=$full?$scope:array_intersect_key($scope,array_flip(['original_grant','original_transport','native_host_receipt','native_company_slot','native_principal_slot']));
         $reader=MAD4B_Original313_Option_Storage_Readback_V1::class;
         $first=$reader::observe($base);
         $parents=[];
@@ -53,6 +60,7 @@ final class MAD4B_Original313_Linked_Authority_Review_V1 {
             $parents[$role]=$r;
         }
         $graph=self::graph($base,$proof,$parents);
+        if(count($graph['names'])>32)throw new RuntimeException('LINKED_AUTHORITY_SCOPE_CAPACITY_HOLD');
         $linked=$reader::observe($graph['names']);
         $last=$reader::observe($base);
         if($first!==$last||$first['rows']!==array_intersect_key($linked['rows'],$base)
@@ -60,12 +68,13 @@ final class MAD4B_Original313_Linked_Authority_Review_V1 {
             ||$first['writer_connection_sha256']!==$linked['writer_connection_sha256'])
             throw new RuntimeException('LINKED_AUTHORITY_STORAGE_CHANGED');
         $missing=[];
-        foreach($linked['rows'] as $role=>$row)if($row===null)$missing[]=$role;
-        return ['contract'=>'mad4b.original313.linked-authority-observation.v1',
+        foreach($linked['rows'] as $role=>$row)
+            if($row===null&&(!$full||!in_array($role,['proof','certificate','legacy_profile'],true)))$missing[]=$role;
+        return ['names'=>$graph['names'],'observation'=>['contract'=>'mad4b.original313.linked-authority-observation.v1',
             'state'=>($missing||$graph['issues'])?'LINKED_DEPENDENCIES_INCOMPLETE':'LINKED_DEPENDENCIES_OBSERVED',
             'physical_count'=>count($graph['names']),'edges'=>$graph['edges'],'issues'=>$graph['issues'],'missing_roles'=>$missing,
             'scope_sha256'=>$linked['scope_sha256'],'rows'=>$linked['rows'],
-            'writer_server_sha256'=>$linked['writer_server_sha256'],
-            'complete_dependency_graph'=>false,'transaction_bound'=>false,'authorizing'=>false,'mutation_performed'=>false];
+            'writer_server_sha256'=>$linked['writer_server_sha256'],'writer_connection_sha256'=>$linked['writer_connection_sha256'],
+            'complete_dependency_graph'=>false,'transaction_bound'=>false,'authorizing'=>false,'mutation_performed'=>false]];
     }
 }

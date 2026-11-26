@@ -97,6 +97,25 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
         return $result+['scope_sha256'=>hash('sha256',json_encode($names,JSON_THROW_ON_ERROR)),
             'snapshot_consistency_verified'=>true,'authority_verified'=>false];
     }
+    /** One independent consistent snapshot of the dynamically discovered physical scope.
+     * No execution or arbitrary name input; repeat discovery after session release.
+     */
+    public static function observe_linked_recovery(array $proof,array $job):array {
+        require_once __DIR__.'/class-mad4b-original313-linked-authority-review.php';
+        $graph=MAD4B_Original313_Linked_Authority_Review_V1::class;
+        $first=$graph::capture_full($proof,$job);
+        $snapshot=self::observe_scope($first['names']);
+        $last=$graph::capture_full($proof,$job);
+        $observed=$first['observation'];
+        if($first!==$last||$snapshot['rows']!==$observed['rows']
+            ||$snapshot['writer_server_sha256']!==$observed['writer_server_sha256'])
+            throw new RuntimeException('LINKED_AUTHORITY_SNAPSHOT_CHANGED');
+        return $snapshot+['scope_sha256'=>$observed['scope_sha256'],
+            'physical_count'=>$observed['physical_count'],'linked_edges'=>$observed['edges'],
+            'linked_issues'=>$observed['issues'],'missing_roles'=>$observed['missing_roles'],
+            'linked_observation_state'=>$observed['state'],'snapshot_consistency_verified'=>true,
+            'complete_dependency_graph'=>false,'authority_verified'=>false,'write_transaction_bound'=>false];
+    }
     private static function observe_scope(array $names):array {
         global $wpdb;
         foreach(['DB_HOST','DB_NAME','DB_USER','DB_PASSWORD'] as $key)
