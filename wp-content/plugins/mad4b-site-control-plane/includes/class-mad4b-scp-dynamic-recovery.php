@@ -455,7 +455,35 @@ final class MAD4B_SCP_Dynamic_Recovery {
 		$out['current_value_sha256']=$basis['native_value_sha256'];$out['field_review_sha256']=$field['review_sha256'];$out['input_basis_sha256']=$basis['review_sha256'];
 		$out['audit_review_sha256']=$audit['review_sha256'];$out['roles_sha256']=$roles[0]['roles_sha256'];
 		foreach(['receipt_sequence','audit_head_sequence','later_audit_event_count','later_audit_review_required','suffix_review'] as $k)$out[$k]=$audit[$k];
+		$out['conflict_review']=self::summarize_scalar_conflict_candidates($audit['suffix_review']);
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
+	/** Project review priorities from the original observations, not execution permission. */
+	private static function summarize_scalar_conflict_candidates(array $suffix):array {
+		$out=['contract'=>'mad4b.scalar-conflict-candidate-review.v1','state'=>'CONFLICT_EVIDENCE_INCOMPLETE',
+			'authorizing'=>false,'execution_ready'=>false,'conflicts_excluded'=>false,'historical_effect_verified'=>false,
+			'recommendation'=>'PRESERVE_CURRENT_STATE_PENDING_REVIEW','review_priorities'=>[]];
+		if(($suffix['complete']??false)!==true)return $out;
+		$counts=$suffix['declared_target_counts'];$hints=$suffix['counts'];$links=$suffix['dependency_reviews'];
+		$priorities=[];
+		if($counts['exact_declared_target']>0)$priorities[]='EXACT_DECLARED_TARGET_REVIEW';
+		if($hints['same_mutation_reference']>0)$priorities[]='ORIGINAL_MUTATION_REFERENCE_REVIEW';
+		if($counts['same_declared_resource']>0)$priorities[]='SAME_RESOURCE_REVIEW';
+		$shared=0;$context=0;$unavailable=0;
+		foreach($links as $link){
+			$r=$link['current_overlap'];
+			if($r['state']!=='CURRENT_DEPENDENCY_OVERLAP_OBSERVED'){++$unavailable;continue;}
+			if($r['shared_field_reference_query_count']>0||$r['shared_configured_cached_query_count']>0)++$shared;
+			elseif($r['shared_consumer_count']>0)++$context;
+		}
+		if($shared)$priorities[]='SHARED_FIELD_QUERY_REVIEW';
+		if($context)$priorities[]='SHARED_CONSUMER_CONTEXT_REVIEW';
+		if($counts['unresolved']||$unavailable)$priorities[]='UNRESOLVED_EVENT_SCOPE_REVIEW';
+		$out['state']=$priorities?'CONFLICT_CANDIDATES_REQUIRE_REVIEW':'NO_PRIORITY_CANDIDATE_OBSERVED';
+		$out['review_priorities']=$priorities;$out['unresolved_event_count']=$counts['unresolved'];
+		$out['shared_query_event_count']=$shared;$out['shared_context_event_count']=$context;$out['dependency_review_unavailable_count']=$unavailable;
+		$out['suffix_sha256']=$suffix['suffix_sha256'];$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
 
 	public static function plan(array $input){

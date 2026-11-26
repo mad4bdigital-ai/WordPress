@@ -721,6 +721,8 @@ try {
  check($laterJoint['review_sha256']!==$joint['review_sha256']&&$jointReview()===$laterJoint,'later audit head invalidates previous review fingerprint');
 
  check($joint['suffix_review']['complete']&&array_sum($joint['suffix_review']['counts'])===0&&!$joint['suffix_review']['effect_scope_verified'],'empty verified suffix remains nonauthorizing');
+ check($joint['conflict_review']['state']==='NO_PRIORITY_CANDIDATE_OBSERVED'&&!$joint['conflict_review']['conflicts_excluded']&&$joint['conflict_review']['recommendation']==='PRESERVE_CURRENT_STATE_PENDING_REVIEW','empty suffix does not become repair permission');
+ check($laterJoint['conflict_review']['review_priorities']===['UNRESOLVED_EVENT_SCOPE_REVIEW'],'unknown event scope is an explicit review priority');
  check($laterJoint['suffix_review']['counts']['unscoped_event']===1&&!$laterJoint['suffix_review']['effect_scope_verified'],'unscoped audit event remains unresolved');
  explain(MAD4B_SCP_Audit::record('fixture/observation',['target_id'=>$saved['target_id']]));
  explain(MAD4B_SCP_Audit::record('fixture/observation',['post_id'=>$tour]));
@@ -755,6 +757,12 @@ try {
  check($linked['state']==='LOCAL_HISTORICAL_INPUT_BASIS_MATCH'&&$linkedSuffix['declared_target_counts']['same_declared_resource']===1&&count($linkedSuffix['dependency_reviews'])===1&&$link['event_sha256']===$coreEntry['entry_hash'],'later journal target resolved and linked to exact audit event');
  check($link['current_overlap']['state']==='CURRENT_DEPENDENCY_OVERLAP_OBSERVED'&&$link['current_overlap']['shared_field_reference_query_count']>=1&&$link['current_overlap']['shared_configured_cached_query_count']>=1&&!$link['current_overlap']['historical_effect_verified']&&!$linked['later_mutation_conflicts_excluded'],'later distinct field shares current cached query candidate without historical effect claim');
  check($jointReview()===$linked&&!str_contains(serialize($linked),'later fixture value'),'linked dependency review stable and excludes raw value');
+
+ $decision=$linked['conflict_review'];
+ check($decision['state']==='CONFLICT_CANDIDATES_REQUIRE_REVIEW'&&in_array('SHARED_FIELD_QUERY_REVIEW',$decision['review_priorities'],true)&&in_array('SAME_RESOURCE_REVIEW',$decision['review_priorities'],true)&&$decision['shared_query_event_count']===1,'linked evidence projects shared query and same resource review priorities');
+ check(in_array('ORIGINAL_MUTATION_REFERENCE_REVIEW',$decision['review_priorities'],true)&&in_array('UNRESOLVED_EVENT_SCOPE_REVIEW',$decision['review_priorities'],true)&&$decision['unresolved_event_count']===6,'reference and unresolved event priorities remain visible together');
+ check(!$decision['authorizing']&&!$decision['execution_ready']&&!$decision['historical_effect_verified']&&!$decision['conflicts_excluded']&&$decision['suffix_sha256']===$linkedSuffix['suffix_sha256'],'review priority is bound to evidence but never execution permission');
+
  $restoredCore=$coreAdapter->restore_reversible_state($coreAbility,$coreSaved['target'],$coreSaved['state'],[]);check($restoredCore===true,'later core fixture restored');
  $wpdb->delete($mutations,['mutation_id'=>$coreMutation]);
  check($jointReview()['suffix_review']['dependency_reviews']===[],'removed fixture journal makes later scope unresolved again');
