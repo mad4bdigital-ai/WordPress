@@ -36,3 +36,21 @@ Reconcile the legacy WordPress runtime and older provenance tests against
 current canonical PHP ownership; re-evaluate fingerprints and obtain genuine
 original signed proof before any runtime activation. Do not restore obsolete
 autoload paths just to make legacy source tests pass.
+
+## 2026-11-26 typed storage lab extension
+
+The existing disposable MariaDB 11.8.9 multi-table lab now also exercises a fixed
+synthetic WordPress-shaped postmeta row containing a PHP serialized scalar
+map. It compares raw bytes (not collation-equivalent text), verifies a single
+row under an indexed locking read, checks exact postimage using another
+connection, and qualifies inverse comparison and restoration in the fixture.
+A competing transaction waits for the row lock and rejects the stale preimage.
+Duplicate metadata, trailing bytes, late SQL failure, replay and stale rollback
+are rejected; unrelated rows remain unchanged. All 34 assertions passed
+(15 existing, 19 typed). The fixed test data and procedure are not a runtime
+executor and accept no live scope or caller-supplied values. This does not prove
+WordPress hooks, caches, actual tenant table/index/engine topology, concurrent
+insert behavior across the full commercial scope, original signed execution,
+or independent Original313 receipts. No runtime provider, manifest, authority
+or live data changed. The typed commercial provider and actual 104-row repair
+remain unqualified.

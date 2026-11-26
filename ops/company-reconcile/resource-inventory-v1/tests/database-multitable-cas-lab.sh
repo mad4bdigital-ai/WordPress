@@ -102,3 +102,96 @@ grep -q 'ERROR 4025 ' /tmp/cas-error.log
 echo 'PASS CHILD_CONSTRAINT_ERROR_OBSERVED'
 assert_eq "$(state)" "$(printf '60\t3\t60\t3')" SQL_EXCEPTION_FULL_TRANSACTION_ROLLBACK
 echo 'RESULT=ISOLATED_MULTI_TABLE_CAS_VERIFIED'
+
+# Fixed synthetic WordPress-shaped storage; no WordPress runtime, provider
+# admission, live DB connection or caller-supplied identifiers/values.
+q <<'SQL'
+CREATE DATABASE fixture_typed;
+USE fixture_typed;
+CREATE TABLE postmeta (
+ meta_id BIGINT UNSIGNED PRIMARY KEY, post_id BIGINT UNSIGNED NOT NULL,
+ meta_key VARCHAR(191) NOT NULL, meta_value LONGTEXT NOT NULL,
+ KEY post_id (post_id), KEY meta_key (meta_key)
+) ENGINE=InnoDB;
+-- Exact PHP serialization; retain types, key order and missing-value semantics.
+SET @old='a:5:{s:5:"hiace";i:1400;s:14:"luxury_7_seats";i:1600;s:9:"limousine";i:1300;s:7:"coaster";i:2600;s:3:"bus";i:4650;}';
+SET @new='a:5:{s:5:"hiace";i:1600;s:14:"luxury_7_seats";i:1400;s:9:"limousine";i:1300;s:7:"coaster";i:2600;s:3:"bus";i:4650;}';
+INSERT INTO postmeta VALUES (901,101,'_mad4b_transfer_pdf_2026_raw_vehicles',@old),(902,101,'unrelated','preserve'),(903,102,'_mad4b_transfer_pdf_2026_raw_vehicles',@old);
+DELIMITER //
+CREATE PROCEDURE fixture_typed_exchange(IN rollback_mode BOOLEAN, IN late_failure BOOLEAN)
+proc:BEGIN
+ DECLARE before_value LONGTEXT;
+ DECLARE after_value LONGTEXT;
+ DECLARE matched INT;
+ DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
+ SET before_value=IF(rollback_mode,'a:5:{s:5:"hiace";i:1600;s:14:"luxury_7_seats";i:1400;s:9:"limousine";i:1300;s:7:"coaster";i:2600;s:3:"bus";i:4650;}','a:5:{s:5:"hiace";i:1400;s:14:"luxury_7_seats";i:1600;s:9:"limousine";i:1300;s:7:"coaster";i:2600;s:3:"bus";i:4650;}');
+ SET after_value=IF(rollback_mode,'a:5:{s:5:"hiace";i:1400;s:14:"luxury_7_seats";i:1600;s:9:"limousine";i:1300;s:7:"coaster";i:2600;s:3:"bus";i:4650;}','a:5:{s:5:"hiace";i:1600;s:14:"luxury_7_seats";i:1400;s:9:"limousine";i:1300;s:7:"coaster";i:2600;s:3:"bus";i:4650;}');
+ SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+ START TRANSACTION;
+ SELECT COUNT(*) INTO matched FROM postmeta FORCE INDEX(post_id) WHERE post_id=101 AND BINARY meta_key=BINARY '_mad4b_transfer_pdf_2026_raw_vehicles' FOR UPDATE;
+ IF matched<>1 THEN ROLLBACK;SELECT 'ROW_SCOPE_CONFLICT';LEAVE proc;END IF;
+ UPDATE postmeta SET meta_value=after_value WHERE meta_id=901 AND post_id=101 AND BINARY meta_key=BINARY '_mad4b_transfer_pdf_2026_raw_vehicles' AND BINARY meta_value=BINARY before_value;
+ IF ROW_COUNT()<>1 THEN ROLLBACK;SELECT 'STALE_RAW_PREIMAGE';LEAVE proc;END IF;
+ IF late_failure THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture late failure';END IF;
+ COMMIT;SELECT 'COMMITTED';
+END//
+DELIMITER ;
+SQL
+typed(){ q fixture_typed "$@"; }
+original=$(typed -e 'SELECT SHA2(meta_value,256) FROM postmeta WHERE meta_id=901')
+neighbor=$(typed -e 'SELECT SHA2(GROUP_CONCAT(meta_value ORDER BY meta_id),256) FROM postmeta WHERE meta_id IN (902,903)')
+assert_eq "$(typed -e 'CALL fixture_typed_exchange(false,false)')" COMMITTED TYPED_EXACT_APPLY
+changed=$(typed -e 'SELECT SHA2(meta_value,256) FROM postmeta WHERE meta_id=901')
+[[ "$original" != "$changed" ]]
+echo 'PASS TYPED_POSTIMAGE_CHANGED'
+assert_eq "$(typed -e 'CALL fixture_typed_exchange(false,false)')" STALE_RAW_PREIMAGE TYPED_REPLAY_REJECTED
+assert_eq "$(typed -e 'CALL fixture_typed_exchange(true,false)')" COMMITTED TYPED_EXACT_ROLLBACK
+assert_eq "$(typed -e 'SELECT SHA2(meta_value,256) FROM postmeta WHERE meta_id=901')" "$original" TYPED_ROLLBACK_BYTE_EXACT
+typed -e 'UPDATE postmeta SET meta_value=CONCAT(meta_value," ") WHERE meta_id=901'
+assert_eq "$(typed -e 'CALL fixture_typed_exchange(false,false)')" STALE_RAW_PREIMAGE TYPED_TRAILING_BYTE_REJECTED
+typed -e 'UPDATE postmeta SET meta_value=LEFT(meta_value,LENGTH(meta_value)-1) WHERE meta_id=901'
+typed -e 'INSERT INTO postmeta SELECT 904,post_id,meta_key,meta_value FROM postmeta WHERE meta_id=901'
+assert_eq "$(typed -e 'CALL fixture_typed_exchange(false,false)')" ROW_SCOPE_CONFLICT TYPED_DUPLICATE_REJECTED
+typed -e 'DELETE FROM postmeta WHERE meta_id=904'
+if typed -e 'CALL fixture_typed_exchange(false,true)' >/tmp/typed-failure.out 2>/tmp/typed-failure.err; then echo EXPECTED_TYPED_FAILURE_MISSING >&2;exit 1;fi
+grep -q 'fixture late failure' /tmp/typed-failure.err
+assert_eq "$(typed -e 'SELECT SHA2(meta_value,256) FROM postmeta WHERE meta_id=901')" "$original" TYPED_LATE_FAILURE_ROLLBACK
+assert_eq "$(typed -e 'CALL fixture_typed_exchange(false,false)')" COMMITTED TYPED_FRESH_APPLY
+typed -e 'UPDATE postmeta SET meta_value=CONCAT(meta_value," ") WHERE meta_id=901'
+assert_eq "$(typed -e 'CALL fixture_typed_exchange(true,false)')" STALE_RAW_PREIMAGE TYPED_STALE_ROLLBACK_REJECTED
+assert_eq "$(typed -e 'SELECT SHA2(GROUP_CONCAT(meta_value ORDER BY meta_id),256) FROM postmeta WHERE meta_id IN (902,903)')" "$neighbor" TYPED_NEIGHBOR_PRESERVED
+echo 'RESULT=ISOLATED_TYPED_STORAGE_CAS_VERIFIED_NOT_PROVIDER_CERTIFICATION'
+# Competing typed writer must wait for the original row lock and then reject
+# the now-stale raw preimage; verify on a separate database connection.
+typed -e 'UPDATE postmeta SET meta_value=LEFT(meta_value,LENGTH(meta_value)-1) WHERE meta_id=901'
+assert_eq "$(typed -e 'CALL fixture_typed_exchange(true,false)')" COMMITTED TYPED_RESET_FOR_CONCURRENCY
+mkfifo /tmp/typed-a.in /tmp/typed-a.out
+typed --unbuffered </tmp/typed-a.in >/tmp/typed-a.out &
+first=$!
+exec 3>/tmp/typed-a.in
+exec 4</tmp/typed-a.out
+printf '%s\n' 'START TRANSACTION;' 'UPDATE postmeta SET meta_value=REPLACE(REPLACE(REPLACE(meta_value,"i:1400;","i:9999;"),"i:1600;","i:1400;"),"i:9999;","i:1600;") WHERE meta_id=901;' 'SELECT ROW_COUNT();' >&3
+read -r matched <&4
+assert_eq "$matched" 1 TYPED_FIRST_WRITER_LOCKED
+typed -e 'SET SESSION innodb_lock_wait_timeout=8; CALL fixture_typed_exchange(false,false);' >/tmp/typed-b.out 2>/tmp/typed-b.err &
+second=$!
+waiting=false
+for i in $(seq 1 50);do
+ if [[ "$(q -e 'SELECT COUNT(*) FROM information_schema.INNODB_LOCK_WAITS;')" -ge 1 ]];then waiting=true;break;fi
+ if ! kill -0 "$second" 2>/dev/null;then break;fi
+ sleep .1
+done
+[[ "$waiting" == true ]]
+echo 'PASS TYPED_COMPETING_WRITER_WAITING'
+printf '%s\n' 'COMMIT;' "SELECT 'COMMITTED';" >&3
+read -r committed <&4
+assert_eq "$committed" COMMITTED TYPED_FIRST_WRITER_COMMITTED
+exec 3>&-
+exec 4<&-
+wait "$first"
+wait "$second"
+assert_eq "$(cat /tmp/typed-b.out)" STALE_RAW_PREIMAGE TYPED_COMPETING_STALE_WRITER_REJECTED
+assert_eq "$(typed -e 'SELECT SHA2(meta_value,256) FROM postmeta WHERE meta_id=901')" "$changed" TYPED_INDEPENDENT_CONNECTION_POSTIMAGE
+assert_eq "$(typed -e 'CALL fixture_typed_exchange(true,false)')" COMMITTED TYPED_FINAL_ROLLBACK
+assert_eq "$(typed -e 'SELECT SHA2(meta_value,256) FROM postmeta WHERE meta_id=901')" "$original" TYPED_FINAL_PREIMAGE
+echo 'RESULT=ISOLATED_TYPED_CONCURRENT_CAS_VERIFIED_NOT_PROVIDER_CERTIFICATION'
