@@ -415,3 +415,14 @@ declared container IDs and inspected private artifact bytes against both
 logs. It is not a signed production restore certificate or enrolled provider.
 The isolated test uses 4096 parent and 8192 child rows; it does not establish
 live data capture authority or application-wide dependencies.
+
+Plan-bound transactional evidence review rebuilds the exact proposed plan
+from the supplied original target and pre-capture structural observation,
+then reuses the capture and fence-session reviewers. The receipt must bind
+the plan and instance, all ordered session events must bind that same plan,
+and CAPTURE_COMPLETE must bind the exact receipt and artifact. This rejects
+cross-plan, cross-instance, changed-scope and changed-artifact evidence.
+It is an offline consistency review, not a signature verifier, live capture
+provider, independent restore proof or change to original 305/306/312/313
+admission. Caller-declared events can still be fabricated consistently;
+original independent provenance and native typed execution remain required.
