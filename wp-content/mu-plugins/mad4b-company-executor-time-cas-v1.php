@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Original Executor-Time Resource CAS V1
  * Description: Signed original-job-scoped, one-use transactional CAS for an exact WordPress resource. No public write routes.
- * Version: 1.0.0
+ * Version: 1.0.1
  */
 defined('ABSPATH') || exit;
 if(!class_exists('MAD4B_Company_Executor_Time_CAS_V1',false)){
@@ -272,12 +272,31 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                 'attachment','shop_order','shop_order_refund','shop_coupon'],true))
             return self::hold('RESOURCE_NOT_PUBLIC_CONTENT_SCOPE');
         global $wpdb;
-        $started=$wpdb->query('START TRANSACTION');
-        if($started===false)return self::hold('CAS_TRANSACTION_NOT_AVAILABLE');
+        // The existing scalar provider remains subject to its original
+        // signed scope. Transaction observation is not additional authority.
+        $guard='MAD4B_SCP_Database_Transaction_Guard';
+        if(!class_exists($guard,false)||!is_callable([$guard,'observe_owned_transaction'])||
+            !is_callable(['MAD4B_SCP_Schema','wordpress_typed_storage_status']))
+            return self::hold('CAS_ORIGINAL_TRANSACTION_GUARD_UNAVAILABLE');
+        $physical=MAD4B_SCP_Schema::wordpress_typed_storage_status();
+        if(empty($physical['ready'])||empty($physical['connection_fingerprint'])||
+            !self::sha($physical['observation_sha256']??null))
+            return self::hold('CAS_NATIVE_STORAGE_NOT_READY');
+        // The original resource reader populates WordPress caches while
+        // reading an uncommitted postimage. Do not use shared cache until
+        // that reader has a qualified transaction-local implementation.
+        if(!function_exists('wp_using_ext_object_cache')||wp_using_ext_object_cache())
+            return self::hold('CAS_SHARED_CACHE_SNAPSHOT_NOT_QUALIFIED');
+        $lease=$guard::begin('original_resource_cas',['outbox'],true);
+        if(is_wp_error($lease))return self::hold('CAS_TRANSACTION_NOT_AVAILABLE');
+        $commitAttempted=false;
         $committed=false;
         $result=self::hold('EXECUTION_TRANSACTION_ABORTED');
         try{
-            if(!self::lock_rows($id)) {
+            if(($lease['connection_fingerprint']??null)!==$physical['connection_fingerprint']||
+                is_wp_error($guard::observe_owned_transaction($lease))) {
+                $result=self::hold('CAS_TRANSACTION_WRITER_OR_STATE_CHANGED');
+            }elseif(!self::lock_rows($id)) {
                 $result=self::hold('CAS_RESOURCE_ROW_LOCK_FAILED');
             }else{
                 $post=$wpdb->get_row($wpdb->prepare(
@@ -311,6 +330,8 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                             $result=self::hold('CAS_META_ROW_CHANGED_OR_NOT_UNIQUE');
                         }else{
                             $once='mad4b_executor_cas_once_'.$proof['original_job_id'];
+                            if(is_wp_error($guard::observe_owned_transaction($lease)))
+                                throw new RuntimeException('CAS_TRANSACTION_WRITER_OR_STATE_CHANGED');
                             $reservation=$wpdb->query($wpdb->prepare(
                                 "INSERT INTO {$wpdb->options}
                                  (option_name,option_value,autoload)
@@ -319,6 +340,8 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                             if($reservation!==1){
                                 $result=self::hold('CAS_JOB_ALREADY_CONSUMED_OR_UNCERTAIN');
                             }else{
+                                if(is_wp_error($guard::observe_owned_transaction($lease)))
+                                    throw new RuntimeException('CAS_TRANSACTION_WRITER_OR_STATE_CHANGED');
                                 $n=$wpdb->query($wpdb->prepare(
                                     "UPDATE {$wpdb->postmeta}
                                      SET meta_value=%s
@@ -337,9 +360,17 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                                            $after['company_preservation_sha256']);
                                     if(!$pass){
                                         $result=self::hold('CAS_POSTIMAGE_OR_COMPANY_PRESERVATION_MISMATCH');
-                                    }elseif($wpdb->query('COMMIT')===false){
-                                        $result=self::hold('CAS_COMMIT_UNCERTAIN_DO_NOT_RETRY');
+                                    }elseif(is_wp_error($guard::observe_owned_transaction($lease))||
+                                        (MAD4B_SCP_Schema::wordpress_typed_storage_status()['observation_sha256']??null)!==$physical['observation_sha256']){
+                                        $result=self::hold('CAS_TRANSACTION_WRITER_OR_STORAGE_CHANGED');
                                     }else{
+                                        $commitAttempted=true;
+                                        $commit=$guard::commit($lease);
+                                        if($commit!==true){
+                                            $result=self::hold('CAS_COMMIT_UNCERTAIN_DO_NOT_RETRY');
+                                            $result['persistence_state']='unknown';
+                                            $result['reconciliation_required']=true;
+                                        }else{
                                         $committed=true;
                                         $result=[
                                             'contract'=>self::STATUS_CONTRACT,
@@ -358,6 +389,7 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                                             'original_313_signed'=>false,
                                             'automatic_retry_authorized'=>false,
                                         ];
+                                        }
                                     }
                                 }
                             }
@@ -366,9 +398,17 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                 }
             }
         }catch(Throwable $exception){
-            $result=self::hold('CAS_TRANSACTION_FAILED_CLOSED');
+            $result=self::hold($commitAttempted?'CAS_COMMIT_UNCERTAIN_DO_NOT_RETRY':'CAS_TRANSACTION_FAILED_CLOSED');
+            if($commitAttempted){$result['persistence_state']='unknown';$result['reconciliation_required']=true;}
         }finally{
-            if(!$committed)$wpdb->query('ROLLBACK');
+            if(!$committed&&!$commitAttempted){
+                $rollback=$guard::rollback($lease);
+                if($rollback!==true){
+                    $result=self::hold('CAS_ROLLBACK_UNCERTAIN_DO_NOT_RETRY');
+                    $result['persistence_state']='unknown';
+                    $result['reconciliation_required']=true;
+                }
+            }
             self::cache_reset($id);
         }
         return $result;

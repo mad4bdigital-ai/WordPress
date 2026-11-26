@@ -17,6 +17,35 @@ $GLOBALS['SITE_DRIFT']=false;
 $GLOBALS['ADMIN']=true;
 $GLOBALS['TEST_DB']=null;
 function add_action(...$args){}
+class WP_Error {
+ public function __construct(private $code,$message='',$data=[]){}
+ public function get_error_code(){return $this->code;}
+}
+function is_wp_error($v){return $v instanceof WP_Error;}
+function sanitize_key($v){return preg_replace('/[^a-z0-9_\-]/','',strtolower($v));}
+function wp_using_ext_object_cache(){return $GLOBALS['EXT_CACHE']??false;}
+class MAD4B_SCP_Database_Topology {
+ public static $fingerprint='';
+ public static function assert_write_ready($refresh=true){
+  return ['ready'=>true,'read_your_writes'=>true,'server_fingerprint'=>str_repeat('b',64),'connection_fingerprint'=>self::$fingerprint?:str_repeat('c',64)];
+ }
+ public static function assert_same_writer($expected){
+  return ($expected['connection_fingerprint']??null)===self::assert_write_ready()['connection_fingerprint']?self::assert_write_ready():new WP_Error('writer_changed');
+ }
+}
+class MAD4B_SCP_Schema {
+ public static function transactional_storage_status($keys=[],$refresh=false){
+  return ['ready'=>true,'contract'=>'fixture','connection_fingerprint'=>MAD4B_SCP_Database_Topology::assert_write_ready()['connection_fingerprint']];
+ }
+ public static function wordpress_typed_storage_status(){
+  return ['ready'=>!($GLOBALS['STORAGE_UNREADY']??false),'connection_fingerprint'=>MAD4B_SCP_Database_Topology::assert_write_ready()['connection_fingerprint'],'observation_sha256'=>str_repeat('d',64)];
+ }
+}
+class MAD4B_SCP_Database_Failure_Semantics {
+ public static function error($code,...$args){return new WP_Error($code);}
+}
+require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-database-transaction-guard.php';
+
 function wp_is_uuid($id){return is_string($id)&&preg_match('/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/D',$id);}
 function current_user_can($cap){return ($GLOBALS['ADMIN']??true) &&$cap==='manage_options';}
 function wp_json_encode($x,$flags=0){return json_encode($x,$flags);}
@@ -58,6 +87,8 @@ class MAD4B_Company_Exact_Resource_Evidence_V1{
  }
 }
 class FakeDB{
+ public $last_error='';
+ private $savepoints=[];
  public $posts='wp_posts',$postmeta='wp_postmeta',$term_relationships='wp_term_relationships',$options='wp_options';
  public function prepare($sql,...$args){return ['sql'=>$sql,'args'=>$args];}
  public function get_row($query,$mode=null){return ['ID'=>61152,'post_type'=>'tour-rates'];}
@@ -72,6 +103,16 @@ class FakeDB{
  }
  public function query($q){
   $sql=is_array($q)?$q['sql']:$q;
+  $this->last_error='';
+  if(str_starts_with($sql,'SAVEPOINT ')){
+   if($GLOBALS['TX_BACKUP']!==null)$this->savepoints[substr($sql,10)]=true;
+   return 1;
+  }
+  if(str_starts_with($sql,'RELEASE SAVEPOINT ')){
+   $key=substr($sql,18);
+   if(isset($this->savepoints[$key])){unset($this->savepoints[$key]);return 1;}
+   $this->last_error='SAVEPOINT '.$key.' does not exist';return false;
+  }
   if($sql==='START TRANSACTION'){
    $GLOBALS['TX_COUNT']++;
    $GLOBALS['TX_BACKUP']=[
@@ -83,7 +124,7 @@ class FakeDB{
    if($b){$GLOBALS['ROW_META']=$b['value'];$GLOBALS['OPTIONS']=$b['options'];}
    $GLOBALS['TX_BACKUP']=null;return 1;
   }
-  if($sql==='COMMIT'){$GLOBALS['TX_BACKUP']=null;return 1;}
+  if($sql==='COMMIT'){if($GLOBALS['FAIL_COMMIT']??false)return false;$GLOBALS['TX_BACKUP']=null;return 1;}
   if(str_starts_with(trim($sql),'INSERT INTO wp_options')){
    $args=$q['args'];
    if(isset($GLOBALS['OPTIONS'][$args[0]]))return false;
@@ -178,6 +219,18 @@ $bad=$cls::apply_signed($sign($wrongOperation),$new);
 $test('target_blocks_unregistered_source_provider_even_if_signed',
  $bad['reason']==='FIRST_PARTY_TARGET_PROVIDER_SCOPE_NOT_ADMITTED'
  &&$GLOBALS['TX_COUNT']===0);
+$GLOBALS['EXT_CACHE']=true;
+$bad=$cls::apply_signed($proof,$new);
+$test('shared_cache_unqualified_refused',$bad['reason']==='CAS_SHARED_CACHE_SNAPSHOT_NOT_QUALIFIED'&&$GLOBALS['TX_COUNT']===0);
+$GLOBALS['EXT_CACHE']=false;
+$GLOBALS['STORAGE_UNREADY']=true;
+$bad=$cls::apply_signed($proof,$new);
+$test('unready_storage_refused',$bad['reason']==='CAS_NATIVE_STORAGE_NOT_READY'&&$GLOBALS['TX_COUNT']===0);
+$GLOBALS['STORAGE_UNREADY']=false;
+$GLOBALS['TX_BACKUP']=['value'=>$old,'options'=>[]];
+$bad=$cls::apply_signed($proof,$new);
+$test('external_transaction_not_ended',$bad['reason']==='CAS_TRANSACTION_NOT_AVAILABLE'&&$GLOBALS['TX_BACKUP']!==null&&$GLOBALS['TX_COUNT']===0);
+$GLOBALS['TX_BACKUP']=null;
 $oldProof=$fields;$oldProof['expected_before_sha256']=str_repeat('0',64);
 $oldProof=$sign($oldProof);
 $bad=$cls::apply_signed($oldProof,$new);
@@ -239,6 +292,11 @@ $test('new_signed_job_cannot_apply_stale_before',
  $cls::apply_signed($sign(array_replace($fields,[
   'original_job_id'=>str_repeat('b',32)])),$new)['reason']
  ==='CAS_EXECUTOR_TIME_BEFORE_IMAGE_CHANGED');
+// Separate fixture state, not a retry of a real uncertain transaction.
+$GLOBALS['ROW_META']=$old;$GLOBALS['OPTIONS']=[];$GLOBALS['FAIL_COMMIT']=true;
+$uncertain=$cls::apply_signed($proof,$new);
+$test('ambiguous_commit_requires_reconciliation',$uncertain['reason']==='CAS_COMMIT_UNCERTAIN_DO_NOT_RETRY'&&$uncertain['persistence_state']==='unknown'&&$uncertain['reconciliation_required']&&!$uncertain['automatic_retry_authorized']);
+$test('no_blind_rollback_after_ambiguous_commit',$GLOBALS['TX_BACKUP']!==null);
 echo json_encode(['pass'=>!in_array(false,$tests,true),
  'assertions'=>count($tests),
  'failed'=>array_keys(array_filter($tests,fn($v)=>!$v)),
