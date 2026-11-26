@@ -673,6 +673,15 @@ class MAD4B_Company_Site_Operations_V1 {
 $GLOBALS['company_fixture_admin']=true;
 $q=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'filters'=>array('source'=>'company_site_operations')));
 check($q['match_count']===2&&$q['auto_selection']===null,'Independent site provider census');
+$edge=$q['results'][0]['identity_edges'][0]??array();
+check(($edge['relation']??'')==='declared_planning_interface'&&($edge['ability_name']??'')==='mad4b/company-site-operation-plan'&&($edge['state']??'')==='UNRESOLVED'&&$edge['authorizing']===false,'Explicit site planner reference remains unresolved when not registered');
+$fixture_base=MAD4B_SCP_Progressive_Operation_Discovery::catalog();
+$fixture_base['operations'][]=['id'=>'ability.mad4b.company-site-operation-plan','target_ability_name'=>'mad4b/company-site-operation-plan','capability_family'=>'wordpress_abilities_runtime','available'=>true];
+$fixture_graph=MAD4B_SCP_Progressive_Operation_Discovery::federated_catalog($fixture_base);
+$fixture_link=MAD4B_SCP_Progressive_Operation_Discovery::select($fixture_graph,'',null,0,['source'=>'company_site_operations'],'',[],[],'mad4b/company-site-operation-plan');
+check($fixture_link['match_count']===2&&$fixture_link['auto_selection']===null,'Registered planning interface reverse links to scoped declarations');
+foreach($fixture_link['results'] as $v)check($v['identity_edges'][0]['state']==='EXACT_LOCAL_REGISTRATION'&&!$v['identity_edges'][0]['authorizing']&&!$v['available'],'Planner edge does not authorize scoped operation');
+
 $q=MAD4B_SCP_Progressive_Requirements::discover(array('federated'=>true,'identity'=>'company-operation:fixture:staging:content.read','include_routing'=>true));
 $v=$q['results'][0]['routing_preview']['site_operation_provider_plan'];
 check($v['host_local_preflight_candidate']&&!$v['authorizing']&&!$v['execution_performed'],'Alternate provider plan not authority');

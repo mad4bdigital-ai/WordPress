@@ -262,6 +262,8 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			$refs=array();
 			if(($row['capability_family']??'')==='canonical_operation_registry')$refs=array('declared_planner'=>$row['planner']??'','declared_executor'=>$row['executor']??'');
 			elseif(in_array($row['capability_family']??'',array('remote_operation_parity','runtime_adapter_declarations'),true))$refs=array('declared_ability'=>$row['related_ability']??'');
+            elseif(($row['capability_family']??'')==='company_site_operations')
+                $refs=array('declared_planning_interface'=>$row['related_ability']??'');
 			$edges=array();
             $references=array();
             foreach($refs as $kind=>$name)$references[]=array($kind,$name);
@@ -961,7 +963,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		foreach ( $catalog['operations'] ?? array() as $row ) {
 			if ( ! is_array( $row ) ) continue;
         if ($identity !== '') {
-            $references = array($row['id'] ?? '', $row['target_ability_name'] ?? '');
+            $references = array($row['id'] ?? '', $row['target_ability_name'] ?? '', $row['source_identity'] ?? '');
             foreach ($row['identity_edges'] ?? array() as $edge) {
                 $references[] = $edge['ability_name'] ?? '';
                 $references[] = $edge['target_id'] ?? '';

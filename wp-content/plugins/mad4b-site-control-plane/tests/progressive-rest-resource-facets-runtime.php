@@ -43,3 +43,15 @@ ck($regex['match_count']===1&&$regex['results'][0]['classification']['rest_leaf'
 $deep=$c::select($catalog,'',null,0,['rest_namespace'=>'fixture/v1/deep','rest_resource'=>'new','rest_leaf'=>'status']);ck($deep['match_count']===1,'longest registered namespace wins');
 $unknown=$c::select($catalog,'',null,0,['source'=>'rest_routes','rest_namespace'=>'unclassified']);ck($unknown['match_count']===1&&$unknown['results'][0]['classification']['rest_resource']==='unclassified','unknown namespace remains unclassified');
 ck($c::select($catalog,'',null,0,['rest_resource'=>'hidden'])['match_count']===0,'non-indexed route remains excluded');
+
+$exact=$c::select($catalog,'',null,0,['source'=>'rest_routes'],'',[],[],'/mad4b/v1/site-lifecycle/status');
+ck($exact['match_count']===1&&$exact['auto_selection']===null,'exact original REST path lookup, no selection');
+ck($c::select($catalog,'',null,0,[],'',[],[],'/mad4b/v1/site-lifecycle')['match_count']===0,'no prefix equivalence');
+$native=$c::native_host_rows(['contract'=>'mad4b.native-host-catalog-observation.v1','authorizing'=>false,'execution_performed'=>false,'observed_at'=>time(),'operations'=>[['operation_id'=>'fixture.native.read','provider'=>'fixture','version'=>1]],'count'=>1,'state'=>'OBSERVED_FIRST_PARTY_REGISTRY']);
+ck($native['state']==='OBSERVED_FIRST_PARTY_REGISTRY','native observation fixture valid');
+$native_catalog=['operations'=>$native['rows']];
+$n=$c::select($native_catalog,'',null,0,[],'',[],[],'fixture.native.read');
+ck($n['match_count']===1&&$n['auto_selection']===null&&!$n['results'][0]['available'],'exact native identity is descriptive');
+$native_catalog['operations'][]=['id'=>'other:fixture.native.read','source_identity'=>'fixture.native.read','discovery_only'=>true];
+$n=$c::select($native_catalog,'',null,0,[],'',[],[],'fixture.native.read');
+ck($n['match_count']===2&&$n['ambiguous_selection_rejected']&&$n['auto_selection']===null,'shared identity across surfaces not equivalence');
