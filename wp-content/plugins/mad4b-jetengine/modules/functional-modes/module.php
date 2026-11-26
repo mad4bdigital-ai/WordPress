@@ -8,6 +8,7 @@ return [
     'dependencies' => [],
     'boot' => static function (): void {
         require_once __DIR__ . '/class-guidance.php';
+        require_once __DIR__ . '/class-pricing-page-navigation.php';
         require_once __DIR__ . '/class-contextual-help-registry.php';
         require_once __DIR__ . '/class-provider-price-sources.php';
         require_once __DIR__ . '/class-provider-jetengine-bridge.php';

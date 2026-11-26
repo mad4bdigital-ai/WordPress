@@ -30,7 +30,7 @@ final class MAD4B_Provider_Price_Sources_V1 {
     public static function assets():void {
         if(!self::permitted())return;
         $page=sanitize_key((string)($_GET['page']??''));
-        if(!in_array($page,['dynamic-pricing-controls','etg-dynamic-pricing-controls'],true))return;
+        if(!MAD4B_Pricing_Page_Navigation_V1::matches($page))return;
         $url=plugins_url('mad4b-jetengine/modules/functional-modes/assets/');
         $dir=__DIR__.'/assets/';
         wp_enqueue_style('mad4b-provider-price-sources',$url.'provider-price-sources.css',[],

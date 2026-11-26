@@ -72,7 +72,12 @@ final class MAD4B_JetEngine_Field_Modes_V1 {
             // through raw-fields filters. Include those *existing native*
             // dynamic fields in Modern Mode discovery; do not invent parallel
             // input nodes or keep them in an unrelated 'Other fields' bucket.
-            if(in_array($slug,['service-activation','etg-dynamic-pricing-controls'],true) && is_array($defs)){
+            if($slug===MAD4B_Pricing_Page_Navigation_V1::source_slug()){
+                // Use the already constructed native factory. No replay of
+                // registration filters; before construction retain stored fields.
+                $native=MAD4B_Pricing_Page_Navigation_V1::native_fields();
+                if($native!==null)$defs=$native;
+            } elseif($slug==='service-activation' && is_array($defs)){
                 $defs=apply_filters('jet-engine/options-pages/raw-fields',
                     $defs,(object)['slug'=>$slug]);
             }

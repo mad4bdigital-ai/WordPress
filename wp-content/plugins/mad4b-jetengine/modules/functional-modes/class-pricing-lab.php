@@ -87,10 +87,10 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
         // JetEngine options pages have a different dynamic alias between the
         // companies. The company Settings capability is required even when
         // an alias is not present in wp-admin's main submenu registry.
-        if(self::registered_menu_page('etg-dynamic-pricing-controls'))
+        if($controlsUrl=MAD4B_Pricing_Page_Navigation_V1::url())
             $routes[]=['slug'=>'dynamic-pricing-controls',
                 'label'=>'Dynamic Pricing Controls',
-                'url'=>admin_url('admin.php?page=dynamic-pricing-controls')];
+                'url'=>$controlsUrl];
         $type=get_post_type_object('tour-rates');
         if($type && current_user_can($type->cap->edit_posts))
             $routes[]=['slug'=>'edit.php?post_type=tour-rates',
@@ -121,8 +121,8 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
         foreach($routes as $entry) {
             $id='mad4b-pricing-nav-'.sanitize_html_class($entry['slug']);
             $active=$slug===$entry['slug']
-                || ($slug==='etg-dynamic-pricing-controls'
-                    && $entry['slug']==='dynamic-pricing-controls');
+                || (MAD4B_Pricing_Page_Navigation_V1::matches($slug)
+                    && $entry['slug']===MAD4B_Pricing_Page_Navigation_V1::public_slug());
             $wp_admin_bar->add_node([
                 'parent'=>$root,'id'=>$id,
                 'title'=>$entry['label'],
@@ -137,7 +137,7 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
     public static function entry_link(): void {
         if(!self::permitted()) return;
         $current=sanitize_key((string)($_GET['page']??''));
-        if(!in_array($current,['dynamic-pricing-controls','etg-dynamic-pricing-controls'],true))return;
+        if(!MAD4B_Pricing_Page_Navigation_V1::matches($current))return;
         echo '<div class="notice notice-info" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><p><strong>Pricing workspace:</strong> Native JetEngine controls and group-based Pricing Lab share the same source pricing engines.</p><p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=mad4b-pricing-lab')).'">Open Pricing Lab</a></p></div>';
     }
     public static function assets(): void {
@@ -163,8 +163,7 @@ final class MAD4B_JetEngine_Pricing_Lab_V1 {
             'native_presets_label'=>self::library_route()['label']??'',
             'overview_url'=>self::overview_route()['url']??null,
             'overview_label'=>self::overview_route()['label']??'',
-            'pricing_url'=>self::registered_menu_page('etg-dynamic-pricing-controls')
-                ?admin_url('admin.php?page=dynamic-pricing-controls'):null
+            'pricing_url'=>MAD4B_Pricing_Page_Navigation_V1::url()
         ]).';','before');
     }
     public static function page(): void {

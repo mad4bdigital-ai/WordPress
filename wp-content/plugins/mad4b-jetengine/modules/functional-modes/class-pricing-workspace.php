@@ -48,9 +48,9 @@ final class MAD4B_Pricing_Workspace_V1 {
         if(self::native_rate_generation())
             $items[]=['id'=>'generator','label'=>'Rate Generator','icon'=>'dashicons-editor-table',
                 'href'=>admin_url('admin.php?page=wc-settings&tab=rate_generation')];
-        if(self::registered('etg-dynamic-pricing-controls'))
+        if($controlsUrl=MAD4B_Pricing_Page_Navigation_V1::url())
             $items[]=['id'=>'controls','label'=>'Pricing Controls','icon'=>'dashicons-admin-settings',
-                'href'=>admin_url('admin.php?page=dynamic-pricing-controls')];
+                'href'=>$controlsUrl];
         if(self::registered('mad4b-pricing-lab'))
             $items[]=['id'=>'lab','label'=>'Pricing Lab','icon'=>'dashicons-chart-line',
                 'href'=>admin_url('admin.php?page=mad4b-pricing-lab')];
@@ -88,8 +88,7 @@ final class MAD4B_Pricing_Workspace_V1 {
     public static function active():?string {
         $slug=sanitize_key((string)($_GET['page']??''));
         if($slug===self::SLUG)return 'overview';
-        if(in_array($slug,['dynamic-pricing-controls',
-            'etg-dynamic-pricing-controls'],true))return 'controls';
+        if(MAD4B_Pricing_Page_Navigation_V1::matches($slug))return 'controls';
         if($slug==='mad4b-pricing-lab')return 'lab';
         if($slug==='mad4b-policy-bindings')return 'policies';
         if($slug==='mad4b-pickup-meeting-policy')return 'pickup';
@@ -172,8 +171,7 @@ final class MAD4B_Pricing_Workspace_V1 {
             ['Company Country Scope','Review operating countries, Combined Tour publication holds and retained Tour Rates; changes use the Service Activation owner.',
                 class_exists('MAD4B_Company_Country_Operating_Scope_V1')
                 ?MAD4B_Company_Country_Operating_Scope_V1::link():null],
-            ['Pricing Controls','Turn on the engine and configure JetEngine targeting dimensions.',self::registered('etg-dynamic-pricing-controls')
-                ?$url('dynamic-pricing-controls'):null],
+            ['Pricing Controls','Turn on the engine and configure JetEngine targeting dimensions.',MAD4B_Pricing_Page_Navigation_V1::url()],
             ['Pricing Lab','Create versioned strategies; preview effects on eligible Tours and Rates.',self::registered('mad4b-pricing-lab')
                 ?$url('mad4b-pricing-lab'):null],
             ['Policy Bindings','Bind draft policies to Term, Tour, Rate or Global scope; set inheritance priority.',self::registered('mad4b-policy-bindings')
