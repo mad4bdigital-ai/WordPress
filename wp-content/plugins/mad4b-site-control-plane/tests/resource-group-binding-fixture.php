@@ -317,5 +317,76 @@ if(is_file(ABSPATH.'wp-content/plugins/woocommerce/woocommerce.php')){
   check($order->get_status()==='pending'&&!$order->get_date_paid(),'no paid state '.$mode);
  }
 
+ // Only exact fixture tasks, never drain the existing WooCommerce queue.
+ check(ActionScheduler::is_initialized(),'native scheduler initialized');
+ $store=ActionScheduler::store();$runner=ActionScheduler::runner();
+ check(in_array(get_class($store),['ActionScheduler_DBStore','ActionScheduler_HybridStore'],true),'actual native scheduler store selected');
+ echo 'SCHEDULER_STORE='.get_class($store).PHP_EOL;
+ $signals=[];$listeners=[];
+ $hookMap=['stored_action'=>'as_stored','before_execute'=>'as_before_execute','begin_execute'=>'as_begin_execute','after_execute'=>'as_after_execute','failed_execution'=>'as_failed_execution','execution_ignored'=>'as_execution_ignored','canceled_action'=>'as_canceled'];
+ foreach($hookMap as $hook=>$signal){
+  $cb=static function()use(&$signals,$signal){$signals[]=['kind'=>'deferred','name'=>$signal];};
+  $listeners['action_scheduler_'.$hook]=$cb;add_action('action_scheduler_'.$hook,$cb);
+ }
+ $calls=0;
+ $callback=static function($kind)use(&$calls){
+  ++$calls;
+  update_option('fixture_deferred_effect_'.$kind,'applied',false);
+  if($kind==='fail')throw new RuntimeException('synthetic failure after effect');
+ };
+ add_action('fixture_deferred_effect',$callback,10,1);
+ try{
+  $id=as_schedule_single_action(time()-1,'fixture_deferred_effect',['ok'],'fixture-effects');
+  check($id>0&&$store->get_status($id)===ActionScheduler_Store::STATUS_PENDING&&$calls===0,'native enqueue persists pending without executing effect');
+  $action=$store->fetch_action($id);
+ check((int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}actionscheduler_actions WHERE action_id=%d",$id))===1,'exact synthetic job physically stored');
+  check($action->get_hook()==='fixture_deferred_effect'&&$action->get_args()===['ok']&&$action->get_group()==='fixture-effects','exact synthetic job identity readback');
+  $runner->process_action($id,'fixture-only');
+  check($store->get_status($id)===ActionScheduler_Store::STATUS_COMPLETE&&$calls===1&&get_option('fixture_deferred_effect_ok')==='applied','native exact job execution completes and effect observed');
+  $runner->process_action($id,'fixture-only');
+  check($calls===1,'completed job not executed again by native runner');
+  $failed=as_schedule_single_action(time()-1,'fixture_deferred_effect',['fail'],'fixture-effects');
+  check($failed>0&&$store->get_status($failed)===ActionScheduler_Store::STATUS_PENDING,'failure fixture job pending');
+  $runner->process_action($failed,'fixture-only');
+  check($store->get_status($failed)===ActionScheduler_Store::STATUS_FAILED&&$calls===2,'native job failure recorded');
+  check(get_option('fixture_deferred_effect_fail')==='applied','failed job can retain earlier committed effect');
+  $cancel=as_schedule_single_action(time()+3600,'fixture_deferred_effect',['cancel'],'fixture-effects');
+  check($cancel>0&&as_unschedule_action('fixture_deferred_effect',['cancel'],'fixture-effects')===$cancel,'native exact cancellation');
+  check($store->get_status($cancel)===ActionScheduler_Store::STATUS_CANCELED&&$calls===2,'canceled job not executed');
+  $runner->process_action($cancel,'fixture-only');
+  check($calls===2&&!get_option('fixture_deferred_effect_cancel'),'canceled job ignored by runner');
+  $table=$wpdb->prefix.'actionscheduler_actions';
+  check($wpdb->query('START TRANSACTION')!==false,'enqueue rollback fixture transaction starts');
+  $rolled=as_schedule_single_action(time()+3600,'fixture_deferred_effect',['rollback'],'fixture-effects');
+  check($rolled>0&&(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE action_id=%d",$rolled))===1,'pending job row visible in caller transaction');
+  check($wpdb->query('ROLLBACK')!==false&&(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE action_id=%d",$rolled))===0,'enqueue physical row rolls back despite stored signal');
+  $o=MAD4B_SCP_Resource_Registry::summarize_effect_observation($signals);
+  check(isset($o['deferred_signals']['as_stored'],$o['deferred_signals']['as_after_execute'],$o['deferred_signals']['as_failed_execution'],$o['deferred_signals']['as_execution_ignored'])&&!$o['deferred_completion_verified'],'native deferred lifecycle signal graph is nonauthorizing');
+  echo 'DEFERRED_AS '.wp_json_encode($o['deferred_signals']).PHP_EOL;
+ }finally{
+  remove_action('fixture_deferred_effect',$callback,10);
+  foreach($listeners as $hook=>$cb)remove_action($hook,$cb);
+ }
+ // Cron has no native per-event completion receipt. Schedule and cancel
+ // exact events; manually dispatch only a synthetic callback to illustrate
+ // absence from the cron list is not evidence of successful execution.
+ $signals=[];$cronHook='fixture_deferred_cron';
+ $schedule=static function($event)use(&$signals,$cronHook){if(($event->hook??null)===$cronHook)$signals[]=['kind'=>'deferred','name'=>'cron_schedule_filter'];return $event;};
+ $unschedule=static function($pre,$ts,$hook)use(&$signals,$cronHook){if($hook===$cronHook)$signals[]=['kind'=>'deferred','name'=>'cron_unschedule_filter'];return $pre;};
+ add_filter('schedule_event',$schedule);add_filter('pre_unschedule_event',$unschedule,10,3);
+ $ts=time()+3600;$args=['synthetic'];
+ try{
+  check(wp_schedule_single_event($ts,$cronHook,$args,true)===true&&wp_next_scheduled($cronHook,$args)===$ts,'native cron exact event scheduled');
+  check(wp_unschedule_event($ts,$cronHook,$args,true)===true&&wp_next_scheduled($cronHook,$args)===false,'native cron exact event removed');
+  check(!get_option('fixture_cron_effect'),'cron absence does not prove callback execution');
+  $cb=static function()use(&$signals){$signals[]=['kind'=>'deferred','name'=>'cron_callback_entered'];update_option('fixture_cron_effect','applied',false);$signals[]=['kind'=>'deferred','name'=>'cron_callback_returned'];};
+  add_action($cronHook,$cb);
+  try{do_action($cronHook);}finally{remove_action($cronHook,$cb);}
+  check(get_option('fixture_cron_effect')==='applied'&&wp_next_scheduled($cronHook,$args)===false,'explicit synthetic dispatch separate from scheduler removal');
+  $o=MAD4B_SCP_Resource_Registry::summarize_effect_observation($signals);
+  check(count($o['deferred_signals'])===4&&!$o['deferred_completion_verified'],'cron signals not native completion receipt');
+  echo 'DEFERRED_CRON '.wp_json_encode($o['deferred_signals']).PHP_EOL;
+ }finally{remove_filter('schedule_event',$schedule);remove_filter('pre_unschedule_event',$unschedule,10);}
+
 }
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;

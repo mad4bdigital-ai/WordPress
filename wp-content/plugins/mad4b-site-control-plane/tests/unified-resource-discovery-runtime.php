@@ -143,3 +143,9 @@ $e=MAD4B_SCP_Resource_Registry::summarize_effect_observation([
 ck($e['tables']===['postmeta'=>2]&&$e['external_attempts']===['mail_attempt'=>1]&&$e['invalid_events']===2,'bounded effect observation aggregates identifiers only');
 ck(!$e['authorizing']&&!$e['committed_effects_verified']&&!$e['effect_closure_verified'],'attempts never certify effect closure');
 ck(MAD4B_SCP_Resource_Registry::summarize_effect_observation(array_fill(0,4097,['kind'=>'table','name'=>'posts']))['truncated'],'effect observation truncation explicit');
+
+$e=MAD4B_SCP_Resource_Registry::summarize_effect_observation([
+ ['kind'=>'deferred','name'=>'as_stored'],['kind'=>'deferred','name'=>'as_failed_execution'],
+ ['kind'=>'deferred','name'=>'cron_schedule_filter'],['kind'=>'deferred','name'=>'unknown_payload']]);
+ck($e['deferred_signals']===['as_failed_execution'=>1,'as_stored'=>1,'cron_schedule_filter'=>1]&&$e['invalid_events']===1,'deferred lifecycle signals normalized without payloads');
+ck(!$e['deferred_completion_verified']&&!$e['committed_effects_verified']&&!$e['authorizing'],'scheduler signal does not certify completion');

@@ -162,7 +162,7 @@ final class MAD4B_SCP_Resource_Registry {
 	 * Hook names are not evidence of successful external delivery.
 	 */
 	public static function summarize_effect_observation( array $events ): array {
-		$tables=array(); $hooks=array(); $external=array(); $invalid=0;
+		$tables=array(); $hooks=array(); $external=array(); $deferred=array(); $invalid=0;
 		$truncated=count($events)>4096;
 		foreach(array_slice($events,0,4096) as $event){
 			if(!is_array($event)||count($event)!==2||!is_string($event['kind']??null)||!is_string($event['name']??null)){++$invalid;continue;}
@@ -170,11 +170,15 @@ final class MAD4B_SCP_Resource_Registry {
 			if($kind==='table'&&preg_match('/^[a-zA-Z0-9_]{1,64}$/D',$name))$tables[$name]=($tables[$name]??0)+1;
 			elseif($kind==='hook'&&preg_match('/^[a-zA-Z0-9_\/-]{1,120}$/D',$name))$hooks[$name]=($hooks[$name]??0)+1;
 			elseif($kind==='external'&&in_array($name,array('mail_attempt','http_attempt'),true))$external[$name]=($external[$name]??0)+1;
+			elseif($kind==='deferred'&&in_array($name,array(
+				'as_stored','as_before_execute','as_begin_execute','as_after_execute','as_failed_execution','as_execution_ignored','as_canceled',
+				'cron_schedule_filter','cron_unschedule_filter','cron_callback_entered','cron_callback_returned'),true))
+				$deferred[$name]=($deferred[$name]??0)+1;
 			else ++$invalid;
 		}
-		foreach(array(&$tables,&$hooks,&$external) as &$group)ksort($group,SORT_STRING);unset($group);
+		foreach(array(&$tables,&$hooks,&$external,&$deferred) as &$group)ksort($group,SORT_STRING);unset($group);
 		$out=array('contract'=>'mad4b.resource-effect-observation.v1','basis'=>'caller_observed_attempts',
-			'tables'=>$tables,'hooks'=>$hooks,'external_attempts'=>$external,'invalid_events'=>$invalid,
+			'tables'=>$tables,'hooks'=>$hooks,'external_attempts'=>$external,'deferred_signals'=>$deferred,'deferred_completion_verified'=>false,'invalid_events'=>$invalid,
 			'truncated'=>$truncated,'committed_effects_verified'=>false,'effect_closure_verified'=>false,'authorizing'=>false);
 		$out['observation_sha256']=self::digest($out);
 		return $out;
