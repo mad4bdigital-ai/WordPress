@@ -799,4 +799,22 @@ $GLOBALS['fixture_cert_mismatch']=true;$q=MAD4B_SCP_Progressive_Requirements::di
 check($q['results'][0]['provider_certification_evidence']['capabilities'][0]['state']==='ORIGINAL_CERTIFICATION_UNAVAILABLE','Wrong ability not accepted');unset($GLOBALS['fixture_cert_mismatch']);
 $q=MAD4B_SCP_Progressive_Requirements::discover(array_diff_key($query,['include_descriptor'=>true]));
 check(!isset($q['results'][0]['provider_certification_evidence'])&&$GLOBALS['fixture_cert_calls']===3,'Ordinary discovery does not assess providers');
+$q=MAD4B_SCP_Progressive_Requirements::discover($query);
+$m=$q['provider_qualification_matrix']['provider_certification_summary'];
+check($m['reviewed_row_count']===1&&$m['reference_count']===1&&$m['unique_reference_count']===1,'Exact reference matrix coverage');
+check($m['certification_level_counts']===['READ_COMPATIBLE'=>1]&&$m['activation_stage_counts']===['shadow'=>1],'Original level and stage independently counted');
+check($m['capability_label_groups'][0]['provider_ids']===['actual_vendor']&&!$m['functional_equivalence_proven']&&!$m['authorizing'],'Capability label is not equivalence');
+$GLOBALS['fixture_cert_mismatch']=true;$q=MAD4B_SCP_Progressive_Requirements::discover($query);
+$m=$q['provider_qualification_matrix']['provider_certification_summary'];
+check($m['state_counts']===['ORIGINAL_CERTIFICATION_UNAVAILABLE'=>1]&&$m['certification_level_counts']===['UNOBSERVED'=>1]&&$m['capability_label_groups'][0]['observed_count']===0,'Missing evidence remains unknown');unset($GLOBALS['fixture_cert_mismatch']);
+// Exercise aggregation alone using the same evidence projection contract, no provider calls.
+$fn=new ReflectionMethod(MAD4B_SCP_Progressive_Requirements::class,'provider_qualification_matrix');
+if(PHP_VERSION_ID<80100)$fn->setAccessible(true);
+$other=$c;$other['provider_id']='another_vendor';$other['capability_contract_digest']=str_repeat('c',64);
+$rows=[$v,$v,['provider_certification_evidence'=>['capabilities'=>[$other]]]];
+$m=$fn->invoke(null,$rows,4)['provider_certification_summary'];
+check($m['reference_count']===3&&$m['unique_reference_count']===2&&$m['certification_level_counts']===['READ_COMPATIBLE'=>2],'Duplicate references counted once');
+$group=$m['capability_label_groups'][0];
+check($group['provider_ids']===['actual_vendor','another_vendor']&&$group['distinct_observed_contract_digest_count']===2&&!$group['functional_equivalence_proven'],'Different contracts visible under same capability label');
+
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";

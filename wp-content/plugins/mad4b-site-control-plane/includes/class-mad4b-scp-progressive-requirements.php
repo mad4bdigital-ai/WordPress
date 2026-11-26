@@ -320,6 +320,7 @@ final class MAD4B_SCP_Progressive_Requirements {
             'admission_server_state_counts_by_reference'=>array(),
             'functional_equivalence_proven'=>false,'operation_admission_proven'=>false,
             'authorizing'=>false,'execution_performed'=>false);
+        $certifications=array();$cert_reviewed_rows=0;$cert_reference_count=0;
         $increment=static function(array &$counts,$state){
             if(!is_string($state)||!preg_match('/^[a-zA-Z0-9_.-]{1,160}$/D',$state))$state='UNRECOGNIZED';
             $counts[$state]=($counts[$state]??0)+1;
@@ -331,6 +332,14 @@ final class MAD4B_SCP_Progressive_Requirements {
             $increment($out['routing_state_counts'],$row['routing_preview']['state']??'NOT_OBSERVED');
             if(isset($row['routing_preview']['qualification_order']['state']))
                 $increment($out['company_preflight_state_counts'],$row['routing_preview']['qualification_order']['state']);
+            if(isset($row['provider_certification_evidence'])){
+                ++$cert_reviewed_rows;
+                foreach($row['provider_certification_evidence']['capabilities'] as $c){
+                    ++$cert_reference_count;
+                    $key=serialize(array($c['provider_id'],$c['capability_id'],$c['ability']));
+                    $certifications[$key]=$c;
+                }
+            }
             $reference=$row['catalog_admission_reference']['relation']??'NOT_OBSERVED';
             $increment($out['admission_reference_counts'],$reference);
             if(!in_array($reference,array('target_ability','declared_executor','planning_interface','related_ability'),true))continue;
@@ -342,6 +351,38 @@ final class MAD4B_SCP_Progressive_Requirements {
             }
         }
         foreach(array('source_counts','descriptor_state_counts','routing_state_counts','company_preflight_state_counts','admission_reference_counts') as $field)ksort($out[$field]);
+        // Count exact reviewed tuples once, rather than counting duplicate adapter rows.
+        // A common capability label only forms a comparison group, never equivalence.
+        if($cert_reviewed_rows>0){
+            $cert=array('reviewed_row_count'=>$cert_reviewed_rows,'reference_count'=>$cert_reference_count,
+                'unique_reference_count'=>count($certifications),'state_counts'=>array(),
+                'certification_level_counts'=>array(),'activation_stage_counts'=>array(),
+                'capability_label_groups'=>array(),'functional_equivalence_proven'=>false,'authorizing'=>false);
+            $groups=array();
+            foreach($certifications as $c){
+                $increment($cert['state_counts'],$c['state']);
+                $increment($cert['certification_level_counts'],$c['certification_level']??'UNOBSERVED');
+                $increment($cert['activation_stage_counts'],$c['activation_stage']??'UNOBSERVED');
+                $cap=$c['capability_id'];
+                if(!isset($groups[$cap]))$groups[$cap]=array('providers'=>array(),'reference_count'=>0,'observed_count'=>0,'contract_digests'=>array());
+                $g=&$groups[$cap];$g['providers'][$c['provider_id']]=true;++$g['reference_count'];
+                if($c['state']==='ORIGINAL_CERTIFICATION_OBSERVED'){
+                    ++$g['observed_count'];
+                    if(is_string($c['capability_contract_digest']??null))$g['contract_digests'][$c['capability_contract_digest']]=true;
+                }
+                unset($g);
+            }
+            ksort($groups);
+            foreach($groups as $cap=>$g){
+                $providers=array_keys($g['providers']);sort($providers,SORT_STRING);
+                $cert['capability_label_groups'][]=array('capability_id'=>$cap,'provider_ids'=>$providers,
+                    'reference_count'=>$g['reference_count'],'observed_count'=>$g['observed_count'],
+                    'distinct_observed_contract_digest_count'=>count($g['contract_digests']),
+                    'functional_equivalence_proven'=>false);
+            }
+            foreach(array('state_counts','certification_level_counts','activation_stage_counts') as $field)ksort($cert[$field]);
+            $out['provider_certification_summary']=$cert;
+        }
         ksort($out['admission_server_state_counts_by_reference']);
         foreach($out['admission_server_state_counts_by_reference'] as &$servers){ksort($servers);foreach($servers as &$states)ksort($states);unset($states);}unset($servers);
         return $out;
