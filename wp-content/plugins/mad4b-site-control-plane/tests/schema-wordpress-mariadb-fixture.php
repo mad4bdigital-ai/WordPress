@@ -145,3 +145,11 @@ $terminal=$j::head($ctx['operation_id']);
 $bad=$j::record_effect_observation($ctx,4,$end['event_sha256'],$ref);
 check(is_wp_error($bad)&&$j::head($ctx['operation_id'])===$terminal,'closed operation cannot be reopened by effect observation');
 check($j::trace($ctx['operation_id'])['complete'],'terminal original journal chain remains complete');
+
+$termStorage=MAD4B_SCP_Schema::wordpress_term_resource_storage_status();
+check($termStorage['ready']&&count($termStorage['tables'])===7&&!$termStorage['authorizing'],'seven native term resource tables ready');
+check($wpdb->query("ALTER TABLE {$wpdb->termmeta} ENGINE=MyISAM")!==false,'synthetic termmeta nontransactional engine');
+$termStorage=MAD4B_SCP_Schema::wordpress_term_resource_storage_status();
+check(!$termStorage['ready']&&in_array('native_nontransactional:termmeta',$termStorage['blockers'],true),'nontransactional termmeta rejected');
+check(MAD4B_SCP_Schema::wordpress_resource_storage_status()['ready'],'original six-table contract remains independent');
+check($wpdb->query("ALTER TABLE {$wpdb->termmeta} ENGINE=InnoDB")!==false&&MAD4B_SCP_Schema::wordpress_term_resource_storage_status()['ready'],'term storage restored');

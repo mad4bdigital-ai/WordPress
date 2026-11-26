@@ -83,12 +83,19 @@ final class MAD4B_SCP_Dynamic_Recovery {
 	}
 	/** Compare one exact declared set, never infer closure from a subset. */
 	public static function observe_resource_postimage_set(string $operation_id,array $targets):array {
-		$out=['contract'=>'mad4b.resource-postimage-set-comparison.v1','state'=>'READBACK_UNAVAILABLE',
+		return self::compare_resource_set($operation_id,$targets,false);
+	}
+	public static function observe_typed_resource_postimage_set(string $operation_id,array $targets):array {
+		return self::compare_resource_set($operation_id,$targets,true);
+	}
+	private static function compare_resource_set(string $operation_id,array $targets,bool $typed):array {
+		$out=['contract'=>$typed?'mad4b.resource-typed-postimage-set-comparison.v1':'mad4b.resource-postimage-set-comparison.v1','state'=>'READBACK_UNAVAILABLE',
 			'authorizing'=>false,'mutation_performed'=>false,'causal_effect_verified'=>false,
 			'retry_authorized'=>false,'execution_receipt_eligible'=>false,'snapshot_certified'=>false,'effect_closure_verified'=>false];
 		$keys=['site_uuid','canonical_origin','environment','resource_id','ownership_scope','preimage_sha256',
 			'postimage_sha256','pre_manifest_sha256','post_manifest_sha256','company_preservation_sha256'];
 		if(!current_user_can('manage_options')||!array_is_list($targets)||!$targets||count($targets)>20)return $out;
+		if($typed)$keys[]='resource_type';
 		$indexed=[];
 		foreach($targets as $t){
 			if(!is_array($t)||count($t)!==count($keys)||array_diff($keys,array_keys($t)))return $out;
@@ -96,14 +103,15 @@ final class MAD4B_SCP_Dynamic_Recovery {
 			foreach(['preimage_sha256','postimage_sha256','pre_manifest_sha256','post_manifest_sha256','company_preservation_sha256'] as $key)
 				if(!preg_match('/^[a-f0-9]{64}$/D',$t[$key]))return $out;
 			$id=$t['resource_id'];
-			if(!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||isset($indexed['post:'.$id]))return $out;
-			$indexed['post:'.$id]=$t;
+			$type=$typed?$t['resource_type']:'wordpress.post';
+			if(!in_array($type,['wordpress.post','wordpress.term'],true)||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||isset($indexed[$type.':'.$id]))return $out;
+			$indexed[$type.':'.$id]=$t;
 		}
 		ksort($indexed,SORT_STRING);$targets=array_values($indexed);
-		$digest=MAD4B_SCP_Canonicalization::digest('resource-postimage-target-set:v1',$targets);
+		$digest=MAD4B_SCP_Canonicalization::digest($typed?'resource-typed-postimage-target-set:v1':'resource-postimage-target-set:v1',$targets);
 		if(is_wp_error($digest))return $out;
 		$j='MAD4B_SCP_Operation_Journal';$reader='MAD4B_Company_Exact_Resource_Evidence_V1';
-		if(!is_callable([$j,'trace'])||!is_callable([$reader,'observe_committed_post_set']))return $out;
+		if(!is_callable([$j,'trace'])||!is_callable([$reader,$typed?'observe_committed_resource_set':'observe_committed_post_set']))return $out;
 		$head=$j::head($operation_id);$trace=$j::trace($operation_id,1000);
 		if(is_wp_error($head)||is_wp_error($trace)||empty($trace['complete'])||empty($trace['chain_valid'])||
 			$trace['count']!==(int)$head['latest_sequence']||
@@ -115,7 +123,7 @@ final class MAD4B_SCP_Dynamic_Recovery {
 				($m['resource_set_sha256']??null)===$digest)$references[]=$event['event_sha256'];
 		}
 		if(!$references){$out['state']='TARGET_REFERENCE_NOT_OBSERVED';return $out;}
-		$sample=$reader::observe_committed_post_set(array_column($targets,'resource_id'));
+		$sample=$typed?$reader::observe_committed_resource_set(array_map(static fn($t)=>['resource_type'=>$t['resource_type'],'resource_id'=>$t['resource_id']],$targets)):$reader::observe_committed_post_set(array_column($targets,'resource_id'));
 		$after=$j::head($operation_id);
 		if(is_wp_error($after)||$after!==$head){$out['state']='JOURNAL_CHANGED_DURING_READBACK';return $out;}
 		if(($sample['state']??null)!=='PHYSICAL_SET_SAMPLE_OBSERVED'||count($sample['resources'])!==count($targets))return $out;
@@ -124,7 +132,7 @@ final class MAD4B_SCP_Dynamic_Recovery {
 			$r=$sample['resources'][$i];
 			foreach(['site_uuid','canonical_origin','environment','ownership_scope','company_preservation_sha256'] as $key)
 				if($t[$key]!==$r[$key]){$out['state']='IDENTITY_OR_PRESERVATION_MISMATCH';return $out;}
-			if($r['resource_key']!=='wordpress.post:'.$t['resource_id'])return $out;
+			if($r['resource_key']!==($typed?$t['resource_type']:'wordpress.post').':'.$t['resource_id'])return $out;
 			$pre=$r['before_sha256']===$t['preimage_sha256']&&$r['resource_manifest_sha256']===$t['pre_manifest_sha256'];
 			$post=$r['before_sha256']===$t['postimage_sha256']&&$r['resource_manifest_sha256']===$t['post_manifest_sha256'];
 			$states[]=['resource_key'=>$r['resource_key'],'state'=>$pre&&$post?'UNCHANGED_TARGET_MATCH':($post?'POSTIMAGE_MATCH':($pre?'PREIMAGE_MATCH':'OTHER_PHYSICAL_STATE'))];

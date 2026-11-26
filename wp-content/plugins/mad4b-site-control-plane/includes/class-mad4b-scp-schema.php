@@ -134,7 +134,10 @@ final class MAD4B_SCP_Schema {
 		return self::native_wordpress_storage_status( true );
 	}
 
-	private static function native_wordpress_storage_status( bool $resource ): array {
+	public static function wordpress_term_resource_storage_status(): array {
+		return self::native_wordpress_storage_status( true, true );
+	}
+	private static function native_wordpress_storage_status( bool $resource, bool $term = false ): array {
 		global $wpdb;
 		$topology = MAD4B_SCP_Database_Topology::status( true );
 		$blockers = array();
@@ -158,6 +161,12 @@ final class MAD4B_SCP_Schema {
 			'term_relationships' => array( 'primary'=>array('object_id','term_taxonomy_id'), 'lookup'=>'object_id', 'unique'=>false,
 				'columns'=>array( 'object_id'=>'bigint','term_taxonomy_id'=>'bigint' ) ),
 		);
+		if ( $term ) {
+			$contracts['terms']['columns'] += array('name'=>'varchar','slug'=>'varchar');
+			$contracts['term_taxonomy']['columns'] += array('description'=>'longtext','parent'=>'bigint');
+			$contracts['termmeta'] = array('primary'=>'meta_id','lookup'=>'term_id','unique'=>false,
+				'columns'=>array('meta_id'=>'bigint','term_id'=>'bigint','meta_key'=>'varchar','meta_value'=>'longtext'));
+		}
 		foreach ( $contracts as $key => $spec ) {
 			$primary_columns = (array) $spec['primary'];
 			$table = $wpdb->$key ?? '';
@@ -222,7 +231,7 @@ final class MAD4B_SCP_Schema {
 				'collation' => $status['Collation'] ?? '', 'columns' => $observed, 'indexes' => $by_index );
 		}
 		if ( is_wp_error( MAD4B_SCP_Database_Topology::assert_same_writer( $topology ) ) ) $blockers[] = 'writer_changed_during_observation';
-		$out = array( 'contract' => $resource ? 'mad4b.wordpress-resource-storage-observation.v1' : 'mad4b.wordpress-typed-storage-observation.v1',
+		$out = array( 'contract' => $term ? 'mad4b.wordpress-term-resource-storage-observation.v1' : ($resource ? 'mad4b.wordpress-resource-storage-observation.v1' : 'mad4b.wordpress-typed-storage-observation.v1'),
 			'connection_fingerprint' => $topology['connection_fingerprint'] ?? '',
 			'tables' => $tables, 'blockers' => array_values( array_unique( $blockers ) ),
 			'ready' => count( $tables ) === count( $contracts ) && empty( $blockers ),

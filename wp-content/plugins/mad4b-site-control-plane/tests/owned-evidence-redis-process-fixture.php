@@ -205,6 +205,28 @@ if($phase==='reconcile-postimage'){
  ck($recovery::observe_resource_postimage_set($ctx['operation_id'],$targets)['state']==='IDENTITY_OR_PRESERVATION_MISMATCH','common company preservation drift blocks entire set');
  update_option('mad4b_company_brand_kit',['color'=>'fixture']);
  ck((int)$j::head($ctx['operation_id'])['latest_sequence']===3,'set comparisons never advance journal');
+ update_option('db_version',(int)$GLOBALS['wp_db_version']);
+ $term=wp_insert_term('Mixed fixture term','fixture_tax');ck(!is_wp_error($term),'synthetic mixed term');
+ $tid=(string)$term['term_id'];ck(is_int(add_term_meta((int)$tid,'fixture_value','old')),'native term meta fixture seeded');
+ $members=[['resource_type'=>'wordpress.post','resource_id'=>(string)$id],['resource_type'=>'wordpress.term','resource_id'=>$tid]];
+ $mixed=$reader::observe_committed_resource_set($members);
+ ck($mixed['state']==='PHYSICAL_SET_SAMPLE_OBSERVED'&&count($mixed['resources'])===2,'mixed native physical sample');
+ $termPre=$mixed['resources'][1];$native=$reader::inspect('wordpress.term',$tid);
+ ck($compare($native,$termPre),'physical term digest matches original native term reader');
+ ck($wpdb->update($wpdb->termmeta,['meta_value'=>'new'],['term_id'=>(int)$tid,'meta_key'=>'fixture_value'])===1,'synthetic physical term update');
+ $termPost=$reader::observe_committed_resource_set($members)['resources'][1];
+ ck($termPost['before_sha256']!==$termPre['before_sha256'],'term physical digest changes');
+ $mixedTargets=[array_merge($target,['resource_type'=>'wordpress.post']),array_replace($target,['resource_type'=>'wordpress.term','resource_id'=>$tid,'ownership_scope'=>$termPre['ownership_scope'],'preimage_sha256'=>$termPre['before_sha256'],'postimage_sha256'=>$termPost['before_sha256'],'pre_manifest_sha256'=>$termPre['resource_manifest_sha256'],'post_manifest_sha256'=>$termPost['resource_manifest_sha256']])];
+ $digest3=MAD4B_SCP_Canonicalization::digest('resource-typed-postimage-target-set:v1',$mixedTargets);
+ $mixedRef=$j::record_effect_observation($ctx,3,$setref['event_sha256'],['scope'=>'immediate','resource_set_sha256'=>$digest3,'observation_sha256'=>$e['observation_sha256'],'job_identity_sha256'=>null]);
+ ck(is_array($mixedRef),'typed target set bound to journal');
+ $out=$recovery::observe_typed_resource_postimage_set($ctx['operation_id'],array_reverse($mixedTargets));
+ ck($out['state']==='MIXED_OR_OTHER_PHYSICAL_STATE'&&array_column($out['resources'],'state')===['PREIMAGE_MATCH','POSTIMAGE_MATCH'],'mixed post and term states distinguished');
+ ck($wpdb->update($wpdb->postmeta,['meta_value'=>'new'],['post_id'=>$id,'meta_key'=>'rate_title'])===1,'post restored to postimage');
+ ck($recovery::observe_typed_resource_postimage_set($ctx['operation_id'],$mixedTargets)['state']==='ALL_POSTIMAGE_MATCH','typed post and term postimages match');
+ ck($reader::observe_committed_resource_set([['resource_type'=>'woocommerce.order','resource_id'=>'1']])['state']==='READBACK_UNAVAILABLE','unimplemented provider refused');
+ ck($reader::observe_committed_resource_set([$members[0],$members[0]])['state']==='READBACK_UNAVAILABLE','duplicate typed identity refused');
+ ck((int)$j::head($ctx['operation_id'])['latest_sequence']===4,'typed comparison does not advance journal');
  return;
 }
 throw new RuntimeException('invalid fixture phase');
