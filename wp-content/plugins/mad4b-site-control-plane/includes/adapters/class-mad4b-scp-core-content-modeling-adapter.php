@@ -140,7 +140,9 @@ final class MAD4B_SCP_Core_Content_Modeling_Adapter extends MAD4B_SCP_Adapter_Ba
 				'content',
 				false,
 				true,
-				false
+				false,
+				'term_creation',
+				array('type_parameter'=>'taxonomy','binding_meta_key'=>self::TERM_BINDING_META,'target_kind'=>'term-create')
 			);
 		}
 

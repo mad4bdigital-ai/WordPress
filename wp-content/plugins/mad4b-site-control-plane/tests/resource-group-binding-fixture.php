@@ -30,6 +30,7 @@ $count=$wpdb->get_var('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABL
 if (!in_array($count,[0,'0'],true) || $wpdb->last_error)
     throw new RuntimeException('EMPTY_FIXTURE_DATABASE_REQUIRED');
 make_db_current_silent('all');
+update_option('db_version',(int)$GLOBALS['wp_db_version']);
 update_option('siteurl','http://fixture.invalid');
 update_option('home','http://fixture.invalid');
 
@@ -220,6 +221,32 @@ $neighbor=wp_insert_post(['post_type'=>'fixture_rates','post_title'=>'Synthetic 
 check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_creation_identity($createAbility,$target)),'same binding across destination types refused');
 wp_delete_post($neighbor,true);wp_delete_post($created,true);
 check(MAD4B_SCP_Resource_Dependencies::observe_registered_creation_identity($createAbility,$target)===$absent,'binding row no longer observed after fixture cleanup');
+$termAbility='mad4b/taxonomy-create-term';
+register_taxonomy('fixture_creation_tax',['fixture_tours'],['public'=>true]);
+register_taxonomy('fixture_other_tax',['fixture_tours'],['public'=>true]);
+$termFuture=MAD4B_SCP_Resource_Dependencies::observe_registered_creation_impact($termAbility,['taxonomy'=>'fixture_creation_tax']);explain($termFuture);
+check($termFuture['taxonomy']==='fixture_creation_tax'&&$termFuture['resource_id']===null&&$termFuture['binding']===null,'future term creation has no destination ID');
+check(in_array('taxonomy:fixture_creation_tax',$termFuture['definition_observation']['seed_declarations'],true),'term creation projects taxonomy consumers');
+$termBinding=hash('sha256','fixture-only-term-creation-binding');
+$termTarget=['kind'=>'term-create','taxonomy'=>'fixture_creation_tax','binding'=>$termBinding];
+$termAbsent=MAD4B_SCP_Resource_Dependencies::observe_registered_creation_identity($termAbility,$termTarget);explain($termAbsent);
+check($termAbsent['state']==='NO_EXACT_BINDING_ROW_OBSERVED'&&!$termAbsent['absence_certified'],'term absence is observation only');
+$tc=wp_insert_term('Synthetic term binding','fixture_creation_tax');explain($tc);$tcid=(int)$tc['term_id'];
+$termMarker=MAD4B_SCP_Core_Content_Modeling_Adapter::TERM_BINDING_META;
+check(is_int(add_term_meta($tcid,$termMarker,$termBinding,true)),'native term binding metadata inserted');
+$termSeen=MAD4B_SCP_Resource_Dependencies::observe_registered_creation_identity($termAbility,$termTarget);explain($termSeen);
+check($termSeen['resource_id']===(string)$tcid&&$termSeen['state']==='EXACT_BINDING_ROW_OBSERVED'&&!$termSeen['journal_target_verified'],'term physical identity resolves exact binding');
+$termOriginal=(new MAD4B_SCP_Core_Content_Modeling_Adapter())->read_reversible_state($termAbility,$termTarget);explain($termOriginal);
+check($termOriginal['term_id']===$tcid,'original term rollback reader agrees');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_creation_identity($termAbility,array_replace($termTarget,['taxonomy'=>'fixture_other_tax']))),'wrong destination taxonomy refused');
+check(is_int(add_term_meta($tcid,$termMarker,hash('sha256','second-term-binding'))),'native second term binding inserted');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_creation_identity($termAbility,$termTarget)),'multiple term binding values refused');
+delete_term_meta($tcid,$termMarker,hash('sha256','second-term-binding'));
+$tn=wp_insert_term('Synthetic collision','fixture_other_tax');explain($tn);$tnid=(int)$tn['term_id'];check(is_int(add_term_meta($tnid,$termMarker,$termBinding,true)),'native cross-taxonomy binding inserted');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_creation_identity($termAbility,$termTarget)),'cross-taxonomy binding collision refused');
+wp_delete_term($tnid,'fixture_other_tax');wp_delete_term($tcid,'fixture_creation_tax');
+check(MAD4B_SCP_Resource_Dependencies::observe_registered_creation_identity($termAbility,$termTarget)===$termAbsent,'term binding absence restored in fixture');
+unregister_taxonomy('fixture_creation_tax');unregister_taxonomy('fixture_other_tax');
 check((bool)wp_delete_post($listing,true),'remove only synthetic listing after consumer observation');
 
 $schema=MAD4B_SCP_JetEngine_Definition_Schema::discover();explain($schema);
