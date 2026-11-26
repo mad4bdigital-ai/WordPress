@@ -1,5 +1,6 @@
 <?php
 if (!defined('ABSPATH')) exit;
+require_once __DIR__.'/class-travel-storage-keys.php';
 /** Season selection materializes real finite timestamps for existing JetSmartFilters. */
 final class Travel_Rate_Period_Mode {
  public static function init(){add_action('save_post_tour-rates',[__CLASS__,'on_save'],100,3);add_action('set_object_terms',[__CLASS__,'on_term_change'],100,6);}
@@ -17,8 +18,8 @@ final class Travel_Rate_Period_Mode {
  }
  public static function synchronize($id){
   if(get_post_type($id)!=='tour-rates')return new WP_Error('etg_wrong_type','Not a tour rate');
-  if(get_post_meta($id,'_etg_period_mode',true)!=='season')return ['status'=>'manual_unchanged'];
-  $year=get_post_meta($id,'_etg_season_year',true);$terms=wp_get_object_terms($id,'season',['fields'=>'ids']);
+  if(get_post_meta($id,Travel_Storage_Keys::PERIOD_MODE,true)!=='season')return ['status'=>'manual_unchanged'];
+  $year=get_post_meta($id,Travel_Storage_Keys::SEASON_YEAR,true);$terms=wp_get_object_terms($id,'season',['fields'=>'ids']);
   if(is_wp_error($terms)||count($terms)!==1)return new WP_Error('etg_season_ambiguous','One season term required');
   $period=self::derive((int)$terms[0],$year);if(is_wp_error($period))return $period;
   foreach(['tour_rate_start_date'=>$period['start'],'tour_rate_end_date'=>$period['end']] as $key=>$value){
@@ -28,19 +29,19 @@ final class Travel_Rate_Period_Mode {
     if((string)get_post_meta($id,$key,true)!==$expected)return new WP_Error('etg_season_period_write_failed','Failed to materialize season date');
    }
   }
-  update_post_meta($id,'_etg_season_period_generated_at',gmdate('Y-m-d H:i:s'));
+  update_post_meta($id,Travel_Storage_Keys::PERIOD_GENERATED_AT,gmdate('Y-m-d H:i:s'));
   return ['status'=>'materialized']+$period;
  }
  public static function on_term_change($id,$terms,$tt_ids,$taxonomy,$append,$old_tt_ids){
-  if($taxonomy==='season' && get_post_type($id)==='tour-rates' && get_post_meta($id,'_etg_period_mode',true)==='season'){
+  if($taxonomy==='season' && get_post_type($id)==='tour-rates' && get_post_meta($id,Travel_Storage_Keys::PERIOD_MODE,true)==='season'){
    $result=self::synchronize($id);
-   if(is_wp_error($result))update_post_meta($id,'_etg_season_period_error',$result->get_error_code());else delete_post_meta($id,'_etg_season_period_error');
+   if(is_wp_error($result))update_post_meta($id,Travel_Storage_Keys::PERIOD_ERROR,$result->get_error_code());else delete_post_meta($id,Travel_Storage_Keys::PERIOD_ERROR);
   }
  }
  public static function on_save($id,$post,$update){
   if(wp_is_post_revision($id)||wp_is_post_autosave($id))return;
   $out=self::synchronize($id);
-  if(is_wp_error($out))update_post_meta($id,'_etg_season_period_error',$out->get_error_code());else delete_post_meta($id,'_etg_season_period_error');
+  if(is_wp_error($out))update_post_meta($id,Travel_Storage_Keys::PERIOD_ERROR,$out->get_error_code());else delete_post_meta($id,Travel_Storage_Keys::PERIOD_ERROR);
  }
 }
 add_action('init',['Travel_Rate_Period_Mode','init'],30);

@@ -6,9 +6,11 @@
  * Requires Plugins: woocommerce
  */
 if (!defined('ABSPATH')) { exit; }
+require_once __DIR__.'/includes/class-travel-storage-keys.php';
+require_once __DIR__.'/includes/class-travel-pricing-controls.php';
 final class Travel_WooCommerce_Bridge {
-    const SOURCE_ID = '_etg_source_post_id';
-    const SOURCE_TYPE = '_etg_source_post_type';
+    const SOURCE_ID = Travel_Storage_Keys::PRODUCT_SOURCE_ID;
+    const SOURCE_TYPE = Travel_Storage_Keys::PRODUCT_SOURCE_TYPE;
     const VERSION = '0.1.0';
     public static function source_for_product($product_id) {
         $product = wc_get_product(absint($product_id));
@@ -84,10 +86,7 @@ add_action('plugins_loaded', array('Travel_WooCommerce_Bridge','init'), 20);
 final class Travel_Safe_Formula {
     private const VARS = ['base','travelers','nights','days','occupancy','extras','tax_rate','fee_rate'];
     public static function controls() {
-        $prefix = 'etg-dynamic-pricing-controls_';
-        $keys = ['pricing_engine_enabled','booking_enabled','price_formula_version','tour_formula','property_formula','transport_formula','default_currency','tax_percent','service_fee_percent','minimum_booking_lead_hours','quote_ttl_minutes','require_availability','allow_manual_overrides','stop_sale_global'];
-        $out=[]; foreach($keys as $key) $out[$key]=get_option($prefix.$key, null);
-        return $out;
+        return Travel_Pricing_Controls::controls();
     }
     public static function calculate($expression, $variables) {
         if (!is_string($expression) || strlen($expression)>300 || trim($expression)==='') return new WP_Error('etg_formula_invalid','Empty or oversized expression');
