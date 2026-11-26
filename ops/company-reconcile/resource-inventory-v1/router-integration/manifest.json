@@ -6,7 +6,7 @@
   "provider": "hostinger_pinned_read",
   "base_router_sha256": "558abcfc8b6ab0c1e1d151fc029de293a6b456b82f68df9924e28be61fcd8759",
   "candidate_router_sha256": "c5e17259bc8c86b3b5705d551a6d22c3e7aadf0c0eb9097e562c38c054f99074",
-  "probe_sha256": "61ce28b3c9028044fc170a882d177ad957a22924ee658b555f5156f810c2106c",
+  "probe_sha256": "ab3d73af913e8d0b6438c5cc3560e954fb4571abf13331c4a148c9caaf84e248",
   "provider_sha256": "33d500e6bb5a4fdda15790c92b78b52c508e88285cdff63f08dd5961c292924c",
   "remote_registered": false,
   "runtime_installed": false,
@@ -34,7 +34,7 @@
     {
       "source": "ops/company-reconcile/resource-inventory-v1/inventory-read.php",
       "target": "inventory-read.php",
-      "sha256": "61ce28b3c9028044fc170a882d177ad957a22924ee658b555f5156f810c2106c",
+      "sha256": "ab3d73af913e8d0b6438c5cc3560e954fb4571abf13331c4a148c9caaf84e248",
       "requires_new_file_and_format_admission": true
     },
     {
@@ -48,7 +48,7 @@
   "single_file_release": {
     "source": "ops/company-reconcile/resource-inventory-v1/router-integration/router.single.py",
     "target": "router.py",
-    "sha256": "9e464d6fc2974bc1b7b59cdebc767e9efcceeb1f2bbc069530c40d201b3074c4",
+    "sha256": "e3868bf816d4780c522a8a4c9788e11cccab7901ed485e287e7a68191f355120",
     "expected_before_sha256": "558abcfc8b6ab0c1e1d151fc029de293a6b456b82f68df9924e28be61fcd8759",
     "requires_existing_owner_claim": true,
     "policy_admission_required": true,
