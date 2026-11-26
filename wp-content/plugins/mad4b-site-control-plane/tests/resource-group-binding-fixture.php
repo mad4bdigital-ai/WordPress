@@ -737,6 +737,29 @@ try {
  $unresolved=$jointReview()['suffix_review'];
  check($unresolved['counts']['exact_target_identifier']===2&&$unresolved['declared_target_counts']['unresolved']===6&&!$unresolved['effect_scope_verified'],'later verified event label without matching journal is not declared scope proof');
 
+ check($unresolved['dependency_reviews']===[],'unmatched events do not trigger dependency projection');
+ $sharedQuery=fixture_native_create('add-query',['general_settings'=>['name'=>'Historical overlap fixture','query_type'=>'posts','posts'=>['post_type'=>['fixture_tours'],'meta_query'=>[['key'=>'fixture_custom','compare'=>'EXISTS'],['key'=>'fixture_preserved','compare'=>'EXISTS']]],'__dynamic_posts'=>[],'api_endpoint'=>false,'cache_query'=>true]]);\Jet_Engine\Query_Builder\Manager::instance()->data->reset_raw_cache();
+ $coreAdapter=new MAD4B_SCP_Full_Content_Operations_Adapter();$coreAbility='mad4b/content-set-meta';
+ $coreInput=['post_id'=>$tour,'key'=>'fixture_preserved','value'=>'later fixture value','expected_exists'=>true,'expected_sha256'=>hash('sha256',wp_json_encode('Tour sentinel'))];
+ $coreSaved=$coreAdapter->capture_reversible_state($coreAbility,$coreInput);explain($coreSaved);
+ $coreEnvelope=MAD4B_SCP_Reversible_Adapter_Mutations::encode_rollback_envelope($coreAdapter,$coreAbility,$coreSaved);explain($coreEnvelope);
+ check(isset(json_decode($coreEnvelope,true)['storage_preimage']),'later core fixture captures native storage preimage');
+ $coreUpdated=$coreAdapter->content_set_meta($coreInput);explain($coreUpdated);
+ $coreAfter=$coreAdapter->read_reversible_state($coreAbility,$coreSaved['target']);
+ check($coreAfter===['exists'=>true,'value'=>'later fixture value'],'later native core adapter readback matches');
+ $coreMutation=wp_generate_uuid4();$coreRow=array_replace($metaJournal,['mutation_id'=>$coreMutation,'request_id'=>'fixture-later-core-journal','ability_name'=>$coreAbility,'provider'=>$coreAdapter->provider_key()?:$coreAdapter->id(),'target_type'=>$coreSaved['target_type'],'target_id'=>$coreSaved['target_id'],'before_sha256'=>hash('sha256',$encode($coreSaved['state'])),'after_sha256'=>hash('sha256',$encode($coreAfter)),'rollback_payload'=>$coreEnvelope,'rollback_payload_sha256'=>hash('sha256',$coreEnvelope)]);
+ check($wpdb->insert($mutations,$coreRow)===1,'later fixture journal row stored');
+ $coreSummary=['mutation_id'=>$coreMutation,'ability'=>$coreAbility,'adapter'=>$coreAdapter->id(),'provider'=>$coreRow['provider'],'target_type'=>$coreRow['target_type'],'target_id'=>$coreRow['target_id'],'before_sha256'=>$coreRow['before_sha256'],'after_sha256'=>$coreRow['after_sha256'],'journal_envelope_sha256'=>$coreRow['rollback_payload_sha256']];
+ $coreEntry=MAD4B_SCP_Audit::record('mad4b/reversible-adapter-verified',$coreSummary);explain($coreEntry);
+ $linked=$jointReview();$linkedSuffix=$linked['suffix_review'];$link=$linkedSuffix['dependency_reviews'][0]??[];
+ check($linked['state']==='LOCAL_HISTORICAL_INPUT_BASIS_MATCH'&&$linkedSuffix['declared_target_counts']['same_declared_resource']===1&&count($linkedSuffix['dependency_reviews'])===1&&$link['event_sha256']===$coreEntry['entry_hash'],'later journal target resolved and linked to exact audit event');
+ check($link['current_overlap']['state']==='CURRENT_DEPENDENCY_OVERLAP_OBSERVED'&&$link['current_overlap']['shared_field_reference_query_count']>=1&&$link['current_overlap']['shared_configured_cached_query_count']>=1&&!$link['current_overlap']['historical_effect_verified']&&!$linked['later_mutation_conflicts_excluded'],'later distinct field shares current cached query candidate without historical effect claim');
+ check($jointReview()===$linked&&!str_contains(serialize($linked),'later fixture value'),'linked dependency review stable and excludes raw value');
+ $restoredCore=$coreAdapter->restore_reversible_state($coreAbility,$coreSaved['target'],$coreSaved['state'],[]);check($restoredCore===true,'later core fixture restored');
+ $wpdb->delete($mutations,['mutation_id'=>$coreMutation]);
+ check($jointReview()['suffix_review']['dependency_reviews']===[],'removed fixture journal makes later scope unresolved again');
+
+
 
 
 

@@ -339,7 +339,7 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 		if(($old['evidence_sha256']??null)!==hash('sha256',serialize($copy))||($old['contract']??null)!=='mad4b.scalar-storage-preimage.v1'||
 			($old['registration_sha256']??null)!==$b['registration_sha256']||($old['post_id']??null)!==$id||($old['field']??null)!==$key||
 			($old['native_state_sha256']??null)!==$r['before_sha256']||$r!==MAD4B_SCP_Mutation_Manager::get($mutation)||$b!==$d::observe_registered_impact($p['ability']))return null;
-		return ['post_id'=>$id,'field'=>$key,'registration_sha256'=>$b['registration_sha256'],'declared_target_matched'=>true,'effect_scope_verified'=>false,'authorizing'=>false];
+		return ['post_id'=>$id,'field'=>$key,'ability'=>$p['ability'],'identity_selectors'=>$target,'registration_sha256'=>$b['registration_sha256'],'declared_target_matched'=>true,'effect_scope_verified'=>false,'authorizing'=>false];
 	}
 
 	public static function can_undo_record( array $record ) {

@@ -229,6 +229,7 @@ final class MAD4B_SCP_Audit {
 		$counts=['same_mutation_reference'=>0,'exact_target_identifier'=>0,'related_resource_identifier'=>0,'other_identifier'=>0,'unscoped_event'=>0];
 		$previous=$entry['entry_hash'];$seq=$start;
 		$scopes=['exact_declared_target'=>0,'same_declared_resource'=>0,'other_declared_resource'=>0,'unresolved'=>0];
+		$dependencyReviews=[];$dependencyCache=[];$referenceScope=null;$referenceRead=false;
 		foreach($rows as $row){
 			$e=MAD4B_SCP_Audit_Integrity::row_to_entry($row);
 			if(!is_array($e)||$e['sequence']!==++$seq||$e['previous_hash']!==$previous||$e['entry_hash']!==MAD4B_SCP_Audit_Integrity::entry_hash($e))return $out;
@@ -247,10 +248,23 @@ final class MAD4B_SCP_Audit {
 				$scopeKind=(string)$scope['post_id']!==$resource?'other_declared_resource':(($scope['post_id'].':'.$scope['field'])===$targetId?'exact_declared_target':'same_declared_resource');
 			}
 			$scopes[$scopeKind]++;
+			if(is_array($scope)){
+				if(!$referenceRead){$referenceScope=MAD4B_SCP_Reversible_Adapter_Mutations::observe_journal_target_scope($entry['summary']);$referenceRead=true;}
+				$cacheKey=hash('sha256',serialize($scope));
+				if(!isset($dependencyCache[$cacheKey])&&count($dependencyCache)<8){
+					$review=['state'=>'DEPENDENCY_OVERLAP_UNAVAILABLE'];
+					if(is_array($referenceScope)&&is_callable(['MAD4B_SCP_Resource_Dependencies','observe_registered_meta_dependency_overlap']))
+						$review=MAD4B_SCP_Resource_Dependencies::observe_registered_meta_dependency_overlap($referenceScope['ability'],$referenceScope['identity_selectors'],$scope['ability'],$scope['identity_selectors']);
+					$dependencyCache[$cacheKey]=$review;
+				}
+				$review=$dependencyCache[$cacheKey]??['state'=>'DEPENDENCY_REVIEW_BOUND_EXCEEDED'];
+				$dependencyReviews[]=['event_sequence'=>$e['sequence'],'event_sha256'=>$e['entry_hash'],'target_relation'=>$scopeKind,'current_overlap'=>$review];
+			}
 		}
 		if($seq!==$end||$previous!==$head['head_entry_hash'])return $out;
 		$out['state']='AUDIT_SUFFIX_IDENTIFIERS_OBSERVED';$out['complete']=true;$out['counts']=$counts;
-		$out['declared_target_counts']=$scopes;$out['suffix_sha256']=hash('sha256',serialize([$entry['entry_hash'],$previous,$counts,$scopes]));return $out;
+		$out['declared_target_counts']=$scopes;$out['dependency_reviews']=$dependencyReviews;
+		$out['suffix_sha256']=hash('sha256',serialize([$entry['entry_hash'],$previous,$counts,$scopes,$dependencyReviews]));return $out;
 	}
 
 	public static function tail( $limit = 50 ) {
