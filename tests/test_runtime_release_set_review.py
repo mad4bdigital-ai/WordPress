@@ -21,6 +21,14 @@ class ReleaseReview(unittest.TestCase):
   self.plugin('mad4b-c','0.4.0-rc.129',"define('MAD4B_SCP_VERSION','0.4.0-rc.128');")
   a=self.commit();r={v['plugin']:v for v in prepare(self.repo,a,a)['components']}
   self.assertEqual(r['mad4b-a']['state'],'VERSION_CONSTANT_MISMATCH');self.assertEqual(r['mad4b-b']['state'],'UNCHANGED_REUSE_VERSION');self.assertEqual(r['mad4b-c']['state'],'VERSION_CONSTANT_MISMATCH')
+ def test_independent_asset_revision(self):
+  self.plugin('fixture-assets','0.4.0-alpha.13',"define('FIXTURE_VERSION','0.4.0-alpha.13'); define('FIXTURE_ASSET_VERSION','0.4.0-alpha.13-build4');")
+  a=self.commit();r=prepare(self.repo,a,a)['components'][0]
+  self.assertEqual(r['state'],'UNCHANGED_REUSE_VERSION')
+  self.assertEqual(r['entry_version_constants'],['0.4.0-alpha.13'])
+  self.assertEqual(r['asset_version_constants'],{'FIXTURE_ASSET_VERSION':'0.4.0-alpha.13-build4'})
+  self.plugin('fixture-assets','0.4.0-alpha.13',"define('FIXTURE_VERSION','0.4.0-alpha.12'); define('FIXTURE_ASSET_VERSION','0.4.0-alpha.13-build4');")
+  b=self.commit();self.assertEqual(prepare(self.repo,a,b)['components'][0]['state'],'VERSION_CONSTANT_MISMATCH')
  def test_new_and_incomplete(self):
   self.plugin('mad4b-a','1.0.0');a=self.commit()
   self.plugin('mad4b-b','1.0.0',dep='mad4b-a');p=self.repo/'wp-content/plugins/mad4b-incomplete';p.mkdir();(p/'partial.php').write_text('<?php')

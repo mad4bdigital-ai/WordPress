@@ -5,6 +5,11 @@ import hashlib,json,re,subprocess
 from generic_plugin_source_review import git_bytes, require, SourceReviewError, plugin_entry_candidates
 
 PREFIX='wp-content/plugins/'
+# Asset cache revisions are independent of package headers. Keep them visible,
+# but never use them to assign a package version or rewrite their values.
+def is_asset_version_constant(name):
+    return name == 'ASSET_VERSION' or name.endswith('_ASSET_VERSION')
+
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
@@ -47,10 +52,14 @@ def header(repo,commit,name):
     deps=[s.strip() for s in field('Requires Plugins').split(',') if s.strip()]
     require(all(re.fullmatch(r'[a-z0-9][a-z0-9-]*',s) for s in deps) and len(set(deps))==len(deps),'DEPENDENCY_HEADER_INVALID')
     constants=re.findall(r"\bconst\s+VERSION\s*=\s*['\"]([^'\"]+)['\"]",raw)
-    constants+=re.findall(r'''\bdefine\s*\(\s*['"][A-Z0-9_]+_VERSION['"]\s*,\s*['"]([^'"]+)['"]''',raw)
-    # Contract versions (e.g. age-occupancy.v1) are not package versions.
+    named=re.findall(r"""\bdefine\s*\(\s*['"]([A-Z0-9_]+_VERSION)['"]\s*,\s*['"]([^'"]+)['"]""",raw)
+    assets={name:value for name,value in named if is_asset_version_constant(name)}
+    require(len(assets)==sum(is_asset_version_constant(name) for name,value in named),'DUPLICATE_ASSET_VERSION_CONSTANT')
+    constants.extend(value for name,value in named if not is_asset_version_constant(name))
+    # Contract versions are not package versions.
     package_constants=[v for v in constants if re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.+-]+)?',v)]
     return {'entry':path,'version':version,'declared_dependencies':deps,'entry_version_constants':package_constants,
+            'asset_version_constants':assets,
             'other_version_constants':[v for v in constants if v not in package_constants]}
 
 def next_version(v):
@@ -89,6 +98,7 @@ def prepare(repo,baseline,commit):
              'source_version':after['version'] if after else None,'proposed_version':proposed,
              'state':state,'declared_dependencies':after['declared_dependencies'] if after else [],
              'entry_version_constants':after['entry_version_constants'] if after else [],
+             'asset_version_constants':after['asset_version_constants'] if after else {},
              'other_version_constants':after['other_version_constants'] if after else [],
              'dependency_certified':False,'release_authorized':False}
         rows.append(row)

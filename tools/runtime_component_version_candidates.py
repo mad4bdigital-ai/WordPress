@@ -3,7 +3,7 @@ Original certified Control Plane/Adapter pair remains outside this lane.
 """
 import hashlib,re
 from generic_plugin_source_review import git_bytes,require
-from runtime_release_set_review import prepare
+from runtime_release_set_review import prepare,is_asset_version_constant
 def sha(b):return hashlib.sha256(b).hexdigest()
 def candidate_edits(repo,baseline,commit,selected):
     review=prepare(repo,baseline,commit)
@@ -25,7 +25,14 @@ def candidate_edits(repo,baseline,commit,selected):
         # Only literal package-version declarations that agree with the old
         # header. Do not replace comments, contract IDs, arbitrary strings.
         pattern=r'''(\bconst\s+VERSION\s*=\s*['"]|\bdefine\s*\(\s*['"][A-Z0-9_]+_VERSION['"]\s*,\s*['"])'''+re.escape(old)+r'''(?=['"])'''
-        after,n=re.subn(pattern,lambda m:m[1]+new,after)
+        n=0
+        def replace_version(m):
+            nonlocal n
+            named=re.search(r"""\bdefine\s*\(\s*['"]([A-Z0-9_]+_VERSION)['"]""",m[1])
+            if named and is_asset_version_constant(named[1]):return m[0]
+            n+=1
+            return m[1]+new
+        after=re.sub(pattern,replace_version,after)
         require(n==len(row['entry_version_constants']),'PACKAGE_VERSION_DECLARATION_MISMATCH')
         edits[path]={'plugin':name,'from_version':old,'candidate_version':new,'preimage_sha256':sha(raw),
                      'postimage_sha256':sha(after.encode()),'content':after.encode()}

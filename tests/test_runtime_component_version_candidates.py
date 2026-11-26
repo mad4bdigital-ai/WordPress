@@ -16,6 +16,12 @@ class Test(unittest.TestCase):
   self.put('mad4b-a');a=self.commit();self.put('mad4b-a',extra="// 1.2.3 stays\nclass D {const VERSION='contract.v1';}");b=self.commit()
   x=candidate_edits(self.r,a,b,['mad4b-a']);e=next(iter(x['edits'].values()))
   self.assertIn(b'Version: 1.2.4',e['content']);self.assertIn(b"VERSION='1.2.4'",e['content']);self.assertIn(b'// 1.2.3 stays',e['content']);self.assertIn(b'contract.v1',e['content']);self.assertFalse(x['release_certified'])
+ def test_asset_revision_is_not_rewritten(self):
+  self.put('mad4b-a',extra="define('FIXTURE_ASSET_VERSION','1.2.3');")
+  a=self.commit();self.put('mad4b-a',extra="define('FIXTURE_ASSET_VERSION','1.2.3'); // changed")
+  b=self.commit();e=next(iter(candidate_edits(self.r,a,b,['mad4b-a'])['edits'].values()))
+  self.assertIn(b"FIXTURE_ASSET_VERSION','1.2.3'",e['content'])
+  self.assertIn(b"VERSION='1.2.4'",e['content'])
  def test_nonstandard_entry_end_to_end(self):
   self.put('commerce-composition')
   p=self.r/'wp-content/plugins/commerce-composition'
