@@ -73,3 +73,21 @@ does not create a ticket, sign an approval or close an incident. Existing
 browser and independent-review requirements are unchanged. This test
 does not claim live REST or browser acceptance. No Control Plane
 package content is changed by this test.
+
+### Original registry provenance coverage
+
+The existing Original V3 registrar verifies each transition after its
+root census genesis using the three original role public keys. The
+additive coverage reader verifies the existing chain, then determines
+whether the historical incident's index is actually in it. The live
+census genesis is the current index, with no recorded signed transitions.
+The historical V8 index is outside this verified chain. Its documented
+pre-genesis history is not a signed transition. The coverage report binds
+the exact current HOLD and rechecks the census, policy, index and
+transition records after reading. No retroactive signatures, pin changes,
+new grants, incident approval or automatic retry are created.
+
+The next original review must explicitly address the historical
+pre-genesis evidence, rather than pretend it is a post-genesis transition
+or revert the registry to an older digest. Existing review admission and
+the live HOLD remain unchanged.
