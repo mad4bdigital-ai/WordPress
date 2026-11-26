@@ -563,6 +563,17 @@ try {
  check(is_array($storagePreimage)&&$storagePreimage['storage']==='jetengine_custom_post_meta'&&$storagePreimage['storage_row_identity_sha256']===$customPrior['custom_storage_identity_sha256']&&$storagePreimage['inventory_observation_sha256']===$customPrior['observation_sha256'],'prospective preimage binds current custom row and inventory');
  check($storagePreimage['native_state_sha256']===hash('sha256',$encode($saved['state']))&&!$storagePreimage['snapshot_certified']&&!str_contains(serialize($storagePreimage),'original custom value'),'prospective storage receipt binds original native state without raw value');
  check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage($nativeAbility,$saved)===$storagePreimage,'prospective storage receipt stable');
+
+ $envelope=MAD4B_SCP_Reversible_Adapter_Mutations::encode_rollback_envelope($nativeAdapter,$nativeAbility,$saved);explain($envelope);
+ $envelopeDecoded=json_decode($envelope,true);
+ check($envelopeDecoded['storage_preimage']===$storagePreimage&&$envelopeDecoded['state']===$saved['state']&&$envelopeDecoded['target']===$saved['target'],'original rollback encoder persists storage preimage with unchanged target and state');
+ check(MAD4B_SCP_Reversible_Adapter_Mutations::encode_rollback_envelope($nativeAdapter,$nativeAbility,$saved)===$envelope,'original rollback envelope stable');
+ $legacySnapshot=$saved;$legacySnapshot['state']['value']=['fixture'];
+ $legacyEnvelope=MAD4B_SCP_Reversible_Adapter_Mutations::encode_rollback_envelope($nativeAdapter,$nativeAbility,$legacySnapshot);explain($legacyEnvelope);
+ check(!isset(json_decode($legacyEnvelope,true)['storage_preimage'])&&json_decode($legacyEnvelope,true)['state']===$legacySnapshot['state'],'non-scalar legacy envelope remains compatible');
+ $oversizedSnapshot=$saved;$oversizedSnapshot['state']['value']=str_repeat('a',262145);
+ check(is_wp_error(MAD4B_SCP_Reversible_Adapter_Mutations::encode_rollback_envelope($nativeAdapter,$nativeAbility,$oversizedSnapshot)),'rollback byte limit preserved');
+
  $wrongSaved=$saved;$wrongSaved['state']['value']='not the current value';
  check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage($nativeAbility,$wrongSaved)===null,'prospective receipt refuses mismatched native state');
  check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage('fixture/unregistered',$saved)===null,'prospective receipt refuses unregistered ability');
@@ -593,6 +604,11 @@ try {
  check($metaEvidence['state']==='RECORDED_SCALAR_PREIMAGE_MATCHED'&&$metaEvidence['recorded_before_sha256']===$metaBeforeSha,'original mutation journal scalar preimage verified');
  check(!$metaEvidence['desired_value_verified']&&!$metaEvidence['authorizing']&&!$metaEvidence['historical_storage_identity_verified']&&!str_contains(serialize($metaEvidence),'original custom value'),'recorded scalar evidence does not disclose value or imply historical physical identity');
  check($observePreimage()===$metaEvidence,'scalar journal evidence stable');
+
+ $wpdb->update($mutations,['rollback_payload'=>$envelope,'rollback_payload_sha256'=>hash('sha256',$envelope)],['mutation_id'=>$metaMutation]);
+ check(MAD4B_SCP_Reversible_Adapter_Mutations::can_undo_record(MAD4B_SCP_Mutation_Manager::get($metaMutation))&&$observePreimage()['state']==='RECORDED_SCALAR_PREIMAGE_MATCHED','extended stored rollback envelope compatible with original decoder');
+ $wpdb->update($mutations,['rollback_payload'=>$metaPayload,'rollback_payload_sha256'=>hash('sha256',$metaPayload)],['mutation_id'=>$metaMutation]);
+
  $wpdb->update($mutations,['rollback_payload'=>$metaPayload.' '],['mutation_id'=>$metaMutation]);
  check($observePreimage()['state']==='JOURNAL_PREIMAGE_UNAVAILABLE','scalar journal payload corruption refused');
  $wpdb->update($mutations,['rollback_payload'=>$metaPayload,'before_sha256'=>str_repeat('0',64)],['mutation_id'=>$metaMutation]);

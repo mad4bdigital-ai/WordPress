@@ -60,17 +60,8 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 		$provider = '' !== $provider ? $provider : $adapter->id();
 		$status = $adapter->status();
 		$provider_version = isset( $status['version'] ) ? (string) $status['version'] : '';
-		$rollback = array(
-			'contract' => self::ROLLBACK_CONTRACT,
-			'adapter_id' => $adapter->id(),
-			'ability' => $ability_name,
-			'restore_contract' => $contract,
-			'target' => $before['target'],
-			'state' => $before['state'],
-		);
-		$rollback_json = wp_json_encode( $rollback, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
-		if ( false === $rollback_json ) return new WP_Error( 'mad4b_reversible_rollback_encode_failed', 'Adapter rollback state could not be encoded.' );
-		if ( strlen( $rollback_json ) > self::MAX_ROLLBACK_BYTES ) return new WP_Error( 'mad4b_reversible_rollback_too_large', 'Adapter rollback state exceeds the certified in-database limit.' );
+		$rollback_json = self::encode_rollback_envelope( $adapter, $ability_name, $before );
+		if ( is_wp_error( $rollback_json ) ) return $rollback_json;
 
 		$mutation_id = wp_generate_uuid4();
 		$request_id = isset( $identity['request_id'] ) ? (string) $identity['request_id'] : MAD4B_SCP_Identity_Context::request_id();
@@ -225,6 +216,25 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 	}
 
 
+
+	/** Original rollback envelope with optional, non-authorizing evidence.
+	 * Evidence must never change the rollback size limit or legacy eligibility. */
+	public static function encode_rollback_envelope(MAD4B_SCP_Adapter_Base $adapter,string $ability,array $snapshot) {
+		$before=self::validate_snapshot($snapshot);if(is_wp_error($before))return $before;
+		$contract=$adapter->reversible_contract_for($ability);
+		if($contract==='')return new WP_Error('mad4b_reversible_contract_missing','Adapter write has no certified reversible contract.');
+		$rollback=['contract'=>self::ROLLBACK_CONTRACT,'adapter_id'=>$adapter->id(),'ability'=>$ability,
+			'restore_contract'=>$contract,'target'=>$before['target'],'state'=>$before['state']];
+		$json=wp_json_encode($rollback,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+		if(!is_string($json))return new WP_Error('mad4b_reversible_rollback_encode_failed','Adapter rollback state could not be encoded.');
+		if(strlen($json)>self::MAX_ROLLBACK_BYTES)return new WP_Error('mad4b_reversible_rollback_too_large','Adapter rollback state exceeds the certified in-database limit.');
+		try{$evidence=self::observe_scalar_storage_preimage($ability,$before);}catch(Throwable $e){$evidence=null;}
+		if($evidence!==null){
+			$with=wp_json_encode($rollback+['storage_preimage'=>$evidence],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+			if(is_string($with)&&strlen($with)<=self::MAX_ROLLBACK_BYTES)$json=$with;
+		}
+		return $json;
+	}
 
 	/** Capture a prospective storage-bound scalar preimage for the original
 	 * rollback envelope. Exact registered selectors only; no new writer. */
