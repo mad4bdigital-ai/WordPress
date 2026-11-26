@@ -1,11 +1,11 @@
 <?php
 /** Disposable acceptance only. No live credentials, endpoints or authority. */
 if(PHP_SAPI!=='cli'||__DIR__!=='/fixture-wp'||file_exists(__DIR__.'/wp-config.php')||
-   !file_exists('/fixture-socket/db.sock')||defined('ABSPATH')||!in_array($argv[1]??'', ['seed','commit','reconcile','readback','stale_reader','race_readback','repair','outage_reader','history_seed','history_commit','history_holder','history_contender','history_readback'],true))
+   !file_exists('/fixture-socket/db.sock')||defined('ABSPATH')||!in_array($argv[1]??'', ['seed','commit','reconcile','readback','stale_reader','race_readback','repair','outage_reader','history_seed','history_commit','history_holder','history_contender','history_readback','tcp_readback'],true))
     throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
 define('ABSPATH',__DIR__.'/');
 define('DB_NAME','resource_fixture');define('DB_USER','root');define('DB_PASSWORD','');
-define('DB_HOST','localhost:/fixture-socket/db.sock');define('DB_CHARSET','utf8mb4');define('DB_COLLATE','');
+define('DB_HOST',($argv[1]??'')==='tcp_readback'?'127.0.0.1:3307':'localhost:/fixture-socket/db.sock');define('DB_CHARSET','utf8mb4');define('DB_COLLATE','');
 define('WP_INSTALLING',true);define('WP_DEBUG',false);define('DISABLE_WP_CRON',true);
 define('WP_HOME','http://fixture.invalid');define('WP_SITEURL','http://fixture.invalid');
 $table_prefix='fixture_';
@@ -69,6 +69,14 @@ function storage_matches(){
     return !$r['authorizing']&&!$r['original_313_certified']&&!$r['cache_used']&&$r['writer_topology_verified']===true;
 }
 if($argv[1]!=='seed')wp_installing(false);
+if($argv[1]==='tcp_readback'){
+    require __DIR__.'/class-mad4b-original313-dedicated-session-review.php';
+    $session=MAD4B_Original313_Dedicated_Session_Review_V1::observe();
+    ck($session['transport']==='loopback_tcp_ipv4'&&$session['distinct_session_verified']&&$session['same_observed_server_verified'],'real loopback TCP independent session');
+    ck(!$session['operational_transaction_ready']&&!$session['authorizing']&&!$session['mutation_performed'],'TCP readback nonauthorizing');
+    echo 'PHASE_COMPLETE=tcp_readback'.PHP_EOL;
+    return;
+}
 if(str_starts_with($argv[1],'history_')){
     require __DIR__.'/receipt-recovery-storage-fixture.php';
     recovery_phase($argv[1]);

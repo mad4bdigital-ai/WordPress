@@ -39,7 +39,7 @@ cp "$p/../../../../wp-content/plugins/mad4b-site-control-plane/tests/fixtures/re
 # Adapt only the disposable copy to a Unix socket.
 sed -i 's/\$this->redis->connect( \$host, \$port, 2.0 )/$this->redis->connect( "\/fixture-socket\/redis.sock", 0, 2.0 )/' "$t/wp/wp-content/object-cache.php"
 chmod -R a+rX "$t/wp"
-docker run -d --name "$name" --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user mysql --pids-limit=80 --memory=512m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=350m,mode=1777 --mount type=bind,source="$t/socket",target=/fixture-socket --entrypoint /bin/bash sha256:f16d7a344413e519dff518f27bdb221388f84b0d274c97c4fb5f2cb0dc1b34fa -euc 'mkdir /tmp/fixture; mariadb-install-db --datadir=/tmp/fixture --auth-root-authentication-method=normal --skip-test-db >/tmp/install.log 2>&1; exec mariadbd --datadir=/tmp/fixture --skip-networking --socket=/fixture-socket/db.sock --pid-file=/tmp/fixture.pid --innodb-buffer-pool-size=64M --innodb-log-file-size=32M --max-connections=4 --log-error=/tmp/server.log' >/dev/null
+docker run -d --name "$name" --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user mysql --pids-limit=80 --memory=512m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=350m,mode=1777 --mount type=bind,source="$t/socket",target=/fixture-socket --entrypoint /bin/bash sha256:f16d7a344413e519dff518f27bdb221388f84b0d274c97c4fb5f2cb0dc1b34fa -euc 'mkdir /tmp/fixture; mariadb-install-db --datadir=/tmp/fixture --auth-root-authentication-method=normal --skip-test-db >/tmp/install.log 2>&1; exec mariadbd --datadir=/tmp/fixture --bind-address=127.0.0.1 --port=3307 --socket=/fixture-socket/db.sock --pid-file=/tmp/fixture.pid --innodb-buffer-pool-size=64M --innodb-log-file-size=32M --max-connections=4 --log-error=/tmp/server.log' >/dev/null
 started=1
 ready=0
 for i in $(seq 1 30); do if docker exec "$name" mariadb-admin --no-defaults --socket=/fixture-socket/db.sock -uroot ping >/dev/null 2>&1; then ready=1;break;fi;sleep .5;done
@@ -51,7 +51,9 @@ for i in $(seq 1 30); do if test -S "$t/socket/redis.sock"; then break;fi;sleep 
 test -S "$t/socket/redis.sock"
 run_phase(){
  local phase=$1; shift
- docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly "$@" --entrypoint php sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 /fixture-wp/test.php "$phase" > "$t/$phase.log"
+ local network=none
+ if [ "$phase" = tcp_readback ]; then network="container:$name"; fi
+ docker run --rm --pull=never --network="$network" --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly "$@" --entrypoint php sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 /fixture-wp/test.php "$phase" > "$t/$phase.log"
  cat "$t/$phase.log"
  grep -Fxq "PHASE_COMPLETE=$phase" "$t/$phase.log"
 }
@@ -87,6 +89,7 @@ run_phase history_contender
 wait "$reader_pid"
 reader_started=0
 run_phase history_readback
+run_phase tcp_readback
 grep -Fxq 'RESULT=ISOLATED_HISTORICAL_RECEIPT_STORAGE_VERIFIED' "$t/history_readback.log"
 reader_started=1
 run_phase outage_reader --name "$reader_name" &
