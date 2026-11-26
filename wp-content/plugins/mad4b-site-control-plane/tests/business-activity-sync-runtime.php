@@ -6,7 +6,7 @@ class WP_Error { private $code; function __construct($code,$message=''){ $this->
 function is_wp_error($x){return $x instanceof WP_Error;}
 function wp_json_encode($value,$options=0){return json_encode($value,$options);}
 function current_user_can($cap,$id=0){return true;}
-function get_post_type($id){return in_array($id,array(101,102,103,104,105,106,107,108,109,110,111),true)?'vendor_profiles':'other';}
+function get_post_type($id){return in_array($id,array(101,102,103,104,105,106,107,108,109,110,111,112),true)?'vendor_profiles':'other';}
 function metadata_exists($type,$id,$field){return array_key_exists($field,$GLOBALS['wp_values'][$id]??array());}
 function get_post_meta($id,$field,$single){
  $v=$GLOBALS['wp_values'][$id][$field]??null;
@@ -246,6 +246,9 @@ $closed=MAD4B_SCP_Activity_Sync_Runtime::finalize_reconciled(array_merge(
  scope(104),array('confirmed'=>true,'expected_operation_sha256'=>$partialStatus['operation_sha256'])));
 ck(!is_wp_error($closed)&&$closed['state']==='complete'&&
  $closed['provider_readbacks_verified'],'Partial saga could not close after independent convergence');
+$reconciledCp='mad4b_asyn_checkpoint_'.hash('sha256',MAD4B_SCP_Site_Profile::site_uuid().'|vendor|104');
+ck($GLOBALS['options'][$reconciledCp]['native_storage_identity_sha256']===$p['native_storage_identity_sha256'],'reconciled checkpoint preserves approved identity');
+echo "ACTIVITY_RECONCILED_CHECKPOINT_IDENTITY: PASS\n";
 $GLOBALS['drive_value']='Original';$GLOBALS['drive_revision']++;
 $seed3=MAD4B_SCP_Activity_Sync_Runtime::plan(scope(103));
 ck(!is_wp_error($seed3)&&$seed3['ready_for_apply'],'Third clean bootstrap failed');
@@ -461,3 +464,36 @@ $r=MAD4B_SCP_Activity_Sync_Runtime::finalize_reconciled($review);
 ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_sync_operation_storage_identity_changed','finalization refuses changed row despite converged values');
 ck($GLOBALS['options'][$key]===$journal&&$GLOBALS['options'][$cpKey]===$beforeCp&&$GLOBALS['drive_revision']===$beforeRevision+1,'recovery refusals preserve evidence without replay');
 echo "ACTIVITY_POSTWRITE_RECOVERY_IDENTITY_CASES: 6/6 PASS\n";
+
+// Checkpoint continuity across independent operations, without automatic migration.
+$id=112;$GLOBALS['wp_values'][$id]=['biography'=>'Base 112'];
+$GLOBALS['drive_value']='Base 112';$GLOBALS['drive_revision']++;
+$seed=MAD4B_SCP_Activity_Sync_Runtime::plan(scope($id));
+ck(!is_wp_error($seed)&&$seed['ready_for_apply'],'checkpoint identity bootstrap plan');
+ck(!is_wp_error(MAD4B_SCP_Activity_Sync_Runtime::begin(confirmed(array_merge(scope($id),['plan_sha256'=>$seed['plan_sha256']])))),'checkpoint identity bootstrap');
+$suffix=hash('sha256',MAD4B_SCP_Site_Profile::site_uuid().'|vendor|'.$id);
+$cpKey='mad4b_asyn_checkpoint_'.$suffix;$key='mad4b_asyn_operation_'.$suffix;
+$cp=$GLOBALS['options'][$cpKey];
+ck($cp['native_storage_identity_sha256']===$seed['native_storage_identity_sha256'],'bootstrap checkpoint retains approved native identity');
+$p=MAD4B_SCP_Activity_Sync_Runtime::plan(scope($id));
+ck(!is_wp_error($p)&&$p['ready_for_apply'],'same physical checkpoint permits planning');
+MAD4B_SCP_Resource_Registry::$row_generation++;
+$r=MAD4B_SCP_Activity_Sync_Runtime::plan(scope($id));
+ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_sync_checkpoint_storage_identity_changed','same-value row replacement between cycles requires review');
+ck($GLOBALS['options'][$cpKey]===$cp&&!isset($GLOBALS['options'][$key]),'changed identity leaves checkpoint and operation untouched');
+MAD4B_SCP_Resource_Registry::$row_generation--;
+unset($GLOBALS['options'][$cpKey]['native_storage_identity_sha256']);$legacy=$GLOBALS['options'][$cpKey];
+$r=MAD4B_SCP_Activity_Sync_Runtime::plan(scope($id));
+ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_sync_checkpoint_storage_identity_missing'&&$GLOBALS['options'][$cpKey]===$legacy,'legacy checkpoint is not silently adopted');
+$GLOBALS['options'][$cpKey]='malformed fixture checkpoint';
+$r=MAD4B_SCP_Activity_Sync_Runtime::plan(scope($id));
+ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_sync_checkpoint_missing_or_drifted','malformed existing checkpoint is not bootstrap');
+$GLOBALS['options'][$cpKey]=$cp;
+$GLOBALS['wp_values'][$id]['biography']='Next 112';
+$p=MAD4B_SCP_Activity_Sync_Runtime::plan(scope($id));
+ck(!is_wp_error($p)&&$p['native_storage_identity_sha256']===$cp['native_storage_identity_sha256'],'value change retains physical identity');
+ck(!is_wp_error(MAD4B_SCP_Activity_Sync_Runtime::begin(confirmed(array_merge(scope($id),['plan_sha256'=>$p['plan_sha256']])))),'next operation queued');
+ck(!is_wp_error(MAD4B_SCP_Activity_Sync_Runtime::advance(confirmed(scope($id)))),'next operation step');
+$done=MAD4B_SCP_Activity_Sync_Runtime::advance(confirmed(scope($id)));
+ck(!is_wp_error($done)&&$done['state']==='complete'&&$GLOBALS['options'][$cpKey]['native_storage_identity_sha256']===$cp['native_storage_identity_sha256']&&$GLOBALS['options'][$cpKey]['sources']!==$cp['sources'],'checkpoint advancement retains identity while updating values');
+echo "ACTIVITY_CHECKPOINT_STORAGE_IDENTITY: 8/8 assertions PASS\n";

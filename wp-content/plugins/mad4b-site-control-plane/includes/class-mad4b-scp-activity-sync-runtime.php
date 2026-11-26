@@ -381,7 +381,7 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
         $storage_identity = self::plan_storage_identity( $binding, $observed );
         if ( is_wp_error( $storage_identity ) ) return $storage_identity;
         $checkpoint = get_option( self::key( $binding, 'checkpoint' ), false );
-        if ( ! is_array( $checkpoint ) ) {
+        if ( false === $checkpoint ) {
             $hashes = self::hashes( $observed['observations'] );
             $equal = true;
             foreach ( $binding['contract']['attribute_meta_keys'] as $field ) {
@@ -445,6 +445,11 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
         }
         $checkpoint = self::checkpoint( $binding );
         if ( is_wp_error( $checkpoint ) ) return $checkpoint;
+        $checkpoint_identity = $checkpoint['native_storage_identity_sha256'] ?? null;
+        if ( ! is_string( $checkpoint_identity ) || ! preg_match( '/^[a-f0-9]{64}$/D', $checkpoint_identity ) )
+            return self::err( 'mad4b_sync_checkpoint_storage_identity_missing', 'Existing checkpoint lacks qualified native storage identity; independent review required.' );
+        if ( ! hash_equals( $checkpoint_identity, $storage_identity ) )
+            return self::err( 'mad4b_sync_checkpoint_storage_identity_changed', 'Native storage identity changed since the last checkpoint.' );
         $resolved = self::trusted_plan( $binding, $observed, $checkpoint );
         if ( is_wp_error( $resolved ) ) return $resolved;
         $intent = array( 'mode' => 'sync', 'site_uuid' => $binding['site_uuid'],
@@ -485,10 +490,13 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             // persisted trust-on-first-use bootstrap. No arbitrary baseline.
             $obs = self::observe( $binding );
             if ( is_wp_error( $obs ) ) return $obs;
+            $identity = self::verify_operation_storage_identity( $binding, $obs, $plan );
+            if ( is_wp_error( $identity ) ) return $identity;
             $sources = self::hashes( $obs['observations'] );
             $checkpoint = array( 'site_uuid' => $binding['site_uuid'],
                 'profile_revision' => (int) $binding['profile']['revision'],
-                'authority_sha256' => $binding['profile']['authority_sha256'], 'sources' => $sources );
+                'authority_sha256' => $binding['profile']['authority_sha256'], 'sources' => $sources,
+                'native_storage_identity_sha256' => $plan['native_storage_identity_sha256'] );
             $fresh = self::plan( $input );
             if ( is_wp_error( $fresh ) || !$fresh['ready_for_apply'] ||
                 ! hash_equals( $fresh['plan_sha256'], $input['plan_sha256'] ) )
@@ -602,7 +610,8 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             $next_cp = array( 'site_uuid' => $binding['site_uuid'],
                 'profile_revision' => (int) $binding['profile']['revision'],
                 'authority_sha256' => $binding['profile']['authority_sha256'],
-                'sources' => $current );
+                'sources' => $current,
+                'native_storage_identity_sha256' => $op['native_storage_identity_sha256'] );
             $saved = ! empty( $op['bootstrap_arbitration'] )
                 ? self::reserve_once( self::key( $binding, 'checkpoint' ), $next_cp )
                 : update_option( self::key( $binding, 'checkpoint' ), $next_cp, false );
@@ -835,7 +844,8 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             $new = array( 'site_uuid' => $binding['site_uuid'],
                 'profile_revision' => (int) $binding['profile']['revision'],
                 'authority_sha256' => $binding['profile']['authority_sha256'],
-                'sources' => $hashes );
+                'sources' => $hashes,
+                'native_storage_identity_sha256' => $op['native_storage_identity_sha256'] );
             $saved = ! empty( $op['bootstrap_arbitration'] )
                 ? self::reserve_once( self::key( $binding, 'checkpoint' ), $new )
                 : update_option( self::key( $binding, 'checkpoint' ), $new, false );
