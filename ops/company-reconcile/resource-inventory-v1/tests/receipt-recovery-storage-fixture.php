@@ -252,6 +252,28 @@ function recovery_phase($phase){
   ck(array_keys($typed['rows'])===MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::KEYS&&$typed['rows']['job']!==null&&$typed['rows']['claim']!==null
       &&$typed['rows']['historical_job']===null&&$typed['rows']['proof']===null&&$typed['rows']['certificate']===null,'typed recovery exact original namespaces');
   ck(!$typed['authorizing']&&!$typed['original_313_certified']&&!$typed['recovery_certificate_issued'],'typed recovery observation cannot certify');
+  require __DIR__.'/class-mad4b-original313-recovery-governance-review.php';
+  $g=MAD4B_Original313_Recovery_Governance_Review_V1::class;
+  $gproof=['company'=>'fixture-company','environment'=>'production'];
+  $gn=$g::names($gproof);
+  $stage=$g::names(['company'=>'fixture-company','environment'=>'staging']);
+  ck(count($gn)===14&&count($stage)===16&&$gn['assignments']!==$stage['assignments'],'governance environment scope uses original assignment stores');
+  ck($stage['environment_trust']==='mad4b_environment_p256_trust_v1_fixture_company_staging','governance staging trust exact scope');
+  $first=$g::observe($gproof);
+  ck($g::compare($gproof,$first,$g::observe($gproof))['state']==='GOVERNANCE_STORAGE_STABLE_OBSERVED','governance raw observation stable without authority');
+  $db=connection();
+  $name=$gn['members'];
+  $st=$db->prepare("INSERT INTO fixture_options(option_name,option_value,autoload) VALUES (?,?,'off')");
+  $value=serialize(['fixture'=>'membership-drift']);
+  $st->bind_param('ss',$name,$value);$st->execute();$st->close();
+  try{
+   $change=$g::compare($gproof,$first,$g::observe($gproof));
+   ck($change['state']==='GOVERNANCE_STORAGE_CHANGED'&&$change['changed_roles']===['members']&&!$change['authorizing'],'governance raw membership change detected independently of cache');
+  }finally{
+   $st=$db->prepare('DELETE FROM fixture_options WHERE option_name=?');$st->bind_param('s',$name);$st->execute();$st->close();$db->close();
+  }
+  try{$g::compare(['company'=>'fixture-company','environment'=>'staging'],$first,$first);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+  catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_GOVERNANCE_OBSERVATION_INVALID','cross environment governance observation denied');}
   require __DIR__.'/intake.php';
   $proof=['job_id'=>str_repeat('d',32),'original_job_id'=>str_repeat('e',32),'grant_id'=>str_repeat('a',32),'transport_id'=>str_repeat('b',32)];
   $job=['job_id'=>$proof['job_id'],'grant_id'=>$proof['grant_id'],'transport_id'=>$proof['transport_id'],'correlation_id'=>'fixture-correlation'];

@@ -213,13 +213,19 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
         $checked=self::check_exact($proof);
         if(($checked['verified']??false)!==true)return $checked;
         require_once __DIR__.'/class-mad4b-original313-receipt-recovery-readback.php';
+        require_once __DIR__.'/class-mad4b-original313-recovery-governance-review.php';
         try{
             $job=get_option(MAD4B_Central_VPS_Broker_V1::JOB.$proof['job_id'],false);
             if(!is_array($job))return self::deny('RECOVERY_ORIGINAL_JOB_OR_PENDING_CHANGED');
+            $governance=MAD4B_Original313_Recovery_Governance_Review_V1::observe($proof);
             $observation=MAD4B_Original313_Receipt_Recovery_Readback_V1::observe_authority($proof,$job);
             $checked_again=self::check_exact($proof);
             if($checked_again!==$checked)return self::deny('RECOVERY_STORAGE_AUTHORITY_CHANGED');
-            return $observation+['verified'=>false,'operational_transaction_ready'=>false];
+            $again=MAD4B_Original313_Recovery_Governance_Review_V1::observe($proof);
+            $review=MAD4B_Original313_Recovery_Governance_Review_V1::compare($proof,$governance,$again);
+            if($review['state']!=='GOVERNANCE_STORAGE_STABLE_OBSERVED')
+                return self::deny('RECOVERY_GOVERNANCE_STORAGE_CHANGED');
+            return $observation+['governance_review'=>$review,'verified'=>false,'operational_transaction_ready'=>false];
         }catch(Throwable $e){return self::deny('RECOVERY_AUTHORITY_STORAGE_OBSERVATION_FAILED');}
     }
     /** Append-only proof; does not yet certify. The certificate is distinct. */

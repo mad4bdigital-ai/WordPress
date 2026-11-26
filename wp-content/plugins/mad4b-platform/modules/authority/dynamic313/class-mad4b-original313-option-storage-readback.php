@@ -9,7 +9,7 @@ final class MAD4B_Original313_Option_Storage_Readback_V1 {
             throw new RuntimeException('DATABASE_RECEIPT_OBSERVATION_SCOPE_INVALID');
         foreach($names as $role=>$name){
             if(!is_string($role)||!preg_match('/^[a-z][a-z_]{0,63}$/D',$role)
-                ||!is_string($name)||!preg_match('/^[a-z0-9_]{1,191}$/D',$name))
+                ||!is_string($name)||!preg_match('/^[a-z0-9_-]{1,191}$/D',$name))
                 throw new RuntimeException('DATABASE_RECEIPT_OBSERVATION_SCOPE_INVALID');
         }
         if(count(array_unique($names))!==count($names))
