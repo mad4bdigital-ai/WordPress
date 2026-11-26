@@ -563,3 +563,15 @@ runner uses the shared component and stores `backup.sql.gz` in its private
 report directory. Existing historical reports are not renamed. The private
 artifact transfer does not itself validate the original execution authority,
 choose a live target, create a job, or certify an Original313 receipt.
+
+`database_backup_target.py` reuses the central company registry, original
+native operator, local WordPress runtime and fixed SQL endpoint probe to
+resolve a staging backup target without row capture. It discovers the physical
+table names from the effective WordPress prefix, rechecks original scope and
+container identity, and returns the existing transactional review plan. The
+WordPress connection is the endpoint cross-check, not a separate static
+configuration file; the original SQL operator currently selects the database
+from the resolved MariaDB runtime environment. Endpoint mismatch is rejected.
+No credentials are returned. The new execution-plan envelope binds endpoint
+and physical table scope digests and must be rebuilt from original readers
+before a future dispatch. No live backup, fence, grant or worker enrollment.

@@ -43,7 +43,7 @@ def exact_target(identity,target):
               "DATABASE306_EXACT_TARGET_REQUIRED")
     return {k:target[k] for k in TARGET_KEYS}
 
-def execution_plan(reviewed,target):
+def execution_plan(reviewed,target,*,wordpress=None):
     """Translate the existing reviewed plan to the immutable original plan store shape."""
     fields={"contract","target","tables","table_count","hold_budget_seconds",
             *HASH_FIELDS,*TRUE_FIELDS,*FALSE_FIELDS}
@@ -72,14 +72,30 @@ def execution_plan(reviewed,target):
               and type(budget) in (int,float) and math.isfinite(budget) and budget>0,
               "DATABASE306_TABLE_SCOPE_OR_BUDGET_INVALID")
     body={"contract":r.BACKUP_PLAN,**identity,"reviewed_plan":reviewed,"target_binding":key}
+    if wordpress is not None:
+        r.require(isinstance(wordpress,dict)
+                  and wordpress.get("contract")=="mad4b.database.wordpress-endpoint-observation.v1"
+                  and all(wordpress.get(k)==identity[k] for k in ("site_uuid","origin","environment"))
+                  and wordpress.get("enrolled") is True
+                  and wordpress.get("read_only") is True
+                  and wordpress.get("authorizing") is False
+                  and wordpress.get("mutation_performed") is False
+                  and valid_hash(wordpress.get("endpoint_sha256"))
+                  and isinstance(wordpress.get("table_prefix"),str)
+                  and NAME.fullmatch(wordpress["table_prefix"])
+                  and all(NAME.fullmatch(wordpress["table_prefix"]+n) for n in tables),
+                  "DATABASE306_ENDPOINT_BINDING_INVALID")
+        body["endpoint_binding"]={"endpoint_sha256":wordpress["endpoint_sha256"],
+                                  "physical_scope_sha256":digest([
+                                      wordpress["table_prefix"]+n for n in sorted(tables)])}
     return {**body,"plan_sha256":digest(body)}
 
-def claimed(index,plan,job,pending,target,*,now=None):
+def claimed(index,plan,job,pending,target,*,wordpress=None,now=None):
     manifest=index.resolve(r.BACKUP_OPERATION)
     r.require(manifest["command"]["format"]==r.DATABASE_FORMAT
               and manifest.get("execution_enabled") is False,
               "DATABASE306_TYPED_PROVIDER_REQUIRED")
-    r.require(isinstance(plan,dict) and plan==execution_plan(plan.get("reviewed_plan"),target),
+    r.require(isinstance(plan,dict) and plan==execution_plan(plan.get("reviewed_plan"),target,wordpress=wordpress),
               "DATABASE306_PLAN_OR_TARGET_CHANGED")
     sha=plan["plan_sha256"]
     binding={"operation":r.BACKUP_OPERATION,"command_format":r.DATABASE_FORMAT,
@@ -110,10 +126,10 @@ def claimed(index,plan,job,pending,target,*,now=None):
             "claim_nonce":pending["nonce"],"state":"DATABASE_CLAIM_MATCHED_NEEDS_ORIGINAL312",
             "original_312_verified":False,"execution_authorized":False}
 
-def verify_original312(index,plan,job,pending,target,proof,*,now=None):
+def verify_original312(index,plan,job,pending,target,proof,*,wordpress=None,now=None):
     """Rebuild claim binding, verify the purpose-pinned original signer, no grant issuance."""
     instant=int(time.time()) if now is None else now
-    candidate=claimed(index,plan,job,pending,target,now=instant)
+    candidate=claimed(index,plan,job,pending,target,wordpress=wordpress,now=instant)
     key=getattr(index,"database_312_public_key",None)
     r.require(isinstance(key,bytes) and len(key)==32,"DATABASE312_SIGNER_NOT_ENROLLED")
     binding={k:v for k,v in candidate.items() if k not in
@@ -136,3 +152,23 @@ def verify_original312(index,plan,job,pending,target,proof,*,now=None):
             "original_312_verified":True,"proof_sha256":digest(proof),
             "expires_epoch":proof["expires_epoch"],"execution_authorized":False,
             "grant_issued":False,"original_313_certified":False}
+
+
+def resolve_plan_context(plan,resolver,deadline):
+    """Resolve from original readers at execution time, never from the Job target.
+    The resolver is a source-owned internal adapter, not a request argument.
+    Unbound historical candidate plans remain reviewable but cannot use this path.
+    """
+    r.require(isinstance(plan,dict) and isinstance(plan.get("endpoint_binding"),dict)
+              and isinstance(plan.get("reviewed_plan"),dict),
+              "DATABASE_EXECUTION_ENDPOINT_BOUND_PLAN_REQUIRED")
+    reviewed=plan["reviewed_plan"]
+    r.require(isinstance(reviewed.get("tables"),dict),"DATABASE_EXECUTION_TABLE_SCOPE_REQUIRED")
+    context=resolver(plan["company"],plan["environment"],list(reviewed["tables"]),
+                     reviewed["hold_budget_seconds"],deadline)
+    rebuilt=execution_plan(context["reviewed_plan"],context["target"],
+                           wordpress=context["wordpress"])
+    r.require(plan==rebuilt and digest(context["physical_tables"])==
+              plan["endpoint_binding"]["physical_scope_sha256"],
+              "DATABASE_EXECUTION_LIVE_PREIMAGE_CHANGED")
+    return context

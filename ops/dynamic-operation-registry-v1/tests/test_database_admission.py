@@ -129,3 +129,49 @@ class NativeDatabaseAdmission(unittest.TestCase):
         self.pin()
         with self.assertRaisesRegex(r.RegistryDenied,'PROOF_SCOPE_OR_FRESHNESS'):
             self.verify(self.sign({'execution_authorized':True}))
+
+    def endpoint(self):
+        return {'contract':'mad4b.database.wordpress-endpoint-observation.v1',
+                **{k:self.i[k] for k in ('site_uuid','origin','environment')},
+                'endpoint_sha256':'e'*64,'table_prefix':'wp_','enrolled':True,
+                'read_only':True,'authorizing':False,'mutation_performed':False}
+
+    def test_resolver_bound_plan_revalidated(self):
+        from unittest.mock import Mock
+        wp=self.endpoint()
+        plan=d.execution_plan(self.review,self.t,wordpress=wp)
+        context={'reviewed_plan':self.review,'target':self.t,'wordpress':wp,
+                 'physical_tables':['wp_alpha','wp_beta']}
+        resolver=Mock(return_value=context)
+        self.assertEqual(d.resolve_plan_context(plan,resolver,12345),context)
+        resolver.assert_called_once_with('fixture-company','staging',['alpha','beta'],10,12345)
+        self.assertNotEqual(plan['plan_sha256'],self.plan['plan_sha256'])
+        wp['endpoint_sha256']='f'*64
+        with self.assertRaisesRegex(r.RegistryDenied,'LIVE_PREIMAGE_CHANGED'):
+            d.resolve_plan_context(plan,resolver,12345)
+
+    def test_unbound_historical_plan_not_executable(self):
+        from unittest.mock import Mock
+        resolver=Mock()
+        with self.assertRaisesRegex(r.RegistryDenied,'ENDPOINT_BOUND_PLAN_REQUIRED'):
+            d.resolve_plan_context(self.plan,resolver,12345)
+        resolver.assert_not_called()
+
+    def test_physical_table_scope_not_caller_selected(self):
+        from unittest.mock import Mock
+        wp=self.endpoint()
+        plan=d.execution_plan(self.review,self.t,wordpress=wp)
+        resolver=Mock(return_value={'reviewed_plan':self.review,'target':self.t,'wordpress':wp,
+                                    'physical_tables':['other_alpha','wp_beta']})
+        with self.assertRaisesRegex(r.RegistryDenied,'LIVE_PREIMAGE_CHANGED'):
+            d.resolve_plan_context(plan,resolver,12345)
+
+    def test_endpoint_bound_claim_requires_fresh_endpoint(self):
+        wp=self.endpoint()
+        self.plan=d.execution_plan(self.review,self.t,wordpress=wp)
+        self.job['plan_sha256']=self.plan['plan_sha256']
+        self.job['command_sha256']=self.idx.command_sha256(r.BACKUP_OPERATION,self.plan['plan_sha256'])
+        with self.assertRaisesRegex(r.RegistryDenied,'PLAN_OR_TARGET_CHANGED'):
+            self.claim()
+        self.assertFalse(d.claimed(self.idx,self.plan,self.job,self.pending,self.t,
+                                   wordpress=wp,now=self.now)['execution_authorized'])
