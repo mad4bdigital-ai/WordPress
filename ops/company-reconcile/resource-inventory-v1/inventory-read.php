@@ -57,6 +57,43 @@ function mad4b_inventory_jet_families(array $rows): array {
     ksort($families);
     return $families;
 }
+// Field and layout kinds come from the installed definitions, including extension types.
+function mad4b_inventory_box_coverage(array $box): array {
+    $args = $box['args'] ?? [];
+    $kind = $args['object_type'] ?? null;
+    $selectors = [];
+    foreach (['allowed_post_type', 'allowed_tax', 'allowed_user_screens'] as $key) {
+        $items = $args[$key] ?? null;
+        if (!is_array($items) || count(array_filter($items, 'is_string')) !== count($items)) continue;
+        $items = array_values(array_unique($items));
+        sort($items, SORT_STRING);
+        $selectors[$key] = $items;
+    }
+    $counts = []; $roles = []; $nested = 0; $visited = 0; $complete = true;
+    $walk = static function($rows, $depth) use (&$walk, &$counts, &$roles, &$nested, &$visited, &$complete) {
+        if (!is_array($rows) || $depth > 12) { $complete = false; return; }
+        foreach ($rows as $row) {
+            if (++$visited > 10000) { $complete = false; return; }
+            if (!is_array($row)) { $complete = false; continue; }
+            $role = $row['object_type'] ?? 'field';
+            if (!is_string($role) || $role === '') { $complete = false; continue; }
+            $roles[$role] = 1 + ($roles[$role] ?? 0);
+            if ($role === 'field') {
+                $type = $row['type'] ?? null;
+                if (is_string($type) && $type !== '') {
+                    $counts[$type] = 1 + ($counts[$type] ?? 0);
+                    if ($depth > 0) ++$nested;
+                } else { $complete = false; }
+            }
+            if (isset($row['repeater-fields'])) $walk($row['repeater-fields'], $depth + 1);
+        }
+    };
+    $walk(mad4b_inventory_definition_array($box['meta_fields'] ?? null), 0);
+    ksort($counts); ksort($roles);
+    return ['object_type'=>is_string($kind) ? $kind : null, 'declared_selectors'=>(object)$selectors,
+            'field_type_counts'=>(object)$counts, 'editor_role_counts'=>(object)$roles,
+            'nested_fields'=>$nested, 'field_scan_complete'=>$complete];
+}
 function mad4b_inventory_meta_boxes($raw): ?array {
     if (!is_array($raw)) return null;
     $out=[];
@@ -65,6 +102,7 @@ function mad4b_inventory_meta_boxes($raw): ?array {
         $name=$box['args']['name']??null;
         $out[]=['identity'=>is_string($name)&&trim($name)!==''?$name:null,
             'identity_kind'=>'candidate_label_only',
+            'coverage'=>mad4b_inventory_box_coverage($box),
             'field_types'=>mad4b_inventory_field_types($box['meta_fields']??null),
             'definition_sha256'=>hash('sha256',wp_json_encode($box))];
     }
