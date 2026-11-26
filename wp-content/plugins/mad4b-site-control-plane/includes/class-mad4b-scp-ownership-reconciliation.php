@@ -61,6 +61,26 @@ final class MAD4B_SCP_Ownership_Reconciliation {
 		return $material;
 	}
 
+	/** Diagnose compatibility with the original receipt contract. A match is
+	 * not evidence that a caller may assign ownership or create a baseline. */
+	public static function inspect_native_scalar_receipt(array $snapshot,array $binding,int $id,string $field,array $receipt):array {
+		$out=['contract'=>'mad4b.native-scalar-receipt-review.v1','state'=>'NATIVE_RECEIPT_REVIEW_UNAVAILABLE','authorizing'=>false,
+			'execution_ready'=>false,'ownership_verified'=>false,'desired_value_verified'=>false,'baseline_created'=>false];
+		if(!current_user_can('manage_options')||!is_callable(['MAD4B_SCP_Execution_Receipt','verify']))return $out;
+		$v=MAD4B_SCP_Execution_Receipt::verify($receipt);
+		if(is_wp_error($v)||($v['valid']??false)!==true||($v['cryptographic_signature_verified']??false)!==true||($v['receipt_sha256']??null)!==($receipt['receipt_sha256']??null)){$out['state']='RECEIPT_VERIFICATION_FAILED';return $out;}
+		$material=self::native_scalar_baseline_readback_material($snapshot,$binding,$id,$field);
+		if(is_wp_error($material)){$out['state']='NATIVE_READBACK_UNQUALIFIED';return $out;}
+		$encoded=wp_json_encode(['readback'=>$material],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+		$stage=$receipt['stages']['readback_reconciliation']??[];
+		$out['receipt_sha256']=$v['receipt_sha256'];
+		$out['receipt_target_matches_native']=$receipt['target_fingerprint']===$material['target_fingerprint'];
+		$out['receipt_readback_matches_native']=is_string($encoded)&&($stage['status']??null)==='PASS'&&($stage['evidence_type']??null)==='readback_or_reconciliation'&&($stage['evidence_sha256']??null)===hash('sha256',$encoded);
+		if($material!==self::native_scalar_baseline_readback_material($snapshot,$binding,$id,$field)){$out['state']='NATIVE_RECEIPT_REVIEW_CHANGED';return $out;}
+		$out['state']=!$out['receipt_target_matches_native']?'RECEIPT_TARGET_IDENTITY_MISMATCH':(!$out['receipt_readback_matches_native']?'RECEIPT_READBACK_MISMATCH':'RECEIPT_CONTRACT_MATCH_OBSERVED');
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
 	/** Native typed consumer only; ownership cannot be assigned through an ability. */
 	public static function managed_baseline( array $snapshot, array $binding, array $execution_receipt ) {
 		$v = self::snapshot_valid( $snapshot ); if ( is_wp_error( $v ) ) return $v;

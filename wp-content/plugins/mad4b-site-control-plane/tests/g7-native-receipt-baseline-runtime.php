@@ -9,6 +9,7 @@ class WP_Error {
 }
 function is_wp_error( $v ) { return $v instanceof WP_Error; }
 function current_user_can($cap){return $cap==='manage_options';}
+function apply_filters($hook,$value,...$args){return $value;}
 class MAD4B_SCP_Policy { public static function is_sensitive_database_column($key){return $key==='password';} }
 class MAD4B_SCP_Resource_Registry { public static array $sample=[]; public static function observe_native_field_parity($id,$field){return $id===42&&$field==='title'?self::$sample:['state'=>'READBACK_UNAVAILABLE'];} }
 function wp_json_encode( $v, $flags = 0 ) { return json_encode( $v, $flags ); }
@@ -72,11 +73,12 @@ class MAD4B_SCP_Restore_Epoch {
 }
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-ownership-reconciliation.php';
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-execution-receipt.php';
+require dirname( __DIR__ ) . '/includes/class-mad4b-scp-authorization-target-fingerprint.php';
 function g7_native_check( $condition, $why ) {
     if ( ! $condition ) { fwrite( STDERR, 'FAIL: ' . $why . PHP_EOL ); exit( 1 ); }
 }
 function g7_native_binding() { return MAD4B_SCP_Adaptive_Operations_Context::current(); }
-function g7_native_receipt( array $snapshot, array $binding, array $extra = array() ) {
+function g7_native_receipt( array $snapshot, array $binding, array $extra = array(), $receiptTarget=null ) {
     $readback = MAD4B_SCP_Ownership_Reconciliation::baseline_readback_material( $snapshot, $binding );
     g7_native_check( ! is_wp_error( $readback ), 'generate current-owned-field exact readback payload' );
     $result = array_merge( array( 'readback' => $readback ), $extra );
@@ -86,7 +88,7 @@ function g7_native_receipt( array $snapshot, array $binding, array $extra = arra
         'context_receipt_sha256' => str_repeat( '1', 64 ),
         'capability_descriptor_sha256' => str_repeat( '2', 64 ),
         'policy_decision_sha256' => str_repeat( '3', 64 ),
-        'target_fingerprint' => $snapshot['target_fingerprint'],
+        'target_fingerprint' => $receiptTarget ?? $snapshot['target_fingerprint'],
         'resource_set_sha256' => str_repeat( '4', 64 ),
     );
     $terminal = array( 'receipt_id' => 'terminal:fixture',
@@ -172,5 +174,27 @@ g7_native_check(is_wp_error($read($wrong)),'unobserved second field rejected');
 MAD4B_SCP_Resource_Registry::$sample=['state'=>'SCALAR_VALUE_DRIFT'];
 g7_native_check(is_wp_error($read($single)),'native drift cannot produce qualified readback');
 echo "NATIVE_SCALAR_READBACK_CASES: 8/8 PASS\n";
+
+MAD4B_SCP_Resource_Registry::$sample=['state'=>'SCALAR_VALUE_MATCH','native_target_fingerprint'=>$single['target_fingerprint'],'native_state_sha256'=>$state];
+$inspect=static fn($receipt)=>MAD4B_SCP_Ownership_Reconciliation::inspect_native_scalar_receipt($single,$binding,42,'title',$receipt);
+$matched=$inspect($singleReceipt);
+g7_native_check($matched['state']==='RECEIPT_CONTRACT_MATCH_OBSERVED'&&!$matched['ownership_verified']&&!$matched['baseline_created']&&!$matched['authorizing'],'compatible receipt remains diagnostic only');
+$operationInput=['post_id'=>42,'key'=>'title','value'=>'Fixture / عنوان','expected_exists'=>true,'expected_sha256'=>str_repeat('a',64)];
+$operationTarget=MAD4B_SCP_Authorization_Target_Fingerprint::fingerprint('mad4b/content-set-meta','core',$operationInput);
+$operationInput['value']='Other';
+$otherTarget=MAD4B_SCP_Authorization_Target_Fingerprint::fingerprint('mad4b/content-set-meta','core',$operationInput);
+g7_native_check(strlen($operationTarget)===64&&$operationTarget!==$otherTarget&&$operationTarget!==$single['target_fingerprint'],'original authorization target is input bound, not stable row identity');
+$operationReceipt=g7_native_receipt($single,$binding,['readback'=>$readback],$operationTarget);
+$diagnosis=$inspect($operationReceipt);
+g7_native_check($diagnosis['state']==='RECEIPT_TARGET_IDENTITY_MISMATCH'&&$diagnosis['receipt_readback_matches_native']&&!$diagnosis['receipt_target_matches_native'],'valid signed receipt may have incompatible target namespace');
+g7_native_check(is_wp_error(MAD4B_SCP_Ownership_Reconciliation::managed_baseline($single,$binding,$operationReceipt)),'original baseline admission still rejects differing target');
+$combined=g7_native_receipt($single,$binding,['reconciliation_ref'=>str_repeat('7',64)]);
+g7_native_check($inspect($combined)['state']==='RECEIPT_READBACK_MISMATCH','extra evidence changes exact readback contract');
+$broken=$singleReceipt;$broken['signature']['signature']='invalid';
+g7_native_check($inspect($broken)['state']==='RECEIPT_VERIFICATION_FAILED','invalid receipt signature refused');
+MAD4B_SCP_Resource_Registry::$sample=['state'=>'SCALAR_VALUE_DRIFT'];
+g7_native_check($inspect($singleReceipt)['state']==='NATIVE_READBACK_UNQUALIFIED','valid receipt does not override native drift');
+echo "NATIVE_RECEIPT_TARGET_CASES: 7/7 PASS\n";
+
 
 echo "mad4b.feature007-g7-native-receipt-baseline.v1: PASS\n";
