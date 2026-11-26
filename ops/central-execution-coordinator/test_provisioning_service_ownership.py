@@ -23,3 +23,31 @@ class Review(unittest.TestCase):
   r=review({'a':self.raw},{'b':self.raw},c,'a'*40)
   self.assertEqual(r['rows'][0]['components'][0]['owner_id'],'fixture')
   self.assertFalse(r['publication_authorized'])
+
+class ComponentSource(unittest.TestCase):
+ def setUp(self):
+  import hashlib
+  self.raw=b'print("fixture")\n'
+  self.oid=hashlib.sha1(b'blob '+str(len(self.raw)).encode()+b'\0'+self.raw).hexdigest()
+  self.target='/opt/mad4b-company-provisioning/worktrees/example/ops/fixture/run.py'
+  self.declarations={'rows':[{'state':'EXACT_DECLARATION_MATCH','source_config':'ops/fixture/unit.service','components':[{'installed_path':self.target}]}]}
+ def run_review(self,scripts,raw=None):
+  from provisioning_service_ownership import component_source_review,sha
+  return component_source_review(self.declarations,scripts,lambda p:raw,lambda p:sha(self.raw),'sha1')
+ def test_exact_bytes_do_not_prove_owner(self):
+  r=self.run_review({'ops/fixture/run.py':self.oid},self.raw)
+  row=r['components'][0];self.assertEqual(row['state'],'EXACT_SOURCE_BYTES_MATCH')
+  self.assertFalse(row['owner_verified']);self.assertFalse(row['source_identity_verified'])
+ def test_identical_duplicates_not_resolved(self):
+  r=self.run_review({'ops/fixture/run.py':self.oid,'ops/other/run.py':self.oid},self.raw)
+  self.assertEqual(r['components'][0]['state'],'AMBIGUOUS_EXACT_SOURCE_BYTES')
+ def test_drift_hint_not_source_identity(self):
+  r=self.run_review({'ops/fixture/run.py':self.oid},b'changed')
+  self.assertEqual(r['components'][0]['state'],'NO_EXACT_SOURCE_BYTES')
+  self.assertEqual(r['components'][0]['literal_source_path_hints'],['ops/fixture/run.py'])
+ def test_unavailable_not_absent(self):
+  r=self.run_review({},None);self.assertEqual(r['components'][0]['state'],'INSTALLED_SCRIPT_UNAVAILABLE')
+ def test_blob_sha_verification(self):
+  from provisioning_service_ownership import component_source_review
+  with self.assertRaisesRegex(ValueError,'SOURCE_SCRIPT_DIGEST_MISMATCH'):
+   component_source_review(self.declarations,{'ops/fixture/run.py':self.oid},lambda p:self.raw,lambda p:'0'*64,'sha1')

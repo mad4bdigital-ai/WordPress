@@ -1,7 +1,7 @@
 """Advisory component inventory from exact installed service declarations.
 No execution, ownership enrollment, source mapping by filename, or publication.
 """
-import hashlib, re, shlex, subprocess, stat, sys
+import hashlib, re, shlex, subprocess, stat, sys, collections, os
 from pathlib import Path, PurePosixPath
 
 ROOT=PurePosixPath('/opt/mad4b-company-provisioning')
@@ -57,6 +57,59 @@ def review(source_configs,installed_configs,owner_catalog,commit):
             'coverage':'literal script references in supplied service declarations; effective execution and script source identity not verified',
             'owner_catalog_changed':False,'publication_authorized':False,'authorizing':False,'mutation_performed':False}
 
+def component_source_review(declarations, scripts, read_script, verify_blob, object_format):
+    """Exact content evidence, not ownership or effective unit execution proof.
+
+    scripts maps regular canonical source paths to Git blob IDs. The read
+    callback receives only literal paths in matched service declarations.
+    """
+    if object_format not in ('sha1','sha256') or len(scripts)>8192:
+        raise ValueError('SCRIPT_INDEX_UNAVAILABLE')
+    index=collections.defaultdict(list)
+    for path,oid in sorted(scripts.items()):
+        index[oid].append(path)
+    targets=collections.defaultdict(set)
+    for row in declarations['rows']:
+        if row['state']!='EXACT_DECLARATION_MATCH':continue
+        for component in row['components']:
+            targets[component['installed_path']].add(row['source_config'])
+    if len(targets)>512:raise ValueError('COMPONENT_LIMIT')
+    rows=[]
+    for target,configs in sorted(targets.items()):
+        path=PurePosixPath(target)
+        if not path.is_absolute() or not path.is_relative_to(ROOT) or '..' in path.parts or path.suffix not in ('.py','.sh'):
+            raise ValueError('COMPONENT_SCOPE_INVALID')
+        row={'installed_path':target,'source_declarations':sorted(configs),
+             'component_families':sorted({str(PurePosixPath(c).parent) for c in configs}),
+             'source_identity_verified':False,'owner_verified':False,'publication_authorized':False}
+        try:raw=read_script(target)
+        except (OSError,ValueError):raw=None
+        if raw is None:
+            row.update(state='INSTALLED_SCRIPT_UNAVAILABLE',installed_sha256=None,exact_source_candidates=[])
+        else:
+            content_sha=sha(raw)
+            oid=hashlib.new(object_format,b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+            candidates=index.get(oid,[])
+            if len(candidates)>64:raise ValueError('SCRIPT_MATCH_FANOUT')
+            if any(verify_blob(c)!=content_sha for c in candidates):raise ValueError('SOURCE_SCRIPT_DIGEST_MISMATCH')
+            state='EXACT_SOURCE_BYTES_MATCH' if len(candidates)==1 else ('AMBIGUOUS_EXACT_SOURCE_BYTES' if candidates else 'NO_EXACT_SOURCE_BYTES')
+            row.update(state=state,installed_sha256=content_sha,exact_source_candidates=candidates)
+            # A literal Git-relative suffix is only a review hint, never a
+            # source match or a proposed installation mapping.
+            hints=[]
+            parts=path.parts
+            for i,part in enumerate(parts):
+                if part=='ops':
+                    hint='/'.join(parts[i:])
+                    if hint in scripts and hint not in candidates:hints.append(hint)
+            row['literal_source_path_hints']=sorted(set(hints))
+        rows.append(row)
+    return {'contract':'mad4b.provisioning-component-source-review.v1',
+            'component_count':len(rows),'canonical_script_count':len(scripts),
+            'state_counts':dict(collections.Counter(x['state'] for x in rows)),
+            'components':rows,'scope':'exact byte evidence within Git ops script index; no deployment mapping or owner inference',
+            'authorizing':False,'publication_authorized':False,'mutation_performed':False}
+
 def observe(commit):
     """Read only bounded, root-owned on-disk MAD4B unit declarations."""
     directory=Path(__file__).resolve().parents[1]/'native-source-publisher-v1'
@@ -94,6 +147,31 @@ def observe(commit):
             except (OSError,ValueError,original.HostSourceDenied):
                 skipped+=1
         result=review(sources,installed,catalog,commit)
+        object_format=git('rev-parse','--show-object-format').decode().strip()
+        scripts={}
+        for entry in git('ls-tree','-r','-z',commit,'ops').split(b'\0'):
+            if not entry:continue
+            meta,name=entry.split(b'\t',1)
+            mode,kind,oid=meta.decode().split()
+            name=name.decode()
+            if mode in ('100644','100755') and kind=='blob' and name.endswith(('.py','.sh')):
+                scripts[name]=oid
+        def read_script(target):
+            p=Path(target)
+            try:original.root_owned(p,file=True)
+            except original.HostSourceDenied:return None
+            fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW)
+            with os.fdopen(fd,'rb') as f:
+                before=os.fstat(f.fileno())
+                if not stat.S_ISREG(before.st_mode) or before.st_uid!=0 or before.st_gid!=0 or before.st_mode&0o022 or before.st_size>original.MAX_BYTES:
+                    raise ValueError('SCRIPT_READ_SCOPE')
+                raw=f.read(original.MAX_BYTES+1)
+                after=os.fstat(f.fileno())
+                if len(raw)!=before.st_size or (before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_ino,after.st_size,after.st_mtime_ns):
+                    raise ValueError('SCRIPT_DRIFT')
+                return raw
+        result['component_source_review']=component_source_review(result,scripts,read_script,
+            lambda name:lifecycle.git_review_blob(repo,commit,name),object_format)
         if original.checked_host_catalog()!=catalog:raise ValueError('OWNER_CATALOG_DRIFT')
         result.update(source_config_count=len(sources),installed_config_count=len(installed),
                       skipped_config_count=skipped,owner_catalog_sha256=original.digest(original.canon(catalog)),
