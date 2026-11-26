@@ -10,7 +10,7 @@ import live_inventory as live
 HASH = re.compile(r'[a-f0-9]{64}')
 BINDING_FIELDS = ('native_host_sha256', 'endpoint_sha256', 'ca_sha256')
 
-def scope_review(registry, policy, key, wp=None, tls=None):
+def scope_review(registry, policy, key, wp=None, tls=None, *, local_bindings=None):
     identity = registry.get(key)
     if (not isinstance(identity, dict) or
         key != identity.get('company', '') + ':' + identity.get('environment', '') or
@@ -21,9 +21,23 @@ def scope_review(registry, policy, key, wp=None, tls=None):
         policy.get('revoked') is not False or not isinstance(policy.get('scopes'), dict)):
         raise ValueError('ORIGINAL_HOST_POLICY_REQUIRED')
     scope = policy['scopes'].get(key)
-    exact = isinstance(scope, dict) and all(scope.get(k) == identity[v] for k,v in
-        (('site_uuid','site_uuid'), ('canonical_origin','origin')))
+    pairs = (('site_uuid','site_uuid'), ('canonical_origin','origin'))
+    exact = False
+    identity_source = None
     state = 'HOST_SCOPE_MISSING_OR_MISMATCHED'
+    local = (local_bindings or {}).get(key)
+    if isinstance(scope, dict):
+        conflict = any(k in scope and scope[k] != identity[v] for k,v in pairs)
+        if not conflict and all(scope.get(k) == identity[v] for k,v in pairs):
+            exact = True
+            identity_source = 'original_host_scope'
+        elif not conflict and live.reader_selection(identity,scope,local) == 'ORIGINAL_LOCAL_WPCLI_READ':
+            # A local identity binding is the existing native reader's source;
+            # it supplements absent fields, never overrides conflicting fields.
+            exact = True
+            identity_source = 'original_local_runtime_binding'
+        elif not conflict:
+            state = 'HOST_SCOPE_IDENTITY_INCOMPLETE'
     declared = False
     matched = False
     if exact:
@@ -53,15 +67,19 @@ def scope_review(registry, policy, key, wp=None, tls=None):
     return {'contract':'mad4b.database.tls-host-scope-review.v1','target':key,
         'identity_sha256':digest(identity),'host_policy_sha256':digest(policy),
         'state':state,'host_scope_identity_matched':exact,
+        'identity_source':identity_source,
+        'host_scope_direct_identity_matched':identity_source=='original_host_scope',
+        'local_runtime_identity_matched':identity_source=='original_local_runtime_binding',
         'ca_binding_declared':declared,'declared_observations_matched':matched,
         'original_ca_enrollment_verified':False,'operational_transaction_ready':False,
         'authorizing':False,'mutation_performed':False}
 
-def coverage(registry,policy):
-    return {k:scope_review(registry,policy,k) for k,v in sorted(registry.items())
+def coverage(registry,policy,*,local_bindings=None):
+    return {k:scope_review(registry,policy,k,local_bindings=local_bindings) for k,v in sorted(registry.items())
             if v.get('environment') in ('staging','production') and v.get('site_uuid') and v.get('origin')}
 
 if __name__=='__main__':
-    _,policy=live.host_reader()
+    m,policy=live.host_reader()
     registry=live.registered_environments()
-    print(json.dumps(coverage(registry,policy),indent=2))
+    bindings=live.local_bindings(m)
+    print(json.dumps(coverage(registry,policy,local_bindings=bindings),indent=2))
