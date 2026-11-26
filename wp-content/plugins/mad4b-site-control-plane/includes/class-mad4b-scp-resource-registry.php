@@ -260,6 +260,8 @@ final class MAD4B_SCP_Resource_Registry {
 			$c=$physical['scalar_comparison'];
 			$out['state']=$c['state'];$out['storage']=$c['storage']??null;
 			$out['physical_observation_sha256']=$physical['observation_sha256'];
+			$inventory=$physical;unset($inventory['scalar_comparison'],$inventory['observation_sha256']);
+			$out['inventory_observation_sha256']=hash('sha256',serialize($inventory));
 			$out['observed_scalar_match']=$c['state']==='SCALAR_VALUE_MATCH';
 			$out['post_id']=$postId;$out['field']=$key;
 			return $out;

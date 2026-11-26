@@ -406,6 +406,20 @@ check($invReview['state']==='FIELD_INVENTORY_REVIEW_PROJECTED'&&count($invReview
 $by=array_column($invReview['changes'],null,'field');
 check($by['fixture_preserved']['state']==='FIELD_STATE_CHANGED'&&count($by['fixture_preserved']['registered_field_references'])>0,'changed single core field linked to registered selectors');
 check($by['fixture_new_inventory']['state']==='FIELD_NEWLY_OBSERVED'&&$by['fixture_new_inventory']['registered_field_references']===[],'new field not interpreted as desired creation');
+
+$boundReview=MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($inventory,'fixture_preserved');
+check($boundReview['state']==='STORAGE_BOUND_SELECTOR_REVIEW'&&$boundReview['storage']==='wordpress_postmeta'&&$boundReview['storage_row_identity_sha256']===$inventory['fields']['postmeta:fixture_preserved']['first_row_identity_sha256'],'ordinary field binds exact inventory and row identity');
+check($boundReview['registered_field_references']===$by['fixture_preserved']['registered_field_references']&&!$boundReview['authorizing']&&!$boundReview['write_routing_verified']&&!$boundReview['desired_value_verified']&&$boundReview['exact_repair_operation']===null,'bound selectors remain advisory');
+check(MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($inventory,'fixture_preserved')===$boundReview,'storage bound review stable');
+check(MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($inventory,'fixture_new_inventory')['state']==='FIELD_NEWLY_OBSERVED','new field not qualified by storage review');
+add_filter('get_post_metadata',$virtual,100,4);
+try{check(MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($inventory,'fixture_preserved')['state']==='SCALAR_VALUE_DRIFT','storage bound review refuses virtual read drift');}finally{remove_filter('get_post_metadata',$virtual,100);}
+add_post_meta($tour,'fixture_identity_replaced','before');
+$replacePrior=MAD4B_SCP_Resource_Registry::observe_post_field_inventory($tour);
+delete_post_meta($tour,'fixture_identity_replaced');add_post_meta($tour,'fixture_identity_replaced','after');
+check(MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($replacePrior,'fixture_identity_replaced')['state']==='ROW_IDENTITY_MISMATCH','recreated ordinary row not treated as same physical target');
+delete_post_meta($tour,'fixture_identity_replaced');
+
 update_post_meta($tour,'fixture_preserved','Tour sentinel');delete_post_meta($tour,'fixture_new_inventory');
 check((bool)wp_delete_post($listing,true),'remove only synthetic listing after consumer observation');
 
@@ -533,6 +547,7 @@ update_post_meta($tour,'fixture_custom','original custom value');
 $physicalCustom=static fn()=> $wpdb->get_row($wpdb->prepare("SELECT * FROM {$db->table()} WHERE object_ID=%d",$tour),ARRAY_A);
 $physicalCore=static fn()=> $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->postmeta} WHERE post_id=%d ORDER BY meta_id",$tour),ARRAY_A);
 $beforeCustom=$physicalCustom();$beforeCore=$physicalCore();
+$customPrior=MAD4B_SCP_Resource_Registry::observe_post_field_inventory($tour);
 check(is_array($beforeCustom)&&$beforeCustom['fixture_custom']==='original custom value','adapter fixture native custom row seeded');
 $nativeInput=['post_id'=>$tour,'field'=>'fixture_custom','value'=>'updated custom value','expected_sha256'=>hash('sha256',wp_json_encode('original custom value'))];
 check($nativeAdapter->can_edit_post($nativeInput),'original adapter permission callback accepts fixture administrator');
@@ -551,6 +566,14 @@ try {
  check($updated['value']==='updated custom value'&&$physicalCustom()===$afterExpected&&$physicalCore()===$beforeCore,'adapter writes only exact custom column preserving core and row identity');
  check($nativeAdapter->read_reversible_state($nativeAbility,$saved['target'])===['exists'=>true,'value'=>'updated custom value'],'adapter native reversible readback matches custom postimage');
  check(MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_custom')['state']==='SCALAR_VALUE_MATCH','adapter custom postimage matches physical observation');
+
+ $customReview=MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($customPrior,'fixture_custom');
+ check($customReview['state']==='STORAGE_BOUND_SELECTOR_REVIEW'&&$customReview['storage']==='jetengine_custom_post_meta'&&$customReview['storage_row_identity_sha256']===$customPrior['custom_storage_identity_sha256'],'custom field binds exact native storage identity');
+ check(in_array($nativeAbility,array_column($customReview['registered_field_references'],'ability'),true)&&!$customReview['write_routing_verified']&&!$customReview['execution_ready'],'custom selectors discovered dynamically without writer admission');
+ $wpdb->insert($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom','meta_value'=>'shadow']);
+ check(MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($customPrior,'fixture_custom')['state']==='MULTIPLE_STORAGE_LOCATIONS_REVIEW','storage bound review refuses overlapping physical stores');
+ $wpdb->delete($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom']);
+
  $restored=$nativeAdapter->restore_reversible_state($nativeAbility,$saved['target'],$saved['state'],[]);explain($restored);
  check($restored===true&&$physicalCustom()===$beforeCustom&&$physicalCore()===$beforeCore,'adapter restores exact existing custom row and preserves core rows');
  check($nativeAdapter->read_reversible_state($nativeAbility,$saved['target'])===$saved['state'],'adapter native restored state matches original');

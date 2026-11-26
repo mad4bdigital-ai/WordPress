@@ -358,6 +358,41 @@ final class MAD4B_SCP_Dynamic_Recovery {
 			($prior['excluded_custom_fields']??null)!==$current['excluded_custom_fields'];
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
+
+	/** Bind one automatically detected field delta to the exact current storage
+	 * and registered selectors. Advisory only: neither a writer nor a value. */
+	public static function review_storage_bound_field(array $prior,string $key):array {
+		$out=['contract'=>'mad4b.storage-bound-field-review.v1','state'=>'FIELD_REVIEW_UNAVAILABLE',
+			'authorizing'=>false,'execution_ready'=>false,'historical_sample_authenticated'=>false,
+			'write_routing_verified'=>false,'desired_value_verified'=>false,'exact_repair_operation'=>null];
+		if(!current_user_can('manage_options'))return $out;
+		$review=self::review_post_field_inventory($prior);
+		if($review['state']!=='FIELD_INVENTORY_REVIEW_PROJECTED'){$out['state']=$review['state'];return $out;}
+		$matches=array_values(array_filter($review['changes'],static fn($c)=>$c['field']===$key));
+		if(!$matches)return $out;
+		if(count($matches)!==1||$matches[0]['storage_overlap_observed']){$out['state']='MULTIPLE_STORAGE_LOCATIONS_REVIEW';return $out;}
+		$c=$matches[0];if($c['state']!=='FIELD_STATE_CHANGED'){$out['state']=$c['state'];return $out;}
+		$id=$prior['post_id'];$reg='MAD4B_SCP_Resource_Registry';$discovery='MAD4B_SCP_Progressive_Operation_Discovery';
+		$current=$reg::observe_post_field_inventory($id);
+		if(($current['observation_sha256']??null)!==$review['current_observation_sha256']){$out['state']='REVIEW_BASIS_CHANGED';return $out;}
+		$slot=($c['storage']==='wordpress_postmeta'?'postmeta:':'custom:').$key;
+		$old=$prior['fields'][$slot];$now=$current['fields'][$slot];
+		$rowIdentity=$c['storage']==='wordpress_postmeta'?($now['first_row_identity_sha256']??null):$current['custom_storage_identity_sha256'];
+		$oldIdentity=$c['storage']==='wordpress_postmeta'?($old['first_row_identity_sha256']??null):$prior['custom_storage_identity_sha256'];
+		if(!is_string($rowIdentity)||!preg_match('/^[a-f0-9]{64}$/D',$rowIdentity)||$rowIdentity!==$oldIdentity){$out['state']='ROW_IDENTITY_MISMATCH';return $out;}
+		$parity=$reg::observe_native_field_parity($id,$key);
+		if(($parity['state']??null)!=='SCALAR_VALUE_MATCH'){$out['state']=$parity['state'];return $out;}
+		if(($parity['inventory_observation_sha256']??null)!==$current['observation_sha256']||$parity['storage']!==$c['storage']){$out['state']='REVIEW_BASIS_CHANGED';return $out;}
+		$refs=$discovery::observe_meta_field_review_bindings($id,$key);
+		if($review!==self::review_post_field_inventory($prior)||$parity!==$reg::observe_native_field_parity($id,$key)||
+			$refs!==$discovery::observe_meta_field_review_bindings($id,$key)){$out['state']='REVIEW_BASIS_CHANGED';return $out;}
+		$out['state']=$refs?'STORAGE_BOUND_SELECTOR_REVIEW':'NO_REGISTERED_SELECTOR_OBSERVED';
+		$out['post_id']=$id;$out['field']=$key;$out['storage']=$c['storage'];
+		$out['resource_identity_sha256']=$current['identity_sha256'];$out['storage_row_identity_sha256']=$rowIdentity;
+		$out['prior_field_state_sha256']=$old['state_sha256'];$out['current_field_state_sha256']=$now['state_sha256'];
+		$out['inventory_review_sha256']=$review['review_sha256'];$out['native_parity_observation_sha256']=$parity['physical_observation_sha256'];
+		$out['registered_field_references']=$refs;$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
 	public static function plan(array $input){
 		$operation_id=isset($input['operation_id'])?(string)$input['operation_id']:'';
 		$inspect=self::inspect($operation_id);
