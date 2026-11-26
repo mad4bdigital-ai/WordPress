@@ -495,3 +495,15 @@ original manage_options permission callback remains intact. Run against
 both installed vendor files in the isolated PHP build environment. This
 qualifies the observed code branch, not actual persistence or native save,
 and does not authorize a live slug change.
+
+The native cache lifecycle fixture in `tests/pricing-native-cache-lifecycle-hermetic.php`
+loads the installed WordPress option/cache implementation and JetEngine DB
+reader against synthetic rows. Following a simulated committed rename,
+old autoloaded and individual options, negative destination cache entries,
+and JetEngine post_types query cache remain stale. Targeted invalidation of
+both option namespaces, alloptions, notoptions and the vendor query cache
+restores the expected reads. Registered page factories must additionally
+be verified in a fresh request; this fixture does not exercise their
+reconstruction, Redis drop-ins, cross-process race fencing, page caches,
+actual SQL migration or live authorization. No production cache flush is
+performed. The original vendor files remain unchanged.
