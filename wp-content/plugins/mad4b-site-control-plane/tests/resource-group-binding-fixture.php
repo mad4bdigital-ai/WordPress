@@ -38,6 +38,34 @@ populate_roles();
 $uid=wp_insert_user(array('user_login'=>'fixture_admin','user_pass'=>wp_generate_password(),'role'=>'administrator'));
 explain($uid);wp_set_current_user($uid);
 check(current_user_can('manage_options'),'fixture administrator');
+
+// Actual WordPress metadata API, backed by the isolated MariaDB fixture.
+require_once '/package/includes/class-mad4b-scp-activity-sync-runtime.php';
+$activityPost=wp_insert_post(['post_type'=>'post','post_status'=>'draft','post_title'=>'Activity native read fixture'],true);explain($activityPost);
+$activityKey='fixture_activity_scalar';
+$activityReadBinding=['entity_id'=>(string)$activityPost,'profile'=>['post_type'=>'post','meta_keys'=>[$activityKey]]];
+$activityReadSource=['field_bindings'=>[]];
+$activityRead=static fn()=>MAD4B_SCP_Activity_Sync_Runtime::read_wordpress($activityReadSource,[$activityKey],$activityReadBinding);
+$absent=$activityRead();
+check(is_wp_error($absent)&&$absent->get_error_code()==='mad4b_sync_wp_field_cardinality_unqualified','activity read refuses absent native metadata');
+add_post_meta($activityPost,$activityKey,'');
+$empty=$activityRead();explain($empty);
+check($empty['fields'][$activityKey]===''&&$empty['state']==='present','activity read distinguishes existing blank native row');
+update_post_meta($activityPost,$activityKey,'first');
+$one=$activityRead();explain($one);
+check($one['fields'][$activityKey]==='first'&&$one['revision']!==$empty['revision'],'activity native revision tracks scalar value change');
+add_post_meta($activityPost,$activityKey,'first');
+$multiple=$activityRead();
+check(is_wp_error($multiple)&&$multiple->get_error_code()==='mad4b_sync_wp_field_cardinality_unqualified','activity read refuses even identical duplicate native rows');
+delete_post_meta($activityPost,$activityKey);
+add_post_meta($activityPost,$activityKey,['nested'=>'value']);
+$structured=$activityRead();
+check(is_wp_error($structured)&&$structured->get_error_code()==='mad4b_sync_wp_field_unreadable','activity scalar reader refuses structured metadata');
+delete_post_meta($activityPost,$activityKey);
+add_post_meta($activityPost,$activityKey,'first');
+check($activityRead()['revision']===$one['revision'],'activity value revision is not physical row identity');
+wp_delete_post($activityPost,true);
+
 require_once '/package/includes/class-mad4b-scp-policy.php';
 require_once '/package/includes/adapters/class-mad4b-scp-adapter-base.php';
 require_once '/package/includes/adapters/class-mad4b-scp-full-content-operations-adapter.php';
