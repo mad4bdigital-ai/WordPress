@@ -261,27 +261,13 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
         if(($proof['job_id']??null)!==$jobid)return self::deny('RECOVERY_SIGNED_PROOF_JOB_MISMATCH');
         $verified=self::check_exact($proof);
         if(($verified['verified']??false)!==true)return $verified;
-        $certificate=[
-            'contract'=>'mad4b.original313.independent-receipt-recovery-certificate.v1',
-            'state'=>'CENTRAL_RECOVERY_RECEIPT_INDEPENDENTLY_CERTIFIED',
-            'new_job_id'=>$jobid,'original_job_id'=>$verified['original_job_id'],
-            'operation_id'=>self::OPERATION,
-            'plan_sha256'=>$verified['plan_sha256'],
-            'readback_sha256'=>$verified['readback_sha256'],
-            'independent_proof_sha256'=>hash('sha256',self::encode($proof)),
-            'recorded_at'=>gmdate('c'),
-            'original_313_timely_apply_certified'=>false,
-            'historical_reconciliation_only'=>true,
-            'code_reapplied'=>false,'production_mutation'=>false,
-            'schema_ddl_performed'=>false
-        ];
+        require_once __DIR__.'/class-mad4b-original313-recovery-append-plan.php';
+        try{$certificate=MAD4B_Original313_Recovery_Append_Plan_V1::certificate($proof,$verified,time());}
+        catch(Throwable $e){return self::deny('RECOVERY_CERTIFICATE_PLAN_INVALID');}
         $key=self::CERT_PREFIX.$jobid;
         $existing=get_option($key,false);
         if($existing!==false){
-            unset($certificate['recorded_at']);
-            $saved=is_array($existing)?$existing:[];
-            unset($saved['recorded_at']);
-            return $saved===$certificate
+            return MAD4B_Original313_Recovery_Append_Plan_V1::existing_certificate($certificate,$existing)
                 ?['verified'=>true,'state'=>'RECOVERY_CERTIFICATE_ALREADY_RECORDED',
                   'new_job_id'=>$jobid,'historical_only'=>true]
                 :self::deny('RECOVERY_CERTIFICATE_APPEND_ONLY_CONFLICT');

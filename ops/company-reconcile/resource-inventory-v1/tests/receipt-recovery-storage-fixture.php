@@ -3,7 +3,7 @@
 if(PHP_SAPI!=='cli'||ABSPATH!=='/fixture-wp/'||DB_NAME!=='resource_fixture'||
  DB_HOST!=='localhost:/fixture-socket/db.sock'||file_exists(ABSPATH.'wp-config.php'))
  throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
-require __DIR__.'/recovery-storage-transition.php';
+require_once __DIR__.'/class-mad4b-original313-receipt-recovery-storage-transition.php';
 function recovery_names(){
  return array_combine(MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::AUTHORITY_KEYS,
  array_map(fn($k)=>'fixture_history_'.$k,MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::AUTHORITY_KEYS));
@@ -286,8 +286,14 @@ function recovery_phase($phase){
   catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_AUTHORITY_STORAGE_SCOPE_INVALID','mismatched original transport denied');}
 
   $transition=MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::class;
+  require_once __DIR__.'/class-mad4b-original313-recovery-append-plan.php';
+  $planner=MAD4B_Original313_Recovery_Append_Plan_V1::class;
   foreach(['production','staging'] as $env){
-   $scopeProof=$proof+['company'=>'fixture-company','environment'=>$env];
+   $scopeProof=$proof+['company'=>'fixture-company','environment'=>$env,'operation_id'=>'company.code.release.receipt.reconcile',
+    'plan_sha256'=>str_repeat('a',64),'readback_sha256'=>str_repeat('b',64),'fixture_payload'=>'isolated only'];
+   // Synthetic verification result is for storage mechanics only, never a signed admission.
+   $checked=array_intersect_key($scopeProof,array_flip(['job_id','original_job_id','operation_id','plan_sha256','readback_sha256']))+['verified'=>true];
+   $epoch=1700000000;
    $scopeJob=$job+['company'=>'fixture-company','environment'=>$env];
    $fullNames=$reader::governance_names($scopeProof,$scopeJob);
    ck(count($fullNames)===($env==='staging'?28:26),$env.' exact combined original storage scope');
@@ -309,7 +315,10 @@ function recovery_phase($phase){
      $st=$db->prepare("INSERT INTO fixture_options(option_name,option_value,autoload) VALUES (?,?,'off')");
      $st->bind_param('ss',$name,$pre[$role]['bytes']);$st->execute();$st->close();
     }
-    $post=$pre;$post['proof']=['bytes'=>serialize(['fixture'=>'proof']),'autoload'=>'off'];
+    $plan=$planner::prepare('proof_ingest',$scopeProof,$checked,$pre,$epoch);
+    $post=$plan['after'];
+    ck($plan['before']===$pre&&$post['proof']['bytes']===serialize($scopeProof)&&!$plan['review']['authorizing'],$env.' typed proof append plan');
+
     $other=connection();$other->query('SET SESSION innodb_lock_wait_timeout=1');
     try{
      $state=MAD4B_Fixture_Native_Transaction::run($fixtureNames,$post,function($locked,$observed)use($scopeProof,$transition,$pre,$post,$fixtureNames,$other,$env){
@@ -331,6 +340,30 @@ function recovery_phase($phase){
      $digests=MAD4B_Original313_Option_Storage_Readback_V1::observe($fixtureNames);
      ck($digests['rows']===$transition::review_governance($scopeProof,'proof_ingest',$pre,$post,$post)['after'],$env.' full scope independent digest readback');
     }finally{$other->close();}
+    $certPlan=$planner::prepare('certificate_append',$scopeProof,$checked,$post,$epoch);
+    $certPost=$certPlan['after'];
+    $encoded=(new ReflectionMethod(MAD4B_Original_313_Receipt_Recovery_Finalizer_V1::class,'encode'))->invoke(null,$scopeProof);
+    $certificate=$planner::certificate($scopeProof,$checked,$epoch);
+    ck($certificate['independent_proof_sha256']===hash('sha256',$encoded)&&$certPost['certificate']['bytes']===serialize($certificate),$env.' certificate plan matches original canonical codec');
+    $run=function($plan)use($scopeProof,$transition,$fixtureNames){
+     return MAD4B_Fixture_Native_Transaction::run($fixtureNames,$plan['after'],function($locked,$observed)use($plan,$scopeProof,$transition,$fixtureNames){
+      $review=$transition::review_governance($scopeProof,'certificate_append',$plan['before'],$plan['after'],$observed);
+      if($review['state']==='CONFLICT_OR_PARTIAL')throw new RuntimeException('FIXTURE_RECOVERY_CONFLICT');
+      if($review['state']==='EXACT_PREIMAGE')MAD4B_Fixture_Native_Transaction::apply($locked,$fixtureNames,$plan['before'],$plan['after']);
+      return $review['state'];
+     });
+    };
+    ck($run($certPlan)==='COMMITTED',$env.' typed certificate append committed');
+    $actual=MAD4B_Fixture_Native_Transaction::rows($db,$fixtureNames);
+    $replay=$planner::prepare('certificate_append',$scopeProof,$checked,$actual,$epoch+90);
+    ck($actual===$certPost&&$replay['after']===$certPost&&$run($replay)==='ALREADY_MATCHED',$env.' certificate replay preserves original timestamp');
+    $bad=$certPost;$missingTime=$certificate;unset($missingTime['recorded_at']);
+    $bad['certificate']['bytes']=serialize($missingTime);
+    try{$planner::prepare('certificate_append',$scopeProof,$checked,$bad,$epoch);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+    catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_APPEND_PLAN_CONFLICT',$env.' missing recorded timestamp rejected');}
+    $bad=$post;$bad['proof']['bytes'].='changed';
+    try{$planner::prepare('certificate_append',$scopeProof,$checked,$bad,$epoch);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+    catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_APPEND_PLAN_STORED_PROOF_MISMATCH',$env.' mismatched stored proof rejected');}
     $wrong=$post;$wrong['members']['bytes']='drift';
     ck($transition::review_governance($scopeProof,'proof_ingest',$pre,$post,$wrong)['state']==='CONFLICT_OR_PARTIAL',$env.' governance drift conflict');
    }finally{
