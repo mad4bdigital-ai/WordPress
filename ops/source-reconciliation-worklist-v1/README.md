@@ -23,3 +23,5 @@ the task report. Do not run blanket cleanup across parallel workstreams.
 A clean checkout and a process cwd scan alone do not prove task completion.
 This helper is not a scheduled service and does not delete branches, volumes
 or evidence files.
+
+Fleet review: use `plan.py --fleet --receipt <original-preflight.json> --output <fleet-worklist.json>`. Groups only byte-identical original delta rows across discovered targets, including both content hashes and policy disposition. Validates each original plan digest and keeps every target obligation open. Review reuse is not release certification or a conflict reduction. Different target preimages stay separate. The single-site historical review remains unchanged.

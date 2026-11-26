@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline reconciliation worklist. Never changes admission or deploys files."""
-import argparse, collections, hashlib, json, pathlib
+import argparse, collections, hashlib, json, pathlib, re
 
 def build(receipt, history, peer):
     source=receipt['source']; target=receipt['targets']['toursdev']; delta=target['reconciliation']['reconciliation_actions']; idx={r['path']:r for r in history['rows']}; rows=[]
@@ -17,6 +17,52 @@ def build(receipt, history, peer):
     if len(rows)!=target['reconciliation']['reconciliation_delta_count']:raise ValueError('incomplete input')
     return {'contract':'mad4b.source-reconciliation-worklist.v1','source_sha':source['immutable_git_sha'],'target_inventory_sha256':target['site_inventory_sha256'],'original_reconciliation_plan_sha256':target['reconciliation']['reconciliation_plan_sha256'],'peer_inventory_sha256':hashlib.sha256(''.join(f'{p}\0{v}\n' for p,v in sorted(peer.items())).encode()).hexdigest(),'original_conflicts':len(rows),'open_conflicts':len(rows),'lane_counts':dict(collections.Counter(r['lane'] for r in rows)),'scope_counts':dict(collections.Counter(r['path'].split('/')[0] for r in rows)),'rows':rows,'authorizing':False,'certification_performed':False,'release_admission_changed':False,'deployment_performed':False}
 
+def canonical_digest(value):
+    return hashlib.sha256((json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':'))+'\n').encode()).hexdigest()
+
+def build_fleet(receipt):
+    """One review per exact delta; retain every original target obligation."""
+    head=receipt.get('source',{}).get('immutable_git_sha')
+    flags=receipt.get('preflight',{})
+    if (receipt.get('contract')!='mad4b.release-source-reconciliation-preflight.v1'
+        or not isinstance(head,str) or not re.fullmatch('[a-f0-9]{40}',head)
+        or any(flags.get(k) is not False for k in ('automatic_deployment','automatic_merge','mutations_performed','grants_modified','eligible_for_release_approval'))):
+        raise ValueError('original advisory receipt required')
+    targets=receipt.get('targets')
+    if not isinstance(targets,dict) or not targets:raise ValueError('target inventory required')
+    groups={};bindings={};total=0
+    for target,doc in sorted(targets.items()):
+        review=doc['reconciliation'];rows=review['reconciliation_actions']
+        if (len(rows)!=review['reconciliation_delta_count']
+            or canonical_digest(rows)!=review['reconciliation_plan_sha256']
+            or len({r['path'] for r in rows})!=len(rows)):
+            raise ValueError('original delta integrity mismatch')
+        bindings[target]={'inventory_sha256':doc['site_inventory_sha256'],'plan_sha256':review['reconciliation_plan_sha256'],'open_conflicts':len(rows)}
+        total+=len(rows)
+        for row in rows:
+            if row.get('automatically_reconciled') is not False or row.get('default_action')!='PRESERVE_TARGET_AND_REVIEW':
+                raise ValueError('original disposition changed')
+            key=canonical_digest(row)
+            group=groups.setdefault(key,{'delta':row,'targets':[],'disposition':'OPEN',
+                'required_evidence':['exact_source_identity','dependency_review','behavioral_regression','target_scope_review']})
+            if group['delta']!=row:raise ValueError('delta identity collision')
+            group['targets'].append(target)
+    rows=[{'review_key':k,**v} for k,v in sorted(groups.items())]
+    assert sum(len(r['targets']) for r in rows)==total
+    return {'contract':'mad4b.source-reconciliation-fleet-worklist.v1','source_sha':head,
+        'target_bindings':bindings,'original_conflicts':total,'open_conflicts':total,
+        'review_groups':len(rows),'shared_groups':sum(len(r['targets'])>1 for r in rows),
+        'lane_counts':dict(collections.Counter(r['delta']['difference'] for r in rows)),
+        'rows':rows,'authorizing':False,'certification_performed':False,
+        'release_admission_changed':False,'deployment_performed':False}
+
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--receipt',type=pathlib.Path,required=True);p.add_argument('--history',type=pathlib.Path,required=True);p.add_argument('--peer-inventory',type=pathlib.Path,required=True);p.add_argument('--output',type=pathlib.Path,required=True);a=p.parse_args();report=build(*(json.loads(f.read_text()) for f in (a.receipt,a.history,a.peer_inventory)));a.output.write_text(json.dumps(report,indent=2)+'\n');print(json.dumps({k:v for k,v in report.items() if k!='rows'}))
+    p=argparse.ArgumentParser();p.add_argument('--receipt',type=pathlib.Path,required=True);p.add_argument('--history',type=pathlib.Path);p.add_argument('--peer-inventory',type=pathlib.Path);p.add_argument('--fleet',action='store_true');p.add_argument('--output',type=pathlib.Path,required=True);a=p.parse_args()
+    if a.fleet:
+        if a.history or a.peer_inventory:p.error('fleet mode uses original target-bound deltas only')
+        report=build_fleet(json.loads(a.receipt.read_text()))
+    else:
+        if not a.history or not a.peer_inventory:p.error('history and peer inventory required')
+        report=build(*(json.loads(f.read_text()) for f in (a.receipt,a.history,a.peer_inventory)))
+    a.output.write_text(json.dumps(report,indent=2)+'\n');print(json.dumps({k:v for k,v in report.items() if k!='rows'}))
 if __name__=='__main__':main()
