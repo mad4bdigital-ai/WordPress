@@ -40,14 +40,46 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
         if(!is_array($row))throw new RuntimeException('OPTION_SESSION_IDENTITY_UNAVAILABLE');
         return $row;
     }
+    /** Internal digest snapshot; only typed original option names reach this method. */
+    private static function snapshot(mysqli $db,string $table,array $names):array {
+        if(!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$table)||!$names||count($names)>32||count(array_unique($names))!==count($names))
+            throw new RuntimeException('OPTION_SESSION_SNAPSHOT_SCOPE_INVALID');
+        foreach($names as $name)
+            if(!is_string($name)||!preg_match('/^[a-z0-9_-]{1,191}$/D',$name))
+                throw new RuntimeException('OPTION_SESSION_SNAPSHOT_SCOPE_INVALID');
+        $marks=implode(',',array_fill(0,count($names),'?'));
+        $st=$db->prepare("SELECT option_name,SHA2(CAST(option_value AS BINARY),256),autoload FROM `$table` WHERE option_name IN ($marks)");
+        if(!$st)throw new RuntimeException('OPTION_SESSION_SNAPSHOT_READ_FAILED');
+        $values=array_values($names);$out=array_fill_keys(array_keys($names),null);
+        try{
+            if(!$st->bind_param(str_repeat('s',count($values)),...$values)||!$st->execute()||!$st->bind_result($physical,$hash,$autoload))
+                throw new RuntimeException('OPTION_SESSION_SNAPSHOT_READ_FAILED');
+            while(($found=$st->fetch())===true){
+                $role=array_search($physical,$names,true);
+                if($role===false||$out[$role]!==null||!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash)
+                    ||!in_array($autoload,['yes','no','on','off','auto','auto-on','auto-off'],true))
+                    throw new RuntimeException('OPTION_SESSION_SNAPSHOT_ROW_INVALID');
+                $out[$role]=['value_sha256'=>$hash,'autoload'=>$autoload];
+            }
+            if($found!==null)throw new RuntimeException('OPTION_SESSION_SNAPSHOT_READ_FAILED');
+        }finally{$st->close();}
+        return $out;
+    }
     /** Fixed read-only transaction; deliberately no callback or arbitrary SQL. */
-    private static function transaction_review(mysqli $db,array $session,string $table):array {
+    private static function transaction_review(mysqli $db,array $session,string $table,array $names=[]):array {
         if(!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$table)
             ||self::transaction_state($db)!==0||self::session_identity($db)!==$session)
             throw new RuntimeException('OPTION_SESSION_TRANSACTION_PREIMAGE_MISMATCH');
-        if(!$db->begin_transaction(MYSQLI_TRANS_START_READ_ONLY))
+        if($names){
+            $isolation=$db->query('SELECT @@tx_isolation');
+            if(!$isolation)throw new RuntimeException('OPTION_SESSION_SNAPSHOT_ISOLATION_UNAVAILABLE');
+            $level=$isolation->fetch_row();$isolation->free();
+            if(($level[0]??null)!=='REPEATABLE-READ')throw new RuntimeException('OPTION_SESSION_SNAPSHOT_ISOLATION_NOT_QUALIFIED');
+        }
+        if(!$db->begin_transaction(MYSQLI_TRANS_START_READ_ONLY|($names?MYSQLI_TRANS_START_WITH_CONSISTENT_SNAPSHOT:0)))
             throw new RuntimeException('OPTION_SESSION_TRANSACTION_BEGIN_FAILED');
         $triggers=MAD4B_Original313_Option_Trigger_Review_V1::observe($db,$table);
+        if($names)$triggers['rows']=self::snapshot($db,$table,$names);
         if(self::transaction_state($db)!==1||self::session_identity($db)!==$session)
             throw new RuntimeException('OPTION_SESSION_TRANSACTION_CONTINUITY_FAILED');
         if(!$db->rollback())throw new RuntimeException('OPTION_SESSION_TRANSACTION_RELEASE_UNCONFIRMED');
@@ -56,7 +88,16 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
         return $triggers;
     }
 
-    public static function observe():array {
+    public static function observe():array {return self::observe_scope([]);}
+    /** No arbitrary names/SQL/connection escape. Does not verify signatures or authorize. */
+    public static function observe_recovery(array $proof,array $job):array {
+        require_once __DIR__.'/class-mad4b-original313-receipt-recovery-readback.php';
+        $names=MAD4B_Original313_Receipt_Recovery_Readback_V1::governance_names($proof,$job);
+        $result=self::observe_scope($names);
+        return $result+['scope_sha256'=>hash('sha256',json_encode($names,JSON_THROW_ON_ERROR)),
+            'snapshot_consistency_verified'=>true,'authority_verified'=>false];
+    }
+    private static function observe_scope(array $names):array {
         global $wpdb;
         foreach(['DB_HOST','DB_NAME','DB_USER','DB_PASSWORD'] as $key)
             if(!defined($key)||!is_string(constant($key)))
@@ -103,7 +144,7 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
             foreach(['dbname','host','port','sid','version','ro'] as $key)
                 if((string)$session[$key]!==(string)$before[$key])
                     throw new RuntimeException('OPTION_SESSION_PHYSICAL_WRITER_MISMATCH');
-            $triggers=self::transaction_review($db,$session,$wpdb->options);
+            $triggers=self::transaction_review($db,$session,$wpdb->options,$names);
             $after=self::session_identity($db);
             if($after!==$session||is_wp_error(MAD4B_SCP_Database_Topology::assert_same_writer($writer))
                 ||MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)
@@ -114,7 +155,7 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
                 'read_only_transaction_verified'=>true,'same_session_release_verified'=>true,
                 'visible_trigger_count'=>$triggers['visible_trigger_count'],'trigger_review_state'=>$triggers['state'],'trigger_visibility_complete'=>false,
                 'trigger_policy_verified'=>false,'operational_transaction_ready'=>false,
-                'authorizing'=>false,'mutation_performed'=>false];
+                'authorizing'=>false,'mutation_performed'=>false]+($names?['rows'=>$triggers['rows']]:[]);
         }catch(mysqli_sql_exception $e){
             // Do not expose connection strings, credentials or SQL driver diagnostics.
             throw new RuntimeException('OPTION_SESSION_DRIVER_FAILURE');

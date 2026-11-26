@@ -291,6 +291,11 @@ function recovery_phase($phase){
    $scopeJob=$job+['company'=>'fixture-company','environment'=>$env];
    $fullNames=$reader::governance_names($scopeProof,$scopeJob);
    ck(count($fullNames)===($env==='staging'?28:26),$env.' exact combined original storage scope');
+   $dedicated=MAD4B_Original313_Dedicated_Session_Review_V1::observe_recovery($scopeProof,$scopeJob);
+   $raw=MAD4B_Original313_Option_Storage_Readback_V1::observe($fullNames);
+   ck($dedicated['rows']===$raw['rows']&&count($dedicated['rows'])===count($fullNames),$env.' dedicated consistent snapshot matches exact original scope');
+   ck($dedicated['snapshot_consistency_verified']&&$dedicated['same_session_release_verified']&&!$dedicated['authorizing']&&!$dedicated['authority_verified'],$env.' dedicated snapshot released without authority');
+
    // Synthetic disposable keys, not enrolled authority records.
    $fixtureNames=[];$pre=[];
    foreach($fullNames as $role=>$unused){

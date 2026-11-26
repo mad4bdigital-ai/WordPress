@@ -214,18 +214,25 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
         if(($checked['verified']??false)!==true)return $checked;
         require_once __DIR__.'/class-mad4b-original313-receipt-recovery-readback.php';
         require_once __DIR__.'/class-mad4b-original313-recovery-governance-review.php';
+        require_once __DIR__.'/class-mad4b-original313-dedicated-session-review.php';
+        require_once __DIR__.'/class-mad4b-original313-receipt-recovery-storage-transition.php';
         try{
             $job=get_option(MAD4B_Central_VPS_Broker_V1::JOB.$proof['job_id'],false);
             if(!is_array($job))return self::deny('RECOVERY_ORIGINAL_JOB_OR_PENDING_CHANGED');
-            $governance=MAD4B_Original313_Recovery_Governance_Review_V1::observe($proof);
-            $observation=MAD4B_Original313_Receipt_Recovery_Readback_V1::observe_authority($proof,$job);
+            $names=MAD4B_Original313_Receipt_Recovery_Readback_V1::governance_names($proof,$job);
+            $first=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);
+            $snapshot=MAD4B_Original313_Dedicated_Session_Review_V1::observe_recovery($proof,$job);
             $checked_again=self::check_exact($proof);
             if($checked_again!==$checked)return self::deny('RECOVERY_STORAGE_AUTHORITY_CHANGED');
-            $again=MAD4B_Original313_Recovery_Governance_Review_V1::observe($proof);
-            $review=MAD4B_Original313_Recovery_Governance_Review_V1::compare($proof,$governance,$again);
-            if($review['state']!=='GOVERNANCE_STORAGE_STABLE_OBSERVED')
+            $last=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);
+            if($first!==$last||$first['rows']!==$snapshot['rows']
+                ||$first['writer_server_sha256']!==$snapshot['writer_server_sha256'])
                 return self::deny('RECOVERY_GOVERNANCE_STORAGE_CHANGED');
-            return $observation+['governance_review'=>$review,'verified'=>false,'operational_transaction_ready'=>false];
+            $missing=[];
+            foreach(MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::AUTHORITY_KEYS as $role)
+                if(!in_array($role,['proof','certificate'],true)&&$snapshot['rows'][$role]===null)$missing[]=$role;
+            return $snapshot+['missing_required_roles'=>$missing,'direct_option_scope_observed'=>!$missing,
+                'governance_dependencies_complete'=>false,'verified'=>false];
         }catch(Throwable $e){return self::deny('RECOVERY_AUTHORITY_STORAGE_OBSERVATION_FAILED');}
     }
     /** Append-only proof; does not yet certify. The certificate is distinct. */
