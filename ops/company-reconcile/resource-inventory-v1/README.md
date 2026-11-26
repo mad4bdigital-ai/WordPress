@@ -318,3 +318,14 @@ reads across a concurrent commit, then dumps and restores the committed
 fixture in one transaction. It does not simulate DDL during a dump or prove
 that a concurrent commit occurred during the dump itself. The live central
 review observed 435 InnoDB base-table candidates, no other observed engines.
+
+The isolated dump-concurrency lab waits for a real mariadb-dump metadata
+lock on its second fixture table before committing a row update. The restored
+dump retains the earlier snapshot. A second run commits an ALTER on a third
+fixture table while the dump is still active: an exit code of zero is not
+proof of stable structure. Transactional evidence review binds both observed
+censuses, declared exact table scope, InnoDB and declared outbound reference
+closure, dump status and privately inspected gzip digest. It rejects observed
+drift even when dump exit is zero. Equal pre/post metadata cannot prove that
+DDL did not occur and revert in between. This is an offline, unsigned review,
+not a live data capture provider, an atomic DDL fence or a restore certificate.
