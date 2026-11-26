@@ -103,3 +103,12 @@ matching FLOCK holders separately from waiting entries. A missing or
 unreadable observation remains unknown. No lock is acquired or reserved,
 and the instantaneous result must never replace the original acquisition.
 Certificate freshness and dependency parity are not inferred.
+
+The original Native Lazy coverage classifier preserves validator-bound
+certificate timestamps as historical observations in its coverage matrix.
+`certificate_timing_review()` groups references to the same cohort within
+a single coverage document, flags conflicting timestamps and sorts review
+rows by expiry. Its four-day review marker is advisory, following the
+existing renewal worker's threshold; it does not establish eligibility
+for that worker or current certificate validity. Legacy reports without
+timing remain unobserved. The original admission queue is unchanged.

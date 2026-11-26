@@ -26,6 +26,17 @@ for l in sources:
    url=next(iter(choices))
   k=(r['locale'],url,r['widget'])
   rows[k][r['width']]=r
+def certificate_timing(obj,now):
+ f=obj.get('certificate_freshness')
+ unknown={'state':'unobserved','oldest_audited_at':None,'earliest_expiry_at':None,
+          'observed_at':None,'authorizing':False}
+ if obj.get('runtime_admitted') is not True or not isinstance(f,dict):return unknown
+ if f.get('state')!='runtime_validated_timing_observed' or f.get('authorizing') is not False:return unknown
+ a,e,o=(f.get(k) for k in ('oldest_audited_at','earliest_expiry_at','observed_at'))
+ if any(type(v) is not int for v in (a,e,o)) or not 0<a<=o<=now or e!=a+7*86400 or e<o:return unknown
+ return {'state':'historical_validator_timing_observed','oldest_audited_at':a,
+         'earliest_expiry_at':e,'observed_at':o,'authorizing':False}
+now=int(datetime.datetime.now(datetime.timezone.utc).timestamp())
 queue=[]
 matrix=[]
 for obj in discovery['candidates']:
@@ -61,7 +72,8 @@ for obj in discovery['candidates']:
   queue.append(row)
  matrix.append({'locale':obj['locale'],'query_id':obj['query_id'],
      'listing_id':obj['listing_id'],'widget_id':obj['widget_id'],'market':obj['market'],
-     'counts_390_1920':observed_counts,'status':status,'source_revision':obj['query_generation']})
+     'counts_390_1920':observed_counts,'status':status,'source_revision':obj['query_generation'],
+     'document_id':obj['document_id'],'certificate_timing':certificate_timing(obj,now)})
 by_status={}
 for x in matrix:by_status[x['status']]=by_status.get(x['status'],0)+1
 queue.sort(key=lambda x:(x['priority'],x['locale'],x['url'],x['widget_id']))

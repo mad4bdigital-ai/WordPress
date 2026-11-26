@@ -42,3 +42,41 @@ def review(jobs,now,*,slot_busy,load,load_ceiling=5.6):
         'jobs':sorted(rows,key=lambda x:x['id']),
         'recommended_review_order':[x['id'] for x in candidates],
         'evidence_reuse_authorized':False,'scheduler_invoked':False,'authorizing':False,'execution_performed':False}
+
+def certificate_timing_review(coverage,now):
+    """Historical coverage timing, not a current validator or a dispatch input."""
+    if type(now) is not int or now<0 or coverage.get('contract')!='mad4b.native-lazy.auto-coverage-queue.v1' or coverage.get('has_written_certificates') is not False:
+        raise ValueError('INVALID_COVERAGE_OBSERVATION')
+    matrix=coverage.get('matrix')
+    if not isinstance(matrix,list) or len(matrix)>256:raise ValueError('COVERAGE_SCOPE')
+    groups={}
+    for row in matrix:
+        f=row.get('certificate_timing')
+        if not isinstance(f,dict) or f.get('state')!='historical_validator_timing_observed' or f.get('authorizing') is not False:continue
+        a,e,o=(f.get(k) for k in ('oldest_audited_at','earliest_expiry_at','observed_at'))
+        if any(type(v) is not int for v in (a,e,o)) or not 0<a<=o<=now or e!=a+7*86400 or e<o:continue
+        ids=tuple(row.get(k) for k in ('query_id','listing_id','document_id'))
+        locale=row.get('locale');market=row.get('market')
+        if any(type(v) is not int or v<=0 for v in ids):continue
+        if not isinstance(locale,str) or not re.fullmatch(r'[a-z]{2}(?:-[a-z]{2})?',locale):continue
+        if not isinstance(market,str) or not re.fullmatch(r'(?:[a-z]{2}|base)-[a-z]{3}',market):continue
+        key=(*ids,locale,market)
+        # Distinct public widget routes can reference the same native cohort.
+        # Conflicting timing is never collapsed into a current proof.
+        groups.setdefault(key,set()).add((a,e,o))
+    rows=[]
+    for key,values in sorted(groups.items()):
+        # Observations at different times may agree on the proof timestamp.
+        times={(a,e) for a,e,o in values}
+        if len(times)!=1:
+            rows.append({'cohort':list(key),'state':'CONFLICTING_HISTORICAL_TIMING','execution_authorized':False})
+            continue
+        a,e=next(iter(times));o=max(v[2] for v in values)
+        due=a+4*86400
+        state='HISTORICAL_EXPIRY_PASSED' if now>e else 'HISTORICAL_REFRESH_REVIEW_DUE' if now>=due else 'HISTORICAL_REFRESH_WINDOW_FUTURE'
+        rows.append({'cohort':list(key),'state':state,'oldest_audited_at':a,'earliest_expiry_at':e,
+            'observed_at':o,'refresh_review_at':due,'remaining_seconds':e-now,'execution_authorized':False})
+    rows.sort(key=lambda r:(r.get('earliest_expiry_at',float('inf')),r['cohort']))
+    return {'contract':'mad4b.browser-qa-certificate-timing-review.v1','rows':rows,
+        'current_certificate_validity_verified':False,'scheduler_invoked':False,
+        'evidence_reuse_authorized':False,'authorizing':False,'execution_performed':False}
