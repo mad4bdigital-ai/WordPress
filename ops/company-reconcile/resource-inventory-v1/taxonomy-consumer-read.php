@@ -53,7 +53,21 @@ if (class_exists('Jet_Engine\Query_Builder\Manager')) {
 }
 $terms = get_terms(['taxonomy'=>'good-for','hide_empty'=>true,'number'=>1,'orderby'=>'term_id']);
 $link = !is_wp_error($terms) && $terms ? get_term_link($terms[0]) : null;
+// Compare the loaded implementation, including overrides on the taxonomy subclass.
+$data = jet_engine()->taxonomies->data;
+$methods = [];
+foreach (['set_request', 'get_item_for_edit', 'edit_item', 'sanitize_item_request',
+          'sanitize_item_from_request', 'before_item_update', 'update_item_in_db',
+          'after_item_update'] as $method) {
+    $reflection = new ReflectionMethod($data, $method);
+    $lines = file($reflection->getFileName());
+    if ($lines === false) WP_CLI::error('taxonomy_provider_source_unreadable');
+    $methods[$method] = hash('sha256', implode('', array_slice($lines,
+        $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1)));
+}
 echo wp_json_encode([
+    'provider_version'=>get_file_data(WP_PLUGIN_DIR.'/jet-engine/jet-engine.php',['version'=>'Version'])['version'],
+    'taxonomy_method_sha256'=>$methods,
     'sibling_count'=>count($siblings),
     'sibling_definition_sha256'=>hash('sha256', serialize($siblings)),
     'stored_value_rows'=>(int)$value_rows,
