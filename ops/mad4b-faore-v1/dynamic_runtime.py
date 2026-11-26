@@ -56,6 +56,7 @@ def resolve(company, environment, site_uuid, origin, *, service_uuid="",
     if service_uuid and not re.fullmatch(r"[a-z0-9]{20,64}",service_uuid):
         raise ValueError("INVALID_RESOURCE")
     matches=[]
+    unreadable_profiles=0
     candidates=discover()
     if len(candidates)>80:
         return {"state":"BLOCKED","reason":"DISCOVERY_OVERFLOW"}
@@ -83,6 +84,7 @@ def resolve(company, environment, site_uuid, origin, *, service_uuid="",
         try:
             p=read_profile(name)
         except (RuntimeError,ValueError,TypeError,subprocess.TimeoutExpired):
+            unreadable_profiles+=1
             continue
         if (isinstance(p,dict) and p.get("contract")=="mad4b.site-profile.v2"
             and p.get("site_uuid")==site_uuid and p.get("environment")==environment
@@ -91,6 +93,9 @@ def resolve(company, environment, site_uuid, origin, *, service_uuid="",
             if not isinstance(container_id,str) or not re.fullmatch(r"[a-f0-9]{64}",container_id):
                 continue
             matches.append((name,resource,container_id))
+    if unreadable_profiles:
+        return {"state":"BLOCKED","reason":"ELIGIBLE_RUNTIME_PROFILE_UNAVAILABLE",
+                "unreadable_profile_count":unreadable_profiles}
     if len(matches)!=1:
         return {"state":"BLOCKED","reason":
             "NO_MATCHING_LIVE_COOLIFY_WORDPRESS" if not matches

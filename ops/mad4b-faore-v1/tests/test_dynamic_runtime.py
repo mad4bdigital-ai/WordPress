@@ -63,6 +63,21 @@ class DynamicRuntimeTests(unittest.TestCase):
         self.assertEqual(self.resolve([])["state"],"BLOCKED")
         self.assertEqual(self.resolve([container()]*81)["reason"],"DISCOVERY_OVERFLOW")
 
+    def test_unreadable_eligible_profile_is_not_identity_mismatch(self):
+        def unavailable(_): raise RuntimeError("READBACK_UNAVAILABLE")
+        out=self.resolve([container()],read=unavailable)
+        self.assertEqual(out["state"],"BLOCKED")
+        self.assertEqual(out["reason"],"ELIGIBLE_RUNTIME_PROFILE_UNAVAILABLE")
+        self.assertEqual(out["unreadable_profile_count"],1)
+
+    def test_unreadable_second_candidate_blocks_uniqueness(self):
+        def read(name):
+            if name=="php-b":raise RuntimeError("READBACK_UNAVAILABLE")
+            return profile(name)
+        out=self.resolve([container("php-a"),container("php-b")],read=read)
+        self.assertEqual(out["state"],"BLOCKED")
+        self.assertEqual(out["reason"],"ELIGIBLE_RUNTIME_PROFILE_UNAVAILABLE")
+
     def test_origin_and_uuid_input_validation(self):
         with self.assertRaises(ValueError):
             resolve("wayfatours","production",UUID,"http://wayfatours.com",
