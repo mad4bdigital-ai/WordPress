@@ -393,6 +393,38 @@ final class MAD4B_SCP_Dynamic_Recovery {
 		$out['inventory_review_sha256']=$review['review_sha256'];$out['native_parity_observation_sha256']=$parity['physical_observation_sha256'];
 		$out['registered_field_references']=$refs;$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
+
+	/** Bind source-declared semantic roles to a stable observed scalar state.
+	 * No desired value, write-route qualification or executable input is returned. */
+	public static function review_scalar_input_basis(int $id,string $key):array {
+		$out=['contract'=>'mad4b.scalar-input-basis-review.v1','state'=>'INPUT_BASIS_UNAVAILABLE',
+			'authorizing'=>false,'execution_ready'=>false,'desired_value_verified'=>false,
+			'write_routing_verified'=>false,'repair_input_generated'=>false,'operations'=>[]];
+		if(!current_user_can('manage_options'))return $out;
+		$r='MAD4B_SCP_Resource_Registry';$d='MAD4B_SCP_Progressive_Operation_Discovery';
+		if(!is_callable([$r,'observe_native_field_parity'])||!is_callable([$d,'observe_meta_field_input_shapes']))return $out;
+		$parity=$r::observe_native_field_parity($id,$key);
+		if(($parity['state']??null)!=='SCALAR_VALUE_MATCH'){$out['state']=$parity['state'];return $out;}
+		$shapes=$d::observe_meta_field_input_shapes($id,$key);
+		if($shapes['state']!=='REGISTERED_INPUT_SHAPES_OBSERVED'){$out['state']=$shapes['state'];return $out;}
+		$rows=[];
+		foreach($shapes['operations'] as $shape){
+			$roles=$shape['declared_input_roles'];
+			if(!is_array($roles)||$roles['effect']!=='set'||$roles['hash_contract']!=='sha256_wp_json_encode_value')continue;
+			$rows[]=['ability'=>$shape['ability'],'registration_sha256'=>$shape['registration_sha256'],
+				'roles_sha256'=>$roles['roles_sha256'],'input_schema_sha256'=>$shape['input_schema_sha256'],
+				'observed_value_digest_role'=>$roles['expected_value_sha256_parameter'],
+				'observed_existence_role'=>$roles['existence_parameter'],
+				'creation_control_role'=>$roles['create_parameter'],'desired_value_role'=>$roles['value_parameter'],
+				'runtime_semantics_verified'=>false,'authorizing'=>false];
+		}
+		if($parity!==$r::observe_native_field_parity($id,$key)||$shapes!==$d::observe_meta_field_input_shapes($id,$key)){$out['state']='INPUT_BASIS_CHANGED';return $out;}
+		$out['state']=$rows?'SCALAR_INPUT_BASIS_OBSERVED':'NO_DECLARED_SCALAR_SET_ROLES';
+		$out['post_id']=$id;$out['field']=$key;$out['storage']=$parity['storage'];
+		foreach(['resource_identity_sha256','storage_row_identity_sha256','field_state_sha256','native_state_sha256','native_value_sha256','physical_observation_sha256'] as $k)$out[$k]=$parity[$k];
+		$out['observed_exists']=true;$out['schema_review_sha256']=$shapes['review_sha256'];$out['operations']=$rows;
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
 	public static function plan(array $input){
 		$operation_id=isset($input['operation_id'])?(string)$input['operation_id']:'';
 		$inspect=self::inspect($operation_id);

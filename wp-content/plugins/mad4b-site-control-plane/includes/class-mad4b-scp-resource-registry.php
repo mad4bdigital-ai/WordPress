@@ -270,6 +270,7 @@ final class MAD4B_SCP_Resource_Registry {
 				$out['storage_row_identity_sha256']=$c['storage']==='wordpress_postmeta'?$f['first_row_identity_sha256']:$physical['custom_storage_identity_sha256'];
 				$out['field_state_sha256']=$f['state_sha256'];
 				$out['native_state_sha256']=hash('sha256',wp_json_encode(['exists'=>true,'value'=>$native['value']],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+				$out['native_value_sha256']=hash('sha256',wp_json_encode($native['value']));
 			}
 
 			$out['post_id']=$postId;$out['field']=$key;

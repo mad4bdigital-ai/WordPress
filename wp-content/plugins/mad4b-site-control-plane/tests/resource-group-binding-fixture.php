@@ -402,13 +402,25 @@ delete_metadata_by_mid('post',$metaId);
 check(MAD4B_SCP_Dynamic_Recovery::review_exact_meta_row($priorRow)['state']==='CURRENT_ROW_UNAVAILABLE','missing row not inferred as repairable deletion');
 $parity=MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_preserved');
 check($parity['state']==='SCALAR_VALUE_MATCH'&&$parity['storage']==='wordpress_postmeta'&&!$parity['write_routing_verified'],'core native scalar parity observed without write claim');
+
+$basis=MAD4B_SCP_Dynamic_Recovery::review_scalar_input_basis($tour,'fixture_preserved');
+$coreRead=(new MAD4B_SCP_Full_Content_Operations_Adapter())->content_get_meta(['post_id'=>$tour,'key'=>'fixture_preserved']);explain($coreRead);
+$jetRead=(new MAD4B_SCP_JetEngine_Adapter())->get_post_meta_value(['post_id'=>$tour,'field'=>'fixture_preserved']);explain($jetRead);
+check($basis['state']==='SCALAR_INPUT_BASIS_OBSERVED'&&$basis['native_value_sha256']===$coreRead['sha256']&&$basis['native_value_sha256']===$jetRead['sha256']&&$basis['native_value_sha256']!==$basis['native_state_sha256'],'observed value hash agrees with both original readers and differs from journal state hash');
+$basisBy=array_column($basis['operations'],null,'ability');
+check(isset($basisBy['mad4b/content-set-meta'],$basisBy['jetengine/update-post-meta'])&&!isset($basisBy['mad4b/content-delete-meta'])&&$basis['observed_exists']===true,'only declared scalar set roles associated with existing state');
+check($basisBy['mad4b/content-set-meta']['observed_existence_role']==='expected_exists'&&$basisBy['jetengine/update-post-meta']['creation_control_role']==='allow_create'&&!$basis['repair_input_generated']&&!$basis['desired_value_verified']&&!$basis['authorizing']&&!str_contains(serialize($basis),'Tour sentinel'),'state basis remains redacted and nonexecuting');
+check(MAD4B_SCP_Dynamic_Recovery::review_scalar_input_basis($tour,'fixture_preserved')===$basis,'scalar input basis stable');
+
 $virtual=static function($check,$id,$key,$single)use($tour){return $id===$tour&&$key==='fixture_preserved'?['virtual fixture']:$check;};
 add_filter('get_post_metadata',$virtual,100,4);
 try {
  $drift=MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_preserved');
  check($drift['state']==='SCALAR_VALUE_DRIFT'&&!$drift['observed_scalar_match'],'native metadata filter drift detected');
+ check(MAD4B_SCP_Dynamic_Recovery::review_scalar_input_basis($tour,'fixture_preserved')['state']==='SCALAR_VALUE_DRIFT','input basis refuses inconsistent native read');
 } finally {remove_filter('get_post_metadata',$virtual,100);}
 check(MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'_protected')['state']==='READBACK_UNAVAILABLE','protected metadata parity refused');
+check(MAD4B_SCP_Dynamic_Recovery::review_scalar_input_basis($tour,'_protected')['operations']===[],'protected field input basis refused');
 add_post_meta($tour,'fixture_parity_serialized',['value'=>'fixture'],true);
 check(MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_parity_serialized')['state']==='NATIVE_SINGLE_SCALAR_UNAVAILABLE','non-scalar native projection not qualified');
 delete_post_meta($tour,'fixture_parity_serialized');
@@ -610,6 +622,10 @@ try {
  check($updated['value']==='updated custom value'&&$physicalCustom()===$afterExpected&&$physicalCore()===$beforeCore,'adapter writes only exact custom column preserving core and row identity');
  check($nativeAdapter->read_reversible_state($nativeAbility,$saved['target'])===['exists'=>true,'value'=>'updated custom value'],'adapter native reversible readback matches custom postimage');
  check(MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_custom')['state']==='SCALAR_VALUE_MATCH','adapter custom postimage matches physical observation');
+
+ $customBasis=MAD4B_SCP_Dynamic_Recovery::review_scalar_input_basis($tour,'fixture_custom');
+ check($customBasis['state']==='SCALAR_INPUT_BASIS_OBSERVED'&&$customBasis['storage']==='jetengine_custom_post_meta'&&$customBasis['native_value_sha256']===$nativeAdapter->get_post_meta_value(['post_id'=>$tour,'field'=>'fixture_custom'])['sha256']&&!$customBasis['write_routing_verified'],'custom field input basis agrees with native provider without selecting writer');
+
 
  $customReview=MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($customPrior,'fixture_custom');
  check($customReview['state']==='STORAGE_BOUND_SELECTOR_REVIEW'&&$customReview['storage']==='jetengine_custom_post_meta'&&$customReview['storage_row_identity_sha256']===$customPrior['custom_storage_identity_sha256'],'custom field binds exact native storage identity');
