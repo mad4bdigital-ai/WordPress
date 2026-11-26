@@ -645,3 +645,31 @@ retention, generation reset protection, Redis, or attested event
 admission. The concurrency test exercises the same SQL pattern
 directly, not a production provider. No production schema or cache
 mutation, runtime activation, merge or deployment.
+
+## Native query cache binding to persistent generations — phase 53
+
+The disposable fixture now reads generation heads through an
+independent database connection and binds fresh native Terms_Query
+instances to a cache group derived from scope, definition fingerprint,
+and committed generation. Missing or invalid generation readback
+disables caching for the fixture instance instead of reusing a
+default generation. No global cache flush is performed.
+
+After changing taxonomy membership and advancing the affected
+generation, native items and count refresh from two terms to one.
+An unrelated scope retains its warm result. A simulated late write
+by an already-bound old-generation instance cannot overwrite the
+new group's items or count. Event replay retains the generation and
+namespace; changing the definition fingerprint selects a new
+namespace.
+
+Final isolated run: 96/96 assertions (14 new binding checks and
+82 prior checks). The fixture uses request-local WordPress object
+cache, explicit generation reads, manually issued fixture events and
+a synthetic definition fingerprint. It does not qualify independent
+PHP requests, Redis persistence, existing shared native instance
+reset, automatic commit-to-generation delivery, missed-event recovery,
+or stale in-flight response prevention. Late writes are namespace
+isolated, not prevented. Data mutation and ledger advancement are
+separate in this fixture; production atomicity across that boundary
+remains unqualified. No live change, integration merge or deployment.

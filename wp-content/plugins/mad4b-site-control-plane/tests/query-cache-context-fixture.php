@@ -282,4 +282,5 @@ try{
 }
 require '/package/tests/cache-generation-storage-fixture.php';
 require '/package/tests/cache-generation-concurrency-fixture.php';
+require '/package/tests/cache-generation-native-binding-fixture.php';
 echo 'CACHE_FIXTURE=PASS'.PHP_EOL;
