@@ -345,3 +345,15 @@ capture and verification window, fail on session loss or contention, bound
 the holding time, and establish cleanup/readback. A successful test does not
 prove that the live caller has the required privileges or that other DDL
 variants, nontransactional writes or long-running operations are unaffected.
+
+The isolated bounded fence-session controller lab uses a persistent native
+MariaDB session with reconnect disabled, a watchdog, bounded dump duration,
+pre/post connection-ID checks and explicit release acknowledgment. Separate
+fixture cases verify rejection and DDL cleanup after connection loss and
+watchdog expiry. The offline fence-session review binds the original observed
+DB container identity, a shared instance key, ordered session events and a
+hold-time budget. The review neither authorizes nor proves live locking:
+caller-declared events remain unsigned, and container identity is an observed
+runtime binding, not a durable server identity across replacements. A live
+provider still requires original authority, impact assessment, independently
+observed session continuity, bounded cleanup and capture/restore provenance.
