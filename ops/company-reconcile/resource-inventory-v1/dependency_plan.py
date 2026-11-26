@@ -17,7 +17,7 @@ def schedule(checks, dependencies, fingerprints, previous=None):
     changed = set()
     for name in order:
         fingerprint = fingerprints.get(name)
-        if previous is None or (fingerprint and previous.get(name) != fingerprint):
+        if previous is None or previous.get(name) != fingerprint:
             changed.add(name)
         if changed.intersection(graph[name]):
             changed.add(name)

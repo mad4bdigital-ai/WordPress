@@ -17,6 +17,10 @@ class ScheduleTests(unittest.TestCase):
     def test_stable_baseline(self):
         self.assertEqual(schedule(self.checks,self.graph,{'schema':'x'},{'schema':'x'}),[])
 
+    def test_lost_fingerprint_rechecks_dependents(self):
+        self.assertEqual(schedule(self.checks, self.graph, {}, {'schema': 'old'}),
+                         ['schema', 'view'])
+
     def test_invalid_dependencies(self):
         with self.assertRaises(CycleError):
             schedule(self.checks,{'view':['schema'],'schema':['view']},{})

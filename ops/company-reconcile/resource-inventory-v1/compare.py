@@ -415,5 +415,18 @@ def plan(source,target,policy,expected_uuid,expected_origin,previous=None,*,expe
     affected = schedule(checks,policy.get('check_dependencies',{}),fingerprints,baseline)
     return {'contract':'mad4b.company.resource.reconcile.observation.v1','source_site_uuid':source['site_uuid'],'target_site_uuid':target['site_uuid'],'target_origin':expected_origin,'target_environment':expected_environment,'source_inventory_sha256':digest(source),'target_inventory_sha256':digest(target),'policy_sha256':digest(policy),'observations':observations,'checks':checks,'reinspection_order':affected,'inventory_baseline':{'scope':scope,'fingerprints':fingerprints},'read_only':True,'authorizing':False,'mutation_performed':False,'reconcile_closure_accepted':False}
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True);p.add_argument('--target',type=Path,required=True);p.add_argument('--policy',type=Path,required=True);p.add_argument('--target-uuid',required=True);p.add_argument('--target-origin',required=True);a=p.parse_args()
-    print(json.dumps(plan(*[json.loads(x.read_text()) for x in (a.source,a.target,a.policy)],a.target_uuid,a.target_origin),ensure_ascii=False,indent=2))
+    parser = argparse.ArgumentParser()
+    for name in ('source', 'target', 'policy'):
+        parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--target-uuid', required=True)
+    parser.add_argument('--target-origin', required=True)
+    parser.add_argument('--target-environment', default='staging')
+    parser.add_argument('--previous-report', type=Path)
+    args = parser.parse_args()
+    previous = None
+    if args.previous_report:
+        previous = json.loads(args.previous_report.read_text())['inventory_baseline']
+    inputs = [json.loads(path.read_text()) for path in (args.source, args.target, args.policy)]
+    report = plan(*inputs, args.target_uuid, args.target_origin, previous,
+                  expected_environment=args.target_environment)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
