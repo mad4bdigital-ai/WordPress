@@ -5,9 +5,10 @@
  * Description: Shared, read-only currency and sales-unit inheritance across Tour, Stay, Transport, Guide and Woo components.
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/000-mad4b-pricing-page-context.php';
 if (!class_exists('MAD4B_Component_Selling_Basis_V1',false)) {
 final class MAD4B_Component_Selling_Basis_V1 {
- const PAGE='etg-dynamic-pricing-controls';
+ const PAGE=MAD4B_Pricing_Page_Context_V1::LEGACY_STORAGE_SLUG;
  const CONTRACT='mad4b.component-selling-basis.v1';
  const UNITS=[
   'tour'=>['per_person','per_room','per_cabin','table','per_trip','per_day'],

@@ -1,9 +1,10 @@
 <?php
 /** Site-scoped Booking Fulfillment Policy. Controls intent routing, not prices or checkout. */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/000-mad4b-pricing-page-context.php';
 if(!class_exists('MAD4B_Booking_Fulfillment_Policy_V1')){
 final class MAD4B_Booking_Fulfillment_Policy_V1 {
- const OPTION='etg-dynamic-pricing-controls_booking_fulfillment_mode';
+ const OPTION=MAD4B_Pricing_Page_Context_V1::BOOKING_FULFILLMENT_OPTION;
  const META='_mad4b_booking_fulfillment_override_v1';
  const SLUG='mad4b-booking-fulfillment';
  const SAVE='mad4b_booking_fulfillment_save_v1';

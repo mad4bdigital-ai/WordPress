@@ -126,7 +126,12 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
     public static function snapshot(): array {
         $mode = self::runtime_mode();
         $active = in_array($mode, ['commerce', 'presentation'], true);
-        $policy = get_option(self::BOOKING_OPTION, 'inquiry_only');
+        // The native booking policy owns fulfillment normalization. Keep
+        // the original physical option as a standalone compatibility reader.
+        $owner = class_exists('MAD4B_Booking_Fulfillment_Policy_V1', false)
+            && is_callable(['MAD4B_Booking_Fulfillment_Policy_V1', 'global_mode']);
+        $policy = $owner ? MAD4B_Booking_Fulfillment_Policy_V1::global_mode()
+            : get_option(self::BOOKING_OPTION, 'inquiry_only');
         if (!is_string($policy) || !in_array($policy, ['inquiry_only', 'request_to_book', 'instant_booking'], true)) {
             $policy = 'inquiry_only';
         }
