@@ -6,7 +6,7 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 	public function id() { return 'jetengine'; }
 	public function label() { return 'JetEngine'; }
 	public function is_available() { return function_exists( 'jet_engine' ) || class_exists( 'Jet_Engine' ); }
-	public function ability_names() { return array( 'read' => array( 'jetengine/status', 'jetengine/get-post-meta', 'jetengine/list-post-meta', 'jetengine/get-cpt-definition', 'jetengine/get-taxonomy-field-state' ), 'content' => array( 'jetengine/update-post-meta' ), 'admin' => array( 'jetengine/add-taxonomy-text-field' ) ); }
+	public function ability_names() { return array( 'read' => array( 'jetengine/status', 'jetengine/get-post-meta', 'jetengine/list-post-meta', 'jetengine/get-cpt-definition', 'jetengine/get-taxonomy-field-state', 'jetengine/get-post-type-field-state' ), 'content' => array( 'jetengine/update-post-meta' ), 'admin' => array( 'jetengine/add-taxonomy-text-field', 'jetengine/add-post-type-text-field' ) ); }
 	public function reversible_contracts() { return array( 'jetengine/update-post-meta' => 'mad4b.rollback.jetengine-post-meta.v1' ); }
 	protected function detect_plugin_version() { return defined( 'JET_ENGINE_VERSION' ) ? JET_ENGINE_VERSION : ''; }
 	public function register_abilities() {
@@ -24,23 +24,36 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 			'title' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 120 ),
 			'expected_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
 		), array( 'taxonomy', 'field', 'title', 'expected_sha256' ) ), 'admin', false, true, true );
+		$this->add_ability( 'jetengine/get-post-type-field-state', 'Read JetEngine Post Type Field State', 'get_post_type_field_state', array( $this, 'can_read_taxonomy_definition' ), $this->schema( array(
+			'post_type' => array( 'type' => 'string', 'pattern' => '^[a-z0-9_-]{1,20}$' ),
+			'field' => array( 'type' => 'string', 'pattern' => '^[a-z0-9_-]{1,191}$' ),
+		), array( 'post_type', 'field' ) ) );
+		$this->add_ability( 'jetengine/add-post-type-text-field', 'Add Plain Text Field to Existing Post Type', 'add_post_type_text_field', array( $this, 'can_read_taxonomy_definition' ), $this->schema( array(
+			'post_type' => array( 'type' => 'string', 'pattern' => '^[a-z0-9_-]{1,20}$' ),
+			'field' => array( 'type' => 'string', 'pattern' => '^[a-z][a-z0-9_-]{0,190}$' ),
+			'title' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 120 ),
+			'expected_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
+		), array( 'post_type', 'field', 'title', 'expected_sha256' ) ), 'admin', false, true, true );
 		$this->add_ability( 'jetengine/update-post-meta', 'Update JetEngine Post Meta', 'update_post_meta_value', array( $this, 'can_edit_post' ), $this->schema( array(
 			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ), 'field' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 191 ), 'value' => $this->json_value_schema(), 'expected_sha256' => array( 'type' => 'string', 'minLength' => 64, 'maxLength' => 64 ), 'allow_create' => array( 'type' => 'boolean', 'default' => false )
 		), array( 'post_id', 'field', 'value' ) ), 'content', false, true, true );
 	}
 	public function can_read_taxonomy_definition() { return current_user_can( 'manage_options' ); }
 
-	public function get_taxonomy_field_state( $input ) {
+	public function get_taxonomy_field_state( $input ) { return $this->definition_field_state( $input, 'taxonomy' ); }
+	public function get_post_type_field_state( $input ) { return $this->definition_field_state( $input, 'post_type' ); }
+	private function definition_field_state( $input, $kind ) {
 		global $wpdb;
-		$taxonomy = $input['taxonomy'] ?? '';
+		$taxonomy = $input[$kind] ?? '';
 		$name = $input['field'] ?? '';
 		if ( ! is_string( $taxonomy ) || ! preg_match( '/^[a-z0-9_-]{1,32}$/D', $taxonomy )
 			|| ! is_string( $name ) || ! preg_match( '/^[a-z0-9_-]{1,191}$/D', $name ) ) {
 			return new WP_Error( 'mad4b_invalid_field_identity', 'An exact taxonomy and field name are required.' );
 		}
-		if ( ! $this->is_available() || ! taxonomy_exists( $taxonomy ) ) return $this->unavailable_error();
+		if ( ! $this->is_available() || ( 'taxonomy' === $kind ? ! taxonomy_exists( $taxonomy ) : strlen( $taxonomy ) > 20 || ! post_type_exists( $taxonomy ) ) ) return $this->unavailable_error();
+		$table = $wpdb->prefix . ( 'taxonomy' === $kind ? 'jet_taxonomies' : 'jet_post_types' );
 		$rows = $wpdb->get_results( $wpdb->prepare(
-			"SELECT * FROM {$wpdb->prefix}jet_taxonomies WHERE slug = %s LIMIT 2", $taxonomy
+			"SELECT * FROM {$table} WHERE slug = %s LIMIT 2", $taxonomy
 		), ARRAY_A );
 		if ( $wpdb->last_error || ! is_array( $rows ) || count( $rows ) !== 1 || $rows[0]['slug'] !== $taxonomy ) {
 			return new WP_Error( 'mad4b_taxonomy_identity_unresolved', 'Expected one exact JetEngine taxonomy definition.' );
@@ -56,15 +69,17 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 		}
 		if ( count( $matching ) > 1 ) return new WP_Error( 'mad4b_ambiguous_taxonomy_field', 'Duplicate field name.' );
 		ksort( $row );
-		return array( 'taxonomy' => $taxonomy, 'field' => $name, 'exists' => ! empty( $matching ),
+		return array( $kind => $taxonomy, 'field' => $name, 'exists' => ! empty( $matching ),
 			'definition_sha256' => hash( 'sha256', serialize( $row ) ),
 			'field_sha256' => $matching ? hash( 'sha256', serialize( $matching[0] ) ) : null );
 	}
 
-	public function add_taxonomy_text_field( $input ) {
+	public function add_taxonomy_text_field( $input ) { return $this->add_definition_text_field( $input, 'taxonomy' ); }
+	public function add_post_type_text_field( $input ) { return $this->add_definition_text_field( $input, 'post_type' ); }
+	private function add_definition_text_field( $input, $kind ) {
 		global $wpdb;
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'mad4b_taxonomy_edit_denied', 'Administrator permission required.' );
-		$state = $this->get_taxonomy_field_state( $input );
+		$state = $this->definition_field_state( $input, $kind );
 		if ( is_wp_error( $state ) ) return $state;
 		$name = $state['field'];
 		$title = $input['title'] ?? '';
@@ -74,19 +89,25 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 			|| ! is_string( $title ) || trim( $title ) === '' || strlen( $title ) > 120 || sanitize_text_field( $title ) !== $title ) {
 			return new WP_Error( 'mad4b_taxonomy_field_input_invalid', 'Invalid plain text field request.' );
 		}
-		$table = $wpdb->prefix . 'jet_taxonomies';
+		$table = $wpdb->prefix . ( 'taxonomy' === $kind ? 'jet_taxonomies' : 'jet_post_types' );
 		$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s', $table ) );
 		if ( 'InnoDB' !== $engine || '0' !== (string) $wpdb->get_var( 'SELECT @@in_transaction' )
 			|| false === $wpdb->query( 'START TRANSACTION' ) ) return new WP_Error( 'mad4b_taxonomy_transaction_unavailable', 'Transactional storage required.' );
 		$committed = false;
 		try {
-			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE slug=%s LIMIT 2 FOR UPDATE", $state['taxonomy'] ), ARRAY_A );
-			if ( count( (array) $rows ) !== 1 || $rows[0]['slug'] !== $state['taxonomy'] ) throw new RuntimeException( 'taxonomy_changed' );
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE slug=%s LIMIT 2 FOR UPDATE", $state[$kind] ), ARRAY_A );
+			if ( count( (array) $rows ) !== 1 || $rows[0]['slug'] !== $state[$kind] ) throw new RuntimeException( 'taxonomy_changed' );
 			$row = $rows[0];
 			ksort( $row );
-			$data = jet_engine()->taxonomies->data;
+			$data = 'taxonomy' === $kind ? jet_engine()->taxonomies->data : jet_engine()->cpt->data;
 			$params = $data->get_item_for_edit( (int) $row['id'] );
 			if ( ( $params['general_settings']['slug'] ?? null ) !== $row['slug'] || ! is_array( $params['meta_fields'] ?? null ) ) throw new RuntimeException( 'editor_state_invalid' );
+			$stored = maybe_unserialize( $row['meta_fields'] );
+			if ( is_string( $stored ) ) $stored = json_decode( $stored, true );
+			if ( $stored !== $params['meta_fields'] ) throw new RuntimeException( 'editor_fields_outdated' );
+			if ( 'post_type' === $kind && ! empty( $params['general_settings']['custom_storage'] ) ) {
+				throw new RuntimeException( 'custom_storage_requires_schema_provider' );
+			}
 			$descriptor = array( 'title'=>$title, 'name'=>$name, 'object_type'=>'field', 'width'=>'100%', 'options'=>array(),
 				'repeater-fields'=>array(), 'type'=>'text', 'collapsed'=>false, 'id'=>1, 'isNested'=>false, 'options_source'=>'manual' );
 			$ids = array();
@@ -107,7 +128,7 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 			while ( isset( $ids[$descriptor['id']] ) ) ++$descriptor['id'];
 			$params['meta_fields'][] = $descriptor;
 			$params['id'] = (int) $row['id'];
-			$request = new WP_REST_Request( 'POST', '/jet-engine/v2/edit-taxonomy/' . $params['id'] );
+			$request = new WP_REST_Request( 'POST', ( 'taxonomy' === $kind ? '/jet-engine/v2/edit-taxonomy/' : '/jet-engine/v2/edit-post-type/' ) . $params['id'] );
 			$request->set_body_params( $params );
 			$response = rest_do_request( $request );
 			if ( $response->is_error() || empty( $response->get_data()['success'] ) ) throw new RuntimeException( 'provider_save_failed' );
@@ -118,7 +139,7 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 			if ( $after !== $row ) throw new RuntimeException( 'taxonomy_settings_changed' );
 			if ( false === $wpdb->query( 'COMMIT' ) ) throw new RuntimeException( 'commit_failed' );
 			$committed = true;
-			return array( 'changed'=>true, 'taxonomy'=>$state['taxonomy'], 'field'=>$name );
+			return array( 'changed'=>true, $kind=>$state[$kind], 'field'=>$name );
 		} catch ( Throwable $error ) {
 			return new WP_Error( 'mad4b_taxonomy_field_save_failed', $error->getMessage() );
 		} finally {
