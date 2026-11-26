@@ -54,3 +54,17 @@ not replace the original resolver at the executor boundary. The reviewed
 plan remains staging-only, and preimage, capacity, runtime readiness and
 independent verification still require live integration. Test fixtures use
 ephemeral keys exclusively.
+
+### Candidate Original313 database evidence binding
+
+`database_independent_evidence.py` verifies a purpose-separated signed
+Original313 statement against the existing independent public key, the
+exact endpoint-bound plan, original 306 claim and a reverified Original312
+signature at the declared capture start. It rebuilds the existing declared
+capture/fence/restore review from the private gzip artifact, and binds the
+provider manifest, artifact, per-table evidence, both instance identities,
+claim nonce and time windows. The declared fence duration must fit the
+capture window. This is source-only signature and consistency verification:
+it is not independent live observation, provider enrollment, execution
+authority or a Central 313 receipt. No signer or finalizer is installed.
+The legacy worker continues to reject this native database operation.
