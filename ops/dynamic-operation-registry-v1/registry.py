@@ -232,6 +232,21 @@ class Registry:
                     and key != self.host_resource_312_public_key,
                     "HOST_ANCHOR_312_SIGNER_NOT_DISTINCT")
             self.host_anchor_312_public_key = key
+        # An explicit purpose binding for the existing original 312 issuer.
+        # No key is generated here and no caller can provide this trust pin.
+        self.database_312_public_key = None
+        if "database_312_public_key_b64" in index:
+            try:
+                key=base64.b64decode(index["database_312_public_key_b64"],validate=True)
+            except (TypeError,ValueError) as exc:
+                raise RegistryDenied("DATABASE312_ROOT_PIN_INVALID") from exc
+            association=self.operation_association_authority
+            association_key=(base64.b64decode(association["issuer_public_key_b64"])
+                             if association else None)
+            require(len(key)==32 and key!=self.independent_verifier_public_key
+                    and key!=association_key,
+                    "DATABASE312_SIGNER_MUST_BE_INDEPENDENT")
+            self.database_312_public_key=key
         self.manifests: dict[str, dict] = {}
         for row in index["providers"]:
             require(isinstance(row, dict), "REGISTRY_ENTRY_INVALID")

@@ -32,3 +32,25 @@ direct attempts to use it. Existing WordPress and Host formats remain
 unchanged. A dedicated native database admission, live target/preimage
 resolution, capture handler and independent 313 proof still need integration
 before dispatch. No new signer, grant, job or installed index is created.
+
+## Native database admission (source only)
+
+`database_admission.py` wraps the existing transactional backup review in
+the original content-addressed plan envelope. The same canonical plan hash
+is accepted by the existing plan store. It binds the reviewed table map,
+the full resolved database/WordPress container identity, company/site,
+environment, origin and the native command digest. The claimed job and
+pending nonce must match that exact context. The original 312 verifier checks
+a fresh, domain-separated Ed25519 proof using the explicitly purpose-pinned
+`database_312_public_key_b64` in the protected original index. The pin can
+refer to an existing issuer commissioned for this purpose; no signer/key is
+generated or enrolled by this code. It cannot reuse the independent 313 or
+plan-association key.
+
+A verified proof is not execution permission. This increment does not
+resolve the live target independently, create a job/grant, acquire the
+database fence or issue a 313 receipt. Caller-provided target metadata must
+not replace the original resolver at the executor boundary. The reviewed
+plan remains staging-only, and preimage, capacity, runtime readiness and
+independent verification still require live integration. Test fixtures use
+ephemeral keys exclusively.
