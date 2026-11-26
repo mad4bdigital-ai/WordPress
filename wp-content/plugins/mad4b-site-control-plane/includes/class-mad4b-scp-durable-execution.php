@@ -34,6 +34,43 @@ final class MAD4B_SCP_Durable_Execution {
 	const NO_EFFECT_MIN_OBSERVATION_SECONDS = 60;
 	const MAX_RECONCILIATION_OBSERVATIONS = 4;
 
+	/** Read-only observation of an exact completed claim. Never claim,
+	 * reclaim, replay, or certify the outcome from local hashes alone. */
+	public static function observe_completed_result(string $scope,string $key,string $request,int $epoch,string $sha) {
+		global $wpdb;
+		$hold=static fn()=>new WP_Error('mad4b_completed_result_unavailable','Exact completed result is unavailable or inconsistent.');
+		if(!current_user_can('manage_options')||!preg_match('/^[a-f0-9]{64}$/D',$scope)||
+			!preg_match('/^[a-f0-9]{64}$/D',$request)||!preg_match('/^[a-f0-9]{64}$/D',$sha)||
+			!preg_match('/^[A-Za-z0-9_.:-]{1,191}$/D',$key)||$epoch<1)return $hold();
+		$guard='MAD4B_SCP_Database_Transaction_Guard';
+		if($guard::assert_no_external_transaction()!==true)return $hold();
+		$t=MAD4B_SCP_Schema::tables();
+		$lease=self::begin_owned_transaction('durable_completed_result_observation',['idempotency']);
+		if(is_wp_error($lease))return $lease;
+		$result=null;$closed=false;
+		try{
+			$read=static function()use($wpdb,$t,$scope,$key,$request,$epoch,$sha){
+				$rows=$wpdb->get_results($wpdb->prepare("SELECT scope_key,idempotency_key,request_sha256,claim_epoch,status,result_sha256,CASE WHEN OCTET_LENGTH(result_json)<=262144 THEN result_json ELSE NULL END AS result_json FROM {$t['idempotency']} WHERE scope_key=%s AND idempotency_key=%s LIMIT 2",$scope,$key),ARRAY_A);
+				if($wpdb->last_error||!is_array($rows)||count($rows)!==1)return null;
+				$r=$rows[0];
+				if($r['scope_key']!==$scope||$r['idempotency_key']!==$key||$r['request_sha256']!==$request||
+					(int)$r['claim_epoch']!==$epoch||$r['status']!=='completed'||$r['result_sha256']!==$sha||
+					!is_string($r['result_json'])||!hash_equals($sha,hash('sha256',$r['result_json'])))return null;
+				return $r;
+			};
+			$row=$read();
+			if($row!==null&&$row===$read()&&!is_wp_error($guard::observe_owned_transaction($lease))){
+				$decoded=json_decode($row['result_json'],true,128);
+				if(is_array($decoded)&&JSON_ERROR_NONE===json_last_error())$result=$decoded;
+			}
+		}catch(Throwable $e){$result=null;}
+		finally{$closed=$guard::rollback($lease)===true;}
+		if(!$closed||$result===null)return $hold();
+		return ['contract'=>'mad4b.completed-result-observation.v1','scope_key'=>$scope,'idempotency_key'=>$key,
+			'request_sha256'=>$request,'claim_epoch'=>$epoch,'result_sha256'=>$sha,'result'=>$result,
+			'authorizing'=>false,'execution_ready'=>false,'snapshot_certified'=>false];
+	}
+
 	public static function begin_idempotency( $scope_key, $idempotency_key, $request_sha256, $ttl_seconds = 86400 ) {
 		$restore_epoch = self::restore_epoch_preflight( 'begin_idempotency' );
 		if ( is_wp_error( $restore_epoch ) ) return $restore_epoch;

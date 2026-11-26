@@ -271,6 +271,29 @@ foreach([$dest1,$dest2] as $dest)explain(wp_set_object_terms($dest,[$btid],'fixt
 $map=[900001=>$dest1,900002=>$dest2];
 $obs=$importer->observe_portable_import_identity($bundle,'draft',$bind,$map);explain($obs);
 check($obs['state']==='SUPPLIED_MAP_PHYSICAL_STRUCTURE_MATCH'&&$obs['members'][1]['destination_parent_id']===$dest1&&!$obs['source_map_verified'],'supplied map matches native group and remapped parent without provenance claim');
+// Synthetic completed ledger row: fixture-only, no actual dispatch or approval.
+$scope=hash('sha256','fixture-bundle-scope');$request=hash('sha256','fixture-bundle-request');
+$ledger=MAD4B_SCP_Schema::tables()['idempotency'];
+$storedResult=['contract'=>'mad4b.replay-result.v1','state'=>'completed','authorizing'=>false,'dispatch_result'=>[
+ 'contract'=>'mad4b.chatgpt-write-execute.v1','ability_name'=>'mad4b/content-import-bundle','mutation_performed'=>true,
+ 'result'=>['contract'=>MAD4B_SCP_Full_Content_Operations_Adapter::CONTRACT,'bundle_contract'=>$bundle['contract'],
+ 'status'=>'draft','verified'=>true,'reversible'=>true,'binding'=>$bind,'source_post_map'=>$map,'created_post_ids'=>[$dest1,$dest2],'count'=>2]
+]];
+$json=wp_json_encode($storedResult,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);$resultSha=hash('sha256',$json);
+$now=gmdate('Y-m-d H:i:s');
+check($wpdb->insert($ledger,['scope_key'=>$scope,'idempotency_key'=>'preparation-replay-v1','request_sha256'=>$request,'claim_epoch'=>1,'status'=>'completed','result_json'=>$json,'result_sha256'=>$resultSha,'reconciliation_ref'=>'','expires_at'=>gmdate('Y-m-d H:i:s',time()+3600),'created_at'=>$now,'updated_at'=>$now])===1,'synthetic completed replay result stored');
+$recorded=$importer->observe_recorded_portable_import($bundle,'draft',$scope,$request,1,$resultSha);explain($recorded);
+check($recorded['state']==='RECORDED_RESULT_STRUCTURE_MATCH'&&$recorded['physical_observation']['members'][0]['destination_post_id']===$dest1&&!$recorded['journal_target_verified'],'persisted map read without replaying import');
+check(is_wp_error($importer->observe_recorded_portable_import($bundle,'draft',$scope,$request,2,$resultSha)),'wrong claim epoch refused');
+check(is_wp_error($importer->observe_recorded_portable_import($bundle,'draft',$scope,hash('sha256','wrong'),1,$resultSha)),'wrong request refused');
+check(is_wp_error($importer->observe_recorded_portable_import($bundle,'draft',$scope,$request,1,hash('sha256','wrong'))),'wrong result fingerprint refused');
+$wpdb->update($ledger,['result_json'=>$json.' '],['scope_key'=>$scope]);
+check(is_wp_error($importer->observe_recorded_portable_import($bundle,'draft',$scope,$request,1,$resultSha)),'stored result byte drift refused');
+$wpdb->update($ledger,['result_json'=>$json,'status'=>'pending'],['scope_key'=>$scope]);
+check(is_wp_error($importer->observe_recorded_portable_import($bundle,'draft',$scope,$request,1,$resultSha)),'pending ledger not replayed or claimed');
+$wpdb->update($ledger,['status'=>'completed'],['scope_key'=>$scope]);
+check($importer->observe_recorded_portable_import($bundle,'draft',$scope,$request,1,$resultSha)===$recorded,'recorded map observation stable');
+$wpdb->delete($ledger,['scope_key'=>$scope,'idempotency_key'=>'preparation-replay-v1']);
 $original=$importer->read_reversible_state('mad4b/content-import-bundle',['binding'=>$bind]);explain($original);
 $originalIds=array_map('intval',array_keys($original['posts']));sort($originalIds,SORT_NUMERIC);
 $expectedIds=[$dest1,$dest2];sort($expectedIds,SORT_NUMERIC);

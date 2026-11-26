@@ -632,6 +632,38 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			'effect_closure_verified'=>false,'snapshot_certified'=>false,'execution_ready'=>false,'authorizing'=>false,
 			'observation_sha256'=>hash('sha256',serialize([$binding,$sample,$plan]))];
 	}
+	/** Compare a persisted dispatcher result to the original physical
+	 * bundle reader. No replay admission or provider write is requested. */
+	public function observe_recorded_portable_import(array $bundle,string $status,string $scope,string $request,int $epoch,string $sha){
+		require_once dirname(__DIR__).'/class-mad4b-scp-durable-execution.php';
+		require_once dirname(__DIR__).'/class-mad4b-scp-replay-policy.php';
+		$hold=static fn()=>new WP_Error('dependency_bundle_recorded_result_unavailable','Exact completed import result is unavailable or mismatched.');
+		$read=static fn()=>MAD4B_SCP_Durable_Execution::observe_completed_result($scope,MAD4B_SCP_Replay_Policy::DURABLE_KEY,$request,$epoch,$sha);
+		$stored=$read();
+		if(is_wp_error($stored))return $stored;
+		$r=$stored['result'];$dispatch=$r['dispatch_result']??null;
+		if(($r['contract']??null)!==MAD4B_SCP_Replay_Policy::RESULT_CONTRACT||($r['state']??null)!=='completed'||
+			($r['authorizing']??null)!==false||!is_array($dispatch)||
+			($dispatch['contract']??null)!=='mad4b.chatgpt-write-execute.v1'||
+			($dispatch['ability_name']??null)!=='mad4b/content-import-bundle'||($dispatch['mutation_performed']??null)!==true)return $hold();
+		$out=$dispatch['result']??null;
+		if(!is_array($out)||($out['contract']??null)!==self::CONTRACT||($out['bundle_contract']??null)!==self::EXPORT_CONTRACT||
+			($out['status']??null)!==$status||($out['verified']??null)!==true||($out['reversible']??null)!==true||
+			!is_string($out['binding']??null)||!is_array($out['source_post_map']??null)||
+			!is_array($out['created_post_ids']??null)||!array_is_list($out['created_post_ids'])||
+			!is_int($out['count']??null)||$out['count']!==count($out['source_post_map'])||
+			$out['count']!==count($out['created_post_ids'])||$out['count']>self::MAX_IMPORT_POSTS)return $hold();
+		$ids=$out['created_post_ids'];$mapped=array_values($out['source_post_map']);
+		sort($ids,SORT_NUMERIC);sort($mapped,SORT_NUMERIC);
+		if($ids!==$mapped)return $hold();
+		$physical=$this->observe_portable_import_identity($bundle,$status,$out['binding'],$out['source_post_map']);
+		if(is_wp_error($physical))return $physical;
+		if($stored!==$read())return $hold();
+		return ['contract'=>'mad4b.recorded-portable-import-observation.v1','state'=>'RECORDED_RESULT_STRUCTURE_MATCH',
+			'result_sha256'=>$sha,'request_sha256'=>$request,'claim_epoch'=>$epoch,'physical_observation'=>$physical,
+			'local_result_integrity_observed'=>true,'journal_target_verified'=>false,'source_map_verified'=>false,
+			'effect_closure_verified'=>false,'authorizing'=>false,'execution_ready'=>false];
+	}
 	private function import_binding( array $items ) {
 		$identity = MAD4B_SCP_Identity_Context::current();
 		if ( is_wp_error( $identity ) ) return $identity;
