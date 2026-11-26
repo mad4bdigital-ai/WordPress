@@ -60,6 +60,21 @@ function recovery_phase($phase){
   ck(recovery_append('certificate_append',$b,$c)==='ALREADY_MATCHED','history second writer recognized committed certificate');
   ck(get_option($names['certificate'],false)===false,'history stale negative cache after commit');
  }elseif($phase==='history_readback'){
+  $probe=['probe'=>'fixture_commit_ack_probe'];$empty=['probe'=>null];$written=['probe'=>['bytes'=>'fixture-only','autoload'=>'off']];
+  $attempts=0;
+  try{
+   MAD4B_Fixture_Native_Transaction::run($probe,$written,function($db,$observed)use($probe,$empty,$written,&$attempts){
+    $attempts++;
+    ck($observed===$empty,'ambiguous commit fixture exact preimage');
+    MAD4B_Fixture_Native_Transaction::apply($db,$probe,$empty,$written);
+    return 'EXACT_PREIMAGE';
+   },true);
+   throw new RuntimeException('EXPECTED_FAILURE_MISSING');
+  }catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_COMMIT_UNCERTAIN_RECONCILE','missing commit acknowledgement requires reconciliation');}
+  $db=connection();
+  ck($attempts===1&&MAD4B_Fixture_Native_Transaction::rows($db,$probe)===$written,'independent readback resolves committed state without retry');
+  $db->query("DELETE FROM fixture_options WHERE option_name='fixture_commit_ack_probe'");
+  $db->close();
   $db=connection();ck(recovery_raw($db)===$c,'history independent bytes all seven rows');
   try{MAD4B_Fixture_Native_Transaction::apply($db,$names,$c,$c);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
   catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_ATOMIC_TRANSACTION_REQUIRED','shared atomic adapter rejects absent transaction');}
