@@ -17,6 +17,25 @@ trait MAD4B_Original313_Recovery_Coordinator_V1 {
         return ['review'=>$review,'cache'=>$cache,'dispatch_attempted'=>false,
             'authorizing'=>false,'operational_ready'=>false,'original_313_certified'=>false,'retry_allowed'=>false];
     }
+    /** Read-only V2 recovery. Exact scope comes from the pinned prior intent,
+     * never rediscovery against mutable current parents. No dispatch or cache write.
+     */
+    private static function review_pinned_linked_recovery(string $directory,array $proof,array $job,string $phase,string $digest):array {
+        $journal=MAD4B_Original313_Recovery_Journal_V1::class;
+        $expected=$journal::load_linked_pinned($directory,$proof,$job,$phase,$digest);
+        $names=$expected['names'];
+        try{$read=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);}
+        catch(Throwable $e){$read=null;}
+        $review=MAD4B_Original313_Recovery_Commit_Review_V1::review_persisted_linked(
+            $proof,$job,$phase,$names,$expected,$read);
+        // Detect disappearance or replacement of the intent during readback.
+        if($journal::load_linked_pinned($directory,$proof,$job,$phase,$digest)!==$expected)
+            throw new RuntimeException('RECOVERY_JOURNAL_READBACK_MISMATCH_HOLD');
+        return ['review'=>$review,'scope_sha256'=>$expected['scope_sha256'],'physical_count'=>count($names),
+            'journal_content_matched'=>true,'independent_journal_authenticity_verified'=>false,
+            'cache'=>null,'dispatch_attempted'=>false,'authorizing'=>false,'operational_ready'=>false,
+            'original_313_certified'=>false,'retry_allowed'=>false];
+    }
     /** Only a trusted typed consuming adapter may supply dispatch, after original authority verification.
      * An existing intent is never an instruction to dispatch again.
      */

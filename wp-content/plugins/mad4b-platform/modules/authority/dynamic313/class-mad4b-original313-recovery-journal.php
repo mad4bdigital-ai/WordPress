@@ -57,6 +57,29 @@ final class MAD4B_Original313_Recovery_Journal_V1 {
         return hash('sha256',$data);
     }
     public static function load(string $directory,array $proof,string $phase,array $names,?array $job=null):array {
+        $data=self::read_document($directory,$proof,$phase);
+        $row=self::decode_document($data);
+        if(self::document($proof,$phase,$names,$row['expectation'],$job)!==$data)
+            throw new RuntimeException('RECOVERY_JOURNAL_INVALID_HOLD');
+        return $row['expectation'];
+    }
+    /** Read exact persisted names from a previously retained content digest.
+     * A matching digest is not evidence of an independent issuer signature.
+     */
+    public static function load_linked_pinned(string $directory,array $proof,array $job,string $phase,string $digest):array {
+        if(!preg_match('/^[a-f0-9]{64}$/D',$digest))
+            throw new RuntimeException('RECOVERY_JOURNAL_PIN_INVALID_HOLD');
+        $data=self::read_document($directory,$proof,$phase);
+        if(!hash_equals($digest,hash('sha256',$data)))
+            throw new RuntimeException('RECOVERY_JOURNAL_PIN_MISMATCH_HOLD');
+        $row=self::decode_document($data);
+        $expected=$row['expectation'];
+        if(!is_array($expected['names']??null)
+            ||self::document($proof,$phase,$expected['names'],$expected,$job)!==$data)
+            throw new RuntimeException('RECOVERY_JOURNAL_INVALID_HOLD');
+        return $expected;
+    }
+    private static function read_document(string $directory,array $proof,string $phase):string {
         $path=self::path($directory,$proof,$phase);
         clearstatcache(true,$path);
         if(is_link($path)||!is_file($path))throw new RuntimeException('RECOVERY_JOURNAL_UNAVAILABLE_HOLD');
@@ -73,11 +96,13 @@ final class MAD4B_Original313_Recovery_Journal_V1 {
                 ||!is_string($data)||strlen($data)!==$after['size'])
                 throw new RuntimeException('RECOVERY_JOURNAL_READBACK_MISMATCH_HOLD');
         }finally{fclose($file);}
+        return $data;
+    }
+    private static function decode_document(string $data):array {
         try{$row=json_decode($data,true,16,JSON_THROW_ON_ERROR);}
         catch(Throwable $e){throw new RuntimeException('RECOVERY_JOURNAL_INVALID_HOLD');}
-        if(!is_array($row)||!is_array($row['expectation']??null)
-            ||self::document($proof,$phase,$names,$row['expectation'],$job)!==$data)
+        if(!is_array($row)||!is_array($row['expectation']??null))
             throw new RuntimeException('RECOVERY_JOURNAL_INVALID_HOLD');
-        return $row['expectation'];
+        return $row;
     }
 }

@@ -409,6 +409,19 @@ function recovery_phase($phase){
    catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_JOURNAL_EXISTS_OR_UNAVAILABLE_HOLD',$env.' expanded intent cannot overwrite existing journal');}
    try{$journal::load($directory,$scopeProof,'proof_ingest',$linkedNames);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
    catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_COMMIT_EXPECTATION_CHANGED',$env.' expanded intent cannot downgrade to legacy review');}
+   ck($journal::load_linked_pinned($directory,$scopeProof,$scopeJob,'proof_ingest',$journalHash)===$expectedLinked,
+      $env.' pinned journal retrieves saved names without rediscovery');
+   $reviewOnly=MAD4B_Fixture_Native_Transaction::review_linked_journal($directory,$scopeProof,$scopeJob,'proof_ingest',$journalHash);
+   ck($reviewOnly['review']['state']==='CONFLICT_OR_PARTIAL_HOLD'||$reviewOnly['review']['state']==='WRITER_CHANGED_HOLD',
+      $env.' pinned intent reviewed against actual isolated storage');
+   ck($reviewOnly['physical_count']===count($linkedNames)&&$reviewOnly['scope_sha256']===$expectedLinked['scope_sha256']
+      &&$reviewOnly['journal_content_matched']&&!$reviewOnly['independent_journal_authenticity_verified']
+      &&$reviewOnly['cache']===null&&!$reviewOnly['dispatch_attempted']&&!$reviewOnly['retry_allowed'],
+      $env.' coordinator preserves saved scope and remains read only');
+   try{$journal::load_linked_pinned($directory,$scopeProof,$scopeJob,'proof_ingest',str_repeat('0',64));throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+   catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_JOURNAL_PIN_MISMATCH_HOLD',$env.' wrong retained content digest held');}
+   try{$journal::load_linked_pinned($directory,$scopeProof,$scopeJob,'proof_ingest','invalid');throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+   catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_JOURNAL_PIN_INVALID_HOLD',$env.' malformed retained content digest held');}
    // Synthetic disposable keys, not enrolled authority records.
    $fixtureNames=[];$pre=[];
    foreach($fullNames as $role=>$unused){

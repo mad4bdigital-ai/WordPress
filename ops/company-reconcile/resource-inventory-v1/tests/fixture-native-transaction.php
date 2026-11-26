@@ -19,6 +19,12 @@ final class MAD4B_Fixture_Native_Transaction {
             throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
         return self::journaled_recovery_attempt($directory,$proof,$phase,$names,$plan,$dispatch);
     }
+    public static function review_linked_journal(string $directory,array $proof,array $job,string $phase,string $digest):array {
+        self::scope();
+        if(!in_array($directory,['/fixture-journal/production','/fixture-journal/staging'],true))
+            throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
+        return self::review_pinned_linked_recovery($directory,$proof,$job,$phase,$digest);
+    }
     public static function repair_cache(array $names,array $review,string $writer):array {
         self::scope();
         return self::reconcile_receipt_cache($names,$review,$writer);
