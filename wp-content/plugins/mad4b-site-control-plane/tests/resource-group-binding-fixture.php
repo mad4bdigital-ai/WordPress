@@ -682,6 +682,36 @@ check(get_post_meta($tour,'fixture_custom',true)==='candidate custom value','Jet
 check($activityCustom()['native_target_fingerprint']===$customTargetBefore,'unconditional native custom write retains row identity but not CAS semantics');
 update_post_meta($tour,'fixture_custom','original custom value');
 check($physicalCustom()===$beforeCustom&&$physicalCore()===$beforeCore&&$activityCustom()===$activityCustomIdentity,'native CAS negative qualification restores synthetic fixture state');
+// The native DB helper accepts a WHERE map, but returns no affected-row evidence.
+$customMid=(int)$beforeCustom['meta_ID'];
+$nativeWhere=['meta_ID'=>$customMid,'object_ID'=>$tour,'fixture_custom'=>'stale fixture value'];
+$miss=$db->update(['fixture_custom'=>'candidate'], $nativeWhere);
+check($miss===null&&$physicalCustom()===$beforeCustom,'native custom DB update does not report zero affected rows');
+$nativeWhere['fixture_custom']='original custom value';
+$hit=$db->update(['fixture_custom'=>'candidate'], $nativeWhere);
+check($hit===null&&$physicalCustom()['fixture_custom']==='candidate','native custom DB update does not report successful affected row either');
+check(get_post_meta($tour,'fixture_custom',true)==='original custom value','native DB helper alone leaves warmed metadata cache stale');
+update_post_meta($tour,'fixture_custom','original custom value');
+check($physicalCustom()===$beforeCustom&&$activityCustom()===$activityCustomIdentity,'native DB helper fixture restored by original metadata hook');
+$indexes=$wpdb->get_results('SHOW INDEX FROM `'.$db->table().'`',ARRAY_A);
+$lookup=array_values(array_filter($indexes,static fn($i)=>$i['Column_name']==='object_ID'&&(int)$i['Seq_in_index']===1));
+check(count($lookup)===1&&(string)$lookup[0]['Non_unique']==='1','native custom schema has nonunique object lookup: cardinality cannot be assumed');
+// Isolated synthetic SQL predicate qualification, not a production executor.
+$fixtureCustomCas=static function($mid,$oid,$previous,$next)use($wpdb,$db){
+ return $wpdb->query($wpdb->prepare('UPDATE `'.$db->table().'` SET `fixture_custom`=%s WHERE `meta_ID`=%d AND `object_ID`=%d AND BINARY `fixture_custom`=BINARY %s LIMIT 1',$next,$mid,$oid,$previous));
+};
+check($fixtureCustomCas($customMid,$tour,'Original custom value','candidate')===0&&$physicalCustom()===$beforeCustom,'custom SQL CAS rejects case-only previous-value mismatch');
+check($fixtureCustomCas($customMid,$rate,'original custom value','candidate')===0&&$physicalCustom()===$beforeCustom,'custom SQL CAS binds row and object together');
+check($fixtureCustomCas($customMid,$tour,'original custom value','candidate')===1,'custom SQL CAS reports exact affected-row count');
+check(get_post_meta($tour,'fixture_custom',true)==='original custom value','custom SQL write requires native cache invalidation');
+$db->reset_found_items_cache();wp_cache_delete($storage->get_cache_key($tour),'jet_engine_custom_tables');
+check(get_post_meta($tour,'fixture_custom',true)==='candidate'&&$activityCustom()['native_target_fingerprint']===$customTargetBefore,'native cache invalidation restores logical and physical parity after custom CAS');
+$actualCustom=$physicalCustom();$expectedCustom=$beforeCustom;$expectedCustom['fixture_custom']='candidate';
+check($actualCustom===$expectedCustom&&$physicalCore()===$beforeCore,'custom CAS changes only the selected column and preserves core store');
+update_post_meta($tour,'fixture_custom','original custom value');
+check($physicalCustom()===$beforeCustom&&$activityCustom()===$activityCustomIdentity,'custom CAS synthetic state fully restored');
+
+
 
 $nativeInput=['post_id'=>$tour,'field'=>'fixture_custom','value'=>'updated custom value','expected_sha256'=>hash('sha256',wp_json_encode('original custom value'))];
 check($nativeAdapter->can_edit_post($nativeInput),'original adapter permission callback accepts fixture administrator');
