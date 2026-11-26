@@ -575,3 +575,18 @@ from the resolved MariaDB runtime environment. Endpoint mismatch is rejected.
 No credentials are returned. The new execution-plan envelope binds endpoint
 and physical table scope digests and must be rebuilt from original readers
 before a future dispatch. No live backup, fence, grant or worker enrollment.
+
+The backup resolver now selects the schema from the effective WordPress
+connection fingerprint inside the already-qualified database container,
+instead of assuming the container's default MARIADB_DATABASE. The fixed
+metadata probe returns only the endpoint digest and rejects no-match or
+ambiguous selection; it does not export connection credentials. The
+synthetic MariaDB test covers default/nondefault schemas and unknown
+endpoints. Existing general SQL execution is unchanged.
+
+For external hosting, database_remote_endpoint.py uses the same fixed
+WordPress metadata probe via the original pinned SSH/WP-CLI reader. It
+does not construct a fake Docker identity or dispatch a backup. Only
+currently admitted staging read scopes are accepted; remote database
+execution, independent SQL endpoint verification and production reader
+qualification remain separate. No remote policy is changed by this code.

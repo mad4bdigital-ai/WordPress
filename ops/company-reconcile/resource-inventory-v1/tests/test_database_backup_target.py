@@ -21,12 +21,14 @@ class BackupTargetTests(unittest.TestCase):
                      'scopes':{'fixture:staging':{'allow_operator':True,'allow_sql':True}}}
         self.op=Mock();self.op.authority.return_value=self.policy
         self.op.scoped_sql_runtime.return_value=self.t
-        self.op.sql_exec.return_value=Mock(returncode=0,stdout=('e'*64+'\n').encode())
+        self.endpoint=Mock(return_value={'native_schema_selection_verified':True})
+
         self.registry=Mock(return_value={'fixture:staging':self.i})
         for obj,attr,value in [(b.live,'registered_environments',self.registry),
                               (b.live,'host_reader',Mock(return_value=(Mock(),self.policy))),
                               (b.live,'local_bindings',Mock(return_value={'fixture:staging':{}})),
                               (b,'original_operator',Mock(return_value=self.op)),
+                              (b,'verify_selected_endpoint',self.endpoint),
                               (b,'combined_observation',Mock(return_value=(self.wp,self.snapshot)))]:
             p=patch.object(obj,attr,value);p.start();self.addCleanup(p.stop)
     def go(self,selected=None,expected=None):
@@ -36,11 +38,11 @@ class BackupTargetTests(unittest.TestCase):
         ctx=self.go()
         self.assertEqual(ctx['physical_tables'],['wp_alpha','wp_beta'])
         self.assertEqual(ctx['reviewed_plan']['table_count'],2)
-        self.assertEqual(self.op.sql_exec.call_count,2)
+        self.assertEqual(self.endpoint.call_count,2)
         self.assertFalse(b.observation(ctx)['execution_authorized'])
         self.assertEqual(self.op.scoped_sql_runtime.call_count,2)
     def test_native_endpoint_conflict(self):
-        self.op.sql_exec.return_value.stdout=b'other\n'
+        self.endpoint.side_effect=ValueError('ENDPOINT_MISMATCH')
         with self.assertRaisesRegex(ValueError,'ENDPOINT_MISMATCH'):self.go()
     def test_container_changed_during_resolution(self):
         self.op.scoped_sql_runtime.side_effect=[self.t,dict(self.t,database_container_id='d'*64)]
@@ -62,7 +64,7 @@ class BackupTargetTests(unittest.TestCase):
     def test_revoked_native_scope(self):
         self.op.authority.return_value=dict(self.policy,revoked=True)
         with self.assertRaisesRegex(ValueError,'SQL_READ_SCOPE'):self.go()
-        self.op.sql_exec.assert_not_called()
+        self.endpoint.assert_not_called()
     def test_fresh_revalidation(self):
         prior=self.go()
         self.assertEqual(self.go(expected=prior)['reviewed_plan'],prior['reviewed_plan'])

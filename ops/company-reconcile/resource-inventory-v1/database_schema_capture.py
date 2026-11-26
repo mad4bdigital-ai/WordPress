@@ -70,15 +70,7 @@ def write_private(path,data):
     with os.fdopen(os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600),'wb') as f:
         f.write(data);f.flush();os.fsync(f.fileno())
 
-def combined_observation(identity,policy,binding):
-    scope=policy['scopes'].get(identity['company']+':'+identity['environment'])
-    if (live.reader_selection(identity,scope,binding) not in ('CENTRAL_SOURCE','ORIGINAL_LOCAL_WPCLI_READ')
-        or not isinstance(scope,dict) or scope.get('allow_operator') is not True
-        or not isinstance(binding,dict) or binding.get('transport_kind')
-        or binding.get('site_uuid')!=identity['site_uuid'] or binding.get('canonical_origin')!=identity['origin']
-        or any(scope.get(k) not in (None,'',identity[v]) for k,v in
-               (('site_uuid','site_uuid'),('canonical_origin','origin')))):
-        raise ValueError('EXACT_LOCAL_SCHEMA_READER_REQUIRED')
+def combined_probe():
     # Compose the two existing fixed source-owned readers in one WP bootstrap.
     # Each remains independently validated; no caller PHP is accepted.
     endpoint=(HERE/'database-endpoint-read.php').read_text().removeprefix('<?php')
@@ -88,6 +80,18 @@ def combined_observation(identity,policy,binding):
          'ob_start(); (static function(){'+schema+'})(); '
          '$schema=json_decode(ob_get_clean(),true); '
          'echo wp_json_encode(["endpoint"=>$endpoint,"schema"=>$schema]);')
+    return php
+
+def combined_observation(identity,policy,binding):
+    scope=policy['scopes'].get(identity['company']+':'+identity['environment'])
+    if (live.reader_selection(identity,scope,binding) not in ('CENTRAL_SOURCE','ORIGINAL_LOCAL_WPCLI_READ')
+        or not isinstance(scope,dict) or scope.get('allow_operator') is not True
+        or not isinstance(binding,dict) or binding.get('transport_kind')
+        or binding.get('site_uuid')!=identity['site_uuid'] or binding.get('canonical_origin')!=identity['origin']
+        or any(scope.get(k) not in (None,'',identity[v]) for k,v in
+               (('site_uuid','site_uuid'),('canonical_origin','origin')))):
+        raise ValueError('EXACT_LOCAL_SCHEMA_READER_REQUIRED')
+    php=combined_probe()
     m=live.local_operator()
     row={'site_uuid':identity['site_uuid'],'canonical_origin':identity['origin'],'environment':identity['environment']}
     try:
