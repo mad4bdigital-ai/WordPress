@@ -275,6 +275,7 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
         if($mode==='status'&&$assoc===[]){
             WP_CLI::line(wp_json_encode(self::status()));return;
         }
+        if(self::trust()===[])WP_CLI::error('RECOVERY_FIRST_PARTY_ENROLLMENT_REQUIRED');
         if($mode==='check' && array_keys($assoc)===['payload']){
             $raw=base64_decode((string)$assoc['payload'],true);
             $proof=is_string($raw)&&strlen($raw)<=12000?json_decode($raw,true):null;

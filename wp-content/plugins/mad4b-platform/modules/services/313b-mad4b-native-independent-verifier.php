@@ -354,3 +354,6 @@ final class MAD4B_Native_WPCLI_Receipt_Verifier_V1 {
  }
 }
 MAD4B_Native_WPCLI_Receipt_Verifier_V1::boot();
+// Load the separate historical recovery verifier through the original service.
+// Loading is not enrollment: its exact signed first-party trust remains required.
+require_once dirname(__DIR__).'/authority/dynamic313/class-mad4b-original313-receipt-only-finalizer.php';
