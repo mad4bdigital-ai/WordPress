@@ -531,3 +531,15 @@ fence is not an application request fence. A live migration requires separate
 qualification of writer quiescence, fresh request registration, persistent cache
 readback, exact scope and the original execution authority. This fixture has
 no live database, no arbitrary identifiers and no production write path.
+
+The native maintenance lease contract fixture
+`tests/pricing-native-maintenance-lease-hermetic.php` combines the original
+SCP lease, original lifecycle projector and installed JetEngine factory.
+Competing maintenance acquisition is refused, refresh and release are
+verified, but an ordinary vendor option update still succeeds while the
+maintenance lease is held. Reuse the existing lease for maintenance-worker
+serialization, not as evidence of drained application writers. The original
+lifecycle leaves the migration dependent on independently verified writer
+quiescence. The fixture is synthetic, not a claim of HTTP, WP-CLI, cron or
+host SQL writer coverage. No new lock, lease acquisition on live sites,
+permission changes or alternate mutation channel is introduced.
