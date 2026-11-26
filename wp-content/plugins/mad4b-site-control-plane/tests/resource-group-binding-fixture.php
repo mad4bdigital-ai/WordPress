@@ -410,6 +410,7 @@ delete_metadata_by_mid('post',$metaId);
 check(MAD4B_SCP_Dynamic_Recovery::review_exact_meta_row($priorRow)['state']==='CURRENT_ROW_UNAVAILABLE','missing row not inferred as repairable deletion');
 $parity=MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_preserved');
 check($parity['state']==='SCALAR_VALUE_MATCH'&&$parity['storage']==='wordpress_postmeta'&&!$parity['write_routing_verified'],'core native scalar parity observed without write claim');
+check(strlen($parity['native_target_fingerprint'])===64&&$parity['native_target_fingerprint']!==MAD4B_SCP_Resource_Registry::observe_native_field_parity($rate,'fixture_preserved')['native_target_fingerprint'],'native scalar target identity distinct across resources');
 
 $basis=MAD4B_SCP_Dynamic_Recovery::review_scalar_input_basis($tour,'fixture_preserved');
 $coreRead=(new MAD4B_SCP_Full_Content_Operations_Adapter())->content_get_meta(['post_id'=>$tour,'key'=>'fixture_preserved']);explain($coreRead);
@@ -441,6 +442,8 @@ check($excludedInventory['state']==='PHYSICAL_FIELD_INVENTORY_OBSERVED'&&!isset(
 delete_post_meta($tour,'_fixture_inventory_protected');delete_post_meta($tour,'password');
 check(MAD4B_SCP_Dynamic_Recovery::review_post_field_inventory($inventory)['changes']===[],'unchanged field inventory');
 update_post_meta($tour,'fixture_preserved','fixture changed');
+$changedParity=MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_preserved');
+check($changedParity['native_target_fingerprint']===$parity['native_target_fingerprint']&&$changedParity['native_state_sha256']!==$parity['native_state_sha256'],'native target fingerprint stable across value changes');
 add_post_meta($tour,'fixture_new_inventory','new');
 $invReview=MAD4B_SCP_Dynamic_Recovery::review_post_field_inventory($inventory);
 check($invReview['state']==='FIELD_INVENTORY_REVIEW_PROJECTED'&&count($invReview['changes'])===2,'automatic field change and arrival discovered');
@@ -456,8 +459,10 @@ check(MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($inventory,'fixture
 add_filter('get_post_metadata',$virtual,100,4);
 try{check(MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($inventory,'fixture_preserved')['state']==='SCALAR_VALUE_DRIFT','storage bound review refuses virtual read drift');}finally{remove_filter('get_post_metadata',$virtual,100);}
 add_post_meta($tour,'fixture_identity_replaced','before');
+$replaceIdentity=MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_identity_replaced')['native_target_fingerprint'];
 $replacePrior=MAD4B_SCP_Resource_Registry::observe_post_field_inventory($tour);
 delete_post_meta($tour,'fixture_identity_replaced');add_post_meta($tour,'fixture_identity_replaced','after');
+check(MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_identity_replaced')['native_target_fingerprint']!==$replaceIdentity,'recreated row has a different native target fingerprint');
 check(MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($replacePrior,'fixture_identity_replaced')['state']==='ROW_IDENTITY_MISMATCH','recreated ordinary row not treated as same physical target');
 delete_post_meta($tour,'fixture_identity_replaced');
 
@@ -585,6 +590,7 @@ require_once '/package/includes/class-mad4b-scp-audit.php';
 $nativeAdapter=new MAD4B_SCP_JetEngine_Adapter();
 $nativeAbility='jetengine/update-post-meta';
 update_post_meta($tour,'fixture_custom','original custom value');
+$customTargetBefore=MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_custom')['native_target_fingerprint'];
 $physicalCustom=static fn()=> $wpdb->get_row($wpdb->prepare("SELECT * FROM {$db->table()} WHERE object_ID=%d",$tour),ARRAY_A);
 $physicalCore=static fn()=> $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->postmeta} WHERE post_id=%d ORDER BY meta_id",$tour),ARRAY_A);
 $beforeCustom=$physicalCustom();$beforeCore=$physicalCore();
@@ -630,6 +636,7 @@ try {
  check($updated['value']==='updated custom value'&&$physicalCustom()===$afterExpected&&$physicalCore()===$beforeCore,'adapter writes only exact custom column preserving core and row identity');
  check($nativeAdapter->read_reversible_state($nativeAbility,$saved['target'])===['exists'=>true,'value'=>'updated custom value'],'adapter native reversible readback matches custom postimage');
  check(MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_custom')['state']==='SCALAR_VALUE_MATCH','adapter custom postimage matches physical observation');
+ check(MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,'fixture_custom')['native_target_fingerprint']===$customTargetBefore&&$customTargetBefore!==$parity['native_target_fingerprint'],'custom row target stable across native write and distinct from core metadata');
 
  $customBasis=MAD4B_SCP_Dynamic_Recovery::review_scalar_input_basis($tour,'fixture_custom');
  check($customBasis['state']==='SCALAR_INPUT_BASIS_OBSERVED'&&$customBasis['storage']==='jetengine_custom_post_meta'&&$customBasis['native_value_sha256']===$nativeAdapter->get_post_meta_value(['post_id'=>$tour,'field'=>'fixture_custom'])['sha256']&&!$customBasis['write_routing_verified'],'custom field input basis agrees with native provider without selecting writer');

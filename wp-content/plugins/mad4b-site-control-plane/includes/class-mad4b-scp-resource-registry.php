@@ -271,6 +271,7 @@ final class MAD4B_SCP_Resource_Registry {
 				$out['field_state_sha256']=$f['state_sha256'];
 				$out['native_state_sha256']=hash('sha256',wp_json_encode(['exists'=>true,'value'=>$native['value']],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
 				$out['native_value_sha256']=hash('sha256',wp_json_encode($native['value']));
+				$out['native_target_fingerprint']=hash('sha256',serialize(['mad4b.native-scalar-target.v1',$postId,$key,$out['storage'],$out['resource_identity_sha256'],$out['storage_row_identity_sha256']]));
 			}
 
 			$out['post_id']=$postId;$out['field']=$key;

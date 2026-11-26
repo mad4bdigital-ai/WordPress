@@ -99,6 +99,23 @@ final class MAD4B_SCP_Ownership_Reconciliation {
 		$out['baseline_proof_sha256']=$snapshot['lineage_proof']['sha256'];$out['owner_revision']=$snapshot['owner_revision'];
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
+	/** Compare a sealed baseline only with its exact observed physical target. */
+	public static function review_native_managed_scalar(array $snapshot,array $binding,int $id,string $field):array {
+		$out=['contract'=>'mad4b.native-managed-scalar-review.v1','state'=>'NATIVE_MANAGED_BASELINE_UNAVAILABLE','authorizing'=>false,
+			'execution_ready'=>false,'desired_value_verified'=>false,'native_target_mapping_verified'=>false];
+		$r='MAD4B_SCP_Resource_Registry';
+		if(!current_user_can('manage_options')||!is_callable([$r,'observe_native_field_parity']))return $out;
+		$native=$r::observe_native_field_parity($id,$field);
+		if(($native['state']??null)!=='SCALAR_VALUE_MATCH'||!MAD4B_SCP_Adaptive_Operations_Context::sha($native['native_target_fingerprint']??null))return $out;
+		$base=self::observe_managed_scalar_baseline($snapshot,$binding,'wordpress.post:'.$id,$native['native_target_fingerprint'],$field);
+		if($base['state']!=='SEALED_MANAGED_SCALAR_BASELINE_OBSERVED'){$out['state']=$base['state'];return $out;}
+		if($native!==$r::observe_native_field_parity($id,$field)||$base!==self::observe_managed_scalar_baseline($snapshot,$binding,'wordpress.post:'.$id,$native['native_target_fingerprint'],$field)){$out['state']='NATIVE_MANAGED_BASELINE_CHANGED';return $out;}
+		$out['state']='NATIVE_MANAGED_BASELINE_COMPARED';$out['native_target_mapping_verified']=true;
+		$out['baseline_matches_current']=$base['baseline_state_sha256']===$native['native_state_sha256'];
+		$out['native_target_fingerprint']=$native['native_target_fingerprint'];$out['baseline_state_sha256']=$base['baseline_state_sha256'];
+		$out['current_state_sha256']=$native['native_state_sha256'];$out['baseline_review_sha256']=$base['review_sha256'];
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
 	private static function baseline_matches(array $snapshot,array $binding):bool {
 		$lineage=$snapshot['lineage_proof']??null;
 		if(!is_array($lineage))return false;
