@@ -5,6 +5,7 @@
  * Version: 1.0.0
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/000-mad4b-pricing-page-context.php';
 if(!class_exists('MAD4B_Accommodation_Weight_Policies_V1',false)):
 final class MAD4B_Accommodation_Weight_Policies_V1 {
     public const ACTION='mad4b_accommodation_weight_policy_v1';
@@ -592,7 +593,7 @@ final class MAD4B_Accommodation_Weight_Policies_V1 {
     }
     public static function assets():void {
         $page=sanitize_key((string)($_GET['page']??''));
-        if(!in_array($page,['dynamic-pricing-controls','etg-dynamic-pricing-controls'],true) ||
+        if(!MAD4B_Pricing_Page_Context_V1::matches($page) ||
            !self::can())return;
         $assetRoot='plugins/mad4b-platform/legacy-mu-tree/assets/';
         if(!is_readable(WP_CONTENT_DIR.'/'.$assetRoot.'mad4b-accommodation-weights-v1.js'))

@@ -347,7 +347,7 @@ final class MAD4B_Component_Selling_Basis_V1 {
     echo '<p>Unit: <strong>'.esc_html($r['unit']??'Policy required').'</strong> <small>('.
       esc_html($r['unit_source']).')</small></p>';
     echo '<p>Missing price or supplier receipt still blocks financial admission. Inherited unit or currency never confirms booking, Rate, supplier cost or deposit.</p>';
-    echo '<p><a href="'.esc_url(admin_url('admin.php?page=etg-dynamic-pricing-controls')).'">Edit Dynamic Pricing policy</a></p>';
+    echo '<p><a href="'.esc_url(admin_url('admin.php?page=dynamic-pricing-controls')).'">Edit Dynamic Pricing policy</a></p>';
    },$type,'side','default');
   }
  }

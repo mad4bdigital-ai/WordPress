@@ -5,6 +5,7 @@
  * Version: 0.1.0
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/000-mad4b-pricing-page-context.php';
 
 if (!class_exists('MAD4B_Stay_Pricing_Controls_Panel_V1', false)) {
 final class MAD4B_Stay_Pricing_Controls_Panel_V1 {
@@ -16,7 +17,7 @@ final class MAD4B_Stay_Pricing_Controls_Panel_V1 {
         'good-for'=>'Good for',
         'amenities'=>'Amenities',
     ];
-    const PAGE_SLUGS=['dynamic-pricing-controls','etg-dynamic-pricing-controls'];
+    const PAGE_SLUGS=MAD4B_Pricing_Page_Context_V1::COMPATIBILITY_SLUGS;
     private static function numeric_id($raw):int {
         if(!is_scalar($raw)||is_bool($raw))return 0;
         $id=filter_var($raw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
@@ -315,7 +316,7 @@ final class MAD4B_Stay_Pricing_Controls_Panel_V1 {
     }
     public static function assets():void {
         $page=isset($_GET['page'])&&is_string($_GET['page'])?sanitize_key(wp_unslash($_GET['page'])):'';
-        if(!in_array($page,self::PAGE_SLUGS,true)||!self::permitted())return;
+        if(!MAD4B_Pricing_Page_Context_V1::matches($page)||!self::permitted())return;
         $dir=__DIR__.'/mad4b-stay-pricing-admin/';
         $url=plugin_dir_url(__FILE__).'mad4b-stay-pricing-admin/';
         if(!is_file($dir.'ui.css')||!is_file($dir.'ui.js')||!is_file($dir.'panel.html'))return;

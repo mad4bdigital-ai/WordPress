@@ -3,6 +3,7 @@
  * Read-only relationship/repeater adapters and draft selection policy. No commercial admission.
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/000-mad4b-pricing-page-context.php';
 final class MAD4B_Cost_Component_Rules_V1 {
  const MODES=['all_required','cheapest_eligible','priority','manual'];
  const ROLES=['required','optional','conditional'];
@@ -128,7 +129,7 @@ final class MAD4B_Cost_Component_Rules_V1 {
   return $out;
  }
  static function controls():void {
-  if(!MAD4B_Cost_Source_Registry_V1::manageable()||!in_array($_GET['page']??'',['dynamic-pricing-controls','etg-dynamic-pricing-controls'],true))return;
+  if(!MAD4B_Cost_Source_Registry_V1::manageable()||!MAD4B_Pricing_Page_Context_V1::matches($_GET['page']??''))return;
   echo '<div class="notice notice-info"><h3>Dynamic Cost Components — Selection &amp; Weights</h3><p>Configure original relation IDs, repeaters and component rules. Draft reference order only; commercial eligibility and receipts remain independent.</p>';
   MAD4B_Cost_Source_Registry_V1::renderMappings();
   echo '<details><summary>Configure component source and policy</summary>';

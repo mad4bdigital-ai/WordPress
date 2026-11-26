@@ -5,11 +5,12 @@
  * Version: 0.1.0
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/000-mad4b-pricing-page-context.php';
 
 if (!class_exists('MAD4B_Stay_Commercial_Readiness_V1', false)) {
 final class MAD4B_Stay_Commercial_Readiness_V1 {
     const ACTION='mad4b_stay_commercial_readiness_v1';
-    const PAGE_SLUGS=['dynamic-pricing-controls','etg-dynamic-pricing-controls'];
+    const PAGE_SLUGS=MAD4B_Pricing_Page_Context_V1::COMPATIBILITY_SLUGS;
     const LIMIT=20;
 
     public static function authorized():bool {
@@ -307,7 +308,7 @@ final class MAD4B_Stay_Commercial_Readiness_V1 {
     public static function assets():void {
         $page=isset($_GET['page'])&&is_string($_GET['page'])
            ?sanitize_key(wp_unslash($_GET['page'])):'';
-        if(!in_array($page,self::PAGE_SLUGS,true)||!self::authorized())return;
+        if(!MAD4B_Pricing_Page_Context_V1::matches($page)||!self::authorized())return;
         $dir=__DIR__.'/mad4b-stay-readiness/';
         $url=plugin_dir_url(__FILE__).'mad4b-stay-readiness/';
         if(!is_file($dir.'admin.js')||!is_file($dir.'admin.css')||!is_file($dir.'panel.html'))return;

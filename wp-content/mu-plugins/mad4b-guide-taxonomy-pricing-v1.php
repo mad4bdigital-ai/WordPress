@@ -5,6 +5,7 @@
  * Version: 1.0.0
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/000-mad4b-pricing-page-context.php';
 
 final class MAD4B_Guide_Taxonomy_Pricing_V1 {
     public const META_BOX='mad4b-guide-language-cost-v1';
@@ -385,7 +386,7 @@ final class MAD4B_Guide_Taxonomy_Pricing_V1 {
     public static function asset(): void {
         if(!self::permitted())return;
         $page=sanitize_key((string)($_GET['page']??''));
-        if(!in_array($page,['dynamic-pricing-controls','etg-dynamic-pricing-controls'],true))return;
+        if(!MAD4B_Pricing_Page_Context_V1::matches($page))return;
         $file=WPMU_PLUGIN_DIR.'/assets/mad4b-guide-taxonomy-pricing-v1.js';
         if(!is_readable($file))return;
         wp_enqueue_script('mad4b-guide-taxonomy-pricing-v1',
@@ -399,8 +400,7 @@ final class MAD4B_Guide_Taxonomy_Pricing_V1 {
     }
     public static function panel(): void {
         if(!self::permitted())return;
-        if(!in_array(sanitize_key((string)($_GET['page']??'')),
-            ['dynamic-pricing-controls','etg-dynamic-pricing-controls'],true))return;
+        if(!MAD4B_Pricing_Page_Context_V1::matches(sanitize_key((string)($_GET['page']??''))))return;
         $base=MAD4B_Guide_Daily_Base_Cost_V1::read();
         if(is_wp_error($base))return;
         echo '<div id="mad4b-guide-taxonomy-cost-panel" class="postbox" style="margin:16px 20px;padding:14px;max-width:1300px">';

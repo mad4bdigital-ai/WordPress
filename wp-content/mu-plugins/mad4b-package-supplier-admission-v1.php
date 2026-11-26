@@ -5,6 +5,7 @@
  * Description: Native-provider-only readiness of Package cost components; no rates, quotes, or checkout changes.
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/000-mad4b-pricing-page-context.php';
 
 final class MAD4B_Package_Supplier_Admission_V1 {
     const CONTRACT='mad4b.package-supplier-admission.read.v1';
@@ -71,8 +72,7 @@ final class MAD4B_Package_Supplier_Admission_V1 {
 
     public static function enqueue():void {
         if(!is_admin()||
-            !in_array((string)($_GET['page']??''),
-                ['dynamic-pricing-controls','etg-dynamic-pricing-controls'],true)||
+            !MAD4B_Pricing_Page_Context_V1::matches($_GET['page']??'')||
             !current_user_can('commerce_manage_pricing')||
             !current_user_can('manage_woocommerce'))return;
         $assetRoot='plugins/mad4b-platform/legacy-mu-tree/assets/';
