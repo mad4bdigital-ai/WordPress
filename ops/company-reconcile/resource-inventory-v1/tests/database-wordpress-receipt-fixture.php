@@ -18,6 +18,7 @@ ck($wpdb->get_var('SELECT DATABASE()')==='resource_fixture' && $wpdb->options===
 ck(defined('MAD4B_CI_REDIS_OBJECT_CACHE') && wp_using_ext_object_cache(),'fixture_persistent_cache');
 define('MAD4B_MU_MODULAR_LOADER_BOOTED',true);
 require __DIR__.'/broker.php';
+require __DIR__.'/class-mad4b-scp-database-transaction-guard.php';
 require __DIR__.'/receipt-readback.php';
 $id=str_repeat('d',32);
 $reader=MAD4B_Original313_Database_Receipt_Readback_V1::class;
@@ -79,7 +80,7 @@ function storage_matches(){
     $r=$reader::observe($id);
     foreach(['job'=>$after,'claim'=>$cl,'pending'=>$p1,'finish'=>$receipt] as $k=>$v)
         if(($r['rows'][$k]['value_sha256']??null)!==hash('sha256',maybe_serialize($v)))return false;
-    return !$r['authorizing']&&!$r['original_313_certified']&&!$r['cache_used'];
+    return !$r['authorizing']&&!$r['original_313_certified']&&!$r['cache_used']&&$r['writer_topology_verified']===true;
 }
 if($argv[1]!=='seed')wp_installing(false);
 switch($argv[1]){
@@ -144,6 +145,29 @@ case 'readback':
     ck(get_option($job)===$after&&get_option($pending)===$p1&&get_option($finish)===$receipt,'fresh_php_process_wordpress_postimage');
     ck(get_option($claim)===$cl&&get_option($other)==='preserve','claim_and_unrelated_preserved');
     $db->close();
+    $missing=$reader::observe(str_repeat('e',32));
+    ck($missing['writer_topology_verified'] && $missing['rows']===array_fill_keys(['job','claim','pending','finish'],null),'empty_scope_writer_identity_verified');
+    function expect_denial($fn,$expected,$label){
+        try{$fn();throw new RuntimeException('EXPECTED_DENIAL_MISSING');}
+        catch(RuntimeException $e){ck(in_array($e->getMessage(),(array)$expected,true),$label);}
+    }
+    $wpdb->query('START TRANSACTION');
+    try{
+        expect_denial(fn()=>$reader::observe($id),'DATABASE_RECEIPT_EXTERNAL_TRANSACTION_DENIED','existing_transaction_denied');
+        ck(MAD4B_SCP_Database_Transaction_Guard::transaction_state()===1,'caller_transaction_preserved');
+    }finally{$wpdb->query('ROLLBACK');}
+    $wpdb->query('SET SESSION autocommit=0');
+    try{expect_denial(fn()=>$reader::observe($id),['DATABASE_RECEIPT_EXTERNAL_TRANSACTION_DENIED','DATABASE_RECEIPT_STATEMENT_WRITER_CHANGED'],'non_autocommit_read_denied');}
+    finally{$wpdb->query('ROLLBACK');$wpdb->query('SET SESSION autocommit=1');}
+    // Actual server read-only flag, disposable DB only.
+    $db=connection();$db->query('SET GLOBAL read_only=1');
+    try{expect_denial(fn()=>$reader::observe($id),'DATABASE_RECEIPT_WRITER_NOT_READY','read_only_server_denied');}
+    finally{$db->query('SET GLOBAL read_only=0');$db->close();}
+    $fault=fn($sql)=>str_contains($sql,' AS receipt_connection_id')?str_replace('CONNECTION_ID() AS receipt_connection_id','(CONNECTION_ID()+1) AS receipt_connection_id',$sql):$sql;
+    add_filter('query',$fault);
+    try{expect_denial(fn()=>$reader::observe($id),'DATABASE_RECEIPT_STATEMENT_WRITER_CHANGED','statement_identity_mismatch_denied');}
+    finally{remove_filter('query',$fault);}
+    ck(storage_matches(),'writer_verified_postimage_after_denials');
     echo "RESULT=ISOLATED_WP_PERSISTENT_CACHE_RECEIPT_VERIFIED\n";
     break;
 }

@@ -688,3 +688,26 @@ get_option fails while the raw reader still succeeds. This does not
 prove bootstrap during a cache outage or behavior of a production drop-in.
 Cache invalidation is not an authorization or concurrency barrier; the
 future finalizer must use writer-verified storage state for its decisions.
+
+### Writer-bound receipt storage readback
+
+The source-only receipt reader now reuses the existing SCP database topology
+and transaction guard. It requires a fresh original topology observation and
+no caller-owned transaction, includes connection ID, database name, server
+hostname/port, read-only flag and autocommit in the exact receipt SELECT,
+and checks the same writer and absence of an external transaction afterward.
+A left join sentinel keeps session identity observable even when all four
+receipt rows are absent. Only digests are returned. The original topology
+check is not evidence of separately authorized Central admission or a
+globally verified primary in a multi-writer deployment. No new router
+certification or authorization is introduced.
+
+The extended isolated WordPress/MariaDB/Redis fixture passed 46 checks in
+eight PHP phases: actual read-only server flag, active caller transaction
+preservation, non-autocommit denial, empty receipt scope, injected
+statement connection-identity mismatch, and existing stale-cache/outage
+checks. The mismatch is a test query filter, not an actual replica routing
+event. The first run expected only one denial code for non-autocommit;
+the final test recognizes the original transaction guard's earlier denial
+as well. Production enrollment, live topology acceptance and the typed
+Central transaction finalizer remain pending.

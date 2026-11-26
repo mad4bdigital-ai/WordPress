@@ -20,6 +20,9 @@ mkdir "$t/wp/wp-content" "$t/wp/wp-content/themes" "$t/wp/wp-content/plugins"
 cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
 cp "$s/wp-settings.php" "$t/wp/"
 cp "$p/database-wordpress-receipt-fixture.php" "$t/wp/test.php"
+for dependency in database-topology database-transaction-guard database-failure-semantics entropy; do
+ cp "$p/../../../../wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-$dependency.php" "$t/wp/"
+done
 cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/compat/306-mad4b-central-vps-broker.php" "$t/wp/broker.php"
 cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-database-receipt-readback.php" "$t/wp/receipt-readback.php"
 cp "$p/../../../../wp-content/plugins/mad4b-site-control-plane/tests/fixtures/redis-object-cache.php" "$t/wp/wp-content/object-cache.php"
