@@ -4,7 +4,7 @@ if (PHP_SAPI!=='cli'||defined('ABSPATH')) exit(2);
 define('ABSPATH',__DIR__.'/');
 define('RANK_MATH_VERSION','fixture');
 class Jet_Engine {}
-class WP_Error {private $code;public function __construct($code,$message='',$data=[]){$this->code=$code;}public function get_error_code(){return $this->code;}}
+class WP_Error {private $code,$data;public function __construct($code,$message='',$data=[]){$this->code=$code;$this->data=$data;}public function get_error_code(){return $this->code;}public function get_error_data(){return $this->data;}}
 function is_wp_error($v){return $v instanceof WP_Error;}
 function absint($v){return abs((int)$v);}
 function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower((string)$v));}
@@ -17,7 +17,7 @@ function apply_filters($name,$value,...$args){
 }
 function current_user_can($cap,...$args){return ($cap==='read_post'&&!empty($GLOBALS['fixture_read']))||($cap==='edit_post'&&!empty($GLOBALS['fixture_edit']));}
 function get_current_user_id(){return 1;}
-function get_post_meta($id,$key='',$single=false){$GLOBALS['reads']++;$v=$GLOBALS['metadata'][$id][$key]??[];return $single?($v[0]??''):$v;}
+function get_post_meta($id,$key='',$single=false){$GLOBALS['reads']++;$v=$GLOBALS['metadata'][$id][$key]??[];if($key===($GLOBALS['fixture_projection_key']??null))return $single?$GLOBALS['fixture_single_projection']:$GLOBALS['fixture_rows_projection'];return $single?($v[0]??''):$v;}
 function metadata_exists($type,$id,$key){if($key===($GLOBALS['fixture_hidden_exists_key']??null))return false;return isset($GLOBALS['metadata'][$id])&&array_key_exists($key,$GLOBALS['metadata'][$id]);}
 // Synthetic single-process metadata model: update without prev_value changes every existing row.
 function get_post($id){return isset($GLOBALS['metadata'][$id])?(object)['ID'=>$id,'post_type'=>$id===8?'jet-smart-filters':'post']:null;}
@@ -166,3 +166,19 @@ foreach([$c->capture_reversible_state($ca,$ci),$c->capture_reversible_state($cd,
 ck($GLOBALS['metadata']===$multi,'Content multiple rows preserved');
 $GLOBALS['metadata']=$baseline;foreach(['fixture_token','_protected'] as $key){$bad=$ci;$bad['key']=$key;ck(is_wp_error($c->content_set_meta($bad))&&$GLOBALS['metadata']===$baseline,'Original sensitive/protected content policy preserved');}
 echo 'CONTENT_SINGLE_ROW_CONTRACT_VERIFIED'.PHP_EOL;
+
+// Actual adapter readback uses the common API cardinality check. No physical table claims.
+$GLOBALS['metadata'][7]['fixture_content']=[['first','second']];
+ck($c->read_reversible_state($ca,$ct)===['exists'=>true,'value'=>['first','second']],'Array in one row is representable and distinct from two rows');
+$GLOBALS['metadata'][7]['fixture_content']=['first','second'];$before=$GLOBALS['metadata'];
+$r=$c->read_reversible_state($ca,$ct);$d=$r->get_error_data()['storage_observation'];
+ck($d['reason']==='MULTIPLE_API_ROWS'&&$d['api_row_count']===2&&$d['exists']===true,'Multiple API rows reported without values');
+ck(!$d['physical_storage_verified']&&!$d['mutation_qualified']&&!$d['authorizing']&&!isset($d['value']),'No physical proof or value exposed');
+$GLOBALS['metadata'][7]['fixture_content']=['old'];$before=$GLOBALS['metadata'];
+$GLOBALS['fixture_projection_key']='fixture_content';$GLOBALS['fixture_single_projection']='old';$GLOBALS['fixture_rows_projection']='not an array';
+$r=$c->read_reversible_state($ca,$ct);ck($r->get_error_data()['storage_observation']['reason']==='INVALID_API_OBSERVATION','Unexpected API row shape classified');
+$GLOBALS['fixture_rows_projection']=[];$r=$c->read_reversible_state($ca,$ct);ck($r->get_error_data()['storage_observation']['reason']==='EXISTENCE_CARDINALITY_MISMATCH','Existing key with zero projected rows classified');
+$GLOBALS['fixture_rows_projection']=['different'];$r=$c->read_reversible_state($ca,$ct);ck($r->get_error_data()['storage_observation']['reason']==='SINGLE_VALUE_PROJECTION_MISMATCH','Conflicting single and multiple readers classified');
+$r=$c->content_set_meta($ci);ck(is_wp_error($r)&&$GLOBALS['metadata']===$before,'Inconsistent projection fails before write');
+unset($GLOBALS['fixture_projection_key'],$GLOBALS['fixture_single_projection'],$GLOBALS['fixture_rows_projection']);
+ck($c->read_reversible_state($ca,$ct)===['exists'=>true,'value'=>'old'],'Legacy single-row state unchanged');

@@ -74,9 +74,20 @@ abstract class MAD4B_SCP_Adapter_Base {
 		$exists = metadata_exists( 'post', $id, $key );
 		$rows = get_post_meta( $id, $key, false );
 		$value = get_post_meta( $id, $key, true );
-		if ( ! is_array( $rows ) || count( $rows ) !== ( $exists ? 1 : 0 ) || ( $exists && reset( $rows ) !== $value ) )
-			return new WP_Error( 'mad4b_single_meta_contract_incomplete', 'Single-row metadata contract cannot represent the observed rows. Dedicated multi-row review is required.' );
-		return array( 'exists' => (bool) $exists, 'value' => $value );
+		// This is the effective WordPress API projection. Metadata filters may
+		// redirect it to a custom store; row shape does not prove physical storage.
+		$count = is_array( $rows ) ? count( $rows ) : null;
+		$reason = null;
+		if ( ! is_bool( $exists ) || null === $count ) $reason = 'INVALID_API_OBSERVATION';
+		elseif ( $count > 1 ) $reason = 'MULTIPLE_API_ROWS';
+		elseif ( $count !== ( $exists ? 1 : 0 ) ) $reason = 'EXISTENCE_CARDINALITY_MISMATCH';
+		elseif ( $exists && reset( $rows ) !== $value ) $reason = 'SINGLE_VALUE_PROJECTION_MISMATCH';
+		if ( null !== $reason )
+			return new WP_Error( 'mad4b_single_meta_contract_incomplete', 'Single-row metadata contract cannot represent the observed rows. Dedicated storage review is required.',
+				array( 'storage_observation' => array( 'scope' => 'wordpress_post_meta_api', 'reason' => $reason,
+					'api_row_count' => $count, 'exists' => is_bool( $exists ) ? $exists : null,
+					'physical_storage_verified' => false, 'mutation_qualified' => false, 'authorizing' => false ) ) );
+		return array( 'exists' => $exists, 'value' => $value );
 	}
 
 	protected function restore_single_post_meta_state( $id, $key, array $state ) {
