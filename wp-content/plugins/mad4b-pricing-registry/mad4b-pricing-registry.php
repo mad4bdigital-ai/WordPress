@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Pricing Source Registry
  * Description: Read-only dynamic discovery and capability registry for existing pricing providers.
- * Version: 0.2.0
+ * Version: 0.2.1
  */
 if (!defined('ABSPATH')) exit;
 final class MAD4B_Pricing_Source_Registry {
@@ -100,3 +100,5 @@ require_once __DIR__ . '/includes/transport-package-workflow.php';
 require_once __DIR__ . '/includes/supplier-sheet-reference.php';
 require_once __DIR__ . '/includes/package-component-readiness.php';
 require_once __DIR__ . '/includes/package-seasonal-assignment.php';
+
+require_once __DIR__.'/includes/native-read-abilities.php';

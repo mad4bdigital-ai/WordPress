@@ -14,3 +14,11 @@ Before enabling price resolution via registry, validate provider contracts, orig
 - The existing Pricing Admin Context provider remains the owner of admin-page matching. The candidate branch's hard-coded page-slug replacement and removal of that provider were not adopted.
 - The historical transport implementation record and 29 WP-CLI-only migration tools are retained for auditability. Tools are not loaded by the plugin, are never run by activation, and require their own site and explicit apply/rollback gates.
 - Existing Commerce Composition FormRouter behavior, pricing arbitration, booking approvals, rates, prices, reservations and checkout authority remain unchanged.
+
+## 0.2.1 native read abilities
+
+The WordPress Abilities API is the sole registration source. The pricing add-on declares ten reviewed read callbacks, each using the original source provider and original capability check. Registration checks callable dependencies; package operations require the native stage guard. The remote-operation projection verifies the registered object identity, schema and read annotations, preserves existing rows, and consults the existing add-on registry for certification. Uncertified rows are informational only. No production grant, mutation, price approval or checkout authorization is created.
+
+The existing REST routes and admin interfaces remain unchanged. No migration script is registered or executed. Native ability registration does not establish live MCP tools/list or tools/call admission; the original Control Plane and its authority policy remain responsible for that.
+
+Run tests/native-read-abilities.php against the integration tree with PHP 8.5. The isolated test uses the actual pricing providers, package stage guard and central remote-operation catalog with mocked WordPress services.
