@@ -727,15 +727,25 @@ try {
  $wpdb->update($mutations,['rollback_payload'=>$envelope,'rollback_payload_sha256'=>hash('sha256',$envelope)],['mutation_id'=>$metaMutation]);
  $auditTable=MAD4B_SCP_Schema::tables()['audit_events'];
  $auditRow=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$auditTable} WHERE event_id=%s",$entry['event_id']),ARRAY_A);
+ $checkpointBefore=MAD4B_SCP_Audit::observe_verified_chain_head();
+ check($checkpointBefore['state']==='LOCAL_AUDIT_CHAIN_HEAD_VERIFIED'&&$checkpointBefore['entry_sha256']===$entry['entry_hash']&&$checkpointBefore['sequence']===$entry['sequence'],'local checkpoint uses verified original chain head');
+ check(!$checkpointBefore['authorizing']&&!$checkpointBefore['external_anchor_verified']&&!$checkpointBefore['independent_timestamp_verified']&&!$checkpointBefore['historical_signature_verified'],'local checkpoint is not external historical signature proof');
+ check(MAD4B_SCP_Audit::observe_verified_chain_head()===$checkpointBefore,'local checkpoint observation stable');
+
  $wpdb->update($auditTable,['summary_json'=>$auditRow['summary_json'].' '],['event_id'=>$entry['event_id']]);
  // Whitespace alone decodes to the same entry; alter actual semantic content instead.
  $badSummary=$summary;$badSummary['target_id']='wrong';
  $wpdb->update($auditTable,['summary_json'=>$encode($badSummary)],['event_id'=>$entry['event_id']]);
  check(!MAD4B_SCP_Audit::verify_chain()&&$auditReview()['state']==='AUDIT_RECEIPT_MISMATCH','altered audit event refused');
+ check(MAD4B_SCP_Audit::observe_verified_chain_head()['state']==='AUDIT_CHECKPOINT_CHAIN_INVALID','consistent head alone cannot qualify altered chain');
  $wpdb->update($auditTable,['summary_json'=>$auditRow['summary_json']],['event_id'=>$entry['event_id']]);
  check($auditReview()===$joinedAudit,'audit join restored after isolated fault injection');
+ check(MAD4B_SCP_Audit::observe_verified_chain_head()===$checkpointBefore,'checkpoint restored after fixture fault removed');
 
  $suffixEntry=MAD4B_SCP_Audit::record('fixture/observation',['scope'=>'read_only_fixture']);explain($suffixEntry);
+ $checkpointAfter=MAD4B_SCP_Audit::observe_verified_chain_head();
+ check($checkpointAfter['state']==='LOCAL_AUDIT_CHAIN_HEAD_VERIFIED'&&$checkpointAfter['sequence']===$checkpointBefore['sequence']+1&&$checkpointAfter['entry_sha256']===$suffixEntry['entry_hash']&&$checkpointAfter['review_sha256']!==$checkpointBefore['review_sha256'],'append advances cumulative checkpoint without separate receipt index');
+
  $laterAudit=$auditReview();$laterJoint=$jointReview();
  check($laterAudit['receipt_sequence']===$entry['sequence']&&$laterAudit['audit_head_sequence']===$suffixEntry['sequence']&&$laterAudit['later_audit_event_count']===1&&$laterAudit['later_audit_review_required'],'original audit append advances review watermark');
  check($laterJoint['state']==='LOCAL_HISTORICAL_INPUT_BASIS_MATCH'&&$laterJoint['later_audit_event_count']===1&&$laterJoint['later_audit_review_required']&&!$laterJoint['later_mutation_conflicts_excluded']&&!$laterJoint['authorizing'],'later audit activity propagated without inferring mutation conflict');

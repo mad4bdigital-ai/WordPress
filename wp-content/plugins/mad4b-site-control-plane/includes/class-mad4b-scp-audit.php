@@ -187,6 +187,25 @@ final class MAD4B_SCP_Audit {
 		return MAD4B_SCP_Audit_Integrity::verify_chain();
 	}
 
+	/** Bounded local checkpoint material for future independent attestation.
+	 * The original chain already commits all preceding entries; this read does
+	 * not timestamp, sign, publish or establish an independent trust anchor. */
+	public static function observe_verified_chain_head():array {
+		$out=['contract'=>'mad4b.audit-head-checkpoint-review.v1','state'=>'AUDIT_CHECKPOINT_UNAVAILABLE','authorizing'=>false,'independent_timestamp_verified'=>false,'external_anchor_verified'=>false,'historical_signature_verified'=>false];
+		if(!current_user_can('manage_options')||!class_exists('MAD4B_SCP_Database_Transaction_Guard')||MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)return $out;
+		$head=self::storage_status();
+		if(empty($head['ready'])||empty($head['head_initialized'])||$head['head_sequence']<1)return $out;
+		// Use the existing audit scale boundary; high-volume verification is a separate qualification.
+		if($head['event_count']>=self::HIGH_VOLUME_THRESHOLD_EVENTS){$out['state']='AUDIT_CHECKPOINT_SCALE_REVIEW_REQUIRED';return $out;}
+		if(!self::verify_chain()){$out['state']='AUDIT_CHECKPOINT_CHAIN_INVALID';return $out;}
+		if($head!==self::storage_status()){$out['state']='AUDIT_CHECKPOINT_HEAD_CHANGED';return $out;}
+		$out['state']='LOCAL_AUDIT_CHAIN_HEAD_VERIFIED';$out['chain']=self::CHAIN;
+		$out['sequence']=$head['head_sequence'];$out['entry_sha256']=$head['head_entry_hash'];
+		$out['legacy_anchor_sha256']=$head['legacy_anchor_sha256'];$out['event_count']=$head['event_count'];
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
+
 	/** Exact bounded lookup of the original verified adapter event. */
 	public static function observe_reversible_mutation_receipt(string $mutation,string $ability,string $adapter,string $provider,string $targetType,string $targetId,string $before,string $after,string $envelope):array {
 		global $wpdb;
