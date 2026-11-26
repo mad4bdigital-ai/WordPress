@@ -19,7 +19,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	}
 
 	public static function facet_fields() {
-		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis','company','environment','rest_method','resource_kind','target_scope','source_family','plan_contract','command_format','manifest_execution_state','worker_index_state','central305_state','wpcli313_state','provider_setup_state','registration_state');
+		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis','company','environment','rest_method','rest_namespace','rest_resource','rest_leaf','resource_kind','target_scope','source_family','plan_contract','command_format','manifest_execution_state','worker_index_state','central305_state','wpcli313_state','provider_setup_state','registration_state');
 	}
 	private static function provider_index() {
 		$index=array();
@@ -92,8 +92,13 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	}
 
 	/** Read the indexed local route declarations, not callbacks or live responses. */
-	private static function indexed_rest_rows(array $routes) {
+	private static function indexed_rest_rows(array $routes, array $namespaces = array()) {
 		$items=array();$methods_count=0;
+        // Only original namespace declarations establish the resource boundary.
+        $namespaces=array_values(array_filter($namespaces,static function($ns){
+            return is_string($ns)&&strlen($ns)<=160&&preg_match('#^[a-zA-Z0-9._-]+(?:/[a-zA-Z0-9._-]+)*$#D',$ns);
+        }));
+        usort($namespaces,static function($a,$b){return strlen($b)<=>strlen($a) ?: strcmp($a,$b);});
         $exposed=array();
         if(function_exists('wp_get_abilities')) foreach(wp_get_abilities() as $ability){
             if(!is_object($ability)||!method_exists($ability,'get_name')||!method_exists($ability,'get_meta'))continue;
@@ -127,12 +132,24 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 			if(!$methods)continue;
 			$methods=array_values($methods);sort($methods,SORT_STRING);$methods_count+=count($methods);
 			$namespace=explode('/',ltrim($route,'/'),2)[0];
+            $rest_namespace=$rest_resource=$rest_leaf='unclassified';
+            foreach($namespaces as $ns){
+                $prefix='/'.$ns;
+                if($route!==$prefix&&strpos($route,$prefix.'/')!==0)continue;
+                $rest_namespace=$ns;
+                $relative=ltrim(substr($route,strlen($prefix)),'/');
+                $segments=explode('/',$relative);
+                if(preg_match('/^[a-zA-Z0-9._-]{1,160}$/D',$segments[0]))$rest_resource=$segments[0];
+                // A regex route is still indexed, but never guess its leaf semantics.
+                if(count($segments)>1&&preg_match('#^[a-zA-Z0-9._-]+(?:/[a-zA-Z0-9._-]+)*$#D',$relative)&&strlen(end($segments))<=160)$rest_leaf=end($segments);
+                break;
+            }
 			$items[]=array('id'=>'rest:'.hash('sha256',$route),'source_identity'=>$route,'selector'=>'','planner'=>'','executor'=>'',
 				'kind'=>'rest_route_metadata','capability_family'=>'rest_routes','available'=>false,'capability_verified'=>false,'discovery_only'=>true,
 				'rest_methods'=>$methods,'supports'=>$methods,'callbacks_executed'=>false,'permission_evaluated'=>false,
 				'rest_ability_names'=>array_values($bindings),
 				'classification_overrides'=>array('family'=>'rest','semantic_family'=>$namespace?:'unclassified','namespace'=>$namespace?:'unclassified',
-					'function'=>'rest_route','rest_method'=>self::single_tag($methods),'classification_basis'=>'wordpress_indexed_route_declaration'));
+					'function'=>'rest_route','rest_method'=>self::single_tag($methods),'rest_namespace'=>$rest_namespace,'rest_resource'=>$rest_resource,'rest_leaf'=>$rest_leaf,'classification_basis'=>'wordpress_indexed_route_declaration'));
 		}
 		return array('rows'=>$items,'method_count'=>$methods_count);
 	}
@@ -751,7 +768,8 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		if(function_exists('rest_get_server')) try {
 			$server=rest_get_server();$routes=$server->get_routes();
 			if(is_array($routes)){
-				$rest=self::indexed_rest_rows($routes);$items=array_merge($items,$rest['rows']);
+				$namespaces=method_exists($server,'get_namespaces')?$server->get_namespaces():array();
+				$rest=self::indexed_rest_rows($routes,is_array($namespaces)?$namespaces:array());$items=array_merge($items,$rest['rows']);
 				$coverage['rest_routes']=array('state'=>'OBSERVED_INDEXED_ROUTES','count'=>count($rest['rows']),
 					'registry_route_count'=>count($routes),'method_count'=>$rest['method_count'],'non_indexed_routes_excluded'=>true,'callbacks_executed'=>false);
 			}
