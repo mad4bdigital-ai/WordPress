@@ -300,7 +300,7 @@ abstract class MAD4B_SCP_Adapter_Base {
 			$args['meta']['metadata_storage_contract'] = array( 'contract' => 'mad4b.metadata-storage-declaration.v1',
 				'api' => 'wordpress_post_meta', 'cardinality' => 'zero_or_one_row_per_key', 'scope' => $storage_scope,
 				'rollback_contract' => $reversible_contract );
-		if ( isset($args['meta']['metadata_storage_contract']) && 'single_key' === $storage_scope && $impact_binding )
+		if ( isset($args['meta']['metadata_storage_contract']) && $impact_binding )
 			$args['meta']['resource_impact_binding'] = array('contract'=>'mad4b.resource-impact-binding.v1',
 				'resource_type'=>'wordpress.post','selector_kind'=>'post_meta') + $impact_binding;
 		if ( is_array( $input_schema ) ) $args['input_schema'] = $input_schema;

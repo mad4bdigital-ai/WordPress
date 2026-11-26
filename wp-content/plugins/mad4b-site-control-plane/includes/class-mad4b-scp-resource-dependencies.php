@@ -273,33 +273,60 @@ final class MAD4B_SCP_Resource_Dependencies {
 	public static function observe_post_meta_impact(string $ability,string $id,string $key){
 		require_once __DIR__.'/class-mad4b-scp-progressive-operation-discovery.php';
 		$binding=MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact($ability);
-		if(!$binding||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||!preg_match('/^[A-Za-z0-9_-]{1,191}$/D',$key)||
+		if(!$binding||isset($binding['field_map'])||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||!preg_match('/^[A-Za-z0-9_-]{1,191}$/D',$key)||
 			is_wp_error(rest_validate_value_from_schema((int)$id,$binding['id_schema'],$binding['id_parameter']))||
 			is_wp_error(rest_validate_value_from_schema($key,$binding['key_schema'],$binding['key_parameter'])))
 			return new WP_Error('dependency_impact_input_invalid','Exact registered metadata operation required.');
+		return self::observe_bound_meta_impact($ability,$id,[$key],$binding);
+	}
+	private static function observe_bound_meta_impact(string $ability,string $id,array $keys,array $binding){
 		$before=self::observe_typed_instance_graph($id,0);
 		$decl=$before['expanded_declarations']['wordpress.post:'.$id]??null;
 		if(($before['state']??null)!=='RECURSIVE_CANDIDATES_OBSERVED'||!is_string($decl))
 			return new WP_Error('dependency_instance_unavailable','Physical root unavailable.');
-		$observed=self::inspect_internal([],[$decl],$key);
+		$observed=self::inspect_internal([],[$decl],isset($binding['field_map'])?$keys:$keys[0]);
 		if(is_wp_error($observed))return $observed;
 		if($binding!==MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact($ability)||$before!==self::observe_typed_instance_graph($id,0))
 			return new WP_Error('dependency_instance_changed','Physical root graph changed during observation.');
-		return ['contract'=>'mad4b.resource-post-meta-impact.v1','ability'=>$ability,'resource_key'=>'wordpress.post:'.$id,
-			'meta_key'=>$key,'registered_impact_binding'=>$binding,'instance_graph_sha256'=>$before['observation_sha256'],'instance_blockers'=>$before['blockers'],
+		return ['contract'=>isset($binding['field_map'])?'mad4b.resource-post-meta-group-impact.v1':'mad4b.resource-post-meta-impact.v1','ability'=>$ability,'resource_key'=>'wordpress.post:'.$id,
+			(isset($binding['field_map'])?'meta_keys':'meta_key')=>isset($binding['field_map'])?$keys:$keys[0],'registered_impact_binding'=>$binding,'instance_graph_sha256'=>$before['observation_sha256'],'instance_blockers'=>$before['blockers'],
 			'definition_observation'=>$observed,'effect_closure_verified'=>false,'snapshot_certified'=>false,
 			'cache_invalidation_authorized'=>false,'execution_ready'=>false,'authorizing'=>false];
 	}
 	public static function observe_registered_meta_impact(string $ability,array $selectors){
 		require_once __DIR__.'/class-mad4b-scp-progressive-operation-discovery.php';
 		$b=MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact($ability);
-		if(!$b||count($selectors)!==2||!is_int($selectors[$b['id_parameter']]??null)||!is_string($selectors[$b['key_parameter']]??null))
+		if(!$b||count($selectors)!==2||!is_int($selectors[$b['id_parameter']]??null))
 			return new WP_Error('dependency_impact_input_invalid','Only exact registered identity selectors accepted.');
-		return self::observe_post_meta_impact($ability,(string)$selectors[$b['id_parameter']],$selectors[$b['key_parameter']]);
+		$id=$selectors[$b['id_parameter']];$selection=$selectors[$b['key_parameter']]??null;
+		if(!isset($b['field_map'])){
+			if(!is_string($selection))return new WP_Error('dependency_impact_input_invalid','Exact field selector required.');
+			return self::observe_post_meta_impact($ability,(string)$id,$selection);
+		}
+		if(!preg_match('/^[1-9][0-9]{0,9}$/D',(string)$id)||is_wp_error(rest_validate_value_from_schema($id,$b['id_schema'],$b['id_parameter']))||
+			!is_array($selection)||!array_is_list($selection)||!$selection||count($selection)>count($b['field_map']))
+			return new WP_Error('dependency_impact_input_invalid','A bounded list of declared field aliases is required, not values.');
+		$keys=[];
+		foreach($selection as $alias){
+			if(!is_string($alias)||!isset($b['field_map'][$alias])||isset($keys[$alias]))
+				return new WP_Error('dependency_impact_input_invalid','Unknown or duplicate field alias.');
+			$keys[$alias]=$b['field_map'][$alias];
+		}
+		sort($keys,SORT_STRING);
+		return self::observe_bound_meta_impact($ability,(string)$id,$keys,$b);
 	}
-	private static function prioritize_meta_consumers(array $out,array $items,string $key) {
-		$affected=MAD4B_SCP_Query_Cache_Dependencies::affected($items,'post_meta',$key);
-		if(is_wp_error($affected))return $affected;
+
+	private static function prioritize_meta_consumers(array $out,array $items,string|array $key) {
+		$perKey=[];$ids=[];$cached=[];
+		foreach((array)$key as $field){
+			$r=MAD4B_SCP_Query_Cache_Dependencies::affected($items,'post_meta',$field);
+			if(is_wp_error($r))return $r;
+			$perKey[$field]=$r['observed_query_ids'];
+			$ids=array_merge($ids,$r['observed_query_ids']);$cached=array_merge($cached,$r['configured_cached_query_ids']);
+		}
+		$ids=array_values(array_unique($ids));sort($ids,SORT_STRING);
+		$cached=array_values(array_unique($cached));sort($cached,SORT_STRING);
+		$affected=['observed_query_ids'=>$ids,'configured_cached_query_ids'=>$cached];
 		$matches=array_fill_keys($affected['observed_query_ids'],true);
 		$by=[];foreach($items as $i)$by[$i['id']]=$i;
 		$seen=[];foreach($out['consumers'] as &$c){
@@ -316,6 +343,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 			'configured_cached_query_ids'=>$affected['configured_cached_query_ids'],
 			'field_reference_outside_type_projection'=>$outside,'unmatched_consumers_retained'=>true,
 			'coverage_complete'=>false,'runtime_effect_verified'=>false,'authorizing'=>false];
+		if(is_array($key))$out['meta_impact']['per_field_query_ids']=$perKey;
 		return $out;
 	}
 	public static function inspect_definition_consumers(array $declarations){
@@ -338,7 +366,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 	public static function inspect( array $input = array() ) {
 		return self::inspect_internal($input,null);
 	}
-	private static function inspect_internal(array $input,?array $declarations,?string $metaKey=null) {
+	private static function inspect_internal(array $input,?array $declarations,string|array|null $metaKey=null) {
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'dependency_access_denied', 'Administrator required.' );
 		$registry = MAD4B_SCP_Resource_Registry::discover(); if ( is_wp_error( $registry ) ) return $registry;
 		$queryItems=[];

@@ -18,7 +18,7 @@ final class MAD4B_SCP_SEO_Adapter extends MAD4B_SCP_Adapter_Base {
 			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ),
 			'fields' => array( 'type' => 'object' ),
 			'expected_sha256' => array( 'type' => 'string', 'minLength' => 64, 'maxLength' => 64 ),
-		), array( 'post_id', 'fields', 'expected_sha256' ) ), 'content', false, true, true, 'fixed_key_group' );
+		), array( 'post_id', 'fields', 'expected_sha256' ) ), 'content', false, true, true, 'fixed_key_group', array('id_parameter'=>'post_id','key_parameter'=>'fields','field_map'=>$this->rank_math_fields) );
 	}
 	public function status() { $status = parent::status(); $status['provider'] = $this->provider(); $status['write_provider'] = 'rank-math' === $this->provider() ? 'rank_math' : ''; $status['write_scope'] = 'allowlisted_rank_math_post_meta_only'; return $status; }
 	public function can_read_post( $input ) { $id = isset( $input['post_id'] ) ? absint( $input['post_id'] ) : 0; return $id > 0 && current_user_can( 'read_post', $id ); }

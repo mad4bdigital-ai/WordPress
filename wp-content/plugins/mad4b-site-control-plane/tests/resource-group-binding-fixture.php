@@ -41,11 +41,14 @@ require_once '/package/includes/class-mad4b-scp-policy.php';
 require_once '/package/includes/adapters/class-mad4b-scp-adapter-base.php';
 require_once '/package/includes/adapters/class-mad4b-scp-full-content-operations-adapter.php';
 require_once '/package/includes/adapters/class-mad4b-scp-jetengine-adapter.php';
+// Provider marker for registration-only Rank Math fixture; no SEO plugin boot or mutation.
+define('RANK_MATH_VERSION','fixture-registration-only');
+require_once '/package/includes/adapters/class-mad4b-scp-seo-adapter.php';
 add_action('wp_abilities_api_categories_init',static function(){
- foreach([new MAD4B_SCP_Full_Content_Operations_Adapter(),new MAD4B_SCP_JetEngine_Adapter()] as $a)$a->register_category();
+ foreach([new MAD4B_SCP_Full_Content_Operations_Adapter(),new MAD4B_SCP_JetEngine_Adapter(),new MAD4B_SCP_SEO_Adapter()] as $a)$a->register_category();
 });
 add_action('wp_abilities_api_init',static function(){
- foreach([new MAD4B_SCP_Full_Content_Operations_Adapter(),new MAD4B_SCP_JetEngine_Adapter()] as $a)$a->register_abilities();
+ foreach([new MAD4B_SCP_Full_Content_Operations_Adapter(),new MAD4B_SCP_JetEngine_Adapter(),new MAD4B_SCP_SEO_Adapter()] as $a)$a->register_abilities();
 });
 require ABSPATH.'wp-content/plugins/jet-engine/jet-engine.php';
 $j=jet_engine();
@@ -155,6 +158,24 @@ check($nativeImpact['registered_impact_binding']['key_parameter']==='field'&&$im
 check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('jetengine/update-post-meta',['post_id'=>$tour,'key'=>'fixture_price'])),'incorrect native selector rejected');
 check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('jetengine/get-post-meta',['post_id'=>$tour,'field'=>'fixture_price'])),'read-only operation not adopted');
 check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('jetengine/update-post-meta',['post_id'=>$tour,'field'=>'fixture_price','value'=>'new'])),'mutation payload not accepted by read-only impact observer');
+$seoQueries=[];
+foreach(['title'=>'rank_math_title','description'=>'rank_math_description','robots'=>'rank_math_robots'] as $alias=>$key){
+ $seoQueries[$alias]=fixture_native_create('add-query',['general_settings'=>['name'=>'SEO impact '.$alias,'query_type'=>'posts','posts'=>['post_type'=>['fixture_tours'],'meta_query'=>[['key'=>$key,'compare'=>'EXISTS']]],'__dynamic_posts'=>[],'api_endpoint'=>false,'cache_query'=>false]]);
+ $m->data->reset_raw_cache();
+}
+$group=MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('seo/update-meta',['post_id'=>$tour,'fields'=>['title','description']]);explain($group);
+$gi=$group['definition_observation']['meta_impact'];
+check($group['meta_keys']===['rank_math_description','rank_math_title']&&$group['registered_impact_binding']['field_map']['title']==='rank_math_title','group aliases resolve original provider map');
+check(in_array($seoQueries['title'],$gi['field_reference_query_ids'],true)&&in_array($seoQueries['description'],$gi['field_reference_query_ids'],true),'group unions exact query references');
+check(!in_array($seoQueries['robots'],$gi['field_reference_query_ids'],true)&&$gi['unmatched_consumers_retained'],'unselected group field not promoted');
+check($gi['per_field_query_ids']['rank_math_title']===[$seoQueries['title']]&&$gi['per_field_query_ids']['rank_math_description']===[$seoQueries['description']],'per-field evidence preserved');
+check(MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('seo/update-meta',['post_id'=>$tour,'fields'=>['description','title']])===$group,'canonical group ordering');
+foreach([['title','title'],['unknown'],['title'=>'new'],[]] as $bad)
+ check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('seo/update-meta',['post_id'=>$tour,'fields'=>$bad])),'invalid group selector refused');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_post_meta_impact('seo/update-meta',(string)$tour,'rank_math_title')),'group contract cannot enter single-key path');
+$oneGroup=MAD4B_SCP_Resource_Dependencies::observe_registered_meta_impact('seo/update-meta',['post_id'=>$tour,'fields'=>['title']]);explain($oneGroup);
+check($oneGroup['meta_keys']===['rank_math_title']&&$oneGroup['definition_observation']['meta_impact']['per_field_query_ids']===['rank_math_title'=>[$seoQueries['title']]],'single selected group field retains group evidence shape');
+check(!$group['authorizing']&&!$group['cache_invalidation_authorized'],'group remains observation only');
 check((bool)wp_delete_post($listing,true),'remove only synthetic listing after consumer observation');
 
 $schema=MAD4B_SCP_JetEngine_Definition_Schema::discover();explain($schema);
