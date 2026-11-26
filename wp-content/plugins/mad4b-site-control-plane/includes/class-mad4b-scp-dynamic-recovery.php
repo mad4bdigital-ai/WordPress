@@ -265,6 +265,45 @@ final class MAD4B_SCP_Dynamic_Recovery {
 		$out['review_sha256']=hash('sha256',serialize($out));
 		return $out;
 	}
+	/** Caller supplies a prior exact row observation, never a desired value.
+	 * Compare current bytes and only project matching original selectors. */
+	public static function review_exact_meta_row(array $prior):array {
+		$out=['contract'=>'mad4b.exact-meta-row-reconciliation-review.v1','state'=>'SAMPLE_INVALID',
+			'authorizing'=>false,'execution_ready'=>false,'retry_authorized'=>false,
+			'exact_repair_operation'=>null,'desired_value_verified'=>false,'historical_sample_authenticated'=>false];
+		if(!current_user_can('manage_options'))return $out;
+		$sha=$prior['observation_sha256']??null;$copy=$prior;unset($copy['observation_sha256']);
+		if(!is_string($sha)||!hash_equals($sha,hash('sha256',serialize($copy)))||
+			($prior['contract']??null)!=='mad4b.post-meta-row-sample.v1'||($prior['state']??null)!=='PHYSICAL_ROW_SAMPLE_OBSERVED'||
+			!is_int($id=$prior['post_id']??null)||!is_int($mid=$prior['meta_id']??null)||!is_string($key=$prior['key']??null)||
+			!is_array($old=$prior['row']??null))return $out;
+		foreach(['identity_sha256','row_state_sha256','sibling_set_sha256','other_rows_sha256'] as $k)
+			if(!is_string($old[$k]??null)||!preg_match('/^[a-f0-9]{64}$/D',$old[$k]))return $out;
+		if(!is_int($old['row_count']??null)||$old['row_count']<1)return $out;
+		require_once __DIR__.'/class-mad4b-scp-resource-registry.php';
+		require_once __DIR__.'/class-mad4b-scp-progressive-operation-discovery.php';
+		$read=static fn()=>MAD4B_SCP_Resource_Registry::observe_post_meta_row($id,$key,$mid);
+		$current=$read();$out['state']='CURRENT_ROW_UNAVAILABLE';
+		if($current['state']!=='PHYSICAL_ROW_SAMPLE_OBSERVED')return $out;
+		$now=$current['row'];
+		if($old['identity_sha256']!==$now['identity_sha256']){$out['state']='ROW_IDENTITY_MISMATCH';return $out;}
+		$out['row_changed']=$old['row_state_sha256']!==$now['row_state_sha256'];
+		$out['siblings_changed']=$old['other_rows_sha256']!==$now['other_rows_sha256'];
+		$out['before_observation_sha256']=$sha;$out['current_observation_sha256']=$current['observation_sha256'];
+		$refs=[];
+		if(!$out['row_changed']&&!$out['siblings_changed'])$out['state']='OBSERVED_ROW_UNCHANGED';
+		elseif($old['row_count']!==1||$now['row_count']!==1)$out['state']='MULTI_ROW_REVIEW_REQUIRED';
+		else{
+			$out['state']='EXACT_FIELD_SELECTOR_REVIEW';
+			$refs=MAD4B_SCP_Progressive_Operation_Discovery::observe_meta_field_review_bindings($id,$key);
+		}
+		if($current!==$read()||($out['state']==='EXACT_FIELD_SELECTOR_REVIEW'&&
+			$refs!==MAD4B_SCP_Progressive_Operation_Discovery::observe_meta_field_review_bindings($id,$key))){
+			$out['state']='REVIEW_BASIS_CHANGED';return $out;
+		}
+		$out['registered_field_references']=$refs;
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
 	public static function plan(array $input){
 		$operation_id=isset($input['operation_id'])?(string)$input['operation_id']:'';
 		$inspect=self::inspect($operation_id);

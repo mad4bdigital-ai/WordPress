@@ -972,6 +972,27 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         }
         ksort($rows,SORT_STRING);return array_values($rows);
     }
+    /** Resolve exact selector references, not a writer or a value. */
+    public static function observe_meta_field_review_bindings(int $id,string $key):array {
+        $rows=[];
+        foreach(self::observe_existing_resource_review_bindings() as $ref){
+            if($ref['selector_kind']!=='post_meta')continue;
+            $b=self::observe_registered_impact($ref['ability']);
+            if(!$b||$b['registration_sha256']!==$ref['registration_sha256']||
+                is_wp_error(rest_validate_value_from_schema($id,$b['id_schema'],$b['id_parameter'])))continue;
+            if(isset($b['field_map'])){
+                $alias=array_search($key,$b['field_map'],true);
+                if($alias===false)continue;
+                $selection=[$alias];
+            }else{
+                if(is_wp_error(rest_validate_value_from_schema($key,$b['key_schema'],$b['key_parameter'])))continue;
+                $selection=$key;
+            }
+            $rows[]=$ref+['identity_selectors'=>[$b['id_parameter']=>$id,$b['key_parameter']=>$selection],
+                'field_selector_matched'=>true,'physical_routing_verified'=>false,'desired_value_verified'=>false];
+        }
+        return $rows;
+    }
 	public static function catalog( $internal = array() ) {
 		if ( ! class_exists( 'MAD4B_SCP_Operation_Registry', false ) )
 			return new WP_Error( 'mad4b_progressive_operation_registry_unavailable',

@@ -130,6 +130,26 @@ final class MAD4B_SCP_Resource_Registry {
 				'lock_verified'=>false,'mutation_qualified'=>false,'authorizing'=>false];
 		}catch(Throwable $e){return $hold;}
 	}
+	/** Observe the exact existing physical row using the original reader.
+	 * A row sample is not proof of native metadata routing or authority. */
+	public static function observe_post_meta_row(int $postId,string $key,int $metaId):array {
+		$out=['contract'=>'mad4b.post-meta-row-sample.v1','state'=>'READBACK_UNAVAILABLE','authorizing'=>false];
+		$guard='MAD4B_SCP_Database_Transaction_Guard';
+		if(!current_user_can('manage_options')||!is_callable([$guard,'assert_no_external_transaction'])||
+			$guard::assert_no_external_transaction()!==true)return $out;
+		$lease=$guard::begin('post_meta_row_review',['outbox'],true);
+		if(is_wp_error($lease))return $out;
+		$sample=null;$closed=false;
+		try{
+			$read=static fn()=>self::inspect_owned_post_meta_row($postId,$key,$metaId,$lease);
+			$sample=$read();if($sample!==$read())$sample=null;
+		}catch(Throwable $e){$sample=null;}
+		finally{$closed=$guard::rollback($lease)===true;}
+		if(!$closed||($sample['state']??null)!=='EXACT_POST_META_ROW_OBSERVED')return $out;
+		$out['state']='PHYSICAL_ROW_SAMPLE_OBSERVED';
+		$out['post_id']=$postId;$out['key']=$key;$out['meta_id']=$metaId;$out['row']=$sample;
+		$out['observation_sha256']=hash('sha256',serialize($out));return $out;
+	}
 	/** Recheck an exact previously observed preimage inside the caller's owned
 	 * transaction. Matching bytes are not a lock, grant or execution receipt.
 	 */
