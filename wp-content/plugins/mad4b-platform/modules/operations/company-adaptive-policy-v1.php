@@ -29,14 +29,16 @@ final class MAD4B_Company_Adaptive_Controls {
         ];
     }
     public static function policy(): array {
-        $o=get_option(self::OPTION,null);
-        // Preserve existing V2 behavior on tenants without the historical option.
-        $defaults=self::defaults();
-        if(!is_array($o))$defaults=array_replace($defaults,['mobile_prefetch_px'=>900,'desktop_prefetch_px'=>900,'desktop_rows'=>2]);
-        return array_replace($defaults,is_array($o)?$o:[]);
+        return self::policy_from_storage(get_option(self::OPTION,null));
     }
-    public static function sanitize($raw): array {
-        $current=self::policy();if(!is_array($raw))return $current;
+    /** Same effective values for cached reads and exact storage CAS. */
+    public static function policy_from_storage($stored): array {
+        $defaults=self::defaults();
+        if(!is_array($stored))$defaults=array_replace($defaults,['mobile_prefetch_px'=>900,'desktop_prefetch_px'=>900,'desktop_rows'=>2]);
+        return array_replace($defaults,is_array($stored)?$stored:[]);
+    }
+    public static function sanitize($raw, ?array $current=null): array {
+        $current=$current??self::policy();if(!is_array($raw))return $current;
         $out=$current;
         if(isset($raw['listing_mode']))$out['listing_mode']=in_array($raw['listing_mode'],['ajax_only','off'],true)?$raw['listing_mode']:$current['listing_mode'];
         foreach(['mobile_prefetch_px'=>[0,1800],'desktop_prefetch_px'=>[0,2500],'mobile_rows'=>[1,6],'tablet_rows'=>[1,6],'desktop_rows'=>[1,6]] as $key=>$bounds) {
