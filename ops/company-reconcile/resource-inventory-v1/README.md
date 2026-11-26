@@ -257,3 +257,14 @@ without inferring free slots, reserving workers or creating execution
 authority. On the live central site effective capacity was one, maximum
 two, with elevated load. This is a point-in-time observation, not an
 admission decision or a persistent executor.
+
+Table reuse review compares each historical capture receipt's table metadata
+digest and physical prefix with a fresh original census. The private artifact
+and recorded isolated restore/redump log must agree on the exact uncompressed
+schema digest and empty restored tables. Conflicting, changed, missing or
+ambiguous evidence is not counted as a reuse candidate. The remaining review
+plan is an advisory partition; its snapshot digest refers to the subset,
+while the outer report binds the full census. The restore log is unsigned
+historical evidence, not an independent new restore or full DDL identity
+proof. This does not authorize skipping capture, reserve workers, or
+dispatch operations.
