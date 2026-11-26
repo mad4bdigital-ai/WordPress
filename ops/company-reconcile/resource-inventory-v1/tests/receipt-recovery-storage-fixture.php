@@ -288,6 +288,8 @@ function recovery_phase($phase){
   $transition=MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::class;
   require_once __DIR__.'/class-mad4b-original313-recovery-append-plan.php';
   $planner=MAD4B_Original313_Recovery_Append_Plan_V1::class;
+  require_once __DIR__.'/class-mad4b-original313-recovery-commit-review.php';
+  $reconciler=MAD4B_Original313_Recovery_Commit_Review_V1::class;
   foreach(['production','staging'] as $env){
    $scopeProof=$proof+['company'=>'fixture-company','environment'=>$env,'operation_id'=>'company.code.release.receipt.reconcile',
     'plan_sha256'=>str_repeat('a',64),'readback_sha256'=>str_repeat('b',64),'fixture_payload'=>'isolated only'];
@@ -345,15 +347,36 @@ function recovery_phase($phase){
     $encoded=(new ReflectionMethod(MAD4B_Original_313_Receipt_Recovery_Finalizer_V1::class,'encode'))->invoke(null,$scopeProof);
     $certificate=$planner::certificate($scopeProof,$checked,$epoch);
     ck($certificate['independent_proof_sha256']===hash('sha256',$encoded)&&$certPost['certificate']['bytes']===serialize($certificate),$env.' certificate plan matches original canonical codec');
-    $run=function($plan)use($scopeProof,$transition,$fixtureNames){
+    $run=function($plan,$lost=false,$notSent=false)use($scopeProof,$transition,$fixtureNames){
      return MAD4B_Fixture_Native_Transaction::run($fixtureNames,$plan['after'],function($locked,$observed)use($plan,$scopeProof,$transition,$fixtureNames){
       $review=$transition::review_governance($scopeProof,'certificate_append',$plan['before'],$plan['after'],$observed);
       if($review['state']==='CONFLICT_OR_PARTIAL')throw new RuntimeException('FIXTURE_RECOVERY_CONFLICT');
       if($review['state']==='EXACT_PREIMAGE')MAD4B_Fixture_Native_Transaction::apply($locked,$fixtureNames,$plan['before'],$plan['after']);
       return $review['state'];
-     });
+     },$lost,$notSent);
     };
-    ck($run($certPlan)==='COMMITTED',$env.' typed certificate append committed');
+    $expect=$reconciler::capture($scopeProof,'certificate_append',$fixtureNames,$certPlan,
+       MAD4B_Original313_Option_Storage_Readback_V1::observe($fixtureNames));
+    $classify=fn($read)=>$reconciler::review($scopeProof,'certificate_append',$fixtureNames,$certPlan,$expect,$read);
+    try{$run($certPlan,false,true);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+    catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_COMMIT_UNCERTAIN_RECONCILE',$env.' simulated unsent commit uncertainty');}
+    $r=$classify(MAD4B_Original313_Option_Storage_Readback_V1::observe($fixtureNames));
+    ck($r['state']==='EXACT_PREIMAGE_OBSERVED_HOLD'&&!$r['retry_allowed'],$env.' exact preimage holds without retry');
+    // A separate explicit fixture attempt, not an automatic retry.
+    try{$run($certPlan,true);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+    catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_COMMIT_UNCERTAIN_RECONCILE',$env.' committed without acknowledgement');}
+    $read=MAD4B_Original313_Option_Storage_Readback_V1::observe($fixtureNames);
+    $r=$classify($read);
+    ck($r['state']==='EXACT_POSTIMAGE_OBSERVED'&&!$r['commit_attribution_verified']&&!$r['retry_allowed'],$env.' exact postimage reconciled without repeated write');
+    ck($classify(null)['state']==='READBACK_UNAVAILABLE_HOLD',$env.' missing readback holds');
+    $foreign=$read;$foreign['writer_server_sha256']=str_repeat('f',64);
+    ck($classify($foreign)['state']==='WRITER_CHANGED_HOLD',$env.' changed writer holds');
+    $changed=$read;$changed['rows']['members']['value_sha256']=str_repeat('f',64);
+    ck($classify($changed)['state']==='CONFLICT_OR_PARTIAL_HOLD',$env.' governance drift after attempt holds');
+    $wrongScope=$read;$wrongScope['scope_sha256']=str_repeat('f',64);
+    try{$classify($wrongScope);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+    catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_COMMIT_READBACK_SCOPE_INVALID',$env.' wrong scope readback denied');}
+
     $actual=MAD4B_Fixture_Native_Transaction::rows($db,$fixtureNames);
     $replay=$planner::prepare('certificate_append',$scopeProof,$checked,$actual,$epoch+90);
     ck($actual===$certPost&&$replay['after']===$certPost&&$run($replay)==='ALREADY_MATCHED',$env.' certificate replay preserves original timestamp');

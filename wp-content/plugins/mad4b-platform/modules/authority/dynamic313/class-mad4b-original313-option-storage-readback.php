@@ -51,7 +51,7 @@ final class MAD4B_Original313_Option_Storage_Readback_V1 {
                 throw new RuntimeException('DATABASE_RECEIPT_STORAGE_ROW_INVALID');
             $out[$key]=['value_sha256'=>$row['value_sha256'],'autoload'=>$row['autoload']];
         }
-        return ['rows'=>$out,'cache_used'=>false,'writer_topology_verified'=>true,
+        return ['rows'=>$out,'scope_sha256'=>hash('sha256',json_encode($names,JSON_THROW_ON_ERROR)),'cache_used'=>false,'writer_topology_verified'=>true,
             'writer_server_sha256'=>$writer['server_fingerprint'],
             'writer_connection_sha256'=>$writer['connection_fingerprint'],
             'authorizing'=>false,'mutation_performed'=>false];

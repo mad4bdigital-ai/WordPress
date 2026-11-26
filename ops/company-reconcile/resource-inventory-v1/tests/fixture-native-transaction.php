@@ -19,15 +19,17 @@ final class MAD4B_Fixture_Native_Transaction {
         self::scope();
         self::atomic_apply($db,$names,$before,$after,$after_row);
     }
-    public static function run(array $names,array $expected,callable $transition,bool $simulate_lost_commit_response=false):string {
+    public static function run(array $names,array $expected,callable $transition,bool $simulate_lost_commit_response=false,bool $simulate_commit_not_sent=false):string {
         self::scope();
         $guard=MAD4B_SCP_Database_Transaction_Guard::class;
         $topology=MAD4B_SCP_Database_Topology::class;
         if($guard::assert_no_external_transaction()!==true||is_wp_error($writer=$topology::assert_write_ready(true)))
             throw new RuntimeException('FIXTURE_WRITER_NOT_READY');
-        $db=$simulate_lost_commit_response
+        $db=($simulate_lost_commit_response||$simulate_commit_not_sent)
             ?new class('localhost','root','','resource_fixture',0,'/fixture-socket/db.sock') extends mysqli {
+                public bool $send_commit=true;
                 public function commit(int $flags=0,?string $name=null):bool {
+                    if(!$this->send_commit)return false;
                     if(!parent::commit($flags,$name))return false;
                     // Real DB commit succeeded, simulate missing acknowledgement.
                     return false;
@@ -35,6 +37,7 @@ final class MAD4B_Fixture_Native_Transaction {
             }
             :new mysqli('localhost','root','','resource_fixture',0,'/fixture-socket/db.sock');
         try{
+            if($simulate_commit_not_sent)$db->send_commit=false;
             if(!$db->set_charset('utf8mb4'))throw new RuntimeException('FIXTURE_CHARSET_FAILED');
             // Lab owns this disposable server and grant state; not live authority.
             return self::atomic_run($db,$writer,$names,$expected,
