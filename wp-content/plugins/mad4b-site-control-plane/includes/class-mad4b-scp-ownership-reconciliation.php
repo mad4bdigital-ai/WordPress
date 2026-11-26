@@ -76,6 +76,38 @@ final class MAD4B_SCP_Ownership_Reconciliation {
 		return $snapshot;
 	}
 
+	/** Read the existing sealed Last Managed evidence, without granting ownership
+	 * or adopting the baseline as the desired state. Target identity is supplied
+	 * by the original typed consumer, not inferred from a metadata key. */
+	public static function observe_managed_scalar_baseline(array $snapshot,array $binding,string $resource,string $target,string $field):array {
+		$out=['contract'=>'mad4b.managed-scalar-baseline-review.v1','state'=>'MANAGED_BASELINE_UNAVAILABLE',
+			'authorizing'=>false,'execution_ready'=>false,'desired_value_verified'=>false,'native_target_mapping_verified'=>false];
+		if(!current_user_can('manage_options')||is_wp_error(self::snapshot_valid($snapshot))||
+			!preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/D',$field)||
+			!is_callable(['MAD4B_SCP_Policy','is_sensitive_database_column'])||MAD4B_SCP_Policy::is_sensitive_database_column($field))return $out;
+		if($snapshot['resource_id']!==$resource||$snapshot['target_fingerprint']!==$target){$out['state']='MANAGED_BASELINE_TARGET_MISMATCH';return $out;}
+		$live=MAD4B_SCP_Adaptive_Operations_Context::current();
+		if(is_wp_error($live)||is_wp_error(MAD4B_SCP_Adaptive_Operations_Context::assert_same($binding,$live)))return $out;
+		if(!MAD4B_SCP_Adaptive_Operations_Context::sha($snapshot['lineage_sha256']??null)||!self::baseline_matches($snapshot,$binding))return $out;
+		if(($snapshot['owners'][$field]??null)!=='managed'||!is_string($value=$snapshot['fields'][$field]??null)){$out['state']='MANAGED_SCALAR_FIELD_UNAVAILABLE';return $out;}
+		$encoded=wp_json_encode(['exists'=>true,'value'=>$value],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+		if(!is_string($encoded)||!self::baseline_matches($snapshot,$binding))return $out;
+		$again=MAD4B_SCP_Adaptive_Operations_Context::current();
+		if(is_wp_error($again)||is_wp_error(MAD4B_SCP_Adaptive_Operations_Context::assert_same($live,$again)))return $out;
+		$out['state']='SEALED_MANAGED_SCALAR_BASELINE_OBSERVED';$out['resource_id']=$resource;$out['target_fingerprint']=$target;$out['field']=$field;
+		$out['baseline_state_sha256']=hash('sha256',$encoded);$out['lineage_sha256']=$snapshot['lineage_sha256'];
+		$out['baseline_proof_sha256']=$snapshot['lineage_proof']['sha256'];$out['owner_revision']=$snapshot['owner_revision'];
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+	private static function baseline_matches(array $snapshot,array $binding):bool {
+		$lineage=$snapshot['lineage_proof']??null;
+		if(!is_array($lineage))return false;
+		$material=MAD4B_SCP_Adaptive_Operations_Context::unseal(self::BASELINE_CONTRACT,$lineage);
+		$value=$snapshot;unset($value['lineage_proof']);
+		return !is_wp_error($material)&&($material['snapshot']??null)===$value&&is_array($material['binding']??null)&&
+			!is_wp_error(MAD4B_SCP_Adaptive_Operations_Context::assert_same($material['binding'],$binding));
+	}
+
 	/**
 	 * Snapshots: resource_id/revision/owner_revision/fields/owners; baseline also
 	 * has lineage_sha256. Policies are reviewed consumer code, never tool input.

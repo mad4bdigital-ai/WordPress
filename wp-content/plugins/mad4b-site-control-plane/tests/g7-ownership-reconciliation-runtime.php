@@ -8,6 +8,8 @@ class WP_Error {
     public function get_error_data() { return $this->data; }
 }
 function is_wp_error( $v ) { return $v instanceof WP_Error; }
+function current_user_can($cap){return $cap==='manage_options';}
+class MAD4B_SCP_Policy { public static function is_sensitive_database_column($key){return $key==='password';} }
 function wp_json_encode( $v, $flags = 0 ) { return json_encode( $v, $flags ); }
 function sanitize_key( $v ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $v ) ); }
 class MAD4B_SCP_Site_Profile {
@@ -93,6 +95,24 @@ function g7_baseline( $fields, $owners ) {
 $policy = array( 'title' => array( 'owner' => 'managed', 'bounded' => true, 'non_authorizing' => true ) );
 $baseline = g7_baseline( array( 'title' => 'previous' ), array( 'title' => 'managed' ) );
 g7_assert( ! is_wp_error( $baseline ), 'sealed managed baseline' );
+
+$observe = static fn($base,$resource='post:7',$field='title')=>MAD4B_SCP_Ownership_Reconciliation::observe_managed_scalar_baseline($base,g7_binding(),$resource,str_repeat('f',64),$field);
+$observed = $observe($baseline);
+g7_assert($observed['state']==='SEALED_MANAGED_SCALAR_BASELINE_OBSERVED'&&$observed['baseline_state_sha256']===hash('sha256',wp_json_encode(['exists'=>true,'value'=>'previous'],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)),'sealed baseline projects exact scalar state digest');
+g7_assert(!$observed['desired_value_verified']&&!$observed['native_target_mapping_verified']&&!$observed['authorizing']&&!str_contains(serialize($observed),'previous'),'baseline observation remains redacted and nonauthorizing');
+g7_assert($observe($baseline)===$observed,'baseline observation stable');
+g7_assert($observe($baseline,'post:8')['state']==='MANAGED_BASELINE_TARGET_MISMATCH','foreign resource refused');
+$altered=$baseline;$altered['fields']['title']='changed';
+g7_assert($observe($altered)['state']==='MANAGED_BASELINE_UNAVAILABLE','modified sealed material refused');
+$unsigned=$baseline;unset($unsigned['lineage_proof']);
+g7_assert($observe($unsigned)['state']==='MANAGED_BASELINE_UNAVAILABLE','missing proof refused');
+MAD4B_SCP_Site_Profile::$verification_error=true;
+g7_assert($observe($baseline)['state']==='MANAGED_BASELINE_UNAVAILABLE','failed deployment proof refused');
+MAD4B_SCP_Site_Profile::$verification_error=false;
+g7_assert($observe($baseline,'post:7','password')['state']==='MANAGED_BASELINE_UNAVAILABLE','sensitive field refused');
+$humanObserved=g7_baseline(['title'=>'previous'],['title'=>'human']);
+g7_assert($observe($humanObserved)['state']==='MANAGED_SCALAR_FIELD_UNAVAILABLE','human owned baseline not adopted as managed');
+
 $current = $baseline; unset( $current['lineage_proof'], $current['lineage_sha256'] );
 $desired = $current; $desired['fields']['title'] = 'safe';
 $plan = MAD4B_SCP_Ownership_Reconciliation::plan( $baseline, $current, $desired, $policy, g7_binding() );
