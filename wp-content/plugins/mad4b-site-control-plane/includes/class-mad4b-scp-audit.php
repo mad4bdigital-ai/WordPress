@@ -203,7 +203,13 @@ final class MAD4B_SCP_Audit {
 		if(!is_array($entry)||$entry['status']!=='ok'||array_intersect_key($entry['summary'],$expected)!==$expected){$out['state']='AUDIT_RECEIPT_MISMATCH';return $out;}
 		if(!self::verify_chain()){$out['state']='AUDIT_CHAIN_INVALID';return $out;}
 		if($rows!==$read()||$wpdb->last_error||$head!==self::storage_status()){$out['state']='AUDIT_REVIEW_CHANGED';return $out;}
-		$out['state']='LOCAL_AUDIT_RECEIPT_MATCH';$out['receipt_sha256']=$entry['entry_hash'];$out['audit_head_sha256']=$head['head_entry_hash'];return $out;
+		$sequence=$entry['sequence'];$end=$head['head_sequence'];
+		if(!is_int($sequence)||!is_int($end)||$sequence<1||$sequence>$end){$out['state']='AUDIT_REVIEW_CHANGED';return $out;}
+		$out['state']='LOCAL_AUDIT_RECEIPT_MATCH';$out['receipt_sha256']=$entry['entry_hash'];$out['audit_head_sha256']=$head['head_entry_hash'];
+		$out['receipt_sequence']=$sequence;$out['audit_head_sequence']=$end;$out['later_audit_event_count']=$end-$sequence;
+		$out['later_audit_review_required']=$end>$sequence;
+		// Audit order describes recorded events, not execution order or full coverage.
+		$out['later_mutation_conflicts_excluded']=false;return $out;
 	}
 
 	public static function tail( $limit = 50 ) {

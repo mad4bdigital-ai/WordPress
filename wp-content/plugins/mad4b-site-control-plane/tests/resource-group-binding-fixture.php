@@ -679,6 +679,7 @@ try {
  check($joint['field_review_sha256']===$customReview['review_sha256']&&$joint['input_basis_sha256']===$customBasis['review_sha256']&&$joint['audit_review_sha256']===$joinedAudit['review_sha256'],'joined basis binds all original reviews');
  check(!$joint['authorizing']&&!$joint['execution_ready']&&!$joint['desired_value_verified']&&!$joint['external_anchor_verified']&&!$joint['later_mutation_conflicts_excluded']&&!$joint['repair_input_generated']&&!str_contains(serialize($joint),'original custom value'),'joined review is advisory and excludes raw historical value');
  check($jointReview()===$joint,'joined historical input basis stable');
+ check($joint['receipt_sequence']===$entry['sequence']&&$joint['audit_head_sequence']===$entry['sequence']&&$joint['later_audit_event_count']===0&&!$joint['later_audit_review_required']&&!$joint['later_mutation_conflicts_excluded'],'empty audit suffix is not proof of conflict exclusion');
  check(MAD4B_SCP_Dynamic_Recovery::review_scalar_journal_input_basis($customPrior,'fixture_custom',$nativeAdapter,$nativeAbility,$metaMutation,$saved['target_type'],$saved['target_id'],['post_id'=>$tour,'field'=>'another_field'])['state']==='REGISTERED_SET_TARGET_MISMATCH','joined basis refuses different registered target');
 
  $otherEnvelope=$envelopeDecoded;$otherEnvelope['storage_preimage']['inventory_observation_sha256']=str_repeat('a',64);$receipt=$otherEnvelope['storage_preimage'];unset($receipt['evidence_sha256']);$receipt['evidence_sha256']=hash('sha256',serialize($receipt));$otherEnvelope['storage_preimage']=$receipt;
@@ -695,6 +696,13 @@ try {
  check(!MAD4B_SCP_Audit::verify_chain()&&$auditReview()['state']==='AUDIT_RECEIPT_MISMATCH','altered audit event refused');
  $wpdb->update($auditTable,['summary_json'=>$auditRow['summary_json']],['event_id'=>$entry['event_id']]);
  check($auditReview()===$joinedAudit,'audit join restored after isolated fault injection');
+
+ $suffixEntry=MAD4B_SCP_Audit::record('fixture/observation',['scope'=>'read_only_fixture']);explain($suffixEntry);
+ $laterAudit=$auditReview();$laterJoint=$jointReview();
+ check($laterAudit['receipt_sequence']===$entry['sequence']&&$laterAudit['audit_head_sequence']===$suffixEntry['sequence']&&$laterAudit['later_audit_event_count']===1&&$laterAudit['later_audit_review_required'],'original audit append advances review watermark');
+ check($laterJoint['state']==='LOCAL_HISTORICAL_INPUT_BASIS_MATCH'&&$laterJoint['later_audit_event_count']===1&&$laterJoint['later_audit_review_required']&&!$laterJoint['later_mutation_conflicts_excluded']&&!$laterJoint['authorizing'],'later audit activity propagated without inferring mutation conflict');
+ check($laterJoint['review_sha256']!==$joint['review_sha256']&&$jointReview()===$laterJoint,'later audit head invalidates previous review fingerprint');
+
 
 
  $wpdb->update($mutations,['rollback_payload'=>$metaPayload,'rollback_payload_sha256'=>hash('sha256',$metaPayload)],['mutation_id'=>$metaMutation]);
