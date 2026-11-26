@@ -239,6 +239,25 @@ MAD4B_SCP_Audit::$change=false;MAD4B_SCP_Audit::$projection=['state'=>'RECEIPT_P
 g7_native_check($auditMatch($operationReceipt)['state']==='RECEIPT_PROJECTION_AMBIGUOUS','ambiguous durable projection propagated');
 echo "CANONICAL_RECEIPT_AUDIT_CASES: 8/8 PASS\n";
 
+class MAD4B_SCP_Durable_Execution {
+    public static array $result=[];
+    public static function observe_completed_result($scope,$key,$request,$epoch,$sha){return ['result'=>self::$result];}
+}
+require dirname(__DIR__).'/includes/class-mad4b-scp-replay-policy.php';
+$replayResult=['contract'=>'mad4b.replay-result.v1','state'=>'completed','authorizing'=>false,'dispatch_result'=>['contract'=>'mad4b.chatgpt-write-execute.v1','ability_name'=>'mad4b/content-set-meta','mutation_performed'=>true,'execution_receipt'=>$operationReceipt]];
+MAD4B_SCP_Durable_Execution::$result=$replayResult;
+$inspectReplay=static fn()=>MAD4B_SCP_Replay_Policy::observe_completed_execution_receipt(str_repeat('1',64),str_repeat('2',64),1,str_repeat('3',64));
+$rr=$inspectReplay();
+g7_native_check($rr['state']==='SIGNED_RECEIPT_IN_COMPLETED_RESULT_OBSERVED'&&$rr['receipt_sha256']===$operationReceipt['receipt_sha256']&&!$rr['authorizing']&&!$rr['operation_provenance_independently_verified'],'valid signed receipt in typed replay result recognized without granting authority');
+MAD4B_SCP_Durable_Execution::$result['dispatch_result']['execution_receipt']['signature']['signature']='invalid';
+g7_native_check($inspectReplay()['state']==='REPLAY_RECEIPT_SIGNATURE_UNVERIFIED','stored receipt still requires native signature verification');
+MAD4B_SCP_Durable_Execution::$result=$replayResult;unset(MAD4B_SCP_Durable_Execution::$result['dispatch_result']['execution_receipt']);
+g7_native_check($inspectReplay()['state']==='REPLAY_CANONICAL_RECEIPT_MISSING','legacy replay result missing receipt reported explicitly');
+MAD4B_SCP_Durable_Execution::$result=$replayResult;MAD4B_SCP_Durable_Execution::$result['dispatch_result']['ability_name']='other/operation';
+g7_native_check($inspectReplay()['state']==='REPLAY_RECEIPT_UNQUALIFIED','receipt for different operation rejected');
+echo "COMPLETED_REPLAY_RECEIPT_CASES: 4/4 PASS\n";
+
+
 
 
 

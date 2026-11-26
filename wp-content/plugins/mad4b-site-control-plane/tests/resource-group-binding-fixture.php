@@ -301,6 +301,17 @@ $wpdb->update($ledger,['result_json'=>$json,'status'=>'pending'],['scope_key'=>$
 check(is_wp_error($importer->observe_recorded_portable_import($bundle,'draft',$scope,$request,1,$resultSha)),'pending ledger not replayed or claimed');
 $wpdb->update($ledger,['status'=>'completed'],['scope_key'=>$scope]);
 check($importer->observe_recorded_portable_import($bundle,'draft',$scope,$request,1,$resultSha)===$recorded,'recorded map observation stable');
+
+check(MAD4B_SCP_Replay_Policy::observe_completed_execution_receipt($scope,$request,1,$resultSha)['state']==='REPLAY_CANONICAL_RECEIPT_MISSING','existing completed replay result has no canonical receipt');
+$receiptCandidate=$storedResult;$receiptCandidate['dispatch_result']['execution_receipt']=['ability'=>'mad4b/content-import-bundle','receipt_version'=>1,'authorizing'=>false,'stages'=>['readback_reconciliation'=>['status'=>'PASS']]];
+$receiptJson=wp_json_encode($receiptCandidate,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);$receiptResultSha=hash('sha256',$receiptJson);
+$wpdb->update($ledger,['result_json'=>$receiptJson,'result_sha256'=>$receiptResultSha],['scope_key'=>$scope]);
+$receiptRead=MAD4B_SCP_Durable_Execution::observe_completed_result($scope,MAD4B_SCP_Replay_Policy::DURABLE_KEY,$request,1,$receiptResultSha);explain($receiptRead);
+check($receiptRead['result']===$receiptCandidate&&$receiptRead['result']['dispatch_result']['execution_receipt']['authorizing']===false,'existing durable result storage preserves typed receipt candidate exactly');
+check(in_array(MAD4B_SCP_Replay_Policy::observe_completed_execution_receipt($scope,$request,1,$receiptResultSha)['state'],['REPLAY_RECEIPT_UNQUALIFIED','REPLAY_RECEIPT_SIGNATURE_UNVERIFIED'],true),'unsigned stored candidate does not become verified receipt');
+check(MAD4B_SCP_Replay_Policy::observe_completed_execution_receipt($scope,$request,2,$receiptResultSha)['state']==='REPLAY_RECEIPT_UNAVAILABLE','wrong replay epoch cannot retrieve receipt candidate');
+$wpdb->update($ledger,['result_json'=>$json,'result_sha256'=>$resultSha],['scope_key'=>$scope]);
+
 // Isolated synthetic journal evidence, using native provider readback hashes.
 $mutations=MAD4B_SCP_Schema::tables()['mutations'];
 $mid=wp_generate_uuid4();$ability='mad4b/content-import-bundle';$restore=$importer->reversible_contract_for($ability);

@@ -158,6 +158,27 @@ final class MAD4B_SCP_Replay_Policy {
 		return $base;
 	}
 
+	/** Read a canonical receipt only from an exact completed replay result.
+	 * Optional receipt field is reserved for an original trusted producer; older
+	 * results have no such material. No replay, signing or mutation is performed. */
+	public static function observe_completed_execution_receipt(string $scope,string $request,int $epoch,string $sha):array {
+		$out=['contract'=>'mad4b.completed-execution-receipt-review.v1','state'=>'REPLAY_RECEIPT_UNAVAILABLE','authorizing'=>false,'execution_ready'=>false,'operation_provenance_independently_verified'=>false];
+		if(!current_user_can('manage_options')||!is_callable(['MAD4B_SCP_Durable_Execution','observe_completed_result']))return $out;
+		$read=static fn()=>MAD4B_SCP_Durable_Execution::observe_completed_result($scope,self::DURABLE_KEY,$request,$epoch,$sha);
+		$stored=$read();if(is_wp_error($stored))return $out;
+		$r=$stored['result']??null;$d=$r['dispatch_result']??null;
+		if(!is_array($r)||($r['contract']??null)!==self::RESULT_CONTRACT||($r['state']??null)!=='completed'||($r['authorizing']??null)!==false||
+			!is_array($d)||($d['contract']??null)!=='mad4b.chatgpt-write-execute.v1'||($d['mutation_performed']??null)!==true){$out['state']='REPLAY_RESULT_CONTRACT_MISMATCH';return $out;}
+		if(!array_key_exists('execution_receipt',$d)){$out['state']='REPLAY_CANONICAL_RECEIPT_MISSING';return $out;}
+		$receipt=$d['execution_receipt'];
+		if(!is_array($receipt)||($receipt['ability']??null)!==($d['ability_name']??null)||!is_callable(['MAD4B_SCP_Execution_Receipt','verify'])){$out['state']='REPLAY_RECEIPT_UNQUALIFIED';return $out;}
+		try{$v=MAD4B_SCP_Execution_Receipt::verify($receipt);}catch(Throwable $e){$v=null;}
+		if(!is_array($v)||($v['valid']??null)!==true||($v['cryptographic_signature_verified']??null)!==true||($v['receipt_sha256']??null)!==($receipt['receipt_sha256']??null)){$out['state']='REPLAY_RECEIPT_SIGNATURE_UNVERIFIED';return $out;}
+		if($stored!==$read()){$out['state']='REPLAY_RECEIPT_CHANGED';return $out;}
+		$out['state']='SIGNED_RECEIPT_IN_COMPLETED_RESULT_OBSERVED';$out['result_sha256']=$sha;$out['receipt_sha256']=$v['receipt_sha256'];
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
 	public static function complete( array $admission, $dispatch_result ) {
 		if ( self::CONTRACT !== ( isset( $admission['contract'] ) ? (string)$admission['contract'] : '' ) ) {
 			return new WP_Error( 'mad4b_replay_admission_invalid', 'Replay completion requires an exact replay admission.' );
