@@ -107,6 +107,30 @@ try{
         ? strtolower((string)$context['country'].'-'.(string)$context['currency']):'';
        $key=$lang.'|'.$page.'|'.$document.'|'.$widget.'|'.$query.'|'.$listing;
        $entry=$registry['entries'][$listing.'|'.$lang.'|mobile']['ajax_parity_by_market'][$market]??null;
+       $runtimeAdmitted=mad4b_secondary_grid_lazy_ajax_parity_proven($query,$listing,$document);
+       // Timing is advisory only and is bound to the original validator's
+       // current locale, market and exact registry snapshot (both bands).
+       $freshness=['state'=>'unobserved','oldest_audited_at'=>null,'earliest_expiry_at'=>null];
+       $observedAt=time();
+       $currentContext=mad4b_render_query_market_identity();
+       $currentMarket=is_array($currentContext)&&isset($currentContext['country'],$currentContext['currency'])
+        ? strtolower((string)$currentContext['country'].'-'.(string)$currentContext['currency']):'';
+       if($runtimeAdmitted===true && $market!=='' && $currentMarket===$market
+          && (string)apply_filters('wpml_current_language','')===$lang
+          && get_option('mad4b_secondary_grid_lazy_layout_proofs_v1',[])===$registry
+          && (int)get_option('mad4b_css_ai_epoch_v1',-1)===$cssEpoch){
+        $audits=[];
+        foreach(['mobile','wide'] as $band){
+         $proof=$registry['entries'][$listing.'|'.$lang.'|'.$band]['ajax_parity_by_market'][$market]??null;
+         $at=is_array($proof)?($proof['audited_at']??null):null;
+         if(!is_int($at)||$at<=0||$at>$observedAt||$at<$observedAt-7*DAY_IN_SECONDS){$audits=[];break;}
+         $audits[]=$at;
+        }
+        if(count($audits)===2)$freshness=['state'=>'runtime_validated_timing_observed',
+         'oldest_audited_at'=>min($audits),'earliest_expiry_at'=>min($audits)+7*DAY_IN_SECONDS];
+       }
+       $freshness['observed_at']=$observedAt;
+       $freshness['authorizing']=false;
        $discovered[$key]=[
         'locale'=>$lang,'url'=>$url,'page_id'=>$page,'document_id'=>$document,
         'widget_id'=>$widget,'query_id'=>$query,'listing_id'=>$listing,
@@ -119,7 +143,8 @@ try{
         'status'=>is_array($entry)?(string)($entry['status']??'unknown'):'uncovered',
         'version_match'=>is_array($entry)
           &&($entry['query_generation']??null)===mad4b_render_query_generation_for_id($query),
-        'runtime_admitted'=>mad4b_secondary_grid_lazy_ajax_parity_proven($query,$listing,$document),
+        'runtime_admitted'=>$runtimeAdmitted,
+        'certificate_freshness'=>$freshness,
         'css_epoch'=>$cssEpoch,'mobile_breakpoint'=>$mobile,
        ];
       }
