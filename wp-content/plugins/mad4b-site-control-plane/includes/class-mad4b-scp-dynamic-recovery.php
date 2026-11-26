@@ -421,7 +421,7 @@ final class MAD4B_SCP_Dynamic_Recovery {
 		if($parity!==$r::observe_native_field_parity($id,$key)||$shapes!==$d::observe_meta_field_input_shapes($id,$key)){$out['state']='INPUT_BASIS_CHANGED';return $out;}
 		$out['state']=$rows?'SCALAR_INPUT_BASIS_OBSERVED':'NO_DECLARED_SCALAR_SET_ROLES';
 		$out['post_id']=$id;$out['field']=$key;$out['storage']=$parity['storage'];
-		foreach(['resource_identity_sha256','storage_row_identity_sha256','field_state_sha256','native_state_sha256','native_value_sha256','physical_observation_sha256'] as $k)$out[$k]=$parity[$k];
+		foreach(['resource_identity_sha256','storage_row_identity_sha256','field_state_sha256','native_state_sha256','native_value_sha256','physical_observation_sha256','native_target_fingerprint'] as $k)$out[$k]=$parity[$k];
 		$out['observed_exists']=true;$out['schema_review_sha256']=$shapes['review_sha256'];$out['operations']=$rows;
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
@@ -452,10 +452,25 @@ final class MAD4B_SCP_Dynamic_Recovery {
 			$basis!==self::review_scalar_input_basis($id,$key)||$audit!==$j::observe_scalar_journal_audit($adapter,$ability,$mutation,$targetType,$targetId,$target)){$out['state']='JOURNAL_INPUT_BASIS_CHANGED';return $out;}
 		$out['state']='LOCAL_HISTORICAL_INPUT_BASIS_MATCH';$out['post_id']=$id;$out['field']=$key;$out['ability']=$ability;$out['mutation_id']=$mutation;
 		$out['historical_state_sha256']=$pre['recorded_before_sha256'];$out['current_state_sha256']=$basis['native_state_sha256'];
-		$out['current_value_sha256']=$basis['native_value_sha256'];$out['field_review_sha256']=$field['review_sha256'];$out['input_basis_sha256']=$basis['review_sha256'];
+		$out['native_target_fingerprint']=$basis['native_target_fingerprint'];$out['current_value_sha256']=$basis['native_value_sha256'];$out['field_review_sha256']=$field['review_sha256'];$out['input_basis_sha256']=$basis['review_sha256'];
 		$out['audit_review_sha256']=$audit['review_sha256'];$out['roles_sha256']=$roles[0]['roles_sha256'];
 		foreach(['receipt_sequence','audit_head_sequence','later_audit_event_count','later_audit_review_required','suffix_review'] as $k)$out[$k]=$audit[$k];
 		$out['conflict_review']=self::summarize_scalar_conflict_candidates($audit['suffix_review']);
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
+	/** Join fresh historical evidence with the original sealed ownership reader. */
+	public static function review_scalar_managed_history(array $prior,string $key,MAD4B_SCP_Adapter_Base $adapter,string $ability,string $mutation,string $targetType,string $targetId,array $target,array $snapshot,array $binding):array {
+		$out=['contract'=>'mad4b.scalar-managed-history-review.v1','state'=>'MANAGED_HISTORY_UNAVAILABLE','authorizing'=>false,'execution_ready'=>false,
+			'desired_value_verified'=>false,'later_mutation_conflicts_excluded'=>false,'repair_input_generated'=>false];
+		if(!current_user_can('manage_options'))return $out;
+		require_once __DIR__.'/class-mad4b-scp-ownership-reconciliation.php';
+		$history=static fn()=>self::review_scalar_journal_input_basis($prior,$key,$adapter,$ability,$mutation,$targetType,$targetId,$target);
+		$h=$history();if($h['state']!=='LOCAL_HISTORICAL_INPUT_BASIS_MATCH'){$out['state']=$h['state'];return $out;}
+		$compare=static fn()=>MAD4B_SCP_Ownership_Reconciliation::review_native_scalar_history($snapshot,$binding,$h['post_id'],$key,$h['native_target_fingerprint'],$h['historical_state_sha256'],$h['current_state_sha256']);
+		$c=$compare();if($c['state']!=='THREE_STATE_RELATION_OBSERVED'){$out['state']=$c['state'];return $out;}
+		if($h!==$history()||$c!==$compare()){$out['state']='MANAGED_HISTORY_CHANGED';return $out;}
+		$out['state']='LOCAL_MANAGED_HISTORY_COMPARED';$out['comparison']=$c;$out['historical_review_sha256']=$h['review_sha256'];$out['conflict_review']=$h['conflict_review'];
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
 

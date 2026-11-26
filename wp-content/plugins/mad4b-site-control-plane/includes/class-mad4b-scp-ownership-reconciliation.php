@@ -116,6 +116,22 @@ final class MAD4B_SCP_Ownership_Reconciliation {
 		$out['current_state_sha256']=$native['native_state_sha256'];$out['baseline_review_sha256']=$base['review_sha256'];
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
+	/** Compare a historical digest supplied by the caller, never authorize its restoration. */
+	public static function review_native_scalar_history(array $snapshot,array $binding,int $id,string $field,string $target,string $historical,string $current):array {
+		$out=['contract'=>'mad4b.native-scalar-history-review.v1','state'=>'THREE_STATE_EVIDENCE_UNAVAILABLE','authorizing'=>false,
+			'execution_ready'=>false,'desired_value_verified'=>false,'historical_digest_authenticated'=>false];
+		foreach([$target,$historical,$current] as $sha)if(!MAD4B_SCP_Adaptive_Operations_Context::sha($sha))return $out;
+		$base=self::review_native_managed_scalar($snapshot,$binding,$id,$field);
+		if($base['state']!=='NATIVE_MANAGED_BASELINE_COMPARED'){$out['state']=$base['state'];return $out;}
+		if($base['native_target_fingerprint']!==$target||$base['current_state_sha256']!==$current){$out['state']='THREE_STATE_TARGET_OR_CURRENT_CHANGED';return $out;}
+		$managed=$base['baseline_state_sha256'];
+		$out['state']='THREE_STATE_RELATION_OBSERVED';
+		$out['managed_matches_history']=$managed===$historical;$out['managed_matches_current']=$managed===$current;$out['history_matches_current']=$historical===$current;
+		$out['relation']=$managed===$current?($historical===$current?'ALL_EQUAL':'MANAGED_EQUALS_CURRENT'):($managed===$historical?'MANAGED_EQUALS_HISTORY':($historical===$current?'HISTORY_EQUALS_CURRENT':'ALL_DISTINCT'));
+		$out['native_target_fingerprint']=$target;$out['historical_state_sha256']=$historical;$out['current_state_sha256']=$current;$out['managed_state_sha256']=$managed;
+		$out['managed_review_sha256']=$base['review_sha256'];$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
 	private static function baseline_matches(array $snapshot,array $binding):bool {
 		$lineage=$snapshot['lineage_proof']??null;
 		if(!is_array($lineage))return false;

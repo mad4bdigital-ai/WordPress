@@ -703,6 +703,9 @@ try {
  check($joint['field_review_sha256']===$customReview['review_sha256']&&$joint['input_basis_sha256']===$customBasis['review_sha256']&&$joint['audit_review_sha256']===$joinedAudit['review_sha256'],'joined basis binds all original reviews');
  check(!$joint['authorizing']&&!$joint['execution_ready']&&!$joint['desired_value_verified']&&!$joint['external_anchor_verified']&&!$joint['later_mutation_conflicts_excluded']&&!$joint['repair_input_generated']&&!str_contains(serialize($joint),'original custom value'),'joined review is advisory and excludes raw historical value');
  check($jointReview()===$joint,'joined historical input basis stable');
+ check($joint['native_target_fingerprint']===$customTargetBefore,'historical join carries exact native target fingerprint');
+ $missingManaged=MAD4B_SCP_Dynamic_Recovery::review_scalar_managed_history($customPrior,'fixture_custom',$nativeAdapter,$nativeAbility,$metaMutation,$saved['target_type'],$saved['target_id'],$target,[],[]);
+ check($missingManaged['state']==='MANAGED_BASELINE_UNAVAILABLE'&&!$missingManaged['desired_value_verified']&&!$missingManaged['execution_ready'],'history alone cannot qualify managed state');
  check($joint['receipt_sequence']===$entry['sequence']&&$joint['audit_head_sequence']===$entry['sequence']&&$joint['later_audit_event_count']===0&&!$joint['later_audit_review_required']&&!$joint['later_mutation_conflicts_excluded'],'empty audit suffix is not proof of conflict exclusion');
  check(MAD4B_SCP_Dynamic_Recovery::review_scalar_journal_input_basis($customPrior,'fixture_custom',$nativeAdapter,$nativeAbility,$metaMutation,$saved['target_type'],$saved['target_id'],['post_id'=>$tour,'field'=>'another_field'])['state']==='REGISTERED_SET_TARGET_MISMATCH','joined basis refuses different registered target');
 

@@ -129,6 +129,20 @@ MAD4B_SCP_Resource_Registry::$sample['native_state_sha256']=str_repeat('c',64);
 $drift=$nativeReview($nativeBase);
 g7_assert($drift['state']==='NATIVE_MANAGED_BASELINE_COMPARED'&&!$drift['baseline_matches_current']&&!$drift['execution_ready']&&$drift['review_sha256']!==$match['review_sha256'],'different state is evidence only');
 g7_assert($nativeReview($baseline)['state']==='MANAGED_BASELINE_TARGET_MISMATCH','legacy unbound baseline not mapped by field name');
+
+$hist=$observed['baseline_state_sha256'];$cur=str_repeat('c',64);
+$three=static fn($snap,$h,$c,$t=null)=>MAD4B_SCP_Ownership_Reconciliation::review_native_scalar_history($snap,g7_binding(),7,'title',$t??$nativeFp,$h,$c);
+$equalHistory=$three($nativeBase,$hist,$cur);
+g7_assert($equalHistory['relation']==='MANAGED_EQUALS_HISTORY'&&!$equalHistory['desired_value_verified']&&!$equalHistory['historical_digest_authenticated']&&!$equalHistory['authorizing'],'historical baseline match is comparison only');
+g7_assert($three($nativeBase,str_repeat('e',64),$cur)['relation']==='ALL_DISTINCT','third distinct state detected');
+g7_assert($three($nativeBase,$cur,$cur)['relation']==='HISTORY_EQUALS_CURRENT','historical current equality detected');
+g7_assert($three($nativeBase,$hist,$cur,str_repeat('a',64))['state']==='THREE_STATE_TARGET_OR_CURRENT_CHANGED','wrong target rejected');
+g7_assert($three($nativeBase,$hist,str_repeat('e',64))['state']==='THREE_STATE_TARGET_OR_CURRENT_CHANGED','stale current digest rejected');
+MAD4B_SCP_Resource_Registry::$sample['native_state_sha256']=$hist;
+g7_assert($three($nativeBase,$cur,$hist)['relation']==='MANAGED_EQUALS_CURRENT','managed current equality detected');
+g7_assert($three($nativeBase,$hist,$hist)['relation']==='ALL_EQUAL','all equal detected');
+MAD4B_SCP_Resource_Registry::$sample['native_state_sha256']=$cur;
+
 MAD4B_SCP_Resource_Registry::$sample['native_target_fingerprint']=str_repeat('d',64);
 g7_assert($nativeReview($nativeBase)['state']==='MANAGED_BASELINE_TARGET_MISMATCH','replaced physical target rejected');
 MAD4B_SCP_Resource_Registry::$sample=['state'=>'SCALAR_VALUE_DRIFT'];
