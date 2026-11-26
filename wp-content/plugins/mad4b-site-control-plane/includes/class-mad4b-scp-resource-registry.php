@@ -457,6 +457,41 @@ final class MAD4B_SCP_Resource_Registry {
 		$out['field_count']=count($keys);$out['fields_sha256']=self::digest($keys);
 		return $out;
 	}
+    /** Describe exact native storage and cache maintenance prerequisites. This
+     * observation neither selects an executable writer nor grants authority. */
+    public static function observe_scalar_writer_requirements(int $postId,string $field):array {
+        $out=['contract'=>'mad4b.native-scalar-writer-requirements.v1','state'=>'STORAGE_UNQUALIFIED',
+            'authorizing'=>false,'execution_ready'=>false,'atomic_writer_certified'=>false,'cache_invalidation_certified'=>false];
+        $p=self::observe_native_field_parity($postId,$field);
+        if(($p['state']??null)!=='SCALAR_VALUE_MATCH')return $out;
+        try {
+            $storage=$p['storage'];$type=get_post_type($postId);
+            if(!is_string($type))return $out;
+            $requirements=static function()use($storage,$type,$field){
+                if($storage==='wordpress_postmeta')return ['cache_group'=>'post_meta','cache_maintenance_symbols'=>['wp_cache_delete'],'row_cardinality_lock_required'=>true];
+                if($storage!=='jetengine_custom_post_meta')return null;
+                $owner=self::native_custom_post_owner($type);
+                if(!$owner||!in_array($field,$owner->fields,true))return null;
+                $decl=self::native_post_meta_binding_observation($owner,$type);
+                if($decl['state']!=='MATCHING_NATIVE_OWNER_FIELD_DECLARATION')return null;
+                $db=$owner->db;$spec=self::native_jet_row_storage($db,'meta_ID');
+                if(!$spec||!isset($spec['columnSpec'][$field]))return null;
+                $unique=[];
+                foreach($spec['indexes'] as $index)if((string)$index['Non_unique']==='0')$unique[$index['Key_name']][]=$index;
+                $one=false;
+                foreach($unique as $group)if(count($group)===1&&$group[0]['Column_name']==='object_ID'&&$group[0]['Sub_part']===null&&strtoupper($group[0]['Index_type'])==='BTREE')$one=true;
+                return ['owner_fields_sha256'=>$decl['fields_sha256'],'column_schema_sha256'=>self::digest($spec['columnSpec'][$field]),
+                    'storage_schema_sha256'=>self::digest([$spec['table'],$spec['columnSpec'],$spec['indexes']]),
+                    'cache_group'=>'jet_engine_custom_tables','cache_maintenance_symbols'=>['get_cache_key','reset_found_items_cache','wp_cache_delete'],
+                    'cache_symbols_available'=>is_callable([$owner,'get_cache_key'])&&is_callable([$db,'reset_found_items_cache'])&&function_exists('wp_cache_delete'),
+                    'unique_object_index_observed'=>$one,'row_cardinality_lock_required'=>!$one];
+            };
+            $r=$requirements();if($r===null||$r!==$requirements()||$p!==self::observe_native_field_parity($postId,$field))return $out;
+            $out['state']='NATIVE_WRITER_REQUIREMENTS_OBSERVED';$out['storage']=$storage;$out['post_id']=$postId;$out['field']=$field;
+            $out['native_target_fingerprint']=$p['native_target_fingerprint'];$out['requirements']=$r;
+            $out['review_sha256']=self::digest($out);return $out;
+        }catch(Throwable $e){return $out;}
+    }
 	/** Exact native custom post metadata row (not merged WP meta). */
 	public static function inspect_owned_custom_post_meta(string $id,array $lease,?string $field=null,bool $inventory=false,?array $parity=null):array {
 		global $wpdb;

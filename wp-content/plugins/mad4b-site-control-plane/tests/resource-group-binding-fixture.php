@@ -696,6 +696,15 @@ check($physicalCustom()===$beforeCustom&&$activityCustom()===$activityCustomIden
 $indexes=$wpdb->get_results('SHOW INDEX FROM `'.$db->table().'`',ARRAY_A);
 $lookup=array_values(array_filter($indexes,static fn($i)=>$i['Column_name']==='object_ID'&&(int)$i['Seq_in_index']===1));
 check(count($lookup)===1&&(string)$lookup[0]['Non_unique']==='1','native custom schema has nonunique object lookup: cardinality cannot be assumed');
+$writerReview=static fn()=>MAD4B_SCP_Resource_Registry::observe_scalar_writer_requirements($tour,'fixture_custom');
+$customWriter=$writerReview();
+check($customWriter['state']==='NATIVE_WRITER_REQUIREMENTS_OBSERVED'&&$customWriter['storage']==='jetengine_custom_post_meta'&&$customWriter['native_target_fingerprint']===$customTargetBefore,'writer requirements bound to actual custom storage identity');
+check($customWriter['requirements']['cache_symbols_available']&&$customWriter['requirements']['cache_group']==='jet_engine_custom_tables'&&$customWriter['requirements']['row_cardinality_lock_required']&&!$customWriter['requirements']['unique_object_index_observed'],'writer requirements resolve native cache and nonunique cardinality');
+check($writerReview()===$customWriter&&!$customWriter['authorizing']&&!$customWriter['execution_ready']&&!$customWriter['atomic_writer_certified']&&!$customWriter['cache_invalidation_certified'],'stable writer requirements are descriptive only');
+$coreWriter=MAD4B_SCP_Resource_Registry::observe_scalar_writer_requirements($tour,'fixture_preserved');
+check($coreWriter['state']==='NATIVE_WRITER_REQUIREMENTS_OBSERVED'&&$coreWriter['storage']==='wordpress_postmeta'&&$coreWriter['requirements']['cache_group']==='post_meta','same contract resolves ordinary metadata on custom-enabled CPT');
+check(MAD4B_SCP_Resource_Registry::observe_scalar_writer_requirements($tour,'fixture_missing_writer')['state']==='STORAGE_UNQUALIFIED','writer requirements refuse missing field');
+
 // Isolated synthetic SQL predicate qualification, not a production executor.
 $fixtureCustomCas=static function($mid,$oid,$previous,$next)use($wpdb,$db){
  return $wpdb->query($wpdb->prepare('UPDATE `'.$db->table().'` SET `fixture_custom`=%s WHERE `meta_ID`=%d AND `object_ID`=%d AND BINARY `fixture_custom`=BINARY %s LIMIT 1',$next,$mid,$oid,$previous));
@@ -743,6 +752,7 @@ try {
  check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage('fixture/unregistered',$saved)===null,'prospective receipt refuses unregistered ability');
  $wpdb->insert($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom','meta_value'=>'shadow']);
  check($activityCustom()['state']!=='ACTIVITY_NATIVE_STORAGE_MATCH','activity review refuses overlapping core and custom storage');
+ check($writerReview()['state']==='STORAGE_UNQUALIFIED','writer requirements refuse overlapping native stores');
  check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage($nativeAbility,$saved)===null,'prospective receipt refuses overlapping stores');
  $wpdb->delete($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom']);
 
