@@ -31,3 +31,69 @@ ck($c::select($r,'',null,0,[],'source_family')['group_count']===2,'storage group
 $GLOBALS['families'][]=$one;
 $r=$c::resource_operation_catalog();
 ck(count($r['operations'])===1&&$r['resource_source_coverage']['conflict_count']===1,'original registry conflict preserved');
+
+// Only real registered descriptors with explicit scope metadata are linked.
+class ResourceBindingFixture {
+    function __construct(private string $name,private array $meta,private array $schema){}
+    function get_name(){return $this->name;}
+    function get_meta(){return $this->meta;}
+    function get_input_schema(){return $this->schema;}
+}
+$GLOBALS['resource_abilities']=[];
+function wp_get_abilities(){return $GLOBALS["resource_abilities"]??[];}
+function fixture_binding($name,$scope,$schema,$readonly=true,$surface='read'){
+    return new ResourceBindingFixture($name,['annotations'=>['readonly'=>$readonly],
+        'mcp'=>['surface'=>$surface],'resource_catalog_binding'=>['contract'=>'mad4b.resource-ability-binding.v1',
+        'role'=>'fixture_read','family_scope'=>$scope,'family_parameter'=>'family']],$schema);
+}
+$any=['type'=>'object','properties'=>['family'=>['type'=>'string']],'required'=>['family']];
+$enum=$any;$enum['properties']['family']['enum']=['fixture_query'];
+$GLOBALS['families']=[$one,array_replace($one,['family'=>'future_family'])];
+$GLOBALS['resource_abilities']=[
+    fixture_binding('fixture/inventory','registry',$any),
+    fixture_binding('fixture/semantic','schema_enum',$enum),
+    fixture_binding('fixture/mutate','registry',$any,false),
+    fixture_binding('fixture/admin','registry',$any,true,'admin'),
+    fixture_binding('fixture/unbounded-enum','schema_enum',$any),
+    fixture_binding('fixture/contradiction','registry',$enum),
+    fixture_binding('fixture/duplicate','registry',$any),
+    fixture_binding('fixture/duplicate','registry',$any),
+];
+$r=$c::resource_operation_catalog();$rows=array_column($r['operations'],null,'source_identity');
+ck($rows['fixture_query']['supports']===['fixture/inventory','fixture/semantic'],'registry and exact enum linked, unsafe or ambiguous descriptors excluded');
+ck($rows['future_family']['supports']===['fixture/inventory'],'new family discovered without enum expansion');
+ck($r['resource_source_coverage']['families_with_registered_bindings']===2,'linked family count');
+ck($c::select($r,'fixture.semantic')['match_count']===1,'registered references are searchable');
+ck($c::select($r,'fixture.semantic')['auto_selection']===null,'linked read metadata cannot dispatch');
+$GLOBALS['resource_abilities']=[];
+$r=$c::resource_operation_catalog();
+ck($r['resource_source_coverage']['families_with_registered_bindings']===0,'removed registration no longer linked');
+
+// Exercise actual JetEngine source registration against the isolated registry.
+// No registered handler or permission callback is executed by this fixture.
+class MAD4B_SCP_Provider_Compatibility_Certification {}
+function add_action($hook,$callback=null,$priority=10,$args=1){return true;}
+function add_filter($hook,$callback=null,$priority=10,$args=1){return true;}
+function do_action($hook,$value=null){}
+function wp_register_ability($name,$definition){
+    $GLOBALS['resource_abilities'][$name]=new ResourceBindingFixture($name,$definition['meta'],$definition['input_schema']??[]);
+    $GLOBALS['source_definitions'][$name]=$definition;
+}
+require_once dirname(__DIR__).'/includes/adapters/class-mad4b-scp-adapter-base.php';
+require_once dirname(__DIR__).'/includes/adapters/class-mad4b-scp-jetengine-adapter.php';
+$adapter=new MAD4B_SCP_JetEngine_Adapter();
+$adapter->register_abilities();
+$registered=$GLOBALS['source_definitions'];
+$bound=array_filter($registered,static fn($d)=>isset($d['meta']['resource_catalog_binding']));
+ck(count($bound)===6,'six bindings emitted by actual adapter registration');
+ck(!isset($registered['jetengine/update-post-meta']['meta']['resource_catalog_binding']),'write ability not linked');
+ck($registered['jetengine/resource-inventory']['execute_callback']===[$adapter,'resource_inventory']
+    &&$registered['jetengine/resource-inventory']['permission_callback']===[$adapter,'can_read_taxonomy_definition'],'original handler and permission unchanged');
+$GLOBALS['families']=[];
+foreach(['query','relation','glossary','meta_box','data_store','content_type','fixture_extension'] as $id)
+    $GLOBALS['families'][]=array_replace($one,['family'=>$id,'provider'=>'jetengine']);
+$r=$c::resource_operation_catalog();$rows=array_column($r['operations'],null,'source_identity');
+ck(count($rows['query']['supports'])===4&&count($rows['relation']['supports'])===4&&count($rows['meta_box']['supports'])===4,'native semantic and dependency enum coverage');
+ck(count($rows['glossary']['supports'])===6&&count($rows['data_store']['supports'])===4,'glossary and store source definitions linked');
+ck(count($rows['content_type']['supports'])===2&&count($rows['fixture_extension']['supports'])===2,'registry scope follows discovered families, semantic enum unchanged');
+ck($r['resource_source_coverage']['families_with_registered_bindings']===7,'all fixture registry families linked');

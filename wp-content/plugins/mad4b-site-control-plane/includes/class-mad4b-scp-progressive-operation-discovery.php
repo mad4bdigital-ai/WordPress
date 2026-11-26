@@ -399,6 +399,53 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         return $native;
     }
 
+    /** Index explicit bindings from actual registered read descriptors once.
+     * Schema acceptance is advisory, not proof of behavioral coverage or admission.
+     */
+    private static function resource_ability_bindings(array $families):array {
+        $out=[];$registered=[];
+        if(!function_exists('wp_get_abilities'))return $out;
+        $abilities=wp_get_abilities();
+        if(!is_array($abilities))return $out;
+        foreach($abilities as $ability){
+            if(!is_object($ability)||!is_callable([$ability,'get_name'])||!is_callable([$ability,'get_meta'])
+                ||!is_callable([$ability,'get_input_schema']))continue;
+            $name=$ability->get_name();$meta=$ability->get_meta();$schema=$ability->get_input_schema();
+            if(!is_string($name)||!preg_match('#^[a-z][a-z0-9._-]*/[a-z][a-z0-9._-]+$#D',$name)
+                ||!is_array($meta)||!is_array($schema))continue;
+            // Ambiguous repeated registry identities are never linked.
+            if(isset($registered[$name])){$registered[$name]=null;continue;}
+            if(array_key_exists($name,$registered))continue;
+            $registered[$name]=[$meta,$schema];
+        }
+        foreach($registered as $name=>$entry){
+            if($entry===null)continue;
+            [$meta,$schema]=$entry;$binding=$meta['resource_catalog_binding']??null;
+            if(($meta['annotations']['readonly']??null)!==true||($meta['mcp']['surface']??null)!=='read'
+                ||!is_array($binding)||($binding['contract']??null)!=='mad4b.resource-ability-binding.v1')continue;
+            $role=$binding['role']??null;$scope=$binding['family_scope']??null;$parameter=$binding['family_parameter']??null;
+            if(!is_string($role)||!preg_match('/^[a-z][a-z0-9_]{1,63}$/D',$role)
+                ||!is_string($parameter)||!preg_match('/^[a-z][a-z0-9_]{0,63}$/D',$parameter)
+                ||!in_array($scope,['registry','schema_enum'],true))continue;
+            $prop=$schema['properties'][$parameter]??null;
+            if(($schema['type']??null)!=='object'||!is_array($prop)||($prop['type']??null)!=='string'
+                ||!is_array($schema['required']??null)||!in_array($parameter,$schema['required'],true))continue;
+            // Do not guess additional schema constraints.
+            if(array_diff(array_keys($prop),['type','enum','description','title']))continue;
+            $enum=$prop['enum']??null;
+            if($scope==='schema_enum'&&(!is_array($enum)||!$enum||count(array_filter($enum,'is_string'))!==count($enum)))continue;
+            if($scope==='registry'&&array_key_exists('enum',$prop))continue;
+            foreach($families as $family){
+                if($scope==='schema_enum'&&!in_array($family,$enum,true))continue;
+                $out[$family][]=['ability'=>$name,'role'=>$role,'family_parameter'=>$parameter,
+                    'binding_basis'=>$scope==='registry'?'declared_registry_parameter':'declared_schema_enum',
+                    'registration_observed'=>true,'capability_verified'=>false,'authorizing'=>false];
+            }
+        }
+        foreach($out as &$links)usort($links,static fn($a,$b)=>strcmp($a['ability'],$b['ability']));unset($links);
+        return $out;
+    }
+
     /** Original resource-family declarations in the existing discovery surface.
      * No resource inventory callback, remote target read or host report import.
      */
@@ -426,9 +473,19 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
                     'resource_kind'=>$id,'source_family'=>$storage,'target_scope'=>'current_site_only',
                     'provider_basis'=>'native_resource_declaration','classification_basis'=>'source_declaration_only']];
         }
+        $bindings=self::resource_ability_bindings(array_keys($seen));
+        $linked=0;
+        foreach($rows as &$row){
+            $links=$bindings[$row['source_identity']]??[];
+            $row['registered_resource_operations']=$links;
+            $row['supports']=array_column($links,'ability');
+            $row['operation_binding_state']=$links?'REGISTERED_DESCRIPTOR_REFERENCES':'NO_BINDING_OBSERVED';
+            $linked+=(int)(bool)$links;
+        }unset($row);
         usort($rows,static fn($a,$b)=>strcmp($a['id'],$b['id']));
         return array_replace($base,['state'=>'RESOURCE_FAMILIES_OBSERVED','operations'=>$rows,
             'resource_source_coverage'=>['scope'=>'current_site_only','family_count'=>count($rows),
+                'families_with_registered_bindings'=>$linked,
                 'conflict_count'=>count((array)($source['conflicts']??[])),
                 'invalid_declarations'=>(int)($source['invalid_declarations']??0),
                 'registry_sha256'=>$source['registry_sha256']??null,

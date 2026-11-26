@@ -24,6 +24,21 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 	public function ability_names() { return array( 'read' => array( 'jetengine/status', 'jetengine/get-post-meta', 'jetengine/list-post-meta', 'jetengine/get-cpt-definition', 'jetengine/get-taxonomy-field-state', 'jetengine/get-post-type-field-state', 'jetengine/definition-schema', 'jetengine/definition-validate', 'jetengine/definition-inventory', 'jetengine/definition-read', 'jetengine/definition-plan', 'jetengine/resource-discover', 'jetengine/resource-inventory', 'jetengine/resource-dependencies', 'jetengine/resource-reference-review', 'jetengine/resource-portable-identity', 'jetengine/resource-semantic-identity', 'jetengine/resource-dependency-identity', 'jetengine/dynamic-expression-census', 'jetengine/query-schema', 'jetengine/query-context-qualification', 'jetengine/query-definition-shape', 'jetengine/query-plan', 'jetengine/listing-schema', 'jetengine/listing-definition-shape', 'jetengine/listing-widget-schema', 'jetengine/listing-plan', 'jetengine/glossary-store-schema', 'jetengine/glossary-store-read', 'jetengine/glossary-store-plan', 'jetengine/settings-schema', 'jetengine/settings-plan' ), 'content' => array( 'jetengine/update-post-meta' ), 'admin' => array( 'jetengine/add-taxonomy-text-field', 'jetengine/add-post-type-text-field' ) ); }
 	public function reversible_contracts() { return array( 'jetengine/update-post-meta' => 'mad4b.rollback.jetengine-post-meta.v1' ); }
 	protected function detect_plugin_version() { return defined( 'JET_ENGINE_VERSION' ) ? JET_ENGINE_VERSION : ''; }
+	protected function resource_catalog_binding( $method ) {
+		// Declare actual handler scope; enum families come from the registered
+		// schema, not a duplicate list in the discovery catalog.
+		$roles = array(
+			'resource_inventory'=>array('inventory','registry'),
+			'resource_portable_identity'=>array('portable_identity','registry'),
+			'resource_semantic_identity'=>array('semantic_identity','schema_enum'),
+			'resource_dependency_identity'=>array('dependency_identity','schema_enum'),
+			'glossary_store_read'=>array('definition_read','schema_enum'),
+			'glossary_store_plan'=>array('definition_preview','schema_enum'),
+		);
+		if ( ! is_string( $method ) || ! isset( $roles[$method] ) ) return null;
+		return array('contract'=>'mad4b.resource-ability-binding.v1','role'=>$roles[$method][0],
+			'family_scope'=>$roles[$method][1],'family_parameter'=>'family');
+	}
 	public function register_abilities() {
 		$this->add_ability( 'jetengine/settings-schema', 'Discover Native Global Settings and Module States', 'settings_schema', array( $this, 'can_read_taxonomy_definition' ) );
 		$this->add_ability( 'jetengine/settings-plan', 'Preview Native Settings or Module State Patch', 'settings_plan', array( $this, 'can_read_taxonomy_definition' ), $this->schema( array(

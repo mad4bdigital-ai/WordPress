@@ -226,6 +226,9 @@ abstract class MAD4B_SCP_Adapter_Base {
 		};
 	}
 
+	/** Optional descriptive resource binding; never used by execution policy. */
+	protected function resource_catalog_binding( $method ) { return null; }
+
 	protected function add_ability( $name, $label, $method, $permission, $input_schema = null, $surface = 'read', $readonly = true, $destructive = false, $idempotent = true ) {
 		$effective_destructive = $readonly ? (bool) $destructive : true;
 		$execute_callback = is_string( $method ) ? array( $this, $method ) : $method;
@@ -257,6 +260,10 @@ abstract class MAD4B_SCP_Adapter_Base {
 		);
 		if ( '' !== $reversible_contract ) $args['meta']['mcp']['mad4b_reversible_contract'] = $reversible_contract;
 		if ( is_array( $input_schema ) ) $args['input_schema'] = $input_schema;
+		if ( $readonly && 'read' === $surface ) {
+			$binding = $this->resource_catalog_binding( $method );
+			if ( is_array( $binding ) ) $args['meta']['resource_catalog_binding'] = $binding;
+		}
 		wp_register_ability( $name, $args );
 	}
 
