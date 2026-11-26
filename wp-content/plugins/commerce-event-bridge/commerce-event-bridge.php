@@ -2,8 +2,9 @@
 /**
  * Plugin Name: Commerce Event Bridge
  * Description: Per-site signed webhook intake and verified event delivery to native WordPress/Bit Flows hooks.
- * Version: 0.2.1
+ * Version: 0.2.2
  * Requires PHP: 8.1
+ * Requires Plugins: commerce-composition
  * License: GPL-2.0-or-later
  */
 declare(strict_types=1);
@@ -76,7 +77,8 @@ final class Commerce_Event_Bridge_V2
 
     public static function handleWebhook(\WP_REST_Request $request): \WP_REST_Response|\WP_Error
     {
-        if (!self::enabled() || !class_exists('\\Commerce\\Composition\\WorkflowJobs'))
+        if (!self::enabled() || !is_callable(['\\Commerce\\Composition\\WorkflowJobs','enqueue'])
+            || !is_callable(['\\Commerce\\Composition\\SubmissionProvenance','verify']))
             return new \WP_Error('event_bridge_unavailable', 'Gateway disabled', ['status'=>503]);
 
         $cfg = self::config();
@@ -132,7 +134,8 @@ final class Commerce_Event_Bridge_V2
     private static function requestEvidence(int $id): array|\WP_Error
     {
         global $wpdb;
-        if ($id<1 || !class_exists('\\Commerce\\Composition\\RequestCheckout')
+        if ($id<1 || !is_callable(['\\Commerce\\Composition\\SubmissionProvenance','verify'])
+            || !is_callable(['\\Commerce\\Composition\\RequestCheckout','ready'])
             || !\Commerce\Composition\RequestCheckout::ready())
             return new \WP_Error('event_bridge_registry_unavailable');
         $t=$wpdb->prefix.'commerce_request_batches';
@@ -184,7 +187,7 @@ final class Commerce_Event_Bridge_V2
 
     public static function onRequestSubmitted($result,$sources): void
     {
-        if (!is_array($result) || ($result['status']??null)!=='request_submitted') return;
+        if (!self::enabled() || !is_array($result) || ($result['status']??null)!=='request_submitted') return;
         $id=(int)($result['request_id']??0);
         $proof=self::requestEvidence($id);
         if (is_wp_error($proof)) return;
@@ -198,13 +201,13 @@ final class Commerce_Event_Bridge_V2
 
     public static function onContactLinked($relation,$source): void
     {
-        if (!is_array($relation) || !in_array($relation['domain']??null,['request','fluent_form'],true)
+        if (!self::enabled() || !is_array($relation) || !in_array($relation['domain']??null,['request','fluent_form'],true)
             || ($relation['role']??null)!=='requester') return;
         $id=(int)($relation['source_id']??0);
         $contactId=(int)($relation['contact_id']??0);
         $sourceKey=(string)($relation['source_key']??'');
         if ($id<1 || $contactId<1 || $sourceKey===''
-            || !class_exists('\\Commerce\\Composition\\ContactBridge')) return;
+            || !is_callable(['\\Commerce\\Composition\\ContactBridge','sourceEvidence'])) return;
         $proof=\Commerce\Composition\ContactBridge::sourceEvidence($sourceKey,$id);
         if (is_wp_error($proof) || ($proof['domain']??null)!==$relation['domain']) return;
         global $wpdb;
