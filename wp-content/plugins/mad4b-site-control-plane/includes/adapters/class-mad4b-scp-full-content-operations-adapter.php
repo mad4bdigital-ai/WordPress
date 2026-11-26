@@ -204,8 +204,15 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		$value = get_post_meta( $post_id, $key, true );
 		return array( 'exists' => $exists, 'value' => $value, 'sha256' => hash( 'sha256', wp_json_encode( $value ) ) );
 	}
+	private function reversible_meta_state( $post_id, $key ) {
+		$key = $this->validate_meta_key( $key, $post_id, false );
+		if ( is_wp_error( $key ) ) return $key;
+		$state = $this->single_post_meta_state( $post_id, $key );
+		if ( is_wp_error( $state ) ) return $state;
+		return $state + array( 'sha256' => $this->hash_value( $state['value'] ) );
+	}
 	private function check_meta_expected( $post_id, $key, array $input ) {
-		$state = $this->meta_state( $post_id, $key );
+		$state = $this->reversible_meta_state( $post_id, $key );
 		if ( is_wp_error( $state ) ) return $state;
 		$expected_exists = ! empty( $input['expected_exists'] );
 		$expected_sha = strtolower( (string) $input['expected_sha256'] );
@@ -370,7 +377,10 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		if ( is_wp_error( $expected ) ) return $expected;
 		$result = update_post_meta( $id, $key, $input['value'] );
 		if ( false === $result && $expected['value'] !== $input['value'] ) return new WP_Error( 'mad4b_content_meta_update_failed', 'Unable to update post meta.' );
-		return $this->content_get_meta( array( 'post_id' => $id, 'key' => $key ) );
+		$after = $this->reversible_meta_state( $id, $key );
+		if ( is_wp_error( $after ) ) return $after;
+		if ( ! $after['exists'] ) return new WP_Error( 'mad4b_content_meta_update_failed', 'Post meta missing after update.' );
+		return array_merge( array( 'post_id' => $id, 'key' => $key ), $after );
 	}
 
 	public function content_delete_meta( $input ) {
@@ -380,7 +390,10 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		$expected = $this->check_meta_expected( $id, $key, $input );
 		if ( is_wp_error( $expected ) ) return $expected;
 		if ( $expected['exists'] && ! delete_post_meta( $id, $key ) ) return new WP_Error( 'mad4b_content_meta_delete_failed', 'Unable to delete post meta.' );
-		return array( 'post_id' => $id, 'key' => $key, 'exists' => metadata_exists( 'post', $id, $key ), 'deleted' => true );
+		$after = $this->reversible_meta_state( $id, $key );
+		if ( is_wp_error( $after ) ) return $after;
+		if ( $after['exists'] ) return new WP_Error( 'mad4b_content_meta_delete_failed', 'Post meta still exists after delete.' );
+		return array( 'post_id' => $id, 'key' => $key, 'exists' => false, 'deleted' => true );
 	}
 
 	public function taxonomy_update_term( $input ) {
@@ -694,7 +707,7 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			$id = absint( $target['post_id'] );
 			$key = $this->validate_meta_key( $target['key'], $id, false );
 			if ( is_wp_error( $key ) ) return $key;
-			$state = $this->meta_state( $id, $key );
+			$state = $this->reversible_meta_state( $id, $key );
 			return is_wp_error( $state ) ? $state : array( 'exists' => $state['exists'], 'value' => $state['value'] );
 		}
 		if ( 'mad4b/content-trash-post' === $ability_name ) {
@@ -721,8 +734,7 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			$key = $this->validate_meta_key( $target['key'], $id, true );
 			if ( is_wp_error( $key ) ) return $key;
 			if ( ! current_user_can( 'edit_post', $id ) ) return new WP_Error( 'mad4b_content_meta_restore_denied', 'Current user cannot restore post meta.' );
-			if ( ! empty( $state['exists'] ) ) update_post_meta( $id, $key, $state['value'] ); else delete_post_meta( $id, $key );
-			return true;
+			return $this->restore_single_post_meta_state( $id, $key, $state );
 		}
 		if ( 'mad4b/content-trash-post' === $ability_name ) {
 			$id = absint( $target['post_id'] );

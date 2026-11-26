@@ -143,3 +143,26 @@ $GLOBALS['metadata']=$baseline;$GLOBALS['fixture_hidden_exists_key']='rank_math_
 $r=$j->read_reversible_state($ja,['post_id'=>7,'field'=>'rank_math_title']);
 ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_single_meta_contract_incomplete','Contradictory row/existence observation rejected');unset($GLOBALS['fixture_hidden_exists_key']);
 echo 'FILTER_SINGLE_ROW_CONTRACT_VERIFIED'.PHP_EOL;
+
+// Provider-neutral content operations keep their public read shape and use the shared bounded writer/restore contract.
+require_once $dir.'adapters/class-mad4b-scp-full-content-operations-adapter.php';
+$c=new MAD4B_SCP_Full_Content_Operations_Adapter();$ca='mad4b/content-set-meta';$cd='mad4b/content-delete-meta';
+$GLOBALS['fixture_edit']=true;$GLOBALS['fixture_read']=true;$GLOBALS['metadata'][7]['fixture_content']=['old'];$baseline=$GLOBALS['metadata'];
+$ct=['post_id'=>7,'key'=>'fixture_content'];$ci=$ct+['value'=>'new','expected_exists'=>true,'expected_sha256'=>hash('sha256',wp_json_encode('old'))];
+$cs=$c->capture_reversible_state($ca,$ci);ck(!is_wp_error($cs)&&$cs['state']===['exists'=>true,'value'=>'old'],'Content legacy capture contract preserved');
+$r=$c->content_set_meta($ci);ck(!is_wp_error($r)&&$r['value']==='new'&&$r['exists'],'Content single-row update');
+ck($c->restore_reversible_state($ca,$ct,$cs['state'],[])===true&&$GLOBALS['metadata']===$baseline,'Content update restored');
+$ds=$c->capture_reversible_state($cd,$ci);$r=$c->content_delete_meta($ci);
+ck(!is_wp_error($ds)&&!is_wp_error($r)&&!$r['exists']&&!metadata_exists('post',7,'fixture_content'),'Content single-row delete');
+ck($c->restore_reversible_state($cd,$ct,$ds['state'],[])===true&&$GLOBALS['metadata']===$baseline,'Content delete restored');
+$wrong=$ci;$wrong['expected_sha256']=str_repeat('0',64);ck(is_wp_error($c->content_set_meta($wrong))&&$GLOBALS['metadata']===$baseline,'Content stale digest rejected');
+$c->content_set_meta($ci);$GLOBALS['fixture_fail_key']='fixture_content';$r=$c->restore_reversible_state($ca,$ct,$cs['state'],[]);
+ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_single_meta_restore_mismatch','Content failed restore reported');unset($GLOBALS['fixture_fail_key']);
+ck($c->restore_reversible_state($ca,$ct,$cs['state'],[])===true&&$GLOBALS['metadata']===$baseline,'Content restore after storage recovers');
+$GLOBALS['metadata'][7]['fixture_content']=['old','second'];$multi=$GLOBALS['metadata'];
+ck($c->content_get_meta($ct)['value']==='old','Public content read shape unchanged');
+foreach([$c->capture_reversible_state($ca,$ci),$c->capture_reversible_state($cd,$ci),$c->content_set_meta($ci),$c->content_delete_meta($ci),$c->read_reversible_state($ca,$ct),$c->restore_reversible_state($ca,$ct,$cs['state'],[])] as $v)
+ ck(is_wp_error($v)&&$v->get_error_code()==='mad4b_single_meta_contract_incomplete','Content refuses unrepresentable multiple rows');
+ck($GLOBALS['metadata']===$multi,'Content multiple rows preserved');
+$GLOBALS['metadata']=$baseline;foreach(['fixture_token','_protected'] as $key){$bad=$ci;$bad['key']=$key;ck(is_wp_error($c->content_set_meta($bad))&&$GLOBALS['metadata']===$baseline,'Original sensitive/protected content policy preserved');}
+echo 'CONTENT_SINGLE_ROW_CONTRACT_VERIFIED'.PHP_EOL;
