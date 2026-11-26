@@ -45,7 +45,7 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 			'path' => array( 'type' => 'array', 'minItems' => 2, 'items' => array( 'type' => array( 'string', 'integer' ) ) ), 'value' => $this->json_value_schema(),
 		) ), array( 'query_id', 'expected_sha256', 'schema_sha256', 'path', 'value' ) ) );
 		$this->add_ability( 'jetengine/resource-dependencies', 'Inspect Native Resource Dependencies', 'resource_dependencies', array( $this, 'can_read_taxonomy_definition' ), $this->schema( array(
-			'root' => array( 'type' => 'string' ), 'snapshot_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
+			'root' => array( 'type' => 'string' ), 'snapshot_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ), 'include_diagnostics' => array( 'type' => 'boolean', 'default' => false ),
 		), array() ) );
 		$this->add_ability( 'jetengine/resource-discover', 'Discover Native Resource Families', 'resource_discover', array( $this, 'can_read_taxonomy_definition' ) );
 		$this->add_ability( 'jetengine/resource-inventory', 'Inventory Native Resource Family', 'resource_inventory', array( $this, 'can_read_taxonomy_definition' ), $this->schema( array(
