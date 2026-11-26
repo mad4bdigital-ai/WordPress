@@ -22,8 +22,8 @@ final class MAD4B_SCP_Site_Profile {
 function home_url($p){return 'https://fixture.invalid'.$p;}
 function wp_get_environment_type(){return 'staging';}
 function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
-function get_posts($q){return $GLOBALS['by_type'][$q['post_type']]??[];}
-function get_post_meta($id,$key,$single=true){$v=$GLOBALS['meta'][$id][$key]??'';return $single?$v:($key===MAD4B_Transport_PDF_Meta_Review_V2::FIELD&&isset($GLOBALS['duplicate'][$id])?[$v,$v]:[$v]);}
+function get_posts($q){if($q['post_type']==='transportations')$GLOBALS['source_query']=$q;return $GLOBALS['by_type'][$q['post_type']]??[];}
+function get_post_meta($id,$key,$single=true){$v=$GLOBALS['meta'][$id][$key]??'';return $single?$v:(($key===MAD4B_Transport_PDF_Meta_Review_V2::FIELD&&isset($GLOBALS['duplicate'][$id])||isset($GLOBALS['identity_duplicate'][$id][$key]))?[$v,$v]:[$v]);}
 function get_post_status($id){return 'draft';}
 function apply_filters($name,$v,...$args){
  if($name==='wpml_active_languages')return ['en'=>[]];
@@ -37,7 +37,7 @@ foreach($source['rows'] as $row){
  if($row['city']!=='Cairo')continue;
  $i++;$GLOBALS['by_type']['transportations'][]=$i;
  $v=$row['vehicle_rates_unverified'];[$v['hiace'],$v['luxury_7_seats']]=[$v['luxury_7_seats'],$v['hiace']];
- $GLOBALS['meta'][$i]=[$c::FIELD=>$v,$c::KEY_FIELD=>$row['source_key'],$c::LANG_FIELD=>'en',$c::SHA_FIELD=>$source['source_sha256']];
+ $GLOBALS['meta'][$i]=[$c::FIELD=>$v,$c::KEY_FIELD=>$row['source_key'],$c::LANG_FIELD=>'en',$c::SHA_FIELD=>$source['source_sha256'],$c::PROVIDER_FIELD=>'self'];
 }
 $GLOBALS['meta'][700]=['source_post_id'=>101];
 $GLOBALS['meta'][800]=['related_transportations_id'=>'101|999'];
@@ -94,3 +94,29 @@ class ConcurrentDB extends FixtureDB {
 }
 $GLOBALS['wpdb']=new ConcurrentDB();$obs=$c::review_storage();
 ck(in_array(['issue'=>'logical_review_changed_during_storage_observation'],$obs['issues'],true)&&!$obs['atomic_snapshot_verified'],'concurrent logical changes reported');
+
+$GLOBALS['meta'][101][$c::FIELD]['bus']=$entry['before']['bus'];
+$GLOBALS['wpdb']=new FixtureDB();
+$GLOBALS['meta'][101][$c::SHA_FIELD]=str_repeat('0',64);
+$p=$c::review($source);
+ck(count($p['entries'])===12&&in_array(['post_id'=>101,'issue'=>'source_identity_conflict'],$p['issues'],true),'wrong document identity visible');
+$GLOBALS['meta'][101][$c::SHA_FIELD]=$source['source_sha256'];
+$GLOBALS['meta'][101][$c::PROVIDER_FIELD]='supplier';
+$p=$c::review($source);
+ck(count($p['entries'])===12&&in_array(['post_id'=>101,'issue'=>'source_identity_conflict'],$p['issues'],true),'foreign provider excluded and reported');
+$GLOBALS['meta'][101][$c::PROVIDER_FIELD]='self';
+$GLOBALS['identity_duplicate'][101][$c::KEY_FIELD]=true;
+$p=$c::review($source);
+ck(count($p['entries'])===12&&in_array(['post_id'=>101,'issue'=>'source_identity_conflict'],$p['issues'],true),'duplicate source identity rejected');
+unset($GLOBALS['identity_duplicate']);
+$provider=$c::provider_review();
+ck($provider['candidate_count']===13&&!$provider['issues']&&!$provider['provider_ready']&&!$provider['execution_eligible']&&in_array('NATIVE_STORAGE_OBSERVATION_UNAVAILABLE',$provider['blockers'],true),'missing original storage observation remains blocked');
+if(!class_exists("MAD4B_SCP_Schema",false)){
+final class MAD4B_SCP_Schema {
+ public static function wordpress_typed_storage_status(){return ['contract'=>'mad4b.wordpress-typed-storage-observation.v1','ready'=>true,'authorizing'=>false,'observation_sha256'=>str_repeat('a',64)];}
+}}
+$provider=$c::provider_review();
+ck($provider['physical_storage_observation_sha256']===str_repeat('a',64)&&!in_array('NATIVE_STORAGE_OBSERVATION_UNAVAILABLE',$provider['blockers'],true)&&!$provider['authorizing']&&!$provider['execution_eligible']&&!$provider['provider_ready'],'physical observation does not confer provider authority');
+ck($provider['provider_review_sha256']===$c::provider_review()['provider_review_sha256'],'provider review deterministic');
+
+ck($GLOBALS['source_query']['meta_query']['relation']==='OR'&&$GLOBALS['source_query']['meta_query'][0]['key']===$c::SHA_FIELD&&$GLOBALS['source_query']['meta_query'][1]['key']===$c::KEY_FIELD&&count($GLOBALS['source_query']['meta_query'][1]['value'])===13,'discovery includes exact keys independent of document hash');

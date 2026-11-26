@@ -53,3 +53,21 @@ The present company.resource.cas.apply provider deliberately excludes commercial
 The PDF metadata review now verifies the full bundled source content, not merely a caller-supplied PDF SHA claim. Its optional review_storage() method observes the single physical postmeta row, checks that WordPress typed values round-trip exactly to the stored PHP serialization, and binds the exact two-column exchange to the original document row. It records meta_id, post ID, field, raw before/after SHA256 and the inverse rollback comparison digests. It rejects unrelated cell edits, missing or duplicate rows, storage drift and noncanonical bytes. A repeat logical observation detects some concurrent changes but is not an atomic storage snapshot.
 
 This is an evidence contract, not a CAS apply adapter. The original company.resource.cas.apply remains scalar, tenant-owned and noncommercial; no manifest, grant, executor, signing key, admission rule or independent verifier was changed. Before commercial execution, the original provider needs an admitted typed-storage contract, transactional executor-time comparison, complete dependency review, independent postimage and rollback qualification, and its own exact original authorization. No new live observation or backup is claimed. Historical backups and previous receipts remain untouched.
+
+### Commercial provider qualification review (read-only)
+
+The WP-CLI review discovers Cairo candidates by source key as well as by
+document SHA; a wrong hash must not silently exclude a matching source row.
+The document hash, source key, editorial language and self provider identity
+must each have exactly one matching metadata value. Conflicting identity
+rows are reported rather than used. Source discovery is bounded at 2048
+candidates; explicit dependent-rate scans remain the prior limited-scope
+review. The provider_review() method references the original SCP native
+typed storage observation when available, and records source/storage
+digests and unresolved qualification blockers. Neither the observation
+nor this review is an apply plan, commercial grant or independent receipt.
+The scalar rate_title CAS manifest, registered providers, original
+authority and live data remain unchanged. Seven additional hermetic checks
+passed; native WordPress query behavior and live identity coverage have not
+been rerun for this revision. Actual commercial owner operation and
+complete dependency coverage still require qualification.

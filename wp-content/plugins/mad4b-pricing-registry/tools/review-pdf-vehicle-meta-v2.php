@@ -5,6 +5,7 @@ final class MAD4B_Transport_PDF_Meta_Review_V2 {
  const FIELD='_mad4b_transfer_pdf_2026_raw_vehicles';
  const SHA_FIELD='_mad4b_transfer_pdf_2026_sha256';
  const KEY_FIELD='_mad4b_transfer_pdf_2026_source_key';
+ const PROVIDER_FIELD='_mad4b_transfer_pdf_2026_provider_id';
  const LANG_FIELD='_mad4b_transfer_pdf_2026_editorial_language';
  public static function ids($raw):array {
   if(is_string($raw)){ $d=json_decode($raw,true);$raw=is_array($d)?$d:preg_split('/[,|]/',$raw); }
@@ -28,10 +29,27 @@ final class MAD4B_Transport_PDF_Meta_Review_V2 {
   $site=['site_uuid'=>MAD4B_SCP_Site_Profile::site_uuid(),'origin'=>home_url('/'),'environment'=>wp_get_environment_type()];
   $query=['post_status'=>['draft','publish','pending','private'],'posts_per_page'=>-1,'fields'=>'ids','suppress_filters'=>true,'no_found_rows'=>true,'orderby'=>'ID','order'=>'ASC'];
   $entries=[];$seen=[];$issues=[];$affected=[];$languages=[];
-  $ids=get_posts($query+['post_type'=>'transportations','meta_key'=>self::SHA_FIELD,'meta_value'=>$sha]);
-  foreach($ids as $id){
-   $key=get_post_meta($id,self::KEY_FIELD,true);if(!isset($expected[$key]))continue;
-   $lang=(string)get_post_meta($id,self::LANG_FIELD,true);
+  // Discover both claimed source rows and matching source keys, so a wrong
+  // document hash cannot silently hide an otherwise relevant candidate.
+  $ids=get_posts(array_replace($query,['post_type'=>'transportations','posts_per_page'=>2049,
+   'meta_query'=>['relation'=>'OR',
+    ['key'=>self::SHA_FIELD,'value'=>$sha],
+    ['key'=>self::KEY_FIELD,'value'=>array_keys($expected),'compare'=>'IN']]]));
+  if(count($ids)>2048)throw new RuntimeException('source_review_scope_limit');
+  foreach(array_unique($ids) as $id){
+   $key=get_post_meta($id,self::KEY_FIELD,true);
+   if(!is_string($key)||!isset($expected[$key])){
+    // A claimed PDF row with an unknown key is not a verified non-Cairo row.
+    $known=array_column($source['rows'],'source_key');
+    if(!is_string($key)||!in_array($key,$known,true))$issues[]=['post_id'=>$id,'issue'=>'unknown_source_key'];
+    continue;
+   }
+   $lang=get_post_meta($id,self::LANG_FIELD,true);
+   $identity_valid=is_string($lang)&&$lang!=='';
+   foreach([self::KEY_FIELD=>$key,self::LANG_FIELD=>$lang,self::SHA_FIELD=>$sha,self::PROVIDER_FIELD=>'self'] as $field=>$value){
+    if(!is_string($value)||get_post_meta($id,$field,false)!==[$value])$identity_valid=false;
+   }
+   if(!$identity_valid){$issues[]=['post_id'=>$id,'issue'=>'source_identity_conflict'];continue;}
    $wpml=apply_filters('wpml_post_language_details',null,$id);
    $identity=$key.'|'.$lang;
    if($lang===''||!is_array($wpml)||($wpml['language_code']??null)!==$lang||isset($seen[$identity]))$issues[]=['post_id'=>$id,'issue'=>'translation_identity'];
@@ -125,6 +143,34 @@ final class MAD4B_Transport_PDF_Meta_Review_V2 {
    'independent_readback_required'=>true,'atomic_snapshot_verified'=>false,
    'commercial_write_provider_qualified'=>false,'authorizing'=>false,'mutation_performed'=>false];
   $out['storage_review_sha256']=hash('sha256',wp_json_encode($out,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+  return $out;
+ }
+
+ /** Read-only provider qualification input; does not produce an apply plan.
+  * The existing scalar CAS manifest is deliberately not reused.
+  */
+ public static function provider_review():array {
+  $review=self::review_storage();
+  $physical=is_callable(['MAD4B_SCP_Schema','wordpress_typed_storage_status'])
+   ?MAD4B_SCP_Schema::wordpress_typed_storage_status():null;
+  $blockers=['EXACT_COMMERCIAL_PROVIDER_NOT_ADMITTED','INDEPENDENT_ORIGINAL313_REQUIRED',
+   'ATOMIC_LIVE_SNAPSHOT_NOT_VERIFIED','COMPLETE_DEPENDENCY_SCOPE_NOT_VERIFIED'];
+  if($review['issues'])$blockers[]='SOURCE_REVIEW_CONFLICT';
+  if(!is_array($physical)||($physical['ready']??false)!==true||
+     ($physical['contract']??null)!=='mad4b.wordpress-typed-storage-observation.v1'||
+     ($physical['authorizing']??null)!==false||
+     !preg_match('/^[a-f0-9]{64}$/D',(string)($physical['observation_sha256']??'')))
+   $blockers[]='NATIVE_STORAGE_OBSERVATION_UNAVAILABLE';
+  $out=['contract'=>'mad4b.transport-pdf-commercial-provider-review.v1',
+   'site'=>$review['site'],'source_sha256'=>$review['source_sha256'],
+   'storage_review_sha256'=>$review['storage_review_sha256'],
+   'physical_storage_observation_sha256'=>$physical['observation_sha256']??null,
+   'candidate_count'=>count($review['rows']),'issues'=>$review['issues'],
+   'dependency_reference_scope'=>$review['reference_scope'],
+   'transport_rate_refs'=>$review['transport_rate_refs'],'tour_rate_refs'=>$review['tour_rate_refs'],
+   'blockers'=>$blockers,'provider_ready'=>false,'execution_eligible'=>false,
+   'authorizing'=>false,'mutation_performed'=>false];
+  $out['provider_review_sha256']=hash('sha256',wp_json_encode($out,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
   return $out;
  }
 
