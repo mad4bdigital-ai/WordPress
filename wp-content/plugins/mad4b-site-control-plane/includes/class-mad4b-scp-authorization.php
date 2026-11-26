@@ -17,6 +17,7 @@ final class MAD4B_SCP_Authorization {
 
 	private static $booted = false;
 	private static $execution_callback_started = array();
+	private static $execution_callback_evidence = array();
 	private static $trusted_execution_boundaries = array();
     /** Ephemeral proof minted ONLY inside the existing governed callback. */
     private static $operation_claim_in_callback = array();
@@ -90,6 +91,7 @@ final class MAD4B_SCP_Authorization {
 		$ability_name = (string) $ability_name;
 		if ( '' !== $ability_name ) {
 			self::$execution_callback_started[ $ability_name ] = false;
+			unset(self::$execution_callback_evidence[$ability_name]);
 			unset( self::$remote_permission_denial_codes[ $ability_name ] );
 		}
 	}
@@ -104,6 +106,31 @@ final class MAD4B_SCP_Authorization {
 		return '' !== $ability_name && ! empty( self::$execution_callback_started[ $ability_name ] );
 	}
 
+	/** Request-local evidence only. Never used for authority or replay admission. */
+	private static function capture_execution_callback_evidence(string $name,$result,array $evidence):void {
+		if(!self::execution_callback_started($name)||!is_callable(['MAD4B_SCP_Transport_Context','bounded_write_dispatch_active_for'])||
+			!MAD4B_SCP_Transport_Context::bounded_write_dispatch_active_for($name))return;
+		if(array_key_exists($name,self::$execution_callback_evidence)){self::$execution_callback_evidence[$name]=null;return;}
+		self::$execution_callback_evidence[$name]=null;
+		$r=$evidence['execution_receipt']??null;
+		if(!is_array($r)||($r['ability']??null)!==$name||!is_string($evidence['execution_attempt_sha256']??null)||
+			!preg_match('/^[a-f0-9]{64}$/D',$evidence['execution_attempt_sha256']))return;
+		$json=wp_json_encode($result,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+		if(!is_string($json)||strlen($json)>262144)return;
+		self::$execution_callback_evidence[$name]=['result_sha256'=>hash('sha256',$json),'evidence'=>$evidence];
+	}
+
+	/** Single consumption in the same active dispatch scope; leave a tombstone. */
+	public static function take_execution_callback_evidence(string $name,$result):?array {
+		if(!self::execution_callback_started($name)||!is_callable(['MAD4B_SCP_Transport_Context','bounded_write_dispatch_active_for'])||
+			!MAD4B_SCP_Transport_Context::bounded_write_dispatch_active_for($name))return null;
+		$stored=self::$execution_callback_evidence[$name]??null;
+		self::$execution_callback_evidence[$name]=null;
+		if(!is_array($stored)||is_wp_error($result))return null;
+		$json=wp_json_encode($result,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+		return is_string($json)&&strlen($json)<=262144&&hash_equals($stored['result_sha256'],hash('sha256',$json))?$stored['evidence']:null;
+	}
+
 	public static function remote_permission_denial_code( $ability_name ) {
 		$ability_name = (string) $ability_name;
 		// Request-local, ability-scoped diagnostic only. No ticket or OAuth evidence is exposed.
@@ -115,6 +142,7 @@ final class MAD4B_SCP_Authorization {
 		$ability_name = (string) $ability_name;
 		if ( '' !== $ability_name ) {
 			unset( self::$execution_callback_started[ $ability_name ] );
+			unset(self::$execution_callback_evidence[$ability_name]);
 			unset( self::$remote_permission_denial_codes[ $ability_name ] );
 		}
 	}
@@ -135,6 +163,7 @@ final class MAD4B_SCP_Authorization {
 			if ( $started ) return new WP_Error( 'mad4b_request_scope_execution_active', 'An execution callback observation is still active at the request boundary.' );
 		}
 		self::$execution_callback_started = array();
+		self::$execution_callback_evidence = array();
 		self::$remote_permission_denial_codes = array();
         self::$operation_claim_in_callback = array();
 		return true;
@@ -720,8 +749,10 @@ final class MAD4B_SCP_Authorization {
 				MAD4B_SCP_Authorization::finalize_execution_claim( $claim, $fault );
 				return $fault;
 			}
-			$final = MAD4B_SCP_Authorization::finalize_execution_claim( $claim, $result );
+			$evidence=null;
+			$final = MAD4B_SCP_Authorization::finalize_execution_claim( $claim, $result, $evidence );
 			if ( is_wp_error( $final ) ) return $final;
+			if(is_array($evidence))self::capture_execution_callback_evidence($name,$result,$evidence);
 			return $result;
 		};
 		if ( ! isset( $args['meta']['mcp'] ) || ! is_array( $args['meta']['mcp'] ) ) $args['meta']['mcp'] = array();

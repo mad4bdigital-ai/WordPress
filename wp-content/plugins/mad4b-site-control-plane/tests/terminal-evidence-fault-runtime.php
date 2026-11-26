@@ -33,6 +33,7 @@ class MAD4B_SCP_Execution_Receipt {
 		if ( self::$fail ) return new WP_Error( 'fixture_execution_receipt_store_unavailable', 'fixture' );
 		return array(
 			'receipt_sha256' => hash( 'sha256', 'execution-receipt|' . (string) $terminal['receipt_sha256'] ),
+			'ability' => $claim['ability'],
 			'signature_state' => 'verified',
 		);
 	}
@@ -193,5 +194,27 @@ $check($evidence===null,'failed receipt build never hands off receipt');
 MAD4B_SCP_Execution_Receipt::$fail=false;MAD4B_SCP_Audit::reset();$evidence=['stale'=>true];
 $check(true===MAD4B_SCP_Authorization::finalize_execution_claim($claim,new WP_Error('fixture_failed'),$evidence)&&$evidence===null&&MAD4B_SCP_Audit::$calls===0,'provider failure clears handoff without producing success evidence');
 echo "TERMINAL_EVIDENCE_HANDOFF_CASES: 6/6 PASS\n";
+
+// Exercise the private evidence-only collector, not the authorization path.
+class MAD4B_SCP_Transport_Context {
+    public static $target='';
+    public static function bounded_write_dispatch_active_for($name){return self::$target===$name;}
+}
+MAD4B_SCP_Audit::reset();MAD4B_SCP_Authorization::finalize_execution_claim($claim,$result,$evidence);
+$capture=new ReflectionMethod(MAD4B_SCP_Authorization::class,'capture_execution_callback_evidence');$capture->setAccessible(true);
+$name=$claim['ability'];$put=static fn()=>$capture->invoke(null,$name,$result,$evidence);
+$take=static fn($value)=>MAD4B_SCP_Authorization::take_execution_callback_evidence($name,$value);
+$begin=static function()use($name){MAD4B_SCP_Authorization::begin_execution_callback_observation($name);MAD4B_SCP_Authorization::mark_execution_callback_started($name);};
+$begin();$put();$check($take($result)===null,'unbound transport has no evidence');
+MAD4B_SCP_Transport_Context::$target=$name;$begin();$put();
+$check($take($result)===$evidence&&$take($result)===null,'exact result consumes evidence once');
+$begin();$put();$check($take(['updated'=>false])===null&&$take($result)===null,'different result consumes and rejects evidence');
+$begin();$put();$put();$check($take($result)===null,'multiple completions cannot be attributed to one result');
+$begin();$put();MAD4B_SCP_Authorization::clear_execution_callback_observation($name);$check($take($result)===null,'cleared observation loses evidence');
+$begin();$put();MAD4B_SCP_Authorization::begin_execution_callback_observation($name);MAD4B_SCP_Authorization::mark_execution_callback_started($name);$check($take($result)===null,'new observation cannot inherit old evidence');
+$begin();$put();MAD4B_SCP_Transport_Context::$target='fixture/other';$check($take($result)===null,'different transport cannot consume evidence');
+MAD4B_SCP_Authorization::clear_execution_callback_observation($name);
+echo "SCOPED_RECEIPT_HANDOFF_CASES: 7/7 PASS\n";
+
 
 echo "mad4b.terminal-evidence-fault.runtime.v2: PASS\n";
