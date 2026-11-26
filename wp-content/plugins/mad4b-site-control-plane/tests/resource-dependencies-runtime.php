@@ -69,3 +69,11 @@ foreach($d['cyclic_group_plans'] as $cycle){
     echo 'CYCLE_BASE='.wp_json_encode(array('members'=>$cycle['members'],'base_order'=>$cycle['hypothetical_base_order'],'prerequisites'=>count($cycle['prerequisite_groups']))).PHP_EOL;
 }
 echo 'GROUP_SUMMARY='.wp_json_encode($summary).PHP_EOL;
+$expression=MAD4B_SCP_Dynamic_Expression_Intelligence::census();
+rd_check(!is_wp_error($expression)&&array_sum(array_column($expression['families'],'references'))===$d['expression_reference_count'],'expression census agrees with graph');
+rd_check(array_sum($d['expression_reference_states'])===$d['expression_reference_count']&&!$d['expression_candidates_runtime_verified'],'expression candidates classified without runtime claim');
+rd_check($d['family_node_counts']['elementor_template']===$expression['families']['elementor_template']['resources'],'all readable native templates included');
+rd_check(isset($d['edge_families']['elementor_template->smart_filter'],$d['edge_families']['elementor_template->listing']),'template widget dependencies discovered');
+$g=MAD4B_SCP_Resource_Dependencies::group_plan(array('a','b','c'),array(array('from'=>'a','to'=>'b','evidence'=>'dynamic_expression_reference_candidate'),array('from'=>'c','to'=>'a')));
+$by=array();foreach($g['groups'] as $group)foreach($group['members'] as $n)$by[$n]=$group;
+rd_check(in_array('expression_runtime_review',$by['a']['review_reasons'],true)&&in_array('prerequisite_group_review',$by['c']['review_reasons'],true),'expression candidate review propagates');

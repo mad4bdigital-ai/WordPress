@@ -9,7 +9,7 @@ final class MAD4B_SCP_Resource_Portable_Identity {
 		$basis = 'unresolved'; $parts = array();
 		if ( in_array( $family, array('post_type','taxonomy','options_page','content_type','data_store','jetengine_setting','jetengine_module'), true ) && is_string($slug) && '' !== $slug ) {
 			$basis = 'native_slug_candidate'; $parts = array($slug);
-		} elseif ( in_array( $family, array('listing','component','smart_filter'), true ) && is_string($slug) && '' !== $slug && is_string($language) && '' !== $language ) {
+		} elseif ( in_array( $family, array('listing','component','smart_filter','elementor_template'), true ) && is_string($slug) && '' !== $slug && is_string($language) && '' !== $language ) {
 			$basis = 'localized_post_slug_candidate'; $parts = array($slug,$language,$subtype);
 		} elseif ( in_array( $family, array('query','relation','glossary','meta_box'), true ) && is_string($name) && '' !== trim($name) ) {
 			$basis = 'label_only_candidate'; $parts = array($name,$subtype);
@@ -28,7 +28,7 @@ final class MAD4B_SCP_Resource_Portable_Identity {
 			$sha=$page['snapshot_sha256']; $offset=$page['next_offset'];
 			foreach($page['items'] as $row) {
 				$lang=null;
-				if(in_array($family,array('listing','component','smart_filter'),true)) {
+				if(in_array($family,array('listing','component','smart_filter','elementor_template'),true)) {
 					$post=get_post((int)$row['id']);
 					if(!$post) return new WP_Error('portable_snapshot_changed','Post no longer exists.');
 					$lang=defined('ICL_SITEPRESS_VERSION') ? apply_filters('wpml_element_language_code',null,array('element_id'=>$post->ID,'element_type'=>'post_'.$post->post_type)) : 'not_localized';

@@ -1,6 +1,7 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) exit;
 require_once __DIR__ . '/class-mad4b-scp-resource-registry.php';
+require_once __DIR__ . '/class-mad4b-scp-dynamic-expression-intelligence.php';
 
 /** Local definition references; not a cross-site identity or execution contract. */
 final class MAD4B_SCP_Resource_Dependencies {
@@ -42,6 +43,16 @@ final class MAD4B_SCP_Resource_Dependencies {
 				$signals['dynamic_bindings'] += is_array( $s['__dynamic__'] ?? null ) ? count( $s['__dynamic__'] ) : 0;
 			}
 			if ( is_array( $n['elements'] ?? null ) ) self::widgets( $edges, $from, $n['elements'], $widget_contracts, $signals, $p . '.elements' );
+		}
+	}
+	/** Expression references are observed candidates, not proven active runtime dependencies. */
+	private static function expressions(array &$edges,$key,$value,array $registry,$manager,array &$signals,$prefix) {
+		$r=MAD4B_SCP_Dynamic_Expression_Intelligence::scan($value,$registry,$manager);
+		$signals['expression_opaque']+=$r['opaque_count'];
+		$signals['expression_unresolved_value']+=$r['unresolved_reference_count'];
+		foreach($r['references'] as $i=>$ref){
+			// Structured path retains escaped keys and occurrence index, even for composite strings.
+			self::edge($edges,$key,$ref['family'],'id',$ref['local_id'],$prefix.':'.wp_json_encode($ref['path']).'#'.$i,'dynamic_expression_reference_candidate');
 		}
 	}
 	/** Dependency-first ordering of observed local edges only. Residual includes cycles and their consumers. */
@@ -98,11 +109,12 @@ final class MAD4B_SCP_Resource_Dependencies {
 		};
 		foreach ( $ordered['cycles'] as $members ) $register( $members, true );
 		foreach ( $nodes as $n ) if ( ! isset( $owners[$n] ) ) $register( array( $n ), false );
-		$links = array(); $binding_candidates = 0; $unknown_internal = 0;
+		$links = array(); $binding_candidates = 0; $unknown_internal = 0; $expression_review=array();
 		foreach ( $edges as $e ) {
 			$a = $e['from'] ?? ''; $b = $e['to'] ?? null;
 			if ( ! isset( $owners[$a] ) ) continue;
 			$g = $owners[$a];
+			if(($e['evidence']??'')==='dynamic_expression_reference_candidate')$expression_review[$g]=true;
 			if ( null === $b || ! isset( $owners[$b] ) ) {
 				if ( 'registered_wordpress_object_outside_inventory' === ( $e['state'] ?? '' ) ) ++$groups[$g]['external_object_references'];
 				else $groups[$g]['unresolved_references'][] = $e;
@@ -134,6 +146,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 				$r['prerequisite_groups'] = array_keys($r['prerequisite_groups']); sort($r['prerequisite_groups'], SORT_STRING);
 				$reasons = array();
 				if ( $r['cyclic'] ) $reasons[] = 'native_cycle_split_unqualified';
+				if(isset($expression_review[$g]))$reasons[]='expression_runtime_review';
 				if ( $r['unresolved_references'] ) $reasons[] = 'unresolved_reference';
 				if ( $r['external_object_references'] ) $reasons[] = 'external_provider_review';
 				foreach ( $r['prerequisite_groups'] as $dep ) if ( isset($blocked[$dep]) ) { $reasons[] = 'prerequisite_group_review'; break; }
@@ -160,7 +173,9 @@ final class MAD4B_SCP_Resource_Dependencies {
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'dependency_access_denied', 'Administrator required.' );
 		$registry = MAD4B_SCP_Resource_Registry::discover(); if ( is_wp_error( $registry ) ) return $registry;
 		$nodes = array(); $slugs = array(); $edges = array(); $coverage = array(); $snapshots = array();
-		$signals = array( 'provider_references'=>array(), 'dynamic_bindings'=>0 );
+		$signals = array( 'provider_references'=>array(), 'dynamic_bindings'=>0, 'expression_opaque'=>0, 'expression_unresolved_value'=>0 );
+		$expression_registry=MAD4B_SCP_Dynamic_Expression_Intelligence::registry();
+		$expression_manager=class_exists('Elementor\\Plugin',false)?\Elementor\Plugin::$instance->dynamic_tags:null;
 		$widget_contracts = array();
 		if ( function_exists('jet_smart_filters') && class_exists('\\Elementor\\Plugin',false) && isset( \Elementor\Plugin::$instance->widgets_manager ) ) {
 			foreach ( \Elementor\Plugin::$instance->widgets_manager->get_widget_types() as $name=>$w ) {
@@ -211,6 +226,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 				if ( $nodes[$key]['definition_sha256'] !== hash( 'sha256', serialize( $r ) ) ) return new WP_Error( 'dependency_snapshot_changed', 'Query changed during observation.' );
 				$a = self::decoded( $r['args'] ); $type = $a['query_type'] ?? '';
 				$b = $a[$type] ?? array(); $dynamic = $a['__dynamic_' . $type] ?? array();
+				self::expressions($edges,$key,$dynamic,$expression_registry,$expression_manager,$signals,'query_dynamic');
 				if ( ! is_array( $b ) ) continue;
 				if ( 'posts' === $type && empty( $dynamic['post_type'] ) ) foreach ( (array) ( $b['post_type'] ?? array() ) as $i=>$v ) self::edge( $edges, $key, 'post_type', 'slug', $v, 'posts.post_type.' . $i, 'query_post_type_control' );
 				if ( 'terms' === $type && empty( $dynamic['taxonomy'] ) ) foreach ( (array) ( $b['taxonomy'] ?? array() ) as $i=>$v ) self::edge( $edges, $key, 'taxonomy', 'slug', $v, 'terms.taxonomy.' . $i, 'query_taxonomy_control' );
@@ -239,7 +255,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 			$coverage[$family] = 'selected_native_definition_references';
 		}
 		foreach ( $nodes as $key=>$row ) {
-			$family = $row['family']; if ( ! in_array( $family, array( 'listing', 'component', 'smart_filter' ), true ) ) continue;
+			$family = $row['family']; if ( ! in_array( $family, array( 'listing', 'component', 'smart_filter', 'elementor_template' ), true ) ) continue;
 			$id = (int) $row['id']; $meta = get_post_meta( $id ); $post = get_post( $id );
 			unset( $meta['_edit_lock'], $meta['_edit_last'] ); ksort( $meta, SORT_STRING );
 			if ( ! $post || $row['definition_sha256'] !== hash( 'sha256', serialize( array( $post->post_title, $post->post_name, $post->post_status, $post->post_content, $meta ) ) ) ) return new WP_Error( 'dependency_snapshot_changed', 'Post changed during observation.' );
@@ -253,7 +269,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 			} else {
 				$page = self::decoded( $meta['_elementor_page_settings'][0] ?? array() );
 				$data = self::decoded( $meta['_listing_data'][0] ?? array() );
-				if ( is_array( $page ) && is_array( $data ) ) {
+				if ( 'elementor_template' !== $family && is_array( $page ) && is_array( $data ) ) {
 					$source = $page['listing_source'] ?? $data['source'] ?? '';
 					if ( ! isset( $page['listing_source'], $data['source'] ) || $page['listing_source'] === $data['source'] ) {
 						if ( 'query' === $source && count( $meta['_query_id'] ?? array() ) === 1 ) self::edge( $edges, $key, 'query', 'id', $meta['_query_id'][0], '_query_id', 'listing_selected_source' );
@@ -263,7 +279,10 @@ final class MAD4B_SCP_Resource_Dependencies {
 					}
 				}
 				$tree = json_decode( (string) ( $meta['_elementor_data'][0] ?? '' ), true );
-				if ( is_array( $tree ) ) self::widgets( $edges, $key, $tree, $widget_contracts, $signals );
+				if ( is_array( $tree ) ) {
+					self::widgets( $edges, $key, $tree, $widget_contracts, $signals );
+					self::expressions($edges,$key,$tree,$expression_registry,$expression_manager,$signals,'elementor_data');
+				}
 			}
 			$coverage[$family] = 'selected_native_definition_references';
 		}
@@ -275,7 +294,7 @@ final class MAD4B_SCP_Resource_Dependencies {
 			if ( ! $matches && 'slug' === $e['selector'] && ( ( 'post_type' === $e['target_family'] && post_type_exists( $e['reference'] ) ) || ( 'taxonomy' === $e['target_family'] && taxonomy_exists( $e['reference'] ) ) ) ) $e['state'] = 'registered_wordpress_object_outside_inventory';
 		} unset( $e );
 		usort( $edges, static fn($a,$b) => strcmp( serialize($a), serialize($b) ) );
-		$graph = array( 'signals' => $signals, 'widget_contracts' => $widget_contracts, 'nodes' => $nodes, 'edges' => $edges, 'coverage' => $coverage, 'family_snapshots' => $snapshots );
+		$graph = array( 'signals' => $signals, 'widget_contracts' => $widget_contracts, 'expression_registry'=>$expression_registry, 'nodes' => $nodes, 'edges' => $edges, 'coverage' => $coverage, 'family_snapshots' => $snapshots );
 		$sha = hash( 'sha256', serialize( $graph ) );
 		if ( isset( $input['snapshot_sha256'] ) && $input['snapshot_sha256'] !== $sha ) return new WP_Error( 'dependency_snapshot_stale', 'Refresh graph observation.' );
 		$root = $input['root'] ?? null;
@@ -288,6 +307,13 @@ final class MAD4B_SCP_Resource_Dependencies {
 		$result['states'] = array_count_values( array_column( $edges, 'state' ) );
 		$result['edge_families'] = array();
 		$result['widget_contract_count'] = count($widget_contracts);
+		$result['expression_reference_states']=array_count_values(array_column(array_filter($edges,static fn($e)=>$e['evidence']==='dynamic_expression_reference_candidate'),'state'));
+		$result['expression_reference_count']=array_sum($result['expression_reference_states']);
+		$result['expression_opaque_count']=$signals['expression_opaque'];
+		$result['expression_unresolved_value_count']=$signals['expression_unresolved_value'];
+		$result['expression_candidates_runtime_verified']=false;
+		$result['family_node_counts']=array_count_values(array_column($nodes,'family'));
+
 		if ( true === ( $input['include_diagnostics'] ?? false ) ) {
 			$result['cycle_groups'] = $order['cycles'];
 			$result['cyclic_group_plans'] = $group_plan['cyclic_groups'];

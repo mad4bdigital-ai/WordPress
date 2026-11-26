@@ -30,3 +30,5 @@ pi_check(is_wp_error($c::inventory(array('family'=>'query','snapshot_sha256'=>st
 $uid=get_current_user_id();wp_set_current_user(0);try{pi_check(is_wp_error($c::inventory(array('family'=>'query'))),'anonymous denied');}finally{wp_set_current_user($uid);}
 echo 'TOTAL='.$total.' STATS='.wp_json_encode($stats).PHP_EOL;
 echo 'PROFILE='.wp_json_encode($p['profile']).PHP_EOL;
+pi_check($c::project('elementor_template',$a,'en')['candidate_key']!==$c::project('elementor_template',$a,'es')['candidate_key'],'template language-specific identity');
+pi_check($c::project('elementor_template',array_replace($a,array('subtype'=>'header')),'en')['candidate_key']!==$c::project('elementor_template',array_replace($a,array('subtype'=>'footer')),'en')['candidate_key'],'template subtype-specific identity');

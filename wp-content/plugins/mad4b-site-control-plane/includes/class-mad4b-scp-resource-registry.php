@@ -30,7 +30,7 @@ final class MAD4B_SCP_Resource_Registry {
 			unset( $meta['_edit_lock'], $meta['_edit_last'] );
 			ksort( $meta, SORT_STRING );
 			// No raw post/meta values returned; hash includes design and settings, not edit locks.
-			$out[] = array( 'id' => (string) $post->ID, 'slug' => $post->post_name, 'name' => $post->post_title, 'subtype' => (string) ( null === $entry ? ( $meta['_filter_type'][0] ?? '' ) : $entry ), 'status' => $post->post_status, 'definition_sha256' => self::digest( array( $post->post_title, $post->post_name, $post->post_status, $post->post_content, $meta ) ) );
+			$out[] = array( 'id' => (string) $post->ID, 'slug' => $post->post_name, 'name' => $post->post_title, 'subtype' => (string) ( null === $entry ? ( 'elementor_library' === $post_type ? ( $meta['_elementor_template_type'][0] ?? '' ) : ( $meta['_filter_type'][0] ?? '' ) ) : $entry ), 'status' => $post->post_status, 'definition_sha256' => self::digest( array( $post->post_title, $post->post_name, $post->post_status, $post->post_content, $meta ) ) );
 		}
 		return $out;
 	}
@@ -98,6 +98,9 @@ final class MAD4B_SCP_Resource_Registry {
 				$d['registered_providers'] = array_keys( $f->providers->get_providers() );
 				$list[] = $d;
 			}
+		}
+		if ( class_exists( 'Elementor\\Plugin', false ) && post_type_exists( 'elementor_library' ) ) {
+			$list[] = self::declaration( 'elementor_template', 'elementor', 'wordpress_post_and_meta', static function() { return self::posts( 'elementor_library' ); } );
 		}
 		return apply_filters( 'mad4b_scp_resource_family_declarations', $list );
 	}
