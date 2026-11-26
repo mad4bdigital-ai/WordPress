@@ -31,7 +31,7 @@ def validate(snapshot,identity):
 def connection_profile_payload():
     resolver=HERE.parents[2]/'wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-database-endpoint-resolver.php'
     source=resolver.read_text().removeprefix('<?php')
-    return source+'\n'+(HERE/'database-connection-profile-read.php').read_text().removeprefix('<?php')
+    return source+'\n'+(HERE/'database-established-peer.php').read_text().removeprefix('<?php')+'\n'+(HERE/'database-connection-profile-read.php').read_text().removeprefix('<?php')
 
 def _collect_fixed(identity,policy,binding,kind):
     files={"native":"database-provider-read.php","jet_storage":"database-jet-table-read.php","components":"database-component-read.php","database_endpoint":"database-endpoint-read.php","database_connection_profile":"database-connection-profile-read.php"}
