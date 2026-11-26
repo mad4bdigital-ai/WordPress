@@ -106,11 +106,16 @@ require __DIR__.'/../includes/class-mad4b-scp-activity-source-reconciliation.php
 // Storage observer fixture double. Actual row identity is qualified by the native WP fixture.
 class MAD4B_SCP_Database_Transaction_Guard {}
 class MAD4B_SCP_Resource_Registry {
- static $row_generation=1;static $available=true;
+ static function observe_post_meta_row($id,$field,$mid){
+  $r=self::observe_native_field_parity($id,$field);
+  return ['state'=>'PHYSICAL_ROW_SAMPLE_OBSERVED','row'=>['identity_sha256'=>$mid===900?$r['storage_row_identity_sha256']:str_repeat('f',64),'row_count'=>1]];
+ }
+
+ static $row_generation=1;static $available=true;static $storage='wordpress_postmeta';
  static function observe_native_field_parity($id,$field){
   if(!self::$available||!isset($GLOBALS['wp_values'][$id][$field])||!is_string($GLOBALS['wp_values'][$id][$field]))return ['state'=>'READBACK_UNAVAILABLE'];
   $value=$GLOBALS['wp_values'][$id][$field];$identity=hash('sha256',serialize([$id,$field,self::$row_generation]));
-  return ['state'=>'SCALAR_VALUE_MATCH','storage'=>'wordpress_postmeta','native_target_fingerprint'=>$identity,'storage_row_identity_sha256'=>$identity,'native_value_sha256'=>hash('sha256',wp_json_encode($value)),'native_state_sha256'=>hash('sha256',wp_json_encode(['exists'=>true,'value'=>$value],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE))];
+  return ['state'=>'SCALAR_VALUE_MATCH','storage'=>self::$storage,'native_target_fingerprint'=>$identity,'storage_row_identity_sha256'=>$identity,'native_value_sha256'=>hash('sha256',wp_json_encode($value)),'native_state_sha256'=>hash('sha256',wp_json_encode(['exists'=>true,'value'=>$value],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE))];
  }
 }
 require __DIR__.'/../includes/class-mad4b-scp-activity-sync-runtime.php';
@@ -497,3 +502,33 @@ ck(!is_wp_error(MAD4B_SCP_Activity_Sync_Runtime::advance(confirmed(scope($id))))
 $done=MAD4B_SCP_Activity_Sync_Runtime::advance(confirmed(scope($id)));
 ck(!is_wp_error($done)&&$done['state']==='complete'&&$GLOBALS['options'][$cpKey]['native_storage_identity_sha256']===$cp['native_storage_identity_sha256']&&$GLOBALS['options'][$cpKey]['sources']!==$cp['sources'],'checkpoint advancement retains identity while updating values');
 echo "ACTIVITY_CHECKPOINT_STORAGE_IDENTITY: 8/8 assertions PASS\n";
+
+// Isolated SQL double: assert the original CAS uses the approved physical row.
+if(!defined('ARRAY_A'))define('ARRAY_A','ARRAY_A');
+function wp_cache_delete($key,$group=''){return true;}
+function do_action($hook,...$args){}
+class Activity_Meta_CAS_Fixture extends MSR02_Atomic_Option_SQL {
+ public $postmeta='wp_postmeta'; public $selected=900;public $writes=0;
+ public function get_results($prepared,$mode){$a=$prepared['args'];return [['meta_id'=>$this->selected,'meta_value'=>$GLOBALS['wp_values'][$a[0]][$a[1]]]];}
+ public function query($prepared){
+  if(strpos($prepared['sql'],'UPDATE wp_postmeta')===false)return parent::query($prepared);
+  $a=$prepared['args'];ck(count($a)===5&&strpos($prepared['sql'],'post_id = %d AND BINARY meta_key = BINARY %s')!==false,'CAS binds post and exact key bytes');
+  if($a[1]!==900||$GLOBALS['wp_values'][$a[2]][$a[3]]!==$a[4])return 0;
+  $GLOBALS['wp_values'][$a[2]][$a[3]]=$a[0];$this->writes++;return 1;
+ }
+}
+$GLOBALS['wpdb']=new Activity_Meta_CAS_Fixture();
+$binding=$method->invoke(null,scope(112));$source=$binding['sources']['wordpress'];
+$expected=MAD4B_SCP_Activity_Sync_Runtime::read_wordpress($source,['biography'],$binding);
+$write=static fn($e)=>MAD4B_SCP_Activity_Sync_Runtime::write_wordpress($source,'biography','New CAS value',$e,$binding);
+$r=$write($expected);ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_sync_wp_native_row_unbound','unbound row rejected');
+$native=MAD4B_SCP_Resource_Registry::observe_native_field_parity(112,'biography');
+$expected['native_storage_row_identity_sha256']=$native['storage_row_identity_sha256'];
+MAD4B_SCP_Resource_Registry::$storage='jetengine_custom_post_meta';
+$r=$write($expected);ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_sync_wp_native_row_changed','core writer rejects custom storage');
+MAD4B_SCP_Resource_Registry::$storage='wordpress_postmeta';
+$GLOBALS['wpdb']->selected=901;
+$r=$write($expected);ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_sync_wp_native_row_changed'&&$GLOBALS['wpdb']->writes===0,'replacement selected before CAS cannot be written');
+$GLOBALS['wpdb']->selected=900;
+$r=$write($expected);ck(!is_wp_error($r)&&$r['fields']['biography']==='New CAS value'&&$GLOBALS['wpdb']->writes===1,'exact selected row CAS succeeds');
+echo "ACTIVITY_APPROVED_NATIVE_ROW_CAS: 4/4 PASS\n";

@@ -513,6 +513,24 @@ check(MAD4B_SCP_Dynamic_Recovery::review_storage_bound_field($replacePrior,'fixt
 update_post_meta($tour,'fixture_identity_replaced','before');
 $secondActivityIdentity=$activityIdentity();
 check($secondActivityIdentity['state']==='ACTIVITY_NATIVE_STORAGE_MATCH'&&$secondActivityIdentity['value_revision']===$firstActivityIdentity['value_revision']&&$secondActivityIdentity['native_target_fingerprint']!==$firstActivityIdentity['native_target_fingerprint'],'activity review detects recreated row even when logical revision matches');
+// Real SQL predicate and registry observation only: no authority stubs and no live data.
+$casKey='fixture_activity_exact_cas';
+$oldMid=add_post_meta($tour,$casKey,'Base',true);check(is_int($oldMid),'activity CAS synthetic row created');
+$oldParity=MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,$casKey);
+$oldSample=MAD4B_SCP_Resource_Registry::observe_post_meta_row($tour,$casKey,$oldMid);
+check($oldSample['state']==='PHYSICAL_ROW_SAMPLE_OBSERVED'&&$oldSample['row']['identity_sha256']===$oldParity['storage_row_identity_sha256'],'activity CAS real row sample matches approved parity identity');
+delete_metadata_by_mid('post',$oldMid);$newMid=add_post_meta($tour,$casKey,'Base',true);
+$newSample=MAD4B_SCP_Resource_Registry::observe_post_meta_row($tour,$casKey,$newMid);
+check($newMid!==$oldMid&&$newSample['row']['identity_sha256']!==$oldSample['row']['identity_sha256'],'activity CAS recreated row differs despite equal bytes');
+$cas=static function($mid,$postId,$key,$old,$new)use($wpdb){return $wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value = %s WHERE meta_id = %d AND post_id = %d AND BINARY meta_key = BINARY %s AND BINARY meta_value = BINARY %s LIMIT 1",$new,$mid,$postId,$key,$old));};
+check($cas($oldMid,$tour,$casKey,'Base','Changed')===0,'activity CAS stale row ID changes no row');
+check($cas($newMid,$rate,$casKey,'Base','Changed')===0&&$cas($newMid,$tour,strtoupper($casKey),'Base','Changed')===0,'activity CAS wrong post and case-altered key change no row');
+check($cas($newMid,$tour,$casKey,'base','Changed')===0,'activity CAS compares exact previous value bytes');
+check($cas($newMid,$tour,$casKey,'Base','Changed')===1,'activity CAS exact SQL predicate changes one synthetic row');
+wp_cache_delete($tour,'post_meta');
+check(get_post_meta($tour,$casKey,true)==='Changed'&&MAD4B_SCP_Resource_Registry::observe_native_field_parity($tour,$casKey)['storage_row_identity_sha256']===$newSample['row']['identity_sha256'],'activity CAS readback preserves physical identity');
+delete_metadata_by_mid('post',$newMid);
+
 
 delete_post_meta($tour,'fixture_identity_replaced');
 

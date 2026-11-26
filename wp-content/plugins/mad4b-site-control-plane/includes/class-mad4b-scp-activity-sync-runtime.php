@@ -194,7 +194,16 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             return self::err( 'mad4b_sync_wp_write_denied', 'Target Meta key is not editable.' );
         if ( strlen( (string) $value ) > 4000 )
             return self::err( 'mad4b_sync_wp_write_unbounded', 'Write field too large.' );
+        $approved_row = $expected['native_storage_row_identity_sha256'] ?? null;
+        if ( !is_string($approved_row) || !preg_match('/^[a-f0-9]{64}$/D',$approved_row) )
+            return self::err('mad4b_sync_wp_native_row_unbound','Expected physical row identity is required.');
+        $native = self::observe_wordpress_storage_identity($source,$field,$binding);
+        if (($native['state']??null)!=='ACTIVITY_NATIVE_STORAGE_MATCH'||($native['storage']??null)!=='wordpress_postmeta'||($native['storage_row_identity_sha256']??null)!==$approved_row)
+            return self::err('mad4b_sync_wp_native_row_changed','Approved core storage row no longer matches.');
         $before = get_post_meta( (int) $binding['entity_id'], $selector, true );
+        if ( !is_string($before) || !isset($expected['fields'][$field]) || $before !== $expected['fields'][$field] ||
+            ($native['native_state_sha256']??null)!==hash('sha256',wp_json_encode(['exists'=>true,'value'=>$before],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)) )
+            return self::err('mad4b_sync_wp_row_cas_changed','Approved field value changed before row CAS.');
         if ( (string) $before !== (string) $value ) {
             // WP update_post_meta(..., $prev_value) does NOT constrain writes
             // when previous value is empty. Use an exact SQL row-level CAS
@@ -207,6 +216,9 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
                 (int) $binding['entity_id'], $selector ), ARRAY_A );
             if ( ! is_array( $rows ) || count( $rows ) !== 1 )
                 return self::err( 'mad4b_sync_wp_meta_row_ambiguous', 'Target Meta key is missing or has duplicate rows; reconcile before mutation.' );
+            $sample = MAD4B_SCP_Resource_Registry::observe_post_meta_row((int)$binding['entity_id'],$selector,(int)$rows[0]['meta_id']);
+            if (($sample['state']??null)!=='PHYSICAL_ROW_SAMPLE_OBSERVED'||($sample['row']['identity_sha256']??null)!==$approved_row||($sample['row']['row_count']??null)!==1)
+                return self::err('mad4b_sync_wp_native_row_changed','Selected CAS row differs from approved physical row.');
             $stored = (string) $rows[0]['meta_value'];
             if ( ! hash_equals( $stored, maybe_serialize( $before ) ) )
                 return self::err( 'mad4b_sync_wp_row_cas_changed', 'Metadata changed since the last WordPress read.' );
@@ -218,8 +230,8 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             // Use byte-sensitive CAS: typical WP database collations are
             // case-insensitive and plain WHERE meta_value=%s is insufficient.
             $updated = $wpdb->query( $wpdb->prepare(
-                "UPDATE {$wpdb->postmeta} SET meta_value = %s WHERE meta_id = %d AND BINARY meta_value = BINARY %s LIMIT 1",
-                maybe_serialize( $clean ), (int) $rows[0]['meta_id'], $stored ) );
+                "UPDATE {$wpdb->postmeta} SET meta_value = %s WHERE meta_id = %d AND post_id = %d AND BINARY meta_key = BINARY %s AND BINARY meta_value = BINARY %s LIMIT 1",
+                maybe_serialize( $clean ), (int) $rows[0]['meta_id'], (int) $binding['entity_id'], $selector, $stored ) );
             if ( 1 !== $updated )
                 return self::err( 'mad4b_sync_wp_row_cas_failed', 'Atomic WordPress Meta row compare-and-set failed.' );
             wp_cache_delete( (int) $binding['entity_id'], 'post_meta' );
@@ -353,7 +365,8 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             'read_only' => true, 'mutation_performed' => false );
     }
     /** Bind new plans to exact native WordPress storage independently of value revision. */
-    private static function plan_storage_identity(array $binding,array $observed) {
+    private static function plan_storage_identity(array $binding,array $observed,?array &$reviews=null) {
+        $reviews=[];
         if(!class_exists('MAD4B_SCP_Resource_Registry'))require_once __DIR__.'/class-mad4b-scp-resource-registry.php';
         if(!class_exists('MAD4B_SCP_Database_Transaction_Guard'))require_once __DIR__.'/class-mad4b-scp-database-transaction-guard.php';
         $identities=[];
@@ -366,6 +379,7 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
                     ($r['native_state_sha256']??null)!==hash('sha256',wp_json_encode(['exists'=>true,'value'=>$value],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)))
                     return self::err('mad4b_sync_native_storage_unqualified','Native source storage cannot be bound to the observed plan value.');
                 $identities[$id][$field]=['selector'=>$r['selector'],'storage'=>$r['storage'],'native_target_fingerprint'=>$r['native_target_fingerprint']];
+                $reviews[$id][$field]=$r;
             }
             if(isset($identities[$id]))ksort($identities[$id],SORT_STRING);
         }
@@ -534,11 +548,11 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             'operation_key' => $operation_key, 'mutation_performed' => true );
     }
     /** Require the exact identity recorded by the approved plan; no legacy backfill. */
-    private static function verify_operation_storage_identity(array $binding,array $observed,array $operation) {
+    private static function verify_operation_storage_identity(array $binding,array $observed,array $operation,?array &$reviews=null) {
         $expected=$operation['native_storage_identity_sha256']??null;
         if(!is_string($expected)||!preg_match('/^[a-f0-9]{64}$/D',$expected))
             return self::err('mad4b_sync_operation_storage_identity_missing','Operation predates native storage binding; independent reconciliation required.');
-        $actual=self::plan_storage_identity($binding,$observed);
+        $actual=self::plan_storage_identity($binding,$observed,$reviews);
         if(is_wp_error($actual))return $actual;
         if(!hash_equals($expected,$actual))return self::err('mad4b_sync_operation_storage_identity_changed','Native storage identity changed since approval.');
         return true;
@@ -641,7 +655,8 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
         $step = $op['steps'][ $i ];
         $obs = self::observe( $binding );
         if ( is_wp_error( $obs ) ) return self::prewrite_failure( $binding, $key, $op, $obs );
-        $identity = self::verify_operation_storage_identity( $binding, $obs, $op );
+        $storage_reviews = null;
+        $identity = self::verify_operation_storage_identity( $binding, $obs, $op, $storage_reviews );
         if ( is_wp_error( $identity ) ) return self::prewrite_failure( $binding, $key, $op, $identity );
         $source = $obs['observations'][ $step['source'] ];
         $dest = $obs['observations'][ $step['destination'] ];
@@ -665,6 +680,12 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             ! isset( $adapter['write'] ) || ! is_callable( $adapter['write'] ) )
             return self::prewrite_failure( $binding, $key, $op,
                 self::err( 'mad4b_sync_writer_not_verified', 'Provider is not certified for conditional writes.' ) );
+        if ( $adapter['write'] === array( __CLASS__, 'write_wordpress' ) ) {
+            $native = $storage_reviews[$step['destination']][$field] ?? array();
+            if ( ($native['storage'] ?? null) !== 'wordpress_postmeta' )
+                return self::prewrite_failure( $binding, $key, $op, self::err('mad4b_sync_wp_native_writer_unqualified','Built-in writer requires qualified core postmeta storage.') );
+            $dest['native_storage_row_identity_sha256'] = $native['storage_row_identity_sha256'];
+        }
         $op['state'] = 'step_inflight'; $op['inflight_step'] = $i;
         $persisted = self::persist_operation( $key, $op, 'mad4b_sync_inflight_journal_unverified' );
         if ( is_wp_error( $persisted ) ) {
