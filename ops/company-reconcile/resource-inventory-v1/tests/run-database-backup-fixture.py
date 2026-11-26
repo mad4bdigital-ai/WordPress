@@ -4,6 +4,7 @@ import hashlib,json,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from database_restore_scope_review import review_fixture
+from database_backup_execution import ARTIFACT,capture,restore
 
 DOCKER='/usr/bin/docker'
 LAB=Path(__file__).with_name('database-independent-restore-lab.sh')
@@ -38,16 +39,20 @@ def run_fixture(directory):
                                    stderr=subprocess.PIPE,timeout=10,check=True)
                 elif ids:raise ValueError('FIXTURE_CLEANUP_ID_MISMATCH')
         return cidfile.read_text().strip()
-    artifact=directory/'fixture.sql.gz'
-    with artifact.open('xb') as out,(directory/'capture.log').open('xb') as err:
-        source=invoke('capture',None,out,err)
-    with artifact.open('rb') as inp,(directory/'restore.log').open('xb') as out,(directory/'restore-error.log').open('xb') as err:
-        restored=invoke('restore',inp,out,err)
+    artifact=directory/ARTIFACT
+    def capture_adapter(out):
+        with (directory/'capture.log').open('xb') as err:
+            return invoke('capture',None,out,err)
+    def restore_adapter(inp):
+        with (directory/'restore.log').open('xb') as out,(directory/'restore-error.log').open('xb') as err:
+            return invoke('restore',inp,out,err)
+    source,verified_artifact=capture(directory,capture_adapter)
+    restored=restore(directory,verified_artifact,restore_adapter)
     result=review_fixture((directory/'capture.log').read_bytes(),(directory/'restore.log').read_bytes(),
                           source,restored,artifact)
     result.update({'lab_source_sha256':hashlib.sha256(script).hexdigest(),
                    'image_id':image,'capture_container_id':source,'restore_container_id':restored,
-                   'live_provider_enrolled':False,'execution_authorized':False})
+                   'artifact_verified_before_restore':True,'live_provider_enrolled':False,'execution_authorized':False})
     with (directory/'result.json').open('x') as f:
         json.dump(result,f,indent=2);f.flush();os.fsync(f.fileno())
     return result

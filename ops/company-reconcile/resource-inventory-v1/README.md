@@ -554,3 +554,12 @@ or an admin callback in CLI context does not establish writer exclusion.
 HTTP requests, CLI, cron, central execution and direct database writers require
 independent quiescence proof. The inventory never authorizes or performs a
 migration and does not acquire a maintenance lease.
+
+The shared `database_backup_execution.py` component executes capture into an
+exclusive private artifact and independently verifies gzip integrity before
+restore. The restore adapter consumes the very same opened descriptor, not
+an unchecked path; changes during restore are rejected. The fixed synthetic
+runner uses the shared component and stores `backup.sql.gz` in its private
+report directory. Existing historical reports are not renamed. The private
+artifact transfer does not itself validate the original execution authority,
+choose a live target, create a job, or certify an Original313 receipt.

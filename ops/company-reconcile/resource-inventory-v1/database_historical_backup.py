@@ -21,20 +21,30 @@ def open_private(path,limit):
     except BaseException:
         os.close(fd);raise
 
-def inspect_artifact(path):
-    with open_private(path,MAX_COMPRESSED) as f:
-        before=os.fstat(f.fileno())
-        h=hashlib.sha256()
-        for chunk in iter(lambda:f.read(CHUNK),b''):h.update(chunk)
-        f.seek(0);expanded=0
-        with gzip.GzipFile(fileobj=f,mode='rb') as stream:
-            for chunk in iter(lambda:stream.read(CHUNK),b''):
-                expanded+=len(chunk)
-                if expanded>MAX_EXPANDED:raise ValueError('EXPANSION_LIMIT_EXCEEDED')
-        if expanded==0 or stamp(before)!=stamp(os.fstat(f.fileno())):
-            raise ValueError('EMPTY_OR_CHANGED_ARTIFACT')
+def inspect_stream(f):
+    """Validate the exact already-open private artifact descriptor."""
+    before=os.fstat(f.fileno())
+    if (not stat.S_ISREG(before.st_mode) or before.st_uid!=os.geteuid()
+        or before.st_mode&0o077 or before.st_nlink!=1
+        or not 0<before.st_size<=MAX_COMPRESSED):
+        raise ValueError('PRIVATE_REGULAR_ARTIFACT_REQUIRED')
+    f.seek(0)
+    h=hashlib.sha256()
+    for chunk in iter(lambda:f.read(CHUNK),b''):h.update(chunk)
+    f.seek(0);expanded=0
+    with gzip.GzipFile(fileobj=f,mode='rb') as stream:
+        for chunk in iter(lambda:stream.read(CHUNK),b''):
+            expanded+=len(chunk)
+            if expanded>MAX_EXPANDED:raise ValueError('EXPANSION_LIMIT_EXCEEDED')
+    if expanded==0 or stamp(before)!=stamp(os.fstat(f.fileno())):
+        raise ValueError('EMPTY_OR_CHANGED_ARTIFACT')
+    f.seek(0)
     return {'artifact_sha256':h.hexdigest(),'compressed_bytes':before.st_size,
             'expanded_bytes':expanded,'gzip_stream_verified':True}
+
+def inspect_artifact(path):
+    with open_private(path,MAX_COMPRESSED) as f:
+        return inspect_stream(f)
 
 def read_receipt(path):
     with open_private(path,65536) as f:
