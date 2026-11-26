@@ -18,9 +18,10 @@ function apply_filters($name,$value,...$args){
 function current_user_can($cap,...$args){return ($cap==='read_post'&&!empty($GLOBALS['fixture_read']))||($cap==='edit_post'&&!empty($GLOBALS['fixture_edit']));}
 function get_current_user_id(){return 1;}
 function get_post_meta($id,$key='',$single=false){$GLOBALS['reads']++;$v=$GLOBALS['metadata'][$id][$key]??[];return $single?($v[0]??''):$v;}
-function metadata_exists($type,$id,$key){return isset($GLOBALS['metadata'][$id])&&array_key_exists($key,$GLOBALS['metadata'][$id]);}
+function metadata_exists($type,$id,$key){if($key===($GLOBALS['fixture_hidden_exists_key']??null))return false;return isset($GLOBALS['metadata'][$id])&&array_key_exists($key,$GLOBALS['metadata'][$id]);}
 // Synthetic single-process metadata model: update without prev_value changes every existing row.
-function get_post($id){return isset($GLOBALS['metadata'][$id])?(object)['ID'=>$id]:null;}
+function get_post($id){return isset($GLOBALS['metadata'][$id])?(object)['ID'=>$id,'post_type'=>$id===8?'jet-smart-filters':'post']:null;}
+function post_type_exists($type){return $type==='jet-smart-filters';}
 function sanitize_text_field($v){return trim(strip_tags($v));}
 function wp_slash($v){return is_array($v)?array_map('wp_slash',$v):(is_string($v)?addslashes($v):$v);}
 function wp_unslash($v){return is_array($v)?array_map('wp_unslash',$v):(is_string($v)?stripslashes($v):$v);}
@@ -115,3 +116,30 @@ ck($GLOBALS['metadata']===$multi,'Multi-row fixture preserved in full');
 $GLOBALS['metadata']=$baseline;$GLOBALS['fixture_edit']=false;
 ck(is_wp_error($j->update_post_meta_value($ji))&&$GLOBALS['metadata']===$baseline,'Original JetEngine field allowlist still enforced');
 echo 'SINGLE_ROW_WRITE_AND_RESTORE_VERIFIED_MULTI_ROW_REQUIRES_DEDICATED_CONTRACT'.PHP_EOL;
+
+// JetSmartFilters uses the same cardinality contract, but retains its exact native scope.
+require $dir.'adapters/class-mad4b-scp-jetsmartfilters-adapter.php';
+$f=new MAD4B_SCP_JetSmartFilters_Adapter();$fa='jetsmartfilters/update-filter-meta';
+$GLOBALS['metadata'][8]=['_query_var'=>['before'],'other'=>['preserved']];$baseline=$GLOBALS['metadata'];
+$fi=['filter_id'=>8,'meta_key'=>'_query_var','value'=>'after','expected_sha256'=>hash('sha256',wp_json_encode('before'))];$ft=['filter_id'=>8,'meta_key'=>'_query_var'];
+ck($f->is_available(),'Original filter post type recognized');
+$fs=$f->capture_reversible_state($fa,$fi);ck(!is_wp_error($fs)&&$fs['state']===['exists'=>true,'value'=>'before'],'Original filter capture schema preserved');
+$r=$f->update_filter_meta($fi);ck(!is_wp_error($r)&&$GLOBALS['metadata'][8]['_query_var']===['after']&&$GLOBALS['metadata'][8]['other']===['preserved'],'Filter single-row write and bounded scope');
+ck($f->read_reversible_state($fa,$ft)===['exists'=>true,'value'=>'after'],'Filter readback exact');
+$GLOBALS['fixture_fail_key']='_query_var';$r=$f->restore_reversible_state($fa,$ft,$fs['state'],[]);
+ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_single_meta_restore_mismatch','Filter rollback failure not reported as success');unset($GLOBALS['fixture_fail_key']);
+ck($f->restore_reversible_state($fa,$ft,$fs['state'],[])===true&&$GLOBALS['metadata']===$baseline,'Filter original state restored');
+$wrong=$fi;$wrong['meta_key']='other';ck(is_wp_error($f->update_filter_meta($wrong))&&$GLOBALS['metadata']===$baseline,'Filter original key allowlist unchanged');
+$wrong=$fi;$wrong['filter_id']=7;ck(is_wp_error($f->update_filter_meta($wrong))&&$GLOBALS['metadata']===$baseline,'Filter original target post type unchanged');
+$wrong=$fi;$wrong['expected_sha256']=str_repeat('0',64);ck(is_wp_error($f->update_filter_meta($wrong))&&$GLOBALS['metadata']===$baseline,'Filter stale digest rejected');
+$GLOBALS['metadata'][8]['_query_var']=['before','second'];$multi=$GLOBALS['metadata'];
+foreach([$f->capture_reversible_state($fa,$fi),$f->update_filter_meta($fi),$f->read_reversible_state($fa,$ft),$f->restore_reversible_state($fa,$ft,$fs['state'],[])] as $v)
+ ck(is_wp_error($v)&&$v->get_error_code()==='mad4b_single_meta_contract_incomplete','Filter rejects unrepresentable multiple rows');
+ck($GLOBALS['metadata']===$multi,'Filter duplicate rows preserved');
+$GLOBALS['metadata']=$baseline;$GLOBALS['metadata'][8]['_query_var']=['invalid value'];$invalid=$GLOBALS['metadata'];$wrong=$fi;$wrong['expected_sha256']=hash('sha256',wp_json_encode('invalid value'));
+ck(is_wp_error($f->capture_reversible_state($fa,$wrong))&&is_wp_error($f->update_filter_meta($wrong))&&$GLOBALS['metadata']===$invalid,'Invalid previous value cannot be captured as reversible');
+unset($GLOBALS['metadata'][8]['_query_var']);$missing=$GLOBALS['metadata'];ck(is_wp_error($f->update_filter_meta($fi))&&$GLOBALS['metadata']===$missing,'Filter write cannot create missing row');
+$GLOBALS['metadata']=$baseline;$GLOBALS['fixture_hidden_exists_key']='rank_math_title';
+$r=$j->read_reversible_state($ja,['post_id'=>7,'field'=>'rank_math_title']);
+ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_single_meta_contract_incomplete','Contradictory row/existence observation rejected');unset($GLOBALS['fixture_hidden_exists_key']);
+echo 'FILTER_SINGLE_ROW_CONTRACT_VERIFIED'.PHP_EOL;

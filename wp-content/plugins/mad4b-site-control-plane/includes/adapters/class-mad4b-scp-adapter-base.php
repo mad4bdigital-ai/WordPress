@@ -74,7 +74,7 @@ abstract class MAD4B_SCP_Adapter_Base {
 		$exists = metadata_exists( 'post', $id, $key );
 		$rows = get_post_meta( $id, $key, false );
 		$value = get_post_meta( $id, $key, true );
-		if ( ! is_array( $rows ) || count( $rows ) > 1 || ( $exists && ( count( $rows ) !== 1 || reset( $rows ) !== $value ) ) )
+		if ( ! is_array( $rows ) || count( $rows ) !== ( $exists ? 1 : 0 ) || ( $exists && reset( $rows ) !== $value ) )
 			return new WP_Error( 'mad4b_single_meta_contract_incomplete', 'Single-row metadata contract cannot represent the observed rows. Dedicated multi-row review is required.' );
 		return array( 'exists' => (bool) $exists, 'value' => $value );
 	}

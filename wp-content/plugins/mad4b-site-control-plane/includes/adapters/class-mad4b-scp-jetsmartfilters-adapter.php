@@ -45,8 +45,9 @@ final class MAD4B_SCP_JetSmartFilters_Adapter extends MAD4B_SCP_Adapter_Base {
 		$id = $target['filter_id']; $key = $target['meta_key']; $current = $target['current'];
 		$result = update_post_meta( $id, $key, $target['value'] );
 		if ( false === $result && $current !== $target['value'] ) return new WP_Error( 'mad4b_jetsmartfilters_update_failed', 'Unable to update filter meta.' );
-		$new = get_post_meta( $id, $key, true );
-		if ( $new !== $target['value'] ) return new WP_Error( 'mad4b_jetsmartfilters_readback_mismatch', 'Filter meta read-after-write did not match the requested bounded value.' );
+		$observed = $this->single_post_meta_state( $id, $key ); if ( is_wp_error( $observed ) ) return $observed;
+		$new = $observed['value'];
+		if ( ! $observed['exists'] || $new !== $target['value'] ) return new WP_Error( 'mad4b_jetsmartfilters_readback_mismatch', 'Filter meta read-after-write did not match the requested bounded value.' );
 		MAD4B_SCP_Audit::record( 'jetsmartfilters/update-filter-meta', array( 'filter_id' => $id, 'meta_key' => $key, 'before_sha256' => $target['current_sha256'], 'after_sha256' => $this->hash_value( $new ) ) );
 		return array( 'filter_id' => $id, 'meta_key' => $key, 'updated' => true, 'sha256' => $this->hash_value( $new ) );
 	}
@@ -60,16 +61,16 @@ final class MAD4B_SCP_JetSmartFilters_Adapter extends MAD4B_SCP_Adapter_Base {
 		$id = isset( $target['filter_id'] ) ? absint( $target['filter_id'] ) : 0; $post = $this->load_filter_post( $id ); if ( is_wp_error( $post ) ) return $post;
 		$key = isset( $target['meta_key'] ) ? (string) $target['meta_key'] : '';
 		if ( '_query_var' !== $key || ! metadata_exists( 'post', $id, $key ) ) return new WP_Error( 'mad4b_jetsmartfilters_reversible_target_denied', 'Reversible readback is limited to existing _query_var filter meta.' );
-		return array( 'exists' => true, 'value' => get_post_meta( $id, $key, true ) );
+		$observed = $this->single_post_meta_state( $id, $key ); if ( is_wp_error( $observed ) ) return $observed;
+		if ( ! $observed['exists'] ) return new WP_Error( 'mad4b_jetsmartfilters_reversible_target_denied', 'Reversible readback is limited to existing _query_var filter meta.' );
+		return $observed;
 	}
 	public function restore_reversible_state( $ability_name, array $target, array $state, array $record ) {
 		if ( 'jetsmartfilters/update-filter-meta' !== $ability_name ) return parent::restore_reversible_state( $ability_name, $target, $state, $record );
 		$id = isset( $target['filter_id'] ) ? absint( $target['filter_id'] ) : 0; $post = $this->load_filter_post( $id ); if ( is_wp_error( $post ) ) return $post;
 		$key = isset( $target['meta_key'] ) ? (string) $target['meta_key'] : '';
 		if ( '_query_var' !== $key || empty( $state['exists'] ) || ! array_key_exists( 'value', $state ) || ! $this->valid_query_var( $state['value'] ) ) return new WP_Error( 'mad4b_jetsmartfilters_restore_denied', 'Rollback is limited to a previously existing bounded _query_var value.' );
-		$result = update_post_meta( $id, $key, (string) $state['value'] );
-		if ( false === $result && (string) get_post_meta( $id, $key, true ) !== (string) $state['value'] ) return new WP_Error( 'mad4b_jetsmartfilters_restore_failed', 'Unable to restore filter query variable.' );
-		return true;
+		return $this->restore_single_post_meta_state( $id, $key, array( 'exists' => true, 'value' => $state['value'] ) );
 	}
 	private function validated_write_target( array $input ) {
 		$id = isset( $input['filter_id'] ) ? absint( $input['filter_id'] ) : 0; $post = $this->load_filter_post( $id ); if ( is_wp_error( $post ) ) return $post;
@@ -78,7 +79,11 @@ final class MAD4B_SCP_JetSmartFilters_Adapter extends MAD4B_SCP_Adapter_Base {
 		if ( ! metadata_exists( 'post', $id, $key ) ) return new WP_Error( 'mad4b_jetsmartfilters_meta_missing', 'Meta key does not already exist. This ability does not create arbitrary filter internals.' );
 		$value = isset( $input['value'] ) ? $input['value'] : null;
 		if ( ! $this->valid_query_var( $value ) ) return new WP_Error( 'mad4b_jetsmartfilters_query_var_invalid', '_query_var must be a bounded canonical query variable string.' );
-		$current = get_post_meta( $id, $key, true ); $hash = $this->hash_value( $current ); $expected = isset( $input['expected_sha256'] ) ? strtolower( trim( (string) $input['expected_sha256'] ) ) : '';
+		$observed = $this->single_post_meta_state( $id, $key ); if ( is_wp_error( $observed ) ) return $observed;
+		if ( ! $observed['exists'] ) return new WP_Error( 'mad4b_jetsmartfilters_meta_missing', 'Meta key does not already exist.' );
+		$current = $observed['value'];
+		if ( ! $this->valid_query_var( $current ) ) return new WP_Error( 'mad4b_jetsmartfilters_restore_denied', 'Existing _query_var cannot be represented by the bounded rollback contract.' );
+		$hash = $this->hash_value( $current ); $expected = isset( $input['expected_sha256'] ) ? strtolower( trim( (string) $input['expected_sha256'] ) ) : '';
 		if ( ! preg_match( '/^[a-f0-9]{64}$/', $expected ) || ! hash_equals( $hash, $expected ) ) return new WP_Error( 'mad4b_jetsmartfilters_stale_meta', 'Filter meta SHA-256 no longer matches.', array( 'current_sha256' => $hash ) );
 		return array( 'filter_id' => $id, 'meta_key' => $key, 'value' => (string) $value, 'current' => $current, 'current_sha256' => $hash );
 	}
