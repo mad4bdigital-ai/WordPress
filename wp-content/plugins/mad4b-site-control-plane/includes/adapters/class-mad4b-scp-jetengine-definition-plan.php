@@ -1,5 +1,6 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+require_once __DIR__ . '/class-mad4b-scp-jetengine-definition-preflight.php';
 
 /** Native definition read and non-mutating field patch plan. Resource adapters are not field type lists. */
 final class MAD4B_SCP_JetEngine_Definition_Plan {
@@ -114,6 +115,7 @@ final class MAD4B_SCP_JetEngine_Definition_Plan {
 		$native = $r['provider']->sanitize_meta_fields( $fields );
 		if ( ! is_array( $native ) ) return new WP_Error( 'jetengine_native_preview_failed', 'Native normalization failed.' );
 		$plan = array( 'contract' => 'mad4b.jetengine.definition-plan.v1', 'resource_kind' => $r['kind'], 'resource_id' => $r['id'], 'expected_sha256' => $before, 'schema_sha256' => $schema['schema_sha256'], 'field_path' => $path, 'action' => $patch['action'], 'changed' => $fields !== $r['fields'], 'candidate_fields_sha256' => self::digest( $fields ), 'native_fields_sha256' => self::digest( $native ), 'native_normalization_changed' => $native !== $fields, 'candidate_preserves_other_fields' => self::without_path( $fields, $path ) === self::without_path( $r['fields'], $path ), 'native_touches_other_fields' => self::without_path( $native, $path ) !== self::without_path( $r['fields'], $path ), 'unrecognized_settings' => array_values( $unknown ), 'storage_review_required' => 'content_type' === $r['kind'] || 'relation' === $r['kind'] || ! empty( $r['args']['custom_storage'] ), 'context_qualification_complete' => false, 'write_qualified' => false );
+		if ( ! empty( $input['include_preflight'] ) ) $plan['native_preflight'] = MAD4B_SCP_JetEngine_Definition_Preflight::inspect( $r, $native );
 		$plan['plan_sha256'] = self::digest( $plan );
 		return $plan;
 	}

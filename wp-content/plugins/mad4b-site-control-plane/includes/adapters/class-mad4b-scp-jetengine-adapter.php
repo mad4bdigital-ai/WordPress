@@ -21,6 +21,7 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 			'schema_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
 			'field_path' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ), 'minItems' => 1, 'maxItems' => 2 ),
 			'settings' => array( 'type' => 'object', 'additionalProperties' => true ),
+			'include_preflight' => array( 'type' => 'boolean', 'default' => false ),
 		) ), array( 'resource_kind', 'resource_id', 'expected_sha256', 'schema_sha256', 'field_path', 'settings' ) ) );
 		$this->add_ability( 'jetengine/definition-schema', 'Discover JetEngine Runtime Definition Schema', 'definition_schema', array( $this, 'can_read_taxonomy_definition' ) );
 		$this->add_ability( 'jetengine/definition-validate', 'Preview JetEngine Field Definition Validation', 'definition_validate', array( $this, 'can_read_taxonomy_definition' ), $this->schema( array(
