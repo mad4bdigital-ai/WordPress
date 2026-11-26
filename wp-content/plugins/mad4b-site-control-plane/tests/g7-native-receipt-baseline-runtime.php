@@ -8,6 +8,9 @@ class WP_Error {
     public function get_error_code() { return $this->code; }
 }
 function is_wp_error( $v ) { return $v instanceof WP_Error; }
+function current_user_can($cap){return $cap==='manage_options';}
+class MAD4B_SCP_Policy { public static function is_sensitive_database_column($key){return $key==='password';} }
+class MAD4B_SCP_Resource_Registry { public static array $sample=[]; public static function observe_native_field_parity($id,$field){return $id===42&&$field==='title'?self::$sample:['state'=>'READBACK_UNAVAILABLE'];} }
 function wp_json_encode( $v, $flags = 0 ) { return json_encode( $v, $flags ); }
 function sanitize_key( $v ) { return preg_replace( '/[^a-z0-9_-]/', '', strtolower( (string) $v ) ); }
 class MAD4B_SCP_Crypto_Profile {
@@ -147,4 +150,27 @@ g7_native_check( is_wp_error( $result ) &&
 $tampered = $receipt; $tampered['stages']['readback_reconciliation']['evidence_sha256'] = str_repeat( '0', 64 );
 g7_native_check( is_wp_error( MAD4B_SCP_Execution_Receipt::verify( $tampered ) ),
     'native receipt catches modified stage before G7 reads it' );
+
+$single=['resource_id'=>'wordpress.post:42','revision'=>6,'owner_revision'=>2,'fields'=>['title'=>'Fixture / عنوان'],'owners'=>['title'=>'managed'],'target_fingerprint'=>str_repeat('b',64)];
+$state=hash('sha256',wp_json_encode(['exists'=>true,'value'=>$single['fields']['title']],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+MAD4B_SCP_Resource_Registry::$sample=['state'=>'SCALAR_VALUE_MATCH','native_target_fingerprint'=>$single['target_fingerprint'],'native_state_sha256'=>$state];
+$read=static fn($snap)=>MAD4B_SCP_Ownership_Reconciliation::native_scalar_baseline_readback_material($snap,$binding,42,'title');
+$readback=$read($single);
+g7_native_check(!is_wp_error($readback)&&$readback===MAD4B_SCP_Ownership_Reconciliation::baseline_readback_material($single,$binding),'native qualified readback retains original receipt format');
+$singleReceipt=g7_native_receipt($single,$binding,['readback'=>$readback]);
+g7_native_check(!is_wp_error($singleReceipt)&&!is_wp_error(MAD4B_SCP_Execution_Receipt::verify($singleReceipt)),'original receipt implementation verifies qualified readback');
+$singleBase=MAD4B_SCP_Ownership_Reconciliation::managed_baseline($single,$binding,$singleReceipt);
+g7_native_check(!is_wp_error($singleBase)&&$singleBase['lineage_sha256']===$singleReceipt['receipt_sha256'],'native receipt produces exact sealed baseline in fixture');
+$review=MAD4B_SCP_Ownership_Reconciliation::review_native_managed_scalar($singleBase,$binding,42,'title');
+g7_native_check($review['state']==='NATIVE_MANAGED_BASELINE_COMPARED'&&$review['baseline_matches_current']&&!$review['desired_value_verified'],'qualified readback matches sealed current baseline');
+$wrong=$single;$wrong['fields']['title']='Different';
+g7_native_check(is_wp_error($read($wrong)),'different value cannot produce qualified readback');
+$wrong=$single;$wrong['target_fingerprint']=str_repeat('a',64);
+g7_native_check(is_wp_error($read($wrong)),'different target cannot produce qualified readback');
+$wrong=$single;$wrong['fields']['other']='extra';$wrong['owners']['other']='managed';
+g7_native_check(is_wp_error($read($wrong)),'unobserved second field rejected');
+MAD4B_SCP_Resource_Registry::$sample=['state'=>'SCALAR_VALUE_DRIFT'];
+g7_native_check(is_wp_error($read($single)),'native drift cannot produce qualified readback');
+echo "NATIVE_SCALAR_READBACK_CASES: 8/8 PASS\n";
+
 echo "mad4b.feature007-g7-native-receipt-baseline.v1: PASS\n";

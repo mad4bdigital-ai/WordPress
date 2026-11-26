@@ -40,6 +40,27 @@ final class MAD4B_SCP_Ownership_Reconciliation {
 	}
 
 
+	/** Existing typed consumers may bind their single-field snapshot to a fresh
+	 * native readback before using the original receipt path. This verifies
+	 * observed identity/value only; it neither assigns ownership nor signs. */
+	public static function native_scalar_baseline_readback_material(array $snapshot,array $binding,int $id,string $field) {
+		$r='MAD4B_SCP_Resource_Registry';
+		if(!current_user_can('manage_options')||!is_callable([$r,'observe_native_field_parity'])||
+			!is_callable(['MAD4B_SCP_Policy','is_sensitive_database_column'])||MAD4B_SCP_Policy::is_sensitive_database_column($field))return self::error('native_baseline_readback_unavailable');
+		$material=self::baseline_readback_material($snapshot,$binding);if(is_wp_error($material))return $material;
+		$live=MAD4B_SCP_Adaptive_Operations_Context::current();
+		if(is_wp_error($live)||is_wp_error(MAD4B_SCP_Adaptive_Operations_Context::assert_same($binding,$live)))return self::error('native_baseline_binding_changed');
+		if($snapshot['resource_id']!=='wordpress.post:'.$id||array_keys($snapshot['fields'])!==[$field]||array_keys($snapshot['owners'])!==[$field]||
+			!is_string($snapshot['fields'][$field]))return self::error('native_baseline_snapshot_scope');
+		$encoded=wp_json_encode(['exists'=>true,'value'=>$snapshot['fields'][$field]],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+		$native=$r::observe_native_field_parity($id,$field);
+		if(!is_string($encoded)||($native['state']??null)!=='SCALAR_VALUE_MATCH'||($native['native_target_fingerprint']??null)!==$snapshot['target_fingerprint']||
+			($native['native_state_sha256']??null)!==hash('sha256',$encoded))return self::error('native_baseline_readback_mismatch');
+		$again=MAD4B_SCP_Adaptive_Operations_Context::current();
+		if($native!==$r::observe_native_field_parity($id,$field)||is_wp_error($again)||is_wp_error(MAD4B_SCP_Adaptive_Operations_Context::assert_same($live,$again)))return self::error('native_baseline_readback_changed');
+		return $material;
+	}
+
 	/** Native typed consumer only; ownership cannot be assigned through an ability. */
 	public static function managed_baseline( array $snapshot, array $binding, array $execution_receipt ) {
 		$v = self::snapshot_valid( $snapshot ); if ( is_wp_error( $v ) ) return $v;
