@@ -149,6 +149,15 @@ function recovery_phase($phase){
       $restricted->begin_transaction(MYSQLI_TRANS_START_READ_ONLY);
       $role=MAD4B_Original313_Option_Trigger_Review_V1::observe($restricted,'fixture_options');
       ck($role['visible_trigger_count']===1&&!$role['direct_table_trigger_grant_observed']&&!$role['trigger_policy_verified']&&$role['active_role_observed']&&$role['enabled_role_count']>=2,'active nested roles expose trigger without direct grant');
+      echo 'ROLE_TABLE_GRANT_METADATA='.($role['enabled_role_trigger_grants_observed']['table']?'PRESENT':'UNAVAILABLE').PHP_EOL;
+      ck($role['enabled_role_count']>=2&&is_string($role['enabled_role_closure_sha256']),'enabled role closure fingerprint observed');
+      ck(!$inactive['enabled_role_trigger_grants_observed']['table'],'inactive role grants not counted');
+      echo 'ROLE_SHOW_GRANTS_METADATA='.($role['enabled_role_show_grants_observed']['table']?'PRESENT':'UNAVAILABLE').PHP_EOL;
+      ck(!$inactive['enabled_role_show_grants_observed']['table'],'inactive role SHOW GRANTS not counted');
+      ck($role['enabled_role_show_grants_observed']['table']&&!$role['trigger_policy_verified'],'nested active role table grant positively identified without authorizing');
+      echo 'ROLE_SHOW_GRANTS_READ_COMPLETE='.($role['enabled_role_show_grants_read_complete']?'YES':'NO').PHP_EOL;
+
+
       $restricted->rollback();
       $restricted->query("SET ROLE NONE");
      }finally{$admin->query("DROP ROLE fixture_trigger_parent");$admin->query("DROP ROLE fixture_trigger_role");}

@@ -48,12 +48,70 @@ final class MAD4B_Original313_Option_Trigger_Review_V1 {
                 }finally{$q->close();}
             }
         }
-        $enabled_roles=null;
-        // MariaDB exposes the enabled role closure, including nested roles.
-        // Other database engines are not silently treated as equivalent.
+        $enabled_roles=null;$role_grants=['global'=>false,'database'=>false,'table'=>false];
+        $role_show_grants=['global'=>false,'database'=>false,'table'=>false];
+        $role_show_grants_complete=false;
+        $role_digest=null;
+        // Read only the active role closure from the current session; assigned
+        // but inactive roles must never contribute positive grant evidence.
         if(stripos($db->server_info,'MariaDB')!==false){
-            $r=$db->query('SELECT COUNT(*) FROM information_schema.ENABLED_ROLES WHERE ROLE_NAME IS NOT NULL');
-            if($r){$roles=$r->fetch_row();$r->free();$enabled_roles=(int)$roles[0];}
+            $closure=static function()use($db){
+                $r=$db->query('SELECT ROLE_NAME FROM information_schema.ENABLED_ROLES WHERE ROLE_NAME IS NOT NULL ORDER BY BINARY ROLE_NAME LIMIT 257');
+                if(!$r)return null;
+                $roles=[];
+                while($row=$r->fetch_row())$roles[]=$row[0];
+                $r->free();
+                if(count($roles)>256||count(array_unique($roles))!==count($roles))return null;
+                return $roles;
+            };
+            $roles=$closure();
+            if($roles!==null){
+                $enabled_roles=count($roles);
+                $role_digest=hash('sha256',json_encode($roles,JSON_THROW_ON_ERROR));
+                foreach([
+                    'global'=>"SELECT COUNT(*) FROM information_schema.USER_PRIVILEGES p JOIN information_schema.ENABLED_ROLES r ON BINARY p.GRANTEE=BINARY CONCAT(QUOTE(r.ROLE_NAME),'@',QUOTE('')) WHERE p.PRIVILEGE_TYPE='TRIGGER'",
+                    'database'=>"SELECT COUNT(*) FROM information_schema.SCHEMA_PRIVILEGES p JOIN information_schema.ENABLED_ROLES r ON BINARY p.GRANTEE=BINARY CONCAT(QUOTE(r.ROLE_NAME),'@',QUOTE('')) WHERE p.TABLE_SCHEMA=DATABASE() AND p.PRIVILEGE_TYPE='TRIGGER'",
+                    'table'=>"SELECT COUNT(*) FROM information_schema.TABLE_PRIVILEGES p JOIN information_schema.ENABLED_ROLES r ON BINARY p.GRANTEE=BINARY CONCAT(QUOTE(r.ROLE_NAME),'@',QUOTE('')) WHERE p.TABLE_SCHEMA=DATABASE() AND p.TABLE_NAME=? AND p.PRIVILEGE_TYPE='TRIGGER'"
+                ] as $level=>$sql){
+                    $q=$db->prepare($sql);
+                    if(!$q)throw new RuntimeException('OPTION_TRIGGER_ROLE_METADATA_UNAVAILABLE');
+                    try{
+                        if(($level==='table'&&!$q->bind_param('s',$table))||!$q->execute()||!$q->bind_result($grants)||$q->fetch()!==true)
+                            throw new RuntimeException('OPTION_TRIGGER_ROLE_METADATA_UNAVAILABLE');
+                        $role_grants[$level]=(int)$grants>0;
+                    }finally{$q->close();}
+                }
+                // SHOW GRANTS is a distinct positive evidence source; it can
+                // be denied even when an enabled role contributes privileges.
+                // Accept only exact, simple MariaDB grant syntax and scope.
+                $role_show_grants_complete=true;
+                foreach($roles as $enabled){
+                    if(!is_string($enabled)||!preg_match('/^[A-Za-z0-9_.-]{1,128}$/D',$enabled)){
+                        $role_show_grants_complete=false;continue;
+                    }
+                    try{$g=$db->query('SHOW GRANTS FOR `'.$enabled.'`');}
+                    catch(mysqli_sql_exception $e){$g=false;}
+                    if(!$g){$role_show_grants_complete=false;continue;}
+                    $n=0;
+                    while($row=$g->fetch_row()){
+                        if(++$n>256){$role_show_grants_complete=false;break;}
+                        $line=$row[0]??null;
+                        if(!is_string($line)||strlen($line)>32768){$role_show_grants_complete=false;continue;}
+                        if(!preg_match('/^GRANT ([A-Z_, ]+) ON (\*|`[A-Za-z0-9_-]+`)\.(\*|`[A-Za-z0-9_]+`) TO /D',$line,$match))continue;
+                        $priv=array_map('trim',explode(',',$match[1]));
+                        if(!in_array('TRIGGER',$priv,true)&&!in_array('ALL PRIVILEGES',$priv,true))continue;
+                        if($match[2]==='*'&&$match[3]==='*')$role_show_grants['global']=true;
+                        // Database patterns containing underscores or percent
+                        // need engine-specific escaping review. Table grants
+                        // refer to literal table identity, not schema patterns.
+                        elseif($match[2]==='`'.$before['dbname'].'`'&&$match[3]==='`'.$table.'`')$role_show_grants['table']=true;
+                        elseif($match[2]==='`'.$before['dbname'].'`'&&$match[3]==='*'
+                            &&!str_contains($before['dbname'],'_')&&!str_contains($before['dbname'],'%'))$role_show_grants['database']=true;
+                    }
+                    $g->free();
+                }
+                if($closure()!==$roles)throw new RuntimeException('OPTION_TRIGGER_ROLE_CLOSURE_CHANGED');
+            }
         }
         $account_result=$db->query('SELECT CURRENT_USER(),CURRENT_ROLE()');
         if(!$account_result)throw new RuntimeException('OPTION_TRIGGER_GRANT_METADATA_UNAVAILABLE');
@@ -67,7 +125,10 @@ final class MAD4B_Original313_Option_Trigger_Review_V1 {
             'direct_global_trigger_grant_observed'=>$direct['global'],
             'direct_database_trigger_grant_observed'=>$direct['database'],
             'active_role_observed'=>is_string($role)&&$role!==''&&strtoupper($role)!=='NONE',
-            'enabled_role_count'=>$enabled_roles,
+            'enabled_role_count'=>$enabled_roles,'enabled_role_closure_sha256'=>$role_digest,
+            'enabled_role_trigger_grants_observed'=>$role_grants,
+            'enabled_role_show_grants_observed'=>$role_show_grants,
+            'enabled_role_show_grants_read_complete'=>$role_show_grants_complete,
             'trigger_visibility_complete'=>false,
             'trigger_policy_verified'=>false,'authorizing'=>false,'mutation_performed'=>false];
     }
