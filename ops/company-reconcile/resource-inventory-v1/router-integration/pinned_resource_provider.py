@@ -127,3 +127,127 @@ def read(router,target):
     if router.pinned_hostinger_preflight(target,current,provider)!='READY':
         raise ValueError('RESOURCE_POST_READ_IDENTITY_UNVERIFIED')
     return obj
+
+# Database metadata is a distinct typed operation; the resource inventory
+# permission or a scalar WP-CLI read is not a substitute for its admission.
+DB_OP='database.schema.inventory.read'
+DB_ENDPOINT='mad4b.database.wordpress-endpoint-observation.v1'
+DB_SCHEMA='mad4b.database.structural-census.v1'
+
+def database_payload(raw,scope):
+    if not isinstance(raw,str) or len(raw.encode('utf-8'))>MAX_BYTES:
+        raise ValueError('DATABASE_OUTPUT_BOUND')
+    def unique(pairs):
+        out={}
+        for key,value in pairs:
+            if key in out:raise ValueError('DATABASE_DUPLICATE_JSON_KEY')
+            out[key]=value
+        return out
+    doc=json.loads(raw,object_pairs_hook=unique,
+                   parse_constant=lambda _: (_ for _ in ()).throw(ValueError('DATABASE_NONFINITE_JSON')))
+    if not isinstance(doc,dict) or set(doc)!= {'endpoint','schema'}:
+        raise ValueError('DATABASE_OBSERVATION_INVALID')
+    endpoint,schema=doc['endpoint'],doc['schema']
+    for item,contract in ((endpoint,DB_ENDPOINT),(schema,DB_SCHEMA)):
+        if (not isinstance(item,dict) or item.get('contract')!=contract
+            or item.get('site_uuid')!=scope.get('site_uuid')
+            or item.get('origin')!=scope.get('canonical_origin')
+            or item.get('environment')!=scope.get('environment')
+            or item.get('enrolled') is not True or item.get('read_only') is not True
+            or item.get('authorizing') is not False):
+            raise ValueError('DATABASE_OBSERVATION_IDENTITY_MISMATCH')
+    if (set(endpoint)!={'contract','site_uuid','origin','environment','enrolled',
+                       'endpoint_sha256','table_prefix','read_only','authorizing','mutation_performed'}
+        or endpoint['mutation_performed'] is not False
+        or not isinstance(endpoint['endpoint_sha256'],str)
+        or not re.fullmatch('[a-f0-9]{64}',endpoint['endpoint_sha256'])
+        or not isinstance(endpoint['table_prefix'],str)
+        or not re.fullmatch('[A-Za-z0-9_]{1,64}',endpoint['table_prefix'])
+        or set(schema)!={'contract','site_uuid','origin','environment','enrolled','tables',
+                        'read_only','authorizing','complete_schema_verified'}
+        or schema['complete_schema_verified'] is not False
+        or not isinstance(schema['tables'],dict)):
+        raise ValueError('DATABASE_OBSERVATION_SHAPE_INVALID')
+    for name,row in schema['tables'].items():
+        if (not isinstance(name,str) or not re.fullmatch('[A-Za-z0-9_]{1,64}',name)
+            or len(endpoint['table_prefix']+name)>64
+            or not isinstance(row,dict)
+            or set(row)!={'table','columns','indexes','constraints','keys'}
+            or not isinstance(row['table'],dict)
+            or any(not isinstance(row[k],list) for k in ('columns','indexes','constraints','keys'))
+            or not row['columns']):
+            raise ValueError('DATABASE_TABLE_METADATA_INVALID')
+    return doc
+
+def database_admitted(router,target,policy,scope,probe_bytes):
+    cfg=scope.get('database_schema_inventory_read')
+    return (isinstance(cfg,dict) and cfg.get('operation')==DB_OP
+            and cfg.get('enabled') is True
+            and cfg.get('probe_sha256')==sha(probe_bytes)
+            and router.operation_allowed(policy,DB_OP)
+            and router.registered_target(target,scope)
+            and router.authority(target,scope)=='VERIFIED')
+
+def database_status(router,target):
+    probe=router.root_database_probe()
+    policy=router.load()
+    scope=policy.get('targets',{}).get(target)
+    if (not isinstance(scope,dict) or not 0<len(probe)<=MAX_PROBE_BYTES
+        or not probe.startswith(b'<?php') or not database_admitted(router,target,policy,scope,probe)):
+        return {'state':'DATABASE_OPERATION_NOT_ADMITTED','operation':DB_OP,
+                'target':target,'authorizing':False}
+    lanes=[lane for lane in scope.get('preferences',[])
+           if lane in ('cross_ssh_wpcli','hostinger_pinned_read')
+           and isinstance(scope.get('providers',{}).get(lane),dict)]
+    if scope.get('read_only_hostinger_binding') is True:
+        lanes=[lane for lane in lanes if lane=='hostinger_pinned_read']
+    if not lanes:
+        return {'state':'DATABASE_REMOTE_PROVIDER_UNAVAILABLE','operation':DB_OP,
+                'target':target,'authorizing':False}
+    return {'state':'DATABASE_OPERATION_ADMITTED','operation':DB_OP,
+            'target':target,'site_uuid':scope['site_uuid'],
+            'canonical_origin':scope['canonical_origin'],'environment':scope['environment'],
+            'providers':lanes,'authorizing':False}
+
+def database_read(router,target):
+    initial=database_status(router,target)
+    if initial['state']!='DATABASE_OPERATION_ADMITTED':
+        raise ValueError(initial['state'])
+    probe=router.root_database_probe()
+    policy=router.load()
+    scope=policy.get('targets',{}).get(target)
+    if not isinstance(scope,dict) or not database_admitted(router,target,policy,scope,probe):
+        raise ValueError('DATABASE_OPERATION_NOT_ADMITTED')
+    for lane in initial['providers']:
+        provider=scope.get('providers',{}).get(lane)
+        if not isinstance(provider,dict):raise ValueError('DATABASE_SCOPE_CHANGED')
+        pre=router.cross_preflight if lane=='cross_ssh_wpcli' else router.pinned_hostinger_preflight
+        state=pre(target,scope,provider)
+        if state=='READY':break
+        if state not in ('PROVIDER_UNAVAILABLE','PROVIDER_NOT_ENROLLED','CAPABILITY_NOT_SUPPORTED'):
+            raise ValueError('DATABASE_REMOTE_IDENTITY_UNVERIFIED')
+    else:raise ValueError('DATABASE_REMOTE_PROVIDER_UNAVAILABLE')
+    # Exactly one dispatch. A failed or uncertain read never falls back.
+    if lane=='cross_ssh_wpcli':
+        module=router.registry_module()
+        binding=provider['registered_target']
+        root=provider['expected_root']
+        if module.guard(binding)!=root:raise ValueError('DATABASE_REMOTE_ROOT_CHANGED')
+        prefix,endpoint,_,_=module.ssh_base(binding)
+        argv=prefix+[endpoint,shlex.join(['/usr/local/bin/wp','--path='+root,
+              '--skip-themes','eval',probe[5:].decode('utf-8')])]
+    else:
+        module,root,ssh=router.pinned_hostinger_read_scope(target,scope,provider)
+        argv=module.ssh_cmd(ssh)+['cd '+shlex.quote(root)+' && wp --skip-themes eval '+shlex.quote(probe[5:].decode('utf-8'))]
+    result=bounded_command(argv,75)
+    if result.returncode!=0:raise RuntimeError('DATABASE_REMOTE_READ_FAILED')
+    doc=database_payload(result.stdout,scope)
+    fresh=router.load()
+    current=fresh.get('targets',{}).get(target)
+    if (current!=scope or router.root_database_probe()!=probe
+        or not database_admitted(router,target,fresh,current,probe)
+        or pre(target,current,provider)!='READY'):
+        raise ValueError('DATABASE_SCOPE_CHANGED_DURING_READ')
+    return {'contract':'mad4b.database.remote-router-observation.v1','operation':DB_OP,
+            'target':target,'provider':lane,'probe_sha256':sha(probe),'observation':doc,
+            'read_only':True,'authorizing':False,'mutation_performed':False}

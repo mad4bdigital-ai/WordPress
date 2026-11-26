@@ -24,6 +24,7 @@ READ_OPTION_KEYS={OP:'siteurl',
                   'wordpress.home.read':'home',
                   'wordpress.blogname.read':'blogname'}
 RESOURCE_OP='wordpress.resource.inventory.read'
+DATABASE_OP='database.schema.inventory.read'
 ID=re.compile(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{5,127}$')
 
 def secure_json(path):
@@ -39,7 +40,7 @@ def load():
     if policy.get('operation')!=OP or policy.get('fallback',{}).get('only_before_dispatch') is not True:
         raise ValueError('ROUTER_FALLBACK_CONTRACT_INVALID')
     allow=policy.get('allowed_read_operations',[OP])
-    if not isinstance(allow,list) or not allow or len(set(allow))!=len(allow) or any(v not in set(READ_OPTION_KEYS)|{RESOURCE_OP} for v in allow):
+    if not isinstance(allow,list) or not allow or len(set(allow))!=len(allow) or any(v not in set(READ_OPTION_KEYS)|{RESOURCE_OP,DATABASE_OP} for v in allow):
         raise ValueError('UNSUPPORTED_WPCLI_OPERATION_IN_POLICY')
     return discover_enrolled_crossssh(policy)
 
@@ -88,7 +89,7 @@ def discover_enrolled_crossssh(policy):
 
 def operation_allowed(policy, operation):
     allowed=policy.get('allowed_read_operations',[OP])
-    return isinstance(operation,str) and operation in set(READ_OPTION_KEYS)|{RESOURCE_OP} and operation in allowed
+    return isinstance(operation,str) and operation in set(READ_OPTION_KEYS)|{RESOURCE_OP,DATABASE_OP} and operation in allowed
 
 def authority(target,scope):
     """Root's original delegated host policy, not caller-provided identity."""
@@ -334,7 +335,7 @@ def plan(target,policy=None,probe_fn=probe,operation=OP):
     policy=policy or load()
     if not operation_allowed(policy,operation):
         return {'contract':CONTRACT,'state':'DENIED','reason':'OPERATION_NOT_ALLOWLISTED'}
-    if operation==RESOURCE_OP:
+    if operation in (RESOURCE_OP,DATABASE_OP):
         return {'contract':CONTRACT,'state':'DENIED','reason':'TYPED_RESOURCE_READER_REQUIRED'}
     scope=policy['targets'].get(target)
     if not isinstance(scope,dict):
@@ -409,7 +410,7 @@ def atomic_record(path,data):
         if os.path.exists(tmp):os.unlink(tmp)
 
 def run(target,opid,policy=None,preflight=probe,reader=None,operation=OP):
-    if operation==RESOURCE_OP:
+    if operation in (RESOURCE_OP,DATABASE_OP):
         return {'contract':CONTRACT,'state':'DENIED','reason':'TYPED_RESOURCE_READER_REQUIRED'}
     if not ID.fullmatch(opid):
         return {'contract':CONTRACT,'state':'DENIED','reason':'OPERATION_ID_INVALID'}
@@ -473,6 +474,27 @@ def resource_inventory(target):
     import pinned_resource_provider
     return pinned_resource_provider.read(resource_inventory_owner(),target)
 
+def root_database_probe():
+    path=HERE/'database-inventory-read.php'
+    st=path.lstat()
+    if not stat.S_ISREG(st.st_mode) or st.st_uid!=0 or st.st_mode&0o022 or not 0<st.st_size<=98304:
+        raise ValueError('UNTRUSTED_DATABASE_PROBE')
+    return path.read_bytes()
+
+def database_inventory_owner():
+    from types import SimpleNamespace
+    return SimpleNamespace(**{name:globals()[name] for name in (
+        'root_database_probe','load','operation_allowed','registered_target','authority',
+        'cross_preflight','registry_module','pinned_hostinger_preflight','pinned_hostinger_read_scope')})
+
+def database_inventory_status(target):
+    import pinned_resource_provider
+    return pinned_resource_provider.database_status(database_inventory_owner(),target)
+
+def database_inventory(target):
+    import pinned_resource_provider
+    return pinned_resource_provider.database_read(database_inventory_owner(),target)
+
 def native_registration_status():
     # This is status only. Root session via the connector is not a central job grant.
     path=Path('/opt/mad4b-company-provisioning/governed-execution/native-ssh-v1/registration.json')
@@ -513,7 +535,7 @@ def snapshot():
 
 def cli():
     parser=argparse.ArgumentParser()
-    parser.add_argument('action',choices=('status','plan','run','reconcile','general-prepare','general-plan','general-run'))
+    parser.add_argument('action',choices=('status','plan','run','reconcile','general-prepare','general-plan','general-run','database-status','database-read'))
     parser.add_argument('--target',default='')
     parser.add_argument('--operation-id',default='')
     parser.add_argument('--operation',default=OP)
@@ -524,6 +546,8 @@ def cli():
         if opts.action in ('general-prepare','general-plan','general-run'):
             import general_wpcli
             out=(general_wpcli.prepare(opts.request_file) if opts.action=='general-prepare' else general_wpcli.operation(opts.action.split('-',1)[1],opts.request_file))
+        elif opts.action=='database-status':out=database_inventory_status(opts.target)
+        elif opts.action=='database-read':out=database_inventory(opts.target)
         elif opts.action=='reconcile':out=snapshot()
         elif opts.action=='status':
             out={'contract':CONTRACT,'lanes':list(LANES),'fallback':'PRE_DISPATCH_ONLY',

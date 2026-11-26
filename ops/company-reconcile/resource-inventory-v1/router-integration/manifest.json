@@ -5,9 +5,9 @@
   "owner": "original_unified_execution_router",
   "provider": "hostinger_pinned_read",
   "base_router_sha256": "558abcfc8b6ab0c1e1d151fc029de293a6b456b82f68df9924e28be61fcd8759",
-  "candidate_router_sha256": "180fa9f35fa60c97ab8478c02da93c6c5520fb4da5f634e5386236323b76e268",
+  "candidate_router_sha256": "c5e17259bc8c86b3b5705d551a6d22c3e7aadf0c0eb9097e562c38c054f99074",
   "probe_sha256": "61ce28b3c9028044fc170a882d177ad957a22924ee658b555f5156f810c2106c",
-  "provider_sha256": "4b67849e6f3c37924f2c93341c4451a6cbcdfb238db5bba1fb8394f8ffcf46ce",
+  "provider_sha256": "33d500e6bb5a4fdda15790c92b78b52c508e88285cdff63f08dd5961c292924c",
   "remote_registered": false,
   "runtime_installed": false,
   "policy_admission_required": true,
@@ -22,13 +22,13 @@
     {
       "source": "ops/company-reconcile/resource-inventory-v1/router-integration/router.py",
       "target": "router.py",
-      "sha256": "180fa9f35fa60c97ab8478c02da93c6c5520fb4da5f634e5386236323b76e268",
+      "sha256": "c5e17259bc8c86b3b5705d551a6d22c3e7aadf0c0eb9097e562c38c054f99074",
       "requires_existing_owner_claim": true
     },
     {
       "source": "ops/company-reconcile/resource-inventory-v1/router-integration/pinned_resource_provider.py",
       "target": "pinned_resource_provider.py",
-      "sha256": "4b67849e6f3c37924f2c93341c4451a6cbcdfb238db5bba1fb8394f8ffcf46ce",
+      "sha256": "33d500e6bb5a4fdda15790c92b78b52c508e88285cdff63f08dd5961c292924c",
       "requires_new_file_admission": true
     },
     {
@@ -36,15 +36,32 @@
       "target": "inventory-read.php",
       "sha256": "61ce28b3c9028044fc170a882d177ad957a22924ee658b555f5156f810c2106c",
       "requires_new_file_and_format_admission": true
+    },
+    {
+      "source": "ops/company-reconcile/resource-inventory-v1/router-integration/database-inventory-read.php",
+      "target": "database-inventory-read.php",
+      "sha256": "9186d7591155063522d88f01af39567d3003cfd2a614d02c5a047de8ff2bdbe1",
+      "requires_new_file_and_format_admission": true
     }
   ],
   "release_source_materialized": true,
   "single_file_release": {
     "source": "ops/company-reconcile/resource-inventory-v1/router-integration/router.single.py",
     "target": "router.py",
-    "sha256": "bf5f00a8b5bc6a91b75e9d2db736c07ed0085dce7b03789c8518a6c8490bf0c9",
+    "sha256": "9e464d6fc2974bc1b7b59cdebc767e9efcceeb1f2bbc069530c40d201b3074c4",
     "expected_before_sha256": "558abcfc8b6ab0c1e1d151fc029de293a6b456b82f68df9924e28be61fcd8759",
     "requires_existing_owner_claim": true,
+    "policy_admission_required": true,
+    "runtime_installed": false
+  },
+  "database_probe_sha256": "9186d7591155063522d88f01af39567d3003cfd2a614d02c5a047de8ff2bdbe1",
+  "database_operation": {
+    "operation_id": "database.schema.inventory.read",
+    "effect": "read_only",
+    "providers": [
+      "cross_ssh_wpcli",
+      "hostinger_pinned_read"
+    ],
     "policy_admission_required": true,
     "runtime_installed": false
   }

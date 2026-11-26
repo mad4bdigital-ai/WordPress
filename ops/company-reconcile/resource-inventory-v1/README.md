@@ -590,3 +590,20 @@ does not construct a fake Docker identity or dispatch a backup. Only
 currently admitted staging read scopes are accepted; remote database
 execution, independent SQL endpoint verification and production reader
 qualification remain separate. No remote policy is changed by this code.
+
+### Unified remote database metadata policy
+
+The original router source candidate now exposes the typed
+`database.schema.inventory.read` operation for both staging and production.
+Transport selection follows the registered capabilities, ordered preferences,
+and original authority of the exact company/environment; the environment
+name does not select Cross-SSH or pinned WP-CLI. Both use the same embedded,
+source-derived WordPress metadata probe and bounded response reader.
+The previous direct staging-only database reader is replaced by the typed
+router consumer. Neither an existing scalar WordPress read nor a resource
+inventory permission is substituted for the database operation. The policy
+uses the same operation and probe digest in each admitted target; the
+original scope and allowlist remain authoritative. No fallback occurs
+after dispatch. The source candidate and reproducible single-file package
+do not install or modify any live policy, credentials or grants. Remote
+backup execution and independent database verification remain unimplemented.

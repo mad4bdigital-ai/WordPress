@@ -10,7 +10,8 @@ def build(root=HERE):
     router=(root/'router.py').read_bytes()
     provider=(root/'pinned_resource_provider.py').read_bytes()
     probe=(root.parent/'inventory-read.php').read_bytes()
-    for data,key in ((router,'candidate_router_sha256'),(provider,'provider_sha256'),(probe,'probe_sha256')):
+    database_probe=(root/'database-inventory-read.php').read_bytes()
+    for data,key in ((router,'candidate_router_sha256'),(provider,'provider_sha256'),(probe,'probe_sha256'),(database_probe,'database_probe_sha256')):
         if sha(data)!=manifest[key]:raise ValueError('SOURCE_COMPONENT_DIGEST_DRIFT:'+key)
     if not probe.startswith(b'<?php') or len(probe)>98304:
         raise ValueError('PROBE_FORMAT_INVALID')
@@ -46,6 +47,15 @@ def build(root=HERE):
         +'    return _resource_status(resource_inventory_owner(),target)\n\n'
         +'def resource_inventory(target):\n'
         +'    return _resource_read(resource_inventory_owner(),target)\n\n')
+    db_owner_start=prior.index('def database_inventory_owner():')
+    db_owner_end=prior.index('def database_inventory_status(',db_owner_start)
+    replacement+=('\n_DATABASE_PROBE='+repr(database_probe)+'\n\n'
+        +'def root_database_probe():\n    return _DATABASE_PROBE\n\n'
+        +prior[db_owner_start:db_owner_end]
+        +'def database_inventory_status(target):\n'
+        +'    return _resource_database_status(database_inventory_owner(),target)\n\n'
+        +'def database_inventory(target):\n'
+        +'    return _resource_database_read(database_inventory_owner(),target)\n\n')
     result=(s[:start]+replacement+s[end:]).encode()
     compile(result,'router.single.py','exec')
     return result

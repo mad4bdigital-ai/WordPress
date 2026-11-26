@@ -24,6 +24,7 @@ READ_OPTION_KEYS={OP:'siteurl',
                   'wordpress.home.read':'home',
                   'wordpress.blogname.read':'blogname'}
 RESOURCE_OP='wordpress.resource.inventory.read'
+DATABASE_OP='database.schema.inventory.read'
 ID=re.compile(r'^[a-zA-Z0-9][a-zA-Z0-9._-]{5,127}$')
 
 def secure_json(path):
@@ -39,7 +40,7 @@ def load():
     if policy.get('operation')!=OP or policy.get('fallback',{}).get('only_before_dispatch') is not True:
         raise ValueError('ROUTER_FALLBACK_CONTRACT_INVALID')
     allow=policy.get('allowed_read_operations',[OP])
-    if not isinstance(allow,list) or not allow or len(set(allow))!=len(allow) or any(v not in set(READ_OPTION_KEYS)|{RESOURCE_OP} for v in allow):
+    if not isinstance(allow,list) or not allow or len(set(allow))!=len(allow) or any(v not in set(READ_OPTION_KEYS)|{RESOURCE_OP,DATABASE_OP} for v in allow):
         raise ValueError('UNSUPPORTED_WPCLI_OPERATION_IN_POLICY')
     return discover_enrolled_crossssh(policy)
 
@@ -88,7 +89,7 @@ def discover_enrolled_crossssh(policy):
 
 def operation_allowed(policy, operation):
     allowed=policy.get('allowed_read_operations',[OP])
-    return isinstance(operation,str) and operation in set(READ_OPTION_KEYS)|{RESOURCE_OP} and operation in allowed
+    return isinstance(operation,str) and operation in set(READ_OPTION_KEYS)|{RESOURCE_OP,DATABASE_OP} and operation in allowed
 
 def authority(target,scope):
     """Root's original delegated host policy, not caller-provided identity."""
@@ -334,7 +335,7 @@ def plan(target,policy=None,probe_fn=probe,operation=OP):
     policy=policy or load()
     if not operation_allowed(policy,operation):
         return {'contract':CONTRACT,'state':'DENIED','reason':'OPERATION_NOT_ALLOWLISTED'}
-    if operation==RESOURCE_OP:
+    if operation in (RESOURCE_OP,DATABASE_OP):
         return {'contract':CONTRACT,'state':'DENIED','reason':'TYPED_RESOURCE_READER_REQUIRED'}
     scope=policy['targets'].get(target)
     if not isinstance(scope,dict):
@@ -409,7 +410,7 @@ def atomic_record(path,data):
         if os.path.exists(tmp):os.unlink(tmp)
 
 def run(target,opid,policy=None,preflight=probe,reader=None,operation=OP):
-    if operation==RESOURCE_OP:
+    if operation in (RESOURCE_OP,DATABASE_OP):
         return {'contract':CONTRACT,'state':'DENIED','reason':'TYPED_RESOURCE_READER_REQUIRED'}
     if not ID.fullmatch(opid):
         return {'contract':CONTRACT,'state':'DENIED','reason':'OPERATION_ID_INVALID'}
@@ -454,7 +455,7 @@ def run(target,opid,policy=None,preflight=probe,reader=None,operation=OP):
             'production_mutation':False}
 
 
-# Generated provider; canonical source digests: 4b67849e6f3c37924f2c93341c4451a6cbcdfb238db5bba1fb8394f8ffcf46ce / 61ce28b3c9028044fc170a882d177ad957a22924ee658b555f5156f810c2106c
+# Generated provider; canonical source digests: 33d500e6bb5a4fdda15790c92b78b52c508e88285cdff63f08dd5961c292924c / 61ce28b3c9028044fc170a882d177ad957a22924ee658b555f5156f810c2106c
 """Typed extension of the original Hostinger pinned read owner.
 No caller PHP, path, SSH endpoint or general shell authorization.
 The deployed original router must explicitly admit this operation and payload.
@@ -570,6 +571,93 @@ def _resource_read(router, target):
     if router.pinned_hostinger_preflight(target, current, provider) != 'READY':
         raise ValueError('RESOURCE_POST_READ_IDENTITY_UNVERIFIED')
     return obj
+_resource_DB_OP = 'database.schema.inventory.read'
+_resource_DB_ENDPOINT = 'mad4b.database.wordpress-endpoint-observation.v1'
+_resource_DB_SCHEMA = 'mad4b.database.structural-census.v1'
+
+def _resource_database_payload(raw, scope):
+    if not isinstance(raw, str) or len(raw.encode('utf-8')) > _resource_MAX_BYTES:
+        raise ValueError('DATABASE_OUTPUT_BOUND')
+
+    def unique(pairs):
+        out = {}
+        for key, value in pairs:
+            if key in out:
+                raise ValueError('DATABASE_DUPLICATE_JSON_KEY')
+            out[key] = value
+        return out
+    doc = json.loads(raw, object_pairs_hook=unique, parse_constant=lambda _: (_ for _ in ()).throw(ValueError('DATABASE_NONFINITE_JSON')))
+    if not isinstance(doc, dict) or set(doc) != {'endpoint', 'schema'}:
+        raise ValueError('DATABASE_OBSERVATION_INVALID')
+    endpoint, schema = (doc['endpoint'], doc['schema'])
+    for item, contract in ((endpoint, _resource_DB_ENDPOINT), (schema, _resource_DB_SCHEMA)):
+        if not isinstance(item, dict) or item.get('contract') != contract or item.get('site_uuid') != scope.get('site_uuid') or (item.get('origin') != scope.get('canonical_origin')) or (item.get('environment') != scope.get('environment')) or (item.get('enrolled') is not True) or (item.get('read_only') is not True) or (item.get('authorizing') is not False):
+            raise ValueError('DATABASE_OBSERVATION_IDENTITY_MISMATCH')
+    if set(endpoint) != {'contract', 'site_uuid', 'origin', 'environment', 'enrolled', 'endpoint_sha256', 'table_prefix', 'read_only', 'authorizing', 'mutation_performed'} or endpoint['mutation_performed'] is not False or (not isinstance(endpoint['endpoint_sha256'], str)) or (not re.fullmatch('[a-f0-9]{64}', endpoint['endpoint_sha256'])) or (not isinstance(endpoint['table_prefix'], str)) or (not re.fullmatch('[A-Za-z0-9_]{1,64}', endpoint['table_prefix'])) or (set(schema) != {'contract', 'site_uuid', 'origin', 'environment', 'enrolled', 'tables', 'read_only', 'authorizing', 'complete_schema_verified'}) or (schema['complete_schema_verified'] is not False) or (not isinstance(schema['tables'], dict)):
+        raise ValueError('DATABASE_OBSERVATION_SHAPE_INVALID')
+    for name, row in schema['tables'].items():
+        if not isinstance(name, str) or not re.fullmatch('[A-Za-z0-9_]{1,64}', name) or len(endpoint['table_prefix'] + name) > 64 or (not isinstance(row, dict)) or (set(row) != {'table', 'columns', 'indexes', 'constraints', 'keys'}) or (not isinstance(row['table'], dict)) or any((not isinstance(row[k], list) for k in ('columns', 'indexes', 'constraints', 'keys'))) or (not row['columns']):
+            raise ValueError('DATABASE_TABLE_METADATA_INVALID')
+    return doc
+
+def _resource_database_admitted(router, target, policy, scope, probe_bytes):
+    cfg = scope.get('database_schema_inventory_read')
+    return isinstance(cfg, dict) and cfg.get('operation') == _resource_DB_OP and (cfg.get('enabled') is True) and (cfg.get('probe_sha256') == _resource_sha(probe_bytes)) and router.operation_allowed(policy, _resource_DB_OP) and router.registered_target(target, scope) and (router.authority(target, scope) == 'VERIFIED')
+
+def _resource_database_status(router, target):
+    probe = router.root_database_probe()
+    policy = router.load()
+    scope = policy.get('targets', {}).get(target)
+    if not isinstance(scope, dict) or not 0 < len(probe) <= _resource_MAX_PROBE_BYTES or (not probe.startswith(b'<?php')) or (not _resource_database_admitted(router, target, policy, scope, probe)):
+        return {'state': 'DATABASE_OPERATION_NOT_ADMITTED', 'operation': _resource_DB_OP, 'target': target, 'authorizing': False}
+    lanes = [lane for lane in scope.get('preferences', []) if lane in ('cross_ssh_wpcli', 'hostinger_pinned_read') and isinstance(scope.get('providers', {}).get(lane), dict)]
+    if scope.get('read_only_hostinger_binding') is True:
+        lanes = [lane for lane in lanes if lane == 'hostinger_pinned_read']
+    if not lanes:
+        return {'state': 'DATABASE_REMOTE_PROVIDER_UNAVAILABLE', 'operation': _resource_DB_OP, 'target': target, 'authorizing': False}
+    return {'state': 'DATABASE_OPERATION_ADMITTED', 'operation': _resource_DB_OP, 'target': target, 'site_uuid': scope['site_uuid'], 'canonical_origin': scope['canonical_origin'], 'environment': scope['environment'], 'providers': lanes, 'authorizing': False}
+
+def _resource_database_read(router, target):
+    initial = _resource_database_status(router, target)
+    if initial['state'] != 'DATABASE_OPERATION_ADMITTED':
+        raise ValueError(initial['state'])
+    probe = router.root_database_probe()
+    policy = router.load()
+    scope = policy.get('targets', {}).get(target)
+    if not isinstance(scope, dict) or not _resource_database_admitted(router, target, policy, scope, probe):
+        raise ValueError('DATABASE_OPERATION_NOT_ADMITTED')
+    for lane in initial['providers']:
+        provider = scope.get('providers', {}).get(lane)
+        if not isinstance(provider, dict):
+            raise ValueError('DATABASE_SCOPE_CHANGED')
+        pre = router.cross_preflight if lane == 'cross_ssh_wpcli' else router.pinned_hostinger_preflight
+        state = pre(target, scope, provider)
+        if state == 'READY':
+            break
+        if state not in ('PROVIDER_UNAVAILABLE', 'PROVIDER_NOT_ENROLLED', 'CAPABILITY_NOT_SUPPORTED'):
+            raise ValueError('DATABASE_REMOTE_IDENTITY_UNVERIFIED')
+    else:
+        raise ValueError('DATABASE_REMOTE_PROVIDER_UNAVAILABLE')
+    if lane == 'cross_ssh_wpcli':
+        module = router.registry_module()
+        binding = provider['registered_target']
+        root = provider['expected_root']
+        if module.guard(binding) != root:
+            raise ValueError('DATABASE_REMOTE_ROOT_CHANGED')
+        prefix, endpoint, _, _ = module.ssh_base(binding)
+        argv = prefix + [endpoint, shlex.join(['/usr/local/bin/wp', '--path=' + root, '--skip-themes', 'eval', probe[5:].decode('utf-8')])]
+    else:
+        module, root, ssh = router.pinned_hostinger_read_scope(target, scope, provider)
+        argv = module.ssh_cmd(ssh) + ['cd ' + shlex.quote(root) + ' && wp --skip-themes eval ' + shlex.quote(probe[5:].decode('utf-8'))]
+    result = _resource_bounded_command(argv, 75)
+    if result.returncode != 0:
+        raise RuntimeError('DATABASE_REMOTE_READ_FAILED')
+    doc = _resource_database_payload(result.stdout, scope)
+    fresh = router.load()
+    current = fresh.get('targets', {}).get(target)
+    if current != scope or router.root_database_probe() != probe or (not _resource_database_admitted(router, target, fresh, current, probe)) or (pre(target, current, provider) != 'READY'):
+        raise ValueError('DATABASE_SCOPE_CHANGED_DURING_READ')
+    return {'contract': 'mad4b.database.remote-router-observation.v1', 'operation': _resource_DB_OP, 'target': target, 'provider': lane, 'probe_sha256': _resource_sha(probe), 'observation': doc, 'read_only': True, 'authorizing': False, 'mutation_performed': False}
 
 _RESOURCE_PROBE=b'<?php\n/** Fixed, read-only inventory probe; use through enrolled WP-CLI readers. */\n// Export structural field identity only. Defaults and company values stay on site.\nfunction mad4b_inventory_definition_array($raw) {\n    if (is_string($raw)) {\n        $raw = is_serialized($raw) ? unserialize($raw, [\'allowed_classes\' => false]) : json_decode($raw, true);\n    }\n    return is_array($raw) ? $raw : null;\n}\nfunction mad4b_inventory_field_types($raw) {\n    $raw = mad4b_inventory_definition_array($raw);\n    if ($raw === null) return null;\n    $fields = [];\n    $walk = static function($rows, $prefix, $depth) use (&$walk, &$fields) {\n        if (!is_array($rows) || $depth > 12) return false;\n        foreach ($rows as $field) {\n            if (!is_array($field) || !is_string($field[\'name\'] ?? null) ||\n                $field[\'name\'] === \'\' || !is_string($field[\'type\'] ?? null) ||\n                $field[\'type\'] === \'\' || count($fields) >= 10000) return false;\n            $key = $prefix.str_replace([\'~\',\'/\'], [\'~0\',\'~1\'], $field[\'name\']);\n            if (array_key_exists($key, $fields)) return false;\n            $fields[$key] = $field[\'type\'];\n            if (isset($field[\'repeater-fields\']) &&\n                !$walk($field[\'repeater-fields\'], $key.\'/\', $depth+1)) return false;\n        }\n        return true;\n    };\n    if (!$walk($raw, \'\', 0)) return null;\n    ksort($fields);\n    return (object)$fields;\n}\nfunction mad4b_inventory_jet_families(array $rows): array {\n    $families = [];\n    foreach ($rows as $row) {\n        $status = (string)($row[\'status\'] ?? \'\');\n        $family = match($status) {\n            \'publish\' => \'post_type\',\n            \'page\' => \'options_page\',\n            \'query\' => \'query\',\n            \'relation\' => \'relation\',\n            \'content-type\' => \'content_type\',\n            default => \'unclassified:\'.$status\n        };\n        $labels = mad4b_inventory_definition_array($row[\'labels\'] ?? null);\n        $args = mad4b_inventory_definition_array($row[\'args\'] ?? null);\n        $identity = in_array($family, [\'post_type\',\'options_page\',\'content_type\'], true)\n            ? ($row[\'slug\'] ?? null)\n            : ($family === \'query\' ? ($labels[\'name\'] ?? null)\n                : ($family === \'relation\' ? ($args[\'name\'] ?? null) : null));\n        $families[$family][] = [\n            \'identity\'=>is_string($identity) && trim($identity)!==\'\' ? $identity : null,\n            \'identity_kind\'=>in_array($family,[\'post_type\',\'options_page\',\'content_type\'],true)?\'slug\':\'candidate_label_only\',\n            \'field_types\'=>mad4b_inventory_field_types($row[\'meta_fields\']??null),\n            \'definition_sha256\'=>hash(\'sha256\',wp_json_encode($row))\n        ];\n    }\n    ksort($families);\n    return $families;\n}\nfunction mad4b_inventory_meta_boxes($raw): ?array {\n    if (!is_array($raw)) return null;\n    $out=[];\n    foreach ($raw as $box) {\n        if (!is_array($box)) return null;\n        $name=$box[\'args\'][\'name\']??null;\n        $out[]=[\'identity\'=>is_string($name)&&trim($name)!==\'\'?$name:null,\n            \'identity_kind\'=>\'candidate_label_only\',\n            \'field_types\'=>mad4b_inventory_field_types($box[\'meta_fields\']??null),\n            \'definition_sha256\'=>hash(\'sha256\',wp_json_encode($box))];\n    }\n    return $out;\n}\nfunction mad4b_inventory_fluent_fields($raw): ?object {\n    $form=mad4b_inventory_definition_array($raw);\n    if (!is_array($form[\'fields\']??null)) return null;\n    $out=[];$visited=0;\n    $walk=static function($rows,$prefix,$depth) use (&$walk,&$out,&$visited) {\n        if (!is_array($rows)||$depth>12) return false;\n        foreach ($rows as $row) {\n            if (++$visited>10000 || !is_array($row)) return false;\n            $element=$row[\'element\']??null;\n            if (!is_string($element)||$element===\'\') return false;\n            $name=$row[\'attributes\'][\'name\']??null;\n            if (is_string($name)&&$name!==\'\') {\n                $key=$prefix.str_replace([\'~\',\'/\'],[\'~0\',\'~1\'],$name);\n                if (isset($out[$key])) return false;\n                $out[$key]=$element;\n            } else {\n                $key=$prefix;\n            }\n            if (isset($row[\'columns\'])) {\n                if (!is_array($row[\'columns\'])) return false;\n                foreach ($row[\'columns\'] as $column) {\n                    if (!is_array($column)||!$walk($column[\'fields\']??null,$prefix,$depth+1)) return false;\n                }\n            }\n            if (isset($row[\'fields\']) && !$walk($row[\'fields\'],$key===$prefix?$prefix:$key.\'/\',$depth+1)) return false;\n        }\n        return true;\n    };\n    if (!$walk($form[\'fields\'],\'\',0)) return null;\n    ksort($out);\n    return (object)$out;\n}\n// Do not evaluate dynamic tags or read the values they reference.\nfunction mad4b_inventory_elementor_bindings($raw): ?array {\n    $data=mad4b_inventory_definition_array($raw);\n    if ($data===null) return null;\n    $tags=[];$widgets=[];$references=[];$unknown=0;$visited=0;\n    $walk=static function($value,$depth) use (&$walk,&$tags,&$widgets,&$references,&$unknown,&$visited) {\n        if (++$visited>200000||$depth>60) return false;\n        if (!is_array($value)) return true;\n        if (is_string($value[\'widgetType\']??null)&&$value[\'widgetType\']!==\'\')\n            $widgets[$value[\'widgetType\']]=true;\n        if (isset($value[\'__dynamic__\'])) {\n            if (!is_array($value[\'__dynamic__\'])) return false;\n            foreach ($value[\'__dynamic__\'] as $text) {\n                if (!is_string($text)) {$unknown++;continue;}\n                $n=preg_match_all(\'/\\[elementor-tag\\b[^\\]]*\\]/\',$text,$matches);\n                if (!$n) {$unknown++;continue;}\n                foreach ($matches[0] as $tag) {\n                    if (!preg_match(\'/\\bname="([a-zA-Z0-9_.-]+)"/\',$tag,$name)||\n                        !preg_match(\'/\\bsettings="([^"]*)"/\',$tag,$settings)) {$unknown++;continue;}\n                    $tags[$name[1]]=true;\n                    $cfg=json_decode(urldecode($settings[1]),true);\n                    if (!is_array($cfg)) {$unknown++;continue;}\n                    $key=match($name[1]) {\n                        \'jet-post-custom-field\'=>\'meta_field\',\n                        \'jet-term-field\'=>($cfg[\'term_field\']??\'\')===\'meta_field\'?\'meta_field\':null,\n                        \'jet-post-custom-image\'=>\'img_field\',\n                        \'jet-options-page\'=>\'option_field\',\n                        default=>null\n                    };\n                    // Only identifier-shaped references, no raw tag settings or fallback text.\n                    $ref=$key!==null?($cfg[$key]??null):null;\n                    if ($key!==null&&is_string($ref)&&preg_match(\'/^[A-Za-z0-9_.:\\/\\-]{1,200}$/D\',$ref)) {\n                        $tax=$cfg[\'taxonomy\']??null;\n                        $edge=[\'tag\'=>$name[1],\'field\'=>$ref,\n                            \'taxonomy\'=>is_string($tax)&&preg_match(\'/^[A-Za-z0-9_-]{1,80}$/D\',$tax)?$tax:null];\n                        $references[wp_json_encode($edge)]=$edge;\n                    } else {$unknown++;}\n                }\n            }\n        }\n        foreach ($value as $k=>$child) if ($k!==\'__dynamic__\'&&is_array($child)&&!$walk($child,$depth+1)) return false;\n        return true;\n    };\n    if (!$walk($data,0)) return null;\n    ksort($tags);ksort($widgets);ksort($references);\n    return [\'tags\'=>array_keys($tags),\'widgets\'=>array_keys($widgets),\n        \'candidate_references\'=>array_values($references),\'unresolved_tag_count\'=>$unknown];\n}\nfunction mad4b_inventory_theme_conditions($raw): ?array {\n    if (!is_array($raw)) return null;\n    $out=[];\n    foreach ($raw as $condition) {\n        if (!is_string($condition)||$condition===\'\') return null;\n        $parts=explode(\'/\',$condition);\n        if (count($parts)>4||!in_array($parts[0],[\'include\',\'exclude\'],true)) return null;\n        $out[]=[\'kind\'=>$parts[0],\'scope\'=>$parts[1]??\'\',\'subscope\'=>$parts[2]??\'\',\n            \'local_target_present\'=>isset($parts[3])&&$parts[3]!==\'\',\n            \'raw_sha256\'=>hash(\'sha256\',$condition)];\n    }\n    usort($out,static fn($a,$b)=>strcmp($a[\'raw_sha256\'],$b[\'raw_sha256\']));\n    return $out;\n}\nglobal $wpdb;require_once ABSPATH.\'wp-admin/includes/plugin.php\';$plugins=[];foreach(get_plugins() as $name=>$p){$plugins[$name]=[\'version\'=>$p[\'Version\'],\'active\'=>is_plugin_active($name)];}$pts=[];foreach(get_post_types([], \'objects\') as $k=>$p){if(!$p->_builtin)$pts[$k]=[\'public\'=>$p->public,\'hierarchical\'=>$p->hierarchical,\'show_in_rest\'=>$p->show_in_rest];}$tax=[];foreach(get_taxonomies([], \'objects\') as $k=>$t){if(!$t->_builtin){$types=$t->object_type;sort($types);$tax[$k]=[\'object_types\'=>$types,\'hierarchical\'=>$t->hierarchical,\'public\'=>$t->public];}}$tables=[];foreach($wpdb->get_col(\'SHOW TABLES\') as $t){if(strpos($t,$wpdb->prefix)!==0)continue;$key=substr($t,strlen($wpdb->prefix));if(!preg_match(\'/^(jet_|jetengine_|jet_cct_|icl_)/\',$key))continue;if(!preg_match(\'/^[A-Za-z0-9_]+$/D\',$t))continue;$cols=$wpdb->get_results(\'SHOW COLUMNS FROM `\'.$t.\'`\',ARRAY_A);$tables[$key]=array_map(static function($r){return [$r[\'Field\'],$r[\'Type\'],$r[\'Null\'],$r[\'Key\']];},$cols);}$templates=[];$rows=$wpdb->get_results("SELECT ID,post_name,post_status FROM {$wpdb->posts} WHERE post_type IN (\'elementor_library\',\'jet-engine\',\'jet-smart-filters\',\'jet-form-builder\') AND post_status IN (\'publish\',\'draft\') ORDER BY ID LIMIT 1501",ARRAY_A);if(count($rows)>1500)WP_CLI::error(\'bounded resource inventory exceeded\');foreach($rows as $row){$id=(int)$row[\'ID\'];$p=get_post($id);$kind=get_post_meta($id,\'_elementor_template_type\',true);$lang=apply_filters(\'wpml_element_language_code\',null,[\'element_id\'=>$id,\'element_type\'=>\'post_\'.$p->post_type]);$data=get_post_meta($id,\'_elementor_data\',true);$bindings=$p->post_type===\'elementor_library\'?mad4b_inventory_elementor_bindings($data):null;$conditions=$p->post_type===\'elementor_library\'?(metadata_exists(\'post\',$id,\'_elementor_conditions\')?mad4b_inventory_theme_conditions(get_post_meta($id,\'_elementor_conditions\',true)):[]):null;$templates[]=[\'elementor_bindings\'=>$bindings,\'theme_conditions\'=>$conditions,\'id\'=>$id,\'slug\'=>$row[\'post_name\'],\'type\'=>$p->post_type,\'kind\'=>$kind,\'lang\'=>$lang,\'status\'=>$row[\'post_status\'],\'data_bytes\'=>is_string($data)?strlen($data):0,\'data_sha256\'=>is_string($data)?hash(\'sha256\',$data):null];}$languages=[];if(isset($GLOBALS[\'sitepress\'])&&is_callable([$GLOBALS[\'sitepress\'],\'get_active_languages\']))$languages=array_keys($GLOBALS[\'sitepress\']->get_active_languages());sort($languages);$options=$wpdb->get_col("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE \'jet\\\\_%\' OR option_name LIKE \'jetengine%\' OR option_name LIKE \'elementor\\\\_%\' ORDER BY option_name LIMIT 1001");if(count($options)>1000)WP_CLI::error(\'option inventory exceeded\');$options=array_values(array_filter($options,static function($k){return !preg_match(\'/token|secret|key|license|password|credential|cache|transient|session|log/i\',$k);}));$jet=[];$jet_families=null;foreach([\'jet_post_types\',\'jet_taxonomies\'] as $name){$jet[$name]=null;if(!isset($tables[$name]))continue;$cols=array_column($tables[$name],0);$allowed=array_values(array_intersect([\'slug\',\'status\',\'object_type\',\'labels\',\'args\',\'meta_fields\'],$cols));if(!in_array(\'slug\',$allowed,true))continue;$rows=$wpdb->get_results(\'SELECT \'.implode(\',\',array_map(static function($k){return \'`\'.$k.\'`\';},$allowed)).\' FROM `\'.$wpdb->prefix.$name.\'` LIMIT 501\',ARRAY_A);if(count($rows)>500)WP_CLI::error(\'definition inventory exceeded\');$jet[$name]=[];if($name===\'jet_post_types\'&&in_array(\'status\',$allowed,true))$jet_families=(object)mad4b_inventory_jet_families($rows);foreach($rows as $row){$slug=$row[\'slug\'];unset($row[\'slug\']);$jet[$name][]=[\'slug\'=>$slug,\'field_types\'=>mad4b_inventory_field_types($row[\'meta_fields\']??null),\'definition_sha256\'=>hash(\'sha256\',wp_json_encode($row))];}}\n// Read only native form definitions. Never query submissions or form metadata values.\n$ff=null;\n$ff_table=$wpdb->prefix.\'fluentform_forms\';\nif (in_array($ff_table,$wpdb->get_col(\'SHOW TABLES\'),true) &&\n    preg_match(\'/^[A-Za-z0-9_]+$/D\',$ff_table)) {\n    $ff_rows=$wpdb->get_results(\'SELECT title,status,form_fields FROM \'.$ff_table.\' ORDER BY id LIMIT 501\',ARRAY_A);\n    if (is_array($ff_rows)&&count($ff_rows)<=500&&$wpdb->last_error===\'\') {\n        $ff=[];\n        foreach ($ff_rows as $row) {\n            $ff[]=[\'identity\'=>is_string($row[\'title\']??null)&&trim($row[\'title\'])!==\'\'?$row[\'title\']:null,\n                \'identity_kind\'=>\'candidate_label_only\',\'status\'=>$row[\'status\']??null,\n                \'field_types\'=>mad4b_inventory_fluent_fields($row[\'form_fields\']??null),\n                \'definition_sha256\'=>hash(\'sha256\',wp_json_encode($row))];\n        }\n    }\n}\n$boxes=mad4b_inventory_meta_boxes(get_option(\'jet_engine_meta_boxes\',null));\n$widgets=null;if(class_exists(\'Elementor\\Plugin\')){$manager=\\Elementor\\Plugin::$instance->widgets_manager??null;if(is_object($manager)&&is_callable([$manager,\'get_widget_types\'])){$widgets=array_keys($manager->get_widget_types());sort($widgets);}}\n$tags=null;\nif(class_exists(\'Elementor\\Plugin\')){\n    $manager=\\Elementor\\Plugin::$instance->dynamic_tags??null;\n    if(is_object($manager)&&is_callable([$manager,\'get_tags\'])){\n        $tags=array_keys($manager->get_tags());sort($tags);\n    }\n}\n$translatable=[];$settings=get_option(\'icl_sitepress_settings\',[]);foreach([\'custom_posts_sync_option\',\'taxonomies_sync_option\'] as $name){$v=$settings[$name]??null;$translatable[$name]=is_array($v)?array_filter($v,\'is_scalar\'):null;}\n$field_policy=$settings[\'translation-management\'][\'custom_fields_translation\']??null;\n$translatable[\'custom_fields_translation\']=is_array($field_policy)?(object)array_filter($field_policy,static fn($v)=>is_int($v)||is_string($v)&&ctype_digit($v)):null;\n$design_policy=get_option(\'mad4b_wpml_design_auto_sync_enabled_v1\',\'yes\');\n$translatable[\'mad4b_design_auto_sync\']=in_array($design_policy,[\'yes\',\'no\'],true)?$design_policy:null;\n$definitions=[];foreach([\'jet_engine_meta_boxes\',\'jet_engine_modules\',\'elementor_cpt_support\',\'elementor_disabled_elements\'] as $name){$v=get_option($name,null);$definitions[$name]=$v===null?null:[\'sha256\'=>hash(\'sha256\',wp_json_encode($v)),\'count\'=>is_array($v)?count($v):null];}\n$resource_meta=[];foreach([\'jet-engine\',\'jet-smart-filters\',\'jet-form-builder\',\'elementor_library\'] as $type){$query=$wpdb->prepare("SELECT DISTINCT m.meta_key FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID=m.post_id WHERE p.post_type=%s ORDER BY m.meta_key LIMIT 501",$type);$keys=$wpdb->get_col($query);if(count($keys)>500)WP_CLI::error(\'resource meta inventory exceeded\');$resource_meta[$type]=array_values(array_filter($keys,static function($k){return !preg_match(\'/token|secret|password|credential|license|session|log/i\',$k);}));}\necho wp_json_encode([\'contract\'=>\'mad4b.company.resource.inventory.readonly.v1\',\'site_uuid\'=>MAD4B_SCP_Site_Profile::site_uuid(),\'profile_digest\'=>MAD4B_SCP_Site_Profile::profile_digest(),\'enrolled\'=>MAD4B_SCP_Site_Profile::site_urls_match_enrollment(),\'origin\'=>untrailingslashit(home_url()),\'environment\'=>wp_get_environment_type(),\'plugins\'=>$plugins,\'theme\'=>get_stylesheet(),\'post_types\'=>$pts,\'taxonomies\'=>$tax,\'definition_tables\'=>$tables,\'resources\'=>$templates,\'languages\'=>$languages,\'default_language\'=>apply_filters(\'wpml_default_language\',null),\'definition_option_names\'=>$options,\'jet_definitions\'=>$jet,\'jet_definition_families\'=>$jet_families,\'jet_meta_boxes\'=>$boxes,\'fluent_form_definitions\'=>$ff,\'registered_widgets\'=>$widgets,\'registered_dynamic_tags\'=>$tags,\'wpml_translation_policy\'=>$translatable,\'selected_definition_options\'=>$definitions,\'resource_meta_keys\'=>$resource_meta]);'
 
@@ -587,6 +675,24 @@ def resource_inventory_status(target):
 
 def resource_inventory(target):
     return _resource_read(resource_inventory_owner(),target)
+
+
+_DATABASE_PROBE=b'<?php\nob_start(); (static function(){\n/** Observe the current database connection without returning credentials or rows. */\nglobal $wpdb;\n$sql=\'SELECT SHA2(CONCAT_WS(CHAR(31), DATABASE(), @@hostname, @@port, @@version),256)\';\n$hash=$wpdb->get_var($sql);\nif(!is_string($hash)||!preg_match(\'/^[a-f0-9]{64}$/D\',$hash)||$wpdb->last_error!==\'\') WP_CLI::error(\'database endpoint observation unavailable\');\necho wp_json_encode([\'contract\'=>\'mad4b.database.wordpress-endpoint-observation.v1\',\n    \'site_uuid\'=>MAD4B_SCP_Site_Profile::site_uuid(),\n    \'origin\'=>untrailingslashit(home_url()),\'environment\'=>wp_get_environment_type(),\n    \'enrolled\'=>MAD4B_SCP_Site_Profile::site_urls_match_enrollment(),\n    \'endpoint_sha256\'=>$hash,\'table_prefix\'=>$wpdb->prefix,\'read_only\'=>true,\'authorizing\'=>false,\'mutation_performed\'=>false]);\n})(); $endpoint=json_decode(ob_get_clean(),true); ob_start(); (static function(){\n/** Fixed local schema metadata probe. No tenant table rows, arbitrary SQL or DDL. */\nglobal $wpdb;\n$prefix=$wpdb->prefix;\nif (!is_string($prefix)||!preg_match(\'/^[A-Za-z0-9_]+$/D\',$prefix)) WP_CLI::error(\'schema prefix unsupported\');\n$metadata = static function($sql) use ($wpdb) {\n    $rows=$wpdb->get_results($sql,ARRAY_A);\n    if (!is_array($rows)||$wpdb->last_error!==\'\') WP_CLI::error(\'schema metadata unavailable\');\n    return $rows;\n};\n$filter=$wpdb->prepare(\'TABLE_SCHEMA=DATABASE() AND TABLE_NAME LIKE %s\',$wpdb->esc_like($prefix).\'%\');\n$tables=$metadata("SELECT TABLE_NAME,TABLE_TYPE,ENGINE,TABLE_COLLATION FROM information_schema.TABLES WHERE $filter ORDER BY TABLE_NAME");\n$columns=$metadata("SELECT TABLE_NAME,COLUMN_NAME,ORDINAL_POSITION,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT,EXTRA,CHARACTER_SET_NAME,COLLATION_NAME FROM information_schema.COLUMNS WHERE $filter ORDER BY TABLE_NAME,ORDINAL_POSITION");\n$indexes=$metadata("SELECT TABLE_NAME,INDEX_NAME,NON_UNIQUE,SEQ_IN_INDEX,COLUMN_NAME,COLLATION,SUB_PART,INDEX_TYPE FROM information_schema.STATISTICS WHERE $filter ORDER BY TABLE_NAME,INDEX_NAME,SEQ_IN_INDEX");\n$constraints=$metadata("SELECT TABLE_NAME,CONSTRAINT_NAME,CONSTRAINT_TYPE FROM information_schema.TABLE_CONSTRAINTS WHERE $filter ORDER BY TABLE_NAME,CONSTRAINT_NAME");\n$keys=$metadata("SELECT TABLE_NAME,CONSTRAINT_NAME,COLUMN_NAME,ORDINAL_POSITION,POSITION_IN_UNIQUE_CONSTRAINT,REFERENCED_TABLE_SCHEMA,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE $filter ORDER BY TABLE_NAME,CONSTRAINT_NAME,ORDINAL_POSITION");\n$database=$wpdb->get_var(\'SELECT DATABASE()\');\nif(!is_string($database)||$database===\'\'||$wpdb->last_error!==\'\') WP_CLI::error(\'schema database identity unavailable\');\n$out=[];\nforeach($tables as $t){\n    $name=$t[\'TABLE_NAME\'];\n    if(strpos($name,$prefix)!==0||!preg_match(\'/^[A-Za-z0-9_]+$/D\',$name)) WP_CLI::error(\'schema table identity invalid\');\n    $key=substr($name,strlen($prefix));unset($t[\'TABLE_NAME\']);\n    if(isset($out[$key])) WP_CLI::error(\'schema duplicate table\');\n    $out[$key]=[\'table\'=>$t,\'columns\'=>[],\'indexes\'=>[],\'constraints\'=>[],\'keys\'=>[]];\n}\nforeach([\'columns\'=>$columns,\'indexes\'=>$indexes,\'constraints\'=>$constraints,\'keys\'=>$keys] as $family=>$rows){\n    foreach($rows as $r){\n        $name=$r[\'TABLE_NAME\'];unset($r[\'TABLE_NAME\']);\n        if(strpos($name,$prefix)!==0||!isset($out[substr($name,strlen($prefix))])) WP_CLI::error(\'schema table set changed during read\');\n        if($family===\'columns\'){\n            $r[\'default_sha256\']=$r[\'COLUMN_DEFAULT\']===null?null:hash(\'sha256\',(string)$r[\'COLUMN_DEFAULT\']);\n            unset($r[\'COLUMN_DEFAULT\']);\n        }\n        if($family===\'keys\'){\n            $same=$r[\'REFERENCED_TABLE_SCHEMA\']===$database;\n            $ref=$r[\'REFERENCED_TABLE_NAME\'];\n            $r[\'reference_scope\']=$ref===null?\'none\':($same&&strpos($ref,$prefix)===0?\'same_site_prefix\':\'external_or_unresolved\');\n            $r[\'reference_table\']=$r[\'reference_scope\']===\'same_site_prefix\'?substr($ref,strlen($prefix)):null;\n            unset($r[\'REFERENCED_TABLE_SCHEMA\'],$r[\'REFERENCED_TABLE_NAME\']);\n        }\n        $out[substr($name,strlen($prefix))][$family][]=$r;\n    }\n}\nforeach($out as $entry)if(!$entry[\'columns\']) WP_CLI::error(\'schema columns unavailable\');\necho wp_json_encode([\'contract\'=>\'mad4b.database.structural-census.v1\',\'site_uuid\'=>MAD4B_SCP_Site_Profile::site_uuid(),\'origin\'=>untrailingslashit(home_url()),\'environment\'=>wp_get_environment_type(),\'enrolled\'=>MAD4B_SCP_Site_Profile::site_urls_match_enrollment(),\'tables\'=>(object)$out,\'read_only\'=>true,\'authorizing\'=>false,\'complete_schema_verified\'=>false]);\n})(); $schema=json_decode(ob_get_clean(),true); echo wp_json_encode(["endpoint"=>$endpoint,"schema"=>$schema]);\n'
+
+def root_database_probe():
+    return _DATABASE_PROBE
+
+def database_inventory_owner():
+    from types import SimpleNamespace
+    return SimpleNamespace(**{name:globals()[name] for name in (
+        'root_database_probe','load','operation_allowed','registered_target','authority',
+        'cross_preflight','registry_module','pinned_hostinger_preflight','pinned_hostinger_read_scope')})
+
+def database_inventory_status(target):
+    return _resource_database_status(database_inventory_owner(),target)
+
+def database_inventory(target):
+    return _resource_database_read(database_inventory_owner(),target)
 
 def native_registration_status():
     # This is status only. Root session via the connector is not a central job grant.
@@ -628,7 +734,7 @@ def snapshot():
 
 def cli():
     parser=argparse.ArgumentParser()
-    parser.add_argument('action',choices=('status','plan','run','reconcile','general-prepare','general-plan','general-run'))
+    parser.add_argument('action',choices=('status','plan','run','reconcile','general-prepare','general-plan','general-run','database-status','database-read'))
     parser.add_argument('--target',default='')
     parser.add_argument('--operation-id',default='')
     parser.add_argument('--operation',default=OP)
@@ -639,6 +745,8 @@ def cli():
         if opts.action in ('general-prepare','general-plan','general-run'):
             import general_wpcli
             out=(general_wpcli.prepare(opts.request_file) if opts.action=='general-prepare' else general_wpcli.operation(opts.action.split('-',1)[1],opts.request_file))
+        elif opts.action=='database-status':out=database_inventory_status(opts.target)
+        elif opts.action=='database-read':out=database_inventory(opts.target)
         elif opts.action=='reconcile':out=snapshot()
         elif opts.action=='status':
             out={'contract':CONTRACT,'lanes':list(LANES),'fallback':'PRE_DISPATCH_ONLY',
