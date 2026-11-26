@@ -22,8 +22,11 @@ function metadata_exists($type,$id,$key){return isset($GLOBALS['metadata'][$id])
 // Synthetic single-process metadata model: update without prev_value changes every existing row.
 function get_post($id){return isset($GLOBALS['metadata'][$id])?(object)['ID'=>$id]:null;}
 function sanitize_text_field($v){return trim(strip_tags($v));}
+function wp_slash($v){return is_array($v)?array_map('wp_slash',$v):(is_string($v)?addslashes($v):$v);}
+function wp_unslash($v){return is_array($v)?array_map('wp_unslash',$v):(is_string($v)?stripslashes($v):$v);}
 function update_post_meta($id,$key,$value){
     if($key===($GLOBALS['fixture_fail_key']??null))return false;
+    $value=wp_unslash($value);
     $old=$GLOBALS['metadata'][$id][$key]??[];$new=array_fill(0,max(1,count($old)),$value);
     if($old===$new)return false;
     $GLOBALS['metadata'][$id][$key]=$new;return true;
@@ -76,14 +79,39 @@ ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_seo_stale_meta'&&$GLOBALS['met
 $GLOBALS['fixture_fail_key']='rank_math_title';$r=$j->update_post_meta_value($ji);
 ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_jetengine_update_failed'&&$GLOBALS['metadata']===$baseline,'JetEngine reports simulated storage failure');
 $r=$s->update_meta($si);
-ck(!is_wp_error($r)&&$r['fields']['title']==='Title'&&$GLOBALS['metadata']===$baseline,'SEO returns ordinary readback after simulated failed update');
+ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_seo_update_readback_mismatch'&&$GLOBALS['metadata']===$baseline,'SEO reports simulated failed update');
 unset($GLOBALS['fixture_fail_key']);
-// Characterize limitations, do not declare these successful physical rollbacks.
+
+// Preserve the single-row legacy state shape; do not overwrite multi-row resources.
+$js=$j->capture_reversible_state($ja,$ji);$ss=$s->capture_reversible_state($sa,$si);
+ck(array_keys($js['state'])===['exists','value']&&array_keys($ss['state']['title'])===['exists','value'],'Legacy rollback state schema preserved');
+$noop=$si;$noop['fields']['title']='Title';$r=$s->update_meta($noop);
+ck(!is_wp_error($r)&&$GLOBALS['metadata']===$baseline,'No-op false storage return accepted only with matching readback');
+$partial=$si;$partial['fields']['description']='New description';$GLOBALS['fixture_fail_key']='rank_math_description';
+$r=$s->update_meta($partial);ck(is_wp_error($r)&&$GLOBALS['metadata'][7]['rank_math_title']===['New title']&&$GLOBALS['metadata'][7]['rank_math_description']===[''],'Partial write reported instead of success');
+unset($GLOBALS['fixture_fail_key']);
+$reordered=array_reverse($ss['state'],true);$reordered['title']=array_reverse($reordered['title'],true);
+ck($s->restore_reversible_state($sa,$ss['target'],$reordered,[])===true&&$GLOBALS['metadata']===$baseline,'Original rollback restores partial write and reordered legacy state');
+$r=$j->update_post_meta_value($ji);$GLOBALS['fixture_fail_key']='rank_math_title';
+$r=$j->restore_reversible_state($ja,$js['target'],$js['state'],[]);
+ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_single_meta_restore_mismatch','JetEngine failed rollback no longer returns true');
+$r=$s->restore_reversible_state($sa,$ss['target'],$ss['state'],[]);
+ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_single_meta_restore_mismatch','SEO failed rollback no longer returns true');
+unset($GLOBALS['fixture_fail_key']);ck($j->restore_reversible_state($ja,$js['target'],$js['state'],[])===true&&$GLOBALS['metadata']===$baseline,'Fixture restored after simulated storage recovers');
+$create=$si;$create['fields']=['twitter_description'=>'Created'];$r=$s->update_meta($create);
+ck(!is_wp_error($r)&&metadata_exists('post',7,'rank_math_twitter_description'),'SEO missing row can be created under original contract');
+ck($s->restore_reversible_state($sa,$ss['target'],$ss['state'],[])===true&&$GLOBALS['metadata']===$baseline,'Missing row restored as absent, not empty');
+$malformed=$ss['state'];unset($malformed['twitter_description']);$malformed['title']['value']='must not write';
+ck(is_wp_error($s->restore_reversible_state($sa,$ss['target'],$malformed,[]))&&$GLOBALS['metadata']===$baseline,'Entire restore payload validated before any mutation');
 $GLOBALS['metadata'][7]['rank_math_facebook_title']=['first','second'];$multi=$GLOBALS['metadata'];
-$ji=['post_id'=>7,'field'=>'rank_math_facebook_title','value'=>'changed','expected_sha256'=>$j->get_post_meta_value(['post_id'=>7,'field'=>'rank_math_facebook_title'])['sha256']];
-$si=['post_id'=>7,'fields'=>['facebook_title'=>'changed'],'expected_sha256'=>$s->get_meta(['post_id'=>7])['sha256']];
-$js=$j->capture_reversible_state($ja,$ji);$j->update_post_meta_value($ji);$j->restore_reversible_state($ja,$js['target'],$js['state'],[]);
-ck($j->read_reversible_state($ja,$js['target'])===$js['state']&&$GLOBALS['metadata']!==$multi,'JetEngine single-value readback masks loss of second distinct row');
-$GLOBALS['metadata']=$multi;$ss=$s->capture_reversible_state($sa,$si);$s->update_meta($si);$s->restore_reversible_state($sa,$ss['target'],$ss['state'],[]);
-ck($s->read_reversible_state($sa,$ss['target'])===$ss['state']&&$GLOBALS['metadata']!==$multi,'SEO single-value readback masks loss of second distinct row');
-echo 'SINGLE_ROW_WRITE_PARITY_ONLY_MULTI_ROW_ROLLBACK_AND_FAILURE_GAPS_OBSERVED'.PHP_EOL;
+$mi=['post_id'=>7,'field'=>'rank_math_facebook_title','value'=>'changed','expected_sha256'=>$j->get_post_meta_value(['post_id'=>7,'field'=>'rank_math_facebook_title'])['sha256']];
+$ms=['post_id'=>7,'fields'=>['facebook_title'=>'changed'],'expected_sha256'=>$s->get_meta(['post_id'=>7])['sha256']];
+$target=['post_id'=>7,'field'=>'rank_math_facebook_title'];
+foreach([$j->capture_reversible_state($ja,$mi),$j->update_post_meta_value($mi),$j->read_reversible_state($ja,$target),$j->restore_reversible_state($ja,$target,['exists'=>true,'value'=>'first'],[])] as $v)
+ ck(is_wp_error($v)&&$v->get_error_code()==='mad4b_single_meta_contract_incomplete','JetEngine rejects unrepresentable multi-row state');
+foreach([$s->capture_reversible_state($sa,$ms),$s->update_meta($ms),$s->read_reversible_state($sa,$ss['target']),$s->restore_reversible_state($sa,$ss['target'],$ss['state'],[]),$s->update_meta($si)] as $v)
+ ck(is_wp_error($v)&&$v->get_error_code()==='mad4b_single_meta_contract_incomplete','SEO rejects unrepresentable group state');
+ck($GLOBALS['metadata']===$multi,'Multi-row fixture preserved in full');
+$GLOBALS['metadata']=$baseline;$GLOBALS['fixture_edit']=false;
+ck(is_wp_error($j->update_post_meta_value($ji))&&$GLOBALS['metadata']===$baseline,'Original JetEngine field allowlist still enforced');
+echo 'SINGLE_ROW_WRITE_AND_RESTORE_VERIFIED_MULTI_ROW_REQUIRES_DEDICATED_CONTRACT'.PHP_EOL;

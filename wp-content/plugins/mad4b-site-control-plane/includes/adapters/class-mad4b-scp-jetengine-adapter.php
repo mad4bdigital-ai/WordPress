@@ -384,7 +384,9 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 		$exists = metadata_exists( 'post', $id, $field ); $current = get_post_meta( $id, $field, true ); $hash = $this->hash_value( $current );
 		$result = update_post_meta( $id, $field, $input['value'] );
 		if ( false === $result && $current !== $input['value'] ) return new WP_Error( 'mad4b_jetengine_update_failed', 'Unable to update meta.' );
-		$new = get_post_meta( $id, $field, true ); $new_hash = $this->hash_value( $new );
+		$after = $this->single_post_meta_state( $id, $field ); if ( is_wp_error( $after ) ) return $after;
+		if ( ! $after['exists'] ) return new WP_Error( 'mad4b_jetengine_update_failed', 'Updated meta is missing in readback.' );
+		$new = $after['value']; $new_hash = $this->hash_value( $new );
 		MAD4B_SCP_Audit::record( 'jetengine/update-post-meta', array( 'post_id' => $id, 'field' => $field, 'before_sha256' => $hash, 'after_sha256' => $new_hash, 'created' => ! $exists ) );
 		return array( 'post_id' => $id, 'field' => $field, 'updated' => true, 'value' => $new, 'sha256' => $new_hash );
 	}
@@ -408,7 +410,8 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 		$id = isset( $input['post_id'] ) ? absint( $input['post_id'] ) : 0; $field = $this->validate_write_target( $id, $input );
 		if ( is_wp_error( $field ) ) return $field;
 		if ( 0 === strpos( $field, '_' ) && '_listing_data' !== $field ) return new WP_Error( 'mad4b_jetengine_protected_meta_not_reversible', 'Protected meta is excluded from the normal reversible JetEngine writer except for the bounded _listing_data contract.' );
-		$exists = metadata_exists( 'post', $id, $field ); $current = get_post_meta( $id, $field, true );
+		$observed = $this->single_post_meta_state( $id, $field ); if ( is_wp_error( $observed ) ) return $observed;
+		$exists = $observed['exists']; $current = $observed['value'];
 		if ( '_listing_data' === $field && ! $this->is_known_listing_data_target( $id, $current ) ) return new WP_Error( 'mad4b_jetengine_listing_data_target_invalid', 'The bounded _listing_data contract is limited to known JetEngine Listing posts.' );
 		return array( 'target_type' => 'jetengine-post-meta', 'target_id' => $id . ':' . $field, 'target' => array( 'post_id' => $id, 'field' => $field ), 'state' => array( 'exists' => $exists, 'value' => $current ) );
 	}
@@ -420,7 +423,7 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 		if ( $this->is_sensitive_meta_key( $field ) ) return new WP_Error( 'mad4b_jetengine_reversible_meta_read_denied', 'Sensitive meta cannot participate in reversible JetEngine readback.' );
 		$current = get_post_meta( $id, $field, true );
 		if ( 0 === strpos( $field, '_' ) && ( '_listing_data' !== $field || ! $this->is_known_listing_data_target( $id, $current ) ) ) return new WP_Error( 'mad4b_jetengine_reversible_meta_read_denied', 'Protected meta is not eligible for reversible readback outside the bounded _listing_data contract.' );
-		return array( 'exists' => metadata_exists( 'post', $id, $field ), 'value' => $current );
+		return $this->single_post_meta_state( $id, $field );
 	}
 	public function restore_reversible_state( $ability_name, array $target, array $state, array $record ) {
 		if ( 'jetengine/update-post-meta' !== $ability_name ) return parent::restore_reversible_state( $ability_name, $target, $state, $record );
@@ -434,8 +437,7 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 				return new WP_Error( 'mad4b_jetengine_restore_field_denied', 'Protected meta restore is limited to a previously existing, bounded _listing_data state.' );
 			}
 		}
-		if ( $state['exists'] ) update_post_meta( $id, $field, $state['value'] ); else delete_post_meta( $id, $field );
-		return true;
+		return $this->restore_single_post_meta_state( $id, $field, $state );
 	}
 	private function validate_write_target( $id, array $input ) {
 		$field = isset( $input['field'] ) ? $this->exact_field_name( $input['field'] ) : new WP_Error( 'mad4b_jetengine_invalid_field', 'Meta field is required.' );
@@ -445,8 +447,8 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 		$value = array_key_exists( 'value', $input ) ? $input['value'] : null;
 		if ( $this->is_sensitive_meta_key( $field ) && ! $this->can_write_sensitive_meta( $field, $id, $value ) ) return new WP_Error( 'mad4b_jetengine_sensitive_meta_write', 'Secret/authentication-like meta mutation is denied by default and requires an explicit site policy override.' );
 
-		$exists = metadata_exists( 'post', $id, $field );
-		$current = get_post_meta( $id, $field, true );
+		$observed = $this->single_post_meta_state( $id, $field ); if ( is_wp_error( $observed ) ) return $observed;
+		$exists = $observed['exists']; $current = $observed['value'];
 		$bounded_listing_data = false;
 		if ( '_listing_data' === $field ) {
 			$bounded_listing_data = $this->validate_listing_data_write( $id, $input, $exists, $current );

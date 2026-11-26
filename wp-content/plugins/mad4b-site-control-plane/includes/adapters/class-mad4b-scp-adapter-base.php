@@ -67,6 +67,32 @@ abstract class MAD4B_SCP_Adapter_Base {
 	public function read_reversible_state( $ability_name, array $target ) { return new WP_Error( 'mad4b_reversible_readback_unsupported', 'This adapter ability has no reversible readback implementation.' ); }
 	public function restore_reversible_state( $ability_name, array $target, array $state, array $record ) { return new WP_Error( 'mad4b_reversible_restore_unsupported', 'This adapter ability has no reversible restore implementation.' ); }
 
+	/** Preserve the legacy exists/value contract only where a single row is sufficient.
+	 * This is a cardinality observation, not a transaction or a mutation permission.
+	 */
+	protected function single_post_meta_state( $id, $key ) {
+		$exists = metadata_exists( 'post', $id, $key );
+		$rows = get_post_meta( $id, $key, false );
+		$value = get_post_meta( $id, $key, true );
+		if ( ! is_array( $rows ) || count( $rows ) > 1 || ( $exists && ( count( $rows ) !== 1 || reset( $rows ) !== $value ) ) )
+			return new WP_Error( 'mad4b_single_meta_contract_incomplete', 'Single-row metadata contract cannot represent the observed rows. Dedicated multi-row review is required.' );
+		return array( 'exists' => (bool) $exists, 'value' => $value );
+	}
+
+	protected function restore_single_post_meta_state( $id, $key, array $state ) {
+		if ( ! is_bool( $state['exists'] ?? null ) || ! array_key_exists( 'value', $state ) )
+			return new WP_Error( 'mad4b_single_meta_restore_invalid', 'Single-row rollback state is incomplete.' );
+		$state = array( 'exists' => $state['exists'], 'value' => $state['value'] );
+		$current = $this->single_post_meta_state( $id, $key );
+		if ( is_wp_error( $current ) ) return $current;
+		if ( $current === $state ) return true;
+		if ( $state['exists'] ) update_post_meta( $id, $key, wp_slash( $state['value'] ) ); else delete_post_meta( $id, $key );
+		$after = $this->single_post_meta_state( $id, $key );
+		if ( is_wp_error( $after ) ) return $after;
+		if ( $after !== $state ) return new WP_Error( 'mad4b_single_meta_restore_mismatch', 'Single-row rollback readback does not match the saved state.' );
+		return true;
+	}
+
 	/**
 	 * High-risk canary execution is opt-in per adapter and per exact ability.
 	 * The default is permanently fail-closed. The Control Plane wrapper owns NHI,
