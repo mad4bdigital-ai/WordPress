@@ -1,7 +1,7 @@
 <?php
 /** Disposable acceptance only. No live credentials, endpoints or authority. */
 if(PHP_SAPI!=='cli'||__DIR__!=='/fixture-wp'||file_exists(__DIR__.'/wp-config.php')||
-   !file_exists('/fixture-socket/db.sock')||defined('ABSPATH')||!in_array($argv[1]??'', ['seed','commit','reconcile','readback','stale_reader','race_readback','repair','outage_reader'],true))
+   !file_exists('/fixture-socket/db.sock')||defined('ABSPATH')||!in_array($argv[1]??'', ['seed','commit','reconcile','readback','stale_reader','race_readback','repair','outage_reader','history_seed','history_commit','history_readback'],true))
     throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
 define('ABSPATH',__DIR__.'/');
 define('DB_NAME','resource_fixture');define('DB_USER','root');define('DB_PASSWORD','');
@@ -68,6 +68,12 @@ function storage_matches(){
     return !$r['authorizing']&&!$r['original_313_certified']&&!$r['cache_used']&&$r['writer_topology_verified']===true;
 }
 if($argv[1]!=='seed')wp_installing(false);
+if(str_starts_with($argv[1],'history_')){
+    require __DIR__.'/receipt-recovery-storage-fixture.php';
+    recovery_phase($argv[1]);
+    echo 'PHASE_COMPLETE='.$argv[1].PHP_EOL;
+    return;
+}
 switch($argv[1]){
 case 'seed':
     ck((int)$wpdb->get_var('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()')===0,'empty_database');

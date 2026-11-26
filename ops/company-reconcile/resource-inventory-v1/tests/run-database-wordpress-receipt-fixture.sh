@@ -21,6 +21,8 @@ cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
 cp "$s/wp-settings.php" "$t/wp/"
 cp "$p/database-wordpress-receipt-fixture.php" "$t/wp/test.php"
 cp "$p/database-wordpress-receipt-storage-adapter.php" "$t/wp/storage-adapter.php"
+cp "$p/receipt-recovery-storage-fixture.php" "$t/wp/"
+cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-receipt-recovery-storage-transition.php" "$t/wp/recovery-storage-transition.php"
 cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-database-storage-transition.php" "$t/wp/storage-transition.php"
 for dependency in database-topology database-transaction-guard database-failure-semantics entropy; do
  cp "$p/../../../../wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-$dependency.php" "$t/wp/"
@@ -69,6 +71,10 @@ run_phase race_readback
 run_phase repair
 run_phase readback
 grep -Fxq 'RESULT=ISOLATED_WP_PERSISTENT_CACHE_RECEIPT_VERIFIED' "$t/readback.log"
+run_phase history_seed
+run_phase history_commit
+run_phase history_readback
+grep -Fxq 'RESULT=ISOLATED_HISTORICAL_RECEIPT_STORAGE_VERIFIED' "$t/history_readback.log"
 reader_started=1
 run_phase outage_reader --name "$reader_name" &
 reader_pid=$!
