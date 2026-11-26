@@ -138,6 +138,49 @@ final class MAD4B_SCP_Site_Profile {
 		return is_array( self::$profile ) ? self::$profile : array();
 	}
 
+    /** Diagnostic only. Do not reset the process cache or derive new authority. */
+    public static function observe_cached_record() {
+        $result = array(
+            'contract' => 'mad4b.site-profile.cache-observation.v1',
+            'state' => 'PROFILE_CACHE_UNAVAILABLE',
+            'cached_profile_matches_option' => false,
+            'cached_status_digest_matches' => false,
+            'option_record_sha256' => null,
+            'runtime_environment_bound' => false,
+            'physical_storage_bound' => false,
+            'authorizing' => false,
+        );
+        if ( ! is_array( self::$profile ) || ! is_array( self::$status ) || self::$bootstrapping ) return $result;
+        $stored = get_option( self::OPTION, null );
+        if ( null === $stored || false === $stored ) {
+            $result['state'] = empty( self::$profile ) ? 'PROFILE_RECORD_ABSENT' : 'PROFILE_CACHE_MISMATCH_HOLD';
+            return $result;
+        }
+        // Bound diagnostic traversal; never serialize objects or resources.
+        $budget = 10000;
+        if ( ! self::plain_observation_value( $stored, $budget, 0 ) || ! self::valid_record( $stored ) ) {
+            $result['state'] = 'PROFILE_RECORD_UNQUALIFIED';
+            return $result;
+        }
+        $bytes = serialize( $stored );
+        if ( strlen( $bytes ) > 1048576 ) return $result;
+        $normalized = self::normalize_record( $stored );
+        $result['option_record_sha256'] = hash( 'sha256', $bytes );
+        $result['cached_profile_matches_option'] = self::$profile === $normalized;
+        $result['cached_status_digest_matches'] = ! empty( self::$status['profile_digest'] )
+            && self::$status['profile_digest'] === self::digest_record( $normalized );
+        $result['state'] = $result['cached_profile_matches_option'] && $result['cached_status_digest_matches']
+            ? 'PROFILE_CACHE_MATCHED_OBSERVED' : 'PROFILE_CACHE_MISMATCH_HOLD';
+        return $result;
+    }
+
+    private static function plain_observation_value( $value, &$budget, $depth ) {
+        if ( --$budget < 0 || $depth > 24 ) return false;
+        if ( ! is_array( $value ) ) return null === $value || is_scalar( $value );
+        foreach ( $value as $item ) if ( ! self::plain_observation_value( $item, $budget, $depth + 1 ) ) return false;
+        return true;
+    }
+
 	public static function reset_cache() {
 		self::$profile = null;
 		self::$status = null;
