@@ -329,3 +329,19 @@ closure, dump status and privately inspected gzip digest. It rejects observed
 drift even when dump exit is zero. Equal pre/post metadata cannot prove that
 DDL did not occur and revert in between. This is an offline, unsigned review,
 not a live data capture provider, an atomic DDL fence or a restore certificate.
+
+Native DDL coordination was exercised in `tests/database-native-ddl-fence-lab.sh`
+on disposable MariaDB 11.8.9. A persistent session enters BACKUP STAGE START,
+FLUSH and BLOCK_DDL before a separate single-transaction fixture dump. InnoDB
+DML commits remain available in this fixture; ALTER TABLE on the selected
+schema and a separate schema both time out. A competing BACKUP STAGE START
+also times out without releasing the original fence. END and session closure
+release it; the protected dump restores the expected data and schema.
+The fence is instance-wide, not a company-level lock. No live fence is
+acquired by this lab or the existing offline evidence reviewer. Production
+qualification must bind instance identity, instance-wide impact and existing
+operation authority, keep the same fence session alive across the entire
+capture and verification window, fail on session loss or contention, bound
+the holding time, and establish cleanup/readback. A successful test does not
+prove that the live caller has the required privileges or that other DDL
+variants, nontransactional writes or long-running operations are unaffected.
