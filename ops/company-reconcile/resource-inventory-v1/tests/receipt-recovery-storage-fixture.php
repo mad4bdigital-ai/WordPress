@@ -94,6 +94,7 @@ function recovery_phase($phase){
   ck($session['state']==='DEDICATED_READ_SESSION_MATCHED'&&$session['distinct_session_verified']&&$session['same_observed_server_verified'],'dedicated connection from WordPress configuration');
   ck($session['visible_trigger_count']===0&&!$session['trigger_visibility_complete']&&!$session['trigger_policy_verified'],'trigger absence not inferred from visible metadata');
   ck(!$session['operational_transaction_ready']&&!$session['authorizing']&&!$session['mutation_performed'],'dedicated observation cannot authorize transaction');
+  ck($session['read_only_transaction_verified']&&$session['same_session_release_verified'],'socket fixed read-only transaction verified');
   $parser=new ReflectionMethod(MAD4B_Original313_Dedicated_Session_Review_V1::class,'endpoint');
   foreach(['p:localhost:/fixture-socket/db.sock','remote.invalid:3306','localhost:3306'] as $unsupported){
    try{$parser->invoke(null,$unsupported);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}

@@ -74,6 +74,21 @@ if($argv[1]==='tcp_readback'){
     $session=MAD4B_Original313_Dedicated_Session_Review_V1::observe();
     ck($session['transport']==='loopback_tcp_ipv4'&&$session['distinct_session_verified']&&$session['same_observed_server_verified'],'real loopback TCP independent session');
     ck(!$session['operational_transaction_ready']&&!$session['authorizing']&&!$session['mutation_performed'],'TCP readback nonauthorizing');
+    ck($session['read_only_transaction_verified']&&$session['same_session_release_verified'],'TCP fixed read-only transaction verified');
+    $victim=new mysqli('127.0.0.1','root','','resource_fixture',3307);
+    $cid=$victim->thread_id;
+    ck($victim->begin_transaction(MYSQLI_TRANS_START_READ_ONLY),'fixture read-only transaction begun');
+    $victim->query('SELECT 1 FROM fixture_options LIMIT 1')->free();
+    $killer=new mysqli('127.0.0.1','root','','resource_fixture',3307);
+    ck($killer->kill($cid),'fixture database terminated transaction connection');
+    $killer->close();
+    $failed=false;
+    try{$failed=$victim->query('SELECT CONNECTION_ID()')===false;}catch(mysqli_sql_exception $e){$failed=true;}
+    ck($failed,'native client does not reconnect after connection loss');
+    try{$victim->close();}catch(Throwable $ignored){}
+    $new=MAD4B_Original313_Dedicated_Session_Review_V1::observe();
+    ck($new['read_only_transaction_verified']&&!$new['authorizing'],'explicit new read-only review after interruption');
+
     echo 'PHASE_COMPLETE=tcp_readback'.PHP_EOL;
     return;
 }
