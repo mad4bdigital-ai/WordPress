@@ -89,3 +89,10 @@ An admitted slot is not a successful browser test. The next timer and
 oldest observed deferral are distinct; source dependency and slot evidence
 remain unknown until separately established. Native Lazy direct workers
 are outside this first-party coordinator observation's coverage.
+
+The observation also reports direct, no-argument shell workers whose
+loaded command points to a root-owned provisioning script containing the
+original consecutive shared-lock and deferral statements. This is lexical
+evidence only. Their exact bound journal skips are reported separately;
+no admission or certificate completion is inferred from missing skips.
+Interpreter wrappers and indirect dependencies remain outside this view.

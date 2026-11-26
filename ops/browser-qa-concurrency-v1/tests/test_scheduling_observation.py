@@ -32,3 +32,29 @@ class Observation(unittest.TestCase):
   self.assertEqual(review([j],100,slot_busy=None,load=1)['jobs'][0]['state'],'SHARED_SLOT_UNOBSERVED')
  def test_no_timer_no_assumption(self):
   self.assertEqual(observation([],{}, {},100,1)['observed_job_count'],0)
+
+class DirectWorker(unittest.TestCase):
+ def setUp(self):
+  self.path='/opt/mad4b-company-provisioning/fixture/run.sh'
+  self.unit='mad4b-fixture.service'
+  self.props={'LoadState':'loaded','NeedDaemonReload':'no','ExecStart':'{ path='+self.path+' ; argv[]='+self.path+' ; ignore_errors=no }'}
+  self.raw=b"exec 8>/run/lock/mad4b-native-lazy-browser-global.lock\nif ! flock -n 8;then echo 'SKIP: another governed browser audit owns the shared lock';exit 0;fi\n"
+ def test_direct_path_and_literal_declaration(self):
+  from scheduling_observation import direct_worker_path,direct_lock_declaration
+  self.assertEqual(direct_worker_path(self.props),self.path)
+  self.assertTrue(direct_lock_declaration(self.raw))
+  self.assertFalse(direct_lock_declaration(b'# '+self.raw))
+  self.assertFalse(direct_lock_declaration(self.raw.replace(b'flock -n 8',b'flock -n 9')))
+ def test_unbound_command(self):
+  from scheduling_observation import direct_worker_path
+  self.assertIsNone(direct_worker_path(dict(self.props,NeedDaemonReload='yes')))
+  self.assertIsNone(direct_worker_path(dict(self.props,ExecStart=self.props['ExecStart'].replace('argv[]='+self.path,'argv[]='+self.path+' extra'))))
+ def test_skip_not_success(self):
+  from scheduling_observation import direct_observation,DIRECT_SKIP
+  events=[{'_SYSTEMD_UNIT':self.unit,'MESSAGE':DIRECT_SKIP,'__REALTIME_TIMESTAMP':'90000000'},
+          {'_SYSTEMD_UNIT':'other.service','MESSAGE':DIRECT_SKIP,'__REALTIME_TIMESTAMP':'91000000'}]
+  rows=direct_observation([{'activates':self.unit,'unit':'mad4b-fixture.timer'}],{self.unit:self.props},{self.unit:events},{self.path:self.raw},100)
+  self.assertEqual(len(rows),1)
+  self.assertEqual(rows[0]['observed_lock_skips'],1)
+  self.assertIsNone(rows[0]['last_verified_at'])
+  self.assertFalse(rows[0]['execution_authorized'])

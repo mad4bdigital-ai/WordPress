@@ -1,5 +1,6 @@
 """Read-only manager and journal observation for the original coordinator."""
-import json, os, re, subprocess, time
+import hashlib, json, os, re, stat, subprocess, time
+from pathlib import Path
 from scheduling_review import review
 
 COORDINATOR='/opt/mad4b-company-provisioning/ops/browser-qa-concurrency-v1/qa-coordinator.sh'
@@ -13,6 +14,54 @@ def coordinator_job(properties):
     # Direct coordinator argv with exactly one literal job, not a shell program.
     match=re.fullmatch(r'\{ path='+re.escape(COORDINATOR)+r' ; argv\[\]='+re.escape(COORDINATOR)+r' ([a-z][a-z0-9_.-]{0,95}) ; [^{}]* \}',command)
     return match.group(1) if match and match.group(1)!='manual' else None
+
+LOCK='/run/lock/mad4b-native-lazy-browser-global.lock'
+DIRECT_SKIP='SKIP: another governed browser audit owns the shared lock'
+def direct_worker_path(properties):
+    if properties.get('LoadState')!='loaded' or properties.get('NeedDaemonReload')!='no':return None
+    m=re.fullmatch(r'\{ path=(/opt/mad4b-company-provisioning/[a-zA-Z0-9_./-]+\.sh) ; argv\[\]=([^;]+) ; [^{}]* \}',properties.get('ExecStart',''))
+    if not m or m.group(1)!=m.group(2) or m.group(1)==COORDINATOR or '..' in Path(m.group(1)).parts:return None
+    return m.group(1)
+
+def direct_lock_declaration(raw):
+    # Exact consecutive original shell statements, lexical observation only.
+    return bool(re.search(rb"(?m)^exec ([0-9]+)>/run/lock/mad4b-native-lazy-browser-global\.lock\nif ! flock -n \1;then echo 'SKIP: another governed browser audit owns the shared lock';exit 0;fi$",raw))
+
+def read_direct_worker(name):
+    p=Path(name)
+    if any(x.is_symlink() for x in (p,*p.parents)):return None
+    try:
+        fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW)
+        with os.fdopen(fd,'rb') as f:
+            before=os.fstat(f.fileno())
+            if not stat.S_ISREG(before.st_mode) or before.st_uid!=0 or before.st_gid!=0 or before.st_mode&0o022 or before.st_size>1048576:return None
+            raw=f.read(1048577);after=os.fstat(f.fileno())
+            if len(raw)!=before.st_size or (before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_ino,after.st_size,after.st_mtime_ns):return None
+            return raw
+    except OSError:return None
+
+def direct_observation(timers,properties,journals,workers,now):
+    rows=[]
+    for t in timers:
+        unit=t.get('activates','')
+        p=properties.get(unit,{})
+        path=direct_worker_path(p)
+        if path not in workers:continue
+        raw=workers[path]
+        if not direct_lock_declaration(raw):continue
+        stamps=[]
+        for event in journals.get(unit,[]):
+            if event.get('_SYSTEMD_UNIT')!=unit or event.get('MESSAGE')!=DIRECT_SKIP:continue
+            stamp=event.get('__REALTIME_TIMESTAMP','')
+            if isinstance(stamp,str) and re.fullmatch('[0-9]{1,19}',stamp):
+                epoch=int(stamp)//1000000
+                if now-86400<=epoch<=now:stamps.append(epoch)
+        rows.append({'unit':unit,'timer':t.get('unit'),'script_path':path,
+            'script_sha256':hashlib.sha256(raw).hexdigest(),'lock_declaration_observed':True,
+            'observed_lock_skips':len(stamps),'last_observed_skip_at':max(stamps,default=None),
+            'last_verified_at':None,'source_state':'unobserved','service_state':p.get('ActiveState'),
+            'service_result':p.get('Result'),'execution_authorized':False})
+    return sorted(rows,key=lambda x:(x['unit'],x['timer'] or ''))
 
 def journal_summary(entries,unit,job,now,start):
     events=[]
@@ -76,16 +125,24 @@ def observe():
     timers=json.loads(read_command(['systemctl','list-timers','--all','--no-pager','--output=json']))
     if not isinstance(timers,list) or len(timers)>512:raise ValueError('TIMER_LIMIT')
     units=sorted({t['activates'] for t in timers if isinstance(t.get('activates'),str) and UNIT.fullmatch(t['activates'])})
-    props={};journals={}
+    props={};journals={};workers={}
     if units:
         raw=read_command(['systemctl','show','--no-pager','-p','Id','-p','LoadState','-p','NeedDaemonReload','-p','ExecStart','-p','ActiveState','-p','Result',*units])
         for block in raw.strip().split('\n\n'):
             p=dict(line.split('=',1) for line in block.splitlines() if '=' in line)
             if p.get('Id') in units:props[p['Id']]=p
     for unit,p in props.items():
-        if not coordinator_job(p):continue
+        path=direct_worker_path(p)
+        if path and path not in workers:
+            candidate=read_direct_worker(path)
+            if candidate is not None and direct_lock_declaration(candidate):workers[path]=candidate
+        if not coordinator_job(p) and path not in workers:continue
         raw=read_command(['journalctl','-u',unit,'--since=@'+str(now-86400),'--until=@'+str(now),'--no-pager','-n','512','-o','json','--output-fields=MESSAGE,_SYSTEMD_UNIT,__REALTIME_TIMESTAMP'])
         journals[unit]=[json.loads(line) for line in raw.splitlines() if line.startswith('{')]
-    return observation(timers,props,journals,now,os.getloadavg()[0])
+    result=observation(timers,props,journals,now,os.getloadavg()[0])
+    result['direct_worker_observation']=direct_observation(timers,props,journals,workers,now)
+    result['direct_worker_count']=len(result['direct_worker_observation'])
+    result['coverage']+='; direct shell worker declarations reported separately, no indirect dependency discovery'
+    return result
 
 if __name__=='__main__':print(json.dumps(observe(),sort_keys=True,indent=2))
