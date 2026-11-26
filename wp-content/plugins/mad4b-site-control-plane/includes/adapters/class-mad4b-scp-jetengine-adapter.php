@@ -4,6 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 require_once dirname( __DIR__ ) . '/class-mad4b-scp-resource-registry.php';
 require_once __DIR__ . '/class-mad4b-scp-query-intelligence.php';
+require_once __DIR__ . '/class-mad4b-scp-listing-intelligence.php';
 require_once __DIR__ . '/class-mad4b-scp-jetengine-definition-schema.php';
 require_once __DIR__ . '/class-mad4b-scp-jetengine-definition-plan.php';
 
@@ -11,10 +12,17 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 	public function id() { return 'jetengine'; }
 	public function label() { return 'JetEngine'; }
 	public function is_available() { return function_exists( 'jet_engine' ) || class_exists( 'Jet_Engine' ); }
-	public function ability_names() { return array( 'read' => array( 'jetengine/status', 'jetengine/get-post-meta', 'jetengine/list-post-meta', 'jetengine/get-cpt-definition', 'jetengine/get-taxonomy-field-state', 'jetengine/get-post-type-field-state', 'jetengine/definition-schema', 'jetengine/definition-validate', 'jetengine/definition-inventory', 'jetengine/definition-read', 'jetengine/definition-plan', 'jetengine/resource-discover', 'jetengine/resource-inventory', 'jetengine/query-schema', 'jetengine/query-definition-shape', 'jetengine/query-plan' ), 'content' => array( 'jetengine/update-post-meta' ), 'admin' => array( 'jetengine/add-taxonomy-text-field', 'jetengine/add-post-type-text-field' ) ); }
+	public function ability_names() { return array( 'read' => array( 'jetengine/status', 'jetengine/get-post-meta', 'jetengine/list-post-meta', 'jetengine/get-cpt-definition', 'jetengine/get-taxonomy-field-state', 'jetengine/get-post-type-field-state', 'jetengine/definition-schema', 'jetengine/definition-validate', 'jetengine/definition-inventory', 'jetengine/definition-read', 'jetengine/definition-plan', 'jetengine/resource-discover', 'jetengine/resource-inventory', 'jetengine/query-schema', 'jetengine/query-definition-shape', 'jetengine/query-plan', 'jetengine/listing-schema', 'jetengine/listing-definition-shape', 'jetengine/listing-widget-schema', 'jetengine/listing-plan' ), 'content' => array( 'jetengine/update-post-meta' ), 'admin' => array( 'jetengine/add-taxonomy-text-field', 'jetengine/add-post-type-text-field' ) ); }
 	public function reversible_contracts() { return array( 'jetengine/update-post-meta' => 'mad4b.rollback.jetengine-post-meta.v1' ); }
 	protected function detect_plugin_version() { return defined( 'JET_ENGINE_VERSION' ) ? JET_ENGINE_VERSION : ''; }
 	public function register_abilities() {
+		$listing_id = array( 'post_id' => array( 'type' => 'integer', 'minimum' => 1 ) );
+		$this->add_ability( 'jetengine/listing-schema', 'Discover Native Listing and Component Registries', 'listing_schema', array( $this, 'can_read_taxonomy_definition' ) );
+		$this->add_ability( 'jetengine/listing-definition-shape', 'Inspect Listing and Component Definition Shape', 'listing_definition_shape', array( $this, 'can_read_taxonomy_definition' ), $this->schema( $listing_id, array_keys( $listing_id ) ) );
+		$this->add_ability( 'jetengine/listing-widget-schema', 'Discover Registered Listing Widget Controls', 'listing_widget_schema', array( $this, 'can_read_taxonomy_definition' ), $this->schema( array( 'widget_type' => array( 'type' => 'string' ) ), array( 'widget_type' ) ) );
+		$this->add_ability( 'jetengine/listing-plan', 'Preview Exact Listing Setting Patch', 'listing_plan', array( $this, 'can_read_taxonomy_definition' ), $this->schema( array_merge( $listing_id, array(
+			'expected_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ), 'scope' => array( 'type' => 'string', 'enum' => array( 'listing', 'page' ) ), 'key' => array( 'type' => 'string' ), 'value' => $this->json_value_schema(),
+		) ), array( 'post_id', 'expected_sha256', 'scope', 'key', 'value' ) ) );
 		$qid = array( 'query_id' => array( 'type' => 'string', 'pattern' => '^[0-9]+$' ) );
 		$this->add_ability( 'jetengine/query-schema', 'Discover Native Query Editor Controls', 'query_schema', array( $this, 'can_read_taxonomy_definition' ) );
 		$this->add_ability( 'jetengine/query-definition-shape', 'Read Query Definition Shape', 'query_definition_shape', array( $this, 'can_read_taxonomy_definition' ), $this->schema( $qid, array_keys( $qid ) ) );
@@ -71,6 +79,10 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ), 'field' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 191 ), 'value' => $this->json_value_schema(), 'expected_sha256' => array( 'type' => 'string', 'minLength' => 64, 'maxLength' => 64 ), 'allow_create' => array( 'type' => 'boolean', 'default' => false )
 		), array( 'post_id', 'field', 'value' ) ), 'content', false, true, true );
 	}
+	public function listing_schema() { return MAD4B_SCP_Listing_Intelligence::discover(); }
+	public function listing_definition_shape( $input ) { return MAD4B_SCP_Listing_Intelligence::read( $input ); }
+	public function listing_widget_schema( $input ) { return MAD4B_SCP_Listing_Intelligence::widget_schema( $input ); }
+	public function listing_plan( $input ) { return MAD4B_SCP_Listing_Intelligence::plan( $input ); }
 	public function query_schema() { return MAD4B_SCP_Query_Intelligence::discover(); }
 	public function query_definition_shape( $input ) { return MAD4B_SCP_Query_Intelligence::read( $input ); }
 	public function query_plan( $input ) { return MAD4B_SCP_Query_Intelligence::plan( $input ); }
