@@ -14,3 +14,21 @@ census automatically or treat a hosted delegate as a foundational owner.
 The existing hosted signer is a delegated-service candidate, not an owner
 bootstrap issuer. An approved original administrative enrollment channel remains
 necessary; no local-device workflow is mandated by this candidate review.
+
+## Native database reference contract (source only)
+
+`database.plan.ref.v1` introduces an exact typed plan reference, not a
+shell command or WordPress argv. Its canonical JSON digest binds operation
+and plan SHA; the existing plan content binds the company, database instance,
+table scope and metadata preimage. The first supported source contract is
+`database.backup.capture` with the existing transactional backup plan.
+Manifest validation requires distinct pinned handler/verifier/preclaim/finalizer
+sources, the database resource scope and explicit disabled execution. No
+production manifest or enrollment is delivered by this increment.
+
+The legacy worker excludes this plan family from its command index before
+association selection, and legacy 306 admission and 313 verification reject
+direct attempts to use it. Existing WordPress and Host formats remain
+unchanged. A dedicated native database admission, live target/preimage
+resolution, capture handler and independent 313 proof still need integration
+before dispatch. No new signer, grant, job or installed index is created.

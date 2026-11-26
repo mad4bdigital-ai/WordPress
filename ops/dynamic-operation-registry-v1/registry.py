@@ -31,6 +31,10 @@ HOST_ANCHOR_OPERATIONS = frozenset((
 ))
 HOST_ANCHOR_FAMILY = "mad4b.original-host-authority-anchor.v2"
 HOST_ANCHOR_FORMAT = "host.anchor.ref.v2"
+DATABASE_FORMAT = "database.plan.ref.v1"
+DATABASE_FAMILY = "mad4b.native-database-operations.v1"
+BACKUP_OPERATION = "database.backup.capture"
+BACKUP_PLAN = "mad4b.database.transactional-backup-plan.v1"
 
 REQUIRED = ("operation_id", "provider", "version", "plan_contract",
             "handler", "verifier", "evidence_schema", "evidence", "command")
@@ -367,6 +371,31 @@ class Registry:
         fmt=command.get("format") if isinstance(command,dict) else None
         # Host source is a different original resource family, NOT a
         # WordPress Job with an argv alias or a substitute signer.
+        if fmt == DATABASE_FORMAT:
+            # Source contract only: the independent database admission and
+            # verifier must be installed before dispatch can be implemented.
+            # Never encode a database operation as WP-CLI or shell argv.
+            require(m.get("operation_id")==BACKUP_OPERATION
+                    and m.get("plan_contract")==BACKUP_PLAN
+                    and m.get("source_family")==DATABASE_FAMILY
+                    and m.get("resource_kind")=="database_backup"
+                    and m.get("target_scope")=="database"
+                    and m.get("job_type")=="signed_vps_native_database"
+                    and m.get("execution_enabled") is False
+                    and m.get("execution_requires_signed_originals") is True
+                    and m.get("preclaim") is not None
+                    and m.get("finalizer") is not None
+                    and len({m[k]["path"] for k in
+                             ("handler","verifier","preclaim","finalizer")})==4
+                    and set(command)=={"format","mode","bound_operation_id"}
+                    and command.get("mode")=="plan_sha256"
+                    and command.get("bound_operation_id")==BACKUP_OPERATION,
+                    "DATABASE_TYPED_PROVIDER_CONTRACT_INVALID")
+            return
+        require(m.get("operation_id")!=BACKUP_OPERATION
+                and m.get("plan_contract")!=BACKUP_PLAN
+                and m.get("source_family")!=DATABASE_FAMILY,
+                "DATABASE_PROVIDER_REQUIRES_NATIVE_REFERENCE")
         if fmt == HOST_ANCHOR_FORMAT:
             require(self.host_anchor_312_public_key is not None,
                     "HOST_ANCHOR_312_ROOT_SIGNER_NOT_ENROLLED")
@@ -438,7 +467,7 @@ class Registry:
             "shell.execute": ("shell", "host", "mad4b.shell.exact-resource-plan.v1"),
             "sql.execute": ("sql", "database", "mad4b.sql.exact-resource-plan.v1"),
             "database.schema.migrate": ("schema", "database", "mad4b.schema.exact-resource-plan.v1"),
-            "database.backup.capture": ("database_backup", "database", "mad4b.database.transactional-backup-plan.v1"),
+            BACKUP_OPERATION: ("database_backup", "database", BACKUP_PLAN),
         }
         fields = {"contract", "operation_id", "resource_kind", "target_scope",
                   "plan_contract", "payload_sha256", "context_sha256",
@@ -480,12 +509,26 @@ class Registry:
         require(isinstance(plan_sha256, str) and SHA.fullmatch(plan_sha256),
                 "INVALID_JOB_PLAN_HASH")
         cmd = manifest["command"]
+        require(cmd.get("format")!=DATABASE_FORMAT,
+                "DATABASE_REFERENCE_IS_NOT_EXECUTABLE_ARGV")
         return [*cmd["prefix"], cmd["flag"] + plan_sha256]
 
     def command_sha256(self, op: str, plan_sha256: str) -> str:
+        manifest=self.resolve(op)
+        if manifest["command"]["format"]==DATABASE_FORMAT:
+            return sha(canonical(self.database_reference(op,plan_sha256)))
         return sha(json.dumps(self.command_argv(op, plan_sha256),
                               separators=(",", ":"),
                               ensure_ascii=False).encode())
+
+    def database_reference(self, op: str, plan_sha256: str) -> dict:
+        manifest=self.resolve(op)
+        require(manifest["command"]["format"]==DATABASE_FORMAT
+                and manifest.get("execution_enabled") is False
+                and isinstance(plan_sha256,str) and SHA.fullmatch(plan_sha256),
+                "DATABASE_PLAN_REFERENCE_INVALID")
+        return {"format":DATABASE_FORMAT,"operation_id":op,
+                "plan_sha256":plan_sha256}
 
     def resolve(self, op: str) -> dict:
         require(isinstance(op, str) and op in self.manifests,

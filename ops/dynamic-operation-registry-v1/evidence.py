@@ -54,6 +54,8 @@ def verify_signed(
                      "ORIGINAL_BROKER_EVIDENCE_REQUIRED")
     op = proof.get("operation_id")
     provider = registry_index.resolve(op)
+    registry.require(provider.get("command",{}).get("format")!=registry.DATABASE_FORMAT,
+                     "NATIVE_DATABASE_313_VERIFIER_NOT_INSTALLED")
     registry.require(proof["contract"] == CONTRACT and
                      type(proof["provider_version"]) is int and
                      proof["provider_version"] == provider["version"] and

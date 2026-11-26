@@ -64,6 +64,8 @@ def resolve_claimed(
 ) -> dict:
     """Non-executing decision. Does not accept signer/authority flags."""
     manifest = index.resolve(operation_id)
+    registry.require(manifest.get("command",{}).get("format")!=registry.DATABASE_FORMAT,
+                     "NATIVE_DATABASE_306_ADMISSION_NOT_INSTALLED")
     plan_sha256 = plan.get("plan_sha256")
     registry.require(plan.get("contract") == manifest.get("plan_contract") and
                      isinstance(plan_sha256, str) and

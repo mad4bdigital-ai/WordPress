@@ -53,6 +53,12 @@ def indexed_plans(index: registry.Registry, plan_store: Path) -> dict[str, dict]
             op:manifest for op,manifest in index.manifests.items()
             if raw.get("contract")==manifest.get("plan_contract")
         }
+        # Database references are typed and discoverable but not executable
+        # by the existing WordPress/Host worker. Do not attempt association
+        # loading or fall back to a legacy provider for their plan contract.
+        if any(m.get("command",{}).get("format")==registry.DATABASE_FORMAT
+               for m in matching.values()):
+            continue
         protected_ops={
             op:manifest for op,manifest in matching.items()
             if manifest.get("source_family") is not None
