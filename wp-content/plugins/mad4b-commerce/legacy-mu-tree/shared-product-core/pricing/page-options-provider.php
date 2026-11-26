@@ -41,6 +41,60 @@ function shared_product_pricing_setting($key) {
     return in_array($value,['1',1,true,'true','on'],true);
 }
 
+/** Observe the already constructed native factory, never instantiate one or replay hooks.
+ * Stored definition is used only before the registered factory is available.
+ * A conflicting registered factory is not silently replaced by stored data.
+ */
+function shared_product_pricing_field_inventory_v1(): ?array {
+    $page=shared_product_pricing_options_page();
+    if(!is_array($page))return null;
+    $slug=$page['slug']??null;
+    $args=maybe_unserialize($page['args']??[]);
+    $stored=maybe_unserialize($page['meta_fields']??[]);
+    if(!is_string($slug)||!preg_match('/^[a-zA-Z0-9_-]+$/D',$slug)
+        ||!is_array($args)||!is_array($stored))return null;
+    $names_of=static function($fields): ?array {
+        if(!is_array($fields))return null;
+        $names=[];
+        foreach($fields as $field){
+            if(!is_array($field))return null;
+            $name=$field['name']??null;
+            // Layout elements without a storage name are not option keys.
+            if($name===null||$name==='')continue;
+            if(!is_string($name)||!preg_match('/^[a-zA-Z0-9_-]+$/D',$name)
+                ||isset($names[$name]))return null;
+            $names[$name]=true;
+        }
+        return array_keys($names);
+    };
+    $stored_names=$names_of($stored);
+    if($stored_names===null)return null;
+    $storage=$args['storage_type']??'default';
+    if(!in_array($storage,['default','single','separate'],true))return null;
+    $storage=$storage==='separate'?'separate':'default';
+    $prefix=!empty($args['option_prefix']);
+    $effective=$stored_names;$state='stored_definition_only';
+    $registered=jet_engine()->options_pages->registered_pages??[];
+    if(!is_array($registered))return null;
+    if(array_key_exists($slug,$registered)){
+        $factory=$registered[$slug];
+        if(!($factory instanceof Jet_Engine_Options_Page_Factory)
+            ||$factory->slug!==$slug||($factory->page['slug']??null)!==$slug
+            ||$factory->storage_type!==$storage
+            ||!empty($factory->page['option_prefix'])!==$prefix)return null;
+        $effective=$names_of($factory->meta_box??null);
+        if($effective===null)return null;
+        $state='native_runtime_observed';
+    }
+    if(array_diff(['tax_percent','service_fee_percent','pricing_engine_enabled'],$effective))return null;
+    return ['contract'=>'travel.pricing-field-inventory.v1','state'=>$state,
+        'slug'=>$slug,'storage_type'=>$storage,'option_prefix'=>$prefix,
+        'stored_names'=>$stored_names,'effective_names'=>$effective,
+        'runtime_added_names'=>array_values(array_diff($effective,$stored_names)),
+        'runtime_removed_names'=>array_values(array_diff($stored_names,$effective)),
+        'mutation_performed'=>false];
+}
+
 /** Read-only raw projection from the registered page, without writing options.
  * Restricted to the existing public pricing control fields, not arbitrary options.
  */
@@ -49,21 +103,14 @@ function shared_product_pricing_controls_raw_v1(): array {
         'property_formula','transport_formula','default_currency','tax_percent','service_fee_percent',
         'minimum_booking_lead_hours','quote_ttl_minutes','require_availability','allow_manual_overrides','stop_sale_global'];
     $out=array_fill_keys($keys,null);
-    $page=shared_product_pricing_options_page();
-    if(!is_array($page))return $out;
-    $slug=$page['slug']??null;
-    $args=maybe_unserialize($page['args']??[]);
-    $fields=maybe_unserialize($page['meta_fields']??[]);
-    if(!is_string($slug)||!preg_match('/^[a-zA-Z0-9_-]+$/D',$slug)
-        ||!is_array($args)||!is_array($fields))return $out;
-    $names=array_column($fields,'name');
-    if(array_diff(['tax_percent','service_fee_percent','pricing_engine_enabled'],$names)
-        ||count($names)!==count(array_unique($names)))return $out;
-    $separate=($args['storage_type']??'')==='separate';
+    $inventory=shared_product_pricing_field_inventory_v1();
+    if($inventory===null)return $out;
+    $slug=$inventory['slug'];$names=$inventory['effective_names'];
+    $separate=$inventory['storage_type']==='separate';
     $group=$separate?null:get_option($slug,null);
     foreach($keys as $key){
         if(!in_array($key,$names,true))continue;
-        $out[$key]=$separate?get_option(!empty($args['option_prefix'])?$slug.'_'.$key:$key,null)
+        $out[$key]=$separate?get_option($inventory['option_prefix']?$slug.'_'.$key:$key,null)
             :(is_array($group)&&array_key_exists($key,$group)?$group[$key]:null);
     }
     return $out;
