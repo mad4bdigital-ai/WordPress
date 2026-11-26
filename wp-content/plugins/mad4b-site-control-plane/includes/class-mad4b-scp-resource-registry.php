@@ -230,6 +230,27 @@ final class MAD4B_SCP_Resource_Registry {
 		}
 		return $owners[0]===$owners[1]?$owners[0]:null;
 	}
+	/** A registered instance is only a candidate; bind the field-set declaration
+	 * to the same native read/write owner used by exact physical readback.
+	 * Never infer field routing or disclose field values from hook membership.
+	 */
+	private static function native_post_meta_binding_observation(object $instance,string $slug):array {
+		$out=['state'=>'READ_WRITE_OWNER_UNCONFIRMED','field_count'=>null,'fields_sha256'=>null,
+			'physical_row_verified'=>false,'field_routing_verified'=>false,'authorizing'=>false];
+		if(self::native_custom_post_owner($slug)!==$instance)return $out;
+		$out['state']='FIELD_DECLARATION_UNCONFIRMED';
+		$fields=$instance->fields??null;
+		if(!is_array($fields)||!$fields||count($fields)>198)return $out;
+		$keys=[];
+		foreach($fields as $field){
+			if(!is_string($field)||!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$field)||in_array($field,['meta_ID','object_ID'],true)||isset($keys[$field]))return $out;
+			$keys[$field]=true;
+		}
+		ksort($keys,SORT_STRING);
+		$out['state']='MATCHING_NATIVE_OWNER_FIELD_DECLARATION';
+		$out['field_count']=count($keys);$out['fields_sha256']=self::digest($keys);
+		return $out;
+	}
 	/** Exact native custom post metadata row (not merged WP meta). */
 	public static function inspect_owned_custom_post_meta(string $id,array $lease):array {
 		global $wpdb;
@@ -478,7 +499,9 @@ final class MAD4B_SCP_Resource_Registry {
 						if ( $instance->object_type !== $type || ! is_string( $slug ) || ! preg_match( '/^[a-z0-9_-]{1,100}$/D', $slug ) ) { ++$errors; continue; }
 						if ( ($kind === 'post_type') !== ($type === 'post') ) continue;
 						if ( ! $accept( (string) spl_object_id( $instance ) ) ) continue;
-						$bind( $instance->db, 'Jet_Engine\\CPT\\Custom_Tables\\DB', 'custom_metadata_rows', array( 'object_type' => $type, 'object_slug' => $slug ) );
+						$selector = array( 'object_type' => $type, 'object_slug' => $slug );
+						if ( 'post' === $type ) $selector['binding_observation'] = self::native_post_meta_binding_observation($instance,$slug);
+						$bind( $instance->db, 'Jet_Engine\\CPT\\Custom_Tables\\DB', 'custom_metadata_rows', $selector );
 					}
 				}
 			}
