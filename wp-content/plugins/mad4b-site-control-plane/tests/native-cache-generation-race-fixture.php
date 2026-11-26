@@ -116,20 +116,25 @@ if(str_starts_with($phase,'actual-')){
  if($phase==='actual-seed'){
   ck(MAD4B_SCP_Schema::install_or_upgrade()===true,'original governance schema installed');
   ck(add_option($c::OPTION,[],'','no'),'actual cache ledger created');
+  $mid1=add_post_meta($id,'fixture_multi','one');$mid2=add_post_meta($id,'fixture_multi','two');$mid3=add_post_meta($id,'fixture_multi','one');
+  ck($mid1&&$mid2&&$mid3&&count(array_unique([$mid1,$mid2,$mid3]))===3,'actual head fixture has three distinct metadata rows');
+  add_option('fixture_actual_multi_ids',[$mid1,$mid2,$mid3],'','no');
   $head=$advance('newer','v3');
   add_option('fixture_actual_old_head',$head,'','no');
   $bind($head);
   ck(get_post_meta($id,'rate_title',true)==='v3','actual first head reads correct metadata');
+  ck(get_post_meta($id,'fixture_multi',false)===['one','two','one'],'old generation warms complete multi-row value set');
   return;
  }
  if($phase==='actual-advance'){
   $head=$advance('v3','v4');$bind($head);
   ck(get_post_meta($id,'rate_title',true)==='v4','actual second head reads correct metadata');
+  ck(get_post_meta($id,'fixture_multi',false)===['one','two','one'],'current generation warms same multi-row set');
   return;
  }
  if($phase==='actual-api'){
   $head=$read()['generation'];$bind($head);
-  $v=['rate_title'=>['v4']];$found=null;
+  $v=['rate_title'=>['v4'],'fixture_multi'=>['one','two','one']];$found=null;
   ck(wp_cache_get($id,'post_meta',true,$found)===$v&&$found,'native get uses actual current head');
   ck(wp_cache_delete($id,'post_meta')===true,'native delete addresses bound head');
   ck(wp_cache_add($id,$v,'post_meta',120)===true,'native add addresses bound head');
@@ -150,22 +155,32 @@ if(str_starts_with($phase,'actual-')){
   ck($old!==$read()['generation']&&get_post_meta($id,'rate_title',true)==='v3','old request binding retained');
   ck(update_post_meta($id,'rate_title','ordinary')!==false&&$raw($wpdb)==='ordinary','native WordPress write succeeds from old binding');
   ck($read()['generation']===$current,'native writer has not advanced actual generation');
+  $mids=get_option('fixture_actual_multi_ids');
+  $rows=static fn()=>$wpdb->get_results($wpdb->prepare("SELECT meta_id,meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s ORDER BY meta_id",$id,'fixture_multi'),ARRAY_A);
+  $before=$rows();$expected=$before;$expected[1]['meta_value']='three';
+  ck(get_post_meta($id,'fixture_multi',false)===['one','two','one'],'old-bound request sees original multi-row values');
+  ck(update_metadata_by_mid('post',$mids[1],'three')===true&&$rows()===$expected,'native by-mid writer changes only selected physical row');
+  ck(get_post_meta($id,'fixture_multi',false)===['one','three','one']&&$read()['generation']===$current,'old-bound native row update does not advance actual generation');
   return;
  }
  if($phase==='actual-observe'){
   $bind($read()['generation']);
   ck($raw($wpdb)==='ordinary'&&get_post_meta($id,'rate_title',true)==='v4','fresh request proves old-bound native deletion leaves stale current head');
+  $physical=$wpdb->get_col($wpdb->prepare("SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s ORDER BY meta_id",$id,'fixture_multi'));
+  ck($physical===['one','three','one']&&get_post_meta($id,'fixture_multi',false)===['one','two','one'],'independent current-head request reproduces stale multi-row set after exact-row update');
   return;
  }
  if($phase==='actual-repair'){
   $bind($advance('ordinary','v5'));
   ck(get_post_meta($id,'rate_title',true)==='v5','actual generation advance restores current native read');
+  ck(get_post_meta($id,'fixture_multi',false)===['one','three','one'],'fresh generation also observes correct complete row set');
   return;
  }
  if($phase==='actual-final'){
   $bind($read()['generation']);
   ck($raw($wpdb)==='v5'&&get_post_meta($id,'rate_title',true)==='v5','independent request observes correct newest generation');
   ck(get_post_meta($other,'rate_title',true)==='neighbor','unrelated scope preserved');
+  ck(get_post_meta($id,'fixture_multi',false)===['one','three','one'],'independent latest generation retains correct multi-row values');
   return;
  }
 }
