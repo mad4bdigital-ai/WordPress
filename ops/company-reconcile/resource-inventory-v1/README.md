@@ -405,3 +405,13 @@ rates for the observed fixtures with clock-resolution allowance. Its explicit
 scenario adapter feeds the existing capacity review without treating synthetic
 measurements as live throughput or assigning a production hold budget. The
 fixture does not represent live table count, IO, contention or data distribution.
+
+The independent restore lab captures only fixed synthetic parent/child
+fixtures with a persistent native DDL fence, one transaction and matching
+pre/post observations. A separate disposable MariaDB container restores the
+exact gzip artifact after source teardown, then compares schema, ordered row
+digests, counts and foreign-key metadata. The host review checks distinct
+declared container IDs and inspected private artifact bytes against both
+logs. It is not a signed production restore certificate or enrolled provider.
+The isolated test uses 4096 parent and 8192 child rows; it does not establish
+live data capture authority or application-wide dependencies.
