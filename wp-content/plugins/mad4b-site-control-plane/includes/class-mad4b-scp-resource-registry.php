@@ -122,7 +122,7 @@ final class MAD4B_SCP_Resource_Registry {
 		}catch(Throwable $e){return $hold;}
 	}
 	/** Shared physical table observation for exact native JetEngine DB objects. */
-	private static function native_jet_row_storage($db):?array {
+	private static function native_jet_row_storage($db,string $pk='_ID'):?array {
 		global $wpdb;
 		$table=$db->table();
 		if(!is_string($table)||!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$table)||!str_starts_with($table,$wpdb->prefix)||$wpdb->prefix==='')return null;
@@ -139,11 +139,11 @@ final class MAD4B_SCP_Resource_Registry {
 		$indexes=$wpdb->get_results("SHOW INDEX FROM `{$table}`",ARRAY_A);
 		if($wpdb->last_error||!is_array($indexes))return null;
 		$primary=array_values(array_filter($indexes,static fn($i)=>($i['Key_name']??null)==='PRIMARY'));
-		if(count($primary)!==1||$primary[0]['Column_name']!=='_ID'||(string)$primary[0]['Non_unique']!=='0'||
+		if(count($primary)!==1||$primary[0]['Column_name']!==$pk||(string)$primary[0]['Non_unique']!=='0'||
 			$primary[0]['Sub_part']!==null||strtoupper($primary[0]['Index_type'])!=='BTREE'||
 			strtoupper($primary[0]['Ignored']??'NO')!=='NO'||strtoupper($primary[0]['Visible']??'YES')!=='YES'||
-			!preg_match('/^(?:bigint|int|mediumint)(?:\([0-9]+\))?(?: unsigned)?$/D',strtolower($columnSpec['_ID']['Type']??''))||
-			($columnSpec['_ID']['Null']??null)!=='NO')return null;
+			!preg_match('/^(?:bigint|int|mediumint)(?:\([0-9]+\))?(?: unsigned)?$/D',strtolower($columnSpec[$pk]['Type']??''))||
+			($columnSpec[$pk]['Null']??null)!=='NO')return null;
 		sort($names,SORT_STRING);ksort($columnSpec,SORT_STRING);
 		$projection=implode(',',array_map(static fn($n)=>'`'.$n.'`',$names));
 		$length=implode('+',array_map(static fn($n)=>'COALESCE(OCTET_LENGTH(`'.$n.'`),0)',$names));
@@ -205,6 +205,69 @@ final class MAD4B_SCP_Resource_Registry {
 			}
 			if(is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
 			$digest=self::digest($manifest);
+			return ['ownership_scope'=>'unclassified','before_sha256'=>$digest,'resource_manifest_sha256'=>$digest];
+		}catch(Throwable $e){return $hold;}
+	}
+	/** Find exact already-bound native post metadata storage in both hooks.
+	 * Non-post object membership uses external filters and is not qualified.
+	 */
+	private static function native_custom_post_owner(string $slug):?object {
+		global $wp_filter;
+		$owners=[];$visited=0;
+		foreach(['get_post_metadata','update_post_metadata'] as $hook){
+			$matches=[];$h=$wp_filter[$hook]??null;
+			if(!$h instanceof WP_Hook)return null;
+			foreach($h->callbacks as $group)foreach($group as $entry){
+				if(++$visited>500)return null;
+				$cb=$entry['function']??null;
+				if(!$cb instanceof Closure)continue;
+				$o=(new ReflectionFunction($cb))->getClosureThis();
+				if(is_object($o)&&get_class($o)==='Jet_Engine\\CPT\\Custom_Tables\\Meta_Storage'&&
+					$o->object_type==='post'&&$o->object_slug===$slug)$matches[spl_object_id($o)]=$o;
+			}
+			if(count($matches)!==1)return null;
+			$owners[]=reset($matches);
+		}
+		return $owners[0]===$owners[1]?$owners[0]:null;
+	}
+	/** Exact native custom post metadata row (not merged WP meta). */
+	public static function inspect_owned_custom_post_meta(string $id,array $lease):array {
+		global $wpdb;
+		$hold=['state'=>'EXACT_RESOURCE_READBACK_HOLD','authorizing'=>false];
+		$guard='MAD4B_SCP_Database_Transaction_Guard';
+		if(!current_user_can('manage_options')||!preg_match('/^([a-z0-9_-]{1,20}):([1-9][0-9]{0,9})$/D',$id,$m)||
+			!is_callable([$guard,'observe_owned_transaction'])||is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
+		try{
+			$o=self::native_custom_post_owner($m[1]);
+			if(!$o||!post_type_exists($m[1])||!is_array($o->fields)||!$o->fields||count($o->fields)>198)return $hold;
+			$post=$wpdb->get_row($wpdb->prepare("SELECT ID,post_type FROM {$wpdb->posts} WHERE ID=%d",(int)$m[2]),ARRAY_A);
+			if($wpdb->last_error||($post['post_type']??null)!==$m[1]||(string)($post['ID']??'')!==$m[2])return $hold;
+			$db=$o->db;
+			if(!is_object($db)||get_class($db)!=='Jet_Engine\\CPT\\Custom_Tables\\DB'||
+				(new ReflectionMethod($db,'table'))->getDeclaringClass()->getName()!=='Jet_Engine_Base_DB')return $hold;
+			$spec=self::native_jet_row_storage($db,'meta_ID');
+			if(!$spec)return $hold;
+			$table=$spec['table'];$c=$spec['columnSpec'];
+			if(!preg_match('/^bigint(?:\([0-9]+\))?(?: unsigned)?$/D',strtolower($c['object_ID']['Type']??'')))return $hold;
+			$fields=[];
+			foreach($o->fields as $f){
+				if(!is_string($f)||!isset($c[$f])||in_array($f,['meta_ID','object_ID'],true)||isset($fields[$f]))return $hold;
+				$fields[$f]=true;
+			}
+			$lookup=false;
+			foreach($spec['indexes'] as $i)if((int)$i['Seq_in_index']===1&&$i['Column_name']==='object_ID'&&$i['Sub_part']===null&&
+				strtoupper($i['Index_type'])==='BTREE'&&strtoupper($i['Ignored']??'NO')==='NO'&&strtoupper($i['Visible']??'YES')==='YES')$lookup=true;
+			if(!$lookup)return $hold;
+			$length=$spec['length'];$projection=[];
+			foreach(array_keys($c) as $name)$projection[]="CASE WHEN ({$length})<=2097152 THEN `{$name}` ELSE NULL END AS `{$name}`";
+			$select=implode(',',$projection);
+			$rows=$wpdb->get_results($wpdb->prepare("SELECT {$select} FROM `{$table}` WHERE object_ID=%d ORDER BY meta_ID LIMIT 2",(int)$m[2]),ARRAY_A);
+			if($wpdb->last_error||!is_array($rows)||count($rows)!==1||!isset($rows[0]['meta_ID'])||(string)$rows[0]['object_ID']!==$m[2]||
+				is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
+			foreach($rows[0] as $v)if($v!==null&&!is_string($v))return $hold;
+			ksort($fields,SORT_STRING);
+			$digest=self::digest(['contract'=>'mad4b.jetengine.custom-post-meta-row.v1','identity'=>$id,'table'=>$table,
+				'fields_sha256'=>self::digest($fields),'schema_sha256'=>self::digest([$db->schema,$c]),'row_sha256'=>self::digest($rows[0])]);
 			return ['ownership_scope'=>'unclassified','before_sha256'=>$digest,'resource_manifest_sha256'=>$digest];
 		}catch(Throwable $e){return $hold;}
 	}

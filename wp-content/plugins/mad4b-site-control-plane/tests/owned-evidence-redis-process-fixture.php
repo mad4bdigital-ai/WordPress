@@ -301,6 +301,41 @@ if($phase==='reconcile-postimage'){
   $rel=$relations[902];$rel->db->insert(['rel_id'=>902,'parent_object_id'=>$id,'child_object_id'=>$id2,'parent_rel'=>0]);
   ck($reader::observe_committed_resource_set([$edge(902)])['state']==='READBACK_UNAVAILABLE','duplicate native edge refused');
 
+  require_once $je->cpt->component_path('custom-tables/db.php');
+  require_once $je->cpt->component_path('custom-tables/meta-storage.php');
+  $custom=new \Jet_Engine\CPT\Custom_Tables\DB('fixture_custom_meta',['meta_ID'=>'bigint(20) NOT NULL AUTO_INCREMENT','object_ID'=>'bigint(20)','fixture_custom'=>'TEXT']);
+  $custom->create_table();
+  $storage=new \Jet_Engine\CPT\Custom_Tables\Meta_Storage($custom,'post','fixture_transport',['fixture_custom']);
+  update_post_meta($id,'fixture_custom','old');
+  ck(get_post_meta($id,'fixture_custom',true)==='old','native custom metadata hook seeds and reads value');
+  $cm=['resource_type'=>'jetengine.custom_post_meta','resource_id'=>'fixture_transport:'.$id];
+  $cmMembers=[$cm,$members[0],$members[1],$edge(903)];
+  $pre=$reader::observe_committed_resource_set($cmMembers);
+  ck($pre['state']==='PHYSICAL_SET_SAMPLE_OBSERVED'&&count($pre['resources'])===4,'mixed custom metadata, post, term and relation observed');
+  $customTable=$custom->table();
+  ck($wpdb->update($customTable,['fixture_custom'=>'new'],['object_ID'=>$id])===1,'synthetic physical custom metadata changed');
+  ck(get_post_meta($id,'fixture_custom',true)==='old','native custom cache remains warm');
+  $post=$reader::observe_committed_resource_set($cmMembers);
+  ck($post['state']==='PHYSICAL_SET_SAMPLE_OBSERVED'&&$pre['resources'][0]['before_sha256']!==$post['resources'][0]['before_sha256'],'physical custom digest detects change despite warm cache');
+  ck($pre['resources'][2]['before_sha256']===$post['resources'][2]['before_sha256'],'ordinary post digest does not cover custom metadata');
+  $ct=[];
+  foreach($pre['resources'] as $i=>$r){
+   $t=array_intersect_key($r,array_flip(['site_uuid','canonical_origin','environment','ownership_scope','company_preservation_sha256','resource_type','resource_id']));
+   $ct[]=$t+['preimage_sha256'=>$r['before_sha256'],'postimage_sha256'=>$post['resources'][$i]['before_sha256'],'pre_manifest_sha256'=>$r['resource_manifest_sha256'],'post_manifest_sha256'=>$post['resources'][$i]['resource_manifest_sha256']];
+  }
+  $cd=MAD4B_SCP_Canonicalization::digest('resource-typed-postimage-target-set:v1',$ct);
+  $cr=$j::record_effect_observation($ctx,6,$rr['event_sha256'],['scope'=>'immediate','resource_set_sha256'=>$cd,'observation_sha256'=>$e['observation_sha256'],'job_identity_sha256'=>null]);
+  ck(is_array($cr)&&$recovery::observe_typed_resource_postimage_set($ctx['operation_id'],$ct)['state']==='ALL_POSTIMAGE_MATCH','custom metadata set journal-bound postimage');
+  ck($reader::observe_committed_resource_set([array_replace($cm,['resource_id'=>'fixture_transport:9999999999'])])['state']==='READBACK_UNAVAILABLE','missing custom object refused');
+  ck($reader::observe_committed_resource_set([array_replace($cm,['resource_id'=>'post:'.$id])])['state']==='READBACK_UNAVAILABLE','wrong object type refused');
+  $custom->insert(['object_ID'=>$id,'fixture_custom'=>'duplicate']);
+  ck($reader::observe_committed_resource_set([$cm])['state']==='READBACK_UNAVAILABLE','duplicate custom rows refused');
+  $custom->insert(['object_ID'=>$id2,'fixture_custom'=>'other']);
+  $other=['resource_type'=>'jetengine.custom_post_meta','resource_id'=>'fixture_transport:'.$id2];
+  ck($reader::observe_committed_resource_set([$other])['state']==='PHYSICAL_SET_SAMPLE_OBSERVED','different exact object remains readable');
+  $duplicateOwner=new \Jet_Engine\CPT\Custom_Tables\Meta_Storage($custom,'post','fixture_transport',['fixture_custom']);
+  ck($reader::observe_committed_resource_set([$other])['state']==='READBACK_UNAVAILABLE','ambiguous registered storage owners refused');
+
  }
  return;
 }
