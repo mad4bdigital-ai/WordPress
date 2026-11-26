@@ -268,3 +268,14 @@ while the outer report binds the full census. The restore log is unsigned
 historical evidence, not an independent new restore or full DDL identity
 proof. This does not authorize skipping capture, reserve workers, or
 dispatch operations.
+
+Schema review checkpoints are private content-addressed immutable evidence
+records. They bind exact plan and progress digests, per-batch state and
+evidence digests, and optional prior checkpoint lineage. An unchanged
+review records zero changed batches. Checkpoint creation does not claim
+leases, verify current schema or authorize replay/skip. The existing private
+receipt reader's 64 KiB size limit applies to inputs and checkpoint readback;
+larger evidence requires a future chunked format. The original Hub queue's
+claim path already includes a global mutex, active lease accounting and
+heartbeat; its database backup executor operation is not enrolled in the
+reviewed allowlist. No queue or authority is changed.
