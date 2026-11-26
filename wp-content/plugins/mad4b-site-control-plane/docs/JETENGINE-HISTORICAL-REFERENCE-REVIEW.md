@@ -843,3 +843,33 @@ atomic handoff to Redis, persistent cache side effects before commit,
 concurrent mutation/outbox consumers, retention and real provider
 admission remain unqualified. No production schema, runtime hooks,
 live changes, merge or deployment.
+
+## Outbox delivery leasing and fencing — phase 60
+
+Reviewed the existing MAD4B remote work queue claim/complete
+contract. It quarantines uncertain expired provider work for
+reconciliation, rather than blindly retrying it. Preserve that
+policy. The disposable cache outbox coordination experiment tests
+only synthetic delivery leases, not general provider mutation.
+
+Added lease owner, monotonic fence, expiry, attempt count and
+next-attempt fields to the disposable outbox. Two actual independent
+mysqli connections contend on the same committed event via an
+asynchronous SQL claim. The second waits for the first transaction,
+then loses the claim; an independent reader cannot see uncommitted
+ownership. Different events can be independently claimed.
+Using a deterministic fixture clock, expired ownership cannot
+acknowledge, a replacement claim increments the fence, old owner
+and old fence fail, retry delay is enforced, and a confirmed event
+cannot be reclaimed. The other event's lease remains unchanged.
+
+138/138 request-local fixture assertions (23 new, 115 prior).
+The acknowledgment is synthetic; no Redis invalidation is executed
+by these workers and no provider verification receipt is asserted.
+Expiry is simulated, not elapsed wall time. A DB fence prevents
+stale acknowledgment, not external side effects by an expired
+worker. Production delivery requires idempotent provider operations,
+readback and reconciliation before uncertain retries, authenticated
+worker identity, multi-event ordering policy and durable recovery.
+No production schema, hooks, scheduler, live mutations, integration
+merge or deployment.
