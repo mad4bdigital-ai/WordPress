@@ -53,22 +53,33 @@ check(isset($j->cpt->data,$j->taxonomies->data),'native JetEngine providers load
 
 $m=\Jet_Engine\Query_Builder\Manager::instance();
 foreach(array('Jet_Engine\\Modules\\Custom_Content_Types\\Module','Jet_Engine\\Modules\\Rest_API_Listings\\Module','Jet_Engine\\Modules\\Data_Stores\\Module') as $module){if(class_exists($module,false))$module::instance()->init();}
+require_once ABSPATH.'wp-content/plugins/woocommerce/woocommerce.php';
+require_once ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php';
+require_once ABSPATH.'wp-content/plugins/jet-engine-sub-query-main/jet-engine-sub-query.php';
+jet_engine_sub_query_init();
+\Jet_Engine_Sub_Query\Plugin::instance()->on_init();
+$j->compatibility->load_compat_packages();
 $m->register_instances();
 rest_get_server();
 if(!$m->editor->get_types())$m->editor->register_query_types();
 require_once '/package/includes/adapters/class-mad4b-scp-query-executor.php';
 $s=MAD4B_SCP_Query_Intelligence::discover();explain($s);
 echo 'TYPES='.implode(',',array_keys($s['types'])).PHP_EOL;
+$http_attempts=0;
+add_filter('pre_http_request',static function($pre,$args,$url)use(&$http_attempts){++$http_attempts;return new WP_Error('fixture_network_disabled','External network not available in fixture');},PHP_INT_MAX,3);
+$tested=array();
 foreach($s['types'] as $type=>$descriptor){
     $cases=array(
         'comments'=>array('number',5,10), 'posts'=>array('posts_per_page',5,10), 'terms'=>array('number',5,10), 'users'=>array('number',5,10),
         'repeater'=>array('per_page',5,10), 'merged-query'=>array('exclude_duplicates',false,true), 'sql'=>array('limit',5,10),
         'current-wp-query'=>array('posts_per_page',array(array('_id'=>'qa1','page'=>'home','posts_number'=>5)),10),
+        'wc-product-query'=>array('limit',5,10), 'jet-form-builder-query'=>array('limit_per_page',5,10), 'sub-query'=>array('prop','items','children'), 'rest-api'=>array('args',array(array('_id'=>'qa1','field'=>'limit','value'=>'5')), '10'),
         'data-stores-query'=>array('max_items',5,10), 'relations-query'=>array('max_items',5,10), 'custom-content-type'=>array('number',5,10),
     );
-    if(!isset($cases[$type])){echo 'UNQUALIFIED_NO_VALID_FIXTURE '.$type.PHP_EOL;continue;}
+    if(!isset($cases[$type]))throw new RuntimeException('UNQUALIFIED_NO_VALID_FIXTURE '.$type);
     list($binding,$initial,$changed)=$cases[$type];$settings=array($binding=>$initial);$path=array('query',$binding);
     if($type==='current-wp-query')$path=array('query','posts_per_page',0,'posts_number');
+    if($type==='rest-api')$path=array('query','args',0,'value');
     if($type==='sql')$settings=array_merge($settings,array('advanced_mode'=>false,'table'=>'posts','manual_query'=>''));
     $request=new WP_REST_Request('POST',rtrim($j->api->get_route('add-query'),'/'));
     $request->set_body_params(array('general_settings'=>array('name'=>'Fixture '.$type,'query_type'=>$type,$type=>$settings,'__dynamic_'.$type=>array(),'api_endpoint'=>false,'cache_query'=>false)));
@@ -78,14 +89,16 @@ foreach($s['types'] as $type=>$descriptor){
     $r=MAD4B_SCP_Query_Intelligence::read(array('query_id'=>$id));explain($r);
     $i=array('query_id'=>$id,'expected_sha256'=>$r['definition_sha256'],'schema_sha256'=>$s['schema_sha256'],'path'=>$path,'value'=>$changed);
     $p=MAD4B_SCP_Query_Intelligence::plan($i);explain($p);$i['plan_sha256']=$p['plan_sha256'];
+    $other_before=$wpdb->get_results($wpdb->prepare('SELECT * FROM '.Jet_Engine_DB::tables($m->data->table,'name').' WHERE id<>%d ORDER BY id',$id),ARRAY_A);
     $x=MAD4B_SCP_Query_Executor::execute_fixture($i);
     if(is_wp_error($x))throw new RuntimeException($type.' '.$x->get_error_message());
     check($x['changed']&&$x['verified'],$type.' native definition save');
+    $tested[]=$type;
     $after=MAD4B_SCP_Query_Intelligence::read($i);explain($after);
     check(is_wp_error(MAD4B_SCP_Query_Executor::execute_fixture($i)),$type.' stale definition rejected');
     $i['expected_sha256']=$after['definition_sha256'];$p=MAD4B_SCP_Query_Intelligence::plan($i);explain($p);$i['plan_sha256']=$p['plan_sha256'];
     $x=MAD4B_SCP_Query_Executor::execute_fixture($i);explain($x);check(!$x['changed']&&$x['verified'],$type.' no-op verified');
-    $i['value']=$type==='current-wp-query'?5:$initial;$p=MAD4B_SCP_Query_Intelligence::plan($i);explain($p);$i['plan_sha256']=$p['plan_sha256'];
+    $i['value']=$type==='current-wp-query'?5:($type==='rest-api'?'5':$initial);$p=MAD4B_SCP_Query_Intelligence::plan($i);explain($p);$i['plan_sha256']=$p['plan_sha256'];
     $native_saved=false;$route=$j->api->get_route('edit-query').$id;
     $failure=static function($response,$handler,$request)use($route,&$native_saved){
         if($request->get_route()===$route){$native_saved=!is_wp_error($response)&&!empty(rest_ensure_response($response)->get_data()['success']);return new WP_Error('fixture_induced_failure','Post-save fixture fault',array('status'=>500));}return $response;
@@ -93,6 +106,10 @@ foreach($s['types'] as $type=>$descriptor){
     add_filter('rest_request_after_callbacks',$failure,100,3);
     try{$x=MAD4B_SCP_Query_Executor::execute_fixture($i);check(is_wp_error($x)&&$native_saved,$type.' native success before injected fault');}finally{remove_filter('rest_request_after_callbacks',$failure,100);}
     $read=MAD4B_SCP_Query_Intelligence::read($i);explain($read);check($read['definition_sha256']===$after['definition_sha256'],$type.' exact rollback');
+    $other_after=$wpdb->get_results($wpdb->prepare('SELECT * FROM '.Jet_Engine_DB::tables($m->data->table,'name').' WHERE id<>%d ORDER BY id',$id),ARRAY_A);
+    check($other_before===$other_after,$type.' unrelated definitions unchanged');
 
 }
+check($tested===array_keys($s['types'])&&count($tested)===count($cases),'all expected native types covered');
+check($http_attempts===0,'no external HTTP attempts during query saves');
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;
