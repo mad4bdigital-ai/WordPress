@@ -6,6 +6,45 @@ final class MAD4B_Transport_Source_Candidates_V1 {
     public const CONTRACT = 'mad4b.transport-source-candidates.v1';
     private const PRICE_KEYS = array('limousine', 'luxury_7_seats', 'hiace', 'coaster', 'bus');
 
+    /** Compare two existing transcriptions without choosing or changing a price. */
+    private static function localized_consistency(array $source): array {
+        $localized=require dirname(__DIR__).'/data/transport-pdf-2026-localized.php';
+        $out=['status'=>'unverified','compared_cells'=>0,'mismatches'=>[],
+            'same_pdf_sha256'=>false,'commercial_approval'=>false];
+        if(!is_array($localized)||!is_array($localized['rows']??null)||
+            !is_string($source['source_sha256']??null)||
+            ($localized['source_sha256']??null)!==$source['source_sha256'])return $out;
+        $out['same_pdf_sha256']=true;$index=[];$seen=[];
+        foreach($source['rows'] as $row){
+            $key=($row['origin_city']??'').':'.($row['source_row']??'');
+            if(isset($index[$key]))return $out;
+            $index[$key]=$row;
+        }
+        foreach($localized['rows'] as $row){
+            $key=$row['source_key']??'';
+            if(!is_string($key)||!isset($index[$key])||isset($seen[$key])||
+                !is_array($row['vehicle_rates_unverified']??null))return $out;
+            $seen[$key]=true;
+            // The second historical column is labelled H1 outside Cairo.
+            $expected=['limousine',str_starts_with($key,'Cairo:')?'luxury_7_seats':'h1','hiace','coaster','bus'];
+            if(array_diff($expected,array_keys($row['vehicle_rates_unverified']))||
+               array_diff(array_keys($row['vehicle_rates_unverified']),$expected))return $out;
+            foreach($expected as $vehicle){
+                $column=$vehicle==='h1'?'luxury_7_seats':$vehicle;
+                if(!array_key_exists($column,$index[$key]))return $out;
+                $a=$index[$key][$column];$b=$row['vehicle_rates_unverified'][$vehicle];
+                if(($a!==null&&$a!==''&&!is_numeric($a))||($b!==null&&!is_numeric($b)))return $out;
+                $a=$a===null||$a===''?null:(float)$a;
+                $b=$b===null?null:(float)$b;
+                $out['compared_cells']++;
+                if($a!==$b)$out['mismatches'][]=['source_key'=>$key,'vehicle'=>$vehicle,
+                    'candidate_amount'=>$a,'localized_amount'=>$b];
+            }
+        }
+        if(count($seen)!==count($index))return $out;
+        $out['status']=$out['mismatches']?'transcription_conflict':'transcriptions_match';
+        return $out;
+    }
     public static function snapshot(): array {
         $source = require dirname(__DIR__) . '/data/transportation-2026-source-candidates.php';
         if (!is_array($source) || !is_array($source['rows'] ?? null)) {
@@ -44,6 +83,7 @@ final class MAD4B_Transport_Source_Candidates_V1 {
             'source_sha256' => $source['source_sha256'], 'effective_from' => $source['source_as_of'],
             'rows_count' => count($source['rows']), 'price_cells' => $priceCells,
             'rows_by_city' => $counts, 'review' => $review,
+            'localized_consistency' => self::localized_consistency($source),
             'source_currency_confirmed' => $source['currency_confirmed'],
             'commercial_role_confirmed' => $source['commercial_role_confirmed'],
             'ready_to_import' => false, 'ready_to_publish' => false,

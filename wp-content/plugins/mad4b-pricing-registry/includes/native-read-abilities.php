@@ -9,6 +9,8 @@ final class MAD4B_Pricing_Native_Read_Abilities_V1 {
   $admin=static fn()=>current_user_can('manage_options');
   $id=['type'=>'integer','minimum'=>1];
   $date=['type'=>'string','pattern'=>'^[0-9]{4}-[0-9]{2}-[0-9]{2}$'];
+  $self=['MAD4B_Transport_Self_Pricing_Controls_V1','permitted'];
+  $locale=['city'=>['type'=>'string','enum'=>array_merge([''],class_exists('MAD4B_Transport_Self_Pricing_Controls_V1')?MAD4B_Transport_Self_Pricing_Controls_V1::CITIES:[])],'lang'=>['type'=>'string','pattern'=>'^[a-z][a-z0-9_-]{1,15}$']];
   // Declare only reviewed, read-only owner callbacks. Never infer semantics from PHP names.
   return [
    'sources'=>['Discover existing pricing sources and runtime availability.',[ 'MAD4B_Pricing_Source_Registry','snapshot'],static fn()=>current_user_can('manage_woocommerce'),[],['domain'=>['type'=>'string','pattern'=>'^[a-z][a-z0-9_]{0,63}$']],static fn($i)=>MAD4B_Pricing_Source_Registry::snapshot($i['domain']??'')],
@@ -16,6 +18,10 @@ final class MAD4B_Pricing_Native_Read_Abilities_V1 {
    'transport-source-candidates'=>['Read original transport source evidence and review flags; not approved prices.', ['MAD4B_Transport_Source_Candidates_V1','snapshot'],$pricing,[],[],static fn($i)=>MAD4B_Transport_Source_Candidates_V1::snapshot()],
    'transport-cpt-readiness'=>['Read bounded native Transport Rate CPT and WPML diagnostics.', ['MAD4B_Transport_CPT_Readiness_V1','snapshot'],$pricing,[],[],static fn($i)=>MAD4B_Transport_CPT_Readiness_V1::snapshot()],
    'transport-enrichment-audit'=>['Read bounded original transport media and schedule diagnostics.', ['MAD4B_Transport_Enrichment_Audit_V1','snapshot'],$pricing,[],[],static fn($i)=>MAD4B_Transport_Enrichment_Audit_V1::snapshot()],
+   'transport-pdf-review'=>['Read localized supplier PDF evidence; no commercial approval.', ['MAD4B_Transport_PDF_Review_V1','snapshot'],['MAD4B_Transport_PDF_Review_V1','permitted'],[],$locale,static fn($i)=>MAD4B_Transport_PDF_Review_V1::snapshot($i['city']??'',$i['lang']??'en')],
+   'transport-self-catalog'=>['Read current self-provider source policy and localized source catalog.', ['MAD4B_Transport_Self_Pricing_Controls_V1','catalog'],$self,[],$locale,static fn($i)=>MAD4B_Transport_Self_Pricing_Controls_V1::catalog($i['city']??'',$i['lang']??'en')],
+   'transport-self-preview'=>['Preview original self-provider reference calculation only; no published price or checkout.', ['MAD4B_Transport_Self_Pricing_Controls_V1','preview'],$self,['key'=>['type'=>'string','pattern'=>'^(Cairo|Aswan|Luxor):[0-9]{1,2}$'],'vehicle'=>['type'=>'string','enum'=>class_exists('MAD4B_Transport_Self_Pricing_Controls_V1')?MAD4B_Transport_Self_Pricing_Controls_V1::VEHICLES:[]],'quantity'=>['type'=>'integer','minimum'=>1,'maximum'=>30]],[],static fn($i)=>MAD4B_Transport_Self_Pricing_Controls_V1::preview($i)],
+   'package-seasonal-tours'=>['Read original seasonal assignment tour list; bounded by owner implementation.', ['MAD4B_Package_Seasonal_Assignment_V1','tours'],$admin,[],[],static fn($i)=>MAD4B_Package_Seasonal_Assignment_V1::tours(),['MAD4B_Package_Stage_Rate_Guard_V1','canonicalTour']],
    'transport-component-status'=>['Read eligibility of one editable transportation; no rate approval.', ['MAD4B_Transport_Tour_Component_Eligibility_V1','inspection'],['MAD4B_Transport_Self_Pricing_Controls_V1','permitted'],['post_id'=>$id],[],static function($i){
      if(get_post_type($i['post_id'])!=='transportations'||!current_user_can('edit_post',$i['post_id']))return new WP_Error('pricing_native_object_denied');
      return MAD4B_Transport_Tour_Component_Eligibility_V1::inspection($i['post_id']);
@@ -39,8 +45,8 @@ final class MAD4B_Pricing_Native_Read_Abilities_V1 {
   if(!is_array($input)||array_diff(array_keys($input),array_keys($d[3]+$d[4]))||array_diff(array_keys($d[3]),array_keys($input)))return new WP_Error('pricing_native_invalid_input');
   foreach($input as $k=>$v){
    $s=($d[3]+$d[4])[$k];
-   if($s['type']==='integer'&&(!is_int($v)||$v<$s['minimum']))return new WP_Error('pricing_native_invalid_input');
-   if($s['type']==='string'&&(!is_string($v)||strlen($v)>64||!preg_match('/'.$s['pattern'].'/D',$v)))return new WP_Error('pricing_native_invalid_input');
+   if($s['type']==='integer'&&(!is_int($v)||$v<$s['minimum']||(isset($s['maximum'])&&$v>$s['maximum'])))return new WP_Error('pricing_native_invalid_input');
+   if($s['type']==='string'&&(!is_string($v)||strlen($v)>64||(isset($s['pattern'])&&!preg_match('/'.$s['pattern'].'/D',$v))||(isset($s['enum'])&&!in_array($v,$s['enum'],true))))return new WP_Error('pricing_native_invalid_input');
   }
   return ($d[5])($input);
  }

@@ -22,3 +22,9 @@ The WordPress Abilities API is the sole registration source. The pricing add-on 
 The existing REST routes and admin interfaces remain unchanged. No migration script is registered or executed. Native ability registration does not establish live MCP tools/list or tools/call admission; the original Control Plane and its authority policy remain responsible for that.
 
 Run tests/native-read-abilities.php against the integration tree with PHP 8.5. The isolated test uses the actual pricing providers, package stage guard and central remote-operation catalog with mocked WordPress services.
+
+## 0.2.2 read coverage and source consistency
+
+Four additional native read operations expose the original PDF review, self-provider catalog, reference preview and seasonal tour list. Source enums and quantity bounds are enforced; unknown city, vehicle, write-shaped requests and absent capabilities are rejected. No new pricing engine or mutation is introduced. The source candidate snapshot now reports comparison against the existing localized transcription of the same PDF, including missing-value distinctions. The current two transcriptions disagree in 26 cells across 13 Cairo rows (Luxury 7 Seats and Hiace); neither transcription is automatically chosen or changed. The original PDF needs independent column verification. Reference preview still returns the original localized calculation with no public-price or checkout approval.
+
+No historical migration tool is promoted to a write ability. Original remote certification and live release remain separate.

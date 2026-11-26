@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Pricing Source Registry
  * Description: Read-only dynamic discovery and capability registry for existing pricing providers.
- * Version: 0.2.1
+ * Version: 0.2.2
  */
 if (!defined('ABSPATH')) exit;
 final class MAD4B_Pricing_Source_Registry {
