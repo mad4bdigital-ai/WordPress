@@ -10,3 +10,16 @@ Tests: python3 -m unittest test_plan.py -v
 Observed on 2026-11-24: all 580 deltas retained; 127 shared recovery, 53 overlay provenance, 165 unmatched live provenance, 216 semantic merges, 19 new components. 6 unit tests pass. Actual worklist conservation passes. Do not infer certification from these results.
 
 Future architecture: recover a complete immutable live baseline first, keep exact target-specific overlays explicitly versioned, and separately review forward-release changes with regression and rollback evidence using the original approved release mechanism. This tool is not that release mechanism.
+
+## Completed report worktree retention
+
+At task completion, after tests pass, the exact commit is merged, reports are
+stored outside the checkout, and the task owner has stopped all its workers,
+run `worktree_retention.py` with the integration checkout, report root,
+completed checkout path and full commit SHA. Default mode is review only.
+The explicit `--retire-completed` flag retires only that checkout using
+normal Git worktree removal (no force). Preserve the JSON outcome alongside
+the task report. Do not run blanket cleanup across parallel workstreams.
+A clean checkout and a process cwd scan alone do not prove task completion.
+This helper is not a scheduled service and does not delete branches, volumes
+or evidence files.
