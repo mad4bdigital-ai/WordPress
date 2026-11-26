@@ -16,16 +16,9 @@ final class MAD4B_Fixture_Database_Receipt_Storage {
             $review=MAD4B_Original313_Database_Storage_Transition_V1::review($before,$after,$observed);
             if($review['state']==='CONFLICT_OR_PARTIAL')throw new RuntimeException('FIXTURE_PREIMAGE_CHANGED');
             if($review['state']==='EXACT_PREIMAGE'){
-                $name=$names['finish'];$value=$after['finish']['bytes'];
-                $st=$db->prepare("INSERT INTO fixture_options(option_name,option_value,autoload) VALUES (?,?,'off')");
-                $st->bind_param('ss',$name,$value);$st->execute();$st->close();
-                foreach(['pending','job'] as $k){
-                    $name=$names[$k];$old=$before[$k]['bytes'];$new=$after[$k]['bytes'];$autoload=$before[$k]['autoload'];
-                    $st=$db->prepare('UPDATE fixture_options SET option_value=? WHERE option_name=? AND BINARY option_value=BINARY ? AND BINARY autoload=BINARY ?');
-                    $st->bind_param('ssss',$new,$name,$old,$autoload);$st->execute();$n=$st->affected_rows;$st->close();
-                    if($n!==1)throw new RuntimeException('FIXTURE_CAS_FAILED');
-                    if($inject&&$k==='pending')throw new RuntimeException('FIXTURE_INJECTED_FAILURE');
-                }
+                MAD4B_Fixture_Native_Transaction::apply($db,$names,$before,$after,static function($role)use($inject){
+                    if($inject&&$role==='pending')throw new RuntimeException('FIXTURE_INJECTED_FAILURE');
+                });
             }
             return $review['state'];
         });

@@ -25,9 +25,7 @@ function recovery_append($phase,$before,$after,$inject=false,$observe_wait=false
    $review=MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::review($phase,$before,$after,$observed);
    if($review['state']==='CONFLICT_OR_PARTIAL')throw new RuntimeException('FIXTURE_RECOVERY_CONFLICT');
    if($review['state']==='EXACT_PREIMAGE'){
-    $k=$review['append_role'];$name=recovery_names()[$k];$v=$after[$k]['bytes'];
-    $st=$db->prepare("INSERT INTO fixture_options(option_name,option_value,autoload) VALUES (?,?,'off')");
-    $st->bind_param('ss',$name,$v);$st->execute();$st->close();
+    MAD4B_Fixture_Native_Transaction::apply($db,recovery_names(),$before,$after);
     if($inject)throw new RuntimeException('FIXTURE_RECOVERY_ROLLBACK');
     if($observe_wait){
      echo "GATE_READY=history_holder_locked\n";flush();
@@ -62,7 +60,10 @@ function recovery_phase($phase){
   ck(recovery_append('certificate_append',$b,$c)==='ALREADY_MATCHED','history second writer recognized committed certificate');
   ck(get_option($names['certificate'],false)===false,'history stale negative cache after commit');
  }elseif($phase==='history_readback'){
-  $db=connection();ck(recovery_raw($db)===$c,'history independent bytes all seven rows');$db->close();
+  $db=connection();ck(recovery_raw($db)===$c,'history independent bytes all seven rows');
+  try{MAD4B_Fixture_Native_Transaction::apply($db,$names,$c,$c);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+  catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_ATOMIC_TRANSACTION_REQUIRED','shared atomic adapter rejects absent transaction');}
+  $db->close();
   require __DIR__.'/class-mad4b-original313-option-storage-preflight.php';
   require __DIR__.'/class-mad4b-original313-receipt-only-finalizer.php';
   require __DIR__.'/broker-diagnostic.php';
