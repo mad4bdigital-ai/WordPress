@@ -40,4 +40,20 @@ $x=$c::review('certificate_append',$proof,$cert,$cert);
 check($x['after']['certificate']['value_sha256']===hash('sha256',$cert['certificate']['bytes']),'exact serialized bytes');
 foreach(['atomic_commit_verified','independent_readback_verified','authorizing','original_313_certified','recovery_certificate_issued','mutation_performed'] as $k)
  check($x[$k]===false,'non-authorizing '.$k);
+$extra=array_diff($c::AUTHORITY_KEYS,$c::KEYS);
+$auth=[];foreach($extra as $key)$auth[$key]=$row(['fixture'=>$key]);
+$fullBefore=$before+$auth;$fullProof=$proof+$auth;$fullCert=$cert+$auth;
+foreach([['proof_ingest',$fullBefore,$fullProof],['certificate_append',$fullProof,$fullCert]] as [$phase,$old,$new]){
+ $r=$c::review_authority($phase,$old,$new,$old);
+ check($r['state']==='EXACT_PREIMAGE'&&$r['direct_authority_scope']&&!$r['governance_dependencies_complete'],$phase.' exact 12 row scope');
+ check($c::review_authority($phase,$old,$new,$new)['state']==='ALREADY_MATCHED',$phase.' full replay');
+ foreach($extra as $key){
+  $drift=$new;$drift[$key]['bytes'].='changed';
+  check($c::review_authority($phase,$old,$new,$drift)['state']==='CONFLICT_OR_PARTIAL',$phase.' drift '.$key);
+  $bad=$old;$bad[$key]=null;$next=$new;$next[$key]=null;
+  denied(fn()=>$c::review_authority($phase,$bad,$next,$bad),'RECOVERY_STORAGE_REQUIRED_ROW_MISSING',$phase.' missing '.$key);
+  denied(fn()=>$c::review_authority($phase,$old,$drift,$old),'RECOVERY_STORAGE_IMMUTABLE_ROW_CHANGED',$phase.' immutable '.$key);
+ }
+}
+denied(fn()=>$c::review_authority('proof_ingest',$before,$proof,$before),'RECOVERY_STORAGE_SCOPE_INVALID','authority review cannot downgrade to seven rows');
 echo "RESULT=PURE_RECEIPT_RECOVERY_STORAGE_TRANSITION_VERIFIED\n";

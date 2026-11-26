@@ -5,8 +5,8 @@ if(PHP_SAPI!=='cli'||ABSPATH!=='/fixture-wp/'||DB_NAME!=='resource_fixture'||
  throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
 require __DIR__.'/recovery-storage-transition.php';
 function recovery_names(){
- return array_combine(MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::KEYS,
- array_map(fn($k)=>'fixture_history_'.$k,MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::KEYS));
+ return array_combine(MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::AUTHORITY_KEYS,
+ array_map(fn($k)=>'fixture_history_'.$k,MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::AUTHORITY_KEYS));
 }
 function recovery_expected(){
  $row=fn($v,$a='off')=>['bytes'=>maybe_serialize($v),'autoload'=>$a];
@@ -22,7 +22,7 @@ function recovery_raw($db,$lock=false){
 
 function recovery_append($phase,$before,$after,$inject=false,$observe_wait=false){
  return MAD4B_Fixture_Native_Transaction::run(recovery_names(),$after,function($db,$observed)use($phase,$before,$after,$inject,$observe_wait){
-   $review=MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::review($phase,$before,$after,$observed);
+   $review=MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::review_authority($phase,$before,$after,$observed);
    if($review['state']==='CONFLICT_OR_PARTIAL')throw new RuntimeException('FIXTURE_RECOVERY_CONFLICT');
    if($review['state']==='EXACT_PREIMAGE'){
     MAD4B_Fixture_Native_Transaction::apply($db,recovery_names(),$before,$after);
@@ -51,6 +51,20 @@ function recovery_phase($phase){
   try{recovery_append('proof_ingest',$a,$b,true);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
   catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_RECOVERY_ROLLBACK','history proof rollback');}
   $db=connection();ck(recovery_raw($db)===$a,'history exact rollback');$db->close();
+  $db=connection();
+  $grant=$names['original_grant'];
+  $st=$db->prepare('UPDATE fixture_options SET option_value=? WHERE option_name=?');
+  $revoked=serialize(['fixture'=>'revoked']);
+  $st->bind_param('ss',$revoked,$grant);$st->execute();$st->close();
+  try{
+   recovery_append('proof_ingest',$a,$b);
+   throw new RuntimeException('EXPECTED_FAILURE_MISSING');
+  }catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_RECOVERY_CONFLICT','changed grant denies proof append');}
+  $drift=recovery_raw($db);
+  ck($drift['proof']===null&&$drift['original_grant']['bytes']===$revoked,'grant drift preserved and proof absent');
+  $st=$db->prepare('UPDATE fixture_options SET option_value=? WHERE option_name=?');
+  $original=$a['original_grant']['bytes'];
+  $st->bind_param('ss',$original,$grant);$st->execute();$st->close();$db->close();
   ck(recovery_append('proof_ingest',$a,$b)==='COMMITTED','history proof committed');
   ck(recovery_append('proof_ingest',$a,$b)==='ALREADY_MATCHED','history proof exact replay');
   ck(get_option($names['proof'],false)===false,'history stale proof negative cache after commit');
@@ -75,7 +89,7 @@ function recovery_phase($phase){
   ck($attempts===1&&MAD4B_Fixture_Native_Transaction::rows($db,$probe)===$written,'independent readback resolves committed state without retry');
   $db->query("DELETE FROM fixture_options WHERE option_name='fixture_commit_ack_probe'");
   $db->close();
-  $db=connection();ck(recovery_raw($db)===$c,'history independent bytes all seven rows');
+  $db=connection();ck(recovery_raw($db)===$c,'history independent bytes all twelve rows');
   try{MAD4B_Fixture_Native_Transaction::apply($db,$names,$c,$c);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
   catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_ATOMIC_TRANSACTION_REQUIRED','shared atomic adapter rejects absent transaction');}
   $db->query("INSERT INTO fixture_options(option_name,option_value,autoload) VALUES ('Fixture_Alias_Probe','test','off'),('fixture_size_probe',REPEAT('a',1048577),'off')");
@@ -235,7 +249,7 @@ function recovery_phase($phase){
   }
 
   $typed=MAD4B_Original313_Receipt_Recovery_Readback_V1::observe(str_repeat('d',32),str_repeat('e',32));
-  ck(array_keys($typed['rows'])===array_keys($names)&&$typed['rows']['job']!==null&&$typed['rows']['claim']!==null
+  ck(array_keys($typed['rows'])===MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::KEYS&&$typed['rows']['job']!==null&&$typed['rows']['claim']!==null
       &&$typed['rows']['historical_job']===null&&$typed['rows']['proof']===null&&$typed['rows']['certificate']===null,'typed recovery exact original namespaces');
   ck(!$typed['authorizing']&&!$typed['original_313_certified']&&!$typed['recovery_certificate_issued'],'typed recovery observation cannot certify');
   require __DIR__.'/intake.php';
@@ -252,12 +266,24 @@ function recovery_phase($phase){
   try{MAD4B_Original313_Receipt_Recovery_Readback_V1::observe(str_repeat('d',32),str_repeat('d',32));throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
   catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_RECEIPT_OBSERVATION_SCOPE_INVALID','typed same job denied');}
   $observed=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);
-  $expected=MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::review('certificate_append',$b,$c,$c);
+  $expected=MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::review_authority('certificate_append',$b,$c,$c);
   ck($observed['rows']===$expected['after']&&!$observed['authorizing']&&!$observed['cache_used'],'history shared source writer readback');
   ck($observed['writer_topology_verified']===true,'history shared source topology verified');
   try{MAD4B_Original313_Option_Storage_Readback_V1::observe(['job'=>$names['job'],'claim'=>$names['job']]);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
   catch(RuntimeException $e){ck($e->getMessage()==='DATABASE_RECEIPT_OBSERVATION_SCOPE_INVALID','history duplicate storage scope denied');}
   ck(recovery_append('certificate_append',$b,$c)==='ALREADY_MATCHED','history certificate exact replay');
+  $db=connection();$transport=$names['original_transport'];
+  $st=$db->prepare('UPDATE fixture_options SET option_value=? WHERE option_name=?');
+  $changed=serialize(['fixture'=>'changed-transport']);
+  $st->bind_param('ss',$changed,$transport);$st->execute();$st->close();
+  try{recovery_append('certificate_append',$b,$c);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+  catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_RECOVERY_CONFLICT','transport drift denies certificate replay');}
+  $drift=recovery_raw($db);
+  ck($drift['certificate']===$c['certificate']&&$drift['original_transport']['bytes']===$changed,'certificate and changed transport preserved');
+  $st=$db->prepare('UPDATE fixture_options SET option_value=? WHERE option_name=?');
+  $original=$c['original_transport']['bytes'];
+  $st->bind_param('ss',$original,$transport);$st->execute();$st->close();$db->close();
+
   $different=$c;$different['certificate']['bytes'].='different';
   try{recovery_append('certificate_append',$b,$different);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
   catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_RECOVERY_CONFLICT','history conflicting certificate denied');}

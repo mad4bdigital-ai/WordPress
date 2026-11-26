@@ -4,8 +4,10 @@ defined('ABSPATH') || exit;
 final class MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1 {
     const CONTRACT='mad4b.original313.receipt-recovery-storage-transition.v1';
     const KEYS=['trust','job','claim','pending','historical_job','proof','certificate'];
-    private static function validate(array $rows):void {
-        if(array_keys($rows)!==self::KEYS)
+    const AUTHORITY_KEYS=['trust','job','claim','pending','historical_job','proof','certificate',
+        'broker_public_key','original_request','original_grant','original_transport','original_consumed_claim'];
+    private static function validate(array $rows,array $keys):void {
+        if(array_keys($rows)!==$keys)
             throw new RuntimeException('RECOVERY_STORAGE_SCOPE_INVALID');
         foreach($rows as $row){
             if($row===null)continue;
@@ -17,16 +19,23 @@ final class MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1 {
     }
     /** Exactly one append per phase; all surrounding records remain immutable. */
     public static function review(string $phase,array $before,array $after,array $observed):array {
+        return self::review_scope($phase,$before,$after,$observed,self::KEYS);
+    }
+    /** Full direct authority storage scope. No downgrade to the legacy seven rows. */
+    public static function review_authority(string $phase,array $before,array $after,array $observed):array {
+        return self::review_scope($phase,$before,$after,$observed,self::AUTHORITY_KEYS);
+    }
+    private static function review_scope(string $phase,array $before,array $after,array $observed,array $keys):array {
         if(!in_array($phase,['proof_ingest','certificate_append'],true))
             throw new RuntimeException('RECOVERY_STORAGE_PHASE_INVALID');
-        self::validate($before);self::validate($after);self::validate($observed);
+        self::validate($before,$keys);self::validate($after,$keys);self::validate($observed,$keys);
         $append=$phase==='proof_ingest'?'proof':'certificate';
-        foreach(self::KEYS as $k){
+        foreach($keys as $k){
             if($k===$append)continue;
             if($before[$k]!==$after[$k])
                 throw new RuntimeException('RECOVERY_STORAGE_IMMUTABLE_ROW_CHANGED');
         }
-        foreach(['trust','job','claim','pending','historical_job'] as $k){
+        foreach(array_diff($keys,['proof','certificate']) as $k){
             if($before[$k]===null)
                 throw new RuntimeException('RECOVERY_STORAGE_REQUIRED_ROW_MISSING');
         }
@@ -42,6 +51,7 @@ final class MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1 {
             return $out;
         };
         return ['contract'=>self::CONTRACT,'phase'=>$phase,'state'=>$state,'append_role'=>$append,
+            'direct_authority_scope'=>$keys===self::AUTHORITY_KEYS,'governance_dependencies_complete'=>false,
             'before'=>$digest($before),'after'=>$digest($after),'observed'=>$digest($observed),
             'atomic_commit_verified'=>false,'independent_readback_verified'=>false,
             'authorizing'=>false,'original_313_certified'=>false,'recovery_certificate_issued'=>false,'mutation_performed'=>false];
