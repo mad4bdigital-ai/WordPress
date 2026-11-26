@@ -313,7 +313,16 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
         }
         return $out;
     }
-    private static function trusted_plan( $binding, $observed, $checkpoint ) {
+    /** Registered provider capabilities are not proof of support for every native field. */
+    private static function field_writer_available(array $binding,array $observed,array $reviews,string $destination,string $field):bool {
+        if(empty($observed['capabilities'][$destination]['write']))return false;
+        $provider=$binding['sources'][$destination]['provider']??null;
+        $adapter=$observed['adapters'][$provider]??[];
+        if(($adapter['write']??null)===array(__CLASS__,'write_wordpress'))
+            return ($reviews[$destination][$field]['storage']??null)==='wordpress_postmeta';
+        return true;
+    }
+    private static function trusted_plan( $binding, $observed, $checkpoint, array $reviews ) {
         $input = array( 'profile_slug' => $binding['profile']['slug'],
             'entity_id' => $binding['entity_id'], 'observations' => $observed['observations'],
             'baseline' => $checkpoint['sources'], 'max_snapshot_age_seconds' => 3600 );
@@ -322,7 +331,7 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
         $steps = array();
         if ( ! $plan['has_conflicts'] ) foreach ( $plan['copy_proposals'] as $proposal ) {
             foreach ( $proposal['destination_ids'] as $dest ) {
-                if ( ! isset( $observed['capabilities'][ $dest ] ) || !$observed['capabilities'][ $dest ]['write'] )
+                if ( ! self::field_writer_available($binding,$observed,$reviews,$dest,$proposal['field']) )
                     return self::err( 'mad4b_sync_conditional_writer_missing', 'Destination has no certified conditional writer with readback.' );
                 $source = $proposal['source_id']; $field = $proposal['field'];
                 if ( 'wordpress' !== $source && 'export' === $binding['sources'][ $source ]['direction'] )
@@ -392,7 +401,8 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
         if ( is_wp_error( $binding ) ) return $binding;
         $observed = self::observe( $binding );
         if ( is_wp_error( $observed ) ) return $observed;
-        $storage_identity = self::plan_storage_identity( $binding, $observed );
+        $storage_reviews = null;
+        $storage_identity = self::plan_storage_identity( $binding, $observed, $storage_reviews );
         if ( is_wp_error( $storage_identity ) ) return $storage_identity;
         $checkpoint = get_option( self::key( $binding, 'checkpoint' ), false );
         if ( false === $checkpoint ) {
@@ -428,8 +438,7 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
                 }
                 foreach ( $involved as $dest ) {
                     if ( $chosen === $dest || $values[ $dest ] === $values[ $chosen ] ) continue;
-                    if ( ! isset( $observed['capabilities'][ $dest ] ) ||
-                        !$observed['capabilities'][ $dest ]['write'] ||
+                    if ( ! self::field_writer_available($binding,$observed,$storage_reviews,$dest,$field) ||
                         ( 'wordpress' !== $dest &&
                           ! in_array( $binding['sources'][ $dest ]['direction'], array( 'export', 'bidirectional' ), true ) ) ) {
                         $requires_review = true; continue;
@@ -464,7 +473,7 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             return self::err( 'mad4b_sync_checkpoint_storage_identity_missing', 'Existing checkpoint lacks qualified native storage identity; independent review required.' );
         if ( ! hash_equals( $checkpoint_identity, $storage_identity ) )
             return self::err( 'mad4b_sync_checkpoint_storage_identity_changed', 'Native storage identity changed since the last checkpoint.' );
-        $resolved = self::trusted_plan( $binding, $observed, $checkpoint );
+        $resolved = self::trusted_plan( $binding, $observed, $checkpoint, $storage_reviews );
         if ( is_wp_error( $resolved ) ) return $resolved;
         $intent = array( 'mode' => 'sync', 'site_uuid' => $binding['site_uuid'],
             'scope_fingerprint' => $binding['scope_fingerprint'],

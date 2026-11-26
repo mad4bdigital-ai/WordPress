@@ -6,7 +6,7 @@ class WP_Error { private $code; function __construct($code,$message=''){ $this->
 function is_wp_error($x){return $x instanceof WP_Error;}
 function wp_json_encode($value,$options=0){return json_encode($value,$options);}
 function current_user_can($cap,$id=0){return true;}
-function get_post_type($id){return in_array($id,array(101,102,103,104,105,106,107,108,109,110,111,112),true)?'vendor_profiles':'other';}
+function get_post_type($id){return in_array($id,array(101,102,103,104,105,106,107,108,109,110,111,112,113,114),true)?'vendor_profiles':'other';}
 function metadata_exists($type,$id,$field){return array_key_exists($field,$GLOBALS['wp_values'][$id]??array());}
 function get_post_meta($id,$field,$single){
  $v=$GLOBALS['wp_values'][$id][$field]??null;
@@ -532,3 +532,23 @@ $r=$write($expected);ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_sync_wp_n
 $GLOBALS['wpdb']->selected=900;
 $r=$write($expected);ck(!is_wp_error($r)&&$r['fields']['biography']==='New CAS value'&&$GLOBALS['wpdb']->writes===1,'exact selected row CAS succeeds');
 echo "ACTIVITY_APPROVED_NATIVE_ROW_CAS: 4/4 PASS\n";
+
+// A registered core writer must not advertise a custom field as writable.
+MAD4B_SCP_Resource_Registry::$storage='jetengine_custom_post_meta';
+MAD4B_SCP_Content_Experience_Profiles::$owner='drive';
+$GLOBALS['wp_values'][113]=['biography'=>'Local 113'];$GLOBALS['drive_value']='Remote 113';$GLOBALS['drive_revision']++;
+$plan=MAD4B_SCP_Activity_Sync_Runtime::plan(array_merge(scope(113),['field_sources'=>['biography'=>'drive']]));
+ck(!is_wp_error($plan)&&!$plan['ready_for_apply']&&$plan['requires_manual_reconciliation']&&empty($plan['steps']),'bootstrap refuses unsupported custom destination writer');
+$GLOBALS['wp_values'][113]['biography']='Remote 113';
+$seed=MAD4B_SCP_Activity_Sync_Runtime::plan(scope(113));
+ck(!is_wp_error($seed)&&$seed['ready_for_apply'],'equal custom fields need no writer');
+ck(!is_wp_error(MAD4B_SCP_Activity_Sync_Runtime::begin(confirmed(array_merge(scope(113),['plan_sha256'=>$seed['plan_sha256']])))),'equal custom fields initialize checkpoint');
+$GLOBALS['drive_value']='Changed remote 113';$GLOBALS['drive_revision']++;
+$plan=MAD4B_SCP_Activity_Sync_Runtime::plan(scope(113));
+ck(is_wp_error($plan)&&$plan->get_error_code()==='mad4b_sync_conditional_writer_missing','established sync refuses unsupported custom destination writer');
+MAD4B_SCP_Content_Experience_Profiles::$owner='wordpress';
+$GLOBALS['wp_values'][114]=['biography'=>'Local 114'];$GLOBALS['drive_value']='Remote 114';$GLOBALS['drive_revision']++;
+$plan=MAD4B_SCP_Activity_Sync_Runtime::plan(array_merge(scope(114),['field_sources'=>['biography'=>'wordpress']]));
+ck(!is_wp_error($plan)&&$plan['ready_for_apply']&&count($plan['steps'])===1&&$plan['steps'][0]['destination']==='drive','custom read source remains eligible for external destination');
+MAD4B_SCP_Resource_Registry::$storage='wordpress_postmeta';
+echo "ACTIVITY_FIELD_WRITER_RESOLUTION: 5/5 PASS\n";
