@@ -214,6 +214,32 @@ $ambiguous=g7_native_receipt($single,$binding,['reconciliation_ref'=>str_repeat(
 g7_native_check(!$pair($ambiguous,$expectedOp)['distinct_signed_identity_pair_observed'],'ambiguous readback not qualified as exact signed pair');
 echo "SIGNED_DUAL_IDENTITY_CASES: 7/7 PASS\n";
 
+// The real audit lookup is tested in the WordPress fixture; this double tests its consumer.
+class MAD4B_SCP_Audit {
+    public static array $projection=[];
+    public static int $reads=0;
+    public static bool $change=false;
+    public static function observe_execution_receipt_projection($attempt){++self::$reads;$p=self::$projection;if(self::$change&&self::$reads>1)$p['review_sha256']=str_repeat('f',64);return $p;}
+}
+$attempt=str_repeat('a',64);
+MAD4B_SCP_Audit::$projection=['state'=>'LOCAL_RECEIPT_PROJECTION_OBSERVED','recorded_receipt_sha256'=>$operationReceipt['receipt_sha256'],'recorded_ability'=>'mad4b/content-set-meta','recorded_provider_id'=>'core','recorded_operation_target_fingerprint'=>$operationTarget,'review_sha256'=>str_repeat('c',64)];
+$auditMatch=static fn($r)=>MAD4B_SCP_Ownership_Reconciliation::review_native_receipt_audit_match($single,$binding,42,'title',$attempt,$r);
+$local=$auditMatch($operationReceipt);
+g7_native_check($local['state']==='LOCAL_SIGNED_RECEIPT_AUDIT_MATCH'&&$local['distinct_signed_identity_pair_observed']&&$local['audit_review_sha256']===MAD4B_SCP_Audit::$projection['review_sha256'],'exact signed receipt matches observed audit identity and native readback');
+g7_native_check(!$local['authorizing']&&!$local['baseline_created']&&!$local['operation_provenance_independently_verified']&&!$local['external_anchor_verified'],'local match does not establish independent authority');
+g7_native_check($auditMatch([])['state']==='CANONICAL_RECEIPT_UNAVAILABLE','missing signed receipt not reconstructed from audit projection');
+g7_native_check($auditMatch($singleReceipt)['state']==='RECEIPT_AUDIT_DIGEST_MISMATCH','different signed receipt refused');
+$broken=$operationReceipt;$broken['signature']['signature']='invalid';
+g7_native_check($auditMatch($broken)['state']==='RECEIPT_AUDIT_OR_NATIVE_MISMATCH','matching audit digest cannot replace signature verification');
+$savedProjection=MAD4B_SCP_Audit::$projection;MAD4B_SCP_Audit::$projection['recorded_provider_id']='jetengine';
+g7_native_check($auditMatch($operationReceipt)['state']==='RECEIPT_AUDIT_OR_NATIVE_MISMATCH','different projected provider refused');
+MAD4B_SCP_Audit::$projection=$savedProjection;MAD4B_SCP_Audit::$reads=0;MAD4B_SCP_Audit::$change=true;
+g7_native_check($auditMatch($operationReceipt)['state']==='RECEIPT_AUDIT_MATCH_CHANGED','changing audit review not accepted');
+MAD4B_SCP_Audit::$change=false;MAD4B_SCP_Audit::$projection=['state'=>'RECEIPT_PROJECTION_AMBIGUOUS'];
+g7_native_check($auditMatch($operationReceipt)['state']==='RECEIPT_PROJECTION_AMBIGUOUS','ambiguous durable projection propagated');
+echo "CANONICAL_RECEIPT_AUDIT_CASES: 8/8 PASS\n";
+
+
 
 
 echo "mad4b.feature007-g7-native-receipt-baseline.v1: PASS\n";

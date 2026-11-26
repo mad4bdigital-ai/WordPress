@@ -95,6 +95,28 @@ final class MAD4B_SCP_Ownership_Reconciliation {
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
 
+	/** Compare a supplied original signed receipt with the local durable projection.
+	 * The attempt identifies a lookup, not an authorization or independent trust anchor. */
+	public static function review_native_receipt_audit_match(array $snapshot,array $binding,int $id,string $field,string $attempt,array $receipt):array {
+		$out=['contract'=>'mad4b.native-receipt-audit-match.v1','state'=>'CANONICAL_RECEIPT_UNAVAILABLE','authorizing'=>false,
+			'execution_ready'=>false,'ownership_verified'=>false,'desired_value_verified'=>false,'baseline_created'=>false,
+			'operation_provenance_independently_verified'=>false,'external_anchor_verified'=>false];
+		if(!current_user_can('manage_options')||!$receipt||!MAD4B_SCP_Adaptive_Operations_Context::sha($attempt)||
+			!is_callable(['MAD4B_SCP_Audit','observe_execution_receipt_projection']))return $out;
+		$read=static fn()=>MAD4B_SCP_Audit::observe_execution_receipt_projection($attempt);
+		$a=$read();if($a['state']!=='LOCAL_RECEIPT_PROJECTION_OBSERVED'){$out['state']=$a['state'];return $out;}
+		if(($receipt['receipt_sha256']??null)!==$a['recorded_receipt_sha256']){$out['state']='RECEIPT_AUDIT_DIGEST_MISMATCH';return $out;}
+		$operation=['ability'=>$a['recorded_ability'],'provider_id'=>$a['recorded_provider_id'],'target_fingerprint'=>$a['recorded_operation_target_fingerprint']];
+		$compare=static fn()=>self::inspect_native_scalar_receipt($snapshot,$binding,$id,$field,$receipt,$operation);
+		$r=$compare();
+		if(($r['expected_operation_matches']??false)!==true||($r['receipt_readback_matches_native']??false)!==true){$out['state']='RECEIPT_AUDIT_OR_NATIVE_MISMATCH';$out['native_review_state']=$r['state'];return $out;}
+		if($a!==$read()||$r!==$compare()){$out['state']='RECEIPT_AUDIT_MATCH_CHANGED';return $out;}
+		$out['state']='LOCAL_SIGNED_RECEIPT_AUDIT_MATCH';$out['receipt_sha256']=$r['receipt_sha256'];
+		$out['audit_review_sha256']=$a['review_sha256'];$out['native_review_sha256']=$r['review_sha256'];
+		$out['distinct_signed_identity_pair_observed']=$r['distinct_signed_identity_pair_observed'];
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
 	/** Native typed consumer only; ownership cannot be assigned through an ability. */
 	public static function managed_baseline( array $snapshot, array $binding, array $execution_receipt ) {
 		$v = self::snapshot_valid( $snapshot ); if ( is_wp_error( $v ) ) return $v;
