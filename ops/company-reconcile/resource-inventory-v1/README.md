@@ -31,6 +31,18 @@ classifies provider definitions as shareable; no exact tenant inheritance
 decision was established by this check. The existing resource CAS manifest
 covers tour-rates/rate_title only. No apply or rollback ran.
 
+### Native taxonomy edit request comparison (2026-11-26)
+
+On the enrolled All Royal Egypt staging site, the native JetEngine editor
+returned one good-for definition and no meta fields. The Tours.dev editor
+returned one excerpt field. An isolated PHP run used the Tours.dev vendor
+edit-taxonomy callback twice with the target editor groups and local
+taxonomy ID. Appending only the source excerpt descriptor with local field
+ID 1 changed only meta_fields. All 38 other request keys matched exactly.
+The fixture intercepted set_request and edit_item. It proves request mapping;
+database persistence, hooks, target vendor version parity, independent
+readback after save and rollback are outside this result.
+
 ### Exact definition and database-schema review
 
 The comparison includes a per-definition additive review bound to source and
