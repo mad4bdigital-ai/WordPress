@@ -727,3 +727,33 @@ It does not qualify live settings, backend interruption/recovery,
 TTL expiry, generation cleanup, automatic durable event delivery,
 or shared query instance refresh. No live data/cache mutation,
 integration merge or deployment.
+
+## Native Redis outage and recovery — phase 56
+
+Extended the native LiteSpeed fixture by temporarily renaming only
+the disposable Redis UNIX socket, leaving the backend and old
+entries alive. During the outage, a fresh PHP process reads native
+data without persistent hits, changes a synthetic term relationship
+and advances the affected MariaDB generation. Redis remains
+unavailable to the native provider during that process.
+
+Two baseline runs exposed a lower-level cache failure on recovery:
+the new JetEngine generation missed, but WordPress term query
+cache returned the old membership (term 1) while a direct database
+read confirmed term 2. Generation isolation alone is insufficient
+when native dependency cache invalidation fails during an outage.
+
+The fixture now explicitly reproduces this stale WP result without
+populating the new JetEngine namespace, then passes the supported
+WP_Term_Query cache_results=false argument to the affected native
+Terms_Query. Items and count are correct, unrelated Redis hits
+survive, and another independent PHP process reads the recovered
+JetEngine generation warm. This is a scoped fixture candidate, not
+a global disable of WordPress caching or a production recovery policy.
+All seven native phases passed (78 assertions); the four-phase CI
+regression passed. Data/generation changes and bypass selection
+remain explicit fixture actions. No automatic outage tracking,
+durable invalidation replay, term object/meta cache reconciliation,
+post-query coverage, Redis server restart, TTL cleanup or live
+activation was performed. No live Redis access or production changes,
+merge or deployment.

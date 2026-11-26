@@ -27,11 +27,16 @@ function check($ok,$name){if(!$ok)throw new RuntimeException($name);echo 'PASS '
 function explain($x){if(is_wp_error($x))throw new RuntimeException($x->get_error_code().':'.$x->get_error_message());}
 check($wpdb->get_var('SELECT DATABASE()')==='resource_fixture','isolated database identity');
 $phase=$argv[1]??'';
-if(!in_array($phase,array('seed','warm','change','verify'),true))throw new RuntimeException('Invalid fixture phase');
+if(!in_array($phase,array('seed','warm','change','verify','outage','recover','recovered-warm'),true))throw new RuntimeException('Invalid fixture phase');
 $provider=$argv[2]??'ci';
 if($provider==='litespeed'){
-    check(wp_using_ext_object_cache()&&defined('LSCWP_OBJECT_CACHE')&&!defined('LITESPEED_OC_FAILURE')&&class_exists('LiteSpeed\\Object_Cache'),'native LiteSpeed drop-in loaded');
+    check(defined('LSCWP_OBJECT_CACHE')&&class_exists('LiteSpeed\\Object_Cache'),'native LiteSpeed drop-in loaded');
     check(\LiteSpeed\Object_Cache::cls()->configured(),'native backend configured');
+    if($phase==='outage'){
+        check(!\LiteSpeed\Object_Cache::cls()->usable(),'fixture Redis socket unavailable to native provider');
+    }else{
+        check(wp_using_ext_object_cache()&&!defined('LITESPEED_OC_FAILURE')&&\LiteSpeed\Object_Cache::cls()->usable(),'native backend usable');
+    }
 }else{
     check($provider==='ci'&&wp_using_ext_object_cache()&&defined('MAD4B_CI_REDIS_OBJECT_CACHE'),'disposable Redis drop-in loaded');
 }
@@ -83,10 +88,12 @@ if($phase==='seed')foreach($keys as $k)check($wpdb->query($wpdb->prepare('INSERT
 \Jet_Engine\Query_Builder\Manager::instance()->include_factory();
 $factory=new \Jet_Engine\Query_Builder\Query_Factory(array('id'=>1,'args'=>serialize(array('query_type'=>'terms','terms'=>array('taxonomy'=>array('fixture_scope')),'cache_query'=>false))));
 check((bool)$factory->get_query(),'native factory initialized');
-$make=static function($id,$key)use($wpdb){
+$make=static function($id,$key,$bypass_wp_term_cache=false)use($wpdb){
     $g=$wpdb->get_var($wpdb->prepare('SELECT generation FROM fixture_cache_generation_heads WHERE scope_sha=%s',$key));
     if(!is_string($g)||!preg_match('/^[1-9][0-9]*$/D',$g)||$wpdb->last_error)throw new RuntimeException('Invalid fixture generation');
-    $q=new \Jet_Engine\Query_Builder\Queries\Terms_Query(array('id'=>'fixture-cross-process','type'=>'terms','query'=>array('taxonomy'=>array('fixture_scope'),'object_ids'=>array($id),'hide_empty'=>false),'cache_query'=>true,'cache_expires'=>120));
+    $args=array('taxonomy'=>array('fixture_scope'),'object_ids'=>array($id),'hide_empty'=>false);
+    if($bypass_wp_term_cache)$args['cache_results']=false;
+    $q=new \Jet_Engine\Query_Builder\Queries\Terms_Query(array('id'=>'fixture-cross-process','type'=>'terms','query'=>$args,'cache_query'=>true,'cache_expires'=>120));
     $q->cache_group='fixture-ledger-'.hash('sha256',serialize(array($key,$g)));
     return $q;
 };
@@ -105,10 +112,34 @@ if($phase==='seed'){
     $new=$make($p1,$keys[0]);$h=$hits;
     check($new->cache_group!==$q1->cache_group&&$ids($new)===array($ta)&&$new->get_items_total_count()===1&&$hits===$h,'new namespace cold result after change');
     $h=$hits;check($ids($q2)===array($tb)&&$hits===$h+1,'unrelated scope remains warm');
-}else{
+}elseif($phase==='verify'){
     check($ids($q1)===array($ta)&&$q1->get_items_total_count()===1&&$ids($q2)===array($tb)&&$hits===2,'fresh PHP process reads new and unaffected warm results');
     $old_group='fixture-ledger-'.hash('sha256',serialize(array($keys[0],'1')));
     $found=false;$old=wp_cache_get($q1->get_query_hash('count'),$old_group,false,$found);
     check($found&&$old===2,'old Redis namespace isolated from current count');
+}elseif($phase==='outage'){
+    check($ids($q1)===array($ta)&&$q1->get_items_total_count()===1&&$hits===0,'outage reads current native data without persistent hit');
+    explain(wp_set_object_terms($p1,array($tb),'fixture_scope'));
+    check($wpdb->query($wpdb->prepare('UPDATE fixture_cache_generation_heads SET generation=generation+1 WHERE scope_sha=%s',$keys[0]))===1,'generation advances while Redis unavailable');
+    $new=$make($p1,$keys[0]);$h=$hits;
+    check($new->cache_group!==$q1->cache_group&&$ids($new)===array($tb)&&$new->get_items_total_count()===1&&$hits===$h,'outage generation reads changed native data');
+    check($ids($q2)===array($tb)&&$q2->get_items_total_count()===1,'unaffected data readable during outage');
+}elseif($phase==='recover'){
+    $old_group='fixture-ledger-'.hash('sha256',serialize(array($keys[0],'2')));
+    $old=$q1->get_query_hash();$found=false;
+    $items=wp_cache_get($old,$old_group,false,$found);
+    check($found&&is_array($items)&&array_map(static fn($t)=>(int)$t->term_id,$items)===array($ta),'prior generation retained in recovered Redis');
+    $native_args=$q1->get_query_args();
+    $native=get_terms($native_args);explain($native);
+    check(array_map(static fn($t)=>(int)$t->term_id,$native)===array($ta),'native WordPress term query cache reproduces stale membership after outage');
+    $db_members=$wpdb->get_col($wpdb->prepare("SELECT tt.term_id FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id WHERE tr.object_id=%d AND tt.taxonomy=%s",$p1,'fixture_scope'));
+    check(array_map('intval',$db_members)===array($tb),'independent database read confirms changed membership');
+    $fresh=$make($p1,$keys[0],true);
+    check($fresh->get_query_args()['cache_results']===false,'candidate bypasses lower-level term result cache only');
+    check($ids($fresh)===array($tb)&&$fresh->get_items_total_count()===1&&$hits===0,'recovered request with scoped bypass reads current generation');
+    check($ids($q2)===array($tb)&&$hits===1,'unaffected persistent cache survives outage');
+}else{
+    $fresh=$make($p1,$keys[0],true);
+    check($ids($fresh)===array($tb)&&$fresh->get_items_total_count()===1&&$ids($q2)===array($tb)&&$hits===2,'fresh request observes warm recovered generation');
 }
 echo 'REDIS_PHASE='.$phase.' PASS'.PHP_EOL;

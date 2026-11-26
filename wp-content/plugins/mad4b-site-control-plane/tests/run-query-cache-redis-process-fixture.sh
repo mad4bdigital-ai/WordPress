@@ -54,6 +54,15 @@ docker run -d --name "$redis_name" --rm --pull=never --network=none --read-only 
 redis_started=1
 for i in $(seq 1 20); do if docker exec "$redis_name" redis-cli -s /fixture-socket/redis.sock ping | grep -qx PONG; then break;fi;sleep .2;done
 test -S "$t/socket/redis.sock"
-for phase in seed warm change verify; do
+phases="seed warm change verify"
+if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm"; fi
+for phase in $phases; do
+  if [ "$phase" = outage ]; then
+    # Hide only the disposable socket; keep Redis and old cached entries alive.
+    mv "$t/socket/redis.sock" "$t/socket/redis.offline.sock"
+  elif [ "$phase" = recover ]; then
+    mv "$t/socket/redis.offline.sock" "$t/socket/redis.sock"
+    docker exec "$redis_name" redis-cli -s /fixture-socket/redis.sock ping | grep -qx PONG
+  fi
 docker run --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 33:33 --pids-limit=40 --memory=256m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=32m --mount type=bind,source="$t/socket",target=/fixture-socket,readonly --mount type=bind,source="$t/wp",target=/fixture-wp,readonly --mount type=bind,source="$p",target=/package,readonly --entrypoint php sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 /fixture-wp/test.php "$phase" "$provider"
 done
