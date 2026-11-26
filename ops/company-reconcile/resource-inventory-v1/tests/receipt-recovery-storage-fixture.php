@@ -351,6 +351,10 @@ function recovery_phase($phase){
       &&$summary['families']['linked_storage']==='INCOMPLETE'&&$summary['families']['user_storage']==='UNAVAILABLE'
       &&$summary['families']['provider_descriptor']==='INCOMPLETE'&&!$summary['execution_ready'],
       $env.' combined diagnostics preserve missing linked user and provider evidence');
+   $profileMissing=MAD4B_Original313_Dependency_Summary_V1::compare_profile_cache($dedicated,null,null);
+   ck($profileMissing['state']==='PROFILE_OBSERVATION_UNAVAILABLE'&&!$profileMissing['sampled_profile_storage_matched']
+      &&!$profileMissing['authorizing'],$env.' unavailable profile cache not inferred from physical snapshot');
+
 
    $resolved=$graph->invoke(null,$fullNames,$scopeProof,$parents);
    ck(count($resolved['names'])===count($fullNames)+2

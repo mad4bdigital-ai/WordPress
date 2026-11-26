@@ -226,6 +226,10 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
             if(!$view['sampled_option_view_matched'])
                 return self::deny($view['state'])+['changed_roles'=>$view['changed_roles']];
 
+            $profile_before=null;
+            if(is_callable(['MAD4B_SCP_Site_Profile','observe_cached_record'])){
+                try{$profile_before=MAD4B_SCP_Site_Profile::observe_cached_record();}catch(Throwable $e){}
+            }
             $checked_again=self::check_exact($proof);
             if($checked_again!==$checked)return self::deny('RECOVERY_STORAGE_AUTHORITY_CHANGED');
             $last=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);
@@ -251,10 +255,17 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
             try{$provider=MAD4B_Original313_Provider_Runtime_Review_V1::observe();}
             catch(Throwable $e){}
             $storage=$snapshot+['missing_required_roles'=>$missing,'direct_option_scope_observed'=>!$missing];
-            $summary=MAD4B_Original313_Dependency_Summary_V1::summarize($storage,$view_again,$linked,$users,$provider);
+            $profile_after=null;
+            if(is_callable(['MAD4B_SCP_Site_Profile','observe_cached_record'])){
+                try{$profile_after=MAD4B_SCP_Site_Profile::observe_cached_record();}catch(Throwable $e){}
+            }
+            if(MAD4B_Original313_Option_Storage_Readback_V1::observe($names)!==$first)
+                return self::deny('RECOVERY_GOVERNANCE_STORAGE_CHANGED');
+            $profile_review=MAD4B_Original313_Dependency_Summary_V1::compare_profile_cache($storage,$profile_before,$profile_after);
+            $summary=MAD4B_Original313_Dependency_Summary_V1::summarize($storage,$view_again,$linked,$users,$provider,$profile_review);
             return $storage+['governance_dependencies_complete'=>false,'wordpress_option_view_review'=>$view_again,
                 'linked_storage_review'=>$linked,'user_storage_review'=>$users,'provider_runtime_review'=>$provider,
-                'dependency_summary'=>$summary,'verified'=>false];
+                'profile_cache_review'=>$profile_review,'dependency_summary'=>$summary,'verified'=>false];
         }catch(Throwable $e){return self::deny('RECOVERY_AUTHORITY_STORAGE_OBSERVATION_FAILED');}
     }
     /** Append-only proof; does not yet certify. The certificate is distinct. */
