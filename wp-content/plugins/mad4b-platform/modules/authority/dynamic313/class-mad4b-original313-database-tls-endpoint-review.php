@@ -40,6 +40,7 @@ final class MAD4B_Original313_Database_TLS_Endpoint_Review_V1 {
         self::match($declared,$native_host,$ca);
         return ['contract'=>self::CONTRACT,'state'=>'DECLARED_ENDPOINT_AND_TLS_OBSERVED',
             'endpoint_sha256'=>$row['endpoint_sha256'],'ca_sha256'=>$declared['ca_sha256'],
+            'native_host_sha256'=>$declared['native_host_sha256'],
             'tls_version'=>$tls['tls_version'],'declared_binding_matched'=>true,
             'original_trust_enrollment_verified'=>false,'peer_binding_independently_verified'=>false,
             'operational_transaction_ready'=>false,'authorizing'=>false,'mutation_performed'=>false];

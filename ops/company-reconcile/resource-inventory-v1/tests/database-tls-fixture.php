@@ -23,7 +23,7 @@ $review=MAD4B_Original313_Database_TLS_Endpoint_Review_V1::class;
 $host='127.0.0.1:3307';$ca=__DIR__.'/ca.pem';
 $declared=['native_host_sha256'=>hash('sha256',$host),'endpoint_sha256'=>trim(file_get_contents(__DIR__.'/endpoint.txt')),'ca_sha256'=>hash_file('sha256',$ca)];
 $bound=$review::observe($db,$declared,$host,$ca);
-ck($bound['state']==='DECLARED_ENDPOINT_AND_TLS_OBSERVED'&&$bound['endpoint_sha256']===$declared['endpoint_sha256'],'independent native endpoint digest matches TLS connection');
+ck($bound['state']==='DECLARED_ENDPOINT_AND_TLS_OBSERVED'&&$bound['endpoint_sha256']===$declared['endpoint_sha256']&&$bound['native_host_sha256']===$declared['native_host_sha256'],'independent native endpoint digest matches TLS connection');
 ck(!$bound['original_trust_enrollment_verified']&&!$bound['peer_binding_independently_verified']&&!$bound['operational_transaction_ready']&&!$bound['authorizing'],'declared TLS binding cannot enroll trust');
 foreach([
  [$declared,'127.0.0.2:3307',$ca,'OPTION_TLS_DECLARED_BINDING_MISMATCH'],
