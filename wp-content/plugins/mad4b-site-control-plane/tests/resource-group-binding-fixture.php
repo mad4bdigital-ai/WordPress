@@ -246,4 +246,39 @@ if(is_file(ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php')&&is
  }finally{remove_filter('woocommerce_data_stores',$large);}
  echo 'JFB_ACTIONS='.$a['count'].' WC_STORE_DECLARATIONS='.$wc['count'].PHP_EOL;
 }
+if(is_file(ABSPATH.'wp-content/plugins/woocommerce/woocommerce.php')){
+ // Complete native plugin boot in the same disposable installation.
+ wp_installing(false);
+ require_once ABSPATH.'wp-content/plugins/woocommerce/woocommerce.php';
+ WC()->on_plugins_loaded();
+ WC()->init();
+ check(did_action('woocommerce_init')>0,'actual WooCommerce runtime initialized');
+ WC_Install::create_tables();
+ $controller=wc_get_container()->get(\Automattic\WooCommerce\Internal\DataStores\Orders\CustomOrdersTableController::class);
+ $read=static function(){
+  $r=MAD4B_SCP_Resource_Registry::discover();explain($r);
+  $families=array_column($r['families'],null,'family');
+  return $families['commerce_data_store']['physical_storage_observation'];
+ };
+ foreach(['no'=>'ORDER_CPT','yes'=>'ORDER_HPOS'] as $enabled=>$mode){
+  update_option('woocommerce_custom_orders_table_enabled',$enabled);
+  $native=WC_Data_Store::load('order')->get_current_class_name();
+  $o=$read();$selected=array_column($o['commerce_selection']['selected'],null,'id');
+  check($selected['order']['class']===$native&&$selected['order']['mode']===$mode,'native order store selection matches actual resolver '.$mode);
+  check($selected['product']['class']===WC_Data_Store::load('product')->get_current_class_name(),'native product store selection matches actual resolver '.$mode);
+  $targets=array_values(array_filter($o['targets'],static fn($t)=>($t['selector']['store']??'')==='order'));
+  check(count($targets)===($enabled==='yes'?4:2),'native primary table candidates '.$mode);
+  foreach($targets as $t)check($t['state']==='TABLE_OBSERVED'&&$t['engine']==='innodb','physical order table '.$t['table']);
+  check(!$o['storage_closure_verified']&&!$o['commerce_selection']['effect_closure_verified'],'runtime selection does not prove side effect closure');
+ }
+ $override=static fn($store)=>'Fixture_Unknown_Order_Store';
+ add_filter('woocommerce_order_data_store',$override,10000);
+ try{
+  $o=$read();$sel=array_column($o['commerce_selection']['selected'],null,'id');
+  check($sel['order']['mode']==='UNMAPPED_STORE'&&$sel['order']['class']==='Fixture_Unknown_Order_Store','unknown override remains unmapped');
+  check(!array_filter($o['targets'],static fn($t)=>($t['selector']['store']??'')==='order')&&!class_exists('Fixture_Unknown_Order_Store',false),'unknown store not constructed or assigned native tables');
+ }finally{remove_filter('woocommerce_order_data_store',$override,10000);}
+ check($read()['commerce_selection']['selected'][1]['mode']==='ORDER_HPOS','removing override restores native HPOS observation');
+
+}
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;

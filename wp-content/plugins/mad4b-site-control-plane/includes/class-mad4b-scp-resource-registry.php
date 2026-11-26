@@ -157,6 +157,45 @@ final class MAD4B_SCP_Resource_Registry {
 		} catch ( Throwable $e ) { ++$errors; }
 		return array( 'instances' => count( $seen ), 'truncated' => $truncated, 'errors' => $errors );
 	}
+	/** Observe the provider selection filter without constructing arbitrary
+	 * stores. The result is a selection candidate, not an execution receipt.
+	 */
+	private static function commerce_selection( array $d, callable $add ): array {
+		global $wpdb;
+		$out = array( 'state'=>'RUNTIME_NOT_OBSERVED', 'selected'=>array(),
+			'selection_instantiated'=>false, 'effect_closure_verified'=>false, 'authorizing'=>false );
+		if ( ($d['provider']??'') !== 'woocommerce' || ($d['family']??'') !== 'commerce_data_store' ||
+			! function_exists( 'wc_get_container' ) || ! function_exists( 'did_action' ) || ! did_action( 'woocommerce_init' ) ) return $out;
+		$entries = $d['native_action_store_entries'] ?? array();
+		$hpos = 'Automattic\\WooCommerce\\Internal\\DataStores\\Orders\\OrdersTableDataStore';
+		foreach ( array( 'product', 'order' ) as $id ) {
+			if ( ! isset( $entries[$id] ) ) continue;
+			try {
+				$store = apply_filters( 'woocommerce_'.$id.'_data_store', $entries[$id] );
+				$class = is_object( $store ) ? get_class( $store ) : $store;
+				if ( ! is_string( $class ) || ! preg_match( '/^[a-zA-Z_][a-zA-Z0-9_\\\\]{0,199}$/D', $class ) ) continue;
+				$mode = 'UNMAPPED_STORE';
+				if ( $id === 'product' && $class === 'WC_Product_Data_Store_CPT' ) {
+					$mode = 'PRODUCT_CPT';
+					$add( $wpdb->posts ?? null, 'product_primary', array( 'store'=>$id ) );
+					$add( $wpdb->postmeta ?? null, 'product_metadata', array( 'store'=>$id ) );
+				} elseif ( $id === 'order' && $class === 'WC_Order_Data_Store_CPT' ) {
+					$mode = 'ORDER_CPT';
+					$add( $wpdb->posts ?? null, 'order_primary', array( 'store'=>$id ) );
+					$add( $wpdb->postmeta ?? null, 'order_metadata', array( 'store'=>$id ) );
+				} elseif ( $id === 'order' && is_object( $store ) && $class === $hpos ) {
+					$mode = 'ORDER_HPOS';
+					foreach ( $store->get_all_table_names() as $table ) $add( $table, 'order_hpos_table', array( 'store'=>$id ) );
+				}
+				$out['selected'][] = array( 'id'=>$id, 'class'=>$class, 'mode'=>$mode,
+					'returned_object'=>is_object($store), 'physical_effects_verified'=>false );
+			} catch ( Throwable $e ) {
+				$out['selected'][] = array( 'id'=>$id, 'mode'=>'SELECTION_UNAVAILABLE', 'physical_effects_verified'=>false );
+			}
+		}
+		$out['state'] = $out['selected'] ? 'NATIVE_SELECTION_FILTER_OBSERVED' : 'RUNTIME_NOT_OBSERVED';
+		return $out;
+	}
 	/** Map only known native storage interfaces; never accept a request
 	 * supplied SQL identifier, execute a mutation, or read option values.
 	 * Physical existence/engine is not proof of mutation effect closure.
@@ -198,6 +237,7 @@ final class MAD4B_SCP_Resource_Registry {
 			}
 		}
 		$instances = self::instance_targets( $d, $add );
+		$commerce = self::commerce_selection( $d, $add );
 		foreach ( $targets as &$t ) {
 			$table = $t['_native_table']; unset( $t['_native_table'] );
 			if ( ! array_key_exists( $table, $memo ) ) {
@@ -214,7 +254,7 @@ final class MAD4B_SCP_Resource_Registry {
 		} unset( $t );
 		$out = array( 'contract' => 'mad4b.resource-physical-storage-observation.v1',
 			'state' => $targets ? 'DECLARED_STORAGE_TARGETS_OBSERVED' : 'NO_STORAGE_TARGET_OBSERVED',
-			'targets' => $targets, 'instance_observation' => $instances, 'physical_target_count' => count( array_filter( $targets, static fn( $t ) => $t['state'] === 'TABLE_OBSERVED' ) ),
+			'targets' => $targets, 'instance_observation' => $instances, 'commerce_selection' => $commerce, 'physical_target_count' => count( array_filter( $targets, static fn( $t ) => $t['state'] === 'TABLE_OBSERVED' ) ),
 			'mutation_effects_verified' => false, 'storage_closure_verified' => false, 'authorizing' => false );
 		$out['observation_sha256'] = self::digest( $out );
 		return $out;
