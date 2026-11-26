@@ -188,7 +188,7 @@ $GLOBALS['mad4b_context_options'][ MAD4B_SCP_Context_Authority::SOURCES_OPTION ]
 	),
 );
 
-function mad4b_review_asset_payload( $file_id, $content, $title = 'Voice Reference Notes', $path = 'Brand Core/Voice Reference Notes.txt' ) {
+function mad4b_review_asset_payload( $file_id, $content, $title = 'Tone of Voice Reference Notes', $path = 'Brand Core/Tone of Voice Reference Notes.txt' ) {
 	return array(
 		'file_id' => $file_id,
 		'parent_folder_id' => 'folder-brand-core',
@@ -353,6 +353,9 @@ mad4b_review_assert( 'mad4b_context_required_scope_confirmation_required' === $o
 $optional_after_denial = MAD4B_SCP_Context_Authority::asset( $optional_asset_id );
 mad4b_review_assert( empty( $optional_after_denial['required'] ) && 'unreviewed' === $optional_after_denial['review_status'], 'Denied required escalation must leave the optional asset unchanged.', $optional_after_denial );
 
+// Folder and body mentions alone must never establish required Brand Authority.
+$ambiguous_title = MAD4B_SCP_Context_Authority::classify_asset( 'Voice Reference Notes', 'Brand Core/Voice Reference Notes.txt', $initial_text );
+mad4b_review_assert( 'uncategorized' === $ambiguous_title['category'] && 'reference' === $ambiguous_title['authority_class'] && false === $ambiguous_title['required'], 'Ambiguous reference title must not inherit Brand Authority from its folder or body.', $ambiguous_title );
 $required_initial = MAD4B_SCP_Context_Authority::asset( $asset_id );
 mad4b_review_assert( ! empty( $required_initial ) && ! empty( $required_initial['required'] ), 'Brand Core fixture must begin as an already-required governed asset.', $required_initial );
 $required_initial_revision = MAD4B_SCP_Context_Authority::registry_revision();
