@@ -43,3 +43,50 @@ def test_references(path,tests):
     if not name.endswith(b'.php'):return []
     pattern=re.compile(rb'(?<![A-Za-z0-9_.-])'+re.escape(name)+rb'(?![A-Za-z0-9_.-])')
     return sorted(p for p,raw in tests.items() if pattern.search(raw))
+
+def index_test_references(paths,tests):
+    """Bulk exact basename lookup with the same boundaries as test_references.
+
+    Scan each test body once. Names are review leads, not test execution or
+    evidence of behavior. Retain the existing single-file lookup contract.
+    """
+    names={}
+    for path in paths:
+        name=path.rsplit('/',1)[-1].encode()
+        if name.endswith(b'.php'):
+            names.setdefault(name,set()).add(path)
+    hits={name:set() for name in names}
+    # Every maximal token is bounded by the original negative lookarounds.
+    # Unusual filenames outside the token grammar retain the original reader.
+    ordinary={name for name in names if re.fullmatch(rb'[A-Za-z0-9_.-]+',name)}
+    unusual=names.keys()-ordinary
+    for test,raw in tests.items():
+        for token in re.finditer(rb'[A-Za-z0-9_.-]+',raw):
+            name=token.group()
+            if name in ordinary:hits[name].add(test)
+    for name in unusual:
+        path=next(iter(names[name]))
+        hits[name].update(test_references(path,tests))
+    return {path:sorted(hits[name]) for name,group in names.items() for path in group}
+
+def review_batch(rows,legacy_sources,candidate_sources,tests):
+    """Review exact preimage-bound pairs once; reject stale input, no mutation."""
+    paths={r['path'] for r in rows}
+    paths.update(c['path'] for r in rows for c in r['candidate_reviews'])
+    refs=index_test_references(paths,tests)
+    output=[]
+    for row in rows:
+        path=row['path'];raw=legacy_sources[path]
+        if sha(raw)!=row['target_sha256']:raise ValueError('legacy preimage changed')
+        result={'path':path,'target_sha256':row['target_sha256'],
+                'legacy_test_references':refs.get(path,[]),'candidate_reviews':[],
+                'authorizing':False,'retirement_eligible':False}
+        for candidate in row['candidate_reviews']:
+            name=candidate['path'];data=candidate_sources[name]
+            if sha(data)!=candidate['source_sha256']:raise ValueError('candidate preimage changed')
+            review=compare_callbacks(raw,data)
+            review.update(path=name,source_sha256=candidate['source_sha256'],test_references=refs.get(name,[]))
+            result['candidate_reviews'].append(review)
+        result['state']='EXACT_CALLBACK_CANDIDATE' if any(x['exact_callback_contracts'] for x in result['candidate_reviews']) else 'DIFFERENT_CALLBACK_CANDIDATE' if any(x['different_callback_contracts'] for x in result['candidate_reviews']) else 'NO_RESOLVED_CALLBACK_CANDIDATE'
+        output.append(result)
+    return output
