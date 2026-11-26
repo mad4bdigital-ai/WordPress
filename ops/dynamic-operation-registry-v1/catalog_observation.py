@@ -284,6 +284,59 @@ def reviewed_candidate_source(registry, directory=CANDIDATES):
         return {'state':'INVALID_OR_CHANGED','rows':[]}
 
 
+def prepare_review_bundle(registry,directory,candidate,plan,planning_source):
+    """Create a private, new review bundle for later governed publication.
+    The destination is an isolated review directory, never the installed
+    registry or its live candidate source. Existing bundles stay immutable.
+    """
+    _review_directory(directory)
+    if directory.resolve()!=directory or directory==CANDIDATES or directory.is_relative_to(ROOT.parent):
+        raise ValueError('live candidate publication requires release admission')
+    qualification=registry.qualify_resource_candidate(candidate)
+    if not isinstance(planning_source,bytes) or not 0<len(planning_source)<=2097152:
+        raise ValueError('candidate source size')
+    if (candidate['source_sha256']!=hashlib.sha256(planning_source).hexdigest()
+        or candidate['payload_sha256']!=manifest_digest(plan)
+        or plan.get('contract')!=candidate['plan_contract']
+        or plan.get('authorizing') is not False or plan.get('mutation_performed') is not False):
+        raise ValueError('candidate review mismatch')
+    if candidate['resource_kind']=='database_backup' and plan.get('target_sha256')!=candidate['context_sha256']:
+        raise ValueError('candidate context mismatch')
+    op=qualification['operation_id']
+    if not re.fullmatch(r'[a-z][a-z0-9_.-]{2,79}',op):
+        raise ValueError('candidate operation identity')
+    encode=lambda v:json.dumps(v,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()
+    files={'candidate-review.json':encode(candidate),'source-qualification.json':encode(qualification),
+        'plan-review.json':encode(plan),'planning-source.snapshot':planning_source}
+    for name,maximum in (('candidate-review.json',65536),('source-qualification.json',65536),('plan-review.json',1048576)):
+        if len(files[name])>maximum:raise ValueError('candidate review size')
+    # Stage outside the inventory, then move a complete private bundle into
+    # the isolated review directory. No existing nonempty bundle is replaced.
+    import shutil
+    dest=directory/op
+    if dest.exists() or dest.is_symlink():raise FileExistsError('candidate review already exists')
+    staging=Path(tempfile.mkdtemp(prefix='.candidate-review-',dir=directory.parent))
+    try:
+        for name,data in files.items():
+            fd=os.open(staging/name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+            with os.fdopen(fd,'wb') as stream:
+                stream.write(data);stream.flush();os.fsync(stream.fileno())
+        fd=os.open(staging,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        try:os.fsync(fd)
+        finally:os.close(fd)
+        if dest.exists() or dest.is_symlink():raise FileExistsError('candidate review already exists')
+        os.rename(staging,dest)
+        for parent in (directory,directory.parent):
+            fd=os.open(parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+            try:os.fsync(fd)
+            finally:os.close(fd)
+        return {'contract':'mad4b.native-resource-review-bundle.v1','operation_id':op,
+            'candidate_sha256':qualification['candidate_sha256'],'state':'REVIEW_BUNDLE_PREPARED',
+            'provider_enrolled':False,'published':False,'authorizing':False,'execution_performed':False}
+    finally:
+        if staging.exists():shutil.rmtree(staging)
+
+
 def with_reviewed_candidates(record,registry,directory=CANDIDATES):
     result=dict(record)
     result.pop('resource_candidates',None)
