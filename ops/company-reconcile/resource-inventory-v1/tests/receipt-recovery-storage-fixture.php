@@ -418,7 +418,17 @@ function recovery_phase($phase){
   $different=$c;$different['certificate']['bytes'].='different';
   try{recovery_append('certificate_append',$b,$different);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
   catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_RECOVERY_CONFLICT','history conflicting certificate denied');}
-  invalidate_fixture(array_values($names));
+  $raw=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);
+  foreach([['proof_ingest',$a,$b],['certificate_append',$b,$c]] as [$phase,$old,$new]){
+   // The proof cache may still be stale after certificate append. Compare the
+   // complete current postimage, while only invalidating the appended role.
+   if($phase==='proof_ingest')continue;
+   $review=MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::review_authority($phase,$old,$new,$new);
+   $repair=MAD4B_Fixture_Native_Transaction::repair_cache($names,$review,$raw['writer_server_sha256']);
+   ck($repair['state']==='CACHE_READBACK_MATCHED_OBSERVED'&&!$repair['original_313_certified'],'history source certificate cache reconciliation');
+  }
+  // Fixture verifies proof independently; previous phase deliberately primed a stale negative entry.
+  invalidate_fixture([$names['proof']]);
   ck(get_option($names['proof'])===['fixture'=>'proof']&&get_option($names['certificate'])===['fixture'=>'certificate'],'history cache repaired');
   $db=connection();ck(recovery_raw($db)===$c,'history immutable records and exact certificate preserved');$db->close();
   echo "RESULT=ISOLATED_HISTORICAL_RECEIPT_STORAGE_VERIFIED\n";

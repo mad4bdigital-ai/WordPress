@@ -53,6 +53,16 @@ function finish_fixture($inject=false){
     $new=['job'=>$row($after,'on'),'claim'=>$row($cl,'off'),'pending'=>$row($p1,'off'),'finish'=>$row($receipt,'off')];
     return MAD4B_Fixture_Database_Receipt_Storage::finish($id,$old,$new,$inject);
 }
+function repair_database_cache($wrong=false){
+    global $id,$before,$after,$cl,$p0,$p1,$receipt,$reader,$job,$claim,$pending,$finish;
+    $row=static fn($v,$autoload)=>['bytes'=>maybe_serialize($v),'autoload'=>$autoload];
+    $old=['job'=>$row($before,'on'),'claim'=>$row($cl,'off'),'pending'=>$row($p0,'off'),'finish'=>null];
+    $new=['job'=>$row($after,'on'),'claim'=>$row($cl,'off'),'pending'=>$row($p1,'off'),'finish'=>$row($receipt,'off')];
+    $review=MAD4B_Original313_Database_Storage_Transition_V1::review($old,$new,$new);
+    if($wrong)$review['after']['pending']['value_sha256']=str_repeat('f',64);
+    return MAD4B_Fixture_Native_Transaction::repair_cache(['job'=>$job,'claim'=>$claim,'pending'=>$pending,'finish'=>$finish],
+        $review,$reader::observe($id)['writer_server_sha256']);
+}
 function wait_gate($name){
     echo 'GATE_READY='.$name.PHP_EOL;flush();
     $deadline=microtime(true)+25;
@@ -145,7 +155,12 @@ case 'race_readback':
     ck(storage_matches(),'storage_readback_ignores_stale_cache');
     break;
 case 'repair':
-    invalidate_fixture([$job,$pending,$finish]);
+    wp_cache_set('fixture_unrelated_marker','preserve','fixture_group');
+    $deny=repair_database_cache(true);
+    ck($deny['state']==='CACHE_POSTIMAGE_NOT_MATCHED_HOLD'&&!$deny['cache_invalidation_attempted']&&get_option($job)===$before,'wrong postimage cannot invalidate stale cache');
+    $repair=repair_database_cache();
+    ck($repair['state']==='CACHE_READBACK_MATCHED_OBSERVED'&&$repair['option_readback_matched']&&!$repair['global_cache_convergence_verified']&&!$repair['database_retry_allowed'],'source cache reconciliation after stale repopulation');
+    ck(wp_cache_get('fixture_unrelated_marker','fixture_group')==='preserve','unrelated cache group preserved');
     ck(get_option($job)===$after&&get_option($pending)===$p1&&get_option($finish)===$receipt,'targeted_cache_invalidation');
     ck(finish_fixture()==='ALREADY_MATCHED','exact_replay_no_second_write');
     break;
@@ -155,6 +170,9 @@ case 'outage_reader':
     try{get_option($job);}catch(Throwable $e){$cache_failed=true;}
     ck($cache_failed,'fixture_redis_outage_observed');
     ck(storage_matches(),'raw_readback_survives_redis_outage');
+    $repair=repair_database_cache();
+    ck($repair['state']==='CACHE_PROVIDER_UNAVAILABLE_HOLD'&&!$repair['database_retry_allowed']&&storage_matches(),'cache provider outage holds without database retry');
+
     break;
 case 'readback':
     $db=connection();
