@@ -52,3 +52,17 @@ The generated file is not installed. The original Host owner claim must
 explicitly cover the exact new Git source path and existing target; the
 original signed release and per-target read-operation admission remain
 mandatory. No HOLD, scope or policy is changed by building the package.
+
+## Dynamic release and policy coverage review
+
+`database_release_readiness.py` checks the reproducible single-file source
+candidate against the installed router preimage and the original protected
+Host Source owner catalog. It independently projects the same typed database
+read operation across registered staging and production environments using
+the current original router's exact target and authority checks. Proposed
+operation bindings are advisory only; no scope, credential, allowlist or
+owner catalog is modified. Provider presence does not certify live SSH
+connectivity or execution admission. A source-owner claim and the original
+signed release are still needed to install the candidate. Per-target
+operation admission is still needed before dispatch. Local and unmatched
+targets are reported separately rather than silently omitted.
