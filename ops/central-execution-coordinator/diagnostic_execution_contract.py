@@ -18,4 +18,10 @@ def mcp_inspect(result):
 def release_review(result):
     native=result['original_router'];plan=native.get('plan') or {};observed=native['state']=='observed';checks={'candidate_selection_matches':result['selection_matches'],'source_integrity_passed':observed and plan.get('source_integrity_passed') is True,'release_certified':observed and plan.get('release_certified') is True,'eligible_to_install_on_site':observed and plan.get('eligible_to_install_on_site') is True}
     blockers=plan.get('blockers',[]) if observed else [native.get('code','original_router_observation_failed')]
+    # Add review blockers without rewriting the original router's own result.
+    guard=result.get('original_guard_transition_review')
+    if isinstance(guard,dict):
+        checks['original_guard_no_transition_required']=guard.get('state')=='NO_TRANSITION_REQUIRED'
+        if not checks['original_guard_no_transition_required']:
+            blockers=list(blockers)+['original_guard_review:'+str(guard.get('state','OBSERVATION_UNAVAILABLE'))]
     return envelope(operation='local_release_review',target=result['site']+':staging',environment='staging',transport='host_pinned_local_git',phase='source_review',state=native['state'],checks=checks,blockers=blockers)

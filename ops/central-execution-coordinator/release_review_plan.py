@@ -6,7 +6,7 @@ from diagnostic_execution_contract import release_review as execution_observatio
 from release_impact_review import review
 from unified_source_inventory import run as source_inventory, source_observation
 from release_snapshot_review import check as snapshot_review
-from guard_baseline_review import safe_observe as guard_baseline_review, lifecycle_observe
+from guard_baseline_review import safe_observe as guard_baseline_review, lifecycle_observe, original_guard_transition_observe, ORIGINAL_TRANSITION_CONTRACT, canonical, digest, PROPOSED_OPERATION
 BASE=Path('/opt/mad4b/operations/execution-preflight')
 ROUTER=Path('/opt/mad4b-company-provisioning/bin/mad4b-release-router')
 HISTORICAL_INDEX=Path('/opt/mad4b-company-provisioning/local-git/selected-unified-control-plane-candidate.json')
@@ -26,6 +26,37 @@ def original_plan(site):
 def combine(site,head,selected,router,impact):
     plan=router.get('plan') or {};verified=router.get('state')=='observed' and plan.get('selected_source_sha')==selected and plan.get('source_integrity_passed') is True
     return {'contract':'mad4b.release-review-plan.v1','site':site,'current_head':head,'selected_head':selected,'development_head_matches':head==selected,'selection_matches':verified,'original_router':router,'impact_review':impact,'review_only':True,'authorizing':False,'mutation_performed':False,'next_action':'follow_original_router_plan_and_independent_approval' if verified else 'original_candidate_selection_review'}
+
+def attach_original_guard_review(result, observation):
+    """One review front door; do not change the original router's verdict."""
+    valid=False
+    if isinstance(observation,dict):
+        body=dict(observation);sha=body.pop('review_sha256',None)
+        valid=(observation.get('contract')==ORIGINAL_TRANSITION_CONTRACT
+               and isinstance(sha,str) and sha==digest(canonical(body))
+               and observation.get('review_only') is True
+               and all(observation.get(k) is False for k in ('independent_transition_signature_verified',
+                   'authorizing','baseline_changed','release_approved','mutation_performed'))
+               and observation.get('state') in ('NO_TRANSITION_REQUIRED','AWAITING_INDEPENDENT_TRANSITION_REVIEW',
+                   'BLOCKED_TRANSITION_OPERATION_NOT_ADVERTISED','BLOCKED_ORIGINAL_CATALOG_UNAVAILABLE'))
+    if not valid:
+        result['original_guard_transition_review']={'state':'OBSERVATION_UNAVAILABLE','review_only':True,'authorizing':False}
+        result['original_guard_review_handoff']=None
+        return result
+    result['original_guard_transition_review']=observation
+    if observation['state']=='NO_TRANSITION_REQUIRED':
+        result['original_guard_review_handoff']=None
+        return result
+    request={'contract':'mad4b.release-guard-review-handoff.v1','proposed_operation':PROPOSED_OPERATION,
+             'review_sha256':observation['review_sha256'],'current_head':result['current_head'],
+             'selected_head':result['selected_head'],'state':observation['state'],
+             'original_catalog_advertised':observation.get('transition_operation_advertised') is True,
+             'review_only':True,'operation_registered':False,'request_submitted':False,
+             'independent_signature_verified':False,'authorizing':False,'release_approved':False,
+             'mutation_performed':False}
+    result['original_guard_review_handoff']={**request,'handoff_sha256':digest(canonical(request))}
+    return result
+
 
 def run(site):
     if site not in SITES: raise ValueError('invalid_staging_target')
@@ -55,6 +86,11 @@ def run(site):
     # Fleet guard review is an independent observation, never a target grant.
     result['fleet_guard_baseline_review']=guard_baseline_review()
     result['fleet_guard_baseline_lifecycle']=lifecycle_observe(result['fleet_guard_baseline_review'],head,selected)
+    try:
+        guard_review=original_guard_transition_observe()
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,subprocess.SubprocessError):
+        guard_review=None
+    attach_original_guard_review(result,guard_review)
     if source_observation()['development_head']!=head:raise ValueError('source_changed_during_review')
     result['execution_observation']=execution_observation(result)
     return result
