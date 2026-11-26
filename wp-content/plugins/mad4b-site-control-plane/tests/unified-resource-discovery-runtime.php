@@ -117,3 +117,6 @@ ck(MAD4B_SCP_Resource_Registry::discover()['families'][0]['mutation_discovery'][
 $GLOBALS['families']=[array_replace($one,['family'=>'future_writer'])];
 $r=$c::resource_operation_catalog();
 ck($r['operations'][0]['mutation_discovery']['state']==='NO_MUTATION_SYMBOL_OBSERVED','removed owner never inferred');
+
+ck($r['operations'][0]['physical_storage_observation']['state']==='NO_STORAGE_TARGET_OBSERVED','unknown owner does not invent physical table');
+ck($r['resource_source_coverage']['families_with_physical_targets']===0,'no inferred physical target count');

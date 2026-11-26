@@ -64,8 +64,14 @@ Jet_Engine_Meta_Boxes_Option_Sources::instance();
 
 require_once '/package/includes/class-mad4b-scp-resource-dependencies.php';
 function fixture_native_create($route,$params){
+    $trace=static function($sql)use($route){
+      if(preg_match('/^\s*(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+`?([a-zA-Z0-9_]+)`?/i',$sql,$m))
+        $GLOBALS['fixture_mutation_tables'][$route][$m[1]]=true;
+      return $sql;
+    };
+    add_filter('query',$trace);
     $req=new WP_REST_Request('POST',rtrim(jet_engine()->api->get_route($route),'/'));
-    $req->set_body_params($params);$res=rest_do_request($req);$b=$res->get_data();
+    $req->set_body_params($params);try{$res=rest_do_request($req);}finally{remove_filter('query',$trace);}$b=$res->get_data();
     if($res->is_error()||empty($b['success'])||empty($b['item_id']))throw new RuntimeException('native create failed '.$route);
     jet_engine()->db->query_cache=array();
     return (string)$b['item_id'];
@@ -149,4 +155,22 @@ foreach(['post_type','taxonomy','meta_box','query'] as $family){
  echo 'MUTATION_FAMILY='.$family.' SYMBOLS='.$m['symbol_count'].PHP_EOL;
 }
 check($observed['registry_sha256']===MAD4B_SCP_Resource_Registry::discover()['registry_sha256'],'actual mutation discovery stable');
+foreach(['post_type'=>'jet_post_types','taxonomy'=>'jet_taxonomies','query'=>'jet_post_types','meta_box'=>'options'] as $family=>$table){
+ $o=$families[$family]['physical_storage_observation'];
+ $mapped=array_column($o['targets'],null,'table');
+ check(isset($mapped[$table])&&$mapped[$table]['state']==='TABLE_OBSERVED'&&$mapped[$table]['engine']==='innodb'&&!$o['mutation_effects_verified'],'actual mapped physical table '.$family);
+}
+check($families['meta_box']['physical_storage_observation']['targets'][0]['selector']['option_name']==='jet_engine_meta_boxes','native shared option identity');
+foreach(['add-post-type','add-query'] as $route)
+ check(isset($GLOBALS['fixture_mutation_tables'][$route][$wpdb->prefix.'jet_post_types']),'native DML trace matches declared table '.$route);
+$trace=static function($sql){
+ if(preg_match('/^\s*(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+`?([a-zA-Z0-9_]+)`?/i',$sql,$m))$GLOBALS['fixture_meta_dml'][$m[1]]=true;
+ return $sql;
+};
+add_filter('query',$trace);
+try{$metaId=$j->meta_boxes->data->update_item_in_db(['id'=>'meta-fixture-observation','args'=>[],'meta_fields'=>[]]);}
+finally{remove_filter('query',$trace);}
+check($metaId==='meta-fixture-observation'&&isset($GLOBALS['fixture_meta_dml'][$wpdb->options]),'native meta box write trace matches options');
+check(isset(get_option('jet_engine_meta_boxes')['meta-fixture-observation']),'native meta box option readback');
+check($observed['registry_sha256']===MAD4B_SCP_Resource_Registry::discover()['registry_sha256'],'physical observation stable after fixture data write');
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;

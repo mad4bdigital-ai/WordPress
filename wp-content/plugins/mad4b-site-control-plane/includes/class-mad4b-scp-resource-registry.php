@@ -87,6 +87,67 @@ final class MAD4B_SCP_Resource_Registry {
 		$out['observation_sha256'] = self::digest( $out );
 		return $out;
 	}
+	/** Map only known native storage interfaces; never accept a request
+	 * supplied SQL identifier, execute a mutation, or read option values.
+	 * Physical existence/engine is not proof of mutation effect closure.
+	 */
+	private static function physical_storage_observation( array $d, array &$memo ): array {
+		global $wpdb;
+		$targets = array();
+		$owner = $d['native_mutation_owner'] ?? null;
+		$add = static function( $table, $role, $selector = null ) use ( &$targets, $wpdb ) {
+			if ( ! is_string( $table ) || ! is_object( $wpdb ) || ! is_string( $wpdb->prefix ?? null ) ||
+				$wpdb->prefix === '' || ! str_starts_with( $table, $wpdb->prefix ) ||
+				! preg_match( '/^[A-Za-z0-9_]{1,64}$/D', $table ) ) return;
+			$targets[] = array( 'table' => substr( $table, strlen( $wpdb->prefix ) ), 'role' => $role, 'selector' => $selector, '_native_table' => $table );
+		};
+		if ( is_object( $wpdb ) ) {
+			if ( ( $d['storage'] ?? '' ) === 'wordpress_post_and_meta' ) {
+				$add( $wpdb->posts ?? null, 'post_definition' );
+				$add( $wpdb->postmeta ?? null, 'metadata' );
+			}
+			if ( ( $d['provider'] ?? '' ) === 'jetengine' && is_object( $owner ) &&
+				is_a( $owner, 'Jet_Engine_Base_Data', false ) ) {
+				// Public native data properties; only the known native DB
+				// table-name resolver is called, not an extension callback.
+				$props = get_object_vars( $owner );
+				$db = $props['db'] ?? null;
+				$key = $props['table'] ?? null;
+				if ( is_object( $db ) && get_class( $db ) === 'Jet_Engine_DB' && is_string( $key ) &&
+					preg_match( '/^[a-z][a-z0-9_]{0,63}$/D', $key ) ) {
+					$selector = array();
+					foreach ( (array) ( $props['query_args'] ?? array() ) as $k => $v )
+						if ( $k === 'status' && is_string( $v ) && preg_match( '/^[a-z0-9_-]{1,64}$/D', $v ) ) $selector[$k] = $v;
+					$add( $db->tables( $key, 'name' ), 'native_definition', $selector );
+				}
+				foreach ( array( 'option_name', 'replaced_option_name' ) as $prop ) {
+					$key = $props[$prop] ?? null;
+					if ( is_string( $key ) && preg_match( '/^jet_engine_[a-z0-9_]{1,100}$/D', $key ) )
+						$add( $wpdb->options ?? null, $prop === 'option_name' ? 'declared_option' : 'migration_marker', array( 'option_name' => $key ) );
+				}
+			}
+		}
+		foreach ( $targets as &$t ) {
+			$table = $t['_native_table']; unset( $t['_native_table'] );
+			if ( ! array_key_exists( $table, $memo ) ) {
+				$row = null;
+				if ( count( $memo ) < 64 && is_callable( array( $wpdb, 'get_row' ) ) && is_callable( array( $wpdb, 'prepare' ) ) ) {
+					$row = $wpdb->get_row( $wpdb->prepare(
+						'SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND BINARY TABLE_NAME=BINARY %s', $table ), ARRAY_A );
+				}
+				$memo[$table] = is_array( $row ) && ! $wpdb->last_error && ( $row['TABLE_NAME'] ?? null ) === $table ?
+					array( 'state' => 'TABLE_OBSERVED', 'engine' => strtolower( (string) ( $row['ENGINE'] ?? '' ) ) ) :
+					array( 'state' => 'TABLE_UNCONFIRMED', 'engine' => null );
+			}
+			$t += $memo[$table];
+		} unset( $t );
+		$out = array( 'contract' => 'mad4b.resource-physical-storage-observation.v1',
+			'state' => $targets ? 'DECLARED_STORAGE_TARGETS_OBSERVED' : 'NO_STORAGE_TARGET_OBSERVED',
+			'targets' => $targets, 'physical_target_count' => count( array_filter( $targets, static fn( $t ) => $t['state'] === 'TABLE_OBSERVED' ) ),
+			'mutation_effects_verified' => false, 'storage_closure_verified' => false, 'authorizing' => false );
+		$out['observation_sha256'] = self::digest( $out );
+		return $out;
+	}
 	private static function declaration( $family, $provider, $storage, $reader, array $types = array(), $coverage = 'definition_digest', $owner = null ) {
 		return array( 'family' => $family, 'provider' => $provider, 'storage' => $storage, 'reader' => $reader, 'registered_types' => array_values( $types ), 'coverage' => $coverage, 'native_mutation_owner' => $owner );
 	}
@@ -161,11 +222,13 @@ final class MAD4B_SCP_Resource_Registry {
 	}
 	public static function discover() {
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'resource_access_denied', 'Administrator permission required.' );
-		$o = self::observe(); $items = array();
+		$o = self::observe(); $items = array(); $physical_memo = array();
 		foreach ( $o['families'] as $id => $d ) {
 			$mutation = self::mutation_observation( $d );
+			$physical = self::physical_storage_observation( $d, $physical_memo );
 			$d = array_intersect_key( $d, array_flip( array( 'family', 'provider', 'storage', 'registered_types', 'registered_providers', 'coverage' ) ) );
 			$d['mutation_discovery'] = $mutation;
+			$d['physical_storage_observation'] = $physical;
 			$d['write_qualified'] = false;
 			$items[] = $d;
 		}

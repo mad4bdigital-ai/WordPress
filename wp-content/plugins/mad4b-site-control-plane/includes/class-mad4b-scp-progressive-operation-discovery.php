@@ -470,6 +470,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
                 'kind'=>'resource_family_declaration','capability_family'=>'native_resource_registry',
                 'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'authorizing'=>false,
                 'mutation_discovery'=>$family['mutation_discovery']??null,
+                'physical_storage_observation'=>$family['physical_storage_observation']??null,
                 'classification_overrides'=>['family'=>$id,'semantic_family'=>'resource','provider'=>$provider,
                     'resource_kind'=>$id,'source_family'=>$storage,'target_scope'=>'current_site_only',
                     'provider_basis'=>'native_resource_declaration','classification_basis'=>'source_declaration_only']];
@@ -484,6 +485,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
             $linked+=(int)(bool)$links;
         }unset($row);
         $family_count=count($rows);
+        $physical_observed=count(array_filter($rows,static fn($r)=>($r['physical_storage_observation']['physical_target_count']??0)>0));
         $mutation_observed=count(array_filter($rows,static fn($r)=>($r['mutation_discovery']['state']??null)==='LOADED_CANDIDATE_SYMBOLS_OBSERVED'));
         require_once __DIR__.'/class-mad4b-scp-resource-host-evidence.php';
         $host=MAD4B_SCP_Resource_Host_Evidence::observe();
@@ -493,7 +495,8 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
             'unified_host_review_observed'=>$host['state']==='HISTORICAL_REVIEW_OBSERVED',
             'resource_source_coverage'=>['scope'=>'current_site_only','family_count'=>$family_count,
                 'families_with_registered_bindings'=>$linked,
-                'families_with_mutation_symbols'=>$mutation_observed,'mutation_qualification_complete'=>false,
+                'families_with_mutation_symbols'=>$mutation_observed,
+                'families_with_physical_targets'=>$physical_observed,'mutation_qualification_complete'=>false,
                 'conflict_count'=>count((array)($source['conflicts']??[])),
                 'invalid_declarations'=>(int)($source['invalid_declarations']??0),
                 'registry_sha256'=>$source['registry_sha256']??null,
