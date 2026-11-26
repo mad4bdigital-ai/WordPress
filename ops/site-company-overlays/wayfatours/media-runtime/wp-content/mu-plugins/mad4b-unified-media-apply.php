@@ -94,8 +94,14 @@ final class MAD4B_Universal_Media_Apply_V1 {
   $required=['contract','site_uuid','field','attachment_id','sha256','expected_value_sha256'];
   $keys=array_keys($payload);sort($keys);sort($required);
   if($keys!==$required||($payload['contract']??'')!=='mad4b.media.local-attachment.v1')return self::err('mad4b_unified_media_attachment_schema_invalid');
-  if(!class_exists('MAD4B_SCP_Host_Agent_Bridge',false))return self::err('mad4b_unified_media_host_bridge_missing');
-  $site=MAD4B_SCP_Host_Agent_Bridge::site();
+  // Site identity is an observation, not signed execution authority. Keep
+  // all review/apply/revoke gates in their existing signed dispatch paths.
+  if(!class_exists('MAD4B_SCP_Site_Profile',false))return self::err('mad4b_unified_media_site_mismatch');
+  $site=MAD4B_SCP_Site_Profile::status();
+  if(!is_array($site)||empty($site['configured'])||empty($site['authority_ready'])
+   ||empty($site['deployment_binding_match'])||empty($site['origin_match'])
+   ||empty($site['environment_match'])||empty($site['same_origin_clone_protection'])
+   ||!empty($site['mutation_pending_audit'])||empty($site['site_uuid']))return self::err('mad4b_unified_media_site_mismatch');
   if(!$site||!hash_equals((string)$site['site_uuid'],(string)$payload['site_uuid']))return self::err('mad4b_unified_media_site_mismatch');
   $kind=$target['kind'];$type=$target['type'];$id=$target['id'];$field=$payload['field'];
   if(!is_string($field)||!in_array($field,self::allowed_fields($kind,$type),true))return self::err('mad4b_unified_media_field_not_registered');
