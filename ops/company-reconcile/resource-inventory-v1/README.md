@@ -426,3 +426,14 @@ It is an offline consistency review, not a signature verifier, live capture
 provider, independent restore proof or change to original 305/306/312/313
 admission. Caller-declared events can still be fabricated consistently;
 original independent provenance and native typed execution remain required.
+
+Exact restore scope review binds per-table schema, row count and ordered row
+fingerprint declarations to the capture receipt, exact plan, captured artifact
+and distinct declared restore instance. It reuses plan-bound capture review,
+rejects missing or extra tables and count redistribution, including zero-row
+tables, and does not impose a fixed total table count. The optional per-table
+mode of the existing independent synthetic fixture lab was exercised on two
+fresh disposable containers, restoring 4096 parent and 8192 child rows. Both
+per-table schema and row fingerprints matched. This is unsigned consistency
+review; it neither verifies source snapshot manifest provenance nor certifies
+live restore, original 313 authority or provider enrollment.

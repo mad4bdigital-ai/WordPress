@@ -29,6 +29,19 @@ data_hash(){
 }
 measure(){
  local db=$1
+ if [[ "${2:-}" == per-table ]];then
+  local name query count schema rows
+  for name in parent child;do
+   case "$name" in
+    parent) query='SELECT id,HEX(payload) FROM parent ORDER BY id;';;
+    child) query='SELECT id,parent_id,amount FROM child ORDER BY id;';;
+   esac
+   schema=$(mariadb-dump --no-defaults --socket="$sock" -uroot --no-data --skip-triggers --skip-lock-tables --skip-add-locks --skip-add-drop-table --skip-comments "$db" "$name" | sha256sum | cut -d' ' -f1) || return 1
+   rows=$(q "$db" -e "$query" | sha256sum | cut -d' ' -f1) || return 1
+   count=$(q "$db" -e "SELECT COUNT(*) FROM $name;") || return 1
+   printf 'TABLE %s schema=%s rows=%s count=%s\n' "$name" "$schema" "$rows" "$count"
+  done
+ fi
  printf 'schema_sha256=%s\n' "$(schema_hash "$db")"
  printf 'rows_sha256=%s\n' "$(data_hash "$db")"
  printf 'parent_rows=%s\n' "$(q "$db" -e 'SELECT COUNT(*) FROM parent;')"
@@ -54,9 +67,9 @@ SQL
  printf '%s\n' 'SET SESSION lock_wait_timeout=2;' 'BACKUP STAGE START;' 'BACKUP STAGE BLOCK_DDL;' 'SELECT CONNECTION_ID();' >&3
  read -r -t 3 session <&4
  [[ "$session" =~ ^[0-9]+$ ]]
- before=$(measure fixture_origin)
+ before=$(measure fixture_origin "${2:-}")
  timeout 10 mariadb-dump --no-defaults --socket="$sock" -uroot --single-transaction --quick --skip-lock-tables --skip-triggers --skip-comments fixture_origin parent child | gzip -6 >/tmp/fixture.sql.gz
- after=$(measure fixture_origin)
+ after=$(measure fixture_origin "${2:-}")
  [[ "$before" == "$after" ]]
  printf '%s\n' 'SELECT CONNECTION_ID();' 'BACKUP STAGE END;' 'SELECT CONNECTION_ID();' >&3
  read -r -t 3 observed <&4
@@ -77,7 +90,7 @@ SQL
  gzip -t /tmp/fixture.sql.gz
  q -e 'CREATE DATABASE fixture_restore;'
  gzip -dc /tmp/fixture.sql.gz | q fixture_restore
- measure fixture_restore
+ measure fixture_restore "${2:-}"
  printf 'artifact_sha256=%s\n' "$(sha256sum /tmp/fixture.sql.gz | cut -d' ' -f1)"
  echo 'RESULT=FIXTURE_RESTORE_COMPLETE'
  ;;
