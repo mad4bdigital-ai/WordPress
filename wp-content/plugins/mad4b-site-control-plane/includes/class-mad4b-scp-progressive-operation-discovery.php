@@ -19,7 +19,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	}
 
 	public static function facet_fields() {
-		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis','company','environment','rest_method','resource_kind','target_scope','source_family','plan_contract','command_format','manifest_execution_state');
+		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis','company','environment','rest_method','resource_kind','target_scope','source_family','plan_contract','command_format','manifest_execution_state','worker_index_state');
 	}
 	private static function provider_index() {
 		$index=array();
@@ -343,10 +343,19 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
                 $typed_tags[$field]=$metadata[$field]??'unknown';
             $enabled=$metadata['execution_enabled']??null;
             $typed_tags['manifest_execution_state']=$enabled===true?'declared_enabled':($enabled===false?'declared_disabled':'unknown');
+            $worker=null;
+            if(array_key_exists('worker_index_observation',$row)){
+                $worker=$row['worker_index_observation'];
+                if(!is_array($worker)||count($worker)!==4||($worker['contract']??null)!=='mad4b.native-worker-index-observation.v1'||
+                    ($worker['authorizing']??null)!==false||$metadata===null||
+                    ($worker['manifest_sha256']??null)!==$metadata['manifest_sha256']||
+                    !is_int($worker['indexed_command_count']??null)||$worker['indexed_command_count']<0)return $empty;
+            }
+            $typed_tags['worker_index_state']=$worker===null?'unknown':($worker['indexed_command_count']>0?'indexed_commands_observed':'no_indexed_commands_observed');
             $seen[$id]=true;
             $items[]=array('id'=>'native-host:'.$id,'source_identity'=>$id,'selector'=>'','planner'=>'','executor'=>'',
                 'kind'=>'native_host_operation_metadata','capability_family'=>'native_host_registry',
-                'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'provider_version'=>$version,'manifest_metadata'=>$metadata,
+                'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'provider_version'=>$version,'manifest_metadata'=>$metadata,'worker_index_observation'=>$worker,
                 'classification_overrides'=>array_merge($typed_tags,array('family'=>'native-host','provider'=>$provider,
                     'provider_basis'=>'first_party_host_registry_observation','semantic_family'=>explode('.',$id,2)[0],
                     'classification_basis'=>'first_party_host_registry_observation')));

@@ -23,3 +23,22 @@ class CatalogMetadata(unittest.TestCase):
     def test_catalog_does_not_invent_missing_operations(self):
         idx=type('Fixture',(),{'manifests':{}})()
         self.assertEqual(c.observe(idx)['operations'],[])
+
+    def test_worker_index_is_observation_not_admission(self):
+        m={'provider':'fixture','version':1}
+        idx=type('Fixture',(),{'manifests':{'fixture.operation':m,'fixture.other':m}})()
+        counts=c.worker_coverage(idx,{'a'*64:'dynamic:fixture.operation','b'*64:'dynamic:fixture.operation'})
+        doc=c.observe(idx,counts)
+        rows={x['operation_id']:x for x in doc['operations']}
+        self.assertEqual(rows['fixture.operation']['worker_index_observation']['indexed_command_count'],2)
+        self.assertEqual(rows['fixture.other']['worker_index_observation']['indexed_command_count'],0)
+        self.assertFalse(rows['fixture.operation']['worker_index_observation']['authorizing'])
+        self.assertNotIn('worker_index_observation',c.observe(idx)['operations'][0])
+    def test_unknown_worker_operation_rejected(self):
+        idx=type('Fixture',(),{'manifests':{}})()
+        with self.assertRaises(ValueError):
+            c.worker_coverage(idx,{'a'*64:'dynamic:fixture.operation'})
+    def test_invalid_digest_rejected(self):
+        idx=type('Fixture',(),{'manifests':{'fixture.operation':{}}})()
+        with self.assertRaises(ValueError):
+            c.worker_coverage(idx,{'not-a-digest':'dynamic:fixture.operation'})

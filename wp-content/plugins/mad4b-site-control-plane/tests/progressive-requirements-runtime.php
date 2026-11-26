@@ -484,6 +484,19 @@ $future=$disc::select($fixture_catalog,'',null,0,array('target_scope'=>'future_s
 check($future['match_count']===1&&!$future['results'][0]['available']&&$future['auto_selection']===null,'New declared scope discovered without admission');
 $unknown=$disc::select($fixture_catalog,'',null,0,array('manifest_execution_state'=>'unknown'));
 check($unknown['match_count']===1&&$unknown['results'][0]['classification']['target_scope']==='unknown','Legacy state remains unknown');
+$typed['operations'][0]['worker_index_observation']=array('contract'=>'mad4b.native-worker-index-observation.v1',
+ 'manifest_sha256'=>str_repeat('a',64),'indexed_command_count'=>2,'authorizing'=>false);
+$typed['operations'][2]['worker_index_observation']=array_replace($typed['operations'][0]['worker_index_observation'],array('indexed_command_count'=>0));
+$worker_catalog=array('operations'=>$disc::native_host_rows($typed)['rows']);
+$w=$disc::select($worker_catalog,'',null,0,array('worker_index_state'=>'indexed_commands_observed'));
+check($w['match_count']===1&&$w['auto_selection']===null&&!$w['results'][0]['available']&&
+ $w['results'][0]['worker_index_observation']['indexed_command_count']===2,'Observed worker index never grants selection');
+$w=$disc::select($worker_catalog,'',null,0,array(),'worker_index_state');
+check($w['group_count']===3&&array_sum(array_column($w['results'],'operation_count'))===3,'Unknown worker coverage differs from observed zero');
+$bad=$typed;$bad['operations'][0]['worker_index_observation']['manifest_sha256']=str_repeat('b',64);
+check($disc::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Worker index must bind manifest');
+$bad=$typed;$bad['operations'][0]['worker_index_observation']['authorizing']=true;
+check($disc::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Worker observation cannot authorize');
 $native['observed_at']=time()-1201;
 check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($native)['state']==='STALE_OBSERVATION','Stale host snapshot must not appear fresh');
 $native['observed_at']=time();$native['authorizing']=true;

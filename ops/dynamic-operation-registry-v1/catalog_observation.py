@@ -2,6 +2,8 @@
 """Read-only catalogue projection of the installed first-party registry."""
 import json
 import hashlib
+import importlib.util
+import collections
 import re
 import stat
 import os
@@ -14,8 +16,53 @@ import time
 ROOT = Path('/opt/mad4b-company-transport/native-313-independent/dynamic-operation-registry-v1/enrolled')
 OUTPUT = Path('/opt/hostinger-migrations/hosting-3/etg-commerce-staging/runtime/native-ability-authority/native-host-catalog.json')
 CONTRACT = 'mad4b.native-host-catalog-observation.v1'
+WORKER = ROOT.parents[1] / 'claimed-job-worker.py'
 
-def observe(registry):
+def manifest_digest(m):
+    return hashlib.sha256(json.dumps(m, sort_keys=True, ensure_ascii=False,
+        separators=(',', ':')).encode()).hexdigest()
+
+def worker_coverage(registry, digests):
+    # Exact current worker index, not a capability or authorization verdict.
+    if not isinstance(digests,dict):
+        raise ValueError('worker index shape')
+    counts=collections.Counter()
+    for key,value in digests.items():
+        if (not isinstance(key,str) or not re.fullmatch('[a-f0-9]{64}',key)
+            or not isinstance(value,str) or not value.startswith('dynamic:')
+            or value[8:] not in registry.manifests):
+            raise ValueError('worker index identity')
+        counts[value[8:]]+=1
+    return dict(counts)
+
+def observe_worker(registry):
+    # Invoke only the original discovery method. Never call main, claim,
+    # preclaim, signer, finalizer or execution methods.
+    def snapshot(path):
+        info=path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
+            raise ValueError('untrusted observer source')
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    try:
+        index_path=ROOT/'index.json'
+        before=(snapshot(index_path),snapshot(WORKER))
+        spec=importlib.util.spec_from_file_location('mad4b_catalog_original_worker',WORKER)
+        if spec is None or spec.loader is None:raise ValueError('worker unavailable')
+        worker=importlib.util.module_from_spec(spec);spec.loader.exec_module(worker)
+        loaded=worker.dynamic_provider_registry()
+        if loaded is None:raise ValueError('registry unavailable')
+        current,_,_=loaded
+        if {k:manifest_digest(v) for k,v in current.manifests.items()}!={k:manifest_digest(v) for k,v in registry.manifests.items()}:
+            raise ValueError('registry mismatch')
+        counts=worker_coverage(registry,worker.dynamic_operation_digests())
+        if before!=(snapshot(index_path),snapshot(WORKER)):
+            raise ValueError('worker or index changed')
+        return counts
+    except (OSError,ValueError,TypeError,AttributeError,ImportError,RuntimeError,KeyError):
+        return None
+
+
+def observe(registry, worker_counts=None):
     rows = [
         {'operation_id': name, 'provider': m['provider'], 'version': m['version'],
          'manifest_metadata': {
@@ -25,11 +72,16 @@ def observe(registry):
              'plan_contract': m.get('plan_contract'),
              'command_format': m.get('command', {}).get('format'),
              'execution_enabled': m.get('execution_enabled'),
-             'manifest_sha256': hashlib.sha256(json.dumps(m, sort_keys=True,
-                 ensure_ascii=False, separators=(',', ':')).encode()).hexdigest(),
+             'manifest_sha256': manifest_digest(m),
          }}
         for name, m in sorted(registry.manifests.items())
     ]
+    if worker_counts is not None:
+        for row in rows:
+            count=worker_counts.get(row['operation_id'],0)
+            row['worker_index_observation']={'contract':'mad4b.native-worker-index-observation.v1',
+                'manifest_sha256':row['manifest_metadata']['manifest_sha256'],
+                'indexed_command_count':count,'authorizing':False}
     return {'contract': CONTRACT, 'state': 'OBSERVED_FIRST_PARTY_REGISTRY',
             'observed_at': int(time.time()), 'count': len(rows), 'operations': rows,
             'authorizing': False, 'execution_performed': False}
@@ -143,7 +195,8 @@ def main():
     sys.path.insert(0, str(ROOT))
     import registry
     try:
-        record = observe(registry.Registry(ROOT))
+        current = registry.Registry(ROOT)
+        record = observe(current, observe_worker(current))
     except Exception:
         record = {'contract': CONTRACT, 'state': 'SOURCE_UNAVAILABLE',
                   'observed_at': int(time.time()), 'count': 0, 'operations': [],
