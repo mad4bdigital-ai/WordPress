@@ -370,6 +370,18 @@ check(($refs['mad4b/content-set-meta']['identity_selectors']??null)===['post_id'
 check(!isset($refs['seo/update-meta'])&&!isset($refs['mad4b/taxonomy-set-object-terms'])&&$changedRow['exact_repair_operation']===null&&!$changedRow['desired_value_verified'],'unrelated selectors excluded and desired value not inferred');
 $groupRefs=array_column(MAD4B_SCP_Progressive_Operation_Discovery::observe_meta_field_review_bindings($tour,'rank_math_title'),null,'ability');
 check(($groupRefs['seo/update-meta']['identity_selectors']??null)===['post_id'=>$tour,'fields'=>['title']],'registered fixed field group resolves exact alias');
+
+$shapes=MAD4B_SCP_Progressive_Operation_Discovery::observe_meta_field_input_shapes($tour,'fixture_exact_review');
+$shapeBy=array_column($shapes['operations'],null,'ability');
+check($shapes['state']==='REGISTERED_INPUT_SHAPES_OBSERVED'&&!$shapes['authorizing']&&!$shapes['execution_ready']&&!$shapes['value_semantics_verified'],'registered input shape observation remains descriptive');
+check($shapeBy['jetengine/update-post-meta']['required_nonidentity_parameters']===['value']&&$shapeBy['jetengine/update-post-meta']['optional_nonidentity_parameters']===['allow_create','expected_sha256'],'JetEngine required and optional input shape read from actual registration');
+check($shapeBy['mad4b/content-set-meta']['required_nonidentity_parameters']===['expected_exists','expected_sha256','value']&&$shapeBy['mad4b/content-delete-meta']['required_nonidentity_parameters']===['expected_exists','expected_sha256'],'core set and delete shapes remain distinct');
+check($shapeBy['jetengine/update-post-meta']['registration_sha256']===$refs['jetengine/update-post-meta']['registration_sha256']&&!$shapeBy['jetengine/update-post-meta']['repair_input_generated'],'input shape bound to original registration without generating input');
+$groupShapes=array_column(MAD4B_SCP_Progressive_Operation_Discovery::observe_meta_field_input_shapes($tour,'rank_math_title')['operations'],null,'ability');
+check($groupShapes['seo/update-meta']['selector_scope']==='fixed_key_group'&&$groupShapes['seo/update-meta']['identity_parameters']===['post_id','fields'],'group input shape explicitly distinguished from scalar');
+check(MAD4B_SCP_Progressive_Operation_Discovery::observe_meta_field_input_shapes($tour,'fixture_exact_review')===$shapes,'registered input shape observation stable');
+check(MAD4B_SCP_Progressive_Operation_Discovery::observe_meta_field_input_shapes($tour,'_protected')['operations']===[],'protected field input shape excluded');
+
 check(MAD4B_SCP_Dynamic_Recovery::review_exact_meta_row($priorRow)===$changedRow,'exact field review stable');
 $sibling=add_post_meta($tour,'fixture_exact_review','sibling');
 $multi=MAD4B_SCP_Dynamic_Recovery::review_exact_meta_row($priorRow);

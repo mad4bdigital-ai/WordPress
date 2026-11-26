@@ -993,6 +993,40 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         }
         return $rows;
     }
+    /** Describe registered input requirements without constructing mutation input.
+     * Parameter names and requiredness are not proof of write semantics. */
+    public static function observe_meta_field_input_shapes(int $id,string $key):array {
+        $out=['contract'=>'mad4b.meta-field-input-shape-review.v1','state'=>'INPUT_SHAPES_UNAVAILABLE',
+            'authorizing'=>false,'execution_ready'=>false,'value_semantics_verified'=>false,'operations'=>[]];
+        if($id<1||!current_user_can('manage_options')||!current_user_can('read_post',$id)||
+            !preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,190}$/D',$key)||
+            !is_callable(['MAD4B_SCP_Policy','is_sensitive_database_column'])||MAD4B_SCP_Policy::is_sensitive_database_column($key))return $out;
+        $refs=self::observe_meta_field_review_bindings($id,$key);$all=wp_get_abilities();$rows=[];
+        foreach($refs as $ref){
+            $name=$ref['ability'];$a=$all[$name]??null;
+            if(!is_object($a)||!is_callable([$a,'get_meta'])||!is_callable([$a,'get_input_schema']))return $out;
+            $schema=$a->get_input_schema();$b=self::registered_impact_binding($a->get_meta(),$schema);
+            if(!$b||$b['registration_sha256']!==$ref['registration_sha256'])return $out;
+            $props=$schema['properties']??null;$required=$schema['required']??null;
+            if(!is_array($props)||count($props)>64||!is_array($required)||!array_is_list($required))return $out;
+            foreach($props as $p=>$shape)if(!is_string($p)||!preg_match('/^[a-z][a-z0-9_]{0,63}$/D',$p)||!is_array($shape))return $out;
+            foreach($required as $p)if(!is_string($p)||!isset($props[$p]))return $out;
+            if(count($required)!==count(array_unique($required)))return $out;
+            $selectorNames=[$b['id_parameter'],$b['key_parameter']];
+            $missing=array_values(array_diff($required,$selectorNames));
+            $optional=array_values(array_diff(array_keys($props),$required,$selectorNames));
+            sort($missing,SORT_STRING);sort($optional,SORT_STRING);
+            $rows[]=['ability'=>$name,'registration_sha256'=>$b['registration_sha256'],
+                'input_schema_sha256'=>hash('sha256',serialize($schema)),
+                'selector_scope'=>isset($b['field_map'])?'fixed_key_group':'single_key',
+                'identity_parameters'=>$selectorNames,'required_nonidentity_parameters'=>$missing,
+                'optional_nonidentity_parameters'=>$optional,'additional_properties_allowed'=>($schema['additionalProperties']??true)!==false,
+                'repair_input_generated'=>false,'authorizing'=>false];
+        }
+        if($refs!==self::observe_meta_field_review_bindings($id,$key)){$out['state']='REGISTRATION_CHANGED';return $out;}
+        $out['state']=$rows?'REGISTERED_INPUT_SHAPES_OBSERVED':'NO_REGISTERED_INPUT_SHAPES';$out['operations']=$rows;
+        $out['review_sha256']=hash('sha256',serialize($out));return $out;
+    }
 	public static function catalog( $internal = array() ) {
 		if ( ! class_exists( 'MAD4B_SCP_Operation_Registry', false ) )
 			return new WP_Error( 'mad4b_progressive_operation_registry_unavailable',
