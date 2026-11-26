@@ -55,3 +55,42 @@ $GLOBALS['duplicate']=[];$GLOBALS['meta'][101][$c::LANG_FIELD]='es';
 $p=$c::review($source);ck(count($p['issues'])>0,'language mismatch detected');
 $GLOBALS['enrolled']=false;
 try{$c::review($source);throw new LogicException('accepted unenrolled site');}catch(RuntimeException $e){ck($e->getMessage()==='site_not_enrolled','unenrolled site rejected');}
+$GLOBALS['enrolled']=true;$GLOBALS['meta'][101][$c::LANG_FIELD]='en';
+$p=$c::review($source);$entry=$p['entries'][0];
+$raw=['meta_id'=>'901','post_id'=>'101','meta_key'=>$c::FIELD,'meta_value'=>serialize($entry['before'])];
+$storage=$c::storage_row_evidence($entry,[$raw]);
+ck($storage['meta_id']===901&&$storage['before_raw_sha256']===$entry['before_sha256']&&$storage['after_raw_sha256']===hash('sha256',serialize($entry['after'])),'physical row exact digests');
+ck($storage['rollback_expected_raw_sha256']===$storage['after_raw_sha256']&&$storage['rollback_restore_raw_sha256']===$storage['before_raw_sha256']&&!$storage['authorizing'],'rollback comparison bound, not granted');
+function reject_storage($entry,$rows,$label){try{MAD4B_Transport_PDF_Meta_Review_V2::storage_row_evidence($entry,$rows);throw new LogicException('unexpected acceptance');}catch(RuntimeException $e){ck(true,$label);}}
+reject_storage($entry,[$raw,$raw],'duplicate storage rows rejected');
+$x=$raw;$x['meta_key']='rate_title';reject_storage($entry,[$x],'different field rejected');
+$x=$raw;$x['post_id']='102';reject_storage($entry,[$x],'different post rejected');
+$x=$raw;$x['meta_value'].=' ';reject_storage($entry,[$x],'noncanonical physical bytes rejected');
+$x=$entry;$x['after']['bus']=1;reject_storage($x,[$raw],'unrelated postimage mutation rejected');
+$x=$entry;$x['source_key']='Cairo:2';reject_storage($x,[$raw],'different document row rejected');
+$x=$entry;$x['before_sha256']=str_repeat('0',64);reject_storage($x,[$raw],'stale preimage digest rejected');
+$x=$source;$x['rows'][0]['vehicle_rates_unverified']['bus']=1;
+try{$c::review($x);throw new LogicException('accepted untrusted source');}catch(RuntimeException $e){ck($e->getMessage()==='bundled_source_content_mismatch','same SHA claim cannot replace bundled source');}
+define('ARRAY_A','ARRAY_A');
+class FixtureDB {
+ public $postmeta='wp_postmeta';
+ function prepare($sql,$id,$key){return [$id,$key];}
+ function get_results($q,$mode){
+  [$id,$key]=$q;$v=$GLOBALS['meta'][$id][$key];
+  return [['meta_id'=>(string)($id+800),'post_id'=>(string)$id,'meta_key'=>$key,'meta_value'=>serialize($v)]];
+ }
+}
+$GLOBALS['wpdb']=new FixtureDB();
+$obs=$c::review_storage();
+ck(count($obs['rows'])===13&&!$obs['issues']&&!$obs['atomic_snapshot_verified']&&!$obs['commercial_write_provider_qualified']&&!$obs['authorizing'],'full storage review remains non-authorizing');
+ck($obs['storage_review_sha256']===$c::review_storage()['storage_review_sha256'],'storage review deterministic');
+class DriftDB extends FixtureDB {
+ function get_results($q,$mode){$rows=parent::get_results($q,$mode);if($q[0]===101)$rows[0]['meta_value'].=' ';return $rows;}
+}
+$GLOBALS['wpdb']=new DriftDB();$obs=$c::review_storage();
+ck(count($obs['rows'])===12&&$obs['issues']===[['post_id'=>101,'issue'=>'storage_raw_preimage_mismatch']],'raw readback drift reported without certification');
+class ConcurrentDB extends FixtureDB {
+ function get_results($q,$mode){$rows=parent::get_results($q,$mode);if($q[0]===101)$GLOBALS['meta'][101][MAD4B_Transport_PDF_Meta_Review_V2::FIELD]['bus']=1;return $rows;}
+}
+$GLOBALS['wpdb']=new ConcurrentDB();$obs=$c::review_storage();
+ck(in_array(['issue'=>'logical_review_changed_during_storage_observation'],$obs['issues'],true)&&!$obs['atomic_snapshot_verified'],'concurrent logical changes reported');

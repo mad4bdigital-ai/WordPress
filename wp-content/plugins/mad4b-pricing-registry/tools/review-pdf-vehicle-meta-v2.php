@@ -20,6 +20,7 @@ final class MAD4B_Transport_PDF_Meta_Review_V2 {
  }
  public static function review(array $source):array {
   if(!is_callable(['MAD4B_SCP_Site_Profile','site_urls_match_enrollment'])||!MAD4B_SCP_Site_Profile::site_urls_match_enrollment())throw new RuntimeException('site_not_enrolled');
+  if($source!==(require dirname(__DIR__).'/data/transport-pdf-2026-localized.php'))throw new RuntimeException('bundled_source_content_mismatch');
   $sha=$source['source_sha256']??'';
   if($sha!=='c3bde2be4ac89f1b7b9671720b552d39646c93ea9fa5a786fe2a9bde8f1644cd')throw new RuntimeException('source_identity_mismatch');
   $expected=[];foreach($source['rows'] as $row)if($row['city']==='Cairo'){$key=$row['source_key'];if(isset($expected[$key]))throw new RuntimeException('duplicate_source_key');$expected[$key]=$row['vehicle_rates_unverified'];}
@@ -57,4 +58,74 @@ final class MAD4B_Transport_PDF_Meta_Review_V2 {
   $plan['review_sha256']=hash('sha256',wp_json_encode($plan,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
   return $plan;
  }
+ /**
+  * Physical storage observation, not an executor or an authorization.
+  * Never deserialize arbitrary database bytes. The typed WP observation must
+  * round-trip byte-for-byte to the single raw row before evidence is emitted.
+  */
+ public static function storage_row_evidence(array $entry,array $rows):array {
+  $id=$entry['post_id']??null;
+  if(!is_int($id)||$id<1||($entry['state']??null)!=='reversed'||count($rows)!==1)
+   throw new RuntimeException('storage_exact_row_required');
+  $row=$rows[0];
+  if(!is_array($row)||!ctype_digit((string)($row['meta_id']??''))||
+     (int)$row['meta_id']<1||(string)($row['post_id']??'')!==(string)$id||
+     ($row['meta_key']??null)!==self::FIELD||!is_string($row['meta_value']??null))
+   throw new RuntimeException('storage_scope_mismatch');
+  $before=$entry['before']??null;$after=$entry['after']??null;
+  if(!is_array($before)||!is_array($after)||count($before)!==5||
+     !array_key_exists('hiace',$before)||!array_key_exists('luxury_7_seats',$before))
+   throw new RuntimeException('storage_array_contract_invalid');
+  $source=require dirname(__DIR__).'/data/transport-pdf-2026-localized.php';
+  $expected=null;
+  foreach($source['rows'] as $candidate)
+   if($candidate['city']==='Cairo'&&$candidate['source_key']===($entry['source_key']??null))
+    $expected=$candidate['vehicle_rates_unverified'];
+  if($expected===null||self::classify($before,$expected)!=='reversed')
+   throw new RuntimeException('storage_source_preimage_unverified');
+  foreach($before as $v)if($v!==null&&!is_string($v)&&!is_int($v)&&!is_float($v))
+   throw new RuntimeException('storage_scalar_cells_required');
+  $swapped=$before;
+  [$swapped['hiace'],$swapped['luxury_7_seats']]=[$swapped['luxury_7_seats'],$swapped['hiace']];
+  if($after!==$swapped||self::classify($after,$expected)!=='correct')
+   throw new RuntimeException('storage_postimage_not_exact_swap');
+  $raw=$row['meta_value'];$next=serialize($after);
+  if(strlen($raw)>4096||strlen($next)>4096||$raw!==serialize($before)||
+     hash('sha256',$raw)!==($entry['before_sha256']??null)||$raw===$next)
+   throw new RuntimeException('storage_raw_preimage_mismatch');
+  return ['resource_type'=>'wordpress.post','resource_id'=>(string)$id,
+   'post_type'=>'transportations','meta_id'=>(int)$row['meta_id'],'meta_key'=>self::FIELD,
+   'source_key'=>$entry['source_key'],'language'=>$entry['language'],
+   'storage_encoding'=>'php.serialized.scalar-map.v1',
+   'before_raw_sha256'=>hash('sha256',$raw),'after_raw_sha256'=>hash('sha256',$next),
+   'rollback_expected_raw_sha256'=>hash('sha256',$next),
+   'rollback_restore_raw_sha256'=>hash('sha256',$raw),
+   'authorizing'=>false,'mutation_performed'=>false];
+ }
+ public static function review_storage():array {
+  global $wpdb;
+  $source=require dirname(__DIR__).'/data/transport-pdf-2026-localized.php';
+  $review=self::review($source);$rows=[];$issues=$review['issues'];
+  foreach($review['entries'] as $entry){
+   if($entry['state']!=='reversed')continue;
+   $raw=$wpdb->get_results($wpdb->prepare(
+    "SELECT meta_id, post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s ORDER BY meta_id",
+    $entry['post_id'],self::FIELD),ARRAY_A);
+   try{$rows[]=self::storage_row_evidence($entry,is_array($raw)?$raw:[]);}
+   catch(RuntimeException $e){$issues[]=['post_id'=>$entry['post_id'],'issue'=>$e->getMessage()];}
+  }
+  // A second logical observation detects concurrent scope or content drift.
+  if(self::review($source)['review_sha256']!==$review['review_sha256'])
+   $issues[]=['issue'=>'logical_review_changed_during_storage_observation'];
+  $out=['contract'=>'mad4b.transport-pdf-meta-storage-review.v1',
+   'site'=>$review['site'],'source_sha256'=>$review['source_sha256'],
+   'logical_review_sha256'=>$review['review_sha256'],'rows'=>$rows,'issues'=>$issues,
+   'reference_scope'=>$review['reference_scope'],
+   'transport_rate_refs'=>$review['transport_rate_refs'],'tour_rate_refs'=>$review['tour_rate_refs'],
+   'independent_readback_required'=>true,'atomic_snapshot_verified'=>false,
+   'commercial_write_provider_qualified'=>false,'authorizing'=>false,'mutation_performed'=>false];
+  $out['storage_review_sha256']=hash('sha256',wp_json_encode($out,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+  return $out;
+ }
+
 }
