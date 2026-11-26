@@ -145,6 +145,8 @@ def observe():
     result['slot_observation']=slot
     result['direct_worker_observation']=direct_observation(timers,props,journals,workers,now)
     result['direct_worker_count']=len(result['direct_worker_observation'])
+    from coverage_observation import observe as observe_coverage
+    result['historical_coverage_review']=observe_coverage(int(time.time()))
     result['coverage']+='; direct shell worker declarations reported separately, no indirect dependency discovery'
     return result
 

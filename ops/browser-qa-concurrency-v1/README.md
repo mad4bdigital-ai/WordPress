@@ -112,3 +112,11 @@ rows by expiry. Its four-day review marker is advisory, following the
 existing renewal worker's threshold; it does not establish eligibility
 for that worker or current certificate validity. Legacy reports without
 timing remain unobserved. The original admission queue is unchanged.
+
+The unified observation reads the original discovery worker's latest
+completed report pointer and reviews its discovery/coverage pair.
+It checks site, market, candidate identities, generation references,
+status counts and, when present, exact native timing bindings.
+The latest pointer and bounded root-owned files are read without editing
+them. A legacy report supplies historical coverage only. No current source
+or certificate validity is inferred, and no scheduling operation is issued.
