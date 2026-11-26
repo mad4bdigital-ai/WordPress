@@ -18,6 +18,32 @@ final class MAD4B_SCP_Package_Route_Resolver {
         return false;
     }
 
+    /** Inventory of routing declarations, not package certification or admission.
+     * Provider identities come from the existing certified-provider registry.
+     */
+    public static function inventory($environment,array $providers):array {
+        $targets=['mad4b-site-control-plane'=>[]];
+        foreach($providers as $id=>$contract) {
+            if(!is_string($id)||!preg_match('/^[a-z][a-z0-9_-]{1,79}$/D',$id)
+                ||!is_array($contract)||in_array($id,['mad4b','mad4b_site_control_plane','mad4b-site-control-plane'],true))continue;
+            $targets[$id]=$contract;
+        }
+        ksort($targets,SORT_STRING);
+        $rows=[];
+        foreach($targets as $id=>$contract){
+            $route=self::resolve($id,$environment,$providers);
+            $rows[]=['id'=>'package-route:'.$id,'source_identity'=>$id,'selector'=>'','planner'=>'','executor'=>'',
+                'related_ability'=>$route['plan_ability'],'kind'=>'release_route_declaration',
+                'capability_family'=>'release_package_routes','available'=>false,'capability_verified'=>false,
+                'discovery_only'=>true,'authorizing'=>false,'route_observation'=>$route,
+                'declared_target_version'=>is_string($contract['version']??null)?$contract['version']:null,
+                'classification_overrides'=>['family'=>'release','semantic_family'=>'release','provider'=>$id,
+                    'provider_basis'=>'existing_package_route_resolver','source_family'=>$route['source_provider'],
+                    'environment'=>$environment,'target_scope'=>'wordpress','classification_basis'=>'route_declaration_only']];
+        }
+        return $rows;
+    }
+
     public static function resolve( $target, $environment, $certified_providers ) {
         $target = strtolower( trim( (string) $target ) );
         $environment = strtolower( trim( (string) $environment ) );

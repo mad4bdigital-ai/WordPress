@@ -325,6 +325,53 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
             'registered_count'=>$host['registered_count']??0,'authorizing'=>false];
     }
 
+    /** A single release-oriented discovery view; never selects a write route.
+     * Lexical matches are advisory discovery, not an execution classification.
+     */
+    public static function release_metadata_rows(array $native,array $registered,array $routes):array {
+        $rows=$routes;
+        foreach(array_merge($native,$registered) as $row){
+            if(!is_array($row))continue;
+            $identity=$row['source_identity']??$row['target_ability_name']??$row['id']??null;
+            $family=$row['declared_release_family']??null;
+            $declared=is_string($family)&&preg_match('/^[a-z][a-z0-9_-]{1,79}$/D',$family);
+            if(!is_string($identity)||(!$declared&&!preg_match('/(?:^|[.\/_-])(?:release|update|upgrade|package|deployment)(?:$|[.\/_-])/i',$identity)))continue;
+            $tags=self::tags($row);
+            $row['available']=false;$row['capability_verified']=false;$row['discovery_only']=true;
+            $row['authorizing']=false;$row['selector']='';$row['planner']='';$row['executor']='';
+            $row['classification_overrides']=array_replace($tags,$row['classification_overrides']??[],
+                ['semantic_family'=>'release','classification_basis'=>$declared?'runtime_release_family_declaration':'release_identity_token_discovery']);
+            if($declared)$row['classification_overrides']['family']=$family;
+            $rows[]=$row;
+        }
+        usort($rows,static fn($a,$b)=>strcmp($a['id'],$b['id']));
+        return $rows;
+    }
+
+    public static function release_operation_catalog():array {
+        $native=self::native_operation_catalog();
+        if($native['state']==='SOURCE_PERMISSION_REQUIRED')return $native;
+        $environment=function_exists('wp_get_environment_type')?wp_get_environment_type():'unknown';
+        $routes=[];$route_state='UNAVAILABLE';
+        if(class_exists('MAD4B_SCP_Provider_Contracts',false)){
+            require_once __DIR__.'/class-mad4b-scp-package-route-resolver.php';
+            $providers=MAD4B_SCP_Provider_Contracts::all();
+            if(is_array($providers)){
+                $routes=MAD4B_SCP_Package_Route_Resolver::inventory($environment,$providers);
+                $route_state=$providers?'DECLARATIONS_OBSERVED':'PROVIDER_REGISTRY_EMPTY_OR_UNAVAILABLE';
+            }
+        }
+        $local=self::catalog();
+        $registered=is_array($local)?($local['operations']??[]):[];
+        $native['operations']=self::release_metadata_rows($native['operations'],$registered,$routes);
+        $native['release_source_coverage']=['native_registry'=>$native['state'],
+            'local_registry'=>is_array($local)?'OBSERVED':'UNAVAILABLE','package_routes'=>$route_state,
+            'package_route_count'=>count($routes)];
+        $native['release_discovery_complete']=false;
+        $native['authorizing']=false;
+        return $native;
+    }
+
     /** Aggregate observed setup facts, not a dispatch or authorization decision. */
     private static function native_setup_review($id,$metadata,$central,$finalizer,$recovery) {
         $format=$metadata['command_format']??null;
@@ -713,6 +760,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 					'capability_family' => 'wordpress_abilities_runtime',
 					'registered_category' => method_exists( $ability, 'get_category' ) ? (string) $ability->get_category() : 'unclassified',
 				'declared_readonly' => true === ( $annotations['readonly'] ?? false ),
+					'declared_release_family' => is_string($meta['release_family']??null)&&preg_match('/^[a-z][a-z0-9_-]{1,79}$/D',$meta['release_family'])?$meta['release_family']:null,
 					'native_execution_policy_required' => true,
 					'supports' => array(),
 				);
