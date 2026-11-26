@@ -31,4 +31,4 @@ ck($spec['input_schema']['properties']['group_by']['enum']===$disc::facet_fields
 ck(array_keys($spec['input_schema']['properties']['filters']['properties'])===$disc::facet_fields(),'filters dynamically use actual core facets');
 ck($spec['meta']['annotations']['readonly']===true&&$spec['permission_callback']===[$c,'permission'],'native catalog remains private read');
 ck($disc::native_operation_catalog()['state']==='SOURCE_PERMISSION_REQUIRED','core catalog accessor denies missing admin context');
-ck($spec['input_schema']['properties']['catalog_scope']['enum']===['native','release'],'release discovery scope derives from available core method');
+ck($spec['input_schema']['properties']['catalog_scope']['enum']===['native','release','resource'],'release and resource scopes derive from available core method');

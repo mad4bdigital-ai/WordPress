@@ -399,6 +399,42 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         return $native;
     }
 
+    /** Original resource-family declarations in the existing discovery surface.
+     * No resource inventory callback, remote target read or host report import.
+     */
+    public static function resource_operation_catalog():array {
+        $base=['state'=>'RESOURCE_REGISTRY_UNAVAILABLE','operations'=>[],'authorizing'=>false,
+            'resource_discovery_complete'=>false,'unified_host_review_observed'=>false];
+        if(!class_exists('MAD4B_SCP_Policy',false)||MAD4B_SCP_Policy::can_admin()!==true
+            ||MAD4B_SCP_Policy::can_read()!==true)return array_replace($base,['state'=>'SOURCE_PERMISSION_REQUIRED']);
+        if(!class_exists('MAD4B_SCP_Resource_Registry',false)||!is_callable(['MAD4B_SCP_Resource_Registry','discover']))return $base;
+        try{$source=MAD4B_SCP_Resource_Registry::discover();}catch(Throwable $e){return $base;}
+        if(!is_array($source)||($source['contract']??null)!=='mad4b.resource-registry.v1'
+            ||($source['authorizing']??null)!==false||!is_array($source['families']??null))return $base;
+        $rows=[];$seen=[];
+        foreach($source['families'] as $family){
+            if(!is_array($family)||($family['write_qualified']??null)!==false)return $base;
+            $id=$family['family']??null;$provider=$family['provider']??null;$storage=$family['storage']??null;
+            if(!is_string($id)||!preg_match('/^[a-z][a-z0-9_]{0,63}$/D',$id)
+                ||!is_string($provider)||!preg_match('/^[a-z][a-z0-9_-]{0,63}$/D',$provider)
+                ||!is_string($storage)||!preg_match('/^[a-z][a-z0-9_-]{0,95}$/D',$storage)||isset($seen[$id]))return $base;
+            $seen[$id]=true;
+            $rows[]=['id'=>'resource-family:'.$id,'source_identity'=>$id,'selector'=>'','planner'=>'','executor'=>'',
+                'kind'=>'resource_family_declaration','capability_family'=>'native_resource_registry',
+                'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'authorizing'=>false,
+                'classification_overrides'=>['family'=>$id,'semantic_family'=>'resource','provider'=>$provider,
+                    'resource_kind'=>$id,'source_family'=>$storage,'target_scope'=>'current_site_only',
+                    'provider_basis'=>'native_resource_declaration','classification_basis'=>'source_declaration_only']];
+        }
+        usort($rows,static fn($a,$b)=>strcmp($a['id'],$b['id']));
+        return array_replace($base,['state'=>'RESOURCE_FAMILIES_OBSERVED','operations'=>$rows,
+            'resource_source_coverage'=>['scope'=>'current_site_only','family_count'=>count($rows),
+                'conflict_count'=>count((array)($source['conflicts']??[])),
+                'invalid_declarations'=>(int)($source['invalid_declarations']??0),
+                'registry_sha256'=>$source['registry_sha256']??null,
+                'host_review_state'=>'NOT_OBSERVED']]);
+    }
+
     /** Aggregate observed setup facts, not a dispatch or authorization decision. */
     private static function native_setup_review($id,$metadata,$central,$finalizer,$recovery) {
         $format=$metadata['command_format']??null;
