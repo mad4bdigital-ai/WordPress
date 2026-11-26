@@ -21,3 +21,9 @@ Cross-plugin integration identified missing actual Country and Nationality cooki
 - The historical booking-cache fixture calls a superseded Form6 booking_form API not present in the current integration source. It is deliberately not imported. The focused cache-personalization contract tests the current switcher constants and cache policy without downgrading the booking integration.
 
 Qualification is source-only in an isolated PHP 8.5 container. No live activation, .htaccess mutation, cache purge, pricing mutation, booking mutation or provider certification is performed by this reconciliation.
+
+## 1.0.8 route ledger transaction boundary
+
+Enqueue and verification acknowledgement use the same existing option-ledger transaction owner. Both refuse an already active caller transaction, disabled autocommit, unobservable connection state, invalid stored ledger, failed write, failed commit or detected connection replacement. Only the original owned transaction may be rolled back. Object-cache deletion and the original one-time URL purge occur outside a successfully observed commit. Stale acknowledgements do not rotate or purge routes. Cron remains read-only with respect to purge dispatch.
+
+The fault-injection test covers both consumers using the real runtime classes and a database double; it does not certify automatic wpdb reconnect races during a statement, ambiguous commit recovery, actual LiteSpeed delivery, durable retry of a rejected enqueue, or cache availability. A rejected enqueue is not a persisted outbox event. The existing shutdown accumulator is request-local. Durable postcommit delivery and commercial provider admission remain separate. No live setting or cache changed.

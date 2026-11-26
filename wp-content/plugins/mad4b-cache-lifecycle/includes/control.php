@@ -149,19 +149,16 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
    'native_cdn_refresh'=>get_option('mad4b_cache_lifecycle_cdn_refresh_v1',null),'party_price_acceptance'=>get_option('mad4b_cache_lifecycle_party_acceptance_v1',null),'last_run'=>get_option('mad4b_cache_lifecycle_last_run_v1',null)];
  }
  private static function ack($key,$revision,$state,$proof){
-  global $wpdb;$name=MAD4B_Cache_Lifecycle_V1::OPTION;$wpdb->query('START TRANSACTION');$matched=false;
-  try{$raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",$name));$rows=maybe_unserialize($raw);
-   if(is_array($rows)&&($rows[$key]['revision']??'')===$revision){
-    $matched=true;$now=time();$failures=$state==='VERIFY_FAILED'?min(10,1+(int)($rows[$key]['failure_count']??0)):0;
-    $rows[$key]['state']=$state;$rows[$key]['proof']=$proof;$rows[$key]['checked']=$now;
-    $rows[$key]['failure_count']=$failures;
-    $rows[$key]['retry_after']=$state==='VERIFY_FAILED'
-       ?$now+min(3600,300*(2**min(3,$failures-1))):
-        ($state==='OBSERVED_NOT_CACHEABLE'?$now+6*HOUR_IN_SECONDS:0);
-    if(false===$wpdb->update($wpdb->options,['option_value'=>maybe_serialize($rows)],['option_name'=>$name]))throw new RuntimeException('ACK_FAILED');
-   }
-   $wpdb->query('COMMIT');if($matched)wp_cache_delete($name,'options');
-  }catch(Throwable $e){$wpdb->query('ROLLBACK');return false;}return $matched;
+  return MAD4B_Cache_Lifecycle_V1::mutate_route_ledger(static function(array $rows)use($key,$revision,$state,$proof){
+   if(($rows[$key]['revision']??'')!==$revision)return null;
+   $now=time();$failures=$state==='VERIFY_FAILED'?min(10,1+(int)($rows[$key]['failure_count']??0)):0;
+   $rows[$key]['state']=$state;$rows[$key]['proof']=$proof;$rows[$key]['checked']=$now;
+   $rows[$key]['failure_count']=$failures;
+   $rows[$key]['retry_after']=$state==='VERIFY_FAILED'
+      ?$now+min(3600,300*(2**min(3,$failures-1))):
+       ($state==='OBSERVED_NOT_CACHEABLE'?$now+6*HOUR_IN_SECONDS:0);
+   return $rows;
+  });
  }
  public static function drain(){
   // DB advisory lock is site-scoped and is released even on exceptions.

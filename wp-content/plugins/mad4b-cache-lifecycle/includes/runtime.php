@@ -5,7 +5,7 @@
 if (!defined('ABSPATH')) exit;
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.7';
+ const VERSION='1.0.8';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -355,19 +355,58 @@ final class MAD4B_Cache_Lifecycle_V1 {
   do_action('wpml_switch_language',$original);
   return array_values(array_unique(array_filter($urls,[__CLASS__,'safe_url'])));
  }
- public static function queue_urls($urls,$reason='content_change'){
-  global $wpdb;$safe=array_values(array_unique(array_filter($urls,[__CLASS__,'safe_url'])));if(!$safe)return [];
-  add_option(self::OPTION,[],'','no');$name=self::OPTION;
-  // Serialize changes to this one option; concurrent edits retain each other's URLs.
-  $wpdb->query('START TRANSACTION');
+ /** Observe the original connection before taking ownership of a transaction. */
+ public static function ledger_connection(bool $active):?string {
+  global $wpdb;
+  $row=$wpdb->get_row('SELECT CONNECTION_ID() AS cid, @@in_transaction AS tx, @@autocommit AS ac',ARRAY_A);
+  if($wpdb->last_error||!is_array($row)||!ctype_digit((string)($row['cid']??''))||
+     (string)($row['tx']??'')!==($active?'1':'0')||(string)($row['ac']??'')!=='1')return null;
+  return (string)$row['cid'];
+ }
+ /** The existing route option has one transaction owner for enqueue and ack.
+  * The callback is pure: return changed rows, or null to refuse a stale ack.
+  * No provider action runs inside the database transaction.
+  */
+ public static function mutate_route_ledger(callable $change):bool {
+  global $wpdb;
+  $cid=self::ledger_connection(false);if($cid===null)return false;
+  $owned=false;$name=self::OPTION;
   try{
+   if($wpdb->query('START TRANSACTION')===false)return false;
+   $owned=true;
+   if(self::ledger_connection(true)!==$cid)throw new RuntimeException('CACHE_QUEUE_CONNECTION_CHANGED');
    $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",$name));
-   $rows=maybe_unserialize($raw);if(!is_array($rows))$rows=[];$now=time();
+   if($wpdb->last_error||!is_string($raw)||!is_array($rows=maybe_unserialize($raw)))throw new RuntimeException('CACHE_QUEUE_READ_FAILED');
+   $next=$change($rows);
+   if($next===null){
+    if(self::ledger_connection(true)!==$cid||$wpdb->query('ROLLBACK')===false)throw new RuntimeException('CACHE_QUEUE_ROLLBACK_UNCERTAIN');
+    $owned=false;return false;
+   }
+   if(!is_array($next)||self::ledger_connection(true)!==$cid)throw new RuntimeException('CACHE_QUEUE_TRANSACTION_LOST');
+   if($wpdb->update($wpdb->options,['option_value'=>maybe_serialize($next)],['option_name'=>$name])!==1)
+    throw new RuntimeException('CACHE_QUEUE_WRITE_FAILED');
+   if(self::ledger_connection(true)!==$cid||$wpdb->query('COMMIT')===false)
+    throw new RuntimeException('CACHE_QUEUE_COMMIT_UNCERTAIN');
+   $owned=false;
+   if(self::ledger_connection(false)!==$cid)throw new RuntimeException('CACHE_QUEUE_COMMIT_UNCERTAIN');
+  }catch(Throwable $e){
+   if($owned&&self::ledger_connection(true)===$cid)$wpdb->query('ROLLBACK');
+   error_log('MAD4B_CACHE_LIFECYCLE_LEDGER_UNCONFIRMED');return false;
+  }
+  wp_cache_delete($name,'options');
+  return true;
+ }
+ public static function queue_urls($urls,$reason='content_change'){
+  $safe=array_values(array_unique(array_filter($urls,[__CLASS__,'safe_url'])));if(!$safe)return [];
+  if(self::ledger_connection(false)===null){error_log('MAD4B_CACHE_LIFECYCLE_CALLER_TRANSACTION');return [];}
+  add_option(self::OPTION,[],'','no');
+  $ok=self::mutate_route_ledger(static function(array $rows)use($safe,$reason){
+   $now=time();
    foreach($safe as $url){$key=self::key($url);$rows[$key]=['url'=>$url,'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),'state'=>'PENDING_INVALIDATION','updated'=>$now,'reason'=>sanitize_key($reason),'expect_absent'=>isset(self::$removed[$key])];}
    foreach($rows as $key=>$row)if(($row['state']??'')==='VERIFIED'&&($row['updated']??0)<$now-30*DAY_IN_SECONDS)unset($rows[$key]);
-   if(false===$wpdb->update($wpdb->options,['option_value'=>maybe_serialize($rows)],['option_name'=>$name]))throw new RuntimeException('CACHE_QUEUE_WRITE_FAILED');
-   $wpdb->query('COMMIT');wp_cache_delete($name,'options');
-  }catch(Throwable $e){$wpdb->query('ROLLBACK');error_log('MAD4B_CACHE_LIFECYCLE_QUEUE_FAILED');return [];}
+   return $rows;
+  });
+  if(!$ok)return [];
   foreach($safe as $url)do_action('litespeed_purge_url',$url);
   return $safe;
  }
