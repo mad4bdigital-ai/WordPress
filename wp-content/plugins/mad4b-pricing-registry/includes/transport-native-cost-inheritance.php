@@ -155,7 +155,10 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
    return new WP_Error('transportation_self_source_not_verified');
   if(!in_array($vehicle,MAD4B_Transport_Distance_Time_V1::VEHICLES,true))
    return new WP_Error('transportation_vehicle_selection_required');
-  $sourceRates=get_post_meta($source,'_mad4b_transfer_pdf_2026_raw_vehicles',true);
+  if(!is_callable(['MAD4B_Transport_Self_Pricing_Controls_V1','verified_post_rates']))
+   return new WP_Error('transportation_pdf_integrity_provider_unavailable');
+  $sourceRates=MAD4B_Transport_Self_Pricing_Controls_V1::verified_post_rates($source);
+  if(is_wp_error($sourceRates))return $sourceRates;
   if(!is_array($sourceRates)||!array_key_exists($vehicle,$sourceRates)||
       !is_numeric($sourceRates[$vehicle])||(float)$sourceRates[$vehicle]<=0)
    return new WP_Error('transportation_vehicle_not_in_source');

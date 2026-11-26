@@ -67,7 +67,9 @@ final class MAD4B_Transport_Package_Workflow_V1 {
            'needs_route_review'=>'needs_route_review'] as $key=>$group){
    foreach($found[$key] as $item){
     $id=(int)$item['post_id'];
-    $costs=get_post_meta($id,'_mad4b_transfer_pdf_2026_raw_vehicles',true);
+    $costs=is_callable(['MAD4B_Transport_Self_Pricing_Controls_V1','verified_post_rates'])
+      ?MAD4B_Transport_Self_Pricing_Controls_V1::verified_post_rates($id)
+      :new WP_Error('transportation_pdf_integrity_provider_unavailable');
     $usable=[];
     if(is_array($costs)){
      foreach(MAD4B_Transport_Distance_Time_V1::VEHICLES as $vehicle){
@@ -95,6 +97,7 @@ final class MAD4B_Transport_Package_Workflow_V1 {
     $item['blocking_reasons']=array_values(array_unique(array_merge(
      $item['blocking_reasons'],
      $usable?[]:['no_positive_vehicle_reference_cost'],
+     is_wp_error($costs)?[$costs->get_error_code()]:[],
      $identity?[]:['source_identity_or_publication_invalid'],
      ['supplier_date_availability_not_confirmed']
     )));

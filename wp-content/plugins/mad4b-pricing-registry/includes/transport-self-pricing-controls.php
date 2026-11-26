@@ -48,6 +48,40 @@ final class MAD4B_Transport_Self_Pricing_Controls_V1 {
             count($s['rows']??[])!==51)return [];
         return $s;
     }
+    /** Reference-only source check. Never substitutes or rewrites persisted costs. */
+    public static function verified_post_rates(int $id) {
+        if($id<1||get_post_type($id)!=='transportations'||
+           get_post_meta($id,'_mad4b_transfer_pdf_2026_provider_id',true)!=='self'||
+           get_post_meta($id,'_mad4b_transfer_pdf_2026_sha256',true)!==self::SHA)
+            return new WP_Error('transportation_self_source_not_verified');
+        static $index=null;
+        if($index===null){
+            $index=[];$source=self::source();
+            foreach($source['rows']??[] as $row){
+                $key=$row['source_key']??'';
+                if(!is_string($key)||$key===''||isset($index[$key])||
+                   !is_array($row['vehicle_rates_unverified']??null)){
+                    $index=[];break;
+                }
+                $index[$key]=$row['vehicle_rates_unverified'];
+            }
+        }
+        $key=get_post_meta($id,'_mad4b_transfer_pdf_2026_source_key',true);
+        if(!is_string($key)||!isset($index[$key]))
+            return new WP_Error('transportation_pdf_source_key_unverified');
+        $values=get_post_meta($id,'_mad4b_transfer_pdf_2026_raw_vehicles',false);
+        $actual=count($values)===1?$values[0]:null;$expected=$index[$key];
+        if(!is_array($actual)||array_diff_key($actual,$expected)||array_diff_key($expected,$actual))
+            return new WP_Error('transportation_pdf_source_meta_conflict');
+        foreach($expected as $vehicle=>$amount){
+            $saved=$actual[$vehicle];
+            if($amount===null){
+                if($saved!==null&&$saved!=='')return new WP_Error('transportation_pdf_source_meta_conflict');
+            }elseif(!is_numeric($saved)||!is_finite((float)$saved)||(float)$saved!==(float)$amount)
+                return new WP_Error('transportation_pdf_source_meta_conflict');
+        }
+        return $expected;
+    }
     private static function percent($v,int $max=200) {
         if(!is_scalar($v)||is_bool($v)||!is_numeric($v)||!is_finite((float)$v)||
             (float)$v<0||(float)$v>$max)return new WP_Error('transport_pct_invalid');
