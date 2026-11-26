@@ -63,7 +63,7 @@ final class MAD4B_SCP_Ownership_Reconciliation {
 
 	/** Diagnose compatibility with the original receipt contract. A match is
 	 * not evidence that a caller may assign ownership or create a baseline. */
-	public static function inspect_native_scalar_receipt(array $snapshot,array $binding,int $id,string $field,array $receipt):array {
+	public static function inspect_native_scalar_receipt(array $snapshot,array $binding,int $id,string $field,array $receipt,array $expectedOperation=[]):array {
 		$out=['contract'=>'mad4b.native-scalar-receipt-review.v1','state'=>'NATIVE_RECEIPT_REVIEW_UNAVAILABLE','authorizing'=>false,
 			'execution_ready'=>false,'ownership_verified'=>false,'desired_value_verified'=>false,'baseline_created'=>false];
 		if(!current_user_can('manage_options')||!is_callable(['MAD4B_SCP_Execution_Receipt','verify']))return $out;
@@ -78,6 +78,20 @@ final class MAD4B_SCP_Ownership_Reconciliation {
 		$out['receipt_readback_matches_native']=is_string($encoded)&&($stage['status']??null)==='PASS'&&($stage['evidence_type']??null)==='readback_or_reconciliation'&&($stage['evidence_sha256']??null)===hash('sha256',$encoded);
 		if($material!==self::native_scalar_baseline_readback_material($snapshot,$binding,$id,$field)){$out['state']='NATIVE_RECEIPT_REVIEW_CHANGED';return $out;}
 		$out['state']=!$out['receipt_target_matches_native']?'RECEIPT_TARGET_IDENTITY_MISMATCH':(!$out['receipt_readback_matches_native']?'RECEIPT_READBACK_MISMATCH':'RECEIPT_CONTRACT_MATCH_OBSERVED');
+		// An expected operation identity is comparison material supplied by the
+		// typed consumer, not independent evidence of authorization or ownership.
+		if($expectedOperation){
+			$out['expected_operation_matches']=is_string($expectedOperation['ability']??null)&&$expectedOperation['ability']===($receipt['ability']??null)&&
+				is_string($expectedOperation['provider_id']??null)&&$expectedOperation['provider_id']===($receipt['provider_id']??null)&&
+				MAD4B_SCP_Adaptive_Operations_Context::sha($expectedOperation['target_fingerprint']??null)&&$expectedOperation['target_fingerprint']===($receipt['target_fingerprint']??null);
+			$out['distinct_signed_identity_pair_observed']=$out['expected_operation_matches']&&$out['receipt_readback_matches_native']&&!$out['receipt_target_matches_native'];
+			$out['operation_provenance_independently_verified']=false;
+			if($out['distinct_signed_identity_pair_observed']){
+				$out['signed_operation_target_fingerprint']=$receipt['target_fingerprint'];
+				$out['signed_native_target_fingerprint']=$material['target_fingerprint'];
+				$out['signed_readback_sha256']=$stage['evidence_sha256'];
+			}
+		}
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
 

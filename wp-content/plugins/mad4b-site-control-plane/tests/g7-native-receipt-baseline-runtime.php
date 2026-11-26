@@ -78,12 +78,12 @@ function g7_native_check( $condition, $why ) {
     if ( ! $condition ) { fwrite( STDERR, 'FAIL: ' . $why . PHP_EOL ); exit( 1 ); }
 }
 function g7_native_binding() { return MAD4B_SCP_Adaptive_Operations_Context::current(); }
-function g7_native_receipt( array $snapshot, array $binding, array $extra = array(), $receiptTarget=null ) {
+function g7_native_receipt( array $snapshot, array $binding, array $extra = array(), $receiptTarget=null, $ability=null ) {
     $readback = MAD4B_SCP_Ownership_Reconciliation::baseline_readback_material( $snapshot, $binding );
     g7_native_check( ! is_wp_error( $readback ), 'generate current-owned-field exact readback payload' );
     $result = array_merge( array( 'readback' => $readback ), $extra );
     $claim = array(
-        'ability' => 'mad4b/typed-owned-configuration-write',
+        'ability' => $ability ?? 'mad4b/typed-owned-configuration-write',
         'provider' => 'core',
         'context_receipt_sha256' => str_repeat( '1', 64 ),
         'capability_descriptor_sha256' => str_repeat( '2', 64 ),
@@ -184,7 +184,7 @@ $operationTarget=MAD4B_SCP_Authorization_Target_Fingerprint::fingerprint('mad4b/
 $operationInput['value']='Other';
 $otherTarget=MAD4B_SCP_Authorization_Target_Fingerprint::fingerprint('mad4b/content-set-meta','core',$operationInput);
 g7_native_check(strlen($operationTarget)===64&&$operationTarget!==$otherTarget&&$operationTarget!==$single['target_fingerprint'],'original authorization target is input bound, not stable row identity');
-$operationReceipt=g7_native_receipt($single,$binding,['readback'=>$readback],$operationTarget);
+$operationReceipt=g7_native_receipt($single,$binding,['readback'=>$readback],$operationTarget,'mad4b/content-set-meta');
 $diagnosis=$inspect($operationReceipt);
 g7_native_check($diagnosis['state']==='RECEIPT_TARGET_IDENTITY_MISMATCH'&&$diagnosis['receipt_readback_matches_native']&&!$diagnosis['receipt_target_matches_native'],'valid signed receipt may have incompatible target namespace');
 g7_native_check(is_wp_error(MAD4B_SCP_Ownership_Reconciliation::managed_baseline($single,$binding,$operationReceipt)),'original baseline admission still rejects differing target');
@@ -195,6 +195,25 @@ g7_native_check($inspect($broken)['state']==='RECEIPT_VERIFICATION_FAILED','inva
 MAD4B_SCP_Resource_Registry::$sample=['state'=>'SCALAR_VALUE_DRIFT'];
 g7_native_check($inspect($singleReceipt)['state']==='NATIVE_READBACK_UNQUALIFIED','valid receipt does not override native drift');
 echo "NATIVE_RECEIPT_TARGET_CASES: 7/7 PASS\n";
+
+MAD4B_SCP_Resource_Registry::$sample=['state'=>'SCALAR_VALUE_MATCH','native_target_fingerprint'=>$single['target_fingerprint'],'native_state_sha256'=>$state];
+$expectedOp=['ability'=>'mad4b/content-set-meta','provider_id'=>'core','target_fingerprint'=>$operationTarget];
+$pair=static fn($r,$op)=>MAD4B_SCP_Ownership_Reconciliation::inspect_native_scalar_receipt($single,$binding,42,'title',$r,$op);
+$joined=$pair($operationReceipt,$expectedOp);
+g7_native_check($joined['distinct_signed_identity_pair_observed']&&$joined['signed_operation_target_fingerprint']===$operationTarget&&$joined['signed_native_target_fingerprint']===$single['target_fingerprint']&&$joined['signed_readback_sha256']===$operationReceipt['stages']['readback_reconciliation']['evidence_sha256'],'two distinct identities covered by same original signed receipt');
+g7_native_check($joined['state']==='RECEIPT_TARGET_IDENTITY_MISMATCH'&&!$joined['operation_provenance_independently_verified']&&!$joined['ownership_verified']&&!$joined['baseline_created']&&!$joined['authorizing'],'dual identity evidence does not change baseline admission');
+$wrongOp=$expectedOp;$wrongOp['target_fingerprint']=$otherTarget;
+g7_native_check(!$pair($operationReceipt,$wrongOp)['distinct_signed_identity_pair_observed'],'different operation input fingerprint refused');
+$wrongOp=$expectedOp;$wrongOp['ability']='mad4b/content-delete-meta';
+g7_native_check(!$pair($operationReceipt,$wrongOp)['expected_operation_matches'],'different ability refused');
+$wrongOp=$expectedOp;$wrongOp['provider_id']='jetengine';
+g7_native_check(!$pair($operationReceipt,$wrongOp)['expected_operation_matches'],'different provider refused');
+$changedReceipt=$operationReceipt;$changedReceipt['target_fingerprint']=$otherTarget;
+g7_native_check($pair($changedReceipt,$expectedOp)['state']==='RECEIPT_VERIFICATION_FAILED','modified operation identity invalidates signature envelope');
+$ambiguous=g7_native_receipt($single,$binding,['reconciliation_ref'=>str_repeat('7',64)],$operationTarget,'mad4b/content-set-meta');
+g7_native_check(!$pair($ambiguous,$expectedOp)['distinct_signed_identity_pair_observed'],'ambiguous readback not qualified as exact signed pair');
+echo "SIGNED_DUAL_IDENTITY_CASES: 7/7 PASS\n";
+
 
 
 echo "mad4b.feature007-g7-native-receipt-baseline.v1: PASS\n";
