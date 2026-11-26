@@ -85,4 +85,86 @@ if($phase==='fenced-observe'){
  ck(get_post_meta($id,'rate_title',true)==='newer','current namespace remains correct');
  return;
 }
+// Connect the earlier fixture-only provider seam to the actual runtime
+// generation participant. Still no production provider hook is installed.
+if(str_starts_with($phase,'actual-')){
+ require_once ABSPATH.'wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php';
+ foreach(['database-topology','database-transaction-guard','resource-constraint-set','schema'] as $n)
+  require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
+ $c=MAD4B_Cache_Lifecycle_V1::class;$guard=MAD4B_SCP_Database_Transaction_Guard::class;
+ $bind=static function($head)use($id){
+  if(!is_string($head)||!preg_match('/^[a-f0-9]{64}$/D',$head))throw new RuntimeException('invalid actual head');
+  $GLOBALS['fixture_generation_target']=$id;
+  $GLOBALS['fixture_generation_binding']=$head;
+ };
+ $read=static function()use($c,$id){return $c::observe_resource_generation($id);};
+ $advance=static function($from,$to)use($wpdb,$c,$guard,$id,$read){
+  $before=$read();
+  $lease=$guard::begin('fixture_actual_generation',['outbox'],true);
+  ck(is_array($lease),'actual guard transaction owns synthetic source');
+  try{
+   ck($wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE post_id=%d AND meta_key=%s AND BINARY meta_value=BINARY %s",$to,$id,'rate_title',$from))===1,'exact synthetic source update');
+   ck($c::persist_owned_route_intents($lease,$c::build_route_intents(['https://fixture.invalid/actual-tour/'],'original_rate_title_cas'),$id),'actual runtime persists generation and intents');
+   ck($guard::commit($lease)===true,'actual guard commits source and generation');
+  }catch(Throwable $e){if((string)$wpdb->get_var('SELECT @@in_transaction')==='1')$guard::rollback($lease);throw $e;}
+  $after=$read();
+  ck($after['state']==='HEAD_OBSERVED'&&($before['generation']??null)!==$after['generation']&&!$after['cache_binding_qualified'],'fresh actual generation observed without certification');
+  return $after['generation'];
+ };
+ if($phase==='actual-seed'){
+  ck(MAD4B_SCP_Schema::install_or_upgrade()===true,'original governance schema installed');
+  ck(add_option($c::OPTION,[],'','no'),'actual cache ledger created');
+  $head=$advance('newer','v3');
+  add_option('fixture_actual_old_head',$head,'','no');
+  $bind($head);
+  ck(get_post_meta($id,'rate_title',true)==='v3','actual first head reads correct metadata');
+  return;
+ }
+ if($phase==='actual-advance'){
+  $head=$advance('v3','v4');$bind($head);
+  ck(get_post_meta($id,'rate_title',true)==='v4','actual second head reads correct metadata');
+  return;
+ }
+ if($phase==='actual-api'){
+  $head=$read()['generation'];$bind($head);
+  $v=['rate_title'=>['v4']];$found=null;
+  ck(wp_cache_get($id,'post_meta',true,$found)===$v&&$found,'native get uses actual current head');
+  ck(wp_cache_delete($id,'post_meta')===true,'native delete addresses bound head');
+  ck(wp_cache_add($id,$v,'post_meta',120)===true,'native add addresses bound head');
+  ck(wp_cache_set($id,$v,'post_meta',120)===true,'native set addresses bound head');
+  ck(wp_cache_replace($id,$v,'post_meta',120)===true,'native replace addresses bound head');
+  ck((wp_cache_get_multiple([$id,$other],'post_meta',true)[$id]??null)===$v,'native multi-get addresses bound head');
+  $removed=wp_cache_delete_multiple([$id],'post_meta');
+  ck(($removed[$id]??false)===true,'native multi-delete addresses bound head');
+  $added=wp_cache_add_multiple([$id=>$v],'post_meta',120);
+  ck(($added[$id]??false)===true,'native multi-add addresses bound head');
+  $set=wp_cache_set_multiple([$id=>$v],'post_meta',120);
+  ck(($set[$id]??false)===true,'native multi-set addresses bound head');
+  ck(get_post_meta($id,'rate_title',true)==='v4'&&get_post_meta($other,'rate_title',true)==='neighbor','actual current and unrelated metadata correct');
+  return;
+ }
+ if($phase==='actual-old-write'){
+  $old=get_option('fixture_actual_old_head');$current=$read()['generation'];$bind($old);
+  ck($old!==$read()['generation']&&get_post_meta($id,'rate_title',true)==='v3','old request binding retained');
+  ck(update_post_meta($id,'rate_title','ordinary')!==false&&$raw($wpdb)==='ordinary','native WordPress write succeeds from old binding');
+  ck($read()['generation']===$current,'native writer has not advanced actual generation');
+  return;
+ }
+ if($phase==='actual-observe'){
+  $bind($read()['generation']);
+  ck($raw($wpdb)==='ordinary'&&get_post_meta($id,'rate_title',true)==='v4','fresh request proves old-bound native deletion leaves stale current head');
+  return;
+ }
+ if($phase==='actual-repair'){
+  $bind($advance('ordinary','v5'));
+  ck(get_post_meta($id,'rate_title',true)==='v5','actual generation advance restores current native read');
+  return;
+ }
+ if($phase==='actual-final'){
+  $bind($read()['generation']);
+  ck($raw($wpdb)==='v5'&&get_post_meta($id,'rate_title',true)==='v5','independent request observes correct newest generation');
+  ck(get_post_meta($other,'rate_title',true)==='neighbor','unrelated scope preserved');
+  return;
+ }
+}
 throw new RuntimeException('unexpected phase');
