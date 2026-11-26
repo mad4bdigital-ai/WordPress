@@ -234,3 +234,13 @@ admission, original per-call timeout or scope guard has been removed.
 The combined reader captured four central Staging JetEngine tables and an
 isolated MariaDB restore yielded an exact schema redump. The new retry
 behavior is unit-tested; that live capture preceded the retry addition.
+
+Schema batch planning accounts for every observed table without a total
+count ceiling. It packs eligible base tables by a configurable serialized
+metadata byte estimate and the existing capture provider's 32-table ceiling.
+Oversized or unsupported tables remain explicit pending review resources;
+observed cross-batch and external references are reported. The estimate is
+not a dump-size measurement, and this plan neither admits workers nor
+runs captures. It does not prove dependency closure or capacity admission.
+On the live central Staging census a 128 KiB planning budget covered 435
+tables in 14 planned bundles. No database mutation or capture was executed.
