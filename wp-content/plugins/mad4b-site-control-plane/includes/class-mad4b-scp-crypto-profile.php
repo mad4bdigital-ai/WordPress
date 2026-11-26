@@ -271,6 +271,26 @@ final class MAD4B_SCP_Crypto_Profile {
 		return self::public_key_block_from_key( $manifest['keys'][ $kid ], $profile );
 	}
 
+	/** Read the registered public-key lineage, not an historical signature verdict.
+	 * The local manifest is not an independently timestamped archive. */
+	public static function observe_receipt_key_lineage(string $profile_id,string $kid):array {
+		$out=['contract'=>'mad4b.receipt-key-lineage-review.v1','state'=>'KEY_LINEAGE_UNAVAILABLE','authorizing'=>false,'active_signature_verified'=>false,'historical_signature_verified'=>false,'independent_timestamp_verified'=>false,'external_anchor_verified'=>false];
+		if(!current_user_can('manage_options')||!preg_match('/^[a-z0-9_-]{1,100}$/D',$profile_id)||!preg_match('/^[a-f0-9]{64}$/D',$kid))return $out;
+		$p=self::profile($profile_id);if(is_wp_error($p)||($p['purpose']??null)!=='execution_receipt')return $out;
+		$m=self::manifest($profile_id);if(is_wp_error($m)||($m['profile_id']??null)!==$profile_id||!is_int($m['revision']??null))return $out;
+		$k=$m['keys'][$kid]??null;if(!is_array($k)){$out['state']='KEY_LINEAGE_NOT_FOUND';return $out;}
+		$pem=$k['public_key_pem']??null;
+		if(!is_string($pem)||strlen($pem)>16384||($k['kid']??null)!==$kid||($k['profile_id']??null)!==$profile_id||($k['algorithm']??null)!==$p['algorithm']||!hash_equals($kid,hash('sha256',self::SIGNATURE_CONTRACT.'|'.$profile_id.'|'.$pem))||!openssl_pkey_get_public($pem))return $out;
+		foreach(['not_before','signing_not_after','overlap_until','revoked_at'] as $f)if(!is_int($k[$f]??null)||$k[$f]<0)return $out;
+		if(!in_array($k['state']??null,['current','overlap','retired','revoked'],true))return $out;
+		if($p!==self::profile($profile_id)||$m!==self::manifest($profile_id)){$out['state']='KEY_LINEAGE_CHANGED';return $out;}
+		$out['state']='LOCAL_PUBLIC_KEY_LINEAGE_OBSERVED';$out['profile_sha256']=$p['profile_sha256'];$out['kid']=$kid;
+		$out['public_key_sha256']=hash('sha256',$pem);$out['manifest_revision']=$m['revision'];
+		$out['registered_key_state']=$k['state'];$out['revocation_recorded']=$k['revoked_at']>0;
+		foreach(['not_before','signing_not_after','overlap_until','revoked_at'] as $f)$out[$f]=$k[$f];
+		$out['review_sha256']=self::digest($out);return $out;
+	}
+
 	public static function status( $profile_id ) {
 		$profile = self::profile( $profile_id );
 		if ( is_wp_error( $profile ) ) return $profile;
