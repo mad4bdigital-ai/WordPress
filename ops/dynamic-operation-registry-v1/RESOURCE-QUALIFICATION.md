@@ -78,3 +78,19 @@ ephemeral fixture keys; the WordPress endpoint and schema projection
 are synthetic. This is not a live pre-capture authorization, a native
 313 receipt, a real WordPress census, or deployment. No live signer or
 company database is contacted.
+
+### Typed database receipt handoff and replay review
+
+`database_finalization_review.py` re-verifies the exact signed evidence
+and private artifact before building a deterministic, typed handoff bound
+to the original job, claim, provider, target, plan, endpoint and proof
+digests. It compares an advisory projection of pending/finished handoff
+digests. Same evidence requires original readback or finalization; changed
+evidence is rejected, and a finish without pending requires original
+reconciliation. It never writes a receipt, certifies a projection or
+replays capture. The existing WordPress native_finish requires a WordPress
+job and cannot accept this database scope. The typed Central admission,
+independent live observation and transactional finalizer remain unimplemented
+and unenrolled. The fixed isolated acceptance runner now tests the handoff
+with actual fixture artifact and row digests and synthetic Central
+projections; fixture authority remains replayed with ephemeral keys.

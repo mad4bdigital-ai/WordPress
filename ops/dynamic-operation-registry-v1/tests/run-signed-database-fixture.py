@@ -10,6 +10,7 @@ import test_database_admission as fixture
 import registry as r
 import database_admission as a
 import database_independent_evidence as e
+import database_finalization_review as finalization
 from compare import digest
 from database_transactional_backup_plan import plan
 from database_transactional_readiness import review
@@ -80,6 +81,17 @@ def signed_fixture(directory):
         if (body['row_count']!=result['row_count'] or body['table_count']!=result['table_count']
             or not verified['original313_signature_verified']):
             raise ValueError('SIGNED_FIXTURE_EVIDENCE_MISMATCH')
+        handoff=finalization.prepare(*args,p313,now=observed+2,**obs)
+        pending={'contract':finalization.SNAPSHOT,**{k:handoff[k] for k in
+                 ('job_id','operation','job_type','target_scope','command_format')},
+                 'pending_handoff_sha256':handoff['handoff_sha256'],'finished_handoff_sha256':None}
+        review_pending=finalization.review_projection(handoff,pending)
+        pending['finished_handoff_sha256']=handoff['handoff_sha256']
+        review_finished=finalization.review_projection(handoff,pending)
+        if (review_pending['state']!='MATCHED_PENDING_REQUIRES_ORIGINAL_FINALIZER'
+            or review_finished['state']!='MATCHED_FINISH_REQUIRES_ORIGINAL_READBACK'
+            or review_finished['original_313_certified'] is not False):
+            raise ValueError('FIXTURE_FINALIZATION_REVIEW_MISMATCH')
         report={'contract':'mad4b.database.signed-isolated-fixture-acceptance.v1','state':'PASS',
                 'synthetic_only':True,'ephemeral_fixture_keys_only':True,'authority_timeline_replayed':True,
                 'wordpress_endpoint_and_schema_projection_synthetic':True,
@@ -90,6 +102,9 @@ def signed_fixture(directory):
                 'artifact_sha256':body['artifact_sha256'],'distinct_fixture_instances':record['source_instance_id']!=record['restore_instance_id'],
                 'fixture_312_signature_verified':verified['original312_signature_verified'],
                 'fixture_313_signature_verified':verified['original313_signature_verified'],
+                'fixture_finalization_handoff_sha256':handoff['handoff_sha256'],
+                'synthetic_central_pending_comparison':review_pending['state'],
+                'synthetic_central_finished_comparison':review_finished['state'],
                 'original_313_certified':False,'central_receipt_created':False,
                 'live_provider_enrolled':False,'execution_authorized':False,'live_restore_verified':False}
         with (directory/'signed-result.json').open('x') as out:
