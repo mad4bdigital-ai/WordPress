@@ -618,3 +618,30 @@ row-count assumptions, deadlock retries, retention, generation reset
 protection, persistent Redis integration and real attested event
 admission need further qualification. No production schema,
 live cache mutation, runtime integration, merge or deployment.
+
+## Overlapping generation transactions — phase 52
+
+Extended the disposable persistence fixture with two independent
+mysqli writer connections and the existing independent WP database
+reader. Native asynchronous mysqli queries overlap transactions
+without external processes or network. A bounded poll demonstrates
+the second writer waiting on the same generation head or receipt;
+the first transaction then commits or rolls back and the second
+completes. All connections are closed on exit.
+
+Distinct overlapping events increment the same head twice with
+uncommitted state invisible to the independent reader. Concurrent
+duplicate receipt insertion waits and becomes a no-op after the
+first commits, advancing the head exactly once. If the first rolls
+back, the waiting retry acquires the receipt and advances once.
+Four committed distinct receipts match generation four.
+
+Final isolated run: 82/82 checks (12 new concurrency assertions,
+70 prior checks). This exercises actual overlapping single-scope
+InnoDB transactions with native async mysqli, not concurrent
+production WordPress requests. It does not qualify multi-scope
+deadlocks, retry backoff, connection loss at commit, receipt
+retention, generation reset protection, Redis, or attested event
+admission. The concurrency test exercises the same SQL pattern
+directly, not a production provider. No production schema or cache
+mutation, runtime activation, merge or deployment.

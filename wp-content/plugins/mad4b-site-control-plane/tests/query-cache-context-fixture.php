@@ -281,4 +281,5 @@ try{
     remove_action('updated_post_meta',$capture,10);
 }
 require '/package/tests/cache-generation-storage-fixture.php';
+require '/package/tests/cache-generation-concurrency-fixture.php';
 echo 'CACHE_FIXTURE=PASS'.PHP_EOL;
