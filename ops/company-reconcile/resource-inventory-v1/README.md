@@ -519,3 +519,15 @@ zero and repeater readback, partial update keys and updated hooks with
 synthetic option stubs. It does not qualify HTTP save authorization, all
 runtime providers, physical option migration, persistent cache, or the
 remaining legacy selling/booking readers. No vendor code or live data changes.
+
+The isolated concurrency fixture uses the relevant vendor definition columns
+(including the absence of a unique slug index) and a unique option-name
+index. A persistent repeatable-read transaction locks the old and new option
+ranges and scans the synthetic definitions with FOR UPDATE. Independent
+sessions observe lock timeouts for source updates and source/destination or
+definition inserts. After commit, a stale writer can recreate an old option,
+and a duplicate definition slug can be inserted. The demonstrated transaction
+fence is not an application request fence. A live migration requires separate
+qualification of writer quiescence, fresh request registration, persistent cache
+readback, exact scope and the original execution authority. This fixture has
+no live database, no arbitrary identifiers and no production write path.
