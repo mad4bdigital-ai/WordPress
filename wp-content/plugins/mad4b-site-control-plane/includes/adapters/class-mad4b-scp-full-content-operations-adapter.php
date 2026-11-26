@@ -576,6 +576,9 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 	/** Compare a supplied source map with physical group, parent and declared
 	 * taxonomy memberships. The shared binding cannot prove individual origin. */
 	public function observe_portable_import_identity(array $bundle,string $status,string $binding,array $source_map){
+		return $this->observe_portable_import_identity_internal($bundle,$status,$binding,$source_map,false);
+	}
+	private function observe_portable_import_identity_internal(array $bundle,string $status,string $binding,array $source_map,bool $fingerprints){
 		global $wpdb;
 		$plan=$this->observe_portable_import_plan($bundle,$status);
 		if(is_wp_error($plan))return $plan;
@@ -596,7 +599,7 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		if(is_wp_error($lease))return $hold();
 		$sample=null;$closed=false;
 		try{
-			$read=static function()use($wpdb,$plan,$binding,$source_map,$ids,$guard,$lease){
+			$read=static function()use($wpdb,$plan,$binding,$source_map,$ids,$guard,$lease,$fingerprints){
 				$key=self::IMPORT_BINDING_META;
 				$rows=$wpdb->get_results($wpdb->prepare("SELECT m.meta_id,m.post_id,p.ID,p.post_type,p.post_parent,p.post_status FROM {$wpdb->postmeta} m LEFT JOIN {$wpdb->posts} p ON p.ID=m.post_id WHERE m.meta_key=%s AND BINARY m.meta_key=BINARY %s AND BINARY m.meta_value=BINARY %s ORDER BY m.post_id,m.meta_id LIMIT 21",$key,$key,$binding),ARRAY_A);
 				if($wpdb->last_error||!is_array($rows)||count($rows)!==count($ids))return null;
@@ -618,6 +621,11 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 						if($wpdb->last_error||!is_array($terms)||array_map('intval',$terms)!==$expected)return null;
 					}
 					$out[]=['source_post_id'=>$source,'destination_post_id'=>$id,'destination_parent_id'=>$parent,'binding_row_id'=>(string)$r['meta_id'],'destination_term_ids'=>$item['destination_term_ids']];
+					if($fingerprints){
+						$fp=self::physical_import_fingerprint($id,$item['post_type']);
+						if($fp===null)return null;
+						$out[count($out)-1]['physical_fingerprint']=$fp;
+					}
 				}
 				return is_wp_error($guard::observe_owned_transaction($lease))?null:$out;
 			};
@@ -678,6 +686,17 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			$journalObservation=MAD4B_SCP_Reversible_Adapter_Mutations::observe_verified_readback($this,$ability,$out['mutation_id'],
 				'content-import-bundle',$out['binding'],['binding'=>$out['binding']],['posts'=>[]],['posts'=>$fingerprints],$out['before_sha256'],$out['after_sha256']);
 			if(is_wp_error($journalObservation))return $journalObservation;
+			$parity=$this->observe_portable_import_identity_internal($bundle,$status,$out['binding'],$out['source_post_map'],true);
+			if(is_wp_error($parity)){
+				$journalObservation['physical_fingerprint_state']='PHYSICAL_FINGERPRINT_UNAVAILABLE';
+			}else{
+				$actual=[];foreach($parity['members'] as $member)$actual[$member['destination_post_id']]=$member['physical_fingerprint'];
+				ksort($actual,SORT_STRING);
+				$actualSha=hash('sha256',wp_json_encode(['posts'=>$actual],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+				$journalObservation['physical_fingerprint_state']=hash_equals($out['after_sha256'],$actualSha)?'PHYSICAL_FINGERPRINT_MATCH':'PHYSICAL_FINGERPRINT_DRIFT';
+				$journalObservation['physical_observed_sha256']=$actualSha;
+				$journalObservation['native_physical_fingerprint_match']=hash_equals($journalObservation['observed_sha256'],$actualSha);
+			}
 			if($physical!==$this->observe_portable_import_identity($bundle,$status,$out['binding'],$out['source_post_map']))return $hold();
 		}
 		if($stored!==$read())return $hold();
@@ -711,6 +730,62 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		return $ids;
 	}
 
+	private static function import_post_fingerprint(object $post,array $meta_hashes,array $terms):string {
+		$state = array(
+			'post_type' => $post->post_type,
+			'post_title' => $post->post_title,
+			'post_name' => $post->post_name,
+			'post_content' => $post->post_content,
+			'post_excerpt' => $post->post_excerpt,
+			'post_status' => $post->post_status,
+			'post_parent' => (int) $post->post_parent,
+			'menu_order' => (int) $post->menu_order,
+			'meta_hashes' => $meta_hashes,
+			'terms' => $terms,
+		);
+		return hash('sha256',wp_json_encode($state,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+	}
+	/** Same historical fingerprint fields, sampled from ordinary physical
+	 * WordPress rows. Unsupported serialization is not a match. */
+	private static function physical_import_fingerprint(int $id,string $type):?string {
+		global $wpdb;
+		$post=$wpdb->get_row($wpdb->prepare("SELECT post_type,post_title,post_name,post_content,post_excerpt,post_status,post_parent,menu_order FROM {$wpdb->posts} WHERE ID=%d AND OCTET_LENGTH(post_title)+OCTET_LENGTH(post_content)+OCTET_LENGTH(post_excerpt)<=2097152",$id));
+		if($wpdb->last_error||!is_object($post)||$post->post_type!==$type)return null;
+		$rows=$wpdb->get_results($wpdb->prepare("SELECT meta_key,CASE WHEN OCTET_LENGTH(meta_value)<=262144 THEN meta_value ELSE NULL END AS meta_value FROM {$wpdb->postmeta} WHERE post_id=%d ORDER BY meta_id LIMIT 451",$id),ARRAY_A);
+		if($wpdb->last_error||!is_array($rows)||count($rows)>450)return null;
+		$meta=[];$bytes=0;
+		$valid=static function($v,$depth=0)use(&$valid){
+			if($depth>32||is_object($v)||is_resource($v))return false;
+			if(is_array($v))foreach($v as $child)if(!$valid($child,$depth+1))return false;
+			return true;
+		};
+		foreach($rows as $r){
+			if(!is_string($r['meta_key'])||!is_string($v=$r['meta_value'])||($bytes+=strlen($v))>2097152)return null;
+			if(is_serialized($v)){
+				$raw=trim($v);$v=@unserialize($raw,['allowed_classes'=>false,'max_depth'=>32]);
+				if(($v===false&&$raw!=='b:0;')||!$valid($v))return null;
+			}
+			$meta[$r['meta_key']][]=$v;
+		}
+		ksort($meta,SORT_STRING);$hashes=[];
+		foreach($meta as $key=>$values){
+			$json=wp_json_encode($values,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+			if(!is_string($json))return null;
+			$hashes[$key]=hash('sha256',$json);
+		}
+		$taxonomies=get_object_taxonomies($type);
+		if(count($taxonomies)>50)return null;
+		$terms=array_fill_keys($taxonomies,[]);
+		$rows=$wpdb->get_results($wpdb->prepare("SELECT tt.taxonomy,t.term_id FROM {$wpdb->term_relationships} tr LEFT JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id LEFT JOIN {$wpdb->terms} t ON t.term_id=tt.term_id WHERE tr.object_id=%d LIMIT 201",$id),ARRAY_A);
+		if($wpdb->last_error||!is_array($rows)||count($rows)>200)return null;
+		foreach($rows as $r){
+			if(!isset($r['taxonomy'],$r['term_id'])||!array_key_exists($r['taxonomy'],$terms))return null;
+			$terms[$r['taxonomy']][]=(int)$r['term_id'];
+		}
+		foreach($terms as &$ids)sort($ids,SORT_NUMERIC);unset($ids);
+		ksort($terms,SORT_STRING);
+		return self::import_post_fingerprint($post,$hashes,$terms);
+	}
 	private function imported_post_fingerprints_for_binding( $binding ) {
 		$fingerprints = array();
 		foreach ( $this->imported_posts_for_binding( $binding ) as $id ) {
@@ -732,19 +807,7 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 				$terms[ $taxonomy ] = $ids;
 			}
 			ksort( $terms, SORT_STRING );
-			$state = array(
-				'post_type' => $post->post_type,
-				'post_title' => $post->post_title,
-				'post_name' => $post->post_name,
-				'post_content' => $post->post_content,
-				'post_excerpt' => $post->post_excerpt,
-				'post_status' => $post->post_status,
-				'post_parent' => (int) $post->post_parent,
-				'menu_order' => (int) $post->menu_order,
-				'meta_hashes' => $meta_hashes,
-				'terms' => $terms,
-			);
-			$fingerprints[ (string) $id ] = hash( 'sha256', wp_json_encode( $state, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
+			$fingerprints[ (string) $id ] = self::import_post_fingerprint($post,$meta_hashes,$terms);
 		}
 		ksort( $fingerprints, SORT_STRING );
 		return $fingerprints;

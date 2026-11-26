@@ -296,6 +296,8 @@ check($importer->observe_recorded_portable_import($bundle,'draft',$scope,$reques
 // Isolated synthetic journal evidence, using native provider readback hashes.
 $mutations=MAD4B_SCP_Schema::tables()['mutations'];
 $mid=wp_generate_uuid4();$ability='mad4b/content-import-bundle';$restore=$importer->reversible_contract_for($ability);
+update_post_meta($dest2,'fixture_parity_array',['a'=>[1,true],'b'=>'value']);
+add_post_meta($dest2,'fixture_parity_multi','first');add_post_meta($dest2,'fixture_parity_multi','second');
 $pre=['posts'=>[]];$postState=$importer->read_reversible_state($ability,['binding'=>$bind]);explain($postState);
 $encode=static fn($v)=>wp_json_encode($v,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
 $preSha=hash('sha256',$encode($pre));$postSha=hash('sha256',$encode($postState));
@@ -307,6 +309,14 @@ $wpdb->update($ledger,['result_json'=>$jjson,'result_sha256'=>$jsha],['scope_key
 $readJournal=static fn()=>$importer->observe_journal_bound_portable_import($bundle,'draft',$scope,$request,1,$jsha);
 $joined=$readJournal();explain($joined);
 check($joined['mutation_journal_observation']['state']==='NATIVE_RECORDED_POSTIMAGE_MATCH'&&$joined['mutation_journal_observation']['journal_target_matched']&&!$joined['mutation_journal_observation']['physical_postimage_verified'],'durable result and native journal readback agree');
+check($joined['mutation_journal_observation']['physical_fingerprint_state']==='PHYSICAL_FINGERPRINT_MATCH'&&$joined['mutation_journal_observation']['native_physical_fingerprint_match'],'same historical fingerprint matches ordinary physical post and metadata');
+get_post($dest2);get_post_meta($dest2);
+check($wpdb->update($wpdb->posts,['post_title'=>'Physical only drift'],['ID'=>$dest2])===1,'fixture direct database drift seeded');
+$physicalDrift=$readJournal();explain($physicalDrift);
+check($physicalDrift['mutation_journal_observation']['physical_fingerprint_state']==='PHYSICAL_FINGERPRINT_DRIFT','physical title drift detected without cache invalidation');
+check(!$physicalDrift['mutation_journal_observation']['native_physical_fingerprint_match'],'stale native post cache distinguished from physical fingerprint');
+$wpdb->update($wpdb->posts,['post_title'=>'Synthetic child'],['ID'=>$dest2]);
+check($readJournal()===$joined,'physical restoration matches original fingerprints');
 check(!$joined['authorizing']&&!$joined['effect_closure_verified']&&!$joined['source_map_verified'],'journal observation not execution admission or provenance');
 $wpdb->update($mutations,['target_id'=>hash('sha256','other')],['mutation_id'=>$mid]);
 check(is_wp_error($readJournal()),'journal target mismatch refused');
@@ -319,6 +329,7 @@ explain(wp_update_post(['ID'=>$dest2,'post_title'=>'Changed after recorded resul
 $drift=$readJournal();explain($drift);
 check($drift['mutation_journal_observation']['state']==='NATIVE_RECORDED_POSTIMAGE_DRIFT'&&!$drift['mutation_journal_observation']['native_state_matches'],'native title drift detected despite unchanged group structure');
 explain(wp_update_post(['ID'=>$dest2,'post_title'=>'Synthetic child'],true));
+check($drift['mutation_journal_observation']['physical_fingerprint_state']==='PHYSICAL_FINGERPRINT_DRIFT'&&$drift['mutation_journal_observation']['native_physical_fingerprint_match'],'native and physical agree on changed state');
 check($readJournal()===$joined,'restored native readback matches recorded state');
 $wpdb->delete($mutations,['mutation_id'=>$mid]);
 check(is_wp_error($readJournal()),'missing mutation journal refused');
