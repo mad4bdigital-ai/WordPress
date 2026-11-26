@@ -629,6 +629,7 @@ class MAD4B_Company_Central_Preferred_Router_V1 {
  public static function permitted(){return !empty($GLOBALS['company_fixture_admin']);}
  public static function plan_for($company,$env,$operation){
   $GLOBALS['fixture_router_calls']=($GLOBALS['fixture_router_calls']??0)+1;
+  if(!empty($GLOBALS['fixture_router_error']))return new WP_Error($GLOBALS['fixture_router_error']);
   return array('contract'=>'mad4b.company-central-preferred-router.v1.plan','company_id'=>$company,'environment'=>$env,'operation'=>$operation,'operation_class'=>'read','state'=>'ROUTE_READY_REQUIRES_ORIGINAL_READ_ADMISSION','selected_transport'=>'fixture_lane','write_execution_authorized'=>false,'original_operation_executed'=>false,'original_313_receipt_issued'=>false);
  }
 }
@@ -718,6 +719,23 @@ check($q['state']==='SITE_PROVIDER_WITH_MATCHED_HISTORY'&&$q['preferred_prefligh
 $ready=array('state'=>'ROUTE_READY_REQUIRES_ORIGINAL_READ_ADMISSION','authorizing'=>false,'execution_performed'=>false,'transport_candidate'=>'fixture_lane');
 $q=MAD4B_SCP_Progressive_Requirements::company_qualification_order($ready,$alternate);
 check($q['state']==='ORIGINAL_ROUTE_PREFLIGHT_CANDIDATE'&&count($q['candidates'])===2,'Existing original route priority preserved');
+check($q['provider_observations']['original_company_router']['qualification_state']==='PREFLIGHT_CANDIDATE'&&$q['provider_observations']['company_site_operations']['qualification_state']==='PREFLIGHT_CANDIDATE','Both provider observations visible');
+$expired=$ready+['projection_expires_epoch'=>time()-1];
+$q=MAD4B_SCP_Progressive_Requirements::company_qualification_order($expired,null);
+check($q['state']==='NO_PROVIDER_CANDIDATE'&&$q['provider_observations']['original_company_router']['qualification_state']==='EXPIRED_OR_INVALID_ROUTE_PROJECTION','Expired route cannot be preferred');
+$q=MAD4B_SCP_Progressive_Requirements::company_qualification_order($ready+['projection_expires_epoch'=>'invalid'],null);
+check($q['preferred_preflight_provider']===null,'Malformed expiration cannot qualify');
+$q=MAD4B_SCP_Progressive_Requirements::company_qualification_order($ready+['projection_expires_epoch'=>time()+300],null);
+check($q['preferred_preflight_provider']==='original_company_router'&&$q['provider_observations']['company_site_operations']['qualification_state']==='PROVIDER_PLAN_NOT_OBSERVED','Fresh route retained and missing alternate explained');
+$incomplete=$alternate;$incomplete['requires_original_site_policy']=false;
+$q=MAD4B_SCP_Progressive_Requirements::company_qualification_order($blocked,$incomplete);
+check(!$q['candidates']&&$q['provider_observations']['company_site_operations']['qualification_state']==='SITE_PREFLIGHT_REQUIREMENTS_INCOMPLETE','Missing independent site policy diagnosed');
+$GLOBALS['company_fixture_admin']=true;$GLOBALS['fixture_router_error']='mad4b_company_preferred_router_expired_or_invalid_host_projection';
+$q=MAD4B_SCP_Progressive_Requirements::discover(['federated'=>true,'identity'=>'company-operation:fixture:staging:content.read','include_routing'=>true]);
+$v=$q['results'][0]['routing_preview'];
+check($v['original_route_plan']['original_error_code']===$GLOBALS['fixture_router_error']&&$v['qualification_order']['provider_observations']['original_company_router']['original_error_code']===$GLOBALS['fixture_router_error']&&!$v['authorizing']&&$v['selected_transport']===null,'Original structured error retained without execution');
+unset($GLOBALS['company_fixture_admin'],$GLOBALS['fixture_router_error']);
+
 $alternate['historical_receipts']['observed_at']=time()-1201;
 check(MAD4B_SCP_Progressive_Requirements::company_qualification_order($blocked,$alternate)['state']==='SITE_PROVIDER_PREFLIGHT_REQUIRED','Stale history not preferred evidence');
 $alternate['authorizing']=true;

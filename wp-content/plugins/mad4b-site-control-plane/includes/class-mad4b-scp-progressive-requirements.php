@@ -410,7 +410,13 @@ final class MAD4B_SCP_Progressive_Requirements {
             if(!isset($declared[$op]))return $out;
             $plan=MAD4B_Company_Central_Preferred_Router_V1::plan_for($scope['company'],$scope['environment'],$op);
             if(is_wp_error($plan)||!is_array($plan)){
-                $out['state']='ORIGINAL_ROUTER_PREFLIGHT_REQUIRED';return $out;
+                $out['state']='ORIGINAL_ROUTER_PREFLIGHT_REQUIRED';
+                if(is_wp_error($plan)){
+                    $code=$plan->get_error_code();
+                    if(is_string($code)&&preg_match('/^mad4b_company_preferred_router_[a-z0-9_]{1,100}$/D',$code))
+                        $out['original_error_code']=$code;
+                }
+                return $out;
             }
             if(($plan['contract']??'')!=='mad4b.company-central-preferred-router.v1.plan'||
                 ($plan['company_id']??'')!==$scope['company']||($plan['environment']??'')!==$scope['environment']||
@@ -438,16 +444,30 @@ final class MAD4B_SCP_Progressive_Requirements {
         $out=array('state'=>'NO_PROVIDER_CANDIDATE','preferred_preflight_provider'=>null,
             'candidates'=>array(),'authorizing'=>false,'execution_performed'=>false,
             'fresh_operation_admission_required'=>true);
-        if(($route['authorizing']??null)===false&&($route['execution_performed']??null)===false&&
-            in_array($route['state']??'',array('ROUTE_READY_REQUIRES_ORIGINAL_READ_ADMISSION','TRANSPORT_READY_WRITE_AUTHORITY_REQUIRED'),true)&&
-            is_string($route['transport_candidate']??null)&&$route['transport_candidate']!==''){
+        $route_safe=($route['authorizing']??null)===false&&($route['execution_performed']??null)===false;
+        $route_ready=in_array($route['state']??'',array('ROUTE_READY_REQUIRES_ORIGINAL_READ_ADMISSION','TRANSPORT_READY_WRITE_AUTHORITY_REQUIRED'),true);
+        $transport=is_string($route['transport_candidate']??null)&&$route['transport_candidate']!=='';
+        $expiry=$route['projection_expires_epoch']??null;
+        $fresh=$expiry===null||(is_int($expiry)&&$expiry>=time());
+        $route_reason=!$route_safe?'INVALID_NONAUTHORIZING_EVIDENCE':(!$fresh?'EXPIRED_OR_INVALID_ROUTE_PROJECTION':
+            (!$route_ready?'ORIGINAL_ROUTE_NOT_READY':(!$transport?'TRANSPORT_CANDIDATE_MISSING':'PREFLIGHT_CANDIDATE')));
+        $out['provider_observations']=array('original_company_router'=>array('qualification_state'=>$route_reason,
+            'original_state'=>$route['state']??'UNOBSERVED','original_error_code'=>$route['original_error_code']??null,
+            'authorizing'=>false));
+        if($route_reason==='PREFLIGHT_CANDIDATE'){
             $out['candidates'][]=array('provider'=>'original_company_router','transport_candidate'=>$route['transport_candidate'],
                 'basis'=>'ORIGINAL_ROUTE_PLAN','authorizing'=>false);
         }
-        if(is_array($site_plan)&&($site_plan['authorizing']??null)===false&&($site_plan['execution_performed']??null)===false&&
-            ($site_plan['provider']??'')==='company_site_operations'&&($site_plan['state']??'')==='ENROLLED_TARGET_REQUIRES_INDEPENDENT_HOST_LOCAL_READBACK'&&
-            ($site_plan['host_local_preflight_candidate']??null)===true&&($site_plan['requires_independent_host_local_wpcli_identity']??null)===true&&
-            ($site_plan['requires_original_site_policy']??null)===true){
+        $site_safe=is_array($site_plan)&&($site_plan['authorizing']??null)===false&&($site_plan['execution_performed']??null)===false&&
+            ($site_plan['provider']??'')==='company_site_operations';
+        $site_ready=$site_safe&&($site_plan['state']??'')==='ENROLLED_TARGET_REQUIRES_INDEPENDENT_HOST_LOCAL_READBACK';
+        $site_proofs=$site_ready&&($site_plan['host_local_preflight_candidate']??null)===true&&
+            ($site_plan['requires_independent_host_local_wpcli_identity']??null)===true&&($site_plan['requires_original_site_policy']??null)===true;
+        $site_reason=$site_plan===null?'PROVIDER_PLAN_NOT_OBSERVED':(!$site_safe?'INVALID_NONAUTHORIZING_EVIDENCE':
+            (!$site_ready?'ORIGINAL_SITE_PROVIDER_NOT_READY':(!$site_proofs?'SITE_PREFLIGHT_REQUIREMENTS_INCOMPLETE':'PREFLIGHT_CANDIDATE')));
+        $out['provider_observations']['company_site_operations']=array('qualification_state'=>$site_reason,
+            'original_state'=>is_array($site_plan)?($site_plan['state']??'UNOBSERVED'):'UNOBSERVED','authorizing'=>false);
+        if($site_proofs){
             $h=$site_plan['historical_receipts']??array();
             $matched=($h['state']??'')==='HISTORICAL_RECEIPT_OBSERVATION'&&($h['authorizing']??null)===false&&
                 ($h['current_execution_proven']??null)===false&&is_int($h['observed_at']??null)&&
