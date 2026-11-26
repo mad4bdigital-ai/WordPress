@@ -2,15 +2,27 @@
 /** Read-only connection qualification. No handle escapes, no transaction or mutation. */
 defined('ABSPATH') || exit;
 require_once __DIR__.'/class-mad4b-original313-option-storage-preflight.php';
+require_once __DIR__.'/class-mad4b-original313-database-endpoint-resolver.php';
 final class MAD4B_Original313_Dedicated_Session_Review_V1 {
     const CONTRACT='mad4b.original313.dedicated-session-review.v1';
     private const SQL='SELECT CONNECTION_ID() AS cid,DATABASE() AS dbname,@@hostname AS host,@@port AS port,@@server_id AS sid,VERSION() AS version,@@read_only AS ro,@@autocommit AS ac';
     private static function endpoint(string $host):array {
-        // Do not reinterpret persistent, proxy or TLS connections as plain sockets.
-        if(!preg_match('~^localhost:(/[^\x00-\x20]{1,240})$~D',$host,$match))
+        $endpoint=MAD4B_Original313_Database_Endpoint_Resolver_V1::resolve($host);
+        if($endpoint['policy']!=='local_socket_review')
             throw new RuntimeException('OPTION_SESSION_TRANSPORT_NOT_QUALIFIED');
-        return ['localhost',$match[1]];
+        return [$endpoint['host'],$endpoint['socket']];
     }
+    /** Public metadata only; never expose DB_HOST or credentials. */
+    public static function connection_profile():array {
+        if(!defined('DB_HOST')||!is_string(DB_HOST))
+            throw new RuntimeException('OPTION_SESSION_WORDPRESS_CONFIG_REQUIRED');
+        $endpoint=MAD4B_Original313_Database_Endpoint_Resolver_V1::resolve(DB_HOST);
+        return ['transport'=>$endpoint['transport'],'policy'=>$endpoint['policy'],
+            'explicit_port'=>$endpoint['port']!==null,
+            'client_flags_present'=>defined('MYSQL_CLIENT_FLAGS')&&MYSQL_CLIENT_FLAGS!==0,
+            'connection_established'=>false,'authorizing'=>false];
+    }
+
     public static function observe():array {
         global $wpdb;
         foreach(['DB_HOST','DB_NAME','DB_USER','DB_PASSWORD'] as $key)

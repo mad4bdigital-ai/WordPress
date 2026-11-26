@@ -71,6 +71,25 @@ function recovery_phase($phase){
   ck($meta['state']==='STORAGE_METADATA_MATCHED'&&$meta['innodb_base_table']&&$meta['column_contract_matched']&&$meta['full_unique_name_index'],'options physical schema matched');
   ck(!$meta['operational_transaction_ready']&&!$meta['authorizing']&&!$meta['dedicated_transaction_session_verified'],'metadata cannot authorize transaction');
   require __DIR__.'/class-mad4b-original313-dedicated-session-review.php';
+  $profile=MAD4B_Original313_Dedicated_Session_Review_V1::connection_profile();
+  ck($profile['transport']==='explicit_local_unix_socket'&&!$profile['connection_established']&&!$profile['authorizing'],'native endpoint profile without connection');
+  $resolver=MAD4B_Original313_Database_Endpoint_Resolver_V1::class;
+  foreach([
+   ['127.0.0.1:3307','loopback_tcp_ipv4','local_tcp_policy_required',3307],
+   ['[::1]:3306','loopback_tcp_ipv6','local_tcp_policy_required',3306],
+   ['::1','loopback_tcp_ipv6','local_tcp_policy_required',null],
+   ['192.0.2.10:3306','network_tcp_ipv4','network_tls_policy_required',3306],
+   ['[2001:db8::1]:3307','network_tcp_ipv6','network_tls_policy_required',3307],
+   ['db.fixture.invalid','network_tcp_dns','network_tls_policy_required',null],
+   ['localhost:3306','implicit_localhost','socket_resolution_required',3306]
+  ] as [$value,$transport,$policy,$port]){
+   $endpoint=$resolver::resolve($value);
+   ck($endpoint['transport']===$transport&&$endpoint['policy']===$policy&&$endpoint['port']===$port&&!$endpoint['authorizing'],'endpoint classification '.$transport);
+  }
+  foreach(['p:localhost:/fixture-socket/db.sock','db.fixture.invalid:65536','db.fixture.invalid:0','db.fixture.invalid:3306junk','[::g]:3306','127.0.0.999','db fixture.invalid'] as $invalid){
+   try{$resolver::resolve($invalid);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+   catch(RuntimeException $e){ck($e->getMessage()==='OPTION_SESSION_TRANSPORT_NOT_QUALIFIED','malformed or persistent endpoint denied');}
+  }
   $session=MAD4B_Original313_Dedicated_Session_Review_V1::observe();
   ck($session['state']==='DEDICATED_READ_SESSION_MATCHED'&&$session['distinct_session_verified']&&$session['same_observed_server_verified'],'dedicated connection from WordPress configuration');
   ck($session['visible_trigger_count']===0&&!$session['trigger_visibility_complete']&&!$session['trigger_policy_verified'],'trigger absence not inferred from visible metadata');
