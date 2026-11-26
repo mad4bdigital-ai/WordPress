@@ -63,6 +63,19 @@ function recovery_phase($phase){
   ck(get_option($names['certificate'],false)===false,'history stale negative cache after commit');
  }elseif($phase==='history_readback'){
   $db=connection();ck(recovery_raw($db)===$c,'history independent bytes all seven rows');$db->close();
+  require __DIR__.'/class-mad4b-original313-option-storage-preflight.php';
+  require __DIR__.'/class-mad4b-original313-receipt-only-finalizer.php';
+  require __DIR__.'/broker-diagnostic.php';
+  require __DIR__.'/class-mad4b-original313-receipt-recovery-readback.php';
+  $meta=MAD4B_Original313_Option_Storage_Preflight_V1::observe();
+  ck($meta['state']==='STORAGE_METADATA_MATCHED'&&$meta['innodb_base_table']&&$meta['column_contract_matched']&&$meta['full_unique_name_index'],'options physical schema matched');
+  ck(!$meta['operational_transaction_ready']&&!$meta['authorizing']&&!$meta['dedicated_transaction_session_verified'],'metadata cannot authorize transaction');
+  $typed=MAD4B_Original313_Receipt_Recovery_Readback_V1::observe(str_repeat('d',32),str_repeat('e',32));
+  ck(array_keys($typed['rows'])===array_keys($names)&&$typed['rows']['job']!==null&&$typed['rows']['claim']!==null
+      &&$typed['rows']['historical_job']===null&&$typed['rows']['proof']===null&&$typed['rows']['certificate']===null,'typed recovery exact original namespaces');
+  ck(!$typed['authorizing']&&!$typed['original_313_certified']&&!$typed['recovery_certificate_issued'],'typed recovery observation cannot certify');
+  try{MAD4B_Original313_Receipt_Recovery_Readback_V1::observe(str_repeat('d',32),str_repeat('d',32));throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+  catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_RECEIPT_OBSERVATION_SCOPE_INVALID','typed same job denied');}
   $observed=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);
   $expected=MAD4B_Original313_Receipt_Recovery_Storage_Transition_V1::review('certificate_append',$b,$c,$c);
   ck($observed['rows']===$expected['after']&&!$observed['authorizing']&&!$observed['cache_used'],'history shared source writer readback');
