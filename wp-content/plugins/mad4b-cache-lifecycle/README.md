@@ -97,3 +97,21 @@ scope and transaction ownership, cache effects, and receipt verification.
 The callback is synthetic, not LiteSpeed. Ambiguous commit, concurrent
 claims and actual tenant dependency coverage remain open. No live data,
 authority, cache configuration or installation changed.
+
+### Original transaction ownership acceptance
+
+The atomic-route fixture now uses the actual Control Plane schema, topology
+and database transaction guard for begin, observation, commit and rollback.
+All 59 real-engine checks passed. The guard retains the original writer
+topology and connection fingerprint internally, rejects altered lease
+topology/fingerprint, and exposes a non-authorizing observation of the active
+owned transaction without returning its token. Existing guard and topology
+hermetic suites also passed. The fixture separately checks that the synthetic
+WordPress postmeta and options tables are InnoDB; the governance guard's
+storage scope remains the existing outbox table, not a new certified
+commercial storage scope. The fixture SQL is not a deployed writer.
+No operation manifest, authority policy, approval, runtime provider admission
+or live data was changed. A production owner operation still needs exact
+commercial scope and physical table qualification, atomic intent persistence
+through its admitted transaction, independent receipts, and actual provider
+delivery. No live release is claimed.

@@ -29,6 +29,14 @@ if($phase==='seed'){
 }
 wp_installing(false);
 require ABSPATH.'wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php';
+foreach(['database-topology','database-transaction-guard','resource-constraint-set','schema'] as $n)
+ require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
+$guard=MAD4B_SCP_Database_Transaction_Guard::class;
+if($phase==='seed'){
+ $installed=MAD4B_SCP_Schema::install_or_upgrade();
+ ck($installed===true,'original governance schema installed in fixture');
+}
+
 [$id,$mid]=get_option('fixture_atomic_ids');
 $key=$c::key($url);
 $observer=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
@@ -44,12 +52,19 @@ $hook=static function()use($c,$url,$key){
   update_option('fixture_delivery_calls',1+(int)get_option('fixture_delivery_calls'),false);
  });
 };
-$exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,$mid,$field,$url,$key){
+$exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,$mid,$field,$url,$key,$guard){
  // Fixture-only SQL, fixed synthetic row and known fixture database. No runtime write adapter.
  $original=$state($observer);
  $intent=$c::build_route_intents([$url],'fixture_atomic_change');
  ck(count($intent)===1&&$intent[$key]['delivery_state']==='READY'&&$state($observer)===$original,'shared builder has no persistent effect');
- ck($wpdb->query('START TRANSACTION')!==false,'fixture transaction starts');
+ $lease=$guard::begin('fixture_atomic_route',['outbox'],true);
+ if(is_wp_error($lease))throw new RuntimeException($lease->get_error_code().':'.$lease->get_error_message());
+ ck(is_array($lease),'original transaction guard owns fixture transaction');
+ $obs=$guard::observe_owned_transaction($lease);
+ ck(is_array($obs)&&$obs['owned_transaction_active']&&!$obs['authorizing'],'original owned transaction observed');
+ $wrong=$lease;$wrong['connection_fingerprint']=str_repeat('0',64);
+ ck(is_wp_error($guard::observe_owned_transaction($wrong)),'altered lease rejected');
+
  try{
   $n=$wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE meta_id=%d AND post_id=%d AND BINARY meta_key=BINARY %s AND BINARY meta_value=BINARY %s",serialize($to),$mid,$id,$field,serialize($from)));
   if($n!==1)throw new RuntimeException('fixture exact preimage mismatch');
@@ -61,10 +76,13 @@ $exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,
   if($wpdb->update($wpdb->options,['option_value'=>serialize($next)],['option_name'=>$c::OPTION])!==1)throw new RuntimeException('fixture ledger failure');
   ck($state($observer)===$original,'independent connection sees neither uncommitted change');
   if($fault==='ledger')throw new RuntimeException('injected fixture ledger failure');
-  ck($wpdb->query('COMMIT')!==false,'both fixture state changes commit');
+  $obs=$guard::observe_owned_transaction($lease);
+ ck(is_array($obs)&&$obs['connection_fingerprint']===$lease['connection_fingerprint'],'original writer and transaction still bound');
+ ck($guard::commit($lease)===true,'original guard commits both fixture state changes');
+ ck(is_wp_error($guard::observe_owned_transaction($lease)),'completed lease cannot be observed as active');
   ck($state($observer)===[serialize($to),serialize($next)],'independent connection observes both committed changes');
  }catch(Throwable $e){
-  if((string)$wpdb->get_var('SELECT @@in_transaction')==='1')$wpdb->query('ROLLBACK');
+  if((string)$wpdb->get_var('SELECT @@in_transaction')==='1')ck($guard::rollback($lease)===true,'original guard rolls back fixture transaction');
   if($fault===''||$e->getMessage()!=='injected fixture '.$fault.' failure')throw $e;
   ck($state($observer)===$original,'both fixture state changes rolled back '.$fault);
  }

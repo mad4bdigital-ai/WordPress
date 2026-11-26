@@ -97,7 +97,20 @@ $wrong['token'] = str_repeat( '0', 32 );
 $wrong_commit = MAD4B_SCP_Database_Transaction_Guard::commit( $wrong );
 $check( 'mad4b_database_transaction_ownership_invalid' === $code( $wrong_commit ), 'wrong ownership token committed transaction' );
 $check( 1 === $GLOBALS['wpdb']->state, 'wrong ownership token changed transaction state' );
+$observation = MAD4B_SCP_Database_Transaction_Guard::observe_owned_transaction( $lease );
+$check( is_array( $observation ) && $observation['owned_transaction_active'] && !$observation['authorizing'] && !isset($observation['token']), 'owned observation not authorizing' );
+$wrong = $lease;$wrong['database_topology']['connection_fingerprint'] = str_repeat('d',64);
+$check( 'mad4b_database_transaction_ownership_invalid' === $code(MAD4B_SCP_Database_Transaction_Guard::observe_owned_transaction($wrong)), 'modified topology was accepted' );
+$check( 'mad4b_database_transaction_ownership_invalid' === $code(MAD4B_SCP_Database_Transaction_Guard::commit($wrong)), 'modified topology committed' );
+$wrong = $lease;$wrong['connection_fingerprint'] = str_repeat('d',64);
+$check( 'mad4b_database_transaction_ownership_invalid' === $code(MAD4B_SCP_Database_Transaction_Guard::rollback($wrong)), 'modified fingerprint rolled back' );
+$check( 1 === $GLOBALS['wpdb']->state, 'invalid lease changed transaction state' );
+MAD4B_SCP_Database_Topology::$fingerprint = str_repeat('d',64);
+$check( 'mad4b_database_topology_writer_changed' === $code(MAD4B_SCP_Database_Transaction_Guard::observe_owned_transaction($lease)), 'writer change was accepted' );
+MAD4B_SCP_Database_Topology::$fingerprint = str_repeat('b',64);
 $check( true === MAD4B_SCP_Database_Transaction_Guard::commit( $lease ), 'owned transaction could not commit' );
+$check( 'mad4b_database_transaction_ownership_invalid' === $code(MAD4B_SCP_Database_Transaction_Guard::observe_owned_transaction($lease)), 'completed lease reused' );
+
 $check( 0 === $GLOBALS['wpdb']->state, 'commit did not leave transaction state clean' );
 
 $lease = MAD4B_SCP_Database_Transaction_Guard::begin( 'rollback', array( 'operation_heads' ), false );
