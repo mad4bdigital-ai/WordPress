@@ -385,6 +385,71 @@ final class MAD4B_SCP_Resource_Dependencies {
 			'count_effect_verified'=>false,'effect_closure_verified'=>false,'snapshot_certified'=>false,
 			'cache_invalidation_authorized'=>false,'execution_ready'=>false,'authorizing'=>false];
 	}
+	/** Pre-create type candidates: no destination ID or binding is invented. */
+	public static function observe_registered_creation_impact(string $ability,array $selectors){
+		require_once __DIR__.'/class-mad4b-scp-progressive-operation-discovery.php';
+		$b=MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact($ability);
+		if(!$b||$b['selector_kind']!=='post_creation'||count($selectors)!==1||
+			!is_string($type=$selectors[$b['type_parameter']]??null)||
+			is_wp_error(rest_validate_value_from_schema($type,$b['type_schema'],$b['type_parameter']))||
+			!preg_match('/^[a-z0-9_-]{1,20}$/D',$type)||!post_type_exists($type))
+			return new WP_Error('dependency_creation_input_invalid','Exact registered creation type required.');
+		$derived=self::inspect_definition_consumers(['posts::'.$type]);
+		if(is_wp_error($derived))return $derived;
+		if(!post_type_exists($type)||$b!==MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact($ability))
+			return new WP_Error('dependency_instance_changed','Creation declaration changed.');
+		return ['contract'=>'mad4b.resource-creation-impact.v1','ability'=>$ability,'registered_impact_binding'=>$b,
+			'state'=>'CREATION_TYPE_CANDIDATES','post_type'=>$type,'resource_id'=>null,'binding'=>null,
+			'definition_observation'=>$derived,'effect_closure_verified'=>false,'execution_ready'=>false,'authorizing'=>false];
+	}
+	/** Observe a supplied original rollback target. It is not a verified
+	 * journal target or proof that the requested operation created the row. */
+	public static function observe_registered_creation_identity(string $ability,array $target){
+		global $wpdb;
+		require_once __DIR__.'/class-mad4b-scp-progressive-operation-discovery.php';
+		$b=MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact($ability);
+		$invalid=static fn()=>new WP_Error('dependency_creation_identity_invalid','Exact original creation target required.');
+		if(!$b||$b['selector_kind']!=='post_creation'||count($target)!==3||
+			($target['kind']??null)!==$b['target_kind']||!is_string($type=$target['post_type']??null)||
+			!preg_match('/^[a-z0-9_-]{1,20}$/D',$type)||!post_type_exists($type)||
+			is_wp_error(rest_validate_value_from_schema($type,$b['type_schema'],$b['type_parameter']))||
+			!is_string($binding=$target['binding']??null)||!preg_match('/^[a-f0-9]{64}$/D',$binding))return $invalid();
+		$guard='MAD4B_SCP_Database_Transaction_Guard';$schema='MAD4B_SCP_Schema';
+		$hold=static fn()=>new WP_Error('dependency_creation_identity_unavailable','Physical creation identity unavailable or ambiguous.');
+		if(!is_callable([$guard,'assert_no_external_transaction'])||$guard::assert_no_external_transaction()!==true||
+			!is_callable([$schema,'wordpress_term_resource_storage_status']))return $hold();
+		$before=$schema::wordpress_term_resource_storage_status();
+		if(empty($before['ready']))return $hold();
+		$lease=$guard::begin('resource_creation_identity',['outbox'],true);
+		if(is_wp_error($lease))return $hold();
+		$result=null;$closed=false;
+		try{
+			$read=static function()use($wpdb,$b,$type,$binding,$guard,$lease){
+				$key=$b['binding_meta_key'];
+				$rows=$wpdb->get_results($wpdb->prepare("SELECT m.meta_id,m.post_id,p.ID,p.post_type FROM {$wpdb->postmeta} m LEFT JOIN {$wpdb->posts} p ON p.ID=m.post_id WHERE m.meta_key=%s AND BINARY m.meta_key=BINARY %s AND BINARY m.meta_value=BINARY %s ORDER BY m.meta_id LIMIT 2",$key,$key,$binding),ARRAY_A);
+				if($wpdb->last_error||!is_array($rows)||count($rows)>1)return null;
+				if(!$rows)return ['state'=>'NO_EXACT_BINDING_ROW_OBSERVED','resource_id'=>null];
+				$r=$rows[0];
+				if(!isset($r['ID'])||(string)$r['post_id']!==(string)$r['ID']||$r['post_type']!==$type||
+					!preg_match('/^[1-9][0-9]{0,9}$/D',(string)$r['ID']))return null;
+				// Refuse multiple values of the same binding key on the resolved post.
+				$ids=$wpdb->get_col($wpdb->prepare("SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s LIMIT 2",(int)$r['ID'],$key));
+				if($wpdb->last_error||!is_array($ids)||count($ids)!==1||(string)$ids[0]!==(string)$r['meta_id']||
+					is_wp_error($guard::observe_owned_transaction($lease)))return null;
+				return ['state'=>'EXACT_BINDING_ROW_OBSERVED','resource_id'=>(string)$r['ID'],'binding_row_id'=>(string)$r['meta_id']];
+			};
+			$result=$read();if($result!==$read())$result=null;
+			$after=$schema::wordpress_term_resource_storage_status();
+			if(empty($after['ready'])||$before['observation_sha256']!==$after['observation_sha256']||
+				is_wp_error($guard::observe_owned_transaction($lease)))$result=null;
+		}catch(Throwable $e){$result=null;}
+		finally{$closed=$guard::rollback($lease)===true;}
+		if(!$closed||$result===null||$b!==MAD4B_SCP_Progressive_Operation_Discovery::observe_registered_impact($ability))return $hold();
+		$out=['contract'=>'mad4b.resource-creation-identity-observation.v1','ability'=>$ability,
+			'registered_impact_binding'=>$b,'post_type'=>$type,'binding'=>$binding,'journal_target_verified'=>false,
+			'absence_certified'=>false,'effect_closure_verified'=>false,'snapshot_certified'=>false,'execution_ready'=>false,'authorizing'=>false]+$result;
+		$out['observation_sha256']=hash('sha256',serialize($out));return $out;
+	}
 	private static function prioritize_meta_consumers(array $out,array $items,string|array $key) {
 		$perKey=[];$ids=[];$cached=[];
 		foreach((array)$key as $field){

@@ -115,7 +115,9 @@ final class MAD4B_SCP_Core_Content_Modeling_Adapter extends MAD4B_SCP_Adapter_Ba
 				'content',
 				false,
 				true,
-				false
+				false,
+				'post_creation',
+				array('type_parameter'=>'post_type','binding_meta_key'=>self::POST_BINDING_META,'target_kind'=>'post-create')
 			);
 		}
 
