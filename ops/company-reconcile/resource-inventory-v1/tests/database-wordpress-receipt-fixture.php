@@ -1,7 +1,7 @@
 <?php
 /** Disposable acceptance only. No live credentials, endpoints or authority. */
 if(PHP_SAPI!=='cli'||__DIR__!=='/fixture-wp'||file_exists(__DIR__.'/wp-config.php')||
-   !file_exists('/fixture-socket/db.sock')||defined('ABSPATH')||!in_array($argv[1]??'', ['seed','commit','reconcile','readback','stale_reader','race_readback','repair','outage_reader','history_seed','history_commit','history_readback'],true))
+   !file_exists('/fixture-socket/db.sock')||defined('ABSPATH')||!in_array($argv[1]??'', ['seed','commit','reconcile','readback','stale_reader','race_readback','repair','outage_reader','history_seed','history_commit','history_holder','history_contender','history_readback'],true))
     throw new RuntimeException('ISOLATED_FIXTURE_REQUIRED');
 define('ABSPATH',__DIR__.'/');
 define('DB_NAME','resource_fixture');define('DB_USER','root');define('DB_PASSWORD','');

@@ -25,7 +25,7 @@ function recovery_raw($db,$lock=false){
  }
  return $out;
 }
-function recovery_append($phase,$before,$after,$inject=false){
+function recovery_append($phase,$before,$after,$inject=false,$observe_wait=false){
  global $wpdb;
  if($wpdb->options!=='fixture_options'||MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)
   throw new RuntimeException('FIXTURE_SCOPE_CHANGED');
@@ -48,6 +48,16 @@ function recovery_append($phase,$before,$after,$inject=false){
     $st=$db->prepare("INSERT INTO fixture_options(option_name,option_value,autoload) VALUES (?,?,'off')");
     $st->bind_param('ss',$name,$v);$st->execute();$st->close();
     if($inject)throw new RuntimeException('FIXTURE_RECOVERY_ROLLBACK');
+    if($observe_wait){
+     echo "GATE_READY=history_holder_locked\n";flush();
+     $deadline=microtime(true)+12;
+     do{
+      $wait=$db->query('SELECT COUNT(*) FROM information_schema.INNODB_LOCK_WAITS w JOIN information_schema.INNODB_TRX t ON t.trx_id=w.blocking_trx_id WHERE t.trx_mysql_thread_id=CONNECTION_ID()')->fetch_row();
+      if((int)$wait[0]===1)break;
+      usleep(200000);
+     }while(microtime(true)<$deadline);
+     ck((int)$wait[0]===1,'history engine observed concurrent lock wait');
+    }
    }
    if($db->query('SELECT CONNECTION_ID() AS id,DATABASE() AS db,@@hostname AS host,@@port AS port,@@read_only AS ro,@@autocommit AS ac')->fetch_assoc()!==$session)
     throw new RuntimeException('FIXTURE_WRITER_CHANGED');
@@ -70,7 +80,11 @@ function recovery_phase($phase){
   $db=connection();ck(recovery_raw($db)===$a,'history exact rollback');$db->close();
   ck(recovery_append('proof_ingest',$a,$b)==='COMMITTED','history proof committed');
   ck(recovery_append('proof_ingest',$a,$b)==='ALREADY_MATCHED','history proof exact replay');
-  ck(recovery_append('certificate_append',$b,$c)==='COMMITTED','history certificate committed');
+  ck(get_option($names['proof'],false)===false,'history stale proof negative cache after commit');
+ }elseif($phase==='history_holder'){
+  ck(recovery_append('certificate_append',$b,$c,false,true)==='COMMITTED','history first writer committed');
+ }elseif($phase==='history_contender'){
+  ck(recovery_append('certificate_append',$b,$c)==='ALREADY_MATCHED','history second writer recognized committed certificate');
   ck(get_option($names['certificate'],false)===false,'history stale negative cache after commit');
  }elseif($phase==='history_readback'){
   $db=connection();ck(recovery_raw($db)===$c,'history independent bytes all seven rows');$db->close();

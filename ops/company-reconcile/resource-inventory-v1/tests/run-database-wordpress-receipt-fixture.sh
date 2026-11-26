@@ -73,6 +73,13 @@ run_phase readback
 grep -Fxq 'RESULT=ISOLATED_WP_PERSISTENT_CACHE_RECEIPT_VERIFIED' "$t/readback.log"
 run_phase history_seed
 run_phase history_commit
+reader_started=1
+run_phase history_holder --name "$reader_name" &
+reader_pid=$!
+wait_ready history_holder history_holder_locked
+run_phase history_contender
+wait "$reader_pid"
+reader_started=0
 run_phase history_readback
 grep -Fxq 'RESULT=ISOLATED_HISTORICAL_RECEIPT_STORAGE_VERIFIED' "$t/history_readback.log"
 reader_started=1
