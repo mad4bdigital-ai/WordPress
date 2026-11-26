@@ -343,6 +343,15 @@ function recovery_phase($phase){
    ck($expanded['linked_observation_state']==='LINKED_DEPENDENCIES_INCOMPLETE'
       &&count($expanded['linked_issues'])===3&&!$expanded['authority_verified']&&!$expanded['write_transaction_bound'],
       $env.' linked missing dependencies remain nonauthorizing');
+   require_once __DIR__.'/class-mad4b-original313-dependency-summary.php';
+   require_once __DIR__.'/class-mad4b-original313-provider-runtime-review.php';
+   $summary=MAD4B_Original313_Dependency_Summary_V1::summarize($dedicated+['direct_option_scope_observed'=>false],
+       ['sampled_option_view_matched'=>false],$expanded,null,MAD4B_Original313_Provider_Runtime_Review_V1::observe());
+   ck($summary['state']==='DEPENDENCY_OBSERVATIONS_INCOMPLETE'
+      &&$summary['families']['linked_storage']==='INCOMPLETE'&&$summary['families']['user_storage']==='UNAVAILABLE'
+      &&$summary['families']['provider_descriptor']==='INCOMPLETE'&&!$summary['execution_ready'],
+      $env.' combined diagnostics preserve missing linked user and provider evidence');
+
    $resolved=$graph->invoke(null,$fullNames,$scopeProof,$parents);
    ck(count($resolved['names'])===count($fullNames)+2
       &&array_intersect_key($resolved['names'],$fullNames)===$fullNames,$env.' dynamic scope retains all original roles and adds distinct pair');
