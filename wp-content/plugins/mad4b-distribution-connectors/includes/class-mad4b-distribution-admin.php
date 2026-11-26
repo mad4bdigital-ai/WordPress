@@ -9,7 +9,9 @@ final class MAD4B_Distribution_Admin_V1 {
         add_action('admin_enqueue_scripts', [__CLASS__, 'enqueue']);
     }
 
-    public static function enqueue(string $hook): void {
+    public static function enqueue(?string $hook = null): void {
+        // admin_enqueue_scripts may fire without a page hook outside the
+        // canonical admin.php screen. Such calls must be harmless.
         if ($hook !== 'tools_page_' . self::PAGE || !current_user_can('manage_options')) return;
         $root = dirname(__DIR__);
         $css = $root . '/assets/distribution-console.css';
