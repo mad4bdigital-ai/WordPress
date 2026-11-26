@@ -49,6 +49,15 @@ measure(){
  printf 'foreign_keys=%s\n' "$(q "$db" -e "SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE();")"
  printf 'table_count=%s\n' "$(q "$db" -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE();")"
 }
+# Optional timing evidence uses the same monotonic host clock for all
+# observations. Existing strict capture logs are unchanged by default.
+fence_event(){
+ if [[ "${3:-}" == timed ]];then
+  local tick
+  read -r tick _ </proc/uptime
+  printf 'FENCE %s %s %s\n' "$1" "$2" "$tick" >&2
+ fi
+}
 case "$1" in
  capture)
  q <<'SQL'
@@ -67,13 +76,19 @@ SQL
  printf '%s\n' 'SET SESSION lock_wait_timeout=2;' 'BACKUP STAGE START;' 'BACKUP STAGE BLOCK_DDL;' 'SELECT CONNECTION_ID();' >&3
  read -r -t 3 session <&4
  [[ "$session" =~ ^[0-9]+$ ]]
+ fence_event ACQUIRED "$session" "${3:-}"
  before=$(measure fixture_origin "${2:-}")
+ fence_event PRE_CAPTURE_CHECK "$session" "${3:-}"
  timeout 10 mariadb-dump --no-defaults --socket="$sock" -uroot --single-transaction --quick --skip-lock-tables --skip-triggers --skip-comments fixture_origin parent child | gzip -6 >/tmp/fixture.sql.gz
+ fence_event CAPTURE_COMPLETE "$session" "${3:-}"
  after=$(measure fixture_origin "${2:-}")
  [[ "$before" == "$after" ]]
- printf '%s\n' 'SELECT CONNECTION_ID();' 'BACKUP STAGE END;' 'SELECT CONNECTION_ID();' >&3
+ printf '%s\n' 'SELECT CONNECTION_ID();' >&3
  read -r -t 3 observed <&4
+ fence_event POST_CAPTURE_CHECK "$observed" "${3:-}"
+ printf '%s\n' 'BACKUP STAGE END;' 'SELECT CONNECTION_ID();' >&3
  read -r -t 3 released <&4
+ fence_event RELEASED "$released" "${3:-}"
  [[ "$observed" == "$session" && "$released" == "$session" ]]
  exec 3>&-
  exec 4<&-

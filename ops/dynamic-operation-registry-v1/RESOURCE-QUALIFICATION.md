@@ -68,3 +68,13 @@ capture window. This is source-only signature and consistency verification:
 it is not independent live observation, provider enrollment, execution
 authority or a Central 313 receipt. No signer or finalizer is installed.
 The legacy worker continues to reject this native database operation.
+
+The fixed no-argument `tests/run-signed-database-fixture.py` exercises
+the typed evidence verifier with an actual disposable network-isolated
+MariaDB backup and a distinct restored instance. It uses measured
+monotonic fence events and the real artifact and per-table hashes from
+the lab. The authority timeline is replayed after capture with fresh
+ephemeral fixture keys; the WordPress endpoint and schema projection
+are synthetic. This is not a live pre-capture authorization, a native
+313 receipt, a real WordPress census, or deployment. No live signer or
+company database is contacted.

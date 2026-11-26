@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run only the fixed synthetic backup/restore lab in disposable containers."""
-import hashlib,json,os,re,subprocess,sys,tempfile
+import hashlib,json,os,re,subprocess,sys,tempfile,time
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from database_restore_scope_review import review_fixture
@@ -11,7 +11,7 @@ LAB=Path(__file__).with_name('database-independent-restore-lab.sh')
 IMAGE='mariadb:11.8.9'
 CID=re.compile(r'[a-f0-9]{64}')
 
-def run_fixture(directory):
+def run_fixture(directory,*,timed=False):
     script=LAB.read_bytes()
     image=subprocess.check_output([DOCKER,'image','inspect',IMAGE,'--format','{{.Id}}'],timeout=10,text=True).strip()
     if not re.fullmatch(r'sha256:[a-f0-9]{64}',image):
@@ -22,6 +22,7 @@ def run_fixture(directory):
               '--memory','768m','--tmpfs','/var/lib/mysql:rw,size=384m',
               '--cidfile',str(cidfile),'--entrypoint','/bin/bash','-i',image]
         args+=['-s','capture','per-table'] if phase=='capture' else ['-c',script.decode(),'lab','restore','per-table']
+        if timed and phase=='capture':args+=['timed']
         try:
             source_args={"input":script} if phase=="capture" else {"stdin":stdin}
             subprocess.run(args,**source_args,stdout=stdout,stderr=stderr,timeout=40,check=True)
@@ -46,9 +47,19 @@ def run_fixture(directory):
     def restore_adapter(inp):
         with (directory/'restore.log').open('xb') as out,(directory/'restore-error.log').open('xb') as err:
             return invoke('restore',inp,out,err)
+    started=time.monotonic()
     source,verified_artifact=capture(directory,capture_adapter)
+    captured=time.monotonic()
     restored=restore(directory,verified_artifact,restore_adapter)
-    result=review_fixture((directory/'capture.log').read_bytes(),(directory/'restore.log').read_bytes(),
+    finished=time.monotonic()
+    capture_log=(directory/'capture.log').read_bytes()
+    if timed:
+        from database_fixture_fence_timing import split_timing
+        capture_log,timing=split_timing(capture_log,captured-started)
+        with (directory/'fence-timing.json').open('x') as f:
+            json.dump({'events':timing,'capture_runtime_seconds':captured-started,
+                       'restore_runtime_seconds':finished-captured},f,sort_keys=True)
+    result=review_fixture(capture_log,(directory/'restore.log').read_bytes(),
                           source,restored,artifact)
     result.update({'lab_source_sha256':hashlib.sha256(script).hexdigest(),
                    'image_id':image,'capture_container_id':source,'restore_container_id':restored,
