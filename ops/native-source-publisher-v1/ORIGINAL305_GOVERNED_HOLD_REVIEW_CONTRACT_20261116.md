@@ -56,3 +56,20 @@ existing observer publishes basic telemetry only. Publishing the newer
 review UI and completing its independently authorized incident workflow
 are still necessary. No attempt to clear a HOLD, sign a lease or modify
 live telemetry is made by this reader.
+
+### Control Plane 0.4.130 interface acceptance
+
+The previously built deterministic 0.4.130 package at source
+fb81108d30c570d6f38f0941948c60055538c19f contains the incident review
+interface byte-for-byte as in the integration source. Its stored QA31
+source parity report remains blocked; that historical report is not a
+fresh publication verdict.
+
+`test_original305_interface_preflight.php` exercises the actual source
+interface in an isolated PHP fixture. The current-registry observation
+is useful diagnostics but does not satisfy the historical registry
+admission check. An exact request with valid diagnostic prerequisites
+does not create a ticket, sign an approval or close an incident. Existing
+browser and independent-review requirements are unchanged. This test
+does not claim live REST or browser acceptance. No Control Plane
+package content is changed by this test.
