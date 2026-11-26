@@ -43,14 +43,22 @@ def release_review(manifest,candidate,live_bytes,catalog):
             'source_publisher_release_required':state!='SOURCE_ALREADY_INSTALLED',
             'release_authorized':False,'installation_performed':False}
 
-def policy_review(registry,router,policy,probe_hash):
+def policy_review(registry,router,policy,probe_hash,*,host_policy=None,local_bindings=None):
+    from database_inventory import local_binding_matches
     rows=[]
     for target,identity in sorted(registry.items()):
         if identity.get('environment') not in ('staging','production'):continue
         row={'target':target,'environment':identity['environment'],'operation':OP,
              'providers':[],'authorizing':False,'policy_mutated':False}
         scope=policy.get('targets',{}).get(target)
-        if (not isinstance(scope,dict) or target!=identity.get('company','')+':'+identity['environment']
+        local_scope=(host_policy or {}).get('scopes',{}).get(target)
+        local_binding=(local_bindings or {}).get(target)
+        if ((host_policy or {}).get('revoked') is False
+            and target==identity.get('company','')+':'+identity['environment']
+            and identity.get('site_uuid') and identity.get('origin')
+            and local_binding_matches(identity,local_scope,local_binding)):
+            row.update(state='ORIGINAL_LOCAL_PROVIDER_REGISTERED',providers=['original_local_wpcli'])
+        elif (not isinstance(scope,dict) or target!=identity.get('company','')+':'+identity['environment']
             or any(scope.get(k)!=identity.get(v) for k,v in
                     (('site_uuid','site_uuid'),('canonical_origin','origin'),('environment','environment')))):
             row['state']='ORIGINAL_TARGET_NOT_MATCHED'
@@ -85,7 +93,9 @@ def main():
     catalog=ownership.checked_host_catalog()
     release=release_review(manifest,candidate,trusted_bytes(LIVE),catalog)
     original=live.local_operator().original_router()
-    rows=policy_review(live.registered_environments(),original,original.load(),manifest['database_probe_sha256'])
+    reader,host_policy=live.host_reader()
+    rows=policy_review(live.registered_environments(),original,original.load(),manifest['database_probe_sha256'],
+                       host_policy=host_policy,local_bindings=live.local_bindings(reader))
     print(json.dumps({'contract':'mad4b.database.remote-router-release-review.v1',
                      'release':release,'targets':rows,'authorizing':False,
                      'mutation_performed':False},sort_keys=True))

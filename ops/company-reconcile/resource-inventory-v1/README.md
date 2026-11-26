@@ -607,3 +607,13 @@ original scope and allowlist remain authoritative. No fallback occurs
 after dispatch. The source candidate and reproducible single-file package
 do not install or modify any live policy, credentials or grants. Remote
 backup execution and independent database verification remain unimplemented.
+
+`database_inventory.py` now selects the original local WP-CLI metadata
+reader or the typed remote router based on exact registered host/runtime
+capabilities. It exposes the same metadata-only observation contract for
+Staging and Production, rechecks the local scope and binding after reading,
+and never falls back after a failed read. Local WordPress metadata is not
+independent native SQL proof or backup authority. The release readiness
+review now includes the existing local native registry rather than treating
+local companies as missing remote router registrations. The original
+remote router still requires source publication and per-target admission.

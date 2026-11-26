@@ -50,3 +50,17 @@ class ReleaseReadiness(unittest.TestCase):
             scope['database_schema_inventory_read']={'operation':d.OP,'enabled':True,'probe_sha256':'a'*64}
         self.assertEqual({r['state'] for r in d.policy_review(self.registry,self.router,self.policy,'a'*64)},
                          {'DATABASE_POLICY_PRESENT'})
+
+    def test_local_runtime_not_reported_as_missing_remote_registration(self):
+        key='fixture:production'
+        self.policy['targets'].pop(key)
+        scope={'allow_operator':True}
+        binding={'site_uuid':'production','canonical_origin':'https://production.test',
+                 'target_container':'fixture'}
+        rows=d.policy_review(self.registry,self.router,self.policy,'a'*64,
+                             host_policy={'revoked':False,'scopes':{key:scope}},
+                             local_bindings={key:binding})
+        row=next(r for r in rows if r['target']==key)
+        self.assertEqual(row['state'],'ORIGINAL_LOCAL_PROVIDER_REGISTERED')
+        self.assertNotIn('proposed_operation_binding',row)
+        self.assertEqual(row['providers'],['original_local_wpcli'])
