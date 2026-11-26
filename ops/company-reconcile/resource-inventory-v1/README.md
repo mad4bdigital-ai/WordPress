@@ -43,6 +43,19 @@ The fixture intercepted set_request and edit_item. It proves request mapping;
 database persistence, hooks, target vendor version parity, independent
 readback after save and rollback are outside this result.
 
+### Persisted taxonomy field rehearsal (2026-11-26)
+
+A disposable WordPress install and MariaDB 11.8.9 on an internal Docker
+network held the single good-for taxonomy row read from All Royal Egypt
+staging. Only JetEngine (Tours.dev version 3.8.15.2) was activated. The
+native edit endpoint saved the source excerpt descriptor with local editor
+ID 1. A fresh WP-CLI process found exactly one field and only meta_fields
+differed from the target preimage. A second pass recognized the field and
+skipped saving. The native endpoint restored the empty field list; a fresh
+read matched every original taxonomy column. The fixture was removed.
+This covers database persistence and row restoration in isolation. Site
+hooks, target version 3.9.0 and concurrent live writers were not exercised.
+
 ### Exact definition and database-schema review
 
 The comparison includes a per-definition additive review bound to source and
