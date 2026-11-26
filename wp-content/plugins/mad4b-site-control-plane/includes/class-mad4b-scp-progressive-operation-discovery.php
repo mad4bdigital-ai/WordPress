@@ -993,6 +993,28 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         }
         return $rows;
     }
+    /** Source-declared parameter roles, checked against the original schema.
+     * No provider qualification, permission decision or input construction. */
+    private static function registered_meta_input_roles($meta,$schema,array $binding):?array {
+        $r=$meta['metadata_input_roles']??null;
+        if(isset($binding['field_map'])||!is_array($r)||count($r)!==7||($r['contract']??null)!=='mad4b.metadata-input-roles.v1'||
+            !in_array($r['effect']??null,['set','delete'],true)||($r['hash_contract']??null)!=='sha256_wp_json_encode_value')return null;
+        $props=$schema['properties']??[];$required=$schema['required']??[];
+        $seen=[$binding['id_parameter'],$binding['key_parameter']];
+        foreach(['value_parameter','expected_value_sha256_parameter','existence_parameter','create_parameter'] as $role){
+            if(!array_key_exists($role,$r))return null;
+            $p=$r[$role];if($p===null)continue;
+            if(!is_string($p)||in_array($p,$seen,true)||!is_array($props[$p]??null))return null;
+            $seen[]=$p;
+        }
+        $v=$r['value_parameter'];$h=$r['expected_value_sha256_parameter'];$e=$r['existence_parameter'];$c=$r['create_parameter'];
+        if(($r['effect']==='set')!==($v!==null)||($v!==null&&(!in_array($v,$required,true)||is_wp_error(rest_validate_value_from_schema('fixture',$props[$v],$v))))||
+            $h===null||($props[$h]['type']??null)!=='string'||is_wp_error(rest_validate_value_from_schema(str_repeat('a',64),$props[$h],$h))||
+            ($e===null&&$c===null)||($e!==null&&(($props[$e]['type']??null)!=='boolean'||!in_array($e,$required,true)))||
+            ($c!==null&&(($props[$c]['type']??null)!=='boolean'||($props[$c]['default']??null)!==false||$r['effect']!=='set'))||
+            array_diff($required,$seen))return null;
+        return $r+['roles_sha256'=>hash('sha256',serialize([$binding['registration_sha256'],$r])),'runtime_semantics_verified'=>false,'authorizing'=>false];
+    }
     /** Describe registered input requirements without constructing mutation input.
      * Parameter names and requiredness are not proof of write semantics. */
     public static function observe_meta_field_input_shapes(int $id,string $key):array {
@@ -1021,9 +1043,18 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
                 'selector_scope'=>isset($b['field_map'])?'fixed_key_group':'single_key',
                 'identity_parameters'=>$selectorNames,'required_nonidentity_parameters'=>$missing,
                 'optional_nonidentity_parameters'=>$optional,'additional_properties_allowed'=>($schema['additionalProperties']??true)!==false,
+                'declared_input_roles'=>self::registered_meta_input_roles($a->get_meta(),$schema,$b),
                 'repair_input_generated'=>false,'authorizing'=>false];
         }
         if($refs!==self::observe_meta_field_review_bindings($id,$key)){$out['state']='REGISTRATION_CHANGED';return $out;}
+        $fresh=wp_get_abilities();
+        foreach($rows as $row){
+            $a=$fresh[$row['ability']]??null;
+            if(!is_object($a)||!is_callable([$a,'get_meta'])||!is_callable([$a,'get_input_schema'])){$out['state']='REGISTRATION_CHANGED';return $out;}
+            $schema=$a->get_input_schema();$meta=$a->get_meta();$binding=self::registered_impact_binding($meta,$schema);
+            if(!$binding||$binding['registration_sha256']!==$row['registration_sha256']||
+                self::registered_meta_input_roles($meta,$schema,$binding)!==$row['declared_input_roles']){$out['state']='REGISTRATION_CHANGED';return $out;}
+        }
         $out['state']=$rows?'REGISTERED_INPUT_SHAPES_OBSERVED':'NO_REGISTERED_INPUT_SHAPES';$out['operations']=$rows;
         $out['review_sha256']=hash('sha256',serialize($out));return $out;
     }

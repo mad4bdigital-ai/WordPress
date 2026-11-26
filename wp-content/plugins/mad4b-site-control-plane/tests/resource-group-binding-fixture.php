@@ -377,8 +377,17 @@ check($shapes['state']==='REGISTERED_INPUT_SHAPES_OBSERVED'&&!$shapes['authorizi
 check($shapeBy['jetengine/update-post-meta']['required_nonidentity_parameters']===['value']&&$shapeBy['jetengine/update-post-meta']['optional_nonidentity_parameters']===['allow_create','expected_sha256'],'JetEngine required and optional input shape read from actual registration');
 check($shapeBy['mad4b/content-set-meta']['required_nonidentity_parameters']===['expected_exists','expected_sha256','value']&&$shapeBy['mad4b/content-delete-meta']['required_nonidentity_parameters']===['expected_exists','expected_sha256'],'core set and delete shapes remain distinct');
 check($shapeBy['jetengine/update-post-meta']['registration_sha256']===$refs['jetengine/update-post-meta']['registration_sha256']&&!$shapeBy['jetengine/update-post-meta']['repair_input_generated'],'input shape bound to original registration without generating input');
+
+$jeRoles=$shapeBy['jetengine/update-post-meta']['declared_input_roles'];$setRoles=$shapeBy['mad4b/content-set-meta']['declared_input_roles'];$deleteRoles=$shapeBy['mad4b/content-delete-meta']['declared_input_roles'];
+check($jeRoles['effect']==='set'&&$jeRoles['value_parameter']==='value'&&$jeRoles['expected_value_sha256_parameter']==='expected_sha256'&&$jeRoles['create_parameter']==='allow_create'&&$jeRoles['existence_parameter']===null,'JetEngine source declares value hash and creation control roles');
+check($setRoles['effect']==='set'&&$setRoles['existence_parameter']==='expected_exists'&&$setRoles['create_parameter']===null,'core set source declares existing state control');
+check($deleteRoles['effect']==='delete'&&$deleteRoles['value_parameter']===null&&$deleteRoles['existence_parameter']==='expected_exists','core delete source declares distinct effect without desired value');
+check($jeRoles['hash_contract']==='sha256_wp_json_encode_value'&&$setRoles['hash_contract']===$jeRoles['hash_contract']&&!$jeRoles['runtime_semantics_verified']&&!$jeRoles['authorizing'],'declared roles distinguish value hash from full journal state and do not imply authorization');
+check(count(array_unique([$jeRoles['roles_sha256'],$setRoles['roles_sha256'],$deleteRoles['roles_sha256']]))===3,'role fingerprints bound to distinct original registrations');
+
 $groupShapes=array_column(MAD4B_SCP_Progressive_Operation_Discovery::observe_meta_field_input_shapes($tour,'rank_math_title')['operations'],null,'ability');
 check($groupShapes['seo/update-meta']['selector_scope']==='fixed_key_group'&&$groupShapes['seo/update-meta']['identity_parameters']===['post_id','fields'],'group input shape explicitly distinguished from scalar');
+check($groupShapes['seo/update-meta']['declared_input_roles']===null,'undeclared group effect not inferred from schema');
 check(MAD4B_SCP_Progressive_Operation_Discovery::observe_meta_field_input_shapes($tour,'fixture_exact_review')===$shapes,'registered input shape observation stable');
 check(MAD4B_SCP_Progressive_Operation_Discovery::observe_meta_field_input_shapes($tour,'_protected')['operations']===[],'protected field input shape excluded');
 

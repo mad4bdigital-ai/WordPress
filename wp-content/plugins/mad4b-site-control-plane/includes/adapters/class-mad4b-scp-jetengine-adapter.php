@@ -131,7 +131,7 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 		), array( 'post_type', 'field', 'title', 'expected_sha256' ) ), 'admin', false, true, true );
 		$this->add_ability( 'jetengine/update-post-meta', 'Update JetEngine Post Meta', 'update_post_meta_value', array( $this, 'can_edit_post' ), $this->schema( array(
 			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ), 'field' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 191 ), 'value' => $this->json_value_schema(), 'expected_sha256' => array( 'type' => 'string', 'minLength' => 64, 'maxLength' => 64 ), 'allow_create' => array( 'type' => 'boolean', 'default' => false )
-		), array( 'post_id', 'field', 'value' ) ), 'content', false, true, true, 'single_key', array('id_parameter'=>'post_id','key_parameter'=>'field') );
+		), array( 'post_id', 'field', 'value' ) ), 'content', false, true, true, 'single_key', array('id_parameter'=>'post_id','key_parameter'=>'field'), array('effect'=>'set','value_parameter'=>'value','expected_value_sha256_parameter'=>'expected_sha256','existence_parameter'=>null,'create_parameter'=>'allow_create','hash_contract'=>'sha256_wp_json_encode_value') );
 	}
 	public function settings_schema() { return MAD4B_SCP_JetEngine_Settings_Intelligence::discover(); }
 	public function settings_plan( $input ) { return MAD4B_SCP_JetEngine_Settings_Intelligence::plan( $input ); }

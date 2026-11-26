@@ -266,7 +266,7 @@ abstract class MAD4B_SCP_Adapter_Base {
 	/** Optional descriptive resource binding; never used by execution policy. */
 	protected function resource_catalog_binding( $method ) { return null; }
 
-	protected function add_ability( $name, $label, $method, $permission, $input_schema = null, $surface = 'read', $readonly = true, $destructive = false, $idempotent = true, $storage_scope = '', array $impact_binding = array() ) {
+	protected function add_ability( $name, $label, $method, $permission, $input_schema = null, $surface = 'read', $readonly = true, $destructive = false, $idempotent = true, $storage_scope = '', array $impact_binding = array(), array $input_roles = array() ) {
 		$effective_destructive = $readonly ? (bool) $destructive : true;
 		$execute_callback = is_string( $method ) ? array( $this, $method ) : $method;
 		$reversible_contract = $readonly ? '' : $this->reversible_contract_for( $name );
@@ -303,6 +303,8 @@ abstract class MAD4B_SCP_Adapter_Base {
 		if ( isset($args['meta']['metadata_storage_contract']) && $impact_binding )
 			$args['meta']['resource_impact_binding'] = array('contract'=>'mad4b.resource-impact-binding.v1',
 				'resource_type'=>'wordpress.post','selector_kind'=>'post_meta') + $impact_binding;
+		if ( isset($args['meta']['metadata_storage_contract']) && 'single_key' === $storage_scope && $input_roles )
+			$args['meta']['metadata_input_roles'] = array('contract'=>'mad4b.metadata-input-roles.v1') + $input_roles;
 		if ( ! $readonly && '' !== $reversible_contract && 'taxonomy_membership' === $storage_scope && $impact_binding )
 			$args['meta']['resource_impact_binding'] = array('contract'=>'mad4b.resource-impact-binding.v1',
 				'resource_type'=>'wordpress.post','selector_kind'=>'taxonomy_membership') + $impact_binding;
