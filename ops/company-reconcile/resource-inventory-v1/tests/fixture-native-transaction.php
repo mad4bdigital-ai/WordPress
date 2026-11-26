@@ -1,6 +1,7 @@
 <?php
 /** Shared transaction mechanics for the isolated fixture, not a live executor. */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/class-mad4b-original313-locked-storage-review.php';
 final class MAD4B_Fixture_Native_Transaction {
     private const SESSION_SQL='SELECT CONNECTION_ID() AS id,DATABASE() AS db,@@hostname AS host,@@port AS port,@@read_only AS ro,@@autocommit AS ac';
     private static function scope():void {
@@ -81,7 +82,13 @@ final class MAD4B_Fixture_Native_Transaction {
             if(!$db->begin_transaction())throw new RuntimeException('FIXTURE_BEGIN_FAILED');
             $committing=false;
             try{
-                $state=$transition($db,self::rows($db,$names,true));
+                $rows=self::rows($db,$names,true);
+                $storage=MAD4B_Original313_Locked_Storage_Review_V1::observe($db,'fixture_options');
+                // The lab owns this disposable server and its grant state.
+                // This condition is not an operational authority check.
+                if($storage['state']!=='LOCKED_STORAGE_SHAPE_MATCHED'||!$storage['direct_global_trigger_grant_observed'])
+                    throw new RuntimeException('FIXTURE_LOCKED_STORAGE_NOT_QUALIFIED');
+                $state=$transition($db,$rows);
                 if(!in_array($state,['ALREADY_MATCHED','EXACT_PREIMAGE'],true))
                     throw new RuntimeException('FIXTURE_TRANSITION_RESULT_INVALID');
                 if(self::rows($db,$names,true)!==$expected)

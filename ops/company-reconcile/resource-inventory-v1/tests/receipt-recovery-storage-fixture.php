@@ -97,8 +97,20 @@ function recovery_phase($phase){
   ck(!$session['operational_transaction_ready']&&!$session['authorizing']&&!$session['mutation_performed'],'dedicated observation cannot authorize transaction');
   ck($session['read_only_transaction_verified']&&$session['same_session_release_verified'],'socket fixed read-only transaction verified');
   $admin=connection();
+  $admin->begin_transaction();
+  $locked=MAD4B_Original313_Locked_Storage_Review_V1::observe($admin,'fixture_options');
+  ck($locked['state']==='LOCKED_STORAGE_SHAPE_MATCHED'&&$locked['transaction_bound']&&!$locked['authorizing'],'locked storage schema verified without authorizing');
+  $admin->rollback();
+  try{MAD4B_Original313_Locked_Storage_Review_V1::observe($admin,'fixture_options');throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+  catch(RuntimeException $e){ck($e->getMessage()==='LOCKED_STORAGE_WRITER_TRANSACTION_REQUIRED','locked storage review rejects absent transaction');}
   $admin->query("CREATE TRIGGER fixture_visibility_test BEFORE UPDATE ON fixture_options FOR EACH ROW SET NEW.autoload=NEW.autoload");
   try{
+   $admin->begin_transaction();
+   $locked=MAD4B_Original313_Locked_Storage_Review_V1::observe($admin,'fixture_options');
+   ck($locked['state']==='LOCKED_STORAGE_TRIGGER_PRESENT'&&!$locked['trigger_policy_verified'],'locked storage observes actual trigger');
+   $admin->rollback();
+   try{recovery_append('certificate_append',$b,$c);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+   catch(RuntimeException $e){ck($e->getMessage()==='FIXTURE_LOCKED_STORAGE_NOT_QUALIFIED','shared adapter rejects visible trigger before replay');}
    $with_trigger=MAD4B_Original313_Dedicated_Session_Review_V1::observe();
    ck($with_trigger['visible_trigger_count']===1&&$with_trigger['trigger_review_state']==='VISIBLE_TRIGGERS_PRESENT'&&!$with_trigger['trigger_policy_verified'],'actual trigger observed and not qualified');
    $admin->query("CREATE USER 'fixture_select_only'@'localhost' IDENTIFIED BY 'fixture-only'");
