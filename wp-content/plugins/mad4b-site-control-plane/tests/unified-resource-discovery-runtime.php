@@ -120,3 +120,18 @@ ck($r['operations'][0]['mutation_discovery']['state']==='NO_MUTATION_SYMBOL_OBSE
 
 ck($r['operations'][0]['physical_storage_observation']['state']==='NO_STORAGE_TARGET_OBSERVED','unknown owner does not invent physical table');
 ck($r['resource_source_coverage']['families_with_physical_targets']===0,'no inferred physical target count');
+
+class FixtureActionStore {
+ public function do_action(){throw new RuntimeException('must not run action');}
+ public function create(){throw new RuntimeException('must not create');}
+ public function update(){throw new RuntimeException('must not update');}
+}
+$GLOBALS['families']=[array_replace($one,['family'=>'form_action','native_action_store_entries'=>['send_email'=>new FixtureActionStore(),'insert_post'=>new FixtureActionStore()],'native_action_store_basis'=>'fixture_registered'])];
+$r=$c::resource_operation_catalog();$m=$r['operations'][0]['action_store_observation'];
+ck($m['count']===2&&$m['entries'][0]['entrypoints']===['FixtureActionStore::do_action'],'registered action handler signatures observed without invocation');
+ck(in_array('possible_resource_mutation',$m['entries'][0]['effect_hints'])&&in_array('possible_external_delivery',$m['entries'][1]['effect_hints']),'external delivery and mutation hints separated');
+ck(!$m['mutation_effects_verified']&&!$m['authorizing']&&!$r['operations'][0]['available'],'effect hints never qualify execution');
+$GLOBALS['families']=[array_replace($one,['family'=>'commerce_data_store','native_action_store_entries'=>['order'=>FixtureActionStore::class,'future-store'=>'Unloaded_Fixture_Store'],'native_action_store_basis'=>'fixture_declarations'])];
+$r=$c::resource_operation_catalog();$m=$r['operations'][0]['action_store_observation'];
+ck($m['count']===2&&!$m['entries'][0]['loaded']&&$m['entries'][0]['source_sha256']===null,'unloaded future store not autoloaded');
+ck(in_array('possible_commercial_effect',$m['entries'][1]['effect_hints'])&&!$m['selected_runtime_store_verified'],'commerce declaration is not resolved store proof');

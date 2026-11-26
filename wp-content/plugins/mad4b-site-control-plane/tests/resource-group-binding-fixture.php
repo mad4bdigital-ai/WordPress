@@ -210,4 +210,40 @@ foreach(array_merge($edges,$meta) as $t)check($t['state']==='TABLE_OBSERVED'&&$t
 $custom=$targets('post_type','custom_metadata_rows');
 check(count($custom)===1&&$custom[0]['table']===substr($db->table(),strlen($wpdb->prefix))&&$custom[0]['state']==='TABLE_OBSERVED','registered custom metadata hook mapped to native table');
 check(!$rows['content_type']['physical_storage_observation']['storage_closure_verified'],'instance observation does not certify mutation closure');
+if(is_file(ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php')&&is_file(ABSPATH.'wp-content/plugins/woocommerce/includes/class-wc-data-store.php')){
+ require_once ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php';
+ jet_form_builder_init();
+ jet_form_builder()->init_plugin();
+ jet_form_builder()->actions->register_action_types();
+ $native=jet_form_builder()->actions->get_actions();
+ check(count($native)>0,'actual JFB action registry populated');
+ require_once ABSPATH.'wp-content/plugins/woocommerce/includes/class-wc-data-store.php';
+ $storeDefaults=(new ReflectionClass('WC_Data_Store'))->getDefaultProperties()['stores'];
+ $extra=static function($stores){$stores['fixture-extension']='Fixture_Unloaded_Data_Store';return $stores;};
+ add_filter('woocommerce_data_stores',$extra);
+ try{$obs=MAD4B_SCP_Resource_Registry::discover();}finally{remove_filter('woocommerce_data_stores',$extra);}
+ explain($obs);
+ $families=array_column($obs['families'],null,'family');
+ $a=$families['form_action']['action_store_observation'];
+ $by=array_column($a['entries'],null,'id');
+ check($a['count']===count($native)&&isset($by['insert_post'],$by['send_email']),'actual registered JFB action identities reflected');
+ check($by['insert_post']['loaded']&&count($by['insert_post']['entrypoints'])===1&&in_array('possible_resource_mutation',$by['insert_post']['effect_hints']),'native JFB insert handler candidate');
+ check(in_array('possible_external_delivery',$by['send_email']['effect_hints'])&&!$a['mutation_effects_verified'],'native JFB email isolated as external candidate');
+ $wc=$families['commerce_data_store']['action_store_observation'];
+ $stores=array_column($wc['entries'],null,'id');
+ check($wc['count']===count($storeDefaults)+1&&isset($stores['fixture-extension'],$stores['product'],$stores['order']),'actual Woo declaration source plus extension filter');
+ check(!$stores['fixture-extension']['loaded']&&!$wc['selected_runtime_store_verified'],'Woo store not instantiated or considered selected');
+ $i=MAD4B_SCP_Resource_Registry::inventory(['family'=>'form_action','limit'=>100]);
+ explain($i);check($i['total']===$a['count']&&!$i['write_qualified'],'action registration inventory uses real identities');
+ $large=static function($stores){for($i=0;$i<101;$i++)$stores['fixture-'.$i]='Fixture_Unloaded_Data_Store';return $stores;};
+ add_filter('woocommerce_data_stores',$large);
+ try{
+  $overflow=MAD4B_SCP_Resource_Registry::discover();
+  $f=array_column($overflow['families'],null,'family');
+  check($f['commerce_data_store']['action_store_observation']['truncated'],'bounded registry explicitly marks truncation');
+  $incomplete=MAD4B_SCP_Resource_Registry::inventory(['family'=>'commerce_data_store']);
+  check(is_wp_error($incomplete)&&$incomplete->get_error_code()==='resource_registration_inventory_incomplete','partial registration inventory never presented as complete');
+ }finally{remove_filter('woocommerce_data_stores',$large);}
+ echo 'JFB_ACTIONS='.$a['count'].' WC_STORE_DECLARATIONS='.$wc['count'].PHP_EOL;
+}
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;

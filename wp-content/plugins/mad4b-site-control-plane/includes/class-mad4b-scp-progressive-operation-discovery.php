@@ -471,6 +471,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
                 'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'authorizing'=>false,
                 'mutation_discovery'=>$family['mutation_discovery']??null,
                 'physical_storage_observation'=>$family['physical_storage_observation']??null,
+                'action_store_observation'=>$family['action_store_observation']??null,
                 'classification_overrides'=>['family'=>$id,'semantic_family'=>'resource','provider'=>$provider,
                     'resource_kind'=>$id,'source_family'=>$storage,'target_scope'=>'current_site_only',
                     'provider_basis'=>'native_resource_declaration','classification_basis'=>'source_declaration_only']];

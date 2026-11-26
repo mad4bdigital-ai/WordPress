@@ -219,6 +219,86 @@ final class MAD4B_SCP_Resource_Registry {
 		$out['observation_sha256'] = self::digest( $out );
 		return $out;
 	}
+	/** Registration evidence only. Do not instantiate Woo stores, clone
+	 * form actions or invoke their handlers. No form settings or order data.
+	 */
+	private static function action_store_observation( array $d ): array {
+		$rows = array(); $errors = 0; $truncated = false;
+		$kind = $d['family'] ?? '';
+		$entries = $d['native_action_store_entries'] ?? array();
+		if ( ! is_array( $entries ) ) { $entries = array(); ++$errors; }
+		foreach ( $entries as $id => $entry ) {
+			if ( count( $rows ) >= 100 ) { $truncated = true; break; }
+			if ( ! is_string( $id ) || ! preg_match( '/^[a-zA-Z0-9_-]{1,100}$/D', $id ) ) { ++$errors; continue; }
+			$class = is_object( $entry ) ? get_class( $entry ) : $entry;
+			if ( ! is_string( $class ) || ! preg_match( '/^[a-zA-Z_][a-zA-Z0-9_\\\\]{0,199}$/D', $class ) ) { ++$errors; continue; }
+			$row = array( 'id' => $id, 'class' => $class, 'loaded' => class_exists( $class, false ),
+				'source_sha256' => null, 'entrypoints' => array(), 'effect_hints' => array(),
+				'effect_closure_verified' => false, 'authorizing' => false );
+			if ( $row['loaded'] ) {
+				try {
+					$r = new ReflectionClass( $class ); $file = $r->getFileName();
+					if ( is_string( $file ) && is_file( $file ) && filesize( $file ) <= 4194304 ) $row['source_sha256'] = hash_file( 'sha256', $file );
+					foreach ( $kind === 'form_action' ? array( 'do_action' ) : array( 'create', 'update', 'delete', 'read' ) as $method ) {
+						if ( ! $r->hasMethod( $method ) ) continue;
+						$m = $r->getMethod( $method );
+						if ( ! $m->isPublic() || $m->isAbstract() ) continue;
+						$row['entrypoints'][] = $m->getDeclaringClass()->getName().'::'.$method;
+					}
+				} catch ( Throwable $e ) { ++$errors; }
+			}
+			// Semantic hints from registered names only; never use for admission.
+			$label = strtolower( $id );
+			if ( preg_match( '/(?:email|mail|webhook|notification|subscribe|mailchimp)/', $label ) ) $row['effect_hints'][] = 'possible_external_delivery';
+			if ( preg_match( '/(?:payment|gateway|refund|order|checkout)/', $label ) ) $row['effect_hints'][] = 'possible_commercial_effect';
+			if ( preg_match( '/(?:insert|update|delete|register|record|product|customer|post|relation)/', $label ) ) $row['effect_hints'][] = 'possible_resource_mutation';
+			$row['effect_hints'][] = 'unverified_transitive_effects';
+			$rows[$id] = $row;
+		}
+		ksort( $rows, SORT_STRING );
+		$out = array( 'contract' => 'mad4b.resource-action-store-observation.v1',
+			'state' => $rows ? 'REGISTRATION_CANDIDATES_OBSERVED' : 'NO_REGISTRATION_CANDIDATE_OBSERVED',
+			'basis' => $d['native_action_store_basis'] ?? 'none', 'entries' => array_values( $rows ),
+			'count' => count( $rows ), 'errors' => $errors, 'truncated' => $truncated,
+			'selected_runtime_store_verified' => false, 'mutation_effects_verified' => false, 'authorizing' => false );
+		$out['observation_sha256'] = self::digest( $out );
+		return $out;
+	}
+	private static function action_store_declarations(): array {
+		$list = array();
+		if ( function_exists( 'jet_form_builder' ) ) {
+			try {
+				$manager = jet_form_builder()->actions ?? null;
+				if ( is_object( $manager ) && get_class( $manager ) === 'Jet_Form_Builder\\Actions\\Manager' ) {
+					$entries = $manager->get_actions();
+					if ( is_array( $entries ) ) {
+						$d = self::declaration( 'form_action', 'jetformbuilder', 'runtime_action_registry', static function() { return array(); }, array(), 'registration_only' );
+						$d['native_action_store_entries'] = $entries;
+						$d['native_action_store_basis'] = 'registered_action_objects';
+						$list[] = $d;
+					}
+				}
+			} catch ( Throwable $e ) { /* no unsupported fallback */ }
+		}
+		if ( class_exists( 'WC_Data_Store', false ) ) {
+			try {
+				$r = new ReflectionClass( 'WC_Data_Store' );
+				$defaults = $r->getDefaultProperties()['stores'] ?? null;
+				if ( is_array( $defaults ) ) {
+					// Original Woo registration filter, not the per-object resolver
+					// (which may instantiate stores or load container services).
+					$entries = apply_filters( 'woocommerce_data_stores', $defaults );
+					if ( is_array( $entries ) ) {
+						$d = self::declaration( 'commerce_data_store', 'woocommerce', 'runtime_data_store_registry', static function() { return array(); }, array(), 'registration_only' );
+						$d['native_action_store_entries'] = $entries;
+						$d['native_action_store_basis'] = 'filtered_store_declarations';
+						$list[] = $d;
+					}
+				}
+			} catch ( Throwable $e ) { /* no unsupported fallback */ }
+		}
+		return $list;
+	}
 	private static function declaration( $family, $provider, $storage, $reader, array $types = array(), $coverage = 'definition_digest', $owner = null ) {
 		return array( 'family' => $family, 'provider' => $provider, 'storage' => $storage, 'reader' => $reader, 'registered_types' => array_values( $types ), 'coverage' => $coverage, 'native_mutation_owner' => $owner );
 	}
@@ -278,7 +358,7 @@ final class MAD4B_SCP_Resource_Registry {
 		if ( class_exists( 'Elementor\\Plugin', false ) && post_type_exists( 'elementor_library' ) ) {
 			$list[] = self::declaration( 'elementor_template', 'elementor', 'wordpress_post_and_meta', static function() { return self::posts( 'elementor_library' ); } );
 		}
-		return apply_filters( 'mad4b_scp_resource_family_declarations', $list );
+		return apply_filters( 'mad4b_scp_resource_family_declarations', array_merge( $list, self::action_store_declarations() ) );
 	}
 	private static function observe() {
 		$families = array(); $conflicts = array(); $invalid = 0;
@@ -297,9 +377,11 @@ final class MAD4B_SCP_Resource_Registry {
 		foreach ( $o['families'] as $id => $d ) {
 			$mutation = self::mutation_observation( $d );
 			$physical = self::physical_storage_observation( $d, $physical_memo );
+			$actions = isset( $d['native_action_store_entries'] ) ? self::action_store_observation( $d ) : null;
 			$d = array_intersect_key( $d, array_flip( array( 'family', 'provider', 'storage', 'registered_types', 'registered_providers', 'coverage' ) ) );
 			$d['mutation_discovery'] = $mutation;
 			$d['physical_storage_observation'] = $physical;
+			if ( $actions !== null ) $d['action_store_observation'] = $actions;
 			$d['write_qualified'] = false;
 			$items[] = $d;
 		}
@@ -309,7 +391,14 @@ final class MAD4B_SCP_Resource_Registry {
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'resource_access_denied', 'Administrator permission required.' );
 		$o = self::observe(); $id = $input['family'] ?? '';
 		if ( ! is_string( $id ) || ! isset( $o['families'][$id] ) ) return new WP_Error( 'resource_family_unavailable', 'Native resource family unavailable or ambiguous.' );
-		try { $rows = call_user_func( $o['families'][$id]['reader'] ); }
+		try {
+			$d = $o['families'][$id];
+			if ( isset( $d['native_action_store_entries'] ) ) {
+				$obs = self::action_store_observation( $d );
+				if ( $obs['truncated'] || $obs['errors'] ) return new WP_Error( 'resource_registration_inventory_incomplete', 'Registration observation is incomplete.' );
+				$rows = array_map( static fn( $r ) => array( 'id'=>$r['id'], 'slug'=>$r['id'], 'name'=>$r['id'], 'subtype'=>$r['class'], 'definition_sha256'=>$r['source_sha256'] ), $obs['entries'] );
+			} else $rows = call_user_func( $d['reader'] );
+		}
 		catch ( Throwable $e ) { return new WP_Error( 'resource_reader_failed', 'Native resource inventory failed.' ); }
 		if ( ! is_array( $rows ) ) return new WP_Error( 'resource_inventory_invalid', 'Provider did not return an inventory.' );
 		$unique = array();
