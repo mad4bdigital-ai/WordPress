@@ -60,7 +60,7 @@ def source_observation(read_selection=host_selection, run_command=command):
         raise ValueError('source_changed_during_observation')
     return result
 
-def run(materialize=False):
+def run(materialize=False, service_ownership=False):
     if materialize:raise ValueError('reference_materialization_not_available_in_source_review')
     result=source_observation();rows=[]
     for name in GUARDS:
@@ -72,8 +72,11 @@ def run(materialize=False):
                   hold_reason=json.loads(hold_raw)['reason_code'],approval_created=False,
                   source_guard_modified=False,live_source_modified=False,
                   observation_only=True)
+    if service_ownership:
+        from provisioning_service_ownership import observe
+        result['provisioning_service_ownership']=observe(result['development_head'])
     observed=source_observation()
     if any(result.get(k)!=v for k,v in observed.items()):raise ValueError('source_changed_during_observation')
     return result
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--materialize-references',action='store_true');a=p.parse_args();print(json.dumps(run(a.materialize_references),indent=2))
+    p=argparse.ArgumentParser();p.add_argument('--materialize-references',action='store_true');p.add_argument('--service-ownership',action='store_true',help='Observe installed provisioning service declarations; no admission');a=p.parse_args();print(json.dumps(run(a.materialize_references,a.service_ownership),indent=2))
