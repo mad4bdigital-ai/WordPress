@@ -187,6 +187,25 @@ final class MAD4B_SCP_Audit {
 		return MAD4B_SCP_Audit_Integrity::verify_chain();
 	}
 
+	/** Exact bounded lookup of the original verified adapter event. */
+	public static function observe_reversible_mutation_receipt(string $mutation,string $ability,string $adapter,string $provider,string $targetType,string $targetId,string $before,string $after,string $envelope):array {
+		global $wpdb;
+		$out=['state'=>'AUDIT_RECEIPT_UNAVAILABLE','authorizing'=>false,'external_anchor_verified'=>false];
+		if(!current_user_can('manage_options')||!preg_match('/^[a-f0-9-]{36}$/D',$mutation)||
+			!class_exists('MAD4B_SCP_Database_Transaction_Guard')||MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)return $out;
+		foreach([$before,$after,$envelope] as $sha)if(!preg_match('/^[a-f0-9]{64}$/D',$sha))return $out;
+		$head=self::storage_status();if(empty($head['ready'])||empty($head['head_initialized'])||$head['event_count']>=self::HIGH_VOLUME_THRESHOLD_EVENTS)return $out;
+		$t=MAD4B_SCP_Schema::tables();
+		$read=static fn()=> $wpdb->get_results($wpdb->prepare("SELECT * FROM {$t['audit_events']} WHERE chain_name=%s AND ability=%s AND summary_json LIKE %s ORDER BY sequence DESC LIMIT 2",self::CHAIN,'mad4b/reversible-adapter-verified','%'.$wpdb->esc_like('"mutation_id":"'.$mutation.'"').'%'),ARRAY_A);
+		$rows=$read();if($wpdb->last_error||!is_array($rows)||count($rows)!==1)return $out;
+		$entry=MAD4B_SCP_Audit_Integrity::row_to_entry($rows[0]);
+		$expected=['mutation_id'=>$mutation,'ability'=>$ability,'adapter'=>$adapter,'provider'=>$provider,'target_type'=>$targetType,'target_id'=>$targetId,'before_sha256'=>$before,'after_sha256'=>$after,'journal_envelope_sha256'=>$envelope];
+		if(!is_array($entry)||$entry['status']!=='ok'||array_intersect_key($entry['summary'],$expected)!==$expected){$out['state']='AUDIT_RECEIPT_MISMATCH';return $out;}
+		if(!self::verify_chain()){$out['state']='AUDIT_CHAIN_INVALID';return $out;}
+		if($rows!==$read()||$wpdb->last_error||$head!==self::storage_status()){$out['state']='AUDIT_REVIEW_CHANGED';return $out;}
+		$out['state']='LOCAL_AUDIT_RECEIPT_MATCH';$out['receipt_sha256']=$entry['entry_hash'];$out['audit_head_sha256']=$head['head_entry_hash'];return $out;
+	}
+
 	public static function tail( $limit = 50 ) {
 		global $wpdb;
 		$limit = max( 1, min( 200, absint( $limit ) ) );

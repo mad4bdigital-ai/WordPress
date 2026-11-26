@@ -623,6 +623,30 @@ try {
  $wpdb->delete($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom']);
  check($observePreimage()===$joinedStorage,'historical identity match restored after removing fixture overlap');
 
+ $auditReview=static fn()=>MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_journal_audit($nativeAdapter,$nativeAbility,$metaMutation,$saved['target_type'],$saved['target_id'],$target);
+ check($auditReview()['state']==='AUDIT_RECEIPT_UNAVAILABLE','storage bound journal without audit receipt remains unqualified');
+ require_once '/package/includes/class-mad4b-scp-structural-redaction.php';
+ $summary=['mutation_id'=>$metaMutation,'ability'=>$nativeAbility,'adapter'=>$nativeAdapter->id(),'provider'=>$nativeAdapter->provider_key(),'target_type'=>$saved['target_type'],'target_id'=>$saved['target_id'],'before_sha256'=>$metaBeforeSha,'after_sha256'=>$metaAfterSha,'journal_envelope_sha256'=>hash('sha256',$envelope)];
+ $entry=MAD4B_SCP_Audit::record('mad4b/reversible-adapter-verified',$summary);explain($entry);
+ check($entry['summary']===$summary&&MAD4B_SCP_Audit::verify_chain(),'original audit append preserves exact journal digest and verifies chain');
+ $joinedAudit=$auditReview();
+ check($joinedAudit['state']==='LOCAL_JOURNAL_AND_AUDIT_MATCH'&&$joinedAudit['audit_receipt_sha256']===$entry['entry_hash']&&!$joinedAudit['external_anchor_verified']&&!$joinedAudit['desired_value_verified']&&!$joinedAudit['authorizing'],'exact stored envelope joined to original local audit chain without external trust claim');
+ check($auditReview()===$joinedAudit,'journal audit join stable');
+ $otherEnvelope=$envelopeDecoded;$otherEnvelope['storage_preimage']['inventory_observation_sha256']=str_repeat('a',64);$receipt=$otherEnvelope['storage_preimage'];unset($receipt['evidence_sha256']);$receipt['evidence_sha256']=hash('sha256',serialize($receipt));$otherEnvelope['storage_preimage']=$receipt;
+ $otherJson=$encode($otherEnvelope);$wpdb->update($mutations,['rollback_payload'=>$otherJson,'rollback_payload_sha256'=>hash('sha256',$otherJson)],['mutation_id'=>$metaMutation]);
+ check($auditReview()['state']==='AUDIT_RECEIPT_MISMATCH','self-consistent altered journal envelope cannot match original audit receipt');
+ $wpdb->update($mutations,['rollback_payload'=>$envelope,'rollback_payload_sha256'=>hash('sha256',$envelope)],['mutation_id'=>$metaMutation]);
+ $auditTable=MAD4B_SCP_Schema::tables()['audit_events'];
+ $auditRow=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$auditTable} WHERE event_id=%s",$entry['event_id']),ARRAY_A);
+ $wpdb->update($auditTable,['summary_json'=>$auditRow['summary_json'].' '],['event_id'=>$entry['event_id']]);
+ // Whitespace alone decodes to the same entry; alter actual semantic content instead.
+ $badSummary=$summary;$badSummary['target_id']='wrong';
+ $wpdb->update($auditTable,['summary_json'=>$encode($badSummary)],['event_id'=>$entry['event_id']]);
+ check(!MAD4B_SCP_Audit::verify_chain()&&$auditReview()['state']==='AUDIT_RECEIPT_MISMATCH','altered audit event refused');
+ $wpdb->update($auditTable,['summary_json'=>$auditRow['summary_json']],['event_id'=>$entry['event_id']]);
+ check($auditReview()===$joinedAudit,'audit join restored after isolated fault injection');
+
+
  $wpdb->update($mutations,['rollback_payload'=>$metaPayload,'rollback_payload_sha256'=>hash('sha256',$metaPayload)],['mutation_id'=>$metaMutation]);
 
  $wpdb->update($mutations,['rollback_payload'=>$metaPayload.' '],['mutation_id'=>$metaMutation]);

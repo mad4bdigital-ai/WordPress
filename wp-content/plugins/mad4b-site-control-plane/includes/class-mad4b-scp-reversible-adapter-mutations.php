@@ -160,7 +160,7 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 			MAD4B_SCP_Audit::record( 'mad4b/reversible-adapter-journal-recovery', array( 'mutation_id' => $mutation_id, 'ability' => $ability_name, 'adapter' => $adapter->id(), 'after_sha256' => $after_hash ), 'failure' );
 			return new WP_Error( 'mad4b_mutation_journal_recovery_required', 'Provider write was observed, but its verification journal could not be persisted. Manual reconciliation required; blind retry denied.', array( 'mutation_id' => $mutation_id, 'observed_after_sha256' => $after_hash, 'recovery_required' => true, 'blind_retry_allowed' => false ) );
 		}
-		MAD4B_SCP_Audit::record( 'mad4b/reversible-adapter-verified', array( 'mutation_id' => $mutation_id, 'ability' => $ability_name, 'adapter' => $adapter->id(), 'provider' => $provider, 'target_type' => $before['target_type'], 'target_id' => $before['target_id'], 'before_sha256' => $before_hash, 'after_sha256' => $after_hash ) );
+		MAD4B_SCP_Audit::record( 'mad4b/reversible-adapter-verified', array( 'mutation_id' => $mutation_id, 'ability' => $ability_name, 'adapter' => $adapter->id(), 'provider' => $provider, 'target_type' => $before['target_type'], 'target_id' => $before['target_id'], 'before_sha256' => $before_hash, 'after_sha256' => $after_hash, 'journal_envelope_sha256' => hash( 'sha256', $rollback_json ) ) );
 		$record = MAD4B_SCP_Mutation_Manager::get( $mutation_id );
 		$evidence = array(
 			'mutation_id' => $mutation_id,
@@ -300,6 +300,20 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 		}
 		$out['state']='RECORDED_SCALAR_PREIMAGE_MATCHED';$out['mutation_id']=$mutation;
 		$out['journal_payload_sha256']=$observed['journal_payload_sha256'];$out['recorded_before_sha256']=$r['before_sha256'];$out['recorded_after_sha256']=$r['after_sha256'];
+		$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+	/** Join the original verified mutation to its exact local audit receipt.
+	 * A consistent local chain is not an external signature or repair approval. */
+	public static function observe_scalar_journal_audit(MAD4B_SCP_Adapter_Base $adapter,string $ability,string $mutation,string $targetType,string $targetId,array $target):array {
+		$out=['contract'=>'mad4b.scalar-journal-audit-review.v1','state'=>'JOURNAL_AUDIT_UNAVAILABLE','authorizing'=>false,'execution_ready'=>false,'desired_value_verified'=>false,'external_anchor_verified'=>false];
+		$read=static fn()=>self::observe_recorded_scalar_preimage($adapter,$ability,$mutation,$targetType,$targetId,$target);
+		$pre=$read();if(($pre['recorded_storage_identity_matches']??false)!==true){$out['state']='STORAGE_BOUND_JOURNAL_REQUIRED';return $out;}
+		if(!class_exists('MAD4B_SCP_Audit'))return $out;
+		$audit=MAD4B_SCP_Audit::observe_reversible_mutation_receipt($mutation,$ability,$adapter->id(),$adapter->provider_key()?:$adapter->id(),$targetType,$targetId,$pre['recorded_before_sha256'],$pre['recorded_after_sha256'],$pre['journal_payload_sha256']);
+		if(($audit['state']??null)!=='LOCAL_AUDIT_RECEIPT_MATCH'){$out['state']=$audit['state'];return $out;}
+		if($pre!==$read()){$out['state']='JOURNAL_REVIEW_CHANGED';return $out;}
+		$out['state']='LOCAL_JOURNAL_AND_AUDIT_MATCH';$out['mutation_id']=$mutation;$out['preimage_review_sha256']=$pre['review_sha256'];
+		$out['audit_receipt_sha256']=$audit['receipt_sha256'];$out['audit_head_sha256']=$audit['audit_head_sha256'];
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
 	public static function can_undo_record( array $record ) {
