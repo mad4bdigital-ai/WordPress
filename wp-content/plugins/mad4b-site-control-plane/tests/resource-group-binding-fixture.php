@@ -97,6 +97,26 @@ foreach(array('tours_a'=>'fixture_tours','tours_b'=>'fixture_tours','rates'=>'fi
 }
 $queries['merged']=fixture_native_create('add-query',array('general_settings'=>array('name'=>'Merged tours','query_type'=>'merged-query','merged-query'=>array('base_query_type'=>'posts','queries'=>array(array('_id'=>101,'query_id'=>$queries['tours_a']),array('_id'=>102,'query_id'=>$queries['tours_b']))),'__dynamic_merged-query'=>array(),'api_endpoint'=>false,'cache_query'=>false)));
 $m->data->reset_raw_cache();check(ctype_digit($queries['merged']),'native merged query');
+// Native listing registration and stored query source, without executing it.
+$lp=$j->listings->post_type->slug();
+$listing=wp_insert_post(['post_type'=>$lp,'post_title'=>'Fixture derived listing','post_status'=>'publish'],true);explain($listing);
+update_post_meta($listing,'_elementor_page_settings',['listing_source'=>'query']);
+update_post_meta($listing,'_listing_data',['source'=>'query']);
+update_post_meta($listing,'_query_id',$queries['merged']);
+$derived=MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['posts::fixture_tours']);explain($derived);
+$consumers=array_column($derived['consumers'],null,'node');
+check(isset($consumers['query:'.$queries['tours_a']],$consumers['query:'.$queries['tours_b']]),'native source queries selected by reverse reference');
+check(($consumers['query:'.$queries['merged']]['distance']??null)===2,'native merged query reached transitively');
+check(($consumers['listing:'.$listing]['distance']??null)===3,'native listing query consumer reached transitively');
+check(!isset($consumers['query:'.$queries['rates']])&&!$derived['runtime_effect_verified']&&!$derived['execution_ready'],'unrelated query excluded without runtime claim');
+check(MAD4B_SCP_Resource_Dependencies::inspect_definition_consumers(['posts::fixture_tours'])===$derived,'stable consumer observation');
+foreach(['database-topology','database-transaction-guard','resource-constraint-set','schema'] as $n)require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
+check(MAD4B_SCP_Schema::install_or_upgrade()===true,'original transaction schema for instance consumer bridge');
+$combined=MAD4B_SCP_Resource_Dependencies::observe_derived_post_candidates((string)$tour,0);explain($combined);
+check($combined['definition_observation']['consumers']===$derived['consumers']&&strlen($combined['instance_graph_sha256'])===64&&!$combined['effect_closure_verified'],'physical instance graph linked to native definition consumers');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_derived_post_candidates('9999999999',0)),'missing physical root cannot project consumers');
+check((bool)wp_delete_post($listing,true),'remove only synthetic listing after consumer observation');
+
 $schema=MAD4B_SCP_JetEngine_Definition_Schema::discover();explain($schema);
 $cases=array(
     array('fixture_tours','fixture_queried_rates','checkbox','rates'),

@@ -175,12 +175,13 @@ final class MAD4B_SCP_Resource_Dependencies {
 	 */
 	private static function walk_post_instances(string $id,array $lease,int $depth,bool $typed=false):array {
 		$root='wordpress.post:'.$id;$queue=[['wordpress.post',$id,0]];$queued=[$root=>true];
-		$nodes=[];$links=[];$expanded=[];$blockers=[];
+		$nodes=[];$links=[];$expanded=[];$blockers=[];$declarations=[];
 		while($queue){
 			[$type,$post,$level]=array_shift($queue);$from=$type.':'.$post;
 			$direct=$typed?MAD4B_SCP_Resource_Registry::inspect_owned_typed_dependencies($type,$post,$lease):MAD4B_SCP_Resource_Registry::inspect_owned_post_dependencies($post,$lease,true);
 			if(($direct['state']??null)!=='DIRECT_CANDIDATES_OBSERVED')return ['state'=>'READBACK_UNAVAILABLE'];
 			$expanded[$from]=$level;
+			if($typed)$declarations[$from]=$direct['root_declaration'];
 			foreach($direct['blockers'] as $b)$blockers[$from.':'.$b]=true;
 			foreach($direct['members'] as $m){
 				$key=$m['resource_type'].':'.$m['resource_id'];
@@ -194,10 +195,10 @@ final class MAD4B_SCP_Resource_Dependencies {
 				$queued[$key]=true;$queue[]=[$m['resource_type'],$m['resource_id'],$level+1];
 			}
 		}
-		ksort($nodes,SORT_STRING);ksort($links,SORT_STRING);ksort($expanded,SORT_STRING);ksort($blockers,SORT_STRING);
+		ksort($nodes,SORT_STRING);ksort($links,SORT_STRING);ksort($expanded,SORT_STRING);ksort($blockers,SORT_STRING);ksort($declarations,SORT_STRING);
 		return ['state'=>'RECURSIVE_CANDIDATES_OBSERVED','root'=>$root,'members'=>array_values($nodes),
 			'membership_links'=>array_values($links),($typed?'expanded_resources':'expanded_posts')=>$expanded,'blockers'=>array_keys($blockers),
-			'depth_limit'=>$depth,'recursive'=>true,'effect_closure_verified'=>false,'authorizing'=>false];
+			'depth_limit'=>$depth,'recursive'=>true,'effect_closure_verified'=>false,'authorizing'=>false]+($typed?['expanded_declarations'=>$declarations]:[]);
 	}
 	public static function observe_typed_instance_graph(string $id,int $depth=2):array {
 		return self::observe_post_instance_internal($id,$depth,true);
@@ -232,7 +233,61 @@ final class MAD4B_SCP_Resource_Dependencies {
 		$out['observation_sha256']=hash('sha256',serialize($out));
 		return $out;
 	}
+	/** Reverse definition-reference projection; never executes a query,
+	 * expands a dynamic expression or infers affected result membership. */
+	private static function project_consumers(array $nodes,array $edges,array $declarations):array {
+		$seeds=[];$reverse=[];$blockers=[];$found=[];$pending=[];$sources=[];
+		$families=['posts'=>'post_type','terms'=>'taxonomy','cct'=>'content_type'];
+		foreach($declarations as $decl){
+			if(!is_string($decl)||!preg_match('/^(posts|terms|cct)::([a-z0-9_-]{1,80})$/D',$decl,$m)){$blockers['unsupported_declaration']=true;continue;}
+			$seeds[$families[$m[1]].':'.$m[2]]=true;
+		}
+		foreach($edges as $e){
+			if(($e['state']??null)==='local_identity_resolved'&&isset($nodes[$e['to']],$nodes[$e['from']]))$reverse[$e['to']][]=$e;
+			$key=($e['target_family']??'').':'.($e['reference']??'');
+			if(($e['selector']??null)!=='slug'||!isset($seeds[$key]))continue;
+			if(!in_array($e['state'],['local_identity_resolved','registered_wordpress_object_outside_inventory'],true)){$blockers['ambiguous_or_missing_seed_reference']=true;continue;}
+			if(!isset($nodes[$e['from']]))continue;
+			$sources[$key]=true;
+			$pending[]=['node'=>$e['from'],'distance'=>1,'basis'=>$e['evidence'],'from'=>$key];
+		}
+		// Stable ordering across source enumeration and duplicate references.
+		usort($pending,static fn($a,$b)=>strcmp(serialize($a),serialize($b)));
+		for($i=0;$i<count($pending);++$i){
+			$x=$pending[$i];$key=$x['node'];
+			if(isset($found[$key]))continue;
+			if(count($found)>=100){$blockers['consumer_limit']=true;break;}
+			$found[$key]=['node'=>$key,'family'=>$nodes[$key]['family'],'distance'=>$x['distance'],
+				'basis'=>$x['basis'],'via'=>$x['from'],'definition_sha256'=>$nodes[$key]['definition_sha256']??null];
+			if($x['distance']>=4){foreach($reverse[$key]??[] as $e)if(!isset($found[$e['from']]))$blockers['consumer_depth_frontier']=true;continue;}
+			$next=$reverse[$key]??[];usort($next,static fn($a,$b)=>strcmp(serialize($a),serialize($b)));
+			foreach($next as $e)if(!isset($found[$e['from']]))$pending[]=['node'=>$e['from'],'distance'=>$x['distance']+1,'basis'=>$e['evidence'],'from'=>$key];
+		}
+		ksort($found,SORT_STRING);ksort($seeds,SORT_STRING);ksort($sources,SORT_STRING);ksort($blockers,SORT_STRING);
+		return ['seed_declarations'=>array_keys($seeds),'seeds_with_references'=>array_keys($sources),'consumers'=>array_values($found),
+			'blockers'=>array_keys($blockers),'runtime_effect_verified'=>false,'authorizing'=>false,'execution_ready'=>false];
+	}
+	public static function inspect_definition_consumers(array $declarations){
+		if(!array_is_list($declarations)||!$declarations||count($declarations)>20)return new WP_Error('dependency_seed_invalid','Bounded native declarations required.');
+		return self::inspect_internal([], $declarations);
+	}
+	public static function observe_derived_post_candidates(string $id,int $depth=2){
+		$before=self::observe_typed_instance_graph($id,$depth);
+		if(($before['state']??null)!=='RECURSIVE_CANDIDATES_OBSERVED')return new WP_Error('dependency_instance_unavailable','Instance graph unavailable.');
+		$declarations=array_values(array_unique($before['expanded_declarations']));
+		sort($declarations,SORT_STRING);
+		$derived=self::inspect_definition_consumers($declarations);
+		if(is_wp_error($derived))return $derived;
+		$after=self::observe_typed_instance_graph($id,$depth);
+		if($before!==$after)return new WP_Error('dependency_instance_changed','Instance graph changed during definition observation.');
+		return ['contract'=>'mad4b.resource-derived-candidates.v1','instance_graph_sha256'=>$before['observation_sha256'],
+			'instance_blockers'=>$before['blockers'],'definition_observation'=>$derived,
+			'effect_closure_verified'=>false,'snapshot_certified'=>false,'execution_ready'=>false,'authorizing'=>false];
+	}
 	public static function inspect( array $input = array() ) {
+		return self::inspect_internal($input,null);
+	}
+	private static function inspect_internal(array $input,?array $declarations) {
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'dependency_access_denied', 'Administrator required.' );
 		$registry = MAD4B_SCP_Resource_Registry::discover(); if ( is_wp_error( $registry ) ) return $registry;
 		$nodes = array(); $slugs = array(); $edges = array(); $coverage = array(); $snapshots = array();
@@ -370,6 +425,11 @@ final class MAD4B_SCP_Resource_Dependencies {
 		$graph = array( 'signals' => $signals, 'widget_contracts' => $widget_contracts, 'expression_registry'=>$expression_registry, 'nodes' => $nodes, 'edges' => $edges, 'coverage' => $coverage, 'family_snapshots' => $snapshots );
 		$sha = hash( 'sha256', serialize( $graph ) );
 		if ( isset( $input['snapshot_sha256'] ) && $input['snapshot_sha256'] !== $sha ) return new WP_Error( 'dependency_snapshot_stale', 'Refresh graph observation.' );
+		if($declarations!==null){
+			$out=self::project_consumers($nodes,$edges,$declarations);
+			return ['contract'=>'mad4b.resource-definition-consumer-candidates.v1','definition_graph_sha256'=>$sha,'coverage'=>$coverage,
+				'complete_graph'=>false,'expression_opaque_count'=>$signals['expression_opaque'],'expression_unresolved_value_count'=>$signals['expression_unresolved_value']]+$out;
+		}
 		$root = $input['root'] ?? null;
 		if ( null !== $root && ( ! is_string( $root ) || ! isset( $nodes[$root] ) ) ) return new WP_Error( 'dependency_root_missing', 'Exact local resource required.' );
 		$result = array( 'contract'=>'mad4b.resource-dependencies.v1', 'snapshot_sha256'=>$sha, 'node_count'=>count($nodes), 'edge_count'=>count($edges), 'coverage'=>$coverage, 'complete_graph'=>false, 'cross_site_identity_verified'=>false, 'authorizing'=>false );

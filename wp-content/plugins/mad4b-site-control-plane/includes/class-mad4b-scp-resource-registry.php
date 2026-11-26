@@ -412,7 +412,7 @@ final class MAD4B_SCP_Resource_Registry {
 			if(is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
 			ksort($nodes,SORT_STRING);ksort($blockers,SORT_STRING);
 			return ['state'=>'DIRECT_CANDIDATES_OBSERVED','root'=>$type.':'.$id,'members'=>array_values($nodes),
-				'blockers'=>array_keys($blockers),'authorizing'=>false,'effect_closure_verified'=>false,'recursive'=>false];
+				'blockers'=>array_keys($blockers),'authorizing'=>false,'effect_closure_verified'=>false,'recursive'=>false]+($typed?['root_declaration'=>$decl]:[]);
 		}catch(Throwable $e){return $hold;}
 	}
 	/** Observe already registered row-store objects. No lazy storage creation,
