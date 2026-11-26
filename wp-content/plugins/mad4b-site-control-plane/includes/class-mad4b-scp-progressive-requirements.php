@@ -235,6 +235,8 @@ final class MAD4B_SCP_Progressive_Requirements {
                 'projection_expiry_count'=>count($routing_epochs),'authorizing'=>false,
                 'execution_performed'=>false,'operation_admission_required'=>true);
         }
+        if(true===($input['federated']??false)&&($routing||true===($input['include_descriptor']??false))&&$group===''&&!$hierarchy)
+            $result['provider_qualification_matrix']=self::provider_qualification_matrix($result['results'],$result['match_count']);
 		$result['canonical_registry_sha256'] = $catalog['catalog_sha256'];
 		if(isset($catalog['source_coverage'])) { $result['source_coverage']=$catalog['source_coverage'];$result['complete_external_coverage_proven']=false; }
 		if(isset($catalog['identity_graph'])) $result['identity_graph']=$catalog['identity_graph'];
@@ -262,6 +264,45 @@ final class MAD4B_SCP_Progressive_Requirements {
 		$result['authorizing'] = false;
 		return $result;
 	}
+
+    /** Summarize existing evidence, never promote a representation to an executor.
+     * Counts describe returned catalog rows, not unique providers or operations.
+     * Keep admission observations partitioned by exact reference role and server.
+     */
+    private static function provider_qualification_matrix(array $rows,int $matched):array {
+        $out=array('scope'=>'returned_page','match_count'=>$matched,'evaluated_count'=>count($rows),
+            'complete_for_query'=>count($rows)===$matched,'source_counts'=>array(),
+            'descriptor_state_counts'=>array(),'routing_state_counts'=>array(),
+            'company_preflight_state_counts'=>array(),'admission_reference_counts'=>array(),
+            'admission_server_state_counts_by_reference'=>array(),
+            'functional_equivalence_proven'=>false,'operation_admission_proven'=>false,
+            'authorizing'=>false,'execution_performed'=>false);
+        $increment=static function(array &$counts,$state){
+            if(!is_string($state)||!preg_match('/^[a-zA-Z0-9_.-]{1,160}$/D',$state))$state='UNRECOGNIZED';
+            $counts[$state]=($counts[$state]??0)+1;
+        };
+        foreach($rows as $row){
+            $increment($out['source_counts'],$row['capability_family']??'UNOBSERVED');
+            $increment($out['descriptor_state_counts'],$row['descriptor_evidence']['state']??
+                (!empty($row['discovery_only'])?'DISCOVERY_ONLY':'NOT_OBSERVED'));
+            $increment($out['routing_state_counts'],$row['routing_preview']['state']??'NOT_OBSERVED');
+            if(isset($row['routing_preview']['qualification_order']['state']))
+                $increment($out['company_preflight_state_counts'],$row['routing_preview']['qualification_order']['state']);
+            $reference=$row['catalog_admission_reference']['relation']??'NOT_OBSERVED';
+            $increment($out['admission_reference_counts'],$reference);
+            if(!in_array($reference,array('target_ability','declared_executor','planning_interface','related_ability'),true))continue;
+            foreach($row['catalog_admission_evidence']['servers']??array() as $server=>$evidence){
+                if(!is_string($server)||!preg_match('/^mad4b-[a-z0-9-]+$/D',$server)||!is_array($evidence))continue;
+                if(!isset($out['admission_server_state_counts_by_reference'][$reference][$server]))
+                    $out['admission_server_state_counts_by_reference'][$reference][$server]=array();
+                $increment($out['admission_server_state_counts_by_reference'][$reference][$server],$evidence['state']??'UNOBSERVED');
+            }
+        }
+        foreach(array('source_counts','descriptor_state_counts','routing_state_counts','company_preflight_state_counts','admission_reference_counts') as $field)ksort($out[$field]);
+        ksort($out['admission_server_state_counts_by_reference']);
+        foreach($out['admission_server_state_counts_by_reference'] as &$servers){ksort($servers);foreach($servers as &$states)ksort($states);unset($states);}unset($servers);
+        return $out;
+    }
 
     /** Compare opaque exact identity hashes; do not expose isolated routes or grant access. */
     public static function compare_context_observation(array $rows,$record){

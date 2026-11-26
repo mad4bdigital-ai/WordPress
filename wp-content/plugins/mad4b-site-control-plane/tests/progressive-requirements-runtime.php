@@ -741,4 +741,28 @@ unset($GLOBALS['company_fixture_admin']);
 
 $ad=MAD4B_SCP_Progressive_Requirements::discover(array('intent'=>'vendor.create-cruise'));
 check(!isset($ad['results'][0]['catalog_admission_evidence']),'Ordinary discovery remains unchanged');
+check(!isset($ad['provider_qualification_matrix']),'Ordinary discovery has no extra qualification matrix');
+$matrix_query=['federated'=>true,'identity'=>'vendor/create-cruise','include_descriptor'=>true,'include_routing'=>true];
+$q=MAD4B_SCP_Progressive_Requirements::discover($matrix_query);
+$m=$q['provider_qualification_matrix'];
+check($m['evaluated_count']===$q['count']&&$m['complete_for_query'],'Qualification matrix reconciles to returned rows');
+foreach(['source_counts','descriptor_state_counts','routing_state_counts','admission_reference_counts'] as $field)
+ check(array_sum($m[$field])===$m['evaluated_count'],'Qualification axis counts reconcile '.$field);
+check($m['admission_server_state_counts_by_reference']['target_ability']['mad4b-read']['DESCRIPTOR_QUARANTINED']===1,'Target quarantine visible');
+check($m['admission_server_state_counts_by_reference']['related_ability']['mad4b-read']['DESCRIPTOR_QUARANTINED']>=1,'Related reference separately counted');
+check($m['routing_state_counts']['HOLD_NO_VERIFIED_TRANSPORT']===1&&$m['descriptor_state_counts']['STRUCTURAL_DESCRIPTOR_OBSERVED']===1,'Structural evidence and transport hold are independent');
+check(!$m['authorizing']&&!$m['operation_admission_proven']&&!$m['functional_equivalence_proven']&&!$m['execution_performed']&&$q['auto_selection']===null,'No selection or execution proof from matrix');
+$q=MAD4B_SCP_Progressive_Requirements::discover($matrix_query+['limit'=>1]);
+check($q['provider_qualification_matrix']['evaluated_count']===1&&!$q['provider_qualification_matrix']['complete_for_query'],'Partial matrix does not claim query completeness');
+$q=MAD4B_SCP_Progressive_Requirements::discover(['federated'=>true,'identity'=>'fixture/nonexistent','include_descriptor'=>true]);
+check($q['provider_qualification_matrix']['evaluated_count']===0&&$q['provider_qualification_matrix']['complete_for_query'],'Empty page explicitly represented');
+$GLOBALS['company_fixture_admin']=true;
+$q=MAD4B_SCP_Progressive_Requirements::discover(['federated'=>true,'identity'=>'fixture:staging:content.read','include_routing'=>true]);
+$m=$q['provider_qualification_matrix'];
+check($m['company_preflight_state_counts']['ORIGINAL_ROUTE_PREFLIGHT_CANDIDATE']===3&&$q['scope_preflight_observation']['unique_scope_operation_count']===1,'Representation counts are distinct from unique scope count');
+check($m['admission_reference_counts']['planning_interface']===1&&!$m['operation_admission_proven'],'Planner observation distinct from operation proof');
+unset($GLOBALS['company_fixture_admin']);
+$q=MAD4B_SCP_Progressive_Requirements::discover(['federated'=>true,'include_descriptor'=>true,'group_by'=>'source']);
+check(!isset($q['provider_qualification_matrix']),'Grouping does not pretend to inspect operation rows');
+
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
