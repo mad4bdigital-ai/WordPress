@@ -92,3 +92,52 @@ evidence without rewriting expressions or ignoring non-preview controls.
 Seven unit tests passed. Eleven candidate comparisons performed against
 five selected historical queries and current source definitions.
 No live mutations, no repair authorization, no merge or deployment.
+
+## Native behavioral equivalence observations — phase 35
+
+Two read-only CLI tests exercised the native query factory and visibility
+checker with the source site's 219 existing tour-rate posts (196 published,
+23 drafts) in all six registered languages. The expected package term is
+the translated taxonomy term referenced by related_package_term_id. The
+weekday comparison baseline is direct taxonomy assignments on the published
+related tour in the same language. Both direct and nested (global post =
+parent tour, listing object = rate) contexts were exercised. Queries with
+enabled caching or API endpoints were excluded. A temporary SQL read guard
+and HTTP rejection filter were installed inside each test invocation; no
+non-read SQL or outbound HTTP attempts were observed in the guarded interval.
+Stored query definitions remained unchanged.
+
+Package level:
+- Query 350 returned the expected term on all 209 rates with valid package
+  references (196 published and 13 drafts); on all 10 empty drafts it
+  returned unrelated package levels instead of an empty result.
+- Query 351 returned no items in all 219 cases; correct only on the ten
+  empty drafts. Configuration equivalence is not behavioral equivalence.
+- Native visibility condition checker, AND(show) of exists
+  related_package_term_id with current_listing context and query-has-items
+  350, matched expected visibility on 219/219 direct and 219/219 nested
+  contexts. This guards visibility, not the query result itself. Invalid
+  non-empty references and browser rendering are not certified.
+
+Consumer reinspection:
+- The six translated rate listings' element b1505d7 is actually a
+  weekday listing grid, using custom Query 323 and language-specific
+  weekday term listings. Its stored old query-has-items 322 condition
+  has no explicit jedv_enabled toggle. No activation or replacement
+  should be inferred from its presence.
+- Query 323 uses Query 320 to obtain the rate's published parent tour and
+  fetches schudle-days-of-weak terms. The actual result matched the direct
+  same-language published-parent term baseline in 118/219 cases, in both
+  contexts. Native query-has-items 323 matched the expected boolean in
+  182/219 cases, in both contexts. English published rates passed 38/38;
+  translated results and draft-parent empty results require diagnosis.
+  Some draft parents returned all seven weekday terms. No assertion that
+  taxonomy assignments are the complete business scheduling policy is made.
+- Therefore 350 is the stronger observed package-level candidate but not
+  a justified replacement for this weekday widget's condition. Repair
+  must be consumer-specific, including native empty-result and WPML
+  behavior, rather than a global numeric ID substitution.
+
+The two scripts are observations with explicit mismatch reporting, not
+all-green regression tests. No actual repairs, publication, merge, or
+deployment. Destination query behavioral validation remains pending.
