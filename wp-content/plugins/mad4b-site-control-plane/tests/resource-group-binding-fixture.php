@@ -558,6 +558,18 @@ add_filter('mad4b_scp_jetengine_field_write_allowed',$allowFixture,10,3);
 try {
  $saved=$nativeAdapter->capture_reversible_state($nativeAbility,$nativeInput);explain($saved);
  check($saved['state']===['exists'=>true,'value'=>'original custom value'],'adapter captures existing custom value with original contract');
+
+ $storagePreimage=MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage($nativeAbility,$saved);
+ check(is_array($storagePreimage)&&$storagePreimage['storage']==='jetengine_custom_post_meta'&&$storagePreimage['storage_row_identity_sha256']===$customPrior['custom_storage_identity_sha256']&&$storagePreimage['inventory_observation_sha256']===$customPrior['observation_sha256'],'prospective preimage binds current custom row and inventory');
+ check($storagePreimage['native_state_sha256']===hash('sha256',$encode($saved['state']))&&!$storagePreimage['snapshot_certified']&&!str_contains(serialize($storagePreimage),'original custom value'),'prospective storage receipt binds original native state without raw value');
+ check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage($nativeAbility,$saved)===$storagePreimage,'prospective storage receipt stable');
+ $wrongSaved=$saved;$wrongSaved['state']['value']='not the current value';
+ check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage($nativeAbility,$wrongSaved)===null,'prospective receipt refuses mismatched native state');
+ check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage('fixture/unregistered',$saved)===null,'prospective receipt refuses unregistered ability');
+ $wpdb->insert($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom','meta_value'=>'shadow']);
+ check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage($nativeAbility,$saved)===null,'prospective receipt refuses overlapping stores');
+ $wpdb->delete($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom']);
+
  $stale=$nativeInput;$stale['expected_sha256']=str_repeat('0',64);
  $rejected=$nativeAdapter->update_post_meta_value($stale);
  check(is_wp_error($rejected)&&$rejected->get_error_code()==='mad4b_jetengine_stale_meta'&&$physicalCustom()===$beforeCustom&&$physicalCore()===$beforeCore,'adapter stale custom update rejected without physical mutation');

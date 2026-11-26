@@ -225,6 +225,29 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 	}
 
 
+
+	/** Capture a prospective storage-bound scalar preimage for the original
+	 * rollback envelope. Exact registered selectors only; no new writer. */
+	public static function observe_scalar_storage_preimage(string $ability,array $snapshot):?array {
+		if(!current_user_can('manage_options')||!is_array($target=$snapshot['target']??null)||!is_array($state=$snapshot['state']??null)||
+			count($state)!==2||($state['exists']??null)!==true||!is_string($state['value']??null)||strlen($state['value'])>262144||is_serialized($state['value']))return null;
+		require_once __DIR__.'/class-mad4b-scp-progressive-operation-discovery.php';
+		require_once __DIR__.'/class-mad4b-scp-resource-registry.php';
+		$d='MAD4B_SCP_Progressive_Operation_Discovery';$r='MAD4B_SCP_Resource_Registry';
+		$b=$d::observe_registered_impact($ability);
+		if(!$b||($b['selector_kind']??null)!=='post_meta'||isset($b['field_map'])||count($target)!==2||
+			!is_int($id=$target[$b['id_parameter']]??null)||!is_string($key=$target[$b['key_parameter']]??null)||!current_user_can('read_post',$id))return null;
+		$parity=$r::observe_native_field_parity($id,$key);
+		if(($parity['state']??null)!=='SCALAR_VALUE_MATCH'||($parity['native_state_sha256']??null)!==self::state_hash($state)||
+			$b!==$d::observe_registered_impact($ability)||$parity!==$r::observe_native_field_parity($id,$key))return null;
+		$out=['contract'=>'mad4b.scalar-storage-preimage.v1','ability'=>$ability,'registration_sha256'=>$b['registration_sha256'],
+			'post_id'=>$id,'field'=>$key,'storage'=>$parity['storage'],'resource_identity_sha256'=>$parity['resource_identity_sha256'],
+			'storage_row_identity_sha256'=>$parity['storage_row_identity_sha256'],'field_state_sha256'=>$parity['field_state_sha256'],
+			'inventory_observation_sha256'=>$parity['inventory_observation_sha256'],'native_state_sha256'=>$parity['native_state_sha256'],
+			'authorizing'=>false,'snapshot_certified'=>false];
+		$out['evidence_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
 	/** Observe a bounded existing scalar preimage from the original mutation
 	 * record, without returning its value or treating its digest as authority. */
 	public static function observe_recorded_scalar_preimage(MAD4B_SCP_Adapter_Base $adapter,string $ability,string $mutation,string $targetType,string $targetId,array $target):array {

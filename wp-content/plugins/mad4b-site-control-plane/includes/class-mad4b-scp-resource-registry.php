@@ -263,6 +263,15 @@ final class MAD4B_SCP_Resource_Registry {
 			$inventory=$physical;unset($inventory['scalar_comparison'],$inventory['observation_sha256']);
 			$out['inventory_observation_sha256']=hash('sha256',serialize($inventory));
 			$out['observed_scalar_match']=$c['state']==='SCALAR_VALUE_MATCH';
+			if($out['observed_scalar_match']){
+				$slot=($c['storage']==='wordpress_postmeta'?'postmeta:':'custom:').$key;
+				$f=$physical['fields'][$slot];
+				$out['resource_identity_sha256']=$physical['identity_sha256'];
+				$out['storage_row_identity_sha256']=$c['storage']==='wordpress_postmeta'?$f['first_row_identity_sha256']:$physical['custom_storage_identity_sha256'];
+				$out['field_state_sha256']=$f['state_sha256'];
+				$out['native_state_sha256']=hash('sha256',wp_json_encode(['exists'=>true,'value'=>$native['value']],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+			}
+
 			$out['post_id']=$postId;$out['field']=$key;
 			return $out;
 		}catch(Throwable $e){return $out;}
