@@ -54,3 +54,22 @@ insert behavior across the full commercial scope, original signed execution,
 or independent Original313 receipts. No runtime provider, manifest, authority
 or live data changed. The typed commercial provider and actual 104-row repair
 remain unqualified.
+
+## 2026-11-26 WordPress typed metadata acceptance
+
+Extended the existing Original305 real WordPress/MariaDB fixture with 20
+synthetic typed metadata assertions; all 41 total checks passed. It exercises
+native serialization, previous-value comparison, cache invalidation, the
+typed and legacy serialized hook payloads and their order. Native pre-update
+hooks fire even when the stale previous value fails the SQL comparison. A
+physical binary comparison changes storage without firing WordPress hooks or
+invalidating the warmed metadata cache. A committed physical update stays
+stale through the native read until postcommit cache invalidation; rollback
+restores the exact original bytes. These observations are deliberately not a
+runtime adapter or a recommendation to dispatch artificial hooks. A future
+admitted owner operation must qualify its commit boundary, native hook side
+effects, cache consistency, dependency refresh, independent readback and
+rollback, with the existing authority chain. The fixture uses isolated core,
+synthetic records, an in-process WordPress cache and disposable MariaDB. Redis,
+cross-request cache races, actual tenant plugins and original signed receipts
+remain untested. No live provider, authorization or tenant data changed.

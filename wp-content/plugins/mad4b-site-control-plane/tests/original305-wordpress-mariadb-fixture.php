@@ -116,3 +116,47 @@ check($r->get_data()['ticket']['status']==='approved'&&!$r->get_data()['signed_m
 check(req('/tickets/'.$t['ticket_id'].'/decision','POST',$payload)->get_status()===409,'native replay refused');
 check(count(MAD4B_SCP_Audit::$events)===1,'one administrative decision audit');
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;
+
+// Typed metadata storage acceptance, synthetic values only. This fixture
+// compares the native API with physical bytes; it is not a runtime executor.
+register_post_type('fixture_transport',['public'=>false]);
+$typedPost=wp_insert_post(['post_type'=>'fixture_transport','post_status'=>'draft','post_title'=>'Typed fixture'],true);
+explain($typedPost);
+$typedKey='_fixture_vehicle_reference';
+$typedBefore=['hiace'=>1400,'luxury_7_seats'=>1600,'limousine'=>1300,'coaster'=>2600,'bus'=>4650];
+$typedAfter=$typedBefore;
+[$typedAfter['hiace'],$typedAfter['luxury_7_seats']]=[$typedAfter['luxury_7_seats'],$typedAfter['hiace']];
+$typedMeta=add_post_meta($typedPost,$typedKey,$typedBefore,true);
+check(is_int($typedMeta)&&$typedMeta>0,'typed fixture native metadata created');
+$typedRead=static fn()=>$wpdb->get_var($wpdb->prepare("SELECT meta_value FROM {$wpdb->postmeta} WHERE meta_id=%d",$typedMeta));
+check($typedRead()===serialize($typedBefore)&&get_post_meta($typedPost,$typedKey,true)===$typedBefore,'native serialized bytes and typed preimage agree');
+$typedHooks=[];
+foreach(['update_post_meta','updated_post_meta','update_postmeta','updated_postmeta'] as $hook){
+ add_action($hook,static function($mid,$pid,$key,$value)use(&$typedHooks,$typedPost,$typedKey,$hook){
+  if($pid===$typedPost&&$key===$typedKey)$typedHooks[]=[$hook,$value];
+ },10,4);
+}
+check(update_post_meta($typedPost,$typedKey,$typedAfter,$typedBefore)!==false,'native typed update with previous value');
+check($typedRead()===serialize($typedAfter)&&get_post_meta($typedPost,$typedKey,true)===$typedAfter,'native API invalidates metadata cache');
+check(count($typedHooks)===4&&$typedHooks[0]===['update_post_meta',$typedAfter]&&$typedHooks[1]===['update_postmeta',serialize($typedAfter)]&&$typedHooks[2]===['updated_post_meta',$typedAfter]&&$typedHooks[3]===['updated_postmeta',serialize($typedAfter)],'native hook order and typed versus serialized values');
+$typedHooks=[];
+check(update_post_meta($typedPost,$typedKey,$typedBefore,['wrong'=>1])===false,'native stale previous value rejected');
+check(count($typedHooks)===2&&$typedRead()===serialize($typedAfter),'native pre-hooks occur even when SQL comparison fails');
+$typedHooks=[];
+check(update_post_meta($typedPost,$typedKey,$typedBefore,$typedAfter)!==false,'native fixture reset');
+check(get_post_meta($typedPost,$typedKey,true)===$typedBefore,'cache warmed with preimage');
+$typedHooks=[];
+check($wpdb->query('START TRANSACTION')!==false,'fixture transaction started');
+$typedChanged=$wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE meta_id=%d AND post_id=%d AND BINARY meta_key=BINARY %s AND BINARY meta_value=BINARY %s",serialize($typedAfter),$typedMeta,$typedPost,$typedKey,serialize($typedBefore)));
+check($typedChanged===1&&$typedRead()===serialize($typedAfter),'physical compare and update exact');
+check(get_post_meta($typedPost,$typedKey,true)===$typedBefore&&!$typedHooks,'raw SQL neither invalidates cache nor runs hooks');
+check($wpdb->query('ROLLBACK')!==false&&$typedRead()===serialize($typedBefore),'transaction rollback restores exact bytes');
+check(get_post_meta($typedPost,$typedKey,true)===$typedBefore,'rollback leaves warmed cache consistent');
+check($wpdb->query('START TRANSACTION')!==false,'fixture second transaction started');
+check($wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE meta_id=%d AND post_id=%d AND BINARY meta_key=BINARY %s AND BINARY meta_value=BINARY %s",serialize($typedAfter),$typedMeta,$typedPost,$typedKey,serialize($typedBefore)))===1,'fixture exact apply');
+check($wpdb->query('COMMIT')!==false&&$typedRead()===serialize($typedAfter),'fixture commit postimage');
+check(get_post_meta($typedPost,$typedKey,true)===$typedBefore,'raw committed update still has stale cache');
+wp_cache_delete($typedPost,'post_meta');
+check(get_post_meta($typedPost,$typedKey,true)===$typedAfter&&!$typedHooks,'postcommit invalidation reloads typed value without claiming hook delivery');
+check(update_post_meta($typedPost,$typedKey,$typedBefore,$typedAfter)!==false&&$typedRead()===serialize($typedBefore),'fixture native inverse restores original bytes');
+echo 'TYPED_WORDPRESS_FIXTURE_ONLY_NO_PROVIDER_CERTIFICATION'.PHP_EOL;
