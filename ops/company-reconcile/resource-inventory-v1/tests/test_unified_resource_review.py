@@ -47,3 +47,22 @@ class UnifiedReview(unittest.TestCase):
         self.assertEqual(row['database_resource_catalog']['schema_state_breakdown']['PRESERVE_TARGET_ONLY'],{'PRESERVE_TARGET_ONLY':1})
         self.assertFalse(row['database_resource_catalog']['tables'][0]['migration_eligible'])
         with self.assertRaises(ValueError):attach_schema_catalog(row,{'references':{'source_commit':'b'*40}},'a'*40)
+
+    def test_archive_recompose_exact_digest(self):
+        from unified_resource_review import enrich_archive
+        from compare import digest
+        c=dict(self.schema,tables=[{'table':'local_table','state':'PRESERVE_TARGET_ONLY','source_sha256':None,'target_sha256':'a'*64}])
+        row=review_target(self.target,self.source,census=c)
+        doc=combine('a'*40,self.registry,{'fixture:staging':row})
+        result=enrich_archive(doc,'fixture:staging',{})
+        self.assertTrue(result['historical_observation_reused'])
+        self.assertFalse(result['archived_evidence_recomposition']['fresh_live_observation'])
+        self.assertNotIn('database_resource_catalog',doc['environments']['fixture:staging'])
+        body=dict(result);sha=body.pop('review_sha256');self.assertEqual(sha,digest(body))
+        with self.assertRaises(ValueError):enrich_archive(dict(doc,resource_compared_count=999),'fixture:staging',{})
+    def test_archive_reject_mixed_source(self):
+        from unified_resource_review import enrich_archive
+        c=dict(self.schema,tables=[])
+        doc=combine('a'*40,self.registry,{'fixture:staging':review_target(self.target,self.source,census=c)})
+        with self.assertRaises(ValueError):enrich_archive(doc,'fixture:staging',{'references':{'source_commit':'b'*40}})
+        with self.assertRaises(ValueError):enrich_archive(doc,'fixture:staging',{}, {}, {})

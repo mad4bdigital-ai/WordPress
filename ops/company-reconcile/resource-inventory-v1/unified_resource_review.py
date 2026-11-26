@@ -61,6 +61,37 @@ def attach_schema_catalog(row,evidence,head):
     return row
 
 
+def enrich_archive(document,key,evidence,option_bundle=None,policy=None):
+    """Recompose exact archived evidence only; never claim a fresh joint snapshot."""
+    from copy import deepcopy
+    if (document.get('contract')!=CONTRACT or document.get('read_only') is not True
+        or any(document.get(k) is not False for k in ('authorizing','mutation_performed','complete_reconciliation_verified','single_cross_resource_snapshot_verified'))
+        or not isinstance(document.get('source_commit'),str) or not re.fullmatch('[a-f0-9]{40}',document['source_commit'])):
+        raise ValueError('ARCHIVED_UNIFIED_REVIEW_REQUIRED')
+    body=dict(document);original=body.pop('review_sha256',None)
+    if original!=digest(body):raise ValueError('ARCHIVE_DIGEST_MISMATCH')
+    out=deepcopy(body);row=out['environments'][key];source=out['source_identity'];target=row['target']
+    if key==SOURCE or key!=target['company']+':'+target['environment']:
+        raise ValueError('ARCHIVE_TARGET_SCOPE_MISMATCH')
+    review_target(target,source,row.get('resource_review'),row.get('schema_review'),row.get('database_metadata'))
+    attach_schema_catalog(row,evidence,out['source_commit'])
+    if option_bundle is not None:
+        from database_option_storage import validate,review
+        resource=row.get('resource_review')
+        if not resource or policy is None or digest(policy)!=resource.get('policy_sha256'):
+            raise ValueError('ARCHIVE_OPTION_POLICY_MISMATCH')
+        left=validate(option_bundle['source'],source);right=validate(option_bundle['target'],target)
+        observed=review(left,right,policy)
+        if observed!=option_bundle['review']:raise ValueError('ARCHIVE_OPTION_REVIEW_MISMATCH')
+        row['option_storage_review']=observed
+        row['option_storage_evidence_binding']={'source_sha256':digest(left),'target_sha256':digest(right),
+            'same_collection_generation_verified':False,'values_compared':False,'authorizing':False}
+    out['archived_evidence_recomposition']={'original_review_sha256':original,
+        'target':key,'evidence_channels':sorted(evidence),'option_presence_review_attached':option_bundle is not None,
+        'fresh_live_observation':False,'same_collection_generation_verified':False,'authorizing':False}
+    out['historical_observation_reused']=True
+    return {**out,'review_sha256':digest(out)}
+
 def fleet_coverage(registry):
     """Original registered reader coverage; discovery alone is not admission."""
     reader,policy=live.host_reader()
@@ -174,12 +205,34 @@ def combine(head,registry,reports,code=None,coverage=None):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--preflight',required=True,type=Path)
+    parser.add_argument('--preflight',type=Path)
+    parser.add_argument('--archive',type=Path)
+    parser.add_argument('--schema-evidence',action='append',default=[],metavar='KIND=FILE')
+    parser.add_argument('--option-bundle',type=Path)
+    parser.add_argument('--option-policy',type=Path)
     selector=parser.add_mutually_exclusive_group(required=True)
     selector.add_argument('--company')
     selector.add_argument('--all-environments',action='store_true')
     parser.add_argument('--environment',choices=('staging','production'))
     args=parser.parse_args()
+    if args.archive:
+        if args.preflight or args.all_environments or not args.company or not args.environment:
+            parser.error('archive mode requires exact company/environment only')
+        if bool(args.option_bundle)!=bool(args.option_policy):
+            parser.error('option bundle and policy must be supplied together')
+        from database_resource_catalog import CONTRACTS
+        evidence={}
+        for spec in args.schema_evidence:
+            kind,sep,path=spec.partition('=')
+            if not sep or kind not in CONTRACTS or kind in evidence:parser.error('invalid schema evidence selection')
+            value=json.loads(Path(path).read_text());evidence[kind]=value.get('review',value)
+        if not evidence:parser.error('at least one original schema evidence channel required')
+        def load(path):return json.loads(path.read_text()) if path else None
+        print(json.dumps(enrich_archive(load(args.archive),args.company+':'+args.environment,evidence,
+            load(args.option_bundle),load(args.option_policy)),sort_keys=True))
+        return
+    if not args.preflight or args.schema_evidence or args.option_bundle or args.option_policy:
+        parser.error('live review requires preflight; archived evidence is only valid in archive mode')
     # Original report is advisory; bind to actual central source generation.
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'central-execution-coordinator'))
     from unified_source_inventory import source_observation
