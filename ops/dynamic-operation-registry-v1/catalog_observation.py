@@ -237,6 +237,36 @@ def _review_file(path, maximum):
         return data
 
 
+def prepare_resource_evidence_observation(review,registry,development_head):
+    """Prepare a historical resource summary for review, not live publication.
+
+    Use the original unified review projector. Registry identity must match
+    the complete current fleet; no target selection or operation admission.
+    """
+    if not isinstance(development_head,str) or not re.fullmatch('[a-f0-9]{40}',development_head):
+        raise ValueError('exact development head required')
+    # Source-tree dependency, never loaded from a request-supplied path.
+    directory=Path(__file__).resolve().parent.parent/'company-reconcile/resource-inventory-v1'
+    sys.path.insert(0,str(directory))
+    try:
+        from unified_resource_review import evidence_summary
+        summary=evidence_summary(review)
+    finally:
+        sys.path.remove(str(directory))
+    expected={x['environment_key']:x['target'] for x in summary['environments']}
+    if not isinstance(registry,dict) or registry!=expected:
+        raise ValueError('resource evidence fleet identity mismatch')
+    result={'contract':'mad4b.host-resource-evidence-observation.v1',
+        'state':'HISTORICAL_REVIEW_PREPARED','prepared_at':int(time.time()),
+        'development_head':development_head,'evidence_source_commit':summary['source_commit'],
+        'source_generation_matches':development_head==summary['source_commit'],
+        'registry_sha256':manifest_digest(registry),'summary':summary,
+        'authorizing':False,'execution_performed':False,'published':False,
+        'fresh_live_observation':False}
+    if len(json.dumps(result,ensure_ascii=False).encode())>131072:
+        raise ValueError('resource evidence projection capacity')
+    return result
+
 def _candidate_context_matches(candidate,plan):
     if candidate['resource_kind']=='database_backup':
         return plan.get('target_sha256')==candidate['context_sha256']
