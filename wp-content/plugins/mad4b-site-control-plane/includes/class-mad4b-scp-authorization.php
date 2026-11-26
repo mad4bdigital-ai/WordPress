@@ -783,7 +783,9 @@ final class MAD4B_SCP_Authorization {
 		);
 	}
 
-	public static function finalize_execution_claim( array $claim, $result ) {
+	/** Internal evidence handoff: populated only after both original audit appends. */
+	public static function finalize_execution_claim( array $claim, $result, &$committed_evidence = null ) {
+		$committed_evidence = null;
 		$status = is_wp_error( $result ) ? 'failed' : 'used';
 		$approval_required = ! empty( $claim['approval_required'] ) && ! empty( $claim['approval_ticket_id'] );
 		if ( $approval_required ) {
@@ -873,6 +875,7 @@ final class MAD4B_SCP_Authorization {
 				'execution_receipt_signature_state'=>(string)$execution_receipt['signature_state'],
 			), 'completed' );
 			if ( is_wp_error( $receipt_audit ) ) return MAD4B_SCP_Execution_Evidence_Policy::terminal_persistence_error( $receipt_audit->get_error_code(), 'Unified execution receipt could not be durably appended to the audit chain.', array( 'execution_receipt_sha256'=>(string)$execution_receipt['receipt_sha256'] ) );
+			$committed_evidence = array( 'execution_attempt_sha256'=>isset($claim['execution_attempt_sha256'])?(string)$claim['execution_attempt_sha256']:self::execution_attempt_sha256($claim), 'execution_receipt'=>$execution_receipt );
 		}
 		return true;
 	}

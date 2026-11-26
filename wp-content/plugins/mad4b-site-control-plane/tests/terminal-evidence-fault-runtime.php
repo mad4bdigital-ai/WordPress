@@ -176,4 +176,22 @@ MAD4B_SCP_Audit::$chain_valid = false;
 $corrupt_view = MAD4B_SCP_Authorization::execution_attempt_state( $terminal_attempt );
 $check( is_array( $corrupt_view ) && 'RECONCILING' === $corrupt_view['state'] && empty( $corrupt_view['terminal'] ), 'invalid audit chain still recovered terminal success', $corrupt_view );
 
+
+// Optional internal evidence output never changes the original return contract.
+MAD4B_SCP_Audit::reset();
+$evidence=['stale'=>true];
+$check(true===MAD4B_SCP_Authorization::finalize_execution_claim($claim,$result,$evidence),'evidence handoff keeps success contract');
+$check($evidence['execution_receipt']===MAD4B_SCP_Audit::$events[1]['summary']['execution_receipt']&&$evidence['execution_attempt_sha256']===MAD4B_SCP_Audit::$events[1]['summary']['execution_attempt_sha256'],'handoff is exact original receipt and attempt');
+foreach(['fail_first','fail_second'] as $mode){
+    MAD4B_SCP_Audit::reset($mode);$evidence=['stale'=>true];
+    $assert_reconciling(MAD4B_SCP_Authorization::finalize_execution_claim($claim,$result,$evidence),$mode.' with handoff');
+    $check($evidence===null,'failed audit never hands off receipt');
+}
+MAD4B_SCP_Audit::reset();MAD4B_SCP_Execution_Receipt::$fail=true;$evidence=['stale'=>true];
+$assert_reconciling(MAD4B_SCP_Authorization::finalize_execution_claim($claim,$result,$evidence),'receipt build failure with handoff');
+$check($evidence===null,'failed receipt build never hands off receipt');
+MAD4B_SCP_Execution_Receipt::$fail=false;MAD4B_SCP_Audit::reset();$evidence=['stale'=>true];
+$check(true===MAD4B_SCP_Authorization::finalize_execution_claim($claim,new WP_Error('fixture_failed'),$evidence)&&$evidence===null&&MAD4B_SCP_Audit::$calls===0,'provider failure clears handoff without producing success evidence');
+echo "TERMINAL_EVIDENCE_HANDOFF_CASES: 6/6 PASS\n";
+
 echo "mad4b.terminal-evidence-fault.runtime.v2: PASS\n";
