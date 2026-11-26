@@ -97,6 +97,18 @@ class MAD4B_Company_Exact_Resource_Evidence_V1{
   ];
  }
 }
+class MAD4B_Cache_Lifecycle_V1 {
+ const OPTION='fixture_cache_ledger';
+ public static function preview_rate_title_intents($id){
+  if($GLOBALS['TX_BACKUP']!==null)throw new RuntimeException('PREVIEW_IN_TRANSACTION');
+  return ($GLOBALS['NO_CACHE_PREVIEW']??false)?[]:['fixture-intent'];
+ }
+ public static function persist_owned_route_intents($lease,$intents){
+  if(is_wp_error(MAD4B_SCP_Database_Transaction_Guard::observe_owned_transaction($lease)))return false;
+  if($GLOBALS['FAIL_CACHE_INTENT']??false)return false;
+  $GLOBALS['CACHE_INTENTS']=$intents;return true;
+ }
+}
 class FakeDB{
  public $last_error='';
  private $savepoints=[];
@@ -132,12 +144,12 @@ class FakeDB{
   if($sql==='START TRANSACTION'){
    $GLOBALS['TX_COUNT']++;
    $GLOBALS['TX_BACKUP']=[
-    'value'=>$GLOBALS['ROW_META'],'options'=>$GLOBALS['OPTIONS']
+    'value'=>$GLOBALS['ROW_META'],'options'=>$GLOBALS['OPTIONS'],'intents'=>$GLOBALS['CACHE_INTENTS']??[]
    ];return 1;
   }
   if($sql==='ROLLBACK'){
    $b=$GLOBALS['TX_BACKUP'];
-   if($b){$GLOBALS['ROW_META']=$b['value'];$GLOBALS['OPTIONS']=$b['options'];}
+   if($b){$GLOBALS['ROW_META']=$b['value'];$GLOBALS['OPTIONS']=$b['options'];$GLOBALS['CACHE_INTENTS']=$b['intents']??[];}
    $GLOBALS['TX_BACKUP']=null;return 1;
   }
   if($sql==='COMMIT'){if($GLOBALS['FAIL_COMMIT']??false)return false;$GLOBALS['TX_BACKUP']=null;return 1;}
@@ -301,6 +313,14 @@ $future=$fields;$future['expires_epoch']=time()-1;
 $bad=$cls::apply_signed($sign($future),$new);
 $test('expired_broker_witness_rejected',
  $bad['reason']==='SIGNED_ORIGINAL_JOB_CAS_WITNESS_INVALID');
+$GLOBALS['NO_CACHE_PREVIEW']=true;
+$bad=$cls::apply_signed($proof,$new);
+$test('missing_dependency_preview_denied',$bad['reason']==='CAS_CACHE_DEPENDENCY_PREVIEW_UNAVAILABLE'&&$GLOBALS['ROW_META']===$old);
+$GLOBALS['NO_CACHE_PREVIEW']=false;
+$GLOBALS['FAIL_CACHE_INTENT']=true;
+$bad=$cls::apply_signed($proof,$new);
+$test('cache_intent_failure_rolls_back_source_and_reservation',$bad['reason']==='CAS_ATOMIC_CACHE_INTENT_FAILED'&&$GLOBALS['ROW_META']===$old&&count($GLOBALS['OPTIONS'])===0);
+$GLOBALS['FAIL_CACHE_INTENT']=false;
 $ok=$cls::apply_signed($proof,$new);
 $test('genuine_ephemeral_test_signature_atomic_apply_success',
  $ok['state']==='ATOMIC_CAS_APPLIED_PENDING_INDEPENDENT_313'
@@ -308,6 +328,7 @@ $test('genuine_ephemeral_test_signature_atomic_apply_success',
  &&$ok['atomic_mutation_applied']===true
  &&$GLOBALS['ROW_META']===$new);
 $test('owned_reader_used_for_both_images',($GLOBALS['OWNED_READS']??0)>=2);
+$test('success_reports_durable_intent_not_delivery',$ok['cache_intent_persisted']===true&&$ok['cache_delivery_verified']===false&&$GLOBALS['CACHE_INTENTS']===['fixture-intent']);
 $test('success_has_no_original313_claim',
  $ok['original_313_signed']===false
  &&$ok['automatic_retry_authorized']===false);

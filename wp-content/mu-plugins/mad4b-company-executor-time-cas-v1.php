@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Original Executor-Time Resource CAS V1
  * Description: Signed original-job-scoped, one-use transactional CAS for an exact WordPress resource. No public write routes.
- * Version: 1.0.2
+ * Version: 1.0.3
  */
 defined('ABSPATH') || exit;
 if(!class_exists('MAD4B_Company_Executor_Time_CAS_V1',false)){
@@ -313,6 +313,13 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
         $nativeBefore=self::snapshot($id);
         if(($nativeBefore['state']??null)!=='EXACT_RESOURCE_READ_ONLY_OBSERVED')
             return self::hold('CAS_NATIVE_PREIMAGE_UNAVAILABLE');
+        $cache='MAD4B_Cache_Lifecycle_V1';
+        if(!is_callable([$cache,'preview_rate_title_intents'])||
+            !is_callable([$cache,'persist_owned_route_intents']))
+            return self::hold('CAS_ORIGINAL_CACHE_LIFECYCLE_UNAVAILABLE');
+        try{$intents=$cache::preview_rate_title_intents($id);}
+        catch(Throwable $e){return self::hold('CAS_CACHE_DEPENDENCY_PREVIEW_FAILED');}
+        if(!$intents)return self::hold('CAS_CACHE_DEPENDENCY_PREVIEW_UNAVAILABLE');
         $lease=$guard::begin('original_resource_cas',['outbox'],true);
         if(is_wp_error($lease))return self::hold('CAS_TRANSACTION_NOT_AVAILABLE');
         $commitAttempted=false;
@@ -392,6 +399,8 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                                     }elseif(is_wp_error($guard::observe_owned_transaction($lease))||
                                         (MAD4B_SCP_Schema::wordpress_resource_storage_status()['observation_sha256']??null)!==$physical['observation_sha256']){
                                         $result=self::hold('CAS_TRANSACTION_WRITER_OR_STORAGE_CHANGED');
+                                    }elseif(!$cache::persist_owned_route_intents($lease,$intents)){
+                                        $result=self::hold('CAS_ATOMIC_CACHE_INTENT_FAILED');
                                     }else{
                                         $commitAttempted=true;
                                         $commit=$guard::commit($lease);
@@ -415,6 +424,8 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                                             'company_preservation_sha256'=>$after['company_preservation_sha256'],
                                             'before_cas_verified'=>true,
                                             'atomic_mutation_applied'=>true,
+                                            'cache_intent_persisted'=>true,
+                                            'cache_delivery_verified'=>false,
                                             'original_313_signed'=>false,
                                             'automatic_retry_authorized'=>false,
                                         ];
@@ -439,6 +450,7 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                 }
             }
             self::cache_reset($id);
+            if($committed)wp_cache_delete($cache::OPTION,'options');
         }
         return $result;
     }

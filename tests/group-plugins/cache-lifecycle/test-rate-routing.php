@@ -34,4 +34,24 @@ resetp();MAD4B_Cache_Lifecycle_V1::removed(303);
 check(count(readp('removed'))===1,'ordinary removed page still creates tombstone');
 resetp();MAD4B_Cache_Lifecycle_V1::post(404);
 check(readp('posts')===[],'draft rate cannot enqueue public tour URL without force');
-echo "PASS 7/7 targeted routing assertions\n";
+class MAD4B_SCP_Database_Transaction_Guard {
+ public static function assert_no_external_transaction(){return !($GLOBALS['preview_nested']??false);}
+}
+function get_post_status($id){return get_post($id)->post_status??false;}
+function apply_filters($hook,$value,...$args){return $value;}
+function do_action(...$args){}
+function home_url($path='/'){return 'https://tours.dev.mad4b.com'.$path;}
+function get_post_type_archive_link($type){return 'https://tours.dev.mad4b.com/'.$type.'/';}
+function get_object_taxonomies(...$args){return [];}
+function wp_generate_uuid4(){static $n=0;return 'fixture-'.++$n;}
+function sanitize_key($s){return $s;}
+resetp();MAD4B_Cache_Lifecycle_V1::post(303);
+$prior=[readp('posts'),readp('extra'),readp('removed')];
+$rows=MAD4B_Cache_Lifecycle_V1::preview_rate_title_intents(101);
+$urls=array_column($rows,'url');
+check(in_array(get_permalink(202),$urls,true)&&!in_array(get_permalink(101),$urls,true),'atomic preview uses original linked tour routes');
+check($prior===[readp('posts'),readp('extra'),readp('removed')],'preview preserves existing shutdown accumulator');
+check(MAD4B_Cache_Lifecycle_V1::preview_rate_title_intents(404)===[],'unpublished rate is not qualified by this preview');
+$GLOBALS['preview_nested']=true;
+check(MAD4B_Cache_Lifecycle_V1::preview_rate_title_intents(101)===[],'preview refuses caller transaction');
+echo "PASS 11/11 targeted routing assertions\n";

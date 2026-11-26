@@ -55,7 +55,7 @@ $hook=static function()use($c,$url,$key){
 $exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,$mid,$field,$url,$key,$guard){
  // Fixture-only SQL, fixed synthetic row and known fixture database. No runtime write adapter.
  $original=$state($observer);
- $intent=$c::build_route_intents([$url],'fixture_atomic_change');
+ $intent=$c::build_route_intents([$url],'original_rate_title_cas');
  ck(count($intent)===1&&$intent[$key]['delivery_state']==='READY'&&$state($observer)===$original,'shared builder has no persistent effect');
  $physical=MAD4B_SCP_Schema::wordpress_typed_storage_status();
  ck($physical['ready']&&!$physical['authorizing']&&count($physical['tables'])===2,'original schema observes exact native storage');
@@ -71,11 +71,9 @@ $exchange=static function($from,$to,$fault='')use($wpdb,$observer,$state,$c,$id,
   $n=$wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} SET meta_value=%s WHERE meta_id=%d AND post_id=%d AND BINARY meta_key=BINARY %s AND BINARY meta_value=BINARY %s",serialize($to),$mid,$id,$field,serialize($from)));
   if($n!==1)throw new RuntimeException('fixture exact preimage mismatch');
   if($fault==='content')throw new RuntimeException('injected fixture content failure');
-  $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",$c::OPTION));
-  $rows=maybe_unserialize($raw);
-  if(!is_array($rows))throw new RuntimeException('invalid fixture ledger');
+  $rows=maybe_unserialize($original[1]);
   $next=array_replace($rows,$intent);
-  if($wpdb->update($wpdb->options,['option_value'=>serialize($next)],['option_name'=>$c::OPTION])!==1)throw new RuntimeException('fixture ledger failure');
+  ck($c::persist_owned_route_intents($lease,$intent),'original cache participant persists intent');
   ck($state($observer)===$original,'independent connection sees neither uncommitted change');
   if($fault==='ledger')throw new RuntimeException('injected fixture ledger failure');
   ck(MAD4B_SCP_Schema::wordpress_typed_storage_status()['observation_sha256']===$physical['observation_sha256'],'native storage evidence remains stable before commit');

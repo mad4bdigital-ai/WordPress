@@ -5,7 +5,7 @@
 if (!defined('ABSPATH')) exit;
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.10';
+ const VERSION='1.0.11';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -409,6 +409,63 @@ final class MAD4B_Cache_Lifecycle_V1 {
     'expect_absent'=>isset(self::$removed[$key]),'delivery_state'=>'READY'];
   }
   return $rows;
+ }
+ /** Resolve existing rate dependencies outside a transaction, without
+  * consuming the request's normal shutdown accumulator. No authority.
+  */
+ public static function preview_rate_title_intents(int $id):array {
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(!is_callable([$guard,'assert_no_external_transaction'])||
+     $guard::assert_no_external_transaction()!==true)return [];
+  $p=get_post($id);
+  if(!$p||$p->post_type!=='tour-rates'||$p->post_status!=='publish')return [];
+  $tour=(int)get_post_meta($id,'related_tour_id',true);
+  if(!$tour||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return [];
+  $saved=[self::$posts,self::$terms,self::$extra,self::$removed,self::$dirty,
+   self::$archive_types,self::$membership_change,self::$taxonomy_change];
+  $language=apply_filters('wpml_current_language',null);
+  try{
+   self::$posts=[];self::$terms=[];self::$extra=[];self::$removed=[];self::$dirty=false;
+   self::$archive_types=[];self::$membership_change=false;self::$taxonomy_change=false;
+   self::post($id);
+   $urls=self::dependencies();
+   if(!self::$posts||!self::safe_url(get_permalink($tour))||!in_array(get_permalink($tour),$urls,true)||count($urls)>200)return [];
+   return self::build_route_intents($urls,'original_rate_title_cas');
+  }finally{
+   [self::$posts,self::$terms,self::$extra,self::$removed,self::$dirty,
+    self::$archive_types,self::$membership_change,self::$taxonomy_change]=$saved;
+   if(apply_filters('wpml_current_language',null)!==$language)do_action('wpml_switch_language',$language);
+  }
+ }
+ /** Participate in the existing guard-owned transaction. No begin, commit,
+  * rollback, hooks, cache deletion or provider call. Caller must abort on
+  * false. Only the original route option and READY intents are accepted.
+  */
+ public static function persist_owned_route_intents(array $lease,array $intents):bool {
+  global $wpdb;
+  $guard='MAD4B_SCP_Database_Transaction_Guard';
+  if(!is_callable([$guard,'observe_owned_transaction'])||
+     !$intents||count($intents)>200||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  $cid=self::ledger_connection(true);if($cid===null)return false;
+  foreach($intents as $key=>$row){
+   if(!is_array($row)||array_keys($row)!==['url','revision','state','updated','reason','expect_absent','delivery_state']||
+     !self::safe_url($row['url'])||self::key($row['url'])!==$key||
+     !preg_match('/^[a-f0-9]{24}$/D',(string)$row['revision'])||
+     $row['state']!=='PENDING_INVALIDATION'||$row['delivery_state']!=='READY'||
+     !is_int($row['updated'])||$row['reason']!=='original_rate_title_cas'||$row['expect_absent']!==false)return false;
+  }
+  $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",self::OPTION));
+  if($wpdb->last_error||!is_string($raw)||strlen($raw)>4194304)return false;
+  $rows=@unserialize($raw,['allowed_classes'=>false,'max_depth'=>64]);
+  if(!is_array($rows)||serialize($rows)!==$raw)return false;
+  $next=serialize(array_replace($rows,$intents));
+  if(strlen($next)>4194304||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  $n=$wpdb->query($wpdb->prepare(
+    "UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND BINARY option_value=BINARY %s",
+    $next,self::OPTION,$raw));
+  if($n!==1||$wpdb->last_error||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
+  $observed=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",self::OPTION));
+  return !$wpdb->last_error&&$observed===$next&&self::ledger_connection(true)===$cid&&!is_wp_error($guard::observe_owned_transaction($lease));
  }
  public static function queue_urls($urls,$reason='content_change'){
   $safe=array_values(array_unique(array_filter($urls,[__CLASS__,'safe_url'])));if(!$safe)return [];
