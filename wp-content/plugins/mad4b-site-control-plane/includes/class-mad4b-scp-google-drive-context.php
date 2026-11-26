@@ -3461,6 +3461,20 @@ final class MAD4B_SCP_Google_Drive_Context {
 		$mime = isset( $file['mimeType'] ) ? strtolower( (string) $file['mimeType'] ) : '';
 		$name = isset( $file['name'] ) ? (string) $file['name'] : '';
 
+        // A missing extractor does not justify a binary download or a complete record.
+        $multimodal = 0 === strpos( $mime, 'image/' ) || 0 === strpos( $mime, 'audio/' )
+            || 0 === strpos( $mime, 'video/' )
+            || in_array( $mime, array( 'application/vnd.google-apps.drawing',
+                'application/vnd.google-apps.vid', 'application/vnd.google-apps.photo',
+                'application/vnd.google-apps.pic', 'application/vnd.google-apps.audio',
+                'application/vnd.google-apps.video' ), true );
+        if ( $multimodal && ! self::external_extractor_configured() ) {
+            $declared = isset( $file['size'] ) && ( is_string( $file['size'] ) || is_int( $file['size'] ) )
+                && preg_match( '/^[0-9]+$/D', (string) $file['size'] ) ? (int) $file['size'] : 0;
+            return self::normalization_record( '', false, 'extractor_required',
+                'visual_media_extraction_required', $declared );
+        }
+
 		if ( 'application/vnd.google-apps.shortcut' === $mime ) {
 			if ( $shortcut_depth >= 4 ) return new WP_Error( 'mad4b_google_drive_shortcut_depth_exceeded', 'Drive shortcut chain exceeds the certified normalization depth.' );
 			$target_id = isset( $file['shortcutDetails']['targetId'] ) ? self::bounded_drive_id( $file['shortcutDetails']['targetId'] ) : '';
