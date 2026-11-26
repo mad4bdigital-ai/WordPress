@@ -383,3 +383,15 @@ objects or other visible application schemas, and four system schemas. The
 system metadata includes non-InnoDB engines. A live instance-wide backup fence
 still requires impact and capacity admission. This review does not alter the
 original signed execution contract or enroll an executor.
+
+Backup capacity review binds the exact plan and instance-impact snapshot to
+an original adaptive-concurrency observation and a report-filesystem statvfs
+observation. It distinguishes effective concurrency from occupied/reserved
+worker slots. Optional explicit scenario inputs estimate hold duration from
+logical dump bytes, throughput and coordination overhead, and storage from
+estimated dump, restore and reserve bytes. The scenario is advisory, not a
+measured bound or permission. The actual central observation returned
+MEASUREMENT_REQUIRED: no qualified capture-rate, restore-space or duration
+measurement is available. Do not derive a live DDL fence time from InnoDB
+allocated bytes or assume the report filesystem is the restore destination.
+No original capacity setting, worker queue or native registry is changed.
