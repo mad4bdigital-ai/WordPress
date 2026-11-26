@@ -25,3 +25,5 @@ This helper is not a scheduled service and does not delete branches, volumes
 or evidence files.
 
 Fleet review: use `plan.py --fleet --receipt <original-preflight.json> --output <fleet-worklist.json>`. Groups only byte-identical original delta rows across discovered targets, including both content hashes and policy disposition. Validates each original plan digest and keeps every target obligation open. Review reuse is not release certification or a conflict reduction. Different target preimages stay separate. The single-site historical review remains unchanged.
+
+Callback contract review (`callback_contract.py`) compares literal named registrations by hook, callback identity, priority and accepted argument count. It does not evaluate PHP, infer ownership from a shared hook, or classify an existing test filename reference as behavioral evidence. Dynamic expressions, anonymous callbacks and ambiguous class context remain unresolved. Use the result to prioritize original behavioral suites, not to retire legacy code.
