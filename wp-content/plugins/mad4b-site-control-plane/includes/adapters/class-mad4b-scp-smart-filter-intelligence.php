@@ -88,21 +88,33 @@ final class MAD4B_SCP_Smart_Filter_Intelligence {
 		}
 		return array( 'filter_id' => $r['id'], 'filter_type' => $v['_filter_type'] ?? null, 'data_source' => $v['_data_source'] ?? null, 'definition_sha256' => $r['sha'], 'fields' => $fields, 'unregistered_stored_keys' => $unregistered, 'reference_candidates' => $refs, 'write_qualified' => false );
 	}
-	public static function plan( array $input ) {
+	public static function plan( array $input, $internal = false ) {
 		$r = self::resolve( $input['filter_id'] ?? null ); if ( is_wp_error( $r ) ) return $r;
 		$s = self::discover(); if ( is_wp_error( $s ) ) return $s;
 		foreach ( array( 'expected_sha256' => $r['sha'], 'schema_sha256' => $s['schema_sha256'] ) as $key => $hash ) if ( ! is_string( $input[$key] ?? null ) || ! hash_equals( $hash, $input[$key] ) ) return new WP_Error( 'smart_filter_stale', 'Refresh native definition and schema.' );
 		$k = $input['key'] ?? null; $v = self::values( $r['meta'] );
-		if ( ! self::safe_key( $k ) || ! isset( $s['controls'][$k] ) || ! array_key_exists( $k, $v ) || ! array_key_exists( 'value', $input ) || ! is_scalar( $input['value'] ) || ! is_scalar( $v[$k] ) ) return new WP_Error( 'smart_filter_control_invalid', 'Existing registered scalar control required.' );
+		if ( ! self::safe_key( $k ) || ! isset( $s['controls'][$k] ) || ! array_key_exists( $k, $v ) || ! array_key_exists( 'value', $input ) || ! is_scalar( $input['value'] ) ) return new WP_Error( 'smart_filter_control_invalid', 'Existing registered control required.' );
 		$d = $s['controls'][$k];
-		if ( in_array( $d['type'], array( 'html', 'repeater' ), true ) || in_array( $k, array( 'title', '_filter_type', '_data_source', '_language_code' ), true ) ) return new WP_Error( 'smart_filter_migration_required', 'Structural or identity change requires a separate migration contract.' );
+		if ( 'html' === $d['type'] || in_array( $k, array( 'title', '_filter_type', '_data_source', '_language_code' ), true ) ) return new WP_Error( 'smart_filter_migration_required', 'Structural or identity change requires a separate migration contract.' );
 		$state = self::condition_state( $d, $v );
 		if ( $state !== 'matched' ) return new WP_Error( 'smart_filter_control_context_unresolved', 'Native control condition is inactive or unresolved.' );
+		$path = $input['path'] ?? array();
+		if ( ! is_array( $path ) || ! array_is_list( $path ) ) return new WP_Error( 'smart_filter_path_invalid', 'Exact path required.' );
+		$after = $v;
+		if ( 'repeater' === $d['type'] ) {
+			if ( count( $path ) !== 2 || ! is_int( $path[0] ) || $path[0] < 0 || ! self::safe_key( $path[1] ) || ! isset( $d['fields'][$path[1]] ) || ! is_array( $v[$k] ) || ! array_is_list( $v[$k] ) || ! is_array( $v[$k][$path[0]] ?? null ) || ! array_key_exists( $path[1], $v[$k][$path[0]] ) || ! is_scalar( $v[$k][$path[0]][$path[1]] ) ) return new WP_Error( 'smart_filter_repeater_path_invalid', 'Existing native repeater scalar leaf required.' );
+			$d = $d['fields'][$path[1]];
+			if ( self::condition_state( $d, $v[$k][$path[0]] ) !== 'matched' ) return new WP_Error( 'smart_filter_control_context_unresolved', 'Nested control condition unresolved.' );
+			$after[$k][$path[0]][$path[1]] = $input['value'];
+		} else {
+			if ( $path || ! is_scalar( $v[$k] ) ) return new WP_Error( 'smart_filter_control_invalid', 'Existing scalar control required.' );
+			$after[$k] = $input['value'];
+		}
+		if ( in_array( $d['type'], array( 'html', 'repeater' ), true ) ) return new WP_Error( 'smart_filter_nested_type_invalid', 'Complex replacement requires a separate contract.' );
 		if ( 'number' === $d['type'] && ! is_numeric( $input['value'] ) ) return new WP_Error( 'smart_filter_number_invalid', 'Numeric control requires a numeric value.' );
 		if ( 'switcher' === $d['type'] && null === filter_var( $input['value'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE ) ) return new WP_Error( 'smart_filter_switch_invalid', 'Switcher requires a recognized boolean value.' );
 		if ( isset( $d['option_keys'] ) && ! in_array( (string) $input['value'], array_map( 'strval', $d['option_keys'] ), true ) ) return new WP_Error( 'smart_filter_option_invalid', 'Value not in native options.' );
-		$after = $v; $after[$k] = $input['value'];
-		$p = array( 'filter_id' => $r['id'], 'key' => $k, 'definition_sha256' => $r['sha'], 'schema_sha256' => $s['schema_sha256'], 'candidate_sha256' => self::hash_value( $after ), 'changed' => $after !== $v, 'condition_state' => $state, 'dependency_review_required' => true, 'write_qualified' => false );
-		$p['plan_sha256'] = self::hash_value( $p ); return $p;
+		$p = array( 'filter_id' => $r['id'], 'key' => $k, 'path' => $path, 'definition_sha256' => $r['sha'], 'schema_sha256' => $s['schema_sha256'], 'candidate_sha256' => self::hash_value( $after ), 'changed' => $after !== $v, 'condition_state' => $state, 'dependency_review_required' => true, 'write_qualified' => false );
+		$p['plan_sha256'] = self::hash_value( $p ); return $internal ? array( 'plan' => $p, 'value' => $after[$k] ) : $p;
 	}
 }

@@ -13,7 +13,7 @@ final class MAD4B_SCP_JetSmartFilters_Adapter extends MAD4B_SCP_Adapter_Base {
 		$identity = array( 'filter_id' => array( 'type' => 'integer', 'minimum' => 1 ) );
 		$this->add_ability( 'jetsmartfilters/definition-shape', 'Read Native Filter Definition Shape', 'definition_shape', array( $this, 'can_read_filter' ), $this->schema( $identity, array_keys( $identity ) ) );
 		$this->add_ability( 'jetsmartfilters/definition-plan', 'Preview Native Filter Control Patch', 'definition_plan', array( $this, 'can_read_filter' ), $this->schema( array_merge( $identity, array(
-			'expected_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ), 'schema_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ), 'key' => array( 'type' => 'string' ), 'value' => $this->json_value_schema(),
+			'expected_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ), 'schema_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ), 'key' => array( 'type' => 'string' ), 'path' => array( 'type' => 'array', 'maxItems' => 2, 'items' => array( 'type' => array( 'string', 'integer' ) ) ), 'value' => $this->json_value_schema(),
 		) ), array( 'filter_id', 'expected_sha256', 'schema_sha256', 'key', 'value' ) ) );
 		$this->add_ability( 'jetsmartfilters/status', 'Get JetSmartFilters Status', 'status', array( 'MAD4B_SCP_Policy', 'can_read' ) );
 		$this->add_ability( 'jetsmartfilters/list-filters', 'List JetSmartFilters Filters', 'list_filters', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array( 'limit' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 50 ) ) ) );
