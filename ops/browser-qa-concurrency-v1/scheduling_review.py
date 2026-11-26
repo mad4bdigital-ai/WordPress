@@ -3,7 +3,7 @@ import math,re
 CONTRACT='mad4b.browser-qa-scheduling-review.v1'
 
 def review(jobs,now,*,slot_busy,load,load_ceiling=5.6):
-    if type(now) is not int or now<0 or type(slot_busy) is not bool:
+    if type(now) is not int or now<0 or (slot_busy is not None and type(slot_busy) is not bool):
         raise ValueError('INVALID_OBSERVATION')
     if any(type(x) not in (int,float) or not math.isfinite(x) for x in (load,load_ceiling)) or load<0 or load_ceiling<=0:
         raise ValueError('INVALID_LOAD')
@@ -24,6 +24,7 @@ def review(jobs,now,*,slot_busy,load,load_ceiling=5.6):
         # separated from the scheduling recommendation, never auto-admitted.
         if job['source_state']!='observed_match':state='SOURCE_REVIEW_REQUIRED'
         elif now<due:state='NOT_DUE'
+        elif slot_busy is None:state='SHARED_SLOT_UNOBSERVED'
         elif slot_busy:state='DEFERRED_SHARED_SLOT'
         elif load>=load_ceiling:state='DEFERRED_HOST_LOAD'
         else:state='READY_FOR_ORIGINAL_PREFLIGHT_REVIEW'

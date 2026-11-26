@@ -81,3 +81,11 @@ A review order is not a dispatch plan, certificate renewal, evidence-reuse
 approval or a replacement for the original lock. Actual service discovery,
 evidence collection and scheduling integration must be qualified separately.
 The original coordinator and all installed timers remain unchanged.
+
+`scheduling_observation.py` reads the manager timer list and exact direct
+coordinator argv, then binds journal events to the observed service and
+job. It reports a bounded 24-hour journal tail, not a certificate history.
+An admitted slot is not a successful browser test. The next timer and
+oldest observed deferral are distinct; source dependency and slot evidence
+remain unknown until separately established. Native Lazy direct workers
+are outside this first-party coordinator observation's coverage.
