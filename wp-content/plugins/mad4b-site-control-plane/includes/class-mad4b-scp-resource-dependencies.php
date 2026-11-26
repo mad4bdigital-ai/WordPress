@@ -86,6 +86,76 @@ final class MAD4B_SCP_Resource_Dependencies {
 		return array('layers'=>$layers,'ordered_count'=>count($done),'cycles'=>$cycles,'cycle_node_count'=>count($cycle_nodes),'blocked_by_cycle'=>$blocked,'execution_ready'=>false);
 	}
 
+	/** Condense SCCs without removing original edges. Phase candidates are advisory, not save capabilities. */
+	public static function group_plan( array $nodes, array $edges ) {
+		$ordered = self::order( $nodes, $edges );
+		$groups = array(); $owners = array();
+		$register = static function( array $members, $cyclic ) use ( &$groups, &$owners ) {
+			sort( $members, SORT_STRING );
+			$id = 'group:' . hash( 'sha256', serialize( $members ) );
+			$groups[$id] = array( 'members'=>$members, 'cyclic'=>$cyclic, 'prerequisite_groups'=>array(), 'internal_references'=>array(), 'unresolved_references'=>array(), 'external_object_references'=>0 );
+			foreach ( $members as $n ) $owners[$n] = $id;
+		};
+		foreach ( $ordered['cycles'] as $members ) $register( $members, true );
+		foreach ( $nodes as $n ) if ( ! isset( $owners[$n] ) ) $register( array( $n ), false );
+		$links = array(); $binding_candidates = 0; $unknown_internal = 0;
+		foreach ( $edges as $e ) {
+			$a = $e['from'] ?? ''; $b = $e['to'] ?? null;
+			if ( ! isset( $owners[$a] ) ) continue;
+			$g = $owners[$a];
+			if ( null === $b || ! isset( $owners[$b] ) ) {
+				if ( 'registered_wordpress_object_outside_inventory' === ( $e['state'] ?? '' ) ) ++$groups[$g]['external_object_references'];
+				else $groups[$g]['unresolved_references'][] = $e;
+				continue;
+			}
+			$h = $owners[$b];
+			if ( $g !== $h ) {
+				$groups[$g]['prerequisite_groups'][$h] = true;
+				$links[$g][$h] = true;
+				continue;
+			}
+			// A field options source can be a late-binding candidate. Whether the native editor
+			// accepts temporary omission is a distinct provider qualification, never inferred here.
+			$late = 'field_option_source' === ( $e['evidence'] ?? '' );
+			$reference = $e;
+			$reference['phase_candidate'] = $late ? 'deferred_binding_review' : 'native_prerequisite_review';
+			$reference['defer_qualified'] = false;
+			$groups[$g]['internal_references'][] = $reference;
+			if ( $late ) ++$binding_candidates; else ++$unknown_internal;
+		}
+		$condensed = array();
+		foreach ( $links as $a=>$targets ) foreach ( $targets as $b=>$_ ) $condensed[] = array( 'from'=>$a, 'to'=>$b );
+		$plan = self::order( array_keys( $groups ), $condensed );
+		$layer_sizes = array(); $cycle_groups = array(); $blocked = array();
+		foreach ( $plan['layers'] as $i=>$layer ) {
+			$size = 0;
+			foreach ( $layer as $g ) {
+				$r = &$groups[$g]; $size += count($r['members']);
+				$r['prerequisite_groups'] = array_keys($r['prerequisite_groups']); sort($r['prerequisite_groups'], SORT_STRING);
+				$reasons = array();
+				if ( $r['cyclic'] ) $reasons[] = 'native_cycle_split_unqualified';
+				if ( $r['unresolved_references'] ) $reasons[] = 'unresolved_reference';
+				if ( $r['external_object_references'] ) $reasons[] = 'external_provider_review';
+				foreach ( $r['prerequisite_groups'] as $dep ) if ( isset($blocked[$dep]) ) { $reasons[] = 'prerequisite_group_review'; break; }
+				if ( $reasons ) $blocked[$g] = true;
+				$r['review_reasons'] = $reasons;
+				$r['layer'] = $i + 1;
+				$r['phases'] = $r['cyclic'] ? array('resolve_existing_identities','qualify_base_definition_and_deferred_bindings','reconcile_base_definitions','resolve_internal_references','verify_complete_group','review_activation') : array('resolve_identity','review_definition_plan','verify_resource');
+				$r['execution_ready'] = false;
+				if ( $r['cyclic'] ) {
+					$base_edges = array_values(array_filter($r['internal_references'],static fn($e)=>$e['phase_candidate']!=='deferred_binding_review'));
+					$base_order = self::order($r['members'],$base_edges);
+					$r['hypothetical_base_order'] = array('layers'=>$base_order['layers'],'remaining_cycles'=>$base_order['cycles'],'ordered_count'=>$base_order['ordered_count'],'deferred_reference_count'=>count($r['internal_references'])-count($base_edges),'provider_qualification_required'=>true,'execution_ready'=>false);
+					$cycle_groups[$g] = $r;
+				}
+				unset($r);
+			}
+			$layer_sizes[] = $size;
+		}
+		ksort($groups,SORT_STRING); ksort($cycle_groups,SORT_STRING);
+		return array('contract'=>'mad4b.resource-group-plan.v1','group_count'=>count($groups),'ordered_group_count'=>$plan['ordered_count'],'ordered_resource_count'=>array_sum($layer_sizes),'layer_sizes'=>$layer_sizes,'cyclic_groups'=>array_values($cycle_groups),'binding_review_candidates'=>$binding_candidates,'internal_prerequisite_review'=>$unknown_internal,'groups_requiring_review'=>count($blocked),'groups'=>$groups,'group_layers'=>$plan['layers'],'all_edges_preserved'=>true,'complete_graph'=>false,'execution_ready'=>false,'authorizing'=>false);
+	}
+
 	public static function inspect( array $input = array() ) {
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'dependency_access_denied', 'Administrator required.' );
 		$registry = MAD4B_SCP_Resource_Registry::discover(); if ( is_wp_error( $registry ) ) return $registry;
@@ -212,11 +282,14 @@ final class MAD4B_SCP_Resource_Dependencies {
 		$result = array( 'contract'=>'mad4b.resource-dependencies.v1', 'snapshot_sha256'=>$sha, 'node_count'=>count($nodes), 'edge_count'=>count($edges), 'coverage'=>$coverage, 'complete_graph'=>false, 'cross_site_identity_verified'=>false, 'authorizing'=>false );
 		$order = self::order(array_keys($nodes),$edges);
 		$result['order_summary'] = array('layers'=>count($order['layers']),'ordered_count'=>$order['ordered_count'],'cycle_groups'=>count($order['cycles']),'cycle_nodes'=>$order['cycle_node_count'],'blocked_by_cycle'=>count($order['blocked_by_cycle']),'execution_ready'=>false);
+		$group_plan = self::group_plan(array_keys($nodes),$edges);
+		$result['group_plan_summary'] = array_intersect_key($group_plan,array_flip(array('contract','group_count','ordered_group_count','ordered_resource_count','layer_sizes','binding_review_candidates','internal_prerequisite_review','groups_requiring_review','all_edges_preserved','execution_ready','authorizing')));
 		$result['states'] = array_count_values( array_column( $edges, 'state' ) );
 		$result['edge_families'] = array();
 		$result['widget_contract_count'] = count($widget_contracts);
 		if ( true === ( $input['include_diagnostics'] ?? false ) ) {
 			$result['cycle_groups'] = $order['cycles'];
+			$result['cyclic_group_plans'] = $group_plan['cyclic_groups'];
 			$result['layer_sizes'] = array_map('count',$order['layers']);
 			$result['unresolved_references'] = array_values(array_filter($edges,static fn($e)=>in_array($e['state'],array('outside_inventory_or_missing','ambiguous'),true)));
 		}
@@ -237,6 +310,8 @@ final class MAD4B_SCP_Resource_Dependencies {
 			for($i=0;$i<count($pending);++$i) foreach($forward[$pending[$i]]??array() as $n) if(!isset($requirements[$n])){$requirements[$n]=true;$pending[]=$n;}
 			$result['required_nodes']=array_slice($pending,1);
 			$result['observed_requirement_order']=self::order(array_keys($requirements),$edges);
+			$root_edges=array_values(array_filter($edges,static fn($e)=>isset($requirements[$e['from']])));
+			$result['observed_group_plan']=self::group_plan(array_keys($requirements),$root_edges);
 			$result['root'] = $root; $result['dependent_nodes'] = array_slice($queue,1);
 			$result['direct_references'] = array_values(array_filter($edges,static fn($e)=>$e['from']===$root||$e['to']===$root));
 		}

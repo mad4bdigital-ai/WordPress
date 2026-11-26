@@ -40,3 +40,32 @@ echo 'CYCLES='.wp_json_encode($d['cycle_groups']).PHP_EOL;
 echo 'LAYERS='.wp_json_encode($d['layer_sizes']).PHP_EOL;
 $unresolved=array();foreach($d['unresolved_references'] as $e){$k=$e['target_family'].':'.$e['reference'];$unresolved[$k]=($unresolved[$k]??0)+1;}
 echo 'UNRESOLVED='.wp_json_encode($unresolved).PHP_EOL;
+
+$e1=array('from'=>'a','to'=>'b','evidence'=>'field_option_source');
+$e2=array('from'=>'b','to'=>'a','evidence'=>'query_post_type_control');
+$e3=array('from'=>'c','to'=>'b','evidence'=>'consumer');
+$e4=array('from'=>'d','to'=>null,'state'=>'outside_inventory_or_missing');
+$e5=array('from'=>'e','to'=>'d');
+$e6=array('from'=>'f','to'=>'f','evidence'=>'unknown');
+$e7=array('from'=>'g','to'=>null,'state'=>'registered_wordpress_object_outside_inventory');
+$nodes=array('a','b','c','d','e','f','g','h');$edges=array($e1,$e2,$e3,$e4,$e5,$e6,$e7);
+$g=MAD4B_SCP_Resource_Dependencies::group_plan($nodes,$edges);
+rd_check($g['group_count']===7&&$g['ordered_group_count']===7&&$g['ordered_resource_count']===8,'condensed groups cover every resource');
+$by=array();foreach($g['groups'] as $group)foreach($group['members'] as $n)$by[$n]=$group;
+rd_check($by['a']['members']===array('a','b')&&$by['c']['layer']>$by['a']['layer'],'cycle group precedes consumer');
+rd_check(count($by['a']['internal_references'])===2&&$g['all_edges_preserved'],'original internal references retained');
+rd_check($by['a']['hypothetical_base_order']['layers']===array(array('a'),array('b'))&&!$by['a']['hypothetical_base_order']['remaining_cycles'],'late binding hypothesis breaks example cycle');
+rd_check($by['a']['internal_references'][0]['defer_qualified']===false&&!$by['a']['execution_ready'],'late binding not automatically qualified');
+rd_check($by['f']['hypothetical_base_order']['remaining_cycles']===array(array('f')),'unknown self cycle remains blocked');
+rd_check(in_array('unresolved_reference',$by['d']['review_reasons'],true)&&in_array('prerequisite_group_review',$by['e']['review_reasons'],true),'unresolved dependency review propagates');
+rd_check(in_array('external_provider_review',$by['g']['review_reasons'],true),'external registered object still requires review');
+rd_check(!$by['h']['review_reasons']&&!$by['h']['execution_ready'],'no known blocker not equivalent to authorization');
+$rev=MAD4B_SCP_Resource_Dependencies::group_plan(array_reverse($nodes),array_reverse($edges));
+rd_check($rev['group_layers']===$g['group_layers']&&array_keys($rev['groups'])===array_keys($g['groups']),'stable group identities and layer ordering');
+$summary=$d['group_plan_summary'];
+rd_check($summary['ordered_resource_count']===$d['node_count']&&$summary['ordered_group_count']===$summary['group_count'],'live condensed order covers full observed graph');
+foreach($d['cyclic_group_plans'] as $cycle){
+    rd_check(!$cycle['execution_ready']&&$cycle['hypothetical_base_order']['provider_qualification_required'],'live hypothetical split non-authorizing');
+    echo 'CYCLE_BASE='.wp_json_encode(array('members'=>$cycle['members'],'base_order'=>$cycle['hypothetical_base_order'],'prerequisites'=>count($cycle['prerequisite_groups']))).PHP_EOL;
+}
+echo 'GROUP_SUMMARY='.wp_json_encode($summary).PHP_EOL;
