@@ -463,3 +463,14 @@ synthetic fixture, not a generic SQL executor, not a live CAS provider, and
 not a substitute for original signed admission or tenant ownership policy.
 DDL is not transactional under this pattern; the earlier recovery lab covers
 implicit DDL commits separately.
+
+Pricing option namespace review accepts only metadata for one observed native
+prefixed separate-storage page. It maps every existing physical option by
+its suffix, including keys outside the runtime definition, and does not
+materialize missing defaults. It distinguishes raw field names, prepared
+array keys and persisted options. A destination registration, destination
+key or unexpected source group key requires conflict review. This is a
+read-only mapping, not a value snapshot, proof of consumer migration, or
+permission to rename or copy options. The existing JetEngine save handlers
+and authorization remain unchanged. Other storage modes are intentionally
+outside this migration review until separately observed.
