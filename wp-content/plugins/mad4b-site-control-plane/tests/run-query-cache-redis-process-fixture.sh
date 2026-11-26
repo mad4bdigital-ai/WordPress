@@ -55,7 +55,7 @@ redis_started=1
 for i in $(seq 1 20); do if docker exec "$redis_name" redis-cli -s /fixture-socket/redis.sock ping | grep -qx PONG; then break;fi;sleep .2;done
 test -S "$t/socket/redis.sock"
 phases="seed warm change verify"
-if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm"; fi
+if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm replay-verify"; fi
 for phase in $phases; do
   if [ "$phase" = outage ]; then
     # Hide only the disposable socket; keep Redis and old cached entries alive.

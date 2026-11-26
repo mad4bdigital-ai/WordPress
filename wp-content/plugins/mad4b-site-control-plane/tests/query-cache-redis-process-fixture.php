@@ -27,7 +27,7 @@ function check($ok,$name){if(!$ok)throw new RuntimeException($name);echo 'PASS '
 function explain($x){if(is_wp_error($x))throw new RuntimeException($x->get_error_code().':'.$x->get_error_message());}
 check($wpdb->get_var('SELECT DATABASE()')==='resource_fixture','isolated database identity');
 $phase=$argv[1]??'';
-if(!in_array($phase,array('seed','warm','change','verify','outage','recover','recovered-warm'),true))throw new RuntimeException('Invalid fixture phase');
+if(!in_array($phase,array('seed','warm','change','verify','outage','recover','recovered-warm','replay-verify'),true))throw new RuntimeException('Invalid fixture phase');
 $provider=$argv[2]??'ci';
 if($provider==='litespeed'){
     check(defined('LSCWP_OBJECT_CACHE')&&class_exists('LiteSpeed\\Object_Cache'),'native LiteSpeed drop-in loaded');
@@ -101,6 +101,7 @@ $ids=static function($q){$out=array_map(static fn($t)=>(int)$t->term_id,$q->get_
 $hits=0;add_action('jet-engine/query-builder/query/before-get-items',static function($q,$cached)use(&$hits){if($cached)$hits++;},10,2);
 $q1=$make($p1,$keys[0]);$q2=$make($p2,$keys[1]);
 $both=array($ta,$tb);sort($both);
+if($provider==='litespeed')require '/package/tests/query-cache-invalidation-replay-fixture.php';
 if($phase==='seed'){
     check($ids($q1)===$both&&$q1->get_items_total_count()===2&&$ids($q2)===array($tb)&&$q2->get_items_total_count()===1&&$hits===0,'cold native results stored in Redis');
 }elseif($phase==='warm'){
@@ -124,6 +125,9 @@ if($phase==='seed'){
     $new=$make($p1,$keys[0]);$h=$hits;
     check($new->cache_group!==$q1->cache_group&&$ids($new)===array($tb)&&$new->get_items_total_count()===1&&$hits===$h,'outage generation reads changed native data');
     check($ids($q2)===array($tb)&&$q2->get_items_total_count()===1,'unaffected data readable during outage');
+    check($enqueue('terms:last_changed')===1,'term stamp invalidation durably queued during outage');
+    check($enqueue('terms:last_changed')===0,'duplicate pending term intent coalesced');
+    check($replay('terms:last_changed')==='backend_unavailable','unavailable backend leaves intent pending');
 }elseif($phase==='recover'){
     $old_group='fixture-ledger-'.hash('sha256',serialize(array($keys[0],'2')));
     $old=$q1->get_query_hash();$found=false;
@@ -138,9 +142,29 @@ if($phase==='seed'){
     check($fresh->get_query_args()['cache_results']===false,'candidate bypasses lower-level term result cache only');
     check($ids($fresh)===array($tb)&&$fresh->get_items_total_count()===1&&$hits===0,'recovered request with scoped bypass reads current generation');
     check($ids($q2)===array($tb)&&$hits===1,'unaffected persistent cache survives outage');
-}else{
+    check($replay('terms:last_changed')==='applied_unverified','term stamp replay applied but awaits independent verification');
+}elseif($phase==='recovered-warm'){
     $fresh=$make($p1,$keys[0],true);
     check($ids($fresh)===array($tb)&&$fresh->get_items_total_count()===1&&$ids($q2)===array($tb)&&$hits===2,'fresh request observes warm recovered generation');
 }
 if($provider==='litespeed')require '/package/tests/query-cache-post-meta-outage-fixture.php';
+if($phase==='replay-verify'){
+    $pending=$wpdb->get_results("SELECT target,receipt FROM $journal WHERE state='applied_unverified' ORDER BY target",ARRAY_A);
+    check(count($pending)===3,'three durable replay receipts recovered in fresh process');
+    foreach($pending as $r){
+        if($r['target']==='post_meta:'.$p2){
+            check(get_post_meta($p2,'fixture_outage_active',true)==='yes','metadata independently verified');
+        }else{
+            $group=explode(':',$r['target'])[0];
+            check(wp_cache_get('last_changed',$group,true)===$r['receipt'],'native stamp independently verified '.$group);
+        }
+        check($wpdb->query($wpdb->prepare("UPDATE $journal SET state='confirmed' WHERE target=%s AND state='applied_unverified'",$r['target']))===1,'receipt confirmed '.$r['target']);
+    }
+    $h=$hits;
+    check($ids($q1)===array($tb)&&$q1->get_items_total_count()===1,'normal native term query correct without bypass');
+    $normal=$posts();
+    check($post_ids($normal->get_items())===$expected&&(int)$normal->get_items_total_count()===2,'normal native post query correct without bypass');
+    check($ids($q2)===array($tb)&&$hits===$h+1,'unaffected JetEngine cache hit retained');
+    check($replay('terms:last_changed')==='confirmed'&&$replay('posts:last_changed')==='confirmed'&&$replay('post_meta:'.$p2)==='confirmed','confirmed replay is no-op');
+}
 echo 'REDIS_PHASE='.$phase.' PASS'.PHP_EOL;

@@ -32,6 +32,7 @@ if($phase==='seed'||$phase==='warm'){
     check($wpdb->query($wpdb->prepare('UPDATE fixture_cache_generation_heads SET generation=generation+1 WHERE scope_sha=%s',$pk))===1,'outage advances post generation');
     $q=$posts();
     check($post_ids($q->get_items())===$expected&&(int)$q->get_items_total_count()===2,'outage post predicate current');
+    check($enqueue('posts:last_changed')===1&&$enqueue('post_meta:'.$p2)===1,'post and metadata invalidations durably queued');
 }elseif($phase==='recover'){
     $q=$posts();
     $native=new WP_Query($q->get_query_args());
@@ -44,7 +45,8 @@ if($phase==='seed'||$phase==='warm'){
     check($post_ids($fresh->get_items())===$expected&&(int)$fresh->get_items_total_count()===2,'post bypass reads current membership and count');
     check(get_post_meta($p2,'fixture_outage_active',true)==='no','result cache bypass alone does not repair metadata');
     wp_cache_set($p1,array('sentinel'=>true),'fixture-unrelated-owner',120);
-    wp_cache_delete($p2,'post_meta');
+    check($replay('post_meta:'.$p2)==='applied_unverified','owner metadata replay awaits confirmation');
+    check($replay('posts:last_changed')==='applied_unverified','post stamp replay awaits confirmation');
     check(get_post_meta($p2,'fixture_outage_active',true)==='yes','exact owner metadata cache deletion refreshes value');
     check(wp_cache_get($p1,'fixture-unrelated-owner')===array('sentinel'=>true),'unrelated cache marker preserved');
 }elseif($phase==='recovered-warm'){

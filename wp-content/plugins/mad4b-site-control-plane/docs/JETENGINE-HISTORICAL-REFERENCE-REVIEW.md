@@ -786,3 +786,29 @@ relation and CCT cache layers remain unqualified. Data writes,
 generation advance and recovery actions are explicit fixture
 operations, not a unified atomic production mechanism. No live
 data/cache changes, integration merge or deployment.
+
+## Durable native invalidation replay — phase 58
+
+Disposable MariaDB journal stores three explicit invalidation
+intents during Redis outage: terms:last_changed, posts:last_changed
+and one exact post_meta owner. Pending duplicate insertion coalesces,
+and an unavailable backend leaves the intent pending. On recovery
+the fixture replays native WordPress last_changed stamps and exact
+owner deletion, records applied_unverified, then confirms in a fresh
+PHP process by readback of stamps and updated metadata.
+
+Normal native Terms_Query and Posts_Query now return current
+membership and counts without cache_results=false. The unaffected
+JetEngine namespace retains a warm hit. Confirmed replay is a no-op.
+No global flush; native posts/terms stamp rotation is domain-wide
+within those WordPress query cache groups, not per-query invalidation.
+
+126/126 native LiteSpeed checks across eight PHP processes (27
+additional checks including bootstrap); CI four-phase regression
+passed. The fixture journal uses explicit targets and one outage
+cycle, not general repeated-event identities, concurrent workers,
+or automatic outage detection. Content change, generation advance
+and journal enqueue remain separate operations; no transactional
+outbox or crash-gap recovery has been established. Confirmation is
+fixture-specific, not a production attestation. No live cache
+mutation, schema install, runtime activation, merge or deployment.
