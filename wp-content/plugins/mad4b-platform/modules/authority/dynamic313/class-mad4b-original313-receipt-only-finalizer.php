@@ -208,6 +208,20 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
             'recovery_certificate_issued'=>false,
             'production_mutation'=>false,'schema_ddl_executed'=>false];
     }
+    /** Read-only candidate for atomic storage admission. Existing verification remains mandatory. */
+    public static function review_storage_exact(array $proof):array {
+        $checked=self::check_exact($proof);
+        if(($checked['verified']??false)!==true)return $checked;
+        require_once __DIR__.'/class-mad4b-original313-receipt-recovery-readback.php';
+        try{
+            $job=get_option(MAD4B_Central_VPS_Broker_V1::JOB.$proof['job_id'],false);
+            if(!is_array($job))return self::deny('RECOVERY_ORIGINAL_JOB_OR_PENDING_CHANGED');
+            $observation=MAD4B_Original313_Receipt_Recovery_Readback_V1::observe_authority($proof,$job);
+            $checked_again=self::check_exact($proof);
+            if($checked_again!==$checked)return self::deny('RECOVERY_STORAGE_AUTHORITY_CHANGED');
+            return $observation+['verified'=>false,'operational_transaction_ready'=>false];
+        }catch(Throwable $e){return self::deny('RECOVERY_AUTHORITY_STORAGE_OBSERVATION_FAILED');}
+    }
     /** Append-only proof; does not yet certify. The certificate is distinct. */
     public static function ingest_exact(array $proof):array {
         $checked=self::check_exact($proof);
@@ -231,6 +245,7 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
         if(!self::is_hex($jobid,32))return self::deny('RECOVERY_JOB_ID_INVALID');
         $proof=get_option(self::PROOF_PREFIX.$jobid,false);
         if(!is_array($proof))return self::deny('RECOVERY_SIGNED_PROOF_NOT_STORED');
+        if(($proof['job_id']??null)!==$jobid)return self::deny('RECOVERY_SIGNED_PROOF_JOB_MISMATCH');
         $verified=self::check_exact($proof);
         if(($verified['verified']??false)!==true)return $verified;
         $certificate=[

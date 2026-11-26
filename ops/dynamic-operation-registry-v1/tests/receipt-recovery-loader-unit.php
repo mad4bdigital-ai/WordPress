@@ -42,4 +42,7 @@ ok($c::ingest_exact([])['reason']==='RECOVERY_FIRST_PARTY_ENROLLMENT_REQUIRED','
 $GLOBALS['fixture_options'][$c::TRUST_OPTION]=['contract'=>'mad4b.original313.receipt-only-first-party-trust.v1','operation_id'=>$c::OPERATION,'first_party_provider_enrolled'=>true];
 ok($c::status()['operational_ready']===false,'unsigned trust flag not accepted');
 ok($c::finalize_exact(str_repeat('a',32))['reason']==='RECOVERY_SIGNED_PROOF_NOT_STORED','missing proof cannot finalize');
+$GLOBALS['fixture_options'][$c::PROOF_PREFIX.str_repeat('a',32)]=['job_id'=>str_repeat('b',32)];
+ok($c::finalize_exact(str_repeat('a',32))['reason']==='RECOVERY_SIGNED_PROOF_JOB_MISMATCH','cross job stored proof denied');
+ok($c::review_storage_exact([])['reason']==='RECOVERY_FIRST_PARTY_ENROLLMENT_REQUIRED','storage review cannot bypass enrollment');
 echo "RESULT=ISOLATED_RECEIPT_RECOVERY_LOADER_VERIFIED\n";

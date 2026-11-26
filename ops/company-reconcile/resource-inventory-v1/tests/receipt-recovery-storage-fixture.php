@@ -238,6 +238,17 @@ function recovery_phase($phase){
   ck(array_keys($typed['rows'])===array_keys($names)&&$typed['rows']['job']!==null&&$typed['rows']['claim']!==null
       &&$typed['rows']['historical_job']===null&&$typed['rows']['proof']===null&&$typed['rows']['certificate']===null,'typed recovery exact original namespaces');
   ck(!$typed['authorizing']&&!$typed['original_313_certified']&&!$typed['recovery_certificate_issued'],'typed recovery observation cannot certify');
+  require __DIR__.'/intake.php';
+  $proof=['job_id'=>str_repeat('d',32),'original_job_id'=>str_repeat('e',32),'grant_id'=>str_repeat('a',32),'transport_id'=>str_repeat('b',32)];
+  $job=['job_id'=>$proof['job_id'],'grant_id'=>$proof['grant_id'],'transport_id'=>$proof['transport_id'],'correlation_id'=>'fixture-correlation'];
+  $reader=MAD4B_Original313_Receipt_Recovery_Readback_V1::class;
+  $authority_names=$reader::authority_names($proof,$job);
+  ck(count($authority_names)===12&&$authority_names['original_consumed_claim']===MAD4B_Central_SSH_Command_Intake_V1::CLAIM_PREFIX.$proof['grant_id'].'_'.hash('sha256',$job['correlation_id']),'typed scope binds original 305 consumed claim');
+  $authority=$reader::observe_authority($proof,$job);
+  ck(count($authority['rows'])===12&&$authority['rows']['job']!==null&&in_array('original_grant',$authority['missing_required_roles'],true)&&!$authority['direct_option_scope_observed']&&!$authority['authorizing'],'actual raw authority scope missing dependencies detected');
+  try{$reader::authority_names($proof,array_replace($job,['transport_id'=>str_repeat('c',32)]));throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+  catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_AUTHORITY_STORAGE_SCOPE_INVALID','mismatched original transport denied');}
+
   try{MAD4B_Original313_Receipt_Recovery_Readback_V1::observe(str_repeat('d',32),str_repeat('d',32));throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
   catch(RuntimeException $e){ck($e->getMessage()==='RECOVERY_RECEIPT_OBSERVATION_SCOPE_INVALID','typed same job denied');}
   $observed=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);
