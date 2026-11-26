@@ -604,23 +604,41 @@ def target_binding(policy: dict, company: str, environment: str) -> dict:
 # No selector or observation can create a signed release grant.
 SOURCE_IDENTITY_MODE = "canonical_host_v1"
 
+# Provider-local, exact helper closure. Do not resolve an external mutable
+# helper or a same-named module from another provider's sys.modules.
+CANONICAL_HELPER_PINS = {'canonical_source_read.py': 'ae4d4d66ad84641b9f2bfcb3e5b02de97b751cf9c17f944ca311ea426ac59b24', 'source_preflight.py': 'd200fd358636a70fa7ce32b05aa406597c362f0ac344ab758fd21d539e201097', 'host_worker.py': 'e12008e0c960b690a48a1f4b46e7a55d3ab7e9be05a7be2f97e9b68a232d61fa', 'central_source_identity.py': 'bab6d0d64d3023b80a871ee032d84f93bfeb98554cbbcc24da4e2a26d50aea16', 'policy.json': 'cd9a830d6b0f633431b37b6ff3c1acdfe822d3bb886b84ad0402b24da663274b'}
+
 def canonical_source_module(name):
-    parent=Path(__file__).resolve().parents[1]
-    folder=parent/"release-source-host-v1" if parent.name=="ops" else Path("/opt/mad4b-company-provisioning/bin/release-source-preflight-v1")
-    path=folder/(name+".py")
-    no_link(path)
-    info=path.stat()
-    fail_if(not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022,"CANONICAL_SOURCE_MODULE_UNTRUSTED")
-    module_spec=importlib.util.spec_from_file_location("_mad4b_"+name,path)
-    fail_if(module_spec is None or module_spec.loader is None,"CANONICAL_SOURCE_MODULE_MISSING")
-    module=importlib.util.module_from_spec(module_spec)
-    prior=list(__import__("sys").path)
-    try:
-        __import__("sys").path.insert(0,str(folder))
-        module_spec.loader.exec_module(module)
-    finally:
-        __import__("sys").path[:]=prior
-    return module
+    import builtins
+    import types
+    fail_if(name not in ('canonical_source_read','central_source_identity'), 'CANONICAL_SOURCE_MODULE_INVALID')
+    folder=Path(__file__).resolve().parents[1]/'release-source-host-v1'
+    sources={}
+    for filename,expected in CANONICAL_HELPER_PINS.items():
+        path=folder/filename
+        no_link(path)
+        for item in (folder,path):
+            info=item.stat()
+            fail_if(info.st_uid!=0 or info.st_mode&0o022,'CANONICAL_SOURCE_MODULE_UNTRUSTED')
+        fail_if(not path.is_file() or path.stat().st_size>2_000_000,'CANONICAL_SOURCE_MODULE_UNTRUSTED')
+        raw=path.read_bytes()
+        fail_if(digest(raw)!=expected,'CANONICAL_SOURCE_DEPENDENCY_DRIFT:'+filename)
+        sources[filename]=raw
+    modules={}
+    def local_import(module_name,globals=None,locals=None,fromlist=(),level=0):
+        if level==0 and module_name+'.py' in CANONICAL_HELPER_PINS:
+            fail_if(module_name not in modules,'CANONICAL_SOURCE_IMPORT_ORDER_INVALID')
+            return modules[module_name]
+        return builtins.__import__(module_name,globals,locals,fromlist,level)
+    order=('canonical_source_read',) if name=='canonical_source_read' else ('canonical_source_read','source_preflight','host_worker','central_source_identity')
+    for module_name in order:
+        module=types.ModuleType(module_name)
+        filename=module_name+'.py'
+        module.__file__=str(folder/filename)
+        module.__dict__['__builtins__']=dict(vars(builtins),__import__=local_import)
+        exec(compile(sources[filename],module.__file__,'exec'),module.__dict__)
+        modules[module_name]=module
+    return modules[name]
 
 def current_plan_source(spec,policy):
     if policy.get("source_identity_mode") is None:return None
