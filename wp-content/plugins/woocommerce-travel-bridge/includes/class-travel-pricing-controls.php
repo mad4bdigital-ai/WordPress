@@ -22,6 +22,7 @@ final class Travel_Pricing_Controls {
     }
 
     public static function controls(): array {
+        if(function_exists('shared_product_pricing_controls_raw_v1'))return shared_product_pricing_controls_raw_v1();
         $out=array_fill_keys(self::FIELDS,null);
         $page=self::page();
         if(!is_array($page))return $out;

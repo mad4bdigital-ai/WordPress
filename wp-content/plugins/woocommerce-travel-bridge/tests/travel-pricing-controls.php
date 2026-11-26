@@ -7,6 +7,9 @@ function jet_engine(){return (object)['options_pages'=>(object)['data'=>new Fixt
 if(($argv[1]??'')==='shared'){
  function shared_product_pricing_options_page(){return count($GLOBALS['pages'])===1?$GLOBALS['pages'][0]:null;}
 }
+if(($argv[1]??'')==='native-shared'){
+ require dirname(__DIR__,2).'/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/page-options-provider.php';
+}
 require dirname(__DIR__).'/includes/class-travel-pricing-controls.php';
 require dirname(__DIR__).'/includes/class-travel-storage-keys.php';
 function check($ok,$name){if(!$ok){fwrite(STDERR,"FAIL $name\n");exit(1);}echo "PASS $name\n";}

@@ -40,3 +40,31 @@ function shared_product_pricing_setting($key) {
     }
     return in_array($value,['1',1,true,'true','on'],true);
 }
+
+/** Read-only raw projection from the registered page, without writing options.
+ * Restricted to the existing public pricing control fields, not arbitrary options.
+ */
+function shared_product_pricing_controls_raw_v1(): array {
+    $keys=['pricing_engine_enabled','booking_enabled','price_formula_version','tour_formula',
+        'property_formula','transport_formula','default_currency','tax_percent','service_fee_percent',
+        'minimum_booking_lead_hours','quote_ttl_minutes','require_availability','allow_manual_overrides','stop_sale_global'];
+    $out=array_fill_keys($keys,null);
+    $page=shared_product_pricing_options_page();
+    if(!is_array($page))return $out;
+    $slug=$page['slug']??null;
+    $args=maybe_unserialize($page['args']??[]);
+    $fields=maybe_unserialize($page['meta_fields']??[]);
+    if(!is_string($slug)||!preg_match('/^[a-zA-Z0-9_-]+$/D',$slug)
+        ||!is_array($args)||!is_array($fields))return $out;
+    $names=array_column($fields,'name');
+    if(array_diff(['tax_percent','service_fee_percent','pricing_engine_enabled'],$names)
+        ||count($names)!==count(array_unique($names)))return $out;
+    $separate=($args['storage_type']??'')==='separate';
+    $group=$separate?null:get_option($slug,null);
+    foreach($keys as $key){
+        if(!in_array($key,$names,true))continue;
+        $out[$key]=$separate?get_option(!empty($args['option_prefix'])?$slug.'_'.$key:$key,null)
+            :(is_array($group)&&array_key_exists($key,$group)?$group[$key]:null);
+    }
+    return $out;
+}
