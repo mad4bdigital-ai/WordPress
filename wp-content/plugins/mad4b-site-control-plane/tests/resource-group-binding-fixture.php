@@ -115,6 +115,30 @@ check(MAD4B_SCP_Schema::install_or_upgrade()===true,'original transaction schema
 $combined=MAD4B_SCP_Resource_Dependencies::observe_derived_post_candidates((string)$tour,0);explain($combined);
 check($combined['definition_observation']['consumers']===$derived['consumers']&&strlen($combined['instance_graph_sha256'])===64&&!$combined['effect_closure_verified'],'physical instance graph linked to native definition consumers');
 check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_derived_post_candidates('9999999999',0)),'missing physical root cannot project consumers');
+$fieldQueries=[];
+foreach([
+ 'price'=>['post_type'=>['fixture_tours'],'meta_query'=>[['key'=>'fixture_price','compare'=>'>','value'=>'0']]],
+ 'order'=>['post_type'=>['fixture_tours'],'orderby'=>[['orderby'=>'meta_value_num','meta_key'=>'fixture_price','order'=>'ASC']]],
+ 'other'=>['post_type'=>['fixture_tours'],'meta_query'=>[['key'=>'fixture_other','compare'=>'EXISTS']]],
+ 'outside'=>['post_type'=>['fixture_rates'],'meta_query'=>[['key'=>'fixture_price','compare'=>'EXISTS']]]
+] as $name=>$config){
+ $fieldQueries[$name]=fixture_native_create('add-query',['general_settings'=>['name'=>'Impact '.$name,'query_type'=>'posts','posts'=>$config,'__dynamic_posts'=>[],'api_endpoint'=>false,'cache_query'=>$name==='order']]);
+ $m->data->reset_raw_cache();
+}
+$fieldQueries['merged']=fixture_native_create('add-query',['general_settings'=>['name'=>'Impact merged','query_type'=>'merged-query','merged-query'=>['base_query_type'=>'posts','queries'=>[['_id'=>201,'query_id'=>$fieldQueries['price']],['_id'=>202,'query_id'=>$fieldQueries['other']]]],'__dynamic_merged-query'=>[],'api_endpoint'=>false,'cache_query'=>false]]);
+$m->data->reset_raw_cache();
+$impact=MAD4B_SCP_Resource_Dependencies::observe_post_meta_impact('mad4b/content-set-meta',(string)$tour,'fixture_price');explain($impact);
+$impactRows=array_column($impact['definition_observation']['consumers'],null,'node');
+$metaImpact=$impact['definition_observation']['meta_impact'];
+check($impactRows['query:'.$fieldQueries['price']]['impact_priority']==='field_reference_candidate','exact field selector priority');
+check($impactRows['query:'.$fieldQueries['order']]['impact_priority']==='field_reference_candidate'&&in_array($fieldQueries['order'],$metaImpact['configured_cached_query_ids'],true),'native meta orderby dependency priority');
+check($impactRows['query:'.$fieldQueries['merged']]['impact_priority']==='field_reference_candidate','field priority propagates through native merged query');
+check($impactRows['query:'.$fieldQueries['other']]['impact_priority']==='context_review','nonmatching field consumer retained for review');
+check(in_array($fieldQueries['outside'],$metaImpact['field_reference_outside_type_projection'],true),'same key outside type projection retained separately');
+check(!$impact['cache_invalidation_authorized']&&!$impact['effect_closure_verified'],'priority not invalidation or effect authority');
+$del=MAD4B_SCP_Resource_Dependencies::observe_post_meta_impact('mad4b/content-delete-meta',(string)$tour,'fixture_price');explain($del);
+check($del['definition_observation']===$impact['definition_observation'],'delete uses same observed field references');
+check(is_wp_error(MAD4B_SCP_Resource_Dependencies::observe_post_meta_impact('mad4b/content-update-post',(string)$tour,'fixture_price')),'unsupported operation not guessed');
 check((bool)wp_delete_post($listing,true),'remove only synthetic listing after consumer observation');
 
 $schema=MAD4B_SCP_JetEngine_Definition_Schema::discover();explain($schema);

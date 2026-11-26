@@ -31,6 +31,11 @@ final class MAD4B_SCP_Query_Cache_Dependencies {
             $clauses($base['tax_query']??array(),'taxonomy','taxonomy','tax_query');
             $clauses($base['meta_query']??array(),'post_meta','key','meta_query');
             if(!empty($base['meta_key']))$add('post_meta',$base['meta_key'],'meta_key');
+            foreach((array)($base['orderby']??[]) as $i=>$order){
+                if(!is_array($order)){$review['orderby_shape_review']=true;continue;}
+                if(in_array($order['orderby']??null,['meta_value','meta_value_num'],true))
+                    $add('post_meta',$order['meta_key']??null,'orderby.'.$i.'.meta_key');
+            }
         }elseif($type==='terms'){
             foreach((array)($base['taxonomy']??array()) as $i=>$v)$add('taxonomy',$v,'taxonomy.'.$i);
             if(empty($base['taxonomy']))$review['implicit_taxonomy_scope']=true;

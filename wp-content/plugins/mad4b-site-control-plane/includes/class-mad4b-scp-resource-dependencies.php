@@ -267,6 +267,47 @@ final class MAD4B_SCP_Resource_Dependencies {
 		return ['seed_declarations'=>array_keys($seeds),'seeds_with_references'=>array_keys($sources),'consumers'=>array_values($found),
 			'blockers'=>array_keys($blockers),'runtime_effect_verified'=>false,'authorizing'=>false,'execution_ready'=>false];
 	}
+	/** Observe priority for an original single-key metadata operation.
+	 * Missing explicit reference never means a consumer is unaffected.
+	 */
+	public static function observe_post_meta_impact(string $ability,string $id,string $key){
+		if(!current_user_can('manage_options')||!in_array($ability,['mad4b/content-set-meta','mad4b/content-delete-meta'],true)||
+			!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||!preg_match('/^[A-Za-z0-9_-]{1,191}$/D',$key))
+			return new WP_Error('dependency_impact_input_invalid','Exact bounded metadata operation required.');
+		$before=self::observe_typed_instance_graph($id,0);
+		$decl=$before['expanded_declarations']['wordpress.post:'.$id]??null;
+		if(($before['state']??null)!=='RECURSIVE_CANDIDATES_OBSERVED'||!is_string($decl))
+			return new WP_Error('dependency_instance_unavailable','Physical root unavailable.');
+		$observed=self::inspect_internal([],[$decl],$key);
+		if(is_wp_error($observed))return $observed;
+		if($before!==self::observe_typed_instance_graph($id,0))
+			return new WP_Error('dependency_instance_changed','Physical root graph changed during observation.');
+		return ['contract'=>'mad4b.resource-post-meta-impact.v1','ability'=>$ability,'resource_key'=>'wordpress.post:'.$id,
+			'meta_key'=>$key,'instance_graph_sha256'=>$before['observation_sha256'],'instance_blockers'=>$before['blockers'],
+			'definition_observation'=>$observed,'effect_closure_verified'=>false,'snapshot_certified'=>false,
+			'cache_invalidation_authorized'=>false,'execution_ready'=>false,'authorizing'=>false];
+	}
+	private static function prioritize_meta_consumers(array $out,array $items,string $key) {
+		$affected=MAD4B_SCP_Query_Cache_Dependencies::affected($items,'post_meta',$key);
+		if(is_wp_error($affected))return $affected;
+		$matches=array_fill_keys($affected['observed_query_ids'],true);
+		$by=[];foreach($items as $i)$by[$i['id']]=$i;
+		$seen=[];foreach($out['consumers'] as &$c){
+			$seen[$c['node']]=true;$id=substr($c['node'],6);
+			$c['impact_priority']='context_review';
+			if($c['family']==='query'&&isset($matches[$id])){
+				$c['impact_priority']='field_reference_candidate';
+				$c['query_review']=$by[$id]['review'];
+			}
+		}unset($c);
+		$outside=[];
+		foreach($affected['observed_query_ids'] as $id)if(!isset($seen['query:'.$id]))$outside[]=$id;
+		$out['meta_impact']=['field_reference_query_ids'=>$affected['observed_query_ids'],
+			'configured_cached_query_ids'=>$affected['configured_cached_query_ids'],
+			'field_reference_outside_type_projection'=>$outside,'unmatched_consumers_retained'=>true,
+			'coverage_complete'=>false,'runtime_effect_verified'=>false,'authorizing'=>false];
+		return $out;
+	}
 	public static function inspect_definition_consumers(array $declarations){
 		if(!array_is_list($declarations)||!$declarations||count($declarations)>20)return new WP_Error('dependency_seed_invalid','Bounded native declarations required.');
 		return self::inspect_internal([], $declarations);
@@ -287,9 +328,10 @@ final class MAD4B_SCP_Resource_Dependencies {
 	public static function inspect( array $input = array() ) {
 		return self::inspect_internal($input,null);
 	}
-	private static function inspect_internal(array $input,?array $declarations) {
+	private static function inspect_internal(array $input,?array $declarations,?string $metaKey=null) {
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'dependency_access_denied', 'Administrator required.' );
 		$registry = MAD4B_SCP_Resource_Registry::discover(); if ( is_wp_error( $registry ) ) return $registry;
+		$queryItems=[];
 		$nodes = array(); $slugs = array(); $edges = array(); $coverage = array(); $snapshots = array();
 		$signals = array( 'provider_references'=>array(), 'dynamic_bindings'=>0, 'expression_opaque'=>0, 'expression_unresolved_value'=>0 );
 		$expression_registry=MAD4B_SCP_Dynamic_Expression_Intelligence::registry();
@@ -342,6 +384,12 @@ final class MAD4B_SCP_Resource_Dependencies {
 			foreach ( $q->data->get_raw() as $r ) {
 				$key = 'query:' . $r['id']; if ( ! isset( $nodes[$key] ) ) continue;
 				if ( $nodes[$key]['definition_sha256'] !== hash( 'sha256', serialize( $r ) ) ) return new WP_Error( 'dependency_snapshot_changed', 'Query changed during observation.' );
+				if($metaKey!==null){
+					require_once __DIR__.'/class-mad4b-scp-query-cache-dependencies.php';
+					$item=MAD4B_SCP_Query_Cache_Dependencies::project($r,$expression_registry);
+					if(is_wp_error($item))return $item;
+					$queryItems[]=$item;
+				}
 				$a = self::decoded( $r['args'] ); $type = $a['query_type'] ?? '';
 				$b = $a[$type] ?? array(); $dynamic = $a['__dynamic_' . $type] ?? array();
 				self::expressions($edges,$key,$dynamic,$expression_registry,$expression_manager,$signals,'query_dynamic');
@@ -427,6 +475,11 @@ final class MAD4B_SCP_Resource_Dependencies {
 		if ( isset( $input['snapshot_sha256'] ) && $input['snapshot_sha256'] !== $sha ) return new WP_Error( 'dependency_snapshot_stale', 'Refresh graph observation.' );
 		if($declarations!==null){
 			$out=self::project_consumers($nodes,$edges,$declarations);
+			if($metaKey!==null){
+				require_once __DIR__.'/class-mad4b-scp-query-cache-dependencies.php';
+				$out=self::prioritize_meta_consumers($out,$queryItems,$metaKey);
+				if(is_wp_error($out))return $out;
+			}
 			return ['contract'=>'mad4b.resource-definition-consumer-candidates.v1','definition_graph_sha256'=>$sha,'coverage'=>$coverage,
 				'complete_graph'=>false,'expression_opaque_count'=>$signals['expression_opaque'],'expression_unresolved_value_count'=>$signals['expression_unresolved_value']]+$out;
 		}
