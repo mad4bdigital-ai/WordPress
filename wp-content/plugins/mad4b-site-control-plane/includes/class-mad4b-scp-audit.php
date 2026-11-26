@@ -407,6 +407,32 @@ final class MAD4B_SCP_Audit {
 	}
 
 
+	/** Observe the durable audit projection, not a reconstructed signed receipt.
+	 * Audit normalization is intentionally lossy and must remain intact. */
+	public static function observe_execution_receipt_projection(string $attempt):array {
+		$out=['contract'=>'mad4b.execution-receipt-audit-projection.v1','state'=>'RECEIPT_PROJECTION_UNAVAILABLE','authorizing'=>false,
+			'cryptographic_signature_verified'=>false,'operation_provenance_independently_verified'=>false,'external_anchor_verified'=>false];
+		if(!current_user_can('manage_options')||!preg_match('/^[a-f0-9]{64}$/D',$attempt)||
+			!class_exists('MAD4B_SCP_Database_Transaction_Guard')||MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)return $out;
+		$head=self::storage_status();if(empty($head['ready'])||empty($head['head_initialized'])||$head['event_count']>=self::HIGH_VOLUME_THRESHOLD_EVENTS)return $out;
+		$lookup=self::execution_checkpoint_events($attempt,50);
+		if(is_wp_error($lookup)||empty($lookup['chain_valid'])||empty($lookup['head_consistent']))return $out;
+		if($lookup['count']>=50){$out['state']='RECEIPT_PROJECTION_BOUND_REACHED';return $out;}
+		$events=array_values(array_filter($lookup['events'],static fn($e)=>($e['summary']['reason_code']??null)==='unified_execution_receipt_committed'));
+		if(count($events)!==1){$out['state']=$events?'RECEIPT_PROJECTION_AMBIGUOUS':'RECEIPT_PROJECTION_NOT_FOUND';return $out;}
+		$e=$events[0];$s=$e['summary'];$r=$s['execution_receipt']??null;$sha=$s['execution_receipt_sha256']??null;
+		if(!is_array($r)||!is_string($sha)||!preg_match('/^[a-f0-9]{64}$/D',$sha)||($r['receipt_sha256']??null)!==$sha||
+			($r['receipt_id']??null)!=='execution-receipt:v1:'.$sha||($r['contract']??null)!=='mad4b.execution-receipt.v1'||
+			$e['status']!=='completed'||($s['crash_point']??null)!=='durable_receipt_committed'||
+			($s['execution_receipt_signature_state']??null)!=='signed'||!is_string($r['ability']??null)||$e['ability']!=='mad4b/authorization:'.$r['ability']||
+			!is_string($r['provider_id']??null)||!is_string($r['target_fingerprint']??null)||!preg_match('/^[a-f0-9]{64}$/D',$r['target_fingerprint'])){$out['state']='RECEIPT_PROJECTION_INCONSISTENT';return $out;}
+		if($lookup!==self::execution_checkpoint_events($attempt,50)||$head!==self::storage_status()){$out['state']='RECEIPT_PROJECTION_CHANGED';return $out;}
+		$out['state']='LOCAL_RECEIPT_PROJECTION_OBSERVED';$out['execution_attempt_sha256']=$attempt;$out['recorded_receipt_sha256']=$sha;
+		$out['recorded_ability']=$r['ability'];$out['recorded_provider_id']=$r['provider_id'];$out['recorded_operation_target_fingerprint']=$r['target_fingerprint'];
+		$out['audit_event_sha256']=$e['entry_hash'];$out['audit_head_sha256']=$head['head_entry_hash'];
+		$out['audit_projection_is_lossy']=true;$out['review_sha256']=hash('sha256',serialize($out));return $out;
+	}
+
 	/**
 	 * Exact bounded revocation lookup for idempotent outbox replay.
 	 */

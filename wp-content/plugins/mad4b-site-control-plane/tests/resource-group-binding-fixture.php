@@ -806,6 +806,24 @@ try {
  check($nativeAdapter->read_reversible_state($nativeAbility,$saved['target'])===$saved['state'],'adapter native restored state matches original');
 } finally {remove_filter('mad4b_scp_jetengine_field_write_allowed',$allowFixture,10);}
 
+
+// Synthetic receipt projection only: no signer, grants or production execution.
+$attempt=hash('sha256','fixture execution attempt');$receiptHash=hash('sha256','fixture receipt identity');
+$projection=['contract'=>'mad4b.execution-receipt.v1','receipt_sha256'=>$receiptHash,'receipt_id'=>'execution-receipt:v1:'.$receiptHash,'ability'=>'fixture/typed-operation','provider_id'=>'core','target_fingerprint'=>hash('sha256','fixture operation target'),'authorizing'=>false,'receipt_version'=>1,'stages'=>['readback_reconciliation'=>['status'=>'PASS','evidence_sha256'=>hash('sha256','fixture readback')]]];
+$terminalSummary=['reason_code'=>'unified_execution_receipt_committed','execution_attempt_sha256'=>$attempt,'crash_point'=>'durable_receipt_committed','execution_receipt'=>$projection,'execution_receipt_sha256'=>$receiptHash,'execution_receipt_signature_state'=>'signed'];
+check(MAD4B_SCP_Audit::observe_execution_receipt_projection($attempt)['state']==='RECEIPT_PROJECTION_NOT_FOUND','no durable receipt projection inferred from missing audit event');
+$projected=MAD4B_SCP_Audit::record('mad4b/authorization:fixture/typed-operation',$terminalSummary,'completed');explain($projected);
+check($projected['summary']['execution_receipt']['authorizing']==='[REDACTED]'&&$projected['summary']['execution_receipt']['receipt_version']==='1','original audit normalization redacts authority marker and changes receipt scalar types');
+$observedProjection=MAD4B_SCP_Audit::observe_execution_receipt_projection($attempt);
+check($observedProjection['state']==='LOCAL_RECEIPT_PROJECTION_OBSERVED'&&$observedProjection['recorded_receipt_sha256']===$receiptHash&&$observedProjection['audit_event_sha256']===$projected['entry_hash'],'durable receipt projection read from original audit chain');
+check($observedProjection['audit_projection_is_lossy']&&!$observedProjection['cryptographic_signature_verified']&&!$observedProjection['operation_provenance_independently_verified']&&!$observedProjection['authorizing'],'local audit projection never substitutes for signature or authority');
+check(MAD4B_SCP_Audit::observe_execution_receipt_projection($attempt)===$observedProjection,'durable projection review stable');
+$wrong=$terminalSummary;$wrong['execution_attempt_sha256']=hash('sha256','fixture other attempt');$wrong['execution_receipt_sha256']=str_repeat('0',64);
+explain(MAD4B_SCP_Audit::record('mad4b/authorization:fixture/typed-operation',$wrong,'completed'));
+check(MAD4B_SCP_Audit::observe_execution_receipt_projection($wrong['execution_attempt_sha256'])['state']==='RECEIPT_PROJECTION_INCONSISTENT','mismatched receipt digest not accepted as durable projection');
+explain(MAD4B_SCP_Audit::record('mad4b/authorization:fixture/typed-operation',$terminalSummary,'completed'));
+check(MAD4B_SCP_Audit::observe_execution_receipt_projection($attempt)['state']==='RECEIPT_PROJECTION_AMBIGUOUS','duplicate terminal receipt projections remain unresolved');
+
 if(is_file(ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php')&&is_file(ABSPATH.'wp-content/plugins/woocommerce/includes/class-wc-data-store.php')){
  require_once ABSPATH.'wp-content/plugins/jetformbuilder/jet-form-builder.php';
  jet_form_builder_init();
