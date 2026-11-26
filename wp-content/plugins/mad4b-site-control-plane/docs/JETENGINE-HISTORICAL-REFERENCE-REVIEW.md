@@ -564,3 +564,30 @@ identity-only payload, missing scope rejection, CCT create ID argument,
 possible duplicate, before-write event exclusion, exact repeater scope,
 transitive impact, and non-authorization. No live hooks, persistence,
 event dispatch, cache changes, integration merge or deployment.
+
+## Explicit transaction event batch review — phase 50
+
+Added a pure cache-event batch reviewer, coalescing normalized
+resource identities inside one caller-defined transaction boundary.
+It compares before/after SHA-256 evidence and classifies unknown
+outcomes, missing readback, rollback, rollback mismatch, unchanged
+and changed candidates. It returns neither commit verification nor
+authorization; caller-provided outcome and hashes are observations,
+not independently attested receipts.
+
+Extended the disposable MariaDB/WordPress fixture with actual
+START TRANSACTION, native update_post_meta calls, direct aggregate
+row fingerprints and explicit COMMIT/ROLLBACK. The event fires while
+the transaction is still pending. Unknown outcomes yield no candidate;
+rollback restores the initial fingerprint; two updates within a
+committed transaction coalesce to one changed candidate. A committed
+net-no-op produces none. Missing readback is classified as blocked.
+A synthetic CCT created-item and updated-item pair for the same ID
+coalesces to one identity; no CCT write was performed.
+
+Final isolated run: 57/57 assertions, including 15 new batch/transaction
+checks and 42 previous checks. No production hooks, persistent
+generations, cross-request replay/deduplication, concurrent transaction
+coordination, independently verified commit receipt, or runtime
+cache invalidation from the new batch reviewer. No live mutation,
+merge or deployment.

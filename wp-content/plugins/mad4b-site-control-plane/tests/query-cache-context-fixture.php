@@ -227,4 +227,57 @@ try{
     foreach(array('added_post_meta','updated_post_meta','deleted_post_meta') as $event)remove_action($event,$meta_event,10);
     remove_action('jet-engine/query-builder/query/before-get-items',$watch,10);
 }
+// Explicit transaction boundary fixture. Events alone are not commit receipts.
+require_once '/package/includes/class-mad4b-scp-cache-event-contract.php';
+require_once '/package/includes/class-mad4b-scp-cache-event-batch.php';
+$ec='MAD4B_SCP_Cache_Event_Contract';$batch='MAD4B_SCP_Cache_Event_Batch';
+$event=$ec::observe('updated_post_meta',array(1,$p1,'fixture_active'),array('owner_slug'=>'post'));explain($event);
+$identity=$batch::identity($event);explain($identity);
+$read=static function()use($wpdb,$p1){
+    $rows=$wpdb->get_col($wpdb->prepare("SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s ORDER BY meta_id",$p1,'fixture_active'));
+    if($wpdb->last_error)throw new RuntimeException('Fixture readback failed');
+    return hash('sha256',serialize($rows));
+};
+$events=array();$capture=static function($mid,$id,$key)use(&$events,$ec,$p1){
+    if((int)$id===$p1&&$key==='fixture_active')$events[]=$ec::observe('updated_post_meta',array($mid,$id,$key),array('owner_slug'=>'post'));
+};
+add_action('updated_post_meta',$capture,10,3);
+try{
+    $initial=$read();
+    check($wpdb->query('START TRANSACTION')!==false,'fixture transaction starts');
+    update_post_meta($p1,'fixture_active','no');
+    check(count($events)===1&&$read()!==$initial,'event observed before commit');
+    $pending=$batch::review($events,array($identity=>$initial),array($identity=>$read()),'unknown');
+    check($pending['changed_candidates']===array()&&!$pending['authorizing'],'pending transaction not admitted');
+    check($wpdb->query('ROLLBACK')!==false,'fixture rollback completed');
+    wp_cache_delete($p1,'post_meta');
+    $rolled=$batch::review($events,array($identity=>$initial),array($identity=>$read()),'rollback');
+    check($rolled['states']===array('rolled_back'=>1)&&$rolled['changed_candidates']===array(),'rollback leaves no generation candidate');
+    $events=array();
+    check($wpdb->query('START TRANSACTION')!==false,'second fixture transaction starts');
+    update_post_meta($p1,'fixture_active','no');
+    update_post_meta($p1,'fixture_active','maybe');
+    check(count($events)===2,'two native events within same transaction');
+    check($wpdb->query('COMMIT')!==false,'fixture commit completed');
+    $committed=$batch::review($events,array($identity=>$initial),array($identity=>$read()),'commit');
+    check($committed['changed_candidates']===array($identity)&&$committed['groups'][0]['observation_count']===2,'committed changes coalesce to one identity');
+    check(!$committed['commit_verified']&&!$committed['authorizing'],'batch review remains nonauthorizing');
+    $events=array();$initial=$read();
+    check($wpdb->query('START TRANSACTION')!==false,'third fixture transaction starts');
+    update_post_meta($p1,'fixture_active','no');
+    update_post_meta($p1,'fixture_active','maybe');
+    check($wpdb->query('COMMIT')!==false,'net unchanged fixture commit completed');
+    $same=$batch::review($events,array($identity=>$initial),array($identity=>$read()),'commit');
+    check($same['states']===array('unchanged'=>1)&&$same['changed_candidates']===array(),'net unchanged batch has no generation candidate');
+    $missing=$batch::review($events,array(),array(),'commit');
+    check($missing['states']===array('readback_missing'=>1),'missing readback blocks candidate');
+    $created=$ec::observe('jet-engine/custom-content-types/created-item/fixture',array(array(),7));explain($created);
+    $updated=$ec::observe('jet-engine/custom-content-types/updated-item/fixture',array(array('_ID'=>7),array()));explain($updated);
+    $cid=$batch::identity($created);explain($cid);
+    $cct=$batch::review(array($created,$updated),array($cid=>hash('sha256','absent')),array($cid=>hash('sha256','present')),'commit');
+    check(count($cct['groups'])===1&&$cct['groups'][0]['observation_count']===2&&$cct['changed_candidates']===array($cid),'synthetic CCT create and update coalesced');
+}finally{
+    if((string)$wpdb->get_var('SELECT @@in_transaction')==='1')$wpdb->query('ROLLBACK');
+    remove_action('updated_post_meta',$capture,10);
+}
 echo 'CACHE_FIXTURE=PASS'.PHP_EOL;
