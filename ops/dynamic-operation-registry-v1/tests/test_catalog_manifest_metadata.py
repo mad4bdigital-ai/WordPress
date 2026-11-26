@@ -42,3 +42,17 @@ class CatalogMetadata(unittest.TestCase):
         idx=type('Fixture',(),{'manifests':{'fixture.operation':{}}})()
         with self.assertRaises(ValueError):
             c.worker_coverage(idx,{'not-a-digest':'dynamic:fixture.operation'})
+
+    def test_central_observation_is_not_grant(self):
+        idx=type('Fixture',(),{'manifests':{'fixture.operation':{'provider':'fixture','version':1}}})()
+        for state in c.CENTRAL_STATES:
+            doc=c.observe(idx,central_states={'fixture.operation':state})
+            row=doc['operations'][0]['central305_observation']
+            self.assertEqual(row['state'],state)
+            self.assertFalse(row['authorizing'])
+            self.assertFalse(doc['execution_performed'])
+    def test_central_observation_exact_set(self):
+        idx=type('Fixture',(),{'manifests':{'fixture.operation':{}}})()
+        for data in ({},{'fixture.operation':'ready'},{'fixture.other':'profile_not_registered'}):
+            with self.assertRaises(ValueError):
+                c.central_coverage(idx,data)

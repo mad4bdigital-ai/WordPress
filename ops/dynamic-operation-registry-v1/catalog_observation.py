@@ -62,7 +62,57 @@ def observe_worker(registry):
         return None
 
 
-def observe(registry, worker_counts=None):
+CENTRAL_STATES=frozenset(('profile_not_registered','profile_contract_mismatch',
+                          'provider_readback_not_admitted','provider_readback_admitted'))
+
+def central_coverage(registry, rows):
+    if not isinstance(rows,dict) or set(rows)!=set(registry.manifests):
+        raise ValueError('central observation operation set mismatch')
+    if any(not isinstance(v,str) or v not in CENTRAL_STATES for v in rows.values()):
+        raise ValueError('central observation state invalid')
+    return rows
+
+def observe_central(registry):
+    # Use the exact installed provider API and original central runtime.
+    # This does not verify a job grant or substitute for the Host doctor.
+    try:
+        from central_wpcli_runtime import central_wp
+    except ImportError:
+        sys.path.insert(0,'/opt/mad4b-company-transport')
+        try:
+            from central_wpcli_runtime import central_wp
+        except ImportError:
+            return None
+    rows={k:{'scope':m.get('target_scope'),'format':m.get('command',{}).get('format')}
+          for k,m in registry.manifests.items()}
+    if any(not re.fullmatch('[a-z][a-z0-9_.-]{2,79}',k) for k in rows):
+        return None
+    import base64
+    payload=base64.b64encode(json.dumps(rows,sort_keys=True).encode()).decode()
+    code = """if(home_url()!=='https://tours.dev.mad4b.com'||wp_get_environment_type()!=='staging')WP_CLI::error('central scope required');
+if(!class_exists('MAD4B_Original_Native_Operation_Providers_V1'))WP_CLI::error('original provider registry unavailable');
+$rows=json_decode(base64_decode('PAYLOAD'),true);$out=[];
+foreach($rows as $op=>$r){
+ $p=MAD4B_Original_Native_Operation_Providers_V1::profile($op);
+ if(!is_array($p)){$out[$op]='profile_not_registered';continue;}
+ if(($p['authority_family']??null)!=='original_305'||$r['scope']===null||$r['format']===null||
+    ($p['target_scope']??null)!==$r['scope']||($p['command_format']??null)!==$r['format']){
+     $out[$op]='profile_contract_mismatch';continue;
+ }
+ $out[$op]=MAD4B_Original_Native_Operation_Providers_V1::legacy_admitted($op,$r['scope'],$r['format'])
+   ?'provider_readback_admitted':'provider_readback_not_admitted';
+}
+echo wp_json_encode((object)$out);""".replace('PAYLOAD',payload)
+    try:
+        before=(ROOT/'index.json').read_bytes()
+        proc=subprocess.run(central_wp()+['eval',code],capture_output=True,text=True,timeout=40,check=True)
+        if before!=(ROOT/'index.json').read_bytes():return None
+        return central_coverage(registry,json.loads(proc.stdout))
+    except (OSError,ValueError,TypeError,RuntimeError,subprocess.SubprocessError):
+        return None
+
+
+def observe(registry, worker_counts=None, central_states=None):
     rows = [
         {'operation_id': name, 'provider': m['provider'], 'version': m['version'],
          'manifest_metadata': {
@@ -82,6 +132,12 @@ def observe(registry, worker_counts=None):
             row['worker_index_observation']={'contract':'mad4b.native-worker-index-observation.v1',
                 'manifest_sha256':row['manifest_metadata']['manifest_sha256'],
                 'indexed_command_count':count,'authorizing':False}
+    if central_states is not None:
+        central_coverage(registry,central_states)
+        for row in rows:
+            row['central305_observation']={'contract':'mad4b.native-central305-observation.v1',
+                'manifest_sha256':row['manifest_metadata']['manifest_sha256'],
+                'state':central_states[row['operation_id']],'authorizing':False}
     return {'contract': CONTRACT, 'state': 'OBSERVED_FIRST_PARTY_REGISTRY',
             'observed_at': int(time.time()), 'count': len(rows), 'operations': rows,
             'authorizing': False, 'execution_performed': False}
@@ -196,7 +252,7 @@ def main():
     import registry
     try:
         current = registry.Registry(ROOT)
-        record = observe(current, observe_worker(current))
+        record = observe(current, observe_worker(current), observe_central(current))
     except Exception:
         record = {'contract': CONTRACT, 'state': 'SOURCE_UNAVAILABLE',
                   'observed_at': int(time.time()), 'count': 0, 'operations': [],

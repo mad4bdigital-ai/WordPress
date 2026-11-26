@@ -497,6 +497,18 @@ $bad=$typed;$bad['operations'][0]['worker_index_observation']['manifest_sha256']
 check($disc::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Worker index must bind manifest');
 $bad=$typed;$bad['operations'][0]['worker_index_observation']['authorizing']=true;
 check($disc::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Worker observation cannot authorize');
+$typed['operations'][0]['central305_observation']=array('contract'=>'mad4b.native-central305-observation.v1',
+ 'manifest_sha256'=>str_repeat('a',64),'state'=>'provider_readback_not_admitted','authorizing'=>false);
+$typed['operations'][2]['central305_observation']=array_replace($typed['operations'][0]['central305_observation'],array('state'=>'provider_readback_admitted'));
+$central_catalog=array('operations'=>$disc::native_host_rows($typed)['rows']);
+$c=$disc::select($central_catalog,'',null,0,array('central305_state'=>'provider_readback_admitted'));
+check($c['match_count']===1&&!$c['results'][0]['available']&&$c['auto_selection']===null,'Central readback cannot authorize');
+$c=$disc::select($central_catalog,'',null,0,array(),'central305_state');
+check($c['group_count']===3&&array_sum(array_column($c['results'],'operation_count'))===3,'Central state groups preserve unknown');
+$bad=$typed;$bad['operations'][0]['central305_observation']['manifest_sha256']=str_repeat('b',64);
+check($disc::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Central observation bound to manifest');
+$bad=$typed;$bad['operations'][0]['central305_observation']['state']='ready';
+check($disc::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Central observation unknown state rejected');
 $native['observed_at']=time()-1201;
 check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($native)['state']==='STALE_OBSERVATION','Stale host snapshot must not appear fresh');
 $native['observed_at']=time();$native['authorizing']=true;

@@ -19,7 +19,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	}
 
 	public static function facet_fields() {
-		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis','company','environment','rest_method','resource_kind','target_scope','source_family','plan_contract','command_format','manifest_execution_state','worker_index_state');
+		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis','company','environment','rest_method','resource_kind','target_scope','source_family','plan_contract','command_format','manifest_execution_state','worker_index_state','central305_state');
 	}
 	private static function provider_index() {
 		$index=array();
@@ -352,10 +352,19 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
                     !is_int($worker['indexed_command_count']??null)||$worker['indexed_command_count']<0)return $empty;
             }
             $typed_tags['worker_index_state']=$worker===null?'unknown':($worker['indexed_command_count']>0?'indexed_commands_observed':'no_indexed_commands_observed');
+            $central=null;
+            if(array_key_exists('central305_observation',$row)){
+                $central=$row['central305_observation'];
+                if(!is_array($central)||count($central)!==4||($central['contract']??null)!=='mad4b.native-central305-observation.v1'||
+                    ($central['authorizing']??null)!==false||$metadata===null||
+                    ($central['manifest_sha256']??null)!==$metadata['manifest_sha256']||
+                    !in_array($central['state']??null,array('profile_not_registered','profile_contract_mismatch','provider_readback_not_admitted','provider_readback_admitted'),true))return $empty;
+            }
+            $typed_tags['central305_state']=$central['state']??'unknown';
             $seen[$id]=true;
             $items[]=array('id'=>'native-host:'.$id,'source_identity'=>$id,'selector'=>'','planner'=>'','executor'=>'',
                 'kind'=>'native_host_operation_metadata','capability_family'=>'native_host_registry',
-                'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'provider_version'=>$version,'manifest_metadata'=>$metadata,'worker_index_observation'=>$worker,
+                'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'provider_version'=>$version,'manifest_metadata'=>$metadata,'worker_index_observation'=>$worker,'central305_observation'=>$central,
                 'classification_overrides'=>array_merge($typed_tags,array('family'=>'native-host','provider'=>$provider,
                     'provider_basis'=>'first_party_host_registry_observation','semantic_family'=>explode('.',$id,2)[0],
                     'classification_basis'=>'first_party_host_registry_observation')));
