@@ -1,6 +1,9 @@
 <?php
 // Original router and catalog; no callbacks, WordPress writes or auth exercised.
 define('ABSPATH',__DIR__.'/');
+class WP_Error {}
+function is_wp_error($v){return $v instanceof WP_Error;}
+function sanitize_key($v){return preg_replace('/[^a-z0-9_\-]/','',strtolower($v));}
 define('MAD4B_SCP_DIR',dirname(__DIR__).'/');
 require MAD4B_SCP_DIR.'includes/class-mad4b-scp-provider-contracts.php';
 require MAD4B_SCP_DIR.'includes/class-mad4b-scp-package-route-resolver.php';
@@ -33,3 +36,19 @@ ck($one['match_count']===1&&$one['auto_selection']===null&&!$one['results'][0]['
 $q=$c::select(['operations'=>$rows],'',null,0,['semantic_family'=>'release']);
 ck($q['match_count']===count($rows),'one release classification across sources');
 ck($c::release_operation_catalog()['state']==='SOURCE_PERMISSION_REQUIRED','original administrative permission remains required');
+
+require_once MAD4B_SCP_DIR.'includes/class-mad4b-scp-cross-plugin-deployment.php';
+$declared=MAD4B_SCP_Cross_Plugin_Deployment::sources();
+$sourceRows=$c::release_source_rows($declared);
+ck(count($sourceRows)===count($declared),'all exact reviewed source declarations dynamically exposed');
+foreach($sourceRows as $row){
+    ck(!$row['available']&&!$row['authorizing']&&$row['discovery_only']&&$row['executor']==='', 'source stays nonauthorizing '.$row['source_identity']);
+    if($row['source_observation']['review_state']==='source_reviewed_artifact_pending'){
+        $plan=MAD4B_SCP_Cross_Plugin_Lifecycle::certification_plan(['source_id'=>$row['source_identity']]);
+        ck(!$plan['candidate_is_certified']&&in_array('package_certification_pending',$plan['blockers'],true),'pending source not certified '.$row['source_identity']);
+    }
+}
+$extra=$declared;$extra['future-fixture']=array_replace(reset($declared),['id'=>'future-fixture','provider_id'=>'future-fixture','review_state'=>'source_reviewed_artifact_pending']);
+ck(count($c::release_source_rows($extra))===count($sourceRows)+1,'future source added without code changes');
+$selected=$c::select(['operations'=>$c::release_metadata_rows($native,$local,array_merge($routes,$sourceRows))],'',null,0,['family'=>'release_sources']);
+ck($selected['match_count']===count($sourceRows)&&$selected['auto_selection']===null,'source candidates use existing catalog facets without dispatch');

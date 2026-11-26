@@ -348,6 +348,27 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         return $rows;
     }
 
+    /** Describe existing repository declarations, not provider certificates. */
+    public static function release_source_rows(array $sources):array {
+        $rows=[];
+        foreach($sources as $id=>$source){
+            if(!is_string($id)||!preg_match('/^[a-z][a-z0-9_-]{0,63}$/D',$id)||!is_array($source)||($source['id']??null)!==$id)continue;
+            $state=$source['review_state']??'';
+            if(!in_array($state,['source_reviewed_artifact_pending','source_reviewed_artifact_certified','legacy_retirement_pending'],true))continue;
+            $provider=$source['provider_id']??'';
+            if(!is_string($provider)||!preg_match('/^[a-z][a-z0-9_-]{0,63}$/D',$provider))continue;
+            $sha=$source['candidate_source_commit_sha']??'';$version=$source['candidate_artifact_version']??'';
+            if(!is_string($sha)||!preg_match('/^[a-f0-9]{40}$/D',$sha)||!is_string($version)||!preg_match('/^[A-Za-z0-9][A-Za-z0-9.+_-]{0,79}$/D',$version))continue;
+            $rows[]=['id'=>'release-source:'.$id,'source_identity'=>$id,'selector'=>'','planner'=>'','executor'=>'',
+                'related_ability'=>'mad4b/plugin-deployment-certification-plan','kind'=>'release_source_declaration',
+                'capability_family'=>'release_reviewed_sources','available'=>false,'capability_verified'=>false,'discovery_only'=>true,'authorizing'=>false,
+                'source_observation'=>['source_id'=>$id,'candidate_source_commit_sha'=>$sha,'candidate_artifact_version'=>$version,'review_state'=>$state],
+                'classification_overrides'=>['family'=>'release_sources','semantic_family'=>'release','provider'=>$provider,'provider_basis'=>'repository_source_declaration',
+                    'source_family'=>'cross_plugin_sources','target_scope'=>'wordpress','provider_setup_state'=>$state,'classification_basis'=>'source_declaration_only']];
+        }
+        return $rows;
+    }
+
     public static function release_operation_catalog():array {
         $native=self::native_operation_catalog();
         if($native['state']==='SOURCE_PERMISSION_REQUIRED')return $native;
@@ -361,12 +382,18 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
                 $route_state=$providers?'DECLARATIONS_OBSERVED':'PROVIDER_REGISTRY_EMPTY_OR_UNAVAILABLE';
             }
         }
+        $sources=[];$source_state='UNAVAILABLE';
+        if(class_exists('MAD4B_SCP_Cross_Plugin_Deployment',false)){
+            $declared=MAD4B_SCP_Cross_Plugin_Deployment::sources();
+            $source_state=$declared?'DECLARATIONS_OBSERVED':'SOURCE_REGISTRY_EMPTY_OR_UNAVAILABLE';
+            $sources=self::release_source_rows($declared);
+        }
         $local=self::catalog();
         $registered=is_array($local)?($local['operations']??[]):[];
-        $native['operations']=self::release_metadata_rows($native['operations'],$registered,$routes);
+        $native['operations']=self::release_metadata_rows($native['operations'],$registered,array_merge($routes,$sources));
         $native['release_source_coverage']=['native_registry'=>$native['state'],
             'local_registry'=>is_array($local)?'OBSERVED':'UNAVAILABLE','package_routes'=>$route_state,
-            'package_route_count'=>count($routes)];
+            'package_route_count'=>count($routes),'reviewed_sources'=>$source_state,'reviewed_source_count'=>count($sources)];
         $native['release_discovery_complete']=false;
         $native['authorizing']=false;
         return $native;
