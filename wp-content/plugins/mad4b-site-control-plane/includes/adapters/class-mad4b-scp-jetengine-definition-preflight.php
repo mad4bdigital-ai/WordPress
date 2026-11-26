@@ -82,9 +82,23 @@ final class MAD4B_SCP_JetEngine_Definition_Preflight {
 			'native_id_matches_route' => $id_matches, 'rest_route_verified' => $registered,
 			'payload_ready' => is_array( $payload ), 'payload_keys' => is_array( $payload ) ? array_keys( $payload ) : array(),
 			'payload_sha256' => is_array( $payload ) ? hash( 'sha256', serialize( $payload ) ) : null,
-			'storage' => $storage, 'blockers' => $blockers,
+			'storage' => $storage, 'relation_editor_contract' => 'relation' === $kind ? self::relation_editor_contract() : null, 'blockers' => $blockers,
 			'write_qualified' => false,
 		);
+	}
+
+	/** Source evidence from the exact installed relation editor declaration. */
+	public static function relation_editor_contract() {
+		$file = jet_engine()->plugin_path( 'includes/components/relations/pages/edit.php' );
+		$source = is_readable( $file ) ? file_get_contents( $file ) : '';
+		$out = array( 'allowed_types' => array(), 'disabled' => array(), 'source_sha256' => hash( 'sha256', $source ) );
+		foreach ( array( 'allowed_types', 'disabled' ) as $key ) {
+			if ( preg_match( "/'" . $key . "'\\s*=>\\s*array\\(([^)]*)\\)/s", $source, $match ) ) {
+				preg_match_all( "/'([a-zA-Z0-9_-]+)'/", $match[1], $values );
+				$out[$key] = array_values( array_unique( $values[1] ) );
+			}
+		}
+		return $out;
 	}
 
 	private static function storage( array $resource, array $candidate ) {
@@ -96,6 +110,7 @@ final class MAD4B_SCP_JetEngine_Definition_Preflight {
 		$before = $after = null;
 		$db = null;
 		$review = false;
+		$relation_evidence = null;
 		if ( 'content_type' === $kind && is_callable( array( $provider, 'get_sql_columns_from_fields' ) ) ) {
 			$mode = 'cct_columns';
 			$service = $provider->get_service_fields( $args );
@@ -121,6 +136,22 @@ final class MAD4B_SCP_JetEngine_Definition_Preflight {
 		} elseif ( 'relation' === $kind ) {
 			$mode = 'relation_storage';
 			$review = true;
+			$instance = jet_engine()->relations->get_active_relations( $resource['id'] );
+			$relation_evidence = array( 'mode' => empty( $args['db_table'] ) ? 'shared' : 'dedicated', 'type' => $args['type'] ?? null, 'parent_object' => $args['parent_object'] ?? null, 'child_object' => $args['child_object'] ?? null, 'runtime_registered' => is_object( $instance ), 'tables' => array() );
+			if ( is_object( $instance ) ) {
+				global $wpdb;
+				foreach ( array( 'edges' => 'db', 'metadata' => 'meta_db' ) as $role => $prop ) {
+					$native = $instance->$prop ?? null;
+					$table = is_object( $native ) && is_callable( array( $native, 'table' ) ) ? $native->table() : '';
+					if ( ! is_string( $table ) || ! preg_match( '/^[a-zA-Z0-9_]+$/D', $table ) ) continue;
+					$exists = $native->is_table_exists();
+					$relation_evidence['tables'][$role] = array( 'exists' => $exists, 'row_count' => null );
+					if ( $exists ) {
+						$count = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $table WHERE rel_id=%s", $resource['id'] ) );
+						if ( null !== $count && ! $wpdb->last_error ) $relation_evidence['tables'][$role]['row_count'] = (int) $count;
+					}
+				}
+			}
 		}
 		$delta = null;
 		if ( is_array( $before ) && is_array( $after ) ) {
@@ -136,6 +167,6 @@ final class MAD4B_SCP_JetEngine_Definition_Preflight {
 				$physical = array( 'column_count' => count( $columns ), 'column_sha256' => hash( 'sha256', serialize( $columns ) ), 'missing_projected_existing_columns' => array_values( array_diff( array_keys( $before ), array_keys( $columns ) ) ), 'candidate_column_names_already_present' => array_values( array_intersect( array_keys( $delta['add'] ), array_keys( $columns ) ) ) );
 			}
 		}
-		return array( 'mode' => $mode, 'review_required' => $review, 'projected_column_delta' => $delta, 'physical_column_evidence' => $physical, 'physical_schema_verified' => false );
+		return array( 'mode' => $mode, 'review_required' => $review, 'projected_column_delta' => $delta, 'physical_column_evidence' => $physical, 'physical_schema_verified' => false, 'relation_evidence' => $relation_evidence, 'ddl_possible' => in_array( $mode, array( 'cct_columns', 'custom_meta_columns' ), true ), 'transactional_rollback_sufficient' => false );
 	}
 }

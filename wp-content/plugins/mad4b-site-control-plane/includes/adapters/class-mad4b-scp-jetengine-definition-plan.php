@@ -108,6 +108,11 @@ final class MAD4B_SCP_JetEngine_Definition_Plan {
 		if ( is_wp_error( $patch ) ) return $patch;
 		$types = array_column( $patch['nested'] ? $schema['repeater_types'] : $schema['field_types'], 'value' );
 		if ( ! in_array( $patch['field']['type'] ?? null, $types, true ) ) return new WP_Error( 'jetengine_type_unregistered', 'Type not available in the shared editor registry.' );
+		if ( 'relation' === $r['kind'] ) {
+			$context = MAD4B_SCP_JetEngine_Definition_Preflight::relation_editor_contract();
+			if ( ! in_array( $patch['field']['type'] ?? null, $context['allowed_types'], true ) || $patch['nested'] ) return new WP_Error( 'jetengine_relation_type_unqualified', 'Field type not declared by installed relation editor.' );
+			if ( array_intersect( array_keys( $settings ), $context['disabled'] ) ) return new WP_Error( 'jetengine_relation_control_disabled', 'Control disabled by installed relation editor.' );
+		}
 		$unknown = array_diff( array_keys( $settings ), $schema['editor_control_keys'][$patch['nested'] ? 'repeater' : 'field'] );
 		foreach ( array( 'options_source' => 'allowed_sources', 'sanitize' => 'sanitize_options' ) as $key => $registry ) {
 			if ( array_key_exists( $key, $settings ) && ! in_array( $settings[$key], array_column( $schema[$registry], 'value' ), true ) ) return new WP_Error( 'jetengine_setting_value_unregistered', 'Setting value not registered by native provider.' );
