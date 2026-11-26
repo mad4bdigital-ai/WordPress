@@ -28,4 +28,43 @@ class UnifiedSelectionTests(unittest.TestCase):
    original_plan('are')
   self.assertEqual(call.call_args.args[0][0],'/opt/mad4b-company-provisioning/bin/mad4b-release-router')
 
+class OriginalGuardHandoffTests(unittest.TestCase):
+    def make(self):
+        from guard_baseline_review import ORIGINAL_TRANSITION_CONTRACT,canonical,digest
+        review={'contract':ORIGINAL_TRANSITION_CONTRACT,'state':'BLOCKED_TRANSITION_OPERATION_NOT_ADVERTISED',
+                'review_only':True,'independent_transition_signature_verified':False,
+                'authorizing':False,'baseline_changed':False,'release_approved':False,'mutation_performed':False,
+                'transition_operation_advertised':False}
+        review['review_sha256']=digest(canonical(review))
+        result=combine('are','new','old',{'state':'blocked','code':'local_git_head_drift'},{'state':'unavailable'})
+        return result,review
+    def test_handoff_binds_review_and_selection(self):
+        from release_review_plan import attach_original_guard_review
+        from diagnostic_execution_contract import release_review
+        r,v=self.make();native=dict(r['original_router'])
+        attach_original_guard_review(r,v)
+        h=r['original_guard_review_handoff']
+        self.assertEqual(h['review_sha256'],v['review_sha256'])
+        self.assertEqual(h['current_head'],'new')
+        self.assertEqual(h['selected_head'],'old')
+        self.assertFalse(h['request_submitted'])
+        self.assertFalse(h['operation_registered'])
+        self.assertFalse(h['authorizing'])
+        self.assertEqual(r['original_router'],native)
+        obs=release_review(r)
+        self.assertIn('local_git_head_drift',obs['blockers'])
+        self.assertIn('original_guard_review:BLOCKED_TRANSITION_OPERATION_NOT_ADVERTISED',obs['blockers'])
+        self.assertFalse(obs['execution_authorization_conferred'])
+    def test_changed_review_unavailable(self):
+        from release_review_plan import attach_original_guard_review
+        r,v=self.make();v['state']='NO_TRANSITION_REQUIRED'
+        attach_original_guard_review(r,v)
+        self.assertEqual(r['original_guard_transition_review']['state'],'OBSERVATION_UNAVAILABLE')
+        self.assertIsNone(r['original_guard_review_handoff'])
+    def test_absent_review_does_not_change_router(self):
+        from release_review_plan import attach_original_guard_review
+        r,v=self.make();attach_original_guard_review(r,None)
+        self.assertEqual(r['original_router']['code'],'local_git_head_drift')
+        self.assertIsNone(r['original_guard_review_handoff'])
+
 if __name__=='__main__':unittest.main()

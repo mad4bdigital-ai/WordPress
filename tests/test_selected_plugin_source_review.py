@@ -54,3 +54,32 @@ class SelectedSourceTests(unittest.TestCase):
     def test_source_mismatch(self):
         self.review.return_value['source_commit_sha']='b'*40
         with self.assertRaises(SourceReviewError):self.call()
+
+
+class CanonicalRepositoryTests(unittest.TestCase):
+    def test_original_reader_identity_required(self):
+        import os,tempfile
+        from unittest.mock import patch
+        import selected_plugin_source_review as s
+        if os.geteuid()!=0:
+            self.skipTest('root-owned fixture required')
+        with tempfile.TemporaryDirectory() as d:
+            repo=Path(d)
+            with patch.object(s,'canonical_repository',return_value=repo) as original:
+                s.verify_repository(repo)
+                original.assert_called_once_with()
+            with patch.object(s,'canonical_repository',return_value=repo/'different'):
+                with self.assertRaisesRegex(SourceReviewError,'REPOSITORY_UNTRUSTED'):
+                    s.verify_repository(repo)
+            repo.chmod(0o777)
+            with patch.object(s,'canonical_repository',return_value=repo) as original:
+                with self.assertRaisesRegex(SourceReviewError,'REPOSITORY_UNTRUSTED'):
+                    s.verify_repository(repo)
+                original.assert_not_called()
+            repo.chmod(0o700)
+    def test_missing_original_reader_fails_closed(self):
+        from unittest.mock import patch
+        import selected_plugin_source_review as s
+        with patch.object(s,'PREFLIGHT',Path('/nonexistent/source_preflight.py')):
+            with self.assertRaises(OSError):
+                s.canonical_repository()
