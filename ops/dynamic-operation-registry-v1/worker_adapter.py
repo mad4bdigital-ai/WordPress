@@ -239,6 +239,33 @@ def diagnose_host_anchor_v2_provider(index: registry.Registry) -> dict:
     }
 
 
+def review_receipt_only_claimed(index, store, original_job, original_claim):
+    """Internal, non-dispatching review candidate; generic lane stays blocked."""
+    candidate=select(index,store,original_job,original_claim)
+    operation=candidate["operation_id"]
+    registry.require(operation=="company.code.release.receipt.reconcile",
+                     "RECEIPT_ONLY_OPERATION_REQUIRED")
+    hook=registry.load_provider_hook(index,operation,"receipt_only_readback")
+    plan=indexed_plans(index,store)[candidate["command_sha256"]]["plan"]
+    registry.require(plan["plan_sha256"]==candidate["plan_sha256"],
+                     "RECEIPT_ONLY_PLAN_CHANGED")
+    checked=admission.verify_claimed_312(candidate,admission.fresh_original_312(
+        candidate["job_id"],candidate["command_sha256"]))
+    result=hook(index,checked,plan)
+    registry.require(isinstance(result,dict) and
+        result.get("contract")=="mad4b.original306.receipt-only-evidence.v1" and
+        result.get("state")=="RECEIPT_ONLY_POSTIMAGE_VERIFIED_PENDING_ORIGINAL_313" and
+        result.get("job_id")==candidate["job_id"] and
+        result.get("plan_sha256")==candidate["plan_sha256"] and
+        result.get("original_job_id")==plan["original_job_id"] and
+        result.get("original_313_certified") is False and
+        result.get("production_mutation") is False and
+        result.get("job_replayed") is False and
+        result.get("authorizing") is False and result.get("reservation_created") is False,
+        "RECEIPT_ONLY_HOOK_RESULT_INVALID")
+    return result
+
+
 def execute_claimed(original_job: dict, original_pending: dict) -> dict:
     """Installed 306 hook only, never exposed as a public WordPress Ability."""
     registry.require(os.geteuid() == 0,"ORIGINAL_ROOT_EXECUTOR_REQUIRED")
