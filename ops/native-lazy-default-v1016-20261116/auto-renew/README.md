@@ -51,3 +51,20 @@ modifying the WordPress registry. The actual daily unit never sets it.
 If a source or proof becomes invalid/expired after an outage, this worker
 deliberately cannot re-admit it; a new browser certificate is required.
 Production Wayfatours is not in this rollout.
+
+## Reconciled host runner provenance
+
+The exact installed runner is retained in the integration tree at
+`ops/host-service-runtime/diagnostics/run-native-lazy-renew.sh`.
+The original package runner in this directory is the historical baseline.
+Use the host-runtime source for host-runner review; do not copy the older
+package runner over the installed worker. The original PHP and browser
+validators and systemd unit/timer remain in this package.
+
+Run the static contract suite against the historical baseline and the
+recovered host runner by passing the latter as the optional second path
+to `tests/test-safe-renewal-source.py`. The recovered runner retains both
+independent reviewed hashes, the shared browser lock and the original
+resource ceiling. Exact installed source parity is not independent
+re-attestation of a changed query governor. No pin is updated by this
+review and source drift remains a hold.

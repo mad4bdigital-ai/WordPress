@@ -6,7 +6,8 @@ from pathlib import Path
 import sys
 
 root=Path(sys.argv[1])
-runner=(root/'run-native-lazy-renew.sh').read_text()
+runner_path=Path(sys.argv[2]) if len(sys.argv)>2 else root/'run-native-lazy-renew.sh'
+runner=runner_path.read_text()
 browser=(root/'renew-verified-native-lazy-browser.cjs').read_text()
 issuer=(root/'renew-verified-native-lazy-admission.php').read_text()
 service=(root/'systemd/mad4b-native-lazy-auto-renew.service').read_text()
@@ -29,6 +30,16 @@ checks=[
  ("default timer launches once daily with jitter", 'OnCalendar=*-*-* 23:15:00 UTC' in timer and 'RandomizedDelaySec=900' in timer),
  ("service has bounded runtime and lowered priority", 'TimeoutStartSec=900' in service and 'Nice=15' in service),
 ]
+if len(sys.argv)>2:
+ checks.extend([
+  ("stable runtime source, not retired worktree", 'SOURCE="$BASE/runtime-source/native-lazy-discovery-20261124"' in runner and 'worktrees/pr814' not in runner),
+  ("shared browser lock", 'mad4b-native-lazy-browser-global.lock' in runner and 'flock -n 8' in runner),
+  ("explicit missing validator holds", all(x in runner for x in ('HOLD: BROWSER_VALIDATOR_MISSING','HOLD: ADMISSION_VALIDATOR_MISSING','HOLD: SOURCE_LAZY_MODULE_MISSING'))),
+  ("independent reviewed lazy pin retained", 'a14c09227888d9854593e16841e358ad9969a121d214a7d95e9793f01e49a547' in runner),
+  ("source mismatch and independent query review are separate holds", "HOLD: query source/live SHA changed'; exit 16" in runner and "HOLD: query membership source not verified'; exit 17" in runner),
+  ("host resource ceiling precedes browser work", 'browser QA resource ceiling reached' in runner and runner.index('browser QA resource ceiling reached')<runner.index('docker inspect')),
+  ("forced validation never renews", 'DRY_RUN_VALIDATION_ONLY: no certificate changed' in runner and runner.index('DRY_RUN_VALIDATION_ONLY: no certificate changed')<runner.index('wpcli "$RENEW" renew')),
+ ])
 for label,valid in checks:
  if not valid:raise AssertionError(label)
  print("PASS",label)
