@@ -19,7 +19,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 	}
 
 	public static function facet_fields() {
-		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis','company','environment','rest_method','resource_kind','target_scope','source_family','plan_contract','command_format','manifest_execution_state','worker_index_state','central305_state');
+		return array('family','semantic_family','provider','namespace','adapter','capability','function','category','source','provider_basis','classification_basis','company','environment','rest_method','resource_kind','target_scope','source_family','plan_contract','command_format','manifest_execution_state','worker_index_state','central305_state','wpcli313_state');
 	}
 	private static function provider_index() {
 		$index=array();
@@ -321,6 +321,13 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         if($record['observed_at']>time()+60||time()-$record['observed_at']>1200)return array('state'=>'STALE_OBSERVATION','rows'=>array());
         if(($record['state']??'')==='SOURCE_UNAVAILABLE')return array('state'=>'SOURCE_UNAVAILABLE','rows'=>array());
         if(($record['state']??'')!=='OBSERVED_FIRST_PARTY_REGISTRY')return $empty;
+        $pins=null;
+        if(array_key_exists('public_trust_pin_observation',$record)){
+            $pins=$record['public_trust_pin_observation'];
+            $roles=array('host_source_312','host_anchor_312','database_312','independent_313');
+            if(!is_array($pins)||count($pins)!==count($roles)||array_diff($roles,array_keys($pins)))return $empty;
+            foreach($pins as $state)if(!in_array($state,array('unknown','public_pin_present','public_pin_absent'),true))return $empty;
+        }
         $items=array();$seen=array();
         foreach($record['operations'] as $row){
             $id=$row['operation_id']??'';$provider=$row['provider']??'';$version=$row['version']??null;
@@ -361,15 +368,25 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
                     !in_array($central['state']??null,array('profile_not_registered','profile_contract_mismatch','provider_readback_not_admitted','provider_readback_admitted'),true))return $empty;
             }
             $typed_tags['central305_state']=$central['state']??'unknown';
+            $finalizer=null;
+            if(array_key_exists('wpcli313_observation',$row)){
+                $finalizer=$row['wpcli313_observation'];
+                if(!is_array($finalizer)||count($finalizer)!==4||($finalizer['contract']??null)!=='mad4b.native-wpcli313-observation.v1'||
+                    ($finalizer['authorizing']??null)!==false||$metadata===null||
+                    ($finalizer['manifest_sha256']??null)!==$metadata['manifest_sha256']||
+                    !in_array($finalizer['state']??null,array('not_enrolled_in_wpcli_finalizer','schema_mismatch','enrolled_not_ready','setup_ready','not_observed'),true))return $empty;
+                if($metadata['command_format']!=='wpcli.argv.json.v1'&&$finalizer['state']!=='not_observed')return $empty;
+            }
+            $typed_tags['wpcli313_state']=$finalizer['state']??'unknown';
             $seen[$id]=true;
             $items[]=array('id'=>'native-host:'.$id,'source_identity'=>$id,'selector'=>'','planner'=>'','executor'=>'',
                 'kind'=>'native_host_operation_metadata','capability_family'=>'native_host_registry',
-                'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'provider_version'=>$version,'manifest_metadata'=>$metadata,'worker_index_observation'=>$worker,'central305_observation'=>$central,
+                'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'provider_version'=>$version,'manifest_metadata'=>$metadata,'worker_index_observation'=>$worker,'central305_observation'=>$central,'wpcli313_observation'=>$finalizer,
                 'classification_overrides'=>array_merge($typed_tags,array('family'=>'native-host','provider'=>$provider,
                     'provider_basis'=>'first_party_host_registry_observation','semantic_family'=>explode('.',$id,2)[0],
                     'classification_basis'=>'first_party_host_registry_observation')));
         }
-        return array('state'=>'OBSERVED_FIRST_PARTY_REGISTRY','rows'=>$items,'observed_at'=>$record['observed_at']);
+        return array('state'=>'OBSERVED_FIRST_PARTY_REGISTRY','rows'=>$items,'observed_at'=>$record['observed_at'],'public_trust_pin_observation'=>$pins);
     }
 
 	/** Metadata projection only. Never promote a supplemental record to a planner. */
@@ -527,7 +544,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         $host=self::native_host_observation();
         $items=array_merge($items,$host['rows']);
         $coverage['native_host_registry']=array('state'=>$host['state'],'count'=>count($host['rows']),
-            'observed_at'=>$host['observed_at']??null,'authorizing'=>false);
+            'observed_at'=>$host['observed_at']??null,'public_trust_pin_observation'=>$host['public_trust_pin_observation']??null,'authorizing'=>false);
 		$graph=self::attach_identity_edges($items);$items=$graph['rows'];unset($graph['rows']);
 		$catalog['identity_graph']=$graph;
 		usort($items,static function($a,$b){return strcmp($a['id'],$b['id']);});

@@ -509,6 +509,20 @@ $bad=$typed;$bad['operations'][0]['central305_observation']['manifest_sha256']=s
 check($disc::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Central observation bound to manifest');
 $bad=$typed;$bad['operations'][0]['central305_observation']['state']='ready';
 check($disc::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Central observation unknown state rejected');
+$typed['public_trust_pin_observation']=array('host_source_312'=>'public_pin_present','host_anchor_312'=>'public_pin_present',
+ 'database_312'=>'unknown','independent_313'=>'public_pin_present');
+$typed['operations'][0]['wpcli313_observation']=array('contract'=>'mad4b.native-wpcli313-observation.v1',
+ 'manifest_sha256'=>str_repeat('a',64),'state'=>'not_observed','authorizing'=>false);
+$typed['operations'][2]['manifest_metadata']['command_format']='wpcli.argv.json.v1';
+$typed['operations'][2]['wpcli313_observation']=array_replace($typed['operations'][0]['wpcli313_observation'],array('state'=>'setup_ready'));
+$host=$disc::native_host_rows($typed);
+check($host['public_trust_pin_observation']['database_312']==='unknown','Unknown database pin preserved');
+$f=$disc::select(array('operations'=>$host['rows']),'',null,0,array('wpcli313_state'=>'setup_ready'));
+check($f['match_count']===1&&!$f['results'][0]['available']&&$f['auto_selection']===null,'Finalizer setup is not authorization');
+$bad=$typed;$bad['operations'][0]['wpcli313_observation']['state']='setup_ready';
+check($disc::native_host_rows($bad)['state']==='INVALID_OBSERVATION','WPCLI setup cannot transfer to typed database');
+$bad=$typed;$bad['public_trust_pin_observation']['database_312']='ready';
+check($disc::native_host_rows($bad)['state']==='INVALID_OBSERVATION','Pin observation rejects readiness claim');
 $native['observed_at']=time()-1201;
 check(MAD4B_SCP_Progressive_Operation_Discovery::native_host_rows($native)['state']==='STALE_OBSERVATION','Stale host snapshot must not appear fresh');
 $native['observed_at']=time();$native['authorizing']=true;

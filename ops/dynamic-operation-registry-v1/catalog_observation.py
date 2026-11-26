@@ -112,7 +112,56 @@ echo wp_json_encode((object)$out);""".replace('PAYLOAD',payload)
         return None
 
 
-def observe(registry, worker_counts=None, central_states=None):
+def trust_pin_observation(registry):
+    # Public-pin presence only, not possession or signed-job admission.
+    roles={'host_source_312':'host_resource_312_public_key',
+           'host_anchor_312':'host_anchor_312_public_key',
+           'database_312':'database_312_public_key',
+           'independent_313':'independent_verifier_public_key'}
+    return {role:('unknown' if not hasattr(registry,attr) else
+                  'public_pin_present' if isinstance(getattr(registry,attr),bytes)
+                  and len(getattr(registry,attr))==32 else 'public_pin_absent')
+            for role,attr in roles.items()}
+
+FINALIZER_STATES=frozenset(('not_enrolled_in_wpcli_finalizer','schema_mismatch',
+                           'enrolled_not_ready','setup_ready','not_observed'))
+
+def finalizer_coverage(registry, rows):
+    if not isinstance(rows,dict) or set(rows)!=set(registry.manifests):
+        raise ValueError('finalizer observation operation set mismatch')
+    if any(not isinstance(v,str) or v not in FINALIZER_STATES for v in rows.values()):
+        raise ValueError('finalizer observation state invalid')
+    return rows
+
+def observe_finalizer(registry):
+    try:
+        sys.path.insert(0,'/opt/mad4b-company-transport')
+        from central_wpcli_runtime import central_wp
+        import base64
+        rows={k:{'format':m.get('command',{}).get('format'),'schema':m.get('evidence_schema')}
+              for k,m in registry.manifests.items()}
+        payload=base64.b64encode(json.dumps(rows,sort_keys=True).encode()).decode()
+        code="""if(home_url()!=='https://tours.dev.mad4b.com'||wp_get_environment_type()!=='staging')WP_CLI::error('central scope required');
+$rows=json_decode(base64_decode('PAYLOAD'),true);$out=[];
+$c='MAD4B_Dynamic_WP_313_Readback_V1';
+foreach($rows as $op=>$r){
+ $out[$op]='not_observed';
+ if($r['format']!=='wpcli.argv.json.v1'||!is_callable([$c,'operation_enrolled'])||
+    !is_callable([$c,'operation_operational_ready'])||!is_callable([$c,'enrolled_schema_id']))continue;
+ if(!$c::operation_enrolled($op)){$out[$op]='not_enrolled_in_wpcli_finalizer';continue;}
+ if($c::enrolled_schema_id($op)!==$r['schema']){$out[$op]='schema_mismatch';continue;}
+ $out[$op]=$c::operation_operational_ready($op)?'setup_ready':'enrolled_not_ready';
+}
+echo wp_json_encode((object)$out);""".replace('PAYLOAD',payload)
+        before=(ROOT/'index.json').read_bytes()
+        proc=subprocess.run(central_wp()+['eval',code],capture_output=True,text=True,timeout=40,check=True)
+        if before!=(ROOT/'index.json').read_bytes():return None
+        return finalizer_coverage(registry,json.loads(proc.stdout))
+    except (OSError,ValueError,TypeError,RuntimeError,ImportError,subprocess.SubprocessError):
+        return None
+
+
+def observe(registry, worker_counts=None, central_states=None, finalizer_states=None):
     rows = [
         {'operation_id': name, 'provider': m['provider'], 'version': m['version'],
          'manifest_metadata': {
@@ -138,8 +187,15 @@ def observe(registry, worker_counts=None, central_states=None):
             row['central305_observation']={'contract':'mad4b.native-central305-observation.v1',
                 'manifest_sha256':row['manifest_metadata']['manifest_sha256'],
                 'state':central_states[row['operation_id']],'authorizing':False}
+    if finalizer_states is not None:
+        finalizer_coverage(registry,finalizer_states)
+        for row in rows:
+            row['wpcli313_observation']={'contract':'mad4b.native-wpcli313-observation.v1',
+                'manifest_sha256':row['manifest_metadata']['manifest_sha256'],
+                'state':finalizer_states[row['operation_id']],'authorizing':False}
     return {'contract': CONTRACT, 'state': 'OBSERVED_FIRST_PARTY_REGISTRY',
             'observed_at': int(time.time()), 'count': len(rows), 'operations': rows,
+            'public_trust_pin_observation':trust_pin_observation(registry),
             'authorizing': False, 'execution_performed': False}
 
 def publish(record, destination=OUTPUT):
@@ -252,7 +308,7 @@ def main():
     import registry
     try:
         current = registry.Registry(ROOT)
-        record = observe(current, observe_worker(current), observe_central(current))
+        record = observe(current, observe_worker(current), observe_central(current), observe_finalizer(current))
     except Exception:
         record = {'contract': CONTRACT, 'state': 'SOURCE_UNAVAILABLE',
                   'observed_at': int(time.time()), 'count': 0, 'operations': [],

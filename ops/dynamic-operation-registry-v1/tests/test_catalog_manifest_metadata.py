@@ -56,3 +56,20 @@ class CatalogMetadata(unittest.TestCase):
         for data in ({},{'fixture.operation':'ready'},{'fixture.other':'profile_not_registered'}):
             with self.assertRaises(ValueError):
                 c.central_coverage(idx,data)
+
+    def test_finalizer_observation_never_authorizes(self):
+        idx=type('Fixture',(),{'manifests':{'fixture.operation':{'provider':'fixture','version':1}}})()
+        for state in c.FINALIZER_STATES:
+            doc=c.observe(idx,finalizer_states={'fixture.operation':state})
+            self.assertEqual(doc['operations'][0]['wpcli313_observation']['state'],state)
+            self.assertFalse(doc['operations'][0]['wpcli313_observation']['authorizing'])
+            self.assertFalse(doc['execution_performed'])
+    def test_finalizer_exact_set(self):
+        idx=type('Fixture',(),{'manifests':{'fixture.operation':{}}})()
+        for data in ({},{'fixture.operation':'ready'},{'fixture.other':'setup_ready'}):
+            with self.assertRaises(ValueError):c.finalizer_coverage(idx,data)
+    def test_public_pin_presence_only(self):
+        idx=type('Fixture',(),{'manifests':{},'host_resource_312_public_key':b'a'*32,
+                              'database_312_public_key':None})()
+        self.assertEqual(c.trust_pin_observation(idx),{'host_source_312':'public_pin_present',
+            'host_anchor_312':'unknown','database_312':'public_pin_absent','independent_313':'unknown'})
