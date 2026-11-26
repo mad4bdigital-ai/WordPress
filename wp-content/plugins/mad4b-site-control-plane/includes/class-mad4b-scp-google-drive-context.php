@@ -3421,7 +3421,8 @@ final class MAD4B_SCP_Google_Drive_Context {
 		if ( in_array( $mime, array( 'application/zip', 'application/x-zip-compressed' ), true ) ) return self::normalize_generic_archive( $binary );
 		if ( in_array( $mime, array( 'application/rtf', 'text/rtf' ), true ) ) return self::normalize_rtf( $binary );
 		if ( 'application/pdf' === $mime ) return self::normalize_pdf( $binary );
-		if ( 'text/html' === $mime || 'application/xhtml+xml' === $mime || 'image/svg+xml' === $mime ) return self::normalization_record( self::html_visible_text( $binary ), true, 'ready', 'markup_local' );
+		if ( 'image/svg+xml' === $mime ) return self::normalization_record( '', false, 'extractor_required', 'visual_media_extraction_required', strlen( (string) $binary ) );
+		if ( 'text/html' === $mime || 'application/xhtml+xml' === $mime ) return self::normalization_record( self::html_visible_text( $binary ), true, 'ready', 'markup_local' );
 		return self::normalization_record( '', false, 'extractor_required', 'external_extractor_required', strlen( (string) $binary ) );
 	}
 
@@ -3434,6 +3435,8 @@ final class MAD4B_SCP_Google_Drive_Context {
 		$utf8 = wp_check_invalid_utf8( $sample, true );
 		if ( ! $has_nul && '' !== trim( (string) $utf8 ) ) {
 			$trimmed = ltrim( $binary );
+			if ( preg_match( '/^\s*(?:<\?xml\b[^>]*>\s*)?<svg(?:\s|>)/i', $trimmed ) )
+				return self::normalization_record( '', false, 'extractor_required', 'visual_media_extraction_required', strlen( $binary ) );
 			if ( 0 === strpos( $trimmed, '<' ) ) return self::normalization_record( self::html_visible_text( $binary ), true, 'ready', 'google_native_markup_download' );
 			return self::normalization_record( $binary, true, 'ready', 'google_native_text_download' );
 		}
@@ -3481,7 +3484,9 @@ final class MAD4B_SCP_Google_Drive_Context {
 		}
 		if ( 'application/vnd.google-apps.drawing' === $mime ) {
 			$bytes = self::export_workspace_bytes( $file_id, 'image/svg+xml' );
-			return is_wp_error( $bytes ) ? $bytes : self::normalization_record( self::html_visible_text( $bytes ), true, 'ready', 'google_drawing_svg_export' );
+			if ( is_wp_error( $bytes ) ) return $bytes;
+			$fallback = self::normalization_record( '', false, 'extractor_required', 'visual_media_extraction_required', strlen( (string) $bytes ) );
+			return self::external_extractor_record( array_merge( $file, array( 'mimeType' => 'image/svg+xml' ) ), $bytes, $fallback );
 		}
 		if ( 'application/vnd.google-apps.script' === $mime ) {
 			$bytes = self::export_workspace_bytes( $file_id, 'application/vnd.google-apps.script+json' );
@@ -3529,7 +3534,7 @@ final class MAD4B_SCP_Google_Drive_Context {
 			$url = self::DRIVE_API . '/files/' . rawurlencode( $file_id ) . '?alt=media&supportsAllDrives=true';
 			$bytes = self::fetch_bounded_bytes( $url, self::MAX_TEXT_BYTES, 'mad4b_google_drive_content_fetch_failed' );
 			if ( is_wp_error( $bytes ) ) return $bytes;
-			if ( 'text/html' === $mime || 'image/svg+xml' === $mime ) return self::normalization_record( self::html_visible_text( $bytes ), true, 'ready', 'markup_local' );
+			if ( 'text/html' === $mime ) return self::normalization_record( self::html_visible_text( $bytes ), true, 'ready', 'markup_local' );
 			return self::normalization_record( $bytes, true, 'ready', 'text_blob' );
 		}
 
