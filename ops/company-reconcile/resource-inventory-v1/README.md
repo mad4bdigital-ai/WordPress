@@ -244,3 +244,16 @@ not a dump-size measurement, and this plan neither admits workers nor
 runs captures. It does not prove dependency closure or capacity admission.
 On the live central Staging census a 128 KiB planning budget covered 435
 tables in 14 planned bundles. No database mutation or capture was executed.
+
+Batch progress review compares the exact plan batch digest with capture
+receipt table digests and the independently checked private gzip artifact.
+Partial or changed scope is unassigned; duplicate matching evidence is
+explicitly ambiguous. A matching historical observation is not a current
+schema recheck, a restore proof, or permission to skip/replay execution.
+The existing four-table capture does not match a whole bundle in the
+current 435-table plan. All 14 bundles therefore remain pending.
+Capacity review records the original global adaptive-concurrency status
+without inferring free slots, reserving workers or creating execution
+authority. On the live central site effective capacity was one, maximum
+two, with elevated load. This is a point-in-time observation, not an
+admission decision or a persistent executor.
