@@ -357,3 +357,17 @@ caller-declared events remain unsigned, and container identity is an observed
 runtime binding, not a durable server identity across replacements. A live
 provider still requires original authority, impact assessment, independently
 observed session continuity, bounded cleanup and capture/restore provenance.
+
+Transactional backup plan review binds exact selected InnoDB table metadata,
+declared outbound dependency closure, observed instance and target identity,
+and a proposed hold budget. The descriptor uses the original registry's
+non-authorizing resource-candidate interface with operation ID
+`database.backup.capture`. Its source digest describes this planning module,
+not an installed executor. The existing manifest validator and enrolled
+registry remain unchanged. The central 435-table review uses historical
+readiness metadata and a fresh native target observation, with a proposed
+30-second budget for review only; no actual capture duration is qualified.
+Instance-wide impact, live preimage, application dependencies, independently
+verified restore and original provider admission are still required. Never
+split a single logical data snapshot across independent transactions and
+represent those as one consistent backup.

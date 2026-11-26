@@ -17,6 +17,16 @@ class Qualify(unittest.TestCase):
         for op,kind,scope,plan in (("shell.execute","shell","host","mad4b.shell.exact-resource-plan.v1"),("database.schema.migrate","schema","database","mad4b.schema.exact-resource-plan.v1")):
             x=dict(self.c,operation_id=op,resource_kind=kind,target_scope=scope,plan_contract=plan)
             self.assertEqual(self.reg.qualify_resource_candidate(x)["operation_id"],op)
+    def test_backup_candidate_does_not_enroll(self):
+        c=dict(self.c,operation_id="database.backup.capture",resource_kind="database_backup",
+               plan_contract="mad4b.database.transactional-backup-plan.v1")
+        self.assertFalse(self.reg.qualify_resource_candidate(c)["provider_enrolled"])
+        with self.assertRaisesRegex(RegistryDenied,"PROVIDER_NOT_ENROLLED"):
+            self.reg.resolve(c["operation_id"])
+        with self.assertRaises(RegistryDenied):
+            self.reg.qualify_resource_candidate(dict(c,execution_enabled=True))
+        with self.assertRaises(RegistryDenied):
+            self.reg.qualify_resource_candidate(dict(c,resource_kind="sql"))
     def test_rejects_execution(self):
         with self.assertRaises(RegistryDenied):self.reg.qualify_resource_candidate(dict(self.c,execution_enabled=True))
     def test_rejects_embedded_command(self):
