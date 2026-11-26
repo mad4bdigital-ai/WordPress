@@ -317,6 +317,31 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 		foreach(['receipt_sequence','audit_head_sequence','later_audit_event_count','later_audit_review_required','later_mutation_conflicts_excluded','suffix_review'] as $k)$out[$k]=$audit[$k];
 		$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
+	/** Recover the declared historical target from a matched local receipt.
+	 * The supplied summary is a lookup hint, not authenticated evidence on its own. */
+	public static function observe_journal_target_scope(array $summary):?array {
+		if(!current_user_can('manage_options')||!preg_match('/^[a-f0-9-]{36}$/D',(string)($summary['mutation_id']??''))||
+			!class_exists('MAD4B_SCP_Database_Transaction_Guard')||MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)return null;
+		$mutation=$summary['mutation_id'];$r=MAD4B_SCP_Mutation_Manager::get($mutation);
+		if(!is_array($r)||($r['status']??null)!=='verified'||($r['verification_code']??null)!=='provider_readback_recorded'||
+			($r['error_code']??null)!==''||!is_string($r['rollback_payload']??null)||strlen($r['rollback_payload'])>self::MAX_ROLLBACK_BYTES)return null;
+		foreach(['ability'=>'ability_name','provider'=>'provider','target_type'=>'target_type','target_id'=>'target_id','before_sha256'=>'before_sha256','after_sha256'=>'after_sha256','journal_envelope_sha256'=>'rollback_payload_sha256'] as $k=>$column)
+			if(!is_string($summary[$k]??null)||$summary[$k]!==($r[$column]??null))return null;
+		$p=self::decode_payload($r);if(is_wp_error($p)||$p['adapter_id']!==($summary['adapter']??null)||self::state_hash($p['state'])!==$r['before_sha256'])return null;
+		$d='MAD4B_SCP_Progressive_Operation_Discovery';if(!is_callable([$d,'observe_registered_impact']))return null;
+		$b=$d::observe_registered_impact($p['ability']);$target=$p['target'];
+		if(!$b||$b['selector_kind']!=='post_meta'||isset($b['field_map'])||count($target)!==2||
+			!is_int($id=$target[$b['id_parameter']]??null)||$id<1||!is_string($key=$target[$b['key_parameter']]??null)||
+			!preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,190}$/D',$key)||!current_user_can('read_post',$id)||
+			MAD4B_SCP_Policy::is_sensitive_database_column($key)||$r['target_id']!==$id.':'.$key)return null;
+		$old=$p['storage_preimage']??null;if(!is_array($old))return null;
+		$copy=$old;unset($copy['evidence_sha256']);
+		if(($old['evidence_sha256']??null)!==hash('sha256',serialize($copy))||($old['contract']??null)!=='mad4b.scalar-storage-preimage.v1'||
+			($old['registration_sha256']??null)!==$b['registration_sha256']||($old['post_id']??null)!==$id||($old['field']??null)!==$key||
+			($old['native_state_sha256']??null)!==$r['before_sha256']||$r!==MAD4B_SCP_Mutation_Manager::get($mutation)||$b!==$d::observe_registered_impact($p['ability']))return null;
+		return ['post_id'=>$id,'field'=>$key,'registration_sha256'=>$b['registration_sha256'],'declared_target_matched'=>true,'effect_scope_verified'=>false,'authorizing'=>false];
+	}
+
 	public static function can_undo_record( array $record ) {
 		if ( empty( $record['reversible'] ) ) return false;
 		$status = isset( $record['status'] ) ? (string) $record['status'] : '';

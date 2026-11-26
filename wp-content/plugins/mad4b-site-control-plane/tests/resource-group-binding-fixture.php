@@ -670,6 +670,15 @@ try {
  $summary=['mutation_id'=>$metaMutation,'ability'=>$nativeAbility,'adapter'=>$nativeAdapter->id(),'provider'=>$nativeAdapter->provider_key(),'target_type'=>$saved['target_type'],'target_id'=>$saved['target_id'],'before_sha256'=>$metaBeforeSha,'after_sha256'=>$metaAfterSha,'journal_envelope_sha256'=>hash('sha256',$envelope)];
  $entry=MAD4B_SCP_Audit::record('mad4b/reversible-adapter-verified',$summary);explain($entry);
  check($entry['summary']===$summary&&MAD4B_SCP_Audit::verify_chain(),'original audit append preserves exact journal digest and verifies chain');
+
+ $scope=MAD4B_SCP_Reversible_Adapter_Mutations::observe_journal_target_scope($entry['summary']);
+ check(is_array($scope)&&$scope['post_id']===$tour&&$scope['field']==='fixture_custom'&&$scope['registration_sha256']===$storagePreimage['registration_sha256']&&!$scope['effect_scope_verified']&&!$scope['authorizing'],'journal scope resolves actual registered scalar selectors without certifying effects');
+ check(!str_contains(serialize($scope),'original custom value')&&MAD4B_SCP_Reversible_Adapter_Mutations::observe_journal_target_scope($summary)===$scope,'journal scope stable and excludes historical value');
+ $wrongScope=$summary;$wrongScope['journal_envelope_sha256']=str_repeat('0',64);
+ check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_journal_target_scope($wrongScope)===null,'journal scope refuses mismatched envelope digest');
+ $wrongScope=$summary;$wrongScope['target_id']=$tour.':another_field';
+ check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_journal_target_scope($wrongScope)===null,'journal scope refuses mismatched declared target');
+
  $joinedAudit=$auditReview();
  check($joinedAudit['state']==='LOCAL_JOURNAL_AND_AUDIT_MATCH'&&$joinedAudit['audit_receipt_sha256']===$entry['entry_hash']&&!$joinedAudit['external_anchor_verified']&&!$joinedAudit['desired_value_verified']&&!$joinedAudit['authorizing'],'exact stored envelope joined to original local audit chain without external trust claim');
  check($auditReview()===$joinedAudit,'journal audit join stable');
@@ -713,6 +722,13 @@ try {
  check($suffix['state']==='AUDIT_SUFFIX_IDENTIFIERS_OBSERVED'&&$suffix['complete']&&$suffix['counts']===['same_mutation_reference'=>1,'exact_target_identifier'=>1,'related_resource_identifier'=>1,'other_identifier'=>1,'unscoped_event'=>1],'verified suffix distinguishes five identifier relations');
  check($classified['later_audit_event_count']===5&&array_sum($suffix['counts'])===5&&!$classified['later_mutation_conflicts_excluded']&&!$suffix['effect_scope_verified'],'identifier classification does not infer actual effect or conflict closure');
  check($jointReview()===$classified&&$classified['review_sha256']!==$laterJoint['review_sha256'],'suffix classification stable and bound to new audit head');
+
+ check($suffix['declared_target_counts']===['exact_declared_target'=>0,'same_declared_resource'=>0,'other_declared_resource'=>0,'unresolved'=>5],'identifier hints without matched journal evidence remain unresolved');
+ $unmatched=$summary;$unmatched['mutation_id']=wp_generate_uuid4();
+ explain(MAD4B_SCP_Audit::record('mad4b/reversible-adapter-verified',$unmatched));
+ $unresolved=$jointReview()['suffix_review'];
+ check($unresolved['counts']['exact_target_identifier']===2&&$unresolved['declared_target_counts']['unresolved']===6&&!$unresolved['effect_scope_verified'],'later verified event label without matching journal is not declared scope proof');
+
 
 
 

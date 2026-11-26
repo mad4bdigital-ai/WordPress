@@ -228,6 +228,7 @@ final class MAD4B_SCP_Audit {
 		$resource=preg_match('/^([1-9][0-9]*):.+$/D',$targetId,$m)?$m[1]:null;
 		$counts=['same_mutation_reference'=>0,'exact_target_identifier'=>0,'related_resource_identifier'=>0,'other_identifier'=>0,'unscoped_event'=>0];
 		$previous=$entry['entry_hash'];$seq=$start;
+		$scopes=['exact_declared_target'=>0,'same_declared_resource'=>0,'other_declared_resource'=>0,'unresolved'=>0];
 		foreach($rows as $row){
 			$e=MAD4B_SCP_Audit_Integrity::row_to_entry($row);
 			if(!is_array($e)||$e['sequence']!==++$seq||$e['previous_hash']!==$previous||$e['entry_hash']!==MAD4B_SCP_Audit_Integrity::entry_hash($e))return $out;
@@ -238,10 +239,18 @@ final class MAD4B_SCP_Audit {
 			elseif((is_string($id)&&$id!=='')||(is_string($post)&&$post!==''))$kind='other_identifier';
 			else $kind='unscoped_event';
 			$counts[$kind]++;
+			$scope=null;
+			if($e['ability']==='mad4b/reversible-adapter-verified'&&$e['status']==='ok'&&is_callable(['MAD4B_SCP_Reversible_Adapter_Mutations','observe_journal_target_scope']))
+				$scope=MAD4B_SCP_Reversible_Adapter_Mutations::observe_journal_target_scope($s);
+			$scopeKind='unresolved';
+			if(is_array($scope)&&$resource!==null){
+				$scopeKind=(string)$scope['post_id']!==$resource?'other_declared_resource':(($scope['post_id'].':'.$scope['field'])===$targetId?'exact_declared_target':'same_declared_resource');
+			}
+			$scopes[$scopeKind]++;
 		}
 		if($seq!==$end||$previous!==$head['head_entry_hash'])return $out;
 		$out['state']='AUDIT_SUFFIX_IDENTIFIERS_OBSERVED';$out['complete']=true;$out['counts']=$counts;
-		$out['suffix_sha256']=hash('sha256',serialize([$entry['entry_hash'],$previous,$counts]));return $out;
+		$out['declared_target_counts']=$scopes;$out['suffix_sha256']=hash('sha256',serialize([$entry['entry_hash'],$previous,$counts,$scopes]));return $out;
 	}
 
 	public static function tail( $limit = 50 ) {
