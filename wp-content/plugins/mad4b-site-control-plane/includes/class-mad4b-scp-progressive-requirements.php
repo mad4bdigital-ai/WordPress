@@ -298,6 +298,7 @@ final class MAD4B_SCP_Progressive_Requirements {
                         foreach(array('capability_contract_digest'=>$c['capability_contract_digest']??null,
                             'runtime_artifact_fingerprint'=>$result['artifact']['runtime_artifact_fingerprint']??null) as $field=>$v)
                             $item[$field]=is_string($v)&&preg_match('/^[a-f0-9]{64}$/D',$v)?$v:null;
+                        $item['behavioral_receipt_observation']=self::behavioral_receipt_observation($item,$c['behavioral_evidence']??null);
                     }
                 }catch(Throwable $e){}
                 $cache[$key]=$item;
@@ -305,6 +306,38 @@ final class MAD4B_SCP_Progressive_Requirements {
             $out['capabilities'][]=$cache[$key];
         }
         if($out['capabilities'])$out['state']='EXACT_POLICY_REFERENCES_EVALUATED';
+        return $out;
+    }
+
+    /** The original public receipt is capability-scoped, not an exact operation or parity receipt. */
+    private static function behavioral_receipt_observation(array $item,$evidence):array {
+        $out=array('state'=>'NOT_OBSERVED','scope'=>'provider_capability_artifact_contract',
+            'exact_ability_effect_proven'=>false,'cross_provider_parity_proven'=>false,'authorizing'=>false);
+        if(!is_array($evidence)||($evidence['contract']??'')!=='mad4b.provider-behavioral-evidence.v1')return $out;
+        if(($evidence['authorizing']??null)!==false||($evidence['activation_granted']??null)!==false||
+            ($evidence['mutation_granted']??null)!==false||($evidence['provider_id']??null)!==$item['provider_id']||
+            ($evidence['capability_id']??null)!==$item['capability_id']){
+            $out['state']='EVIDENCE_SCOPE_MISMATCH';return $out;
+        }
+        $state=$evidence['state']??'';
+        if(in_array($state,array('not_applicable','artifact_authority_required','blocked','missing','unverified'),true)){
+            $out['state']=strtoupper($state);return $out;
+        }
+        $receipt=$evidence['accepted_receipt']??null;
+        $artifact=$item['runtime_artifact_fingerprint']??null;$contract=$item['capability_contract_digest']??null;
+        if($state!=='verified'||!is_string($artifact)||!is_string($contract)||
+            ($evidence['artifact_fingerprint']??null)!==$artifact||($evidence['capability_contract_digest']??null)!==$contract||
+            ($evidence['behavioral_verified']??null)!==true||!is_array($receipt)||
+            ($receipt['behavioral_verified']??null)!==true||!is_bool($receipt['rollback_verified']??null)||
+            ($evidence['rollback_verified']??null)!==$receipt['rollback_verified']||
+            !is_string($receipt['evidence_digest']??null)||!preg_match('/^[a-f0-9]{64}$/D',$receipt['evidence_digest'])||
+            !is_int($receipt['issued_at']??null)||!is_int($receipt['expires_at']??null)||
+            $receipt['issued_at']<=0||$receipt['issued_at']>time()+60||$receipt['expires_at']<=$receipt['issued_at']){
+            $out['state']='EVIDENCE_SCOPE_MISMATCH';return $out;
+        }
+        if($receipt['expires_at']<time()){$out['state']='EXPIRED';return $out;}
+        $out['state']='ORIGINAL_CAPABILITY_RECEIPT_OBSERVED';
+        foreach(array('evidence_digest','issued_at','expires_at','rollback_verified') as $field)$out[$field]=$receipt[$field];
         return $out;
     }
 
@@ -357,12 +390,14 @@ final class MAD4B_SCP_Progressive_Requirements {
             $cert=array('reviewed_row_count'=>$cert_reviewed_rows,'reference_count'=>$cert_reference_count,
                 'unique_reference_count'=>count($certifications),'state_counts'=>array(),
                 'certification_level_counts'=>array(),'activation_stage_counts'=>array(),
+                'behavioral_receipt_state_counts'=>array(),
                 'capability_label_groups'=>array(),'functional_equivalence_proven'=>false,'authorizing'=>false);
             $groups=array();
             foreach($certifications as $c){
                 $increment($cert['state_counts'],$c['state']);
                 $increment($cert['certification_level_counts'],$c['certification_level']??'UNOBSERVED');
                 $increment($cert['activation_stage_counts'],$c['activation_stage']??'UNOBSERVED');
+                $increment($cert['behavioral_receipt_state_counts'],$c['behavioral_receipt_observation']['state']??'NOT_OBSERVED');
                 $cap=$c['capability_id'];
                 if(!isset($groups[$cap]))$groups[$cap]=array('providers'=>array(),'reference_count'=>0,'observed_count'=>0,'contract_digests'=>array());
                 $g=&$groups[$cap];$g['providers'][$c['provider_id']]=true;++$g['reference_count'];
@@ -380,7 +415,7 @@ final class MAD4B_SCP_Progressive_Requirements {
                     'distinct_observed_contract_digest_count'=>count($g['contract_digests']),
                     'functional_equivalence_proven'=>false);
             }
-            foreach(array('state_counts','certification_level_counts','activation_stage_counts') as $field)ksort($cert[$field]);
+            foreach(array('state_counts','certification_level_counts','activation_stage_counts','behavioral_receipt_state_counts') as $field)ksort($cert[$field]);
             $out['provider_certification_summary']=$cert;
         }
         ksort($out['admission_server_state_counts_by_reference']);

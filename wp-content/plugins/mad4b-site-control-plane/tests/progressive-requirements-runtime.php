@@ -817,4 +817,28 @@ check($m['reference_count']===3&&$m['unique_reference_count']===2&&$m['certifica
 $group=$m['capability_label_groups'][0];
 check($group['provider_ids']===['actual_vendor','another_vendor']&&$group['distinct_observed_contract_digest_count']===2&&!$group['functional_equivalence_proven'],'Different contracts visible under same capability label');
 
+// Original public receipt semantics: verified for a capability, not a specific effect or cross-provider parity.
+$receipt_fn=new ReflectionMethod(MAD4B_SCP_Progressive_Requirements::class,'behavioral_receipt_observation');
+if(PHP_VERSION_ID<80100)$receipt_fn->setAccessible(true);
+$receipt=['contract'=>'mad4b.provider-behavioral-evidence.v1','provider_id'=>'actual_vendor','capability_id'=>'travel.create',
+ 'artifact_fingerprint'=>str_repeat('a',64),'capability_contract_digest'=>str_repeat('b',64),
+ 'state'=>'verified','behavioral_verified'=>true,'rollback_verified'=>true,'authorizing'=>false,'activation_granted'=>false,'mutation_granted'=>false,
+ 'accepted_receipt'=>['behavioral_verified'=>true,'rollback_verified'=>true,'evidence_digest'=>str_repeat('d',64),'issued_at'=>time()-100,'expires_at'=>time()+100,'signature'=>'not projected']];
+$o=$receipt_fn->invoke(null,$c,$receipt);
+check($o['state']==='ORIGINAL_CAPABILITY_RECEIPT_OBSERVED'&&$o['scope']==='provider_capability_artifact_contract'&&$o['rollback_verified']===true&&!isset($o['signature']),'Exact original receipt projection');
+check(!$o['exact_ability_effect_proven']&&!$o['cross_provider_parity_proven']&&!$o['authorizing'],'Capability receipt not parity');
+foreach(['provider_id','capability_id','artifact_fingerprint','capability_contract_digest'] as $field){
+ $wrong=$receipt;$wrong[$field]='wrong';check($receipt_fn->invoke(null,$c,$wrong)['state']==='EVIDENCE_SCOPE_MISMATCH','Reject wrong receipt '.$field);
+}
+$wrong=$receipt;$wrong['accepted_receipt']['expires_at']=time()-1;
+check($receipt_fn->invoke(null,$c,$wrong)['state']==='EXPIRED','Expired receipt not observed as current');
+$wrong=$receipt;$wrong['mutation_granted']=true;
+check($receipt_fn->invoke(null,$c,$wrong)['state']==='EVIDENCE_SCOPE_MISMATCH','Authorizing receipt rejected');
+$wrong=$receipt;$wrong['accepted_receipt']['rollback_verified']=false;
+check($receipt_fn->invoke(null,$c,$wrong)['state']==='EVIDENCE_SCOPE_MISMATCH','Rollback contradiction rejected');
+$wrong=$receipt;$wrong['state']='not_applicable';unset($wrong['accepted_receipt']);
+check($receipt_fn->invoke(null,$c,$wrong)['state']==='NOT_APPLICABLE','Not applicable distinct from missing');
+$c['behavioral_receipt_observation']=$o;
+$m=$fn->invoke(null,[['provider_certification_evidence'=>['capabilities'=>[$c,$c]]]],1)['provider_certification_summary'];
+check($m['behavioral_receipt_state_counts']===['ORIGINAL_CAPABILITY_RECEIPT_OBSERVED'=>1],'Receipt state counted per unique reference');
 echo "PASS progressive requirements, no repeated install, detached/linked, stale identity and quarantined Brand\n";
