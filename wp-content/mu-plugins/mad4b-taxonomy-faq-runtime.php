@@ -20,9 +20,12 @@ final class MAD4B_Taxonomy_FAQ_Runtime {
     public static function assets():void {
         if(!self::allowed_archive() || is_singular('tours-and-activities'))return;
         // Tour single pages are server-rendered and have no archive filter URL.
-        $path=__DIR__.'/assets/mad4b-taxonomy-faq-runtime.js';
-        if(!is_file($path))return;
-        wp_enqueue_script('mad4b-taxonomy-faq-runtime',content_url('mu-plugins/assets/mad4b-taxonomy-faq-runtime.js'),array(),(string)filemtime($path),true);
+        if(!function_exists('mad4b_native_asset_v1'))return;
+        $asset=mad4b_native_asset_v1('mad4b-taxonomy-faq-runtime.js');
+        if(!$asset)return;
+        $version=hash_file('sha256',$asset['path']);
+        if(!is_string($version))return;
+        wp_enqueue_script('mad4b-taxonomy-faq-runtime',$asset['url'],array(),$version,true);
         wp_add_inline_script('mad4b-taxonomy-faq-runtime','window.MAD4B_TAXONOMY_FAQ=' . wp_json_encode(array(
             'endpoint'=>esc_url_raw(rest_url('mad4b/v1/taxonomy-faq')),
             'archivePath'=>'/tours-and-activities/',
