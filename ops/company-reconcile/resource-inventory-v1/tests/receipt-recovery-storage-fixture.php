@@ -70,6 +70,17 @@ function recovery_phase($phase){
   $meta=MAD4B_Original313_Option_Storage_Preflight_V1::observe();
   ck($meta['state']==='STORAGE_METADATA_MATCHED'&&$meta['innodb_base_table']&&$meta['column_contract_matched']&&$meta['full_unique_name_index'],'options physical schema matched');
   ck(!$meta['operational_transaction_ready']&&!$meta['authorizing']&&!$meta['dedicated_transaction_session_verified'],'metadata cannot authorize transaction');
+  require __DIR__.'/class-mad4b-original313-dedicated-session-review.php';
+  $session=MAD4B_Original313_Dedicated_Session_Review_V1::observe();
+  ck($session['state']==='DEDICATED_READ_SESSION_MATCHED'&&$session['distinct_session_verified']&&$session['same_observed_server_verified'],'dedicated connection from WordPress configuration');
+  ck($session['visible_trigger_count']===0&&!$session['trigger_visibility_complete']&&!$session['trigger_policy_verified'],'trigger absence not inferred from visible metadata');
+  ck(!$session['operational_transaction_ready']&&!$session['authorizing']&&!$session['mutation_performed'],'dedicated observation cannot authorize transaction');
+  $parser=new ReflectionMethod(MAD4B_Original313_Dedicated_Session_Review_V1::class,'endpoint');
+  foreach(['p:localhost:/fixture-socket/db.sock','remote.invalid:3306','localhost:3306'] as $unsupported){
+   try{$parser->invoke(null,$unsupported);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+   catch(RuntimeException $e){ck($e->getMessage()==='OPTION_SESSION_TRANSPORT_NOT_QUALIFIED','unsupported connection transport denied');}
+  }
+
   $typed=MAD4B_Original313_Receipt_Recovery_Readback_V1::observe(str_repeat('d',32),str_repeat('e',32));
   ck(array_keys($typed['rows'])===array_keys($names)&&$typed['rows']['job']!==null&&$typed['rows']['claim']!==null
       &&$typed['rows']['historical_job']===null&&$typed['rows']['proof']===null&&$typed['rows']['certificate']===null,'typed recovery exact original namespaces');

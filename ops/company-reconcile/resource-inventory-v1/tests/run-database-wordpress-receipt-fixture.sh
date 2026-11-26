@@ -31,7 +31,7 @@ done
 cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/compat/306-mad4b-central-vps-broker.php" "$t/wp/broker.php"
 cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-database-receipt-readback.php" "$t/wp/receipt-readback.php"
 cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-option-storage-readback.php" "$t/wp/"
-for component in option-storage-preflight receipt-recovery-readback receipt-only-finalizer; do
+for component in option-storage-preflight receipt-recovery-readback receipt-only-finalizer dedicated-session-review; do
  cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-$component.php" "$t/wp/"
 done
 cp "$p/../../../../wp-content/plugins/mad4b-platform/modules/diagnostics/313-mad4b-broker-remote-ssh-diagnostic.php" "$t/wp/broker-diagnostic.php"
