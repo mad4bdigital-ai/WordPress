@@ -20,6 +20,8 @@ define('MAD4B_MU_MODULAR_LOADER_BOOTED',true);
 require __DIR__.'/broker.php';
 require __DIR__.'/class-mad4b-scp-database-transaction-guard.php';
 require __DIR__.'/receipt-readback.php';
+require __DIR__.'/storage-transition.php';
+require __DIR__.'/storage-adapter.php';
 $id=str_repeat('d',32);
 $reader=MAD4B_Original313_Database_Receipt_Readback_V1::class;
 $job=MAD4B_Central_VPS_Broker_V1::JOB.$id;$claim=MAD4B_Central_VPS_Broker_V1::CLAIM.$id;
@@ -43,29 +45,12 @@ function read_raw($db,$key,$lock=false){
     $st->bind_param('s',$key);$st->execute();$st->bind_result($v);$ok=$st->fetch();$st->close();
     return $ok===true?$v:null;
 }
-function change_raw($db,$key,$old,$new){
-    $st=$db->prepare('UPDATE fixture_options SET option_value=? WHERE option_name=? AND BINARY option_value=BINARY ?');
-    $st->bind_param('sss',$new,$key,$old);$st->execute();$n=$st->affected_rows;$st->close();
-    if($n!==1)throw new RuntimeException('FIXTURE_CAS_FAILED');
-}
 function finish_fixture($inject=false){
-    global $job,$claim,$pending,$finish,$before,$after,$cl,$p0,$p1,$receipt;
-    $db=connection();$db->begin_transaction();
-    try{
-        $j=read_raw($db,$job,true);$c=read_raw($db,$claim,true);$p=read_raw($db,$pending,true);$f=read_raw($db,$finish,true);
-        if($c!==maybe_serialize($cl))throw new RuntimeException('FIXTURE_CLAIM_CHANGED');
-        if($j===maybe_serialize($after)&&$p===maybe_serialize($p1)&&$f===maybe_serialize($receipt)){
-            $db->commit();return 'ALREADY_MATCHED';
-        }
-        if($j!==maybe_serialize($before)||$p!==maybe_serialize($p0)||$f!==null)throw new RuntimeException('FIXTURE_PREIMAGE_CHANGED');
-        $value=maybe_serialize($receipt);
-        $st=$db->prepare("INSERT INTO fixture_options(option_name,option_value,autoload) VALUES (?,?,'off')");
-        $st->bind_param('ss',$finish,$value);$st->execute();$st->close();
-        change_raw($db,$pending,$p,maybe_serialize($p1));
-        if($inject)throw new RuntimeException('FIXTURE_INJECTED_FAILURE');
-        change_raw($db,$job,$j,maybe_serialize($after));
-        $db->commit();return 'COMMITTED';
-    }catch(Throwable $e){$db->rollback();throw $e;}finally{$db->close();}
+    global $id,$before,$after,$cl,$p0,$p1,$receipt,$reader;
+    $row=static fn($v,$autoload)=>['bytes'=>maybe_serialize($v),'autoload'=>$autoload];
+    $old=['job'=>$row($before,'on'),'claim'=>$row($cl,'off'),'pending'=>$row($p0,'off'),'finish'=>null];
+    $new=['job'=>$row($after,'on'),'claim'=>$row($cl,'off'),'pending'=>$row($p1,'off'),'finish'=>$row($receipt,'off')];
+    return MAD4B_Fixture_Database_Receipt_Storage::finish($id,$old,$new,$inject);
 }
 function wait_gate($name){
     echo 'GATE_READY='.$name.PHP_EOL;flush();
@@ -91,6 +76,8 @@ case 'seed':
     update_option('home','http://fixture.invalid');
     wp_installing(false);
     ck(add_option($job,$before,'',true)&&add_option($claim,$cl,'',false)&&add_option($pending,$p0,'',false)&&add_option($other,'preserve','',false),'native_option_seed');
+    $obs=$reader::observe($id);
+    ck($obs['rows']['job']['autoload']==='on'&&$obs['rows']['claim']['autoload']==='off'&&$obs['rows']['pending']['autoload']==='off','native_autoload_preimages');
     // Core WP caches autoload, individual and missing options.
     ck(get_option($job)===$before&&get_option($pending)===$p0&&get_option($finish,false)===false,'cache_preimages_primed');
     ck(wp_cache_get('alloptions','options')!==false&&wp_cache_get('notoptions','options')!==false,'autoload_and_negative_cache_present');
