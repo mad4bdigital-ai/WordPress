@@ -109,4 +109,85 @@ foreach(array('post_type','taxonomy') as $kind){
     $after=MAD4B_SCP_JetEngine_Definition_Plan::read($input);explain($after);check($after['definition_sha256']===$r['definition_sha256'],$kind.' rollback exact preimage');
 
 }
+// Shared-option and options-page definition persistence using the same planner/executor.
+$metadata=$j->meta_boxes->data;
+$metaargs=array('name'=>'Fixture Meta','object_type'=>'post','allowed_post_type'=>array('post'),'position'=>'normal','priority'=>'high','active_conditions'=>array(),'delete_metadata'=>false,'show_edit_link'=>false,'hide_field_names'=>false);
+$request=new WP_REST_Request('POST',rtrim($j->api->get_route('add-meta-box'),'/'));
+$request->set_body_params(array('general_settings'=>$metaargs,'meta_fields'=>array()));
+$res=rest_do_request($request);$body=$res->get_data();check(!empty($body['success']),'native meta box created');
+$normal_id=(string)$body['item_id'];
+$metadata->reset_raw_cache();
+$raw=$metadata->get_raw();
+$custom=$raw[$normal_id];$custom['id']='fixture_meta_custom';
+$metadata->update_item_in_db($custom);$metadata->reset_raw_cache();
+$targets=array(array('meta_box',$normal_id,'meta_rest'),array('meta_box','fixture_meta_custom','meta_data'));
+foreach(array(array('default',true),array('separate',true),array('separate',false)) as $mode){
+    $label=$mode[0].($mode[1]?'_prefix':'_bare');$slug='fixture_options_'.$label;
+    $request=new WP_REST_Request('POST',rtrim($j->api->get_route('add-options-page'),'/'));
+    $request->set_body_params(array('general_settings'=>array('name'=>'Fixture '.$label,'slug'=>$slug,'storage_type'=>$mode[0],'option_prefix'=>$mode[1],'autoload_option'=>true,'capability'=>'manage_options'),'fields'=>array()));
+    $res=rest_do_request($request);$body=$res->get_data();check(!empty($body['success']),'native options page created '.$label);
+    $targets[]=array('options_page',(string)$body['item_id'],$label);
+    $j->options_pages->data->reset_raw_cache();$j->db->query_cache=array();
+    $key=$mode[0]==='default'?$slug:($mode[1]?$slug.'_fixture_text':'fixture_text');
+    update_option($key,$mode[0]==='default'?array('fixture_text'=>'keep '.$label):'keep '.$label);
+}
+foreach($targets as $target){
+    list($kind,$id,$label)=$target;
+    $data=$kind==='meta_box'?$metadata:$j->options_pages->data;
+    $data->reset_raw_cache();$j->db->query_cache=array();
+    $schema=MAD4B_SCP_JetEngine_Definition_Schema::discover();explain($schema);
+    $count=0;
+    $values_before=$wpdb->get_results("SELECT option_name,option_value,autoload FROM {$wpdb->options} WHERE option_name LIKE 'fixture_options_%' OR option_name='fixture_text' ORDER BY option_name",ARRAY_A);
+    foreach($schema['field_types'] as $type){
+        $r=MAD4B_SCP_JetEngine_Definition_Plan::read(array('resource_kind'=>$kind,'resource_id'=>$id));explain($r);
+        $input=array('resource_kind'=>$kind,'resource_id'=>$id,'expected_sha256'=>$r['definition_sha256'],'schema_sha256'=>$schema['schema_sha256'],'field_path'=>array('fixture_'.str_replace('-','_',$type['value'])),'settings'=>array('type'=>$type['value'],'title'=>'Fixture '.$type['value']),'include_preflight'=>true);
+        $p=MAD4B_SCP_JetEngine_Definition_Plan::plan($input);explain($p);
+        $input['plan_sha256']=$p['plan_sha256'];
+        $result=MAD4B_SCP_JetEngine_Definition_Executor::execute_fixture($input);
+        if(is_wp_error($result))throw new RuntimeException($label.' '.$type['value'].': '.$result->get_error_message());
+        check($result['changed']&&$result['verified'],$label.' native save '.$type['value']);
+        if($kind==='meta_box')check($result['transport']===($label==='meta_data'?'native_data':'native_rest'),$label.' expected transport '.$type['value']);
+        $count++;
+    }
+    $r=MAD4B_SCP_JetEngine_Definition_Plan::read(array('resource_kind'=>$kind,'resource_id'=>$id));explain($r);
+    check(count($r['fields'])===$count,$label.' all fields persisted');
+    $values_after=$wpdb->get_results("SELECT option_name,option_value,autoload FROM {$wpdb->options} WHERE option_name LIKE 'fixture_options_%' OR option_name='fixture_text' ORDER BY option_name",ARRAY_A);
+    check($values_before===$values_after,$label.' existing option values unchanged');
+    $input=array('resource_kind'=>$kind,'resource_id'=>$id,'expected_sha256'=>$r['definition_sha256'],'schema_sha256'=>$schema['schema_sha256'],'field_path'=>array('fixture_text'),'settings'=>array('type'=>'text','title'=>'Fixture text'),'include_preflight'=>true);
+    $p=MAD4B_SCP_JetEngine_Definition_Plan::plan($input);explain($p);$input['plan_sha256']=$p['plan_sha256'];
+    $x=MAD4B_SCP_JetEngine_Definition_Executor::execute_fixture($input);explain($x);check(!$x['changed']&&$x['verified'],$label.' idempotent no-op');
+    $input['field_path']=array('fixture_repeater','child_number');$input['settings']=array('type'=>'number','title'=>'Child number');
+    $p=MAD4B_SCP_JetEngine_Definition_Plan::plan($input);explain($p);$input['plan_sha256']=$p['plan_sha256'];
+    $x=MAD4B_SCP_JetEngine_Definition_Executor::execute_fixture($input);explain($x);check($x['changed'],$label.' nested native save');
+    $r=MAD4B_SCP_JetEngine_Definition_Plan::read($input);explain($r);
+    $input['expected_sha256']=$r['definition_sha256'];$input['field_path']=array('fixture_rollback_probe');$input['settings']=array('type'=>'number','title'=>'Rollback probe');
+    $p=MAD4B_SCP_JetEngine_Definition_Plan::plan($input);explain($p);$input['plan_sha256']=$p['plan_sha256'];
+    $raw_before=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->options} WHERE option_name=%s",$metadata->option_name),ARRAY_A);
+    $native_saved=false;
+    if($kind==='meta_box'){
+        $hook='updated_option';
+        $failure=static function($option,$old,$new)use($id,&$native_saved){
+            if($option==='jet_engine_meta_boxes'&&in_array('fixture_rollback_probe',array_column($new[$id]['meta_fields'],'name'),true)){
+                $native_saved=true;throw new RuntimeException('fixture_shared_post_write_failure');
+            }
+        };
+    }else{
+        $hook='rest_request_after_callbacks';
+        $failure=static function($response,$handler,$request)use($p,&$native_saved){
+            if($request->get_route()===$p['native_preflight']['native_route']){
+                $native_saved=!is_wp_error($response)&&!empty(rest_ensure_response($response)->get_data()['success']);
+                return new WP_Error('fixture_post_dispatch_failure','Fixture induced post-dispatch failure',array('status'=>500));
+            }
+            return $response;
+        };
+    }
+    add_filter($hook,$failure,100,3);
+    try{$x=MAD4B_SCP_JetEngine_Definition_Executor::execute_fixture($input);check(is_wp_error($x),$label.' post-write failure rejected');}finally{remove_filter($hook,$failure,100);}
+    check($native_saved,$label.' native write occurred before failure');
+    $after=MAD4B_SCP_JetEngine_Definition_Plan::read($input);explain($after);check($after['definition_sha256']===$r['definition_sha256'],$label.' rollback exact preimage');
+    $raw_after=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->options} WHERE option_name=%s",$metadata->option_name),ARRAY_A);
+    check($raw_before===$raw_after,$label.' entire shared option preserved after rollback');
+    $values_after=$wpdb->get_results("SELECT option_name,option_value,autoload FROM {$wpdb->options} WHERE option_name LIKE 'fixture_options_%' OR option_name='fixture_text' ORDER BY option_name",ARRAY_A);
+    check($values_before===$values_after,$label.' option values preserved after rollback');
+}
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;
