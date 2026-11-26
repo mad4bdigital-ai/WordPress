@@ -591,3 +591,30 @@ generations, cross-request replay/deduplication, concurrent transaction
 coordination, independently verified commit receipt, or runtime
 cache invalidation from the new batch reviewer. No live mutation,
 merge or deployment.
+
+## Persistent generation storage experiment — phase 51
+
+Existing catalog table backend demonstrates scope-head materialization,
+InnoDB transactions and fencing; the request-generation class is
+request-local, not a persistent cache generation ledger. Reuse the
+established transaction/schema conventions for a future production
+provider without repurposing the catalog tables.
+
+Added a disposable fixture experiment with independent generation
+and receipt tables. A transaction records an event identity and its
+canonical sorted unique scope digest, then atomically increments
+each affected generation. Exact replay is a no-op; same identity
+with different scope payload is rejected. Receipt and generation
+writes roll back together on an injected failure. An independent
+database connection observes committed generations; successive
+increments do not depend on a stale client-side value. Tenant and
+language scopes remain separate.
+
+Final isolated run: 70/70 assertions, including 13 new storage
+checks and 57 previous checks. The fixture uses synthetic event
+identities, explicitly scoped test tables, and sequential operations
+with two connections, not concurrent competing writers. Receipt
+row-count assumptions, deadlock retries, retention, generation reset
+protection, persistent Redis integration and real attested event
+admission need further qualification. No production schema,
+live cache mutation, runtime integration, merge or deployment.

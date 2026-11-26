@@ -280,4 +280,5 @@ try{
     if((string)$wpdb->get_var('SELECT @@in_transaction')==='1')$wpdb->query('ROLLBACK');
     remove_action('updated_post_meta',$capture,10);
 }
+require '/package/tests/cache-generation-storage-fixture.php';
 echo 'CACHE_FIXTURE=PASS'.PHP_EOL;
