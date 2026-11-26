@@ -146,7 +146,11 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
             if ( ! in_array( $selector, $binding['profile']['meta_keys'], true ) ||
                 1 !== preg_match( '/^[A-Za-z][A-Za-z0-9_-]{0,120}$/D', $selector ) )
                 return self::err( 'mad4b_sync_wp_meta_unmapped', 'WordPress metadata is not in the parent profile allowlist.' );
-            $raw = get_post_meta( $id, $selector, true );
+            // Missing metadata and multiple logical values are not a blank scalar.
+            $all = get_post_meta( $id, $selector, false );
+            if ( ! metadata_exists( 'post', $id, $selector ) || ! is_array( $all ) || count( $all ) !== 1 || ! array_key_exists( 0, $all ) )
+                return self::err( 'mad4b_sync_wp_field_cardinality_unqualified', 'Expected one existing metadata value; reconcile missing or multiple values first.' );
+            $raw = $all[0];
             if ( ! is_scalar( $raw ) || strlen( (string) $raw ) > 4000 )
                 return self::err( 'mad4b_sync_wp_field_unreadable', 'Only bounded scalar profile data are supported.' );
             $values[ $field ] = (string) $raw;

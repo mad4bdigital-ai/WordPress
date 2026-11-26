@@ -7,7 +7,12 @@ function is_wp_error($x){return $x instanceof WP_Error;}
 function wp_json_encode($value,$options=0){return json_encode($value,$options);}
 function current_user_can($cap,$id=0){return true;}
 function get_post_type($id){return in_array($id,array(101,102,103,104,105,106,107),true)?'vendor_profiles':'other';}
-function get_post_meta($id,$field,$single){return isset($GLOBALS['wp_values'][$id][$field])?$GLOBALS['wp_values'][$id][$field]:'';}
+function metadata_exists($type,$id,$field){return array_key_exists($field,$GLOBALS['wp_values'][$id]??array());}
+function get_post_meta($id,$field,$single){
+ $v=$GLOBALS['wp_values'][$id][$field]??null;
+ $all=$v===null?array():(is_array($v)?$v:array($v));
+ return $single?($all[0]??''):$all;
+}
 function get_option($key,$default=false){return array_key_exists($key,$GLOBALS['options'])?$GLOBALS['options'][$key]:$default;}
 function add_option($key,$value,$unused='',$autoload=false){
  if(array_key_exists($key,$GLOBALS['options']))return false;
@@ -101,6 +106,22 @@ require __DIR__.'/../includes/class-mad4b-scp-activity-sync-runtime.php';
 function ck($ok,$desc){if(!$ok)throw new RuntimeException($desc);}
 function scope($id){return array('profile_slug'=>'vendor','entity_id'=>(string)$id);}
 function confirmed($args){return array_merge($args,array('confirmed'=>true,'operation_key'=>'local_op_1234567'));}
+$readBinding=['entity_id'=>'101','profile'=>['post_type'=>'vendor_profiles','meta_keys'=>['biography']]];
+$readSource=['field_bindings'=>[]];
+$originalValue=$GLOBALS['wp_values'][101]['biography'];
+$readScalar=static fn()=>MAD4B_SCP_Activity_Sync_Runtime::read_wordpress($readSource,['biography'],$readBinding);
+unset($GLOBALS['wp_values'][101]['biography']);
+$missing=$readScalar();
+ck(is_wp_error($missing)&&$missing->get_error_code()==='mad4b_sync_wp_field_cardinality_unqualified','Missing field must not become a blank scalar');
+$GLOBALS['wp_values'][101]['biography']=['one','two'];
+$multi=$readScalar();
+ck(is_wp_error($multi)&&$multi->get_error_code()==='mad4b_sync_wp_field_cardinality_unqualified','Multiple values must not become first scalar');
+$GLOBALS['wp_values'][101]['biography']='';
+$blank=$readScalar();
+ck(!is_wp_error($blank)&&$blank['fields']['biography']===''&&$blank['state']==='present','Existing blank value remains valid');
+$GLOBALS['wp_values'][101]['biography']=$originalValue;
+ck($readScalar()['fields']['biography']===$originalValue,'Existing scalar remains unchanged');
+echo "ACTIVITY_NATIVE_READ_CARDINALITY_CASES: 4/4 PASS\n";
 $first=MAD4B_SCP_Activity_Sync_Runtime::plan(scope(101));
 ck(!is_wp_error($first)&&$first['mode']==='bootstrap'&&$first['ready_for_apply'],'Initial identical provider bootstrap not available');
 $seed=MAD4B_SCP_Activity_Sync_Runtime::begin(confirmed(array_merge(scope(101),array('plan_sha256'=>$first['plan_sha256']))));
