@@ -298,6 +298,31 @@ function recovery_phase($phase){
    $epoch=1700000000;
    $scopeJob=$job+['company'=>'fixture-company','environment'=>$env];
    $fullNames=$reader::governance_names($scopeProof,$scopeJob);
+   require_once __DIR__.'/class-mad4b-original313-linked-authority-review.php';
+   $linked=MAD4B_Original313_Linked_Authority_Review_V1::observe($scopeProof,$scopeJob);
+   ck($linked['state']==='LINKED_DEPENDENCIES_INCOMPLETE'&&$linked['physical_count']===5
+      &&count($linked['issues'])===3&&!$linked['transaction_bound']&&!$linked['authorizing'],$env.' missing original linked parents explicitly observed');
+
+   // Pure reference-graph tests only: no authority records are created or verified.
+   $base=array_intersect_key($fullNames,array_flip(['original_grant','original_transport','native_host_receipt','native_company_slot','native_principal_slot']));
+   $graph=new ReflectionMethod(MAD4B_Original313_Linked_Authority_Review_V1::class,'graph');
+   $pair=['grant_id'=>$scopeProof['grant_id'],'transport_id'=>$scopeProof['transport_id']];
+   $company=$pair+array_intersect_key($scopeProof,array_flip(['company','environment','site_uuid']))+['canonical_origin'=>$scopeProof['origin']];
+   $principal=['principal'=>'vps-native:srv2030908','host_id'=>'srv2030908','grant_id'=>str_repeat('7',32),'transport_id'=>str_repeat('8',32)];
+   $parents=['native_company_slot'=>$company,'native_host_receipt'=>$company,'native_principal_slot'=>$principal];
+   $resolved=$graph->invoke(null,$base,$scopeProof,$parents);
+   ck(count($resolved['names'])===7&&!$resolved['issues']
+      &&$resolved['edges']['native_company_slot']===['grant'=>'original_grant','transport'=>'original_transport']
+      &&$resolved['edges']['native_host_receipt']===$resolved['edges']['native_company_slot'],$env.' linked graph deduplicates shared physical references');
+   $different=$parents;$different['native_host_receipt']['grant_id']=str_repeat('9',32);
+   $resolved=$graph->invoke(null,$base,$scopeProof,$different);
+   ck(count($resolved['names'])===8&&$resolved['issues']['native_host_receipt']==='COMPANY_RECEIPT_PAIR_MISMATCH',$env.' linked graph detects distinct receipt reference');
+   $different=$parents;$different['native_company_slot']['environment']=$env==='staging'?'production':'staging';
+   $resolved=$graph->invoke(null,$base,$scopeProof,$different);
+   ck(!isset($resolved['edges']['native_company_slot'])&&$resolved['issues']['native_company_slot']==='PARENT_SCOPE_MISMATCH',$env.' linked graph rejects cross-environment parent');
+   $different=$parents;$different['native_principal_slot']['transport_id']='invalid';
+   $resolved=$graph->invoke(null,$base,$scopeProof,$different);
+   ck(!isset($resolved['edges']['native_principal_slot'])&&$resolved['issues']['native_principal_slot']==='PARENT_REFERENCE_INVALID',$env.' invalid linked reference not expanded');
    ck(count($fullNames)===($env==='staging'?28:26),$env.' exact combined original storage scope');
    $dedicated=MAD4B_Original313_Dedicated_Session_Review_V1::observe_recovery($scopeProof,$scopeJob);
    $raw=MAD4B_Original313_Option_Storage_Readback_V1::observe($fullNames);
