@@ -27,12 +27,12 @@ function check($ok,$name){if(!$ok)throw new RuntimeException($name);echo 'PASS '
 function explain($x){if(is_wp_error($x))throw new RuntimeException($x->get_error_code().':'.$x->get_error_message());}
 check($wpdb->get_var('SELECT DATABASE()')==='resource_fixture','isolated database identity');
 $phase=$argv[1]??'';
-if(!in_array($phase,array('seed','warm','change','verify','outage','recover','recovered-warm','replay-verify'),true))throw new RuntimeException('Invalid fixture phase');
+if(!in_array($phase,array('seed','warm','change','verify','outage','recover','recovered-warm','replay-verify','delivery-outage','delivery-apply','delivery-confirm','delivery-warm'),true))throw new RuntimeException('Invalid fixture phase');
 $provider=$argv[2]??'ci';
 if($provider==='litespeed'){
     check(defined('LSCWP_OBJECT_CACHE')&&class_exists('LiteSpeed\\Object_Cache'),'native LiteSpeed drop-in loaded');
     check(\LiteSpeed\Object_Cache::cls()->configured(),'native backend configured');
-    if($phase==='outage'){
+    if(in_array($phase,array('outage','delivery-outage'),true)){
         check(!\LiteSpeed\Object_Cache::cls()->usable(),'fixture Redis socket unavailable to native provider');
     }else{
         check(wp_using_ext_object_cache()&&!defined('LITESPEED_OC_FAILURE')&&\LiteSpeed\Object_Cache::cls()->usable(),'native backend usable');
@@ -167,4 +167,5 @@ if($phase==='replay-verify'){
     check($ids($q2)===array($tb)&&$hits===$h+1,'unaffected JetEngine cache hit retained');
     check($replay('terms:last_changed')==='confirmed'&&$replay('posts:last_changed')==='confirmed'&&$replay('post_meta:'.$p2)==='confirmed','confirmed replay is no-op');
 }
+if($provider==='litespeed')require '/package/tests/cache-outbox-native-delivery-fixture.php';
 echo 'REDIS_PHASE='.$phase.' PASS'.PHP_EOL;

@@ -873,3 +873,35 @@ readback and reconciliation before uncertain retries, authenticated
 worker identity, multi-event ordering policy and durable recovery.
 No production schema, hooks, scheduler, live mutations, integration
 merge or deployment.
+
+## Native outbox delivery and uncertain-result reconciliation — phase 61
+
+The isolated native LiteSpeed suite now includes a second socket
+outage. Native metadata update, affected generation advance and
+pending outbox insertion commit together in MariaDB during the
+outage. Upon restoration a fresh PHP process records worker A
+entry and the previous native posts stamp, invalidates the exact
+post_meta owner and rotates the posts stamp using WordPress APIs.
+Completion is deliberately omitted to simulate response loss.
+
+A separate PHP process recovers the entered event and transitions
+its expired lease to reconciliation with worker B and fence two.
+Database and native metadata readback agree, the stamp differs
+from the recorded preimage, and a normal native Posts_Query returns
+the expected membership and count without bypass. A stale worker
+acknowledgment fails. Reconciliation confirms the observed effect
+without repeating the stamp rotation. Another fresh process reads
+the confirmed event and warm current JetEngine result.
+
+179/179 checks across 12 independent PHP phases (53 additional
+assertions including process bootstrap); CI regression passed.
+The worker identity and clock are fixture values, provider response
+loss is simulated, and workers run sequentially across processes
+in this suite. The earlier contention suite exercises actual SQL
+overlap separately. Readback verifies the fixture postcondition,
+not causality in a concurrent production workload. This is not
+a generic automatic dispatcher: the target, event and transition
+are explicit; persistent cache side effects during healthy-backend
+transactions, multi-event ordering, provider-level fencing, real
+crash recovery, automatic discovery and live integration remain
+unqualified. No live mutation, integration merge or deployment.

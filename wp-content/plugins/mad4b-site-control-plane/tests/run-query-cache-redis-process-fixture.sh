@@ -55,12 +55,12 @@ redis_started=1
 for i in $(seq 1 20); do if docker exec "$redis_name" redis-cli -s /fixture-socket/redis.sock ping | grep -qx PONG; then break;fi;sleep .2;done
 test -S "$t/socket/redis.sock"
 phases="seed warm change verify"
-if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm replay-verify"; fi
+if [ "$provider" = litespeed ]; then phases="$phases outage recover recovered-warm replay-verify delivery-outage delivery-apply delivery-confirm delivery-warm"; fi
 for phase in $phases; do
-  if [ "$phase" = outage ]; then
+  if [ "$phase" = outage ] || [ "$phase" = delivery-outage ]; then
     # Hide only the disposable socket; keep Redis and old cached entries alive.
     mv "$t/socket/redis.sock" "$t/socket/redis.offline.sock"
-  elif [ "$phase" = recover ]; then
+  elif [ "$phase" = recover ] || [ "$phase" = delivery-apply ]; then
     mv "$t/socket/redis.offline.sock" "$t/socket/redis.sock"
     docker exec "$redis_name" redis-cli -s /fixture-socket/redis.sock ping | grep -qx PONG
   fi
