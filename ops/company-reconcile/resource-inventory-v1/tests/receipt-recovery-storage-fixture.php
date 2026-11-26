@@ -96,6 +96,26 @@ function recovery_phase($phase){
   ck($session['visible_trigger_count']===0&&!$session['trigger_visibility_complete']&&!$session['trigger_policy_verified'],'trigger absence not inferred from visible metadata');
   ck(!$session['operational_transaction_ready']&&!$session['authorizing']&&!$session['mutation_performed'],'dedicated observation cannot authorize transaction');
   ck($session['read_only_transaction_verified']&&$session['same_session_release_verified'],'socket fixed read-only transaction verified');
+  $admin=connection();
+  $admin->query("CREATE TRIGGER fixture_visibility_test BEFORE UPDATE ON fixture_options FOR EACH ROW SET NEW.autoload=NEW.autoload");
+  try{
+   $with_trigger=MAD4B_Original313_Dedicated_Session_Review_V1::observe();
+   ck($with_trigger['visible_trigger_count']===1&&$with_trigger['trigger_review_state']==='VISIBLE_TRIGGERS_PRESENT'&&!$with_trigger['trigger_policy_verified'],'actual trigger observed and not qualified');
+   $admin->query("CREATE USER 'fixture_select_only'@'localhost' IDENTIFIED BY 'fixture-only'");
+   try{
+    $admin->query("GRANT SELECT ON resource_fixture.fixture_options TO 'fixture_select_only'@'localhost'");
+    $restricted=new mysqli('localhost','fixture_select_only','fixture-only','resource_fixture',0,'/fixture-socket/db.sock');
+    try{
+     $restricted->begin_transaction(MYSQLI_TRANS_START_READ_ONLY);
+     $visibility=MAD4B_Original313_Option_Trigger_Review_V1::observe($restricted,'fixture_options');
+     ck($visibility['visible_trigger_count']===0&&$visibility['state']==='TRIGGER_VISIBILITY_UNPROVEN'&&!$visibility['trigger_policy_verified'],'restricted account cannot infer hidden trigger absence');
+     $restricted->rollback();
+     try{MAD4B_Original313_Option_Trigger_Review_V1::observe($restricted,'fixture_options');throw new RuntimeException('EXPECTED_FAILURE_MISSING');}
+     catch(RuntimeException $e){ck($e->getMessage()==='OPTION_TRIGGER_TRANSACTION_REQUIRED','trigger observation requires transaction');}
+    }finally{$restricted->close();}
+   }finally{$admin->query("DROP USER 'fixture_select_only'@'localhost'");}
+  }finally{$admin->query("DROP TRIGGER fixture_visibility_test");$admin->close();}
+
   $parser=new ReflectionMethod(MAD4B_Original313_Dedicated_Session_Review_V1::class,'endpoint');
   foreach(['p:localhost:/fixture-socket/db.sock','remote.invalid:3306','localhost:3306'] as $unsupported){
    try{$parser->invoke(null,$unsupported);throw new RuntimeException('EXPECTED_FAILURE_MISSING');}

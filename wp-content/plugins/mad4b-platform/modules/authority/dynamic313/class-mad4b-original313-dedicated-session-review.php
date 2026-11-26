@@ -3,6 +3,7 @@
 defined('ABSPATH') || exit;
 require_once __DIR__.'/class-mad4b-original313-option-storage-preflight.php';
 require_once __DIR__.'/class-mad4b-original313-database-endpoint-resolver.php';
+require_once __DIR__.'/class-mad4b-original313-option-trigger-review.php';
 final class MAD4B_Original313_Dedicated_Session_Review_V1 {
     const CONTRACT='mad4b.original313.dedicated-session-review.v1';
     private const SQL='SELECT CONNECTION_ID() AS cid,DATABASE() AS dbname,@@hostname AS host,@@port AS port,@@server_id AS sid,VERSION() AS version,@@read_only AS ro,@@autocommit AS ac';
@@ -40,22 +41,19 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
         return $row;
     }
     /** Fixed read-only transaction; deliberately no callback or arbitrary SQL. */
-    private static function transaction_review(mysqli $db,array $session,string $table):void {
+    private static function transaction_review(mysqli $db,array $session,string $table):array {
         if(!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$table)
             ||self::transaction_state($db)!==0||self::session_identity($db)!==$session)
             throw new RuntimeException('OPTION_SESSION_TRANSACTION_PREIMAGE_MISMATCH');
         if(!$db->begin_transaction(MYSQLI_TRANS_START_READ_ONLY))
             throw new RuntimeException('OPTION_SESSION_TRANSACTION_BEGIN_FAILED');
-        // Touch the actual options table without returning option names or values.
-            $result=$db->query('SELECT 1 FROM `'.$table.'` LIMIT 1');
-            if(!$result)throw new RuntimeException('OPTION_SESSION_TRANSACTION_READ_FAILED');
-            $result->free();
-            if(self::transaction_state($db)!==1||self::session_identity($db)!==$session)
-                throw new RuntimeException('OPTION_SESSION_TRANSACTION_CONTINUITY_FAILED');
-            if(!$db->rollback())throw new RuntimeException('OPTION_SESSION_TRANSACTION_RELEASE_UNCONFIRMED');
-            if(self::transaction_state($db)!==0||self::session_identity($db)!==$session)
-                throw new RuntimeException('OPTION_SESSION_TRANSACTION_RELEASE_UNCONFIRMED');
-        // The caller closes the dedicated handle on every outcome; no retry.
+        $triggers=MAD4B_Original313_Option_Trigger_Review_V1::observe($db,$table);
+        if(self::transaction_state($db)!==1||self::session_identity($db)!==$session)
+            throw new RuntimeException('OPTION_SESSION_TRANSACTION_CONTINUITY_FAILED');
+        if(!$db->rollback())throw new RuntimeException('OPTION_SESSION_TRANSACTION_RELEASE_UNCONFIRMED');
+        if(self::transaction_state($db)!==0||self::session_identity($db)!==$session)
+            throw new RuntimeException('OPTION_SESSION_TRANSACTION_RELEASE_UNCONFIRMED');
+        return $triggers;
     }
 
     public static function observe():array {
@@ -105,14 +103,7 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
             foreach(['dbname','host','port','sid','version','ro'] as $key)
                 if((string)$session[$key]!==(string)$before[$key])
                     throw new RuntimeException('OPTION_SESSION_PHYSICAL_WRITER_MISMATCH');
-            $st=$db->prepare('SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() AND EVENT_OBJECT_TABLE=?');
-            if(!$st)throw new RuntimeException('OPTION_SESSION_TRIGGER_OBSERVATION_UNAVAILABLE');
-            try{
-                $name=$wpdb->options;
-                if(!$st->bind_param('s',$name)||!$st->execute()||!$st->bind_result($count)||$st->fetch()!==true)
-                    throw new RuntimeException('OPTION_SESSION_TRIGGER_OBSERVATION_UNAVAILABLE');
-            }finally{$st->close();}
-            self::transaction_review($db,$session,$wpdb->options);
+            $triggers=self::transaction_review($db,$session,$wpdb->options);
             $after=self::session_identity($db);
             if($after!==$session||is_wp_error(MAD4B_SCP_Database_Topology::assert_same_writer($writer))
                 ||MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction()!==true)
@@ -121,7 +112,7 @@ final class MAD4B_Original313_Dedicated_Session_Review_V1 {
                 'transport'=>$endpoint['transport'],'writer_server_sha256'=>$writer['server_fingerprint'],
                 'distinct_session_verified'=>true,'same_observed_server_verified'=>true,
                 'read_only_transaction_verified'=>true,'same_session_release_verified'=>true,
-                'visible_trigger_count'=>(int)$count,'trigger_visibility_complete'=>false,
+                'visible_trigger_count'=>$triggers['visible_trigger_count'],'trigger_review_state'=>$triggers['state'],'trigger_visibility_complete'=>false,
                 'trigger_policy_verified'=>false,'operational_transaction_ready'=>false,
                 'authorizing'=>false,'mutation_performed'=>false];
         }catch(mysqli_sql_exception $e){
