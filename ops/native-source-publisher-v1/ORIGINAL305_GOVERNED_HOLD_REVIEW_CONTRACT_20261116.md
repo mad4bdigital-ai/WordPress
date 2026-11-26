@@ -91,3 +91,17 @@ The next original review must explicitly address the historical
 pre-genesis evidence, rather than pretend it is a post-genesis transition
 or revert the registry to an older digest. Existing review admission and
 the live HOLD remain unchanged.
+
+### Exact pre-genesis evidence dossier
+
+`original305_pre_genesis_dossier.py` independently compares the three
+fixed historical/current registry index snapshots and reads every
+current manifest. It checks the original manifest rows and recorded
+resource-312/independent-313 pins stayed unchanged, lists the actual
+additions and later changed rows, and binds the comparison to the current
+HOLD, historical report and verified provenance coverage. The canonical
+dossier digest identifies evidence only. It is not a signed transition,
+an incident ticket, a review approval or proof of the lost attempt.
+On 26 November, all four original manifest entries were preserved,
+two anchor provider entries were added and then changed, and six current
+manifest hashes matched. No history, HOLD, service or policy was changed.
