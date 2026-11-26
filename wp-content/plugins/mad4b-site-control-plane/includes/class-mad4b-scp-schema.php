@@ -126,6 +126,15 @@ final class MAD4B_SCP_Schema {
 	 * no dbDelta, installation, grants or generic table names are accepted.
 	 */
 	public static function wordpress_typed_storage_status(): array {
+		return self::native_wordpress_storage_status( false );
+	}
+
+	/** Fixed native dependency closure, not a generic table or DDL interface. */
+	public static function wordpress_resource_storage_status(): array {
+		return self::native_wordpress_storage_status( true );
+	}
+
+	private static function native_wordpress_storage_status( bool $resource ): array {
 		global $wpdb;
 		$topology = MAD4B_SCP_Database_Topology::status( true );
 		$blockers = array();
@@ -137,7 +146,20 @@ final class MAD4B_SCP_Schema {
 			'options' => array( 'primary' => 'option_id', 'lookup' => 'option_name', 'unique' => true,
 				'columns' => array( 'option_id' => 'bigint', 'option_name' => 'varchar', 'option_value' => 'longtext' ) ),
 		);
+		if ( $resource ) $contracts += array(
+			'posts' => array( 'primary' => 'ID', 'lookup' => 'ID', 'unique' => true,
+				'columns' => array( 'ID'=>'bigint', 'post_type'=>'varchar', 'post_status'=>'varchar',
+					'post_name'=>'varchar', 'post_parent'=>'bigint', 'post_title'=>'text',
+					'post_content'=>'longtext', 'post_excerpt'=>'text', 'post_modified_gmt'=>'datetime' ) ),
+			'terms' => array( 'primary' => 'term_id', 'lookup' => 'term_id', 'unique' => true,
+				'columns' => array( 'term_id'=>'bigint' ) ),
+			'term_taxonomy' => array( 'primary'=>'term_taxonomy_id', 'lookup'=>'term_taxonomy_id', 'unique'=>true,
+				'columns'=>array( 'term_taxonomy_id'=>'bigint','term_id'=>'bigint','taxonomy'=>'varchar' ) ),
+			'term_relationships' => array( 'primary'=>array('object_id','term_taxonomy_id'), 'lookup'=>'object_id', 'unique'=>false,
+				'columns'=>array( 'object_id'=>'bigint','term_taxonomy_id'=>'bigint' ) ),
+		);
 		foreach ( $contracts as $key => $spec ) {
+			$primary_columns = (array) $spec['primary'];
 			$table = $wpdb->$key ?? '';
 			if ( ! is_string( $table ) || ! preg_match( '/^[A-Za-z0-9_]+$/D', $table ) || $table !== $wpdb->prefix . $key ) {
 				$blockers[] = 'native_table_identity:' . $key; continue;
@@ -163,8 +185,8 @@ final class MAD4B_SCP_Schema {
 				$actual = $c['type'] ?? '';
 				if ( ! preg_match( '/^' . $type . '(?:\([0-9]+\))?(?: unsigned)?$/D', $actual )
 					|| ( $type === 'bigint' && ! str_ends_with( $actual, ' unsigned' ) )
-					|| ( $name === $spec['primary'] && ( $c['extra'] ?? '' ) !== 'auto_increment' )
-					|| ( in_array( $name, array( $spec['primary'], $spec['lookup'] ), true ) && ( $c['null'] ?? '' ) !== 'NO' )
+					|| ( count( $primary_columns ) === 1 && $name === $primary_columns[0] && ( $c['extra'] ?? '' ) !== 'auto_increment' )
+					|| ( in_array( $name, array_merge( $primary_columns, array( $spec['lookup'] ) ), true ) && ( $c['null'] ?? '' ) !== 'NO' )
 					|| ( $name === 'option_name' && ! preg_match( '/^varchar\((?:19[1-9]|[2-9][0-9]{2}|[1-9][0-9]{3,})\)$/D', $actual ) )
 				) $blockers[] = 'native_column_contract:' . $key . ':' . $name;
 			}
@@ -184,8 +206,12 @@ final class MAD4B_SCP_Schema {
 			$usable = static fn( $i, $column ) => is_array( $i ) && ( $i['column'] ?? '' ) === $column
 				&& $i['sub_part'] === null && $i['type'] === 'BTREE' && $i['ignored'] === 'NO' && $i['visible'] === 'YES';
 			$primary = $by_index['PRIMARY'] ?? array();
-			if ( count( $primary ) !== 1 || ! $usable( $primary[1] ?? null, $spec['primary'] ) || $primary[1]['non_unique'] !== '0' )
-				$blockers[] = 'native_primary_contract:' . $key;
+			$primary_ok = count( $primary ) === count( $primary_columns );
+			foreach ( $primary_columns as $offset => $column ) {
+				$i = $primary[$offset + 1] ?? null;
+				if ( ! $usable( $i, $column ) || $i['non_unique'] !== '0' ) $primary_ok = false;
+			}
+			if ( ! $primary_ok ) $blockers[] = 'native_primary_contract:' . $key;
 			$lookup = false;
 			foreach ( $by_index as $idx ) {
 				if ( $usable( $idx[1] ?? null, $spec['lookup'] ) &&
@@ -196,10 +222,10 @@ final class MAD4B_SCP_Schema {
 				'collation' => $status['Collation'] ?? '', 'columns' => $observed, 'indexes' => $by_index );
 		}
 		if ( is_wp_error( MAD4B_SCP_Database_Topology::assert_same_writer( $topology ) ) ) $blockers[] = 'writer_changed_during_observation';
-		$out = array( 'contract' => 'mad4b.wordpress-typed-storage-observation.v1',
+		$out = array( 'contract' => $resource ? 'mad4b.wordpress-resource-storage-observation.v1' : 'mad4b.wordpress-typed-storage-observation.v1',
 			'connection_fingerprint' => $topology['connection_fingerprint'] ?? '',
 			'tables' => $tables, 'blockers' => array_values( array_unique( $blockers ) ),
-			'ready' => count( $tables ) === 2 && empty( $blockers ),
+			'ready' => count( $tables ) === count( $contracts ) && empty( $blockers ),
 			'authorizing' => false, 'mutation_performed' => false, 'read_only' => true );
 		$out['observation_sha256'] = hash( 'sha256', self::stable_json( $out ) );
 		return $out;

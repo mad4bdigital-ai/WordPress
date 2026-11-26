@@ -78,6 +78,8 @@ if($phase==='filter-parity'){
  return;
 }
 if($phase==='inspect-rollback'){
+ $physical=MAD4B_SCP_Schema::wordpress_resource_storage_status();
+ ck($physical['ready']&&count($physical['tables'])===6,'resource storage dependency closure ready');
  $lease=$guard::begin('fixture_owned_evidence',['outbox'],true);
  ck(is_array($lease),'owned transaction');
  $first=$reader::inspect_owned_post((string)$id,$lease);
@@ -96,6 +98,8 @@ if($phase==='verify'){
  return;
 }
 if($phase==='inspect-commit'){
+ $physical=MAD4B_SCP_Schema::wordpress_resource_storage_status();
+ ck($physical['ready']&&count($physical['tables'])===6,'resource storage dependency closure ready');
  $lease=$guard::begin('fixture_owned_evidence',['outbox'],true);
  ck(is_array($lease),'owned commit transaction');
  ck($wpdb->update($wpdb->postmeta,['meta_value'=>'new'],['post_id'=>$id,'meta_key'=>'rate_title'])===1,'fixture postimage update');
@@ -103,6 +107,7 @@ if($phase==='inspect-commit'){
  ck($after['state']==='EXACT_RESOURCE_READ_ONLY_OBSERVED'&&$after['before_sha256']!==$baseline['before_sha256'],'owned postimage observed');
  $found=false;$cached=wp_cache_get($id,'post_meta',false,$found);
  ck($found&&$cached['rate_title'][0]==='old','old shared value preserved before commit');
+ ck(MAD4B_SCP_Schema::wordpress_resource_storage_status()['observation_sha256']===$physical['observation_sha256'],'resource storage observation stable before commit');
  ck($guard::commit($lease)===true,'original guard commit');
  wp_cache_delete($id,'post_meta');
  $native=$reader::inspect('wordpress.post',(string)$id);

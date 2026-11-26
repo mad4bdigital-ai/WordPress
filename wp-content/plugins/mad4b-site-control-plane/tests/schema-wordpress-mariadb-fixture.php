@@ -77,3 +77,26 @@ $x=MAD4B_SCP_Schema::wordpress_typed_storage_status();
 check(!$x['ready']&&in_array('native_column_contract:postmeta:meta_value',$x['blockers'],true),'narrow typed storage rejected');
 $wpdb->query("ALTER TABLE {$wpdb->postmeta} MODIFY meta_value LONGTEXT");
 check(MAD4B_SCP_Schema::wordpress_typed_storage_status()['ready'],'native storage restored and reobserved');
+
+// Extended resource closure; the original narrow contract remains unchanged.
+$legacy=MAD4B_SCP_Schema::wordpress_typed_storage_status();
+$full=MAD4B_SCP_Schema::wordpress_resource_storage_status();
+check($full['ready']&&count($full['tables'])===6&&!$full['authorizing'],'six native resource tables observed');
+check($full['observation_sha256']===MAD4B_SCP_Schema::wordpress_resource_storage_status()['observation_sha256'],'extended observation stable');
+check($legacy===MAD4B_SCP_Schema::wordpress_typed_storage_status()&&count($legacy['tables'])===2,'narrow contract unaffected');
+foreach(['posts','terms','term_taxonomy','term_relationships'] as $key){
+ $table=$wpdb->$key;
+ check($wpdb->query("ALTER TABLE $table ENGINE=MyISAM")!==false,'fixture nontransactional engine '.$key);
+ $x=MAD4B_SCP_Schema::wordpress_resource_storage_status();
+ check(!$x['ready']&&in_array('native_nontransactional:'.$key,$x['blockers'],true),'extended nontransactional rejected '.$key);
+ check($wpdb->query("ALTER TABLE $table ENGINE=InnoDB")!==false,'fixture engine restored '.$key);
+}
+check($wpdb->query("ALTER TABLE {$wpdb->term_relationships} DROP PRIMARY KEY, ADD PRIMARY KEY(term_taxonomy_id,object_id)")!==false,'fixture reversed composite key');
+$x=MAD4B_SCP_Schema::wordpress_resource_storage_status();
+check(!$x['ready']&&in_array('native_primary_contract:term_relationships',$x['blockers'],true)&&in_array('native_lookup_contract:term_relationships',$x['blockers'],true),'reversed relationship key rejected');
+check($wpdb->query("ALTER TABLE {$wpdb->term_relationships} DROP PRIMARY KEY, ADD PRIMARY KEY(object_id,term_taxonomy_id)")!==false,'fixture composite key restored');
+check($wpdb->query("ALTER TABLE {$wpdb->posts} MODIFY post_content TEXT NOT NULL")!==false,'fixture narrow content');
+$x=MAD4B_SCP_Schema::wordpress_resource_storage_status();
+check(!$x['ready']&&in_array('native_column_contract:posts:post_content',$x['blockers'],true),'narrow post content rejected');
+check($wpdb->query("ALTER TABLE {$wpdb->posts} MODIFY post_content LONGTEXT NOT NULL")!==false,'fixture content type restored');
+check(MAD4B_SCP_Schema::wordpress_resource_storage_status()['ready'],'complete resource storage restored');
