@@ -278,6 +278,11 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
                         'blocking_conditions'=>array_slice((array)($review['blockers']??[]),0,30),
                         'stages'=>$nativeRows];
                 }else $details['native_cost_admission']=['error'=>$review->get_error_code()];
+                if($tier>0&&$children===0&&$infants===0&&in_array($adults,[1,2,3],true)&&is_callable(['MAD4B_Generic_Cost_Composition_V1','verifiedStayComposition'])){
+                    $stay=MAD4B_Generic_Cost_Composition_V1::verifiedStayComposition($id,$tier,$date,$adults);
+                    $details['verified_stay_cost_composition']=is_wp_error($stay)?['error'=>$stay->get_error_code()]:$stay;
+                }
+
             }
             if($tier>0&&class_exists('MAD4B_Package_Pricing_Lab_Readiness_V1',false)){
                 $before=$_POST;

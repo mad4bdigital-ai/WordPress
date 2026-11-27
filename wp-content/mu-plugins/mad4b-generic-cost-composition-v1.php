@@ -405,6 +405,46 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   return ['scope'=>'native_partial_reference_only','guide_reference_state'=>$guideState,'lines'=>$lines,'included_daily_admission_keys'=>array_values(array_filter($admissions['included_component_keys'],static fn($key)=>!in_array('daily:service:'.$key,array_column($admissions['lines'],'line_key'),true))),'included_daily_component_keys'=>$admissions['included_component_keys'],'blockers'=>array_values(array_unique($blockers))]+$t+
    ['profit_preview'=>$previewMargin?self::profit($t['converted_reference_subtotal_minor'],$target):null,'commercial_total_minor'=>null];
  }
+ /** Revalidate persisted native stay receipts before extending their unit cost.
+  * Source currency subtotals only: no FX, profit, tax, or package approval.
+  */
+ static function verifiedStayComposition(int $tour,int $tier,string $departure,int $adults):array|WP_Error {
+  if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('stay_composition_forbidden');
+  $date=DateTimeImmutable::createFromFormat('!Y-m-d',$departure,new DateTimeZone('UTC'));
+  if(!$date||$date->format('Y-m-d')!==$departure||$tier<1||!in_array($adults,[1,2,3],true))return new WP_Error('stay_composition_scope_invalid');
+  $a=MAD4B_Package_Supplier_Admission_V1::class;
+  if(!is_callable([$a,'verifiedReceiptReadback']))return new WP_Error('stay_composition_receipt_provider_missing');
+  $plan=get_post_meta($tour,'_mad4b_package_accommodation_source_plan_v1',true);$links=get_post_meta($tour,$a::LINK_META,true);
+  $stages=$a::sourceStages($tour,$plan,$links);if(is_wp_error($stages))return $stages;
+  $out=['contract'=>'mad4b.verified-stay-cost-composition.v1','tour_id'=>$tour,'tier_id'=>$tier,'departure'=>$departure,'adults'=>$adults,'expected_stages'=>count($stages),'lines'=>[],'blockers'=>[],'source_subtotals_minor'=>[],'stay_cost_coverage_complete'=>false,'commercial_total_minor'=>null,'rate_generation_ready'=>false,'checkout_ready'=>false];
+  foreach($stages as $stage){
+   $key=$stage['stage_key'];$service=$date->modify('+'.($stage['source_day_start']-1).' days')->format('Y-m-d');
+   $receipt=$a::occupancyReceipt($stage,$adults,0,0,$service);
+   if(is_wp_error($receipt)){$out['blockers'][]=$key.':'.$receipt->get_error_code();continue;}
+   $proof=$a::verifiedReceiptReadback($tour,$tier,$departure,$key,$receipt);
+   if(is_wp_error($proof)){$out['blockers'][]=$key.':'.$proof->get_error_code();continue;}
+   $basis=$proof['basis'];$currency=$proof['currency'];$minor=$proof['unit_cost_minor'];$kind=$stage['lodging_kind'];
+   $rooms=null;$cabins=null;
+   if($basis==='per_room_night'){
+    $rooms=self::number($receipt['room_count']??null,1,30);$unit=(int)($receipt['unit_id']??0);
+    $stock=$receipt['availability']??[];
+    $capacity=$unit?(int)get_post_meta($unit,'unit_max_occupancy',true):0;
+    if(!$rooms||!$unit||!$capacity||($stock['quantity_unit']??null)!=='room'||($stock['available_quantity']??0)<$rooms||is_wp_error(self::adultUnitAllocation($adults,$rooms,$capacity))){$out['blockers'][]=$key.':room_quantity_or_capacity_unverified';continue;}
+   }
+   if(in_array($basis,['per_cabin_night','per_cabin_trip'],true))$cabins=self::number($receipt['cabin_count']??null,1,30);
+   $context=self::context(['adults'=>$adults,'children'=>0,'infants'=>0,'rooms'=>$rooms,'cabins'=>$cabins,'nights'=>$stage['nights'],'currency'=>$currency]);
+   $qty=self::quantity(['quantity_source'=>'basis'],$basis,$context);
+   if(!is_int($qty)||$qty<1||!is_int($minor)||$minor<1||!in_array($currency,self::CUR,true)||$minor>intdiv(self::LIMIT,$qty)){$out['blockers'][]=$key.':verified_cost_arithmetic_invalid';continue;}
+   $total=$minor*$qty;$subtotal=$out['source_subtotals_minor'][$currency]??0;
+   if($subtotal>self::LIMIT-$total){$out['blockers'][]=$key.':verified_cost_subtotal_overflow';continue;}
+   $out['source_subtotals_minor'][$currency]=$subtotal+$total;
+   $out['lines'][]=['stage_key'=>$key,'kind'=>$kind,'service_date'=>$service,'basis'=>$basis,'currency'=>$currency,'unit_cost_minor'=>$minor,'quantity'=>$qty,'source_total_minor'=>$total,'receipt_sha256'=>$proof['receipt_sha256'],'verification_sha256'=>$proof['verification_sha256']];
+  }
+  if(get_post_meta($tour,'_mad4b_package_accommodation_source_plan_v1',true)!==$plan||get_post_meta($tour,$a::LINK_META,true)!==$links)return new WP_Error('stay_composition_source_changed');
+  $out['stay_cost_coverage_complete']=count($out['lines'])===$out['expected_stages']&&!$out['blockers'];
+  $out['composition_sha256']=hash('sha256',wp_json_encode($out));
+  return $out;
+ }
  static function inspect(array $rows,array $options,array $native=[]):array {
   $c=self::context($options);$fx=self::fxSnapshot();
   return ['contract'=>self::CONTRACT,'context'=>$c,'fx_snapshot'=>$fx?['source'=>$fx['source']??null,

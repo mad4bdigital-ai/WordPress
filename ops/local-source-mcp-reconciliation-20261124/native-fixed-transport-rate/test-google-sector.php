@@ -469,6 +469,8 @@ $before=$meta;$v=$admission::receiptIntakePreview(70,90,'2026-12-14','hotel-1',$
 $meta[44]['base_amount']='57.00';ck(is_wp_error($admission::receiptIntakePreview(70,90,'2026-12-14','hotel-1',$signed)),'changed rate rejects signed receipt through actual intake');$meta[44]['base_amount']='55.00';
 $v=$admission::receiptIntakePreview(70,90,'2026-12-14','hotel-1',$signed);$count=$intakeWrites;$r=$admission::receiptIntakeApply(70,90,'2026-12-14','hotel-1',$signed,$v['preview_sha256']);ck(is_array($r)&&$r['status']==='receipt_recorded'&&$intakeWrites===$count+1&&!$r['checkout_ready'],'actual signed fixture receipt persisted through native writer without retail approval');
 $hread=$admission::verifiedReceiptReadback(70,90,'2026-12-14','hotel-1',$signed);ck(is_array($hread)&&$hread['receipt_verified']&&$hread['unit_cost_minor']===$signed['cost_minor'],'persisted hotel receipt uses exact native readback');
+$hcost=$generic::verifiedStayComposition(70,90,'2026-12-14',2);ck(is_array($hcost)&&$hcost['lines'][0]['quantity']===4&&$hcost['lines'][0]['source_total_minor']===$signed['cost_minor']*4&&$hcost['stay_cost_coverage_complete']&&$hcost['commercial_total_minor']===null,'verified hotel nightly cost extended once, not full package approval');
+
 
 // The actual unsigned request is assembled by the native admission owner, not fixture context capture.
 $meta[70][$guard::BINDINGS]=$intakeLinks;$before=$meta;$count=$intakeWrites;
@@ -518,6 +520,8 @@ $meta[42]['trans_cost_amount']='91';ck(is_wp_error($admission::receiptIntakeAppl
 $r=$admission::receiptIntakeApply(70,90,'2026-12-12','rail',$signedRail,$v['preview_sha256']);ck(is_array($r)&&$r['status']==='receipt_recorded'&&$intakeWrites===$count+1&&!$r['checkout_ready'],'rail signed receipt persists without retail activation');
 ck($meta[70][$guard::BINDINGS]['bindings'][0]===$railLinks['bindings'][0]&&$admission::occupancyReceipt($meta[70][$guard::BINDINGS]['bindings'][1],2,0,0,'2026-12-13')===$signedRail,'rail intake preserves other stage and exact signed receipt');
 $rread=$admission::verifiedReceiptReadback(70,90,'2026-12-12','rail',$signedRail);ck(is_array($rread)&&$rread['receipt_verified']&&$rread['unit_cost_minor']===9000,'persisted rail receipt uses exact native readback');
+$rcost=$generic::verifiedStayComposition(70,90,'2026-12-12',2);ck(is_array($rcost)&&$rcost['lines'][0]['quantity']===2&&$rcost['lines'][0]['source_total_minor']===18000&&!$rcost['stay_cost_coverage_complete'],'verified rail fare extended once and missing hotel stays visible');
+
 
 
 // Canonical native board slugs are not the same strings as receipt codes.
@@ -585,3 +589,23 @@ $meta[70][$guard::BINDINGS]=$cruiseLinks;
 ck($admission::verifiedReceiptReadback(70,90,'2026-12-12','nile',$signedCruise)->get_error_code()==='stay_receipt_not_persisted','valid signed but not yet stored receipt is not readback evidence');
 $meta=$before;
 ck($intakeWrites===$count,'all readback paths preserve storage');
+
+$v=$generic::verifiedStayComposition(70,90,'2026-12-12',2);ck(is_array($v)&&$v['lines'][0]['quantity']===6&&$v['source_subtotals_minor']===['USD'=>48000]&&!$v['stay_cost_coverage_complete']&&$v['commercial_total_minor']===null&&!$v['rate_generation_ready'],'verified cruise person-night arithmetic preserves source currency and partial coverage');
+ck($v===$generic::verifiedStayComposition(70,90,'2026-12-12',2),'verified stay composition deterministic for unchanged evidence');
+$v=$generic::verifiedStayComposition(70,90,'2026-12-12',1);ck(!$v['lines']&&!$v['stay_cost_coverage_complete'],'one occupancy never inherits another signed cost');
+$meta[45]['base_amount']='81.00';$v=$generic::verifiedStayComposition(70,90,'2026-12-12',2);ck(!$v['lines']&&!$v['source_subtotals_minor'],'changed cruise rate removes verified subtotal');$meta[45]=$cruiseRate;
+ck($intakeWrites===$count,'verified cost composition performs no writes');
+
+// Fixture-only independent review of a second source currency and cabin basis.
+$meta[44]['currency']='EGP';$meta[44]['base_amount']='1000.00';
+$egpHotel=array_replace($receipt,['currency'=>'EGP','cost_minor'=>100000]);
+$req=$admission::receiptApprovalRequest(70,90,'2026-12-12','hotel-1',$egpHotel);ck(is_array($req),'second source currency has independent native signing context');
+$env=$req['envelope'];$egpHotel['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];
+$v=$admission::receiptIntakePreview(70,90,'2026-12-12','hotel-1',$egpHotel);
+ck(is_array($v)&&is_array($admission::receiptIntakeApply(70,90,'2026-12-12','hotel-1',$egpHotel,$v['preview_sha256'])),'second signed stage stored via native writer');
+$v=$generic::verifiedStayComposition(70,90,'2026-12-12',2);ck($v['stay_cost_coverage_complete']&&$v['source_subtotals_minor']===['EGP'=>200000,'USD'=>48000]&&$v['commercial_total_minor']===null,'complete stay coverage keeps USD and EGP separate without FX approval');
+$meta[70][$guard::BINDINGS]=$cruiseLinks;
+$meta[45]=array_replace($cruiseRate,['prop_price_unit'=>'per_cabin_night','base_amount'=>'100.00']);$cabinCr=array_replace($cr,['basis'=>'per_cabin_night','cost_minor'=>10000]);
+$req=$admission::receiptApprovalRequest(70,90,'2026-12-12','nile',$cabinCr);$env=$req['envelope'];$cabinCr['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];
+$v=$admission::receiptIntakePreview(70,90,'2026-12-12','nile',$cabinCr);ck(is_array($v)&&is_array($admission::receiptIntakeApply(70,90,'2026-12-12','nile',$cabinCr,$v['preview_sha256'])),'signed cabin-night receipt stored through native writer');
+$v=$generic::verifiedStayComposition(70,90,'2026-12-12',2);ck($v['lines'][0]['quantity']===3&&$v['source_subtotals_minor']===['USD'=>30000],'verified cabin-night cost extends cabins rather than passengers');
