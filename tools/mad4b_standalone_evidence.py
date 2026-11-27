@@ -433,6 +433,7 @@ def selected_event_binding(event, source, archive, *, read_selection=None, read_
         raise build.BuildBlocked("original_selection_or_artifact_unavailable") from exc
     build.require(selection.get("contract") == "mad4b.selected-control-plane-source-status.v1" and
         selection.get("source_commit_sha") == source and
+        selection.get("source_generation") == identity["request_sha"] and
         selection.get("observation_only") is True and selection.get("authorizing") is False and
         selection.get("write_authorized") is False and selection.get("release_certified") is False and
         artifact.get("contract") == "mad4b.selected-release-artifact-review.v1" and

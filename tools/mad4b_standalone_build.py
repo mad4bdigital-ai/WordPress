@@ -360,8 +360,49 @@ def resume_unsigned_build(root, output, source, adapter):
     return report
 
 
+def qualify_unsigned_build(root, output, report, *, php74=None):
+    """Execute the original technical evidence CLI; never register or publish."""
+    source = report["source_commit_sha"]
+    source_identity(root, source)
+    archive = output / ("mad4b-site-control-plane-" + source + ".zip")
+    receipt = output / "CANONICAL-PACKAGE-RECEIPT.json"
+    require(archive.is_file() and not archive.is_symlink() and
+            receipt.is_file() and not receipt.is_symlink(), "qualification_build_artifacts_missing")
+    require(sha(archive) == report["archive_sha256"], "qualification_archive_changed")
+    verify_zip(archive, json.loads(receipt.read_text()), source)
+    dest = output / "technical-evidence"
+    require(not dest.is_symlink() and (not dest.exists() or
+            (dest.is_dir() and not any(dest.iterdir()))), "qualification_output_must_be_empty")
+    argv = [sys.executable, "-B", str(Path(__file__).resolve().with_name("mad4b_standalone_evidence.py")),
+            "--repo-root", str(root), "--expected-head", source, "--zip", str(archive),
+            "--receipt", str(receipt), "--output-dir", str(dest)]
+    if php74 is not None:
+        argv.extend(["--php74", php74])
+    try:
+        result = command(argv, root, 1800)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise BuildBlocked("original_technical_evidence_unavailable") from exc
+    path = dest / "NATIVE-TEST-EVIDENCE-BUNDLE.json"
+    require(result.returncode in (0, 2) and path.is_file() and not path.is_symlink()
+            and 0 < path.stat().st_size <= 2*1024*1024, "original_technical_evidence_missing")
+    notes = json.loads(path.read_text())
+    from mad4b_standalone_evidence import qualification
+    gates = notes.get("gate_results", {})
+    review = qualification(gates, notes)
+    require(notes.get("source_commit_sha") == source and
+            notes.get("archive_sha256") == report["archive_sha256"] and
+            notes.get("technical_release_review") == review and
+            (result.returncode == 0) == review["eligible_for_independent_release_review"],
+            "original_technical_evidence_identity_mismatch")
+    source_identity(root, source)
+    return {"state": review["state"], "source_commit_sha": source,
+            "archive_sha256": report["archive_sha256"], "gate_results": gates,
+            "evidence_bundle_sha256": sha(path), "release_registered": False,
+            "release_certified": False, "authorizing": False}
+
+
 def selected_build(root: Path, output: Path, adapter: Path, *,
-                   run_tests: bool = False, php: str = "auto", read_selection=None, resume=False) -> dict:
+                   run_tests: bool = False, php: str = "auto", read_selection=None, resume=False, qualify_local=False, php74=None) -> dict:
     """Use the original central source reader for an explicit unsigned build.
 
     The caller supplies a clean, exact checkout. Do not update the live
@@ -389,6 +430,7 @@ def selected_build(root: Path, output: Path, adapter: Path, *,
         report = resume_unsigned_build(root, output, source, adapter)
     else:
         report = build(root, output, source, adapter, run_tests=run_tests, php=php)
+    local_review = qualify_unsigned_build(root, output, report, php74=php74) if qualify_local else None
     try:
         current = reader()
     except RouteBlocked as exc:
@@ -409,7 +451,10 @@ def selected_build(root: Path, output: Path, adapter: Path, *,
                    "installation_authorized": False, "authorizing": False}
     (output / "SELECTED-SOURCE-BUILD-OBSERVATION.json").write_text(
         json.dumps(observation, sort_keys=True, indent=2) + "\n", encoding="utf-8")
-    return {**report, "selected_source_build_observation": observation}
+    result = {**report, "selected_source_build_observation": observation}
+    if local_review is not None:
+        result["local_technical_qualification"] = local_review
+    return result
 
 
 def main() -> int:
@@ -418,6 +463,8 @@ def main() -> int:
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--expected-head")
     mode.add_argument("--selected-source", action="store_true", help="Resolve exact current central selection before and after unsigned build")
+    p.add_argument("--qualify-local", action="store_true", help="Run the original local technical evidence engine after an unsigned build")
+    p.add_argument("--php74", help="Explicit trusted PHP 7.4 CLI for local technical evidence")
     p.add_argument("--resume-selected-build", action="store_true", help="Reverify an existing exact unsigned local-checks build after a deferred selection recheck")
     p.add_argument("--adapter-archive", type=Path, required=True)
     p.add_argument("--output-dir", type=Path, required=True)
@@ -429,11 +476,15 @@ def main() -> int:
         if args.selected_source:
             report = selected_build(args.repo_root.resolve(strict=True), args.output_dir,
                                     args.adapter_archive, run_tests=args.profile == "local-checks",
-                                    php=args.php, resume=args.resume_selected_build)
+                                    php=args.php, resume=args.resume_selected_build,
+                                    qualify_local=args.qualify_local, php74=args.php74)
         else:
             report = build(args.repo_root, args.output_dir, args.expected_head,
                            args.adapter_archive, run_tests=args.profile == "local-checks",
                            php=args.php)
+            if args.qualify_local:
+                report["local_technical_qualification"] = qualify_unsigned_build(
+                    args.repo_root.resolve(strict=True), args.output_dir, report, php74=args.php74)
     except BuildDeferred as exc:
         print("DEFERRED: " + str(exc), file=sys.stderr)
         return 75
@@ -443,6 +494,8 @@ def main() -> int:
                              else type(exc).__name__), file=sys.stderr)
         return 2
     print(json.dumps(report, indent=2, sort_keys=True))
+    if args.qualify_local and report["local_technical_qualification"]["state"] != "TECHNICALLY_VALIDATED":
+        return 2
     return 0
 
 

@@ -373,7 +373,7 @@ class SelectedEventBindingTests(unittest.TestCase):
                    "state":"EXACT_PACKAGE_QUALIFICATION_REQUIRED","original_evidence_engine":"mad4b_standalone_evidence",
                    "observation_only":True,**{k:False for k in ("authorizing","execution_dispatched","mandatory_gate_reuse_authorized","release_certified")}}
             selection={"contract":"mad4b.selected-control-plane-source-status.v1","source_commit_sha":head,
-                       "source_generation":"c"*64,"selected_ref":"refs/heads/main","observation_only":True,
+                       "source_generation":"b"*64,"selected_ref":"refs/heads/main","observation_only":True,
                        "authorizing":False,"write_authorized":False,"release_certified":False}
             artifact={"contract":"mad4b.selected-release-artifact-review.v1","state":"VERIFIED_UNSIGNED_BUILD",
                       "selected_commit":head,"artifact_sha256":sha,"observation_only":True,
@@ -384,6 +384,7 @@ class SelectedEventBindingTests(unittest.TestCase):
             for e,s,a in ((dict(event,state="WAITING_EXACT_PACKAGE"),selection,artifact),
                           (dict(event,event_key="d"*64),selection,artifact),
                           (event,dict(selection,source_commit_sha="d"*40),artifact),
+                          (event,dict(selection,source_generation="d"*64),artifact),
                           (event,selection,dict(artifact,state="EXACT_RELEASE_ARTIFACT_REQUIRED")),
                           (event,selection,dict(artifact,eligible_to_install_on_site=True))):
                 with self.assertRaises(native.build.BuildBlocked):run(e,s,a)
