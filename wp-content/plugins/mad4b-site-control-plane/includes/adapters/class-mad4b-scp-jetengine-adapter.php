@@ -452,11 +452,12 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
             if($durable&&(!$lifecycle::persist_owned_custom_object_intent($lease,$id,$field,$value,$preimage,$generation,$intent)||!is_array($intent)))
                 return new WP_Error('mad4b_jetengine_native_outbox_unavailable','Native cache intent could not be persisted; source transaction must roll back.');
             $commit=$guard::commit($lease);$closed=true;
-            if(is_wp_error($commit))return $commit;
+            if($commit!==true)return new WP_Error('mad4b_jetengine_native_commit_uncertain','Native transaction commit requires reconciliation.',['database_commit_confirmed'=>false,'reconciliation_required'=>true,'blind_retry_allowed'=>false]);
         } finally {
             if(!$closed&&$guard::rollback($lease)!==true)return new WP_Error('mad4b_jetengine_native_rollback_uncertain','Native transaction rollback requires reconciliation.',['reconciliation_required'=>true,'blind_retry_allowed'=>false]);
         }
         // Never publish cache or hook effects before the database commit.
+        $postcommitStage='cache';
         try {
             if($durable){
                 require_once dirname(__DIR__).'/class-mad4b-scp-object-cache-diagnostics.php';
@@ -487,17 +488,22 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
                 return new WP_Error('mad4b_jetengine_native_cache_delivery_uncertain','Database commit succeeded but persistent cache invalidation was not confirmed. Reconcile cache delivery before retry.',[
                     'database_commit_confirmed'=>true,'cache_delivery_confirmed'=>false,'native_hooks_delivered'=>false,'reconciliation_required'=>true,'blind_retry_allowed'=>false]);
             }
+            $postcommitStage='hooks';
             if($current!==$value){
                 do_action('updated_post_meta',0,$id,$field,$value);
                 do_action('updated_postmeta',0,$id,$field,$value);
             }
+            $postcommitStage='readback';
             $read=$registry::observe_native_field_parity($id,$field);
             if(($read['state']??null)==='SCALAR_VALUE_MATCH'&&($read['storage']??null)==='jetengine_custom_post_meta'&&
                 ($read['resource_identity_sha256']??null)===$preimage['resource_identity_sha256']&&
                 ($read['storage_row_identity_sha256']??null)===$preimage['storage_row_identity_sha256']&&
                 ($read['native_state_sha256']??null)===hash('sha256',wp_json_encode(['exists'=>true,'value'=>$value],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)))return true;
-        }catch(Throwable $e){}
-        return new WP_Error('mad4b_jetengine_native_postcommit_uncertain','Committed native scalar requires reconciliation after cache/hook readback.', ['reconciliation_required'=>true,'blind_retry_allowed'=>false]);
+        }catch(Throwable $e){
+            if($postcommitStage==='cache')return new WP_Error('mad4b_jetengine_native_cache_delivery_uncertain','Committed native cache delivery is unconfirmed.',['database_commit_confirmed'=>true,'cache_delivery_confirmed'=>false,'native_hooks_delivered'=>false,'reconciliation_required'=>true,'blind_retry_allowed'=>false]);
+            if($postcommitStage==='hooks')return new WP_Error('mad4b_jetengine_native_hooks_uncertain','Committed native scalar hook delivery is incomplete or uncertain.',['database_commit_confirmed'=>true,'cache_delivery_confirmed'=>true,'native_hooks_delivery_state'=>'entered_unconfirmed','reconciliation_required'=>true,'blind_retry_allowed'=>false]);
+        }
+        return new WP_Error('mad4b_jetengine_native_postcommit_uncertain','Committed native scalar requires reconciliation after cache/hook readback.', ['database_commit_confirmed'=>true,'cache_delivery_confirmed'=>true,'native_hooks_delivery_state'=>$current===$value?'not_required':'returned','reconciliation_required'=>true,'blind_retry_allowed'=>false]);
     }
 
 	/**

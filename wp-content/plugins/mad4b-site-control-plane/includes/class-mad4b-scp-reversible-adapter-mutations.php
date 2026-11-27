@@ -564,16 +564,25 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 	}
 
 	private static function finalize_provider_failure( $adapter, $ability_name, $provider, $mutation_id, array $before, $before_hash, $error, $error_code ) {
-        // Cache delivery failure after the native transaction is not evidence of
-        // no effect. A provider read can still return the pre-commit cache entry.
+        // Native commit, cache and hook uncertainty are not undo evidence.
+        // A logical read may be stale or reflect only one of several effects.
+        $nativeUncertain=[
+            'mad4b_jetengine_native_cache_delivery_uncertain'=>'native_cache_delivery_unconfirmed',
+            'mad4b_jetengine_native_hooks_uncertain'=>'native_hooks_delivery_unconfirmed',
+            'mad4b_jetengine_native_postcommit_uncertain'=>'native_postcommit_readback_unconfirmed',
+            'mad4b_jetengine_native_postcommit_changed'=>'native_postcommit_readback_changed',
+            'mad4b_jetengine_native_commit_uncertain'=>'native_commit_unconfirmed',
+            'mad4b_jetengine_native_rollback_uncertain'=>'native_rollback_unconfirmed',
+        ];
         if ($adapter instanceof MAD4B_SCP_JetEngine_Adapter && $ability_name==='jetengine/update-post-meta' &&
-            $error_code==='mad4b_jetengine_native_cache_delivery_uncertain' && is_wp_error($error) && $error->get_error_code()===$error_code) {
+            isset($nativeUncertain[$error_code]) && is_wp_error($error) && $error->get_error_code()===$error_code) {
             if (1!==self::update_record($mutation_id,['status'=>'verification_failed','after_sha256'=>'',
-                'error_code'=>$error_code,'verification_code'=>'native_cache_delivery_unconfirmed']))
-                return self::journal_recovery_error($mutation_id,'Native cache delivery uncertainty could not be recorded.');
+                'error_code'=>$error_code,'verification_code'=>$nativeUncertain[$error_code]]))
+                return self::journal_recovery_error($mutation_id,'Native transaction or effect uncertainty could not be recorded.');
             $evidence=self::failure_evidence($mutation_id,$ability_name,$provider,$before,$before_hash,'','verification_failed',false);
             // Do not make an observed-after hash from a provider declaration.
-            $evidence['cache_delivery_state']='unconfirmed';
+            if($error_code==='mad4b_jetengine_native_cache_delivery_uncertain')$evidence['cache_delivery_state']='unconfirmed';
+            if($error_code==='mad4b_jetengine_native_hooks_uncertain')$evidence['native_hooks_delivery_state']='entered_unconfirmed';
             $evidence['postcondition_recovery']['retry_reclaim_eligible']=false;
             $evidence['postcondition_recovery']['reconciliation_required']=true;
             return self::attach_failure_evidence($error,$evidence);

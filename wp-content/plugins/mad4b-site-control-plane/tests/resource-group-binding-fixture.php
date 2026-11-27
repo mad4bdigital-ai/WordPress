@@ -1534,6 +1534,45 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
   }
  }finally{remove_filter('mad4b_scp_jetengine_field_write_allowed',$allowFixture,10);}
  check($physicalCustom()===$initial&&$ledger()===$baselineLedger,'integrated native writer fixture restored');
+ // Fault injection: a consumer has already run before another hook throws.
+ // The original writer must distinguish cache recovery from hook completion.
+ add_filter('mad4b_scp_jetengine_field_write_allowed',$allowFixture,10,3);
+ $entered=0;$later=0;
+ $throwing=static function($mid,$pid,$key,$value)use($tour,&$entered){if($pid===$tour&&$key==='fixture_custom'){++$entered;throw new RuntimeException('synthetic hook failure');}};
+ $nextHook=static function($mid,$pid,$key,$value)use($tour,&$later){if($pid===$tour&&$key==='fixture_custom')++$later;};
+ add_action('updated_post_meta',$throwing,9,4);add_action('updated_postmeta',$nextHook,10,4);
+ try{
+  $result=$primitive->invoke($nativeAdapter,$tour,'fixture_custom',$original,$candidateInput,$storagePreimage);
+  check(is_wp_error($result)&&$result->get_error_code()==='mad4b_jetengine_native_hooks_uncertain','writer distinguishes hook exception from cache failure');
+  $details=$result->get_error_data();
+  check($details['database_commit_confirmed']&&$details['cache_delivery_confirmed']&&$details['native_hooks_delivery_state']==='entered_unconfirmed','hook uncertainty preserves separate commit and cache observations');
+  check($entered===1&&$later===0&&$external()===$candidateInput['value']&&$ledger()===$baselineLedger,'partial hook delivery leaves committed source and acknowledged cache intent');
+ }finally{remove_action('updated_post_meta',$throwing,9);remove_action('updated_postmeta',$nextHook,10);remove_filter('mad4b_scp_jetengine_field_write_allowed',$allowFixture,10);}
+ if(is_file(ABSPATH.'cache-child.php'))$cacheChild('verify',$candidateInput['value']);
+ // Exercise the actual failure finalizer on synthetic journal rows only.
+ $finalizer=new ReflectionMethod('MAD4B_SCP_Reversible_Adapter_Mutations','finalize_provider_failure');
+ $beforeHash=hash('sha256',$encode($saved['state']));
+ $payload=$encode(['contract'=>'mad4b.rollback.adapter.v1','adapter_id'=>$nativeAdapter->id(),'ability'=>$nativeAbility,'restore_contract'=>$nativeAdapter->reversible_contract_for($nativeAbility),'target'=>$saved['target'],'state'=>$saved['state'],'storage_preimage'=>$storagePreimage]);
+ $cases=[
+  'mad4b_jetengine_native_hooks_uncertain'=>'native_hooks_delivery_unconfirmed',
+  'mad4b_jetengine_native_postcommit_uncertain'=>'native_postcommit_readback_unconfirmed',
+  'mad4b_jetengine_native_postcommit_changed'=>'native_postcommit_readback_changed',
+  'mad4b_jetengine_native_commit_uncertain'=>'native_commit_unconfirmed',
+  'mad4b_jetengine_native_rollback_uncertain'=>'native_rollback_unconfirmed',
+ ];
+ foreach($cases as $code=>$classification){
+  $mid=wp_generate_uuid4();$journal=['mutation_id'=>$mid,'request_id'=>'fixture-hook-fault','server_id'=>'fixture','ability_name'=>$nativeAbility,'provider'=>$nativeAdapter->provider_key(),'target_type'=>$saved['target_type'],'target_id'=>$saved['target_id'],'impact'=>'high','status'=>'executing','reversible'=>1,'before_sha256'=>$beforeHash,'after_sha256'=>'','rollback_payload'=>$payload,'rollback_payload_sha256'=>hash('sha256',$payload),'verification_code'=>'','error_code'=>'','created_at'=>$now,'updated_at'=>$now];
+  check($wpdb->insert($mutations,$journal)===1,'synthetic native uncertainty journal seeded '.$classification);
+  $err=$code===$result->get_error_code()?$result:new WP_Error($code,'synthetic uncertainty');
+  $failure=$finalizer->invoke(null,$nativeAdapter,$nativeAbility,$nativeAdapter->provider_key(),$mid,$saved,$beforeHash,$err,$code);
+  $record=MAD4B_SCP_Mutation_Manager::get($mid);$evidence=$failure->get_error_data()['mad4b_mutation_evidence'];
+  check($record['status']==='verification_failed'&&$record['verification_code']===$classification&&$record['after_sha256']===''&&!MAD4B_SCP_Reversible_Adapter_Mutations::can_undo_record($record),'native uncertainty is not promoted to undo evidence '.$classification);
+  check(!$evidence['restore_available']&&!$evidence['blind_retry_allowed']&&!$evidence['postcondition_recovery']['retry_reclaim_eligible']&&$evidence['postcondition_recovery']['reconciliation_required'],'native uncertainty requires reconciliation '.$classification);
+  check($wpdb->delete($mutations,['mutation_id'=>$mid])===1,'synthetic native uncertainty journal removed '.$classification);
+ }
+ check($entered===1&&$later===0&&$external()===$candidateInput['value'],'journal classification does not replay hooks or source');
+ update_post_meta($tour,'fixture_custom',$original);
+ check($physicalCustom()===$initial&&$ledger()===$baselineLedger,'native hook failure fixture restored');
  $observer->close();
 }
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;
