@@ -71,3 +71,23 @@ The review compares exact pinned input and deterministic repaired file digests.
 It reports matching repairs, exact input candidates, and unresolved variants
 without building, downgrading, replacing files, or authorizing execution.
 A matching file does not prove full package or runtime parity.
+
+
+## Managed solution lifecycle
+
+Each MAD4B-owned behavior has a stable solution ID and explicit revision in
+the original recipes catalog. Vendor versions and file digests describe
+implementation applicability; they do not define ownership or solution
+identity. Installed review projects file evidence to those stable IDs.
+A changed vendor implementation requests a behavior review of the affected
+solution, not an automatic rewrite or recertification of all capabilities.
+A matching implementation does not alone establish runtime acceptance or
+prove that the upstream vendor has solved the problem.
+
+JetSearch search context now has a first-party WordPress hook in the existing
+platform compatibility module. The old vendor recipe remains a migration
+fallback for older releases. To build a review-only package without that
+vendor patch, select `--native-solution jetsearch.ajax-search-context`.
+The resulting manifest explicitly requires target acceptance of the central
+hook before that package may replace an older patched package.
+Compile-boundary fixes retain their pinned managed-patch mechanism.

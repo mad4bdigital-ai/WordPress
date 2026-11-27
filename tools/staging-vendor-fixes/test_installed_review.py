@@ -27,3 +27,35 @@ except ValueError as exc:
  assert "input archive drift" in str(exc)
 else:raise AssertionError("drift accepted")
 print("INSTALLED_VENDOR_REVIEW: 6/6 PASS")
+
+# The same MAD4B solution identity survives a provider version and file change.
+before=m.review_installed_files(source,c,plugin,{"plugin":plugin,"version":"3.8.15","files":{}})
+after=m.review_installed_files(source,c,plugin,{"plugin":plugin,"version":"3.9.0","files":{}})
+assert [x["solution_id"] for x in before["solutions"]]==[x["solution_id"] for x in after["solutions"]]
+assert all(x["owner"]=="mad4b" and not x["solution_identity_depends_on_vendor_version"] for x in after["solutions"])
+assert all(x["state"]=="verify_solution_behavior_on_changed_source" and not x["retirement_allowed"] for x in after["solutions"])
+assert len(m.solution_catalog(c))==7
+assert m.solution_catalog(c)["jetsearch.ajax-search-context"]["preferred_delivery"]=="wordpress_hook"
+print("MANAGED_SOLUTION_IDENTITY: 5/5 PASS")
+
+# Native delivery is a package plan dependency, not a claim of installation.
+import tempfile,zipfile
+with tempfile.TemporaryDirectory(prefix="mad4b-native-solution-") as scratch:
+    base=Path(scratch)
+    scope={"jet-engine","jet-search"}
+    subset=dict(c,archives={k:v for k,v in c["archives"].items() if k in scope},
+                patches=[p for p in c["patches"] if p["plugin"] in scope],
+                solutions={k:v for k,v in c["solutions"].items() if v["provider"] in scope})
+    legacy=m.build(source,base/"legacy",subset)
+    native=m.build(source,base/"native",subset,native_solution_ids=["jetsearch.ajax-search-context"])
+    a={p["plugin"]:p for p in legacy["plugins"]};b={p["plugin"]:p for p in native["plugins"]}
+    assert a["jet-engine"]==b["jet-engine"]
+    assert a["jet-search"]["modified_entries"] and not b["jet-search"]["modified_entries"]
+    with zipfile.ZipFile(source/"jet-search.zip") as original,zipfile.ZipFile(base/"native"/b["jet-search"]["archive"]) as built:
+        files=[n for n in original.namelist() if not n.endswith("/")]
+        assert len(files)==len(built.namelist()) and all(original.read(n)==built.read(n) for n in files)
+    assert native["native_solution_dependencies"][0]["target_runtime_acceptance_required"] and not native["installed"]
+    try:m.build(source,base/"invalid",subset,native_solution_ids=["jetengine.maps-case-syntax"])
+    except ValueError:pass
+    else:raise AssertionError("compile-boundary solution must not be silently omitted")
+print("NATIVE_DELIVERY_BUILD: 5/5 PASS")
