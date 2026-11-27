@@ -18,3 +18,15 @@ foreach(array('delegated_user','independent_nhi') as $mode){
 $m=new ReflectionMethod($c,'mode_review_panel');$m->setAccessible(true);ob_start();$m->invoke(null,$r);$html=ob_get_clean();
 ck(strpos($html,'Authority Mode')!==false&&strpos($html,'wordpress_native')!==false&&strpos($html,'hybrid')!==false,'render modes');
 ck(strpos($html,'<form')===false&&strpos($html,'No mode activation')!==false,'read-only panel');
+
+class WP_Error{public function __construct(public $code,public $message){}}
+$proposal=['central'=>'independent','companies'=>['exampleco'=>'hybrid'],'environments'=>['exampleco:staging'=>'wordpress_native']];
+foreach([['exampleco','staging','wordpress_native','environment'],['exampleco','production','hybrid','company'],['anotherco','production','independent','central']] as [$co,$env,$mode,$level]){
+    $plan=$c::proposed_mode($proposal,$co,$env);
+    ck($plan['proposed_mode']===$mode&&$plan['proposed_source']===$level,'proposal precedence '.$level);
+    ck($plan['original_checks_preserved']&&!$plan['effective_policy_changed']&&!$plan['activation_supported']&&!$plan['authorization_conferred']&&!$plan['automatic_fallback'],'proposal cannot authorize '.$level);
+}
+ck($c::proposed_mode(['central'=>'unknown'],'exampleco','staging') instanceof WP_Error,'reject unknown mode');
+ck($c::proposed_mode($proposal,'exampleco','unknown') instanceof WP_Error,'reject unknown environment');
+ck($c::proposed_mode(['central'=>'independent','environments'=>['*:staging'=>'hybrid']],'exampleco','staging') instanceof WP_Error,'reject wildcard');
+ck($c::proposed_mode(['central'=>'independent','activate'=>true],'exampleco','staging') instanceof WP_Error,'reject activation input');

@@ -35,6 +35,25 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
             'protected_host_operations_use_original_policy'=>true,'automatic_fallback'=>false,
             'activation_supported'=>false,'authorization_conferred'=>false,'dispatch_attempted'=>false);
     }
+    /** Resolve a proposed policy for review only. Never an execution decision. */
+    public static function proposed_mode(array $proposal,string $company,string $environment){
+        $modes=array_column(self::authority_mode_review()['modes'],'id');
+        if(!preg_match('/^[a-z][a-z0-9-]{2,47}$/D',$company)||!in_array($environment,array('staging','production'),true)
+            ||array_diff(array_keys($proposal),array('central','companies','environments'))
+            ||!in_array($proposal['central']??null,$modes,true)
+            ||!is_array($proposal['companies']??array())||!is_array($proposal['environments']??array()))
+            return new WP_Error('authority_mode_proposal_invalid','Invalid authority policy proposal.');
+        foreach($proposal['companies']??array() as $key=>$mode)
+            if(!is_string($key)||!preg_match('/^[a-z][a-z0-9-]{2,47}$/D',$key)||!in_array($mode,$modes,true))return new WP_Error('authority_mode_proposal_invalid','Invalid company mode.');
+        foreach($proposal['environments']??array() as $key=>$mode)
+            if(!is_string($key)||!preg_match('/^[a-z][a-z0-9-]{2,47}:(staging|production)$/D',$key)||!in_array($mode,$modes,true))return new WP_Error('authority_mode_proposal_invalid','Invalid environment mode.');
+        $exact=$company.':'.$environment;
+        $level=isset($proposal['environments'][$exact])?'environment':(isset($proposal['companies'][$company])?'company':'central');
+        $mode=$proposal['environments'][$exact]??$proposal['companies'][$company]??$proposal['central'];
+        return array('contract'=>'mad4b.authority-mode-migration-preview.v1','company'=>$company,'environment'=>$environment,
+            'proposed_mode'=>$mode,'proposed_source'=>$level,'effective_policy_changed'=>false,'activation_supported'=>false,
+            'original_checks_preserved'=>true,'authorization_conferred'=>false,'automatic_fallback'=>false);
+    }
     public static function read($input=array()){
         $p=self::permission();if($p!==true)return $p;
         if(!is_array($input) || $input!==array())return new WP_Error('exact_local_scope_only','No target override is accepted.',array('status'=>422));
