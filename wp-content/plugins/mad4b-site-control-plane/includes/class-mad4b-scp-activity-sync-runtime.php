@@ -243,6 +243,11 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
         $after = self::read_wordpress( $source, $fields, $binding );
         if ( is_wp_error( $after ) || (string) $after['fields'][ $field ] !== (string) $value )
             return self::err( 'mad4b_sync_wp_readback_failed', 'WordPress metadata readback failed.' );
+        $verified = self::observe_wordpress_storage_identity($source,$field,$binding);
+        if (($verified['state']??null)!=='ACTIVITY_NATIVE_STORAGE_MATCH'||($verified['storage']??null)!=='wordpress_postmeta'||
+            ($verified['storage_row_identity_sha256']??null)!==$approved_row||
+            ($verified['native_state_sha256']??null)!==hash('sha256',wp_json_encode(['exists'=>true,'value'=>(string)$value],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)))
+            return self::err('mad4b_sync_wp_postwrite_native_uncertain','WordPress write requires reconciliation of the exact native row.');
         return $after;
     }
     private static function adapters( $binding ) {
@@ -319,7 +324,10 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
         $provider=$binding['sources'][$destination]['provider']??null;
         $adapter=$observed['adapters'][$provider]??[];
         if(($adapter['write']??null)===array(__CLASS__,'write_wordpress'))
-            return ($reviews[$destination][$field]['storage']??null)==='wordpress_postmeta';
+            return ($reviews[$destination][$field]['state']??null)==='ACTIVITY_NATIVE_STORAGE_MATCH'&&
+                ($reviews[$destination][$field]['storage']??null)==='wordpress_postmeta'&&
+                is_string($reviews[$destination][$field]['storage_row_identity_sha256']??null)&&
+                preg_match('/^[a-f0-9]{64}$/D',$reviews[$destination][$field]['storage_row_identity_sha256'])===1;
         return true;
     }
     private static function trusted_plan( $binding, $observed, $checkpoint, array $reviews ) {
@@ -686,7 +694,8 @@ final class MAD4B_SCP_Activity_Sync_Runtime {
         $adapters = $obs['adapters'];
         $adapter = $adapters[ $provider ];
         if ( empty( $adapter['conditional_write'] ) || empty( $adapter['readback'] ) ||
-            ! isset( $adapter['write'] ) || ! is_callable( $adapter['write'] ) )
+            ! isset( $adapter['write'] ) || ! is_callable( $adapter['write'] ) ||
+            ! self::field_writer_available($binding,$obs,$storage_reviews,$step['destination'],$field) )
             return self::prewrite_failure( $binding, $key, $op,
                 self::err( 'mad4b_sync_writer_not_verified', 'Provider is not certified for conditional writes.' ) );
         if ( $adapter['write'] === array( __CLASS__, 'write_wordpress' ) ) {

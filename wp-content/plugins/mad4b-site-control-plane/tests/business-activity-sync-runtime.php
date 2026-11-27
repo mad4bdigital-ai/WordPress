@@ -508,13 +508,13 @@ if(!defined('ARRAY_A'))define('ARRAY_A','ARRAY_A');
 function wp_cache_delete($key,$group=''){return true;}
 function do_action($hook,...$args){}
 class Activity_Meta_CAS_Fixture extends MSR02_Atomic_Option_SQL {
- public $postmeta='wp_postmeta'; public $selected=900;public $writes=0;
+ public $postmeta='wp_postmeta'; public $selected=900;public $writes=0;public $replace_after_write=false;
  public function get_results($prepared,$mode){$a=$prepared['args'];return [['meta_id'=>$this->selected,'meta_value'=>$GLOBALS['wp_values'][$a[0]][$a[1]]]];}
  public function query($prepared){
   if(strpos($prepared['sql'],'UPDATE wp_postmeta')===false)return parent::query($prepared);
   $a=$prepared['args'];ck(count($a)===5&&strpos($prepared['sql'],'post_id = %d AND BINARY meta_key = BINARY %s')!==false,'CAS binds post and exact key bytes');
   if($a[1]!==900||$GLOBALS['wp_values'][$a[2]][$a[3]]!==$a[4])return 0;
-  $GLOBALS['wp_values'][$a[2]][$a[3]]=$a[0];$this->writes++;return 1;
+  $GLOBALS['wp_values'][$a[2]][$a[3]]=$a[0];$this->writes++;if($this->replace_after_write)MAD4B_SCP_Resource_Registry::$row_generation++;return 1;
  }
 }
 $GLOBALS['wpdb']=new Activity_Meta_CAS_Fixture();
@@ -531,7 +531,13 @@ $GLOBALS['wpdb']->selected=901;
 $r=$write($expected);ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_sync_wp_native_row_changed'&&$GLOBALS['wpdb']->writes===0,'replacement selected before CAS cannot be written');
 $GLOBALS['wpdb']->selected=900;
 $r=$write($expected);ck(!is_wp_error($r)&&$r['fields']['biography']==='New CAS value'&&$GLOBALS['wpdb']->writes===1,'exact selected row CAS succeeds');
-echo "ACTIVITY_APPROVED_NATIVE_ROW_CAS: 4/4 PASS\n";
+$GLOBALS['wp_values'][112]['biography']='Before replaced row';
+$expected=MAD4B_SCP_Activity_Sync_Runtime::read_wordpress($source,['biography'],$binding);
+$expected['native_storage_row_identity_sha256']=MAD4B_SCP_Resource_Registry::observe_native_field_parity(112,'biography')['storage_row_identity_sha256'];
+$GLOBALS['wpdb']->replace_after_write=true;
+$r=$write($expected);ck(is_wp_error($r)&&$r->get_error_code()==='mad4b_sync_wp_postwrite_native_uncertain'&&$GLOBALS['wp_values'][112]['biography']==='New CAS value'&&$GLOBALS['wpdb']->writes===2,'same logical readback cannot certify replaced physical row');
+$GLOBALS['wpdb']->replace_after_write=false;
+echo "ACTIVITY_APPROVED_NATIVE_ROW_CAS: 5/5 PASS\n";
 
 // A registered core writer must not advertise a custom field as writable.
 MAD4B_SCP_Resource_Registry::$storage='jetengine_custom_post_meta';
