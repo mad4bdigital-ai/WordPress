@@ -1,0 +1,14 @@
+[
+  {
+    "path": "wp-content/mu-plugins/mad4b-cruise-price-source-fallback-v1.php",
+    "live_sha256": "15c17e88fb5f846054fe45aa87c3c52e948c6dc95624ec0d9d0fda0461b2cc0d",
+    "historical_git_object_verified": false,
+    "candidate_sha256": "76a80b6f85eb00817a34d98ea20e72842c7f0cc5ee04c40b045a0cacea5b516d"
+  },
+  {
+    "path": "wp-content/mu-plugins/mad4b-property-cruise-runs-v1.php",
+    "live_sha256": "741859327aa003a76be70efc887dfccabec5e673ba78924a8825ca7f6e5d1de0",
+    "historical_git_object_verified": false,
+    "candidate_sha256": "741859327aa003a76be70efc887dfccabec5e673ba78924a8825ca7f6e5d1de0"
+  }
+]

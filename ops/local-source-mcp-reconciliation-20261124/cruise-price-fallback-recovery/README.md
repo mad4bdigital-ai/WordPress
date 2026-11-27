@@ -1,0 +1,3 @@
+# Cruise price source and vessel runs recovery
+
+Recover exact observed live property runs source and adapt the original live price fallback to verify a published cabin belongs to the selected vessel before considering any unit-linked rate or direct cost. No historic Git object verified for these two files; original SHA256 and candidate SHA256 recorded. Preserve existing source priority, retail/cost separation, and indicative-only contract. Twelve isolated tests use the actual entity map, layered date window and vessel recognition; no live mutation. Existing property schema apply method was not executed or certified, and package/supplier/checkout/browser acceptance remains outstanding.
