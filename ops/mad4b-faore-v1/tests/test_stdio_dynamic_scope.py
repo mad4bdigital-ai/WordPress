@@ -186,20 +186,34 @@ class ScopeTests(unittest.TestCase):
 
     def test_probe_retries_one_recognized_read_slot_busy(self):
         attempts=[]
+        reads=[]
         def discover(environment):
             attempts.append(environment)
-            if len(attempts)==1:
-                raise RuntimeError('CENTRAL_WORDPRESS_BUSY')
             return {'site_uuid':SITE,'canonical_origin':ORIGIN,
                     'environment':'staging','container':'php-live'}
         def execute(uuid,origin,environment,*,target):
+            reads.append(target(uuid,origin,environment))
+            if len(reads)==1:
+                raise RuntimeError('MCP_STDIO_READ_SLOT_BUSY')
             return {'state':'READ_PROBE_RECORDED','authorization_granted':False}
         sleeps=[]
         result=stdio_probe_auto.run_dynamic(discover=discover,execute=execute,
                                              sleeper=sleeps.append)
         self.assertEqual(sleeps,[3])
         self.assertEqual(attempts,['staging','staging'])
+        self.assertEqual(reads,['php-live','php-live'])
         self.assertEqual(result['state'],'READ_PROBE_RECORDED')
+
+    def test_probe_does_not_repeat_exhausted_discovery(self):
+        calls=[]
+        def discover(environment):
+            calls.append(environment)
+            raise RuntimeError('CENTRAL_WORDPRESS_BUSY')
+        with patch.object(stdio_probe_auto.time,'sleep') as sleep:
+            with self.assertRaisesRegex(RuntimeError,'CENTRAL_WORDPRESS_BUSY'):
+                stdio_probe_auto.run_dynamic(discover=discover,sleeper=sleep)
+        self.assertEqual(calls,['staging'])
+        sleep.assert_not_called()
 
     def test_probe_nonbusy_error_not_retried(self):
         calls=[]
@@ -213,10 +227,13 @@ class ScopeTests(unittest.TestCase):
     def test_probe_busy_max_two_attempts(self):
         calls=[]
         def discover(environment):
-            calls.append(environment)
+            return {'site_uuid':SITE,'canonical_origin':ORIGIN,
+                    'environment':'staging','container':'php-live'}
+        def execute(*args,**kwargs):
+            calls.append(1)
             raise RuntimeError('MCP_STDIO_READ_SLOT_BUSY')
         with self.assertRaisesRegex(RuntimeError,'MCP_STDIO_READ_SLOT_BUSY'):
-            stdio_probe_auto.run_dynamic(discover=discover,sleeper=lambda n:None)
+            stdio_probe_auto.run_dynamic(discover=discover,execute=execute,sleeper=lambda n:None)
         self.assertEqual(len(calls),2)
 
 

@@ -15,8 +15,10 @@ def run_dynamic(*, discover: Callable = central_target,
                 execute: Callable = run_once,
                 sleeper: Callable = time.sleep) -> dict:
     for attempt in range(2):
+        # The enrolled resolver already owns its bounded busy retries.
+        # Defer to the original optional scheduler on exhausted discovery.
+        target = discover('staging')
         try:
-            target = discover('staging')
             result = execute(
                 target['site_uuid'], target['canonical_origin'], target['environment'],
                 target=lambda uuid, origin, environment:
@@ -27,9 +29,7 @@ def run_dynamic(*, discover: Callable = central_target,
                     _reject_scope())
             return dict(result, original_313_verified=False)
         except RuntimeError as exc:
-            if attempt or str(exc) not in (
-                "CENTRAL_WORDPRESS_BUSY", "MCP_STDIO_READ_SLOT_BUSY"
-            ):
+            if attempt or str(exc) != "MCP_STDIO_READ_SLOT_BUSY":
                 raise
             sleeper(3)
     raise RuntimeError("MCP_READ_RETRY_EXHAUSTED")
