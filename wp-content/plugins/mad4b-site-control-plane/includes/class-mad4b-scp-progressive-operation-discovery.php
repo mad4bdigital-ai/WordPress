@@ -469,6 +469,37 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         return $out;
     }
 
+    /** Generic descriptive extension point, never an executable operation provider. */
+    private static function resource_evidence_observations(array $existing):array {
+        $empty=['state'=>'HOST_REVIEW_UNAVAILABLE','rows'=>[],'authorizing'=>false];
+        if(!function_exists('apply_filters'))return $empty;
+        try{$providers=apply_filters('mad4b_scp_resource_evidence_observations',[]);}
+        catch(Throwable $e){return $empty;}
+        if(!is_array($providers)||count($providers)>64)return $empty;
+        $rows=[];$seen=array_fill_keys($existing,true);$commits=[];
+        foreach($providers as $provider){
+            if(!is_array($provider)||($provider['authorizing']??null)!==false
+                ||!is_array($provider['rows']??null))return $empty;
+            if(($provider['state']??null)==='HOST_REVIEW_UNAVAILABLE'&&!$provider['rows'])continue;
+            if(($provider['state']??null)!=='HISTORICAL_REVIEW_OBSERVED'
+                ||($provider['fresh_live_observation']??null)!==false
+                ||!is_string($provider['evidence_source_commit']??null)
+                ||!preg_match('/^[a-f0-9]{40}$/D',$provider['evidence_source_commit']))return $empty;
+            $commits[$provider['evidence_source_commit']]=true;
+            foreach($provider['rows'] as $row){
+                if(!is_array($row)||!is_string($row['id']??null)||$row['id']===''||isset($seen[$row['id']])
+                    ||($row['authorizing']??null)!==false||($row['available']??null)!==false
+                    ||($row['capability_verified']??null)!==false||($row['discovery_only']??null)!==true
+                    ||($row['selector']??null)!==''||($row['planner']??null)!==''||($row['executor']??null)!==''
+                    ||count($rows)>=4096)return $empty;
+                $seen[$row['id']]=true;$rows[]=$row;
+            }
+        }
+        if(!$commits)return $empty;
+        return ['state'=>'HISTORICAL_REVIEW_OBSERVED','rows'=>$rows,'authorizing'=>false,
+            'evidence_source_commit'=>count($commits)===1?key($commits):null];
+    }
+
     /** Original resource-family declarations in the existing discovery surface.
      * No resource inventory callback or remote target read; historical evidence is descriptive.
      */
@@ -511,8 +542,7 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
         $family_count=count($rows);
         $physical_observed=count(array_filter($rows,static fn($r)=>($r['physical_storage_observation']['physical_target_count']??0)>0));
         $mutation_observed=count(array_filter($rows,static fn($r)=>($r['mutation_discovery']['state']??null)==='LOADED_CANDIDATE_SYMBOLS_OBSERVED'));
-        require_once __DIR__.'/class-mad4b-scp-resource-host-evidence.php';
-        $host=MAD4B_SCP_Resource_Host_Evidence::observe();
+        $host=self::resource_evidence_observations(array_column($rows,'id'));
         $rows=array_merge($rows,$host['rows']);
         usort($rows,static fn($a,$b)=>strcmp($a['id'],$b['id']));
         return array_replace($base,['state'=>'RESOURCE_FAMILIES_OBSERVED','operations'=>$rows,

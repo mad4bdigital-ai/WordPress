@@ -1,10 +1,10 @@
 <?php
 /** Pure historical projection tests, no WordPress boot or live file import. */
 define('ABSPATH',__DIR__.'/');
-require dirname(__DIR__).'/includes/class-mad4b-scp-resource-host-evidence.php';
-require dirname(__DIR__).'/includes/class-mad4b-scp-progressive-operation-discovery.php';
+require dirname(__DIR__).'/includes/class-mad4b-company-resource-host-evidence.php';
+require dirname(__DIR__,2).'/mad4b-site-control-plane/includes/class-mad4b-scp-progressive-operation-discovery.php';
 function ck($v,$label){if(!$v)throw new RuntimeException($label);echo "PASS $label\n";}
-$c=MAD4B_SCP_Resource_Host_Evidence::class;
+$c=MAD4B_Company_Resource_Host_Evidence::class;
 function canon($v){if(is_object($v)){$a=get_object_vars($v);ksort($a,SORT_STRING);foreach($a as &$x)$x=canon($x);unset($x);return (object)$a;}if(is_array($v))return array_map('canon',$v);return $v;}
 function dg($v){return hash('sha256',json_encode(canon($v),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));}
 $id=['company'=>'fixture-source','environment'=>'staging','origin'=>'https://source.invalid','site_uuid'=>'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'];

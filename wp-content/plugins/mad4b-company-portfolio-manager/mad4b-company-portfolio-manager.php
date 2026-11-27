@@ -1570,6 +1570,15 @@ add_filter('mad4b_scp_dynamic_provider_manifests', static function ($items) {
     return $items;
 }, 20, 1);
 
+// Company reconciliation evidence is supplied only when the Core requests its
+// descriptive catalog. Keep the original reader permission and identity checks.
+add_filter('mad4b_scp_resource_evidence_observations', static function ($items) {
+    if (!is_array($items) || !MAD4B_Company_Portfolio_Manager_V1::staging()) return $items;
+    require_once __DIR__.'/includes/class-mad4b-company-resource-host-evidence.php';
+    $items[]=MAD4B_Company_Resource_Host_Evidence::observe();
+    return $items;
+}, 20, 1);
+
 // Original Company Bootstrap methods now live in Company Management.
 if (wp_get_environment_type() === 'staging') {
     require_once __DIR__ . '/includes/class-mad4b-company-bootstrap-contract.php';

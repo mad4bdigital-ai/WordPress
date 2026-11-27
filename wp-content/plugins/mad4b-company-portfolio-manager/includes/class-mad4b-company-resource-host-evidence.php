@@ -1,7 +1,7 @@
 <?php
 if(!defined('ABSPATH'))exit;
 /** Historical metadata only, from the existing protected host observation mount. */
-final class MAD4B_SCP_Resource_Host_Evidence {
+final class MAD4B_Company_Resource_Host_Evidence {
     private const MAX_BYTES=131072;
     private static function canonical($v){
         if(is_object($v)){

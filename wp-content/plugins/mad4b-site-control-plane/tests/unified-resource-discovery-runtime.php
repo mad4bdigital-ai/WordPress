@@ -9,7 +9,7 @@ class MAD4B_SCP_Policy {
 }
 function current_user_can($cap){return $cap==='manage_options'&&MAD4B_SCP_Policy::$allowed;}
 $GLOBALS['families']=[];
-function apply_filters($name,$value){return $name==='mad4b_scp_resource_family_declarations'?$GLOBALS['families']:$value;}
+function apply_filters($name,$value){if($name==='mad4b_scp_resource_evidence_observations')return $GLOBALS['evidence_providers']??$value;return $name==='mad4b_scp_resource_family_declarations'?$GLOBALS['families']:$value;}
 require dirname(__DIR__).'/includes/class-mad4b-scp-progressive-operation-discovery.php';
 $c=MAD4B_SCP_Progressive_Operation_Discovery::class;
 ck($c::resource_operation_catalog()['state']==='SOURCE_PERMISSION_REQUIRED','original admin and read required');
@@ -186,3 +186,27 @@ $GLOBALS['resource_abilities']['fixture/unknown-storage']=new ResourceBindingFix
 $items=array_column($c::catalog()['operations'],null,'target_ability_name');
 ck($items['fixture/future-storage']['metadata_storage_observation']['scope']==='single_key','Future exact declaration discovered without provider-name mapping');
 foreach(['fixture/mismatch-storage','fixture/read-storage','fixture/unknown-storage'] as $name)ck($items[$name]['metadata_storage_observation']===null,'Contradictory or unsupported declaration rejected '.$name);
+
+
+ // Generic provider ownership: Core must not import the Company Add-on or
+ // turn historical evidence into an executable operation.
+ $GLOBALS['families']=[$one];
+ $evidence=['id'=>'fixture-evidence:site','source_identity'=>'site','kind'=>'historical_environment_evidence',
+     'selector'=>'','planner'=>'','executor'=>'','capability_family'=>'host_resource_evidence',
+     'available'=>false,'capability_verified'=>false,'discovery_only'=>true,'authorizing'=>false,
+     'classification_overrides'=>['family'=>'environment_evidence','company'=>'fixture-target','environment'=>'staging']];
+ $provider=['state'=>'HISTORICAL_REVIEW_OBSERVED','rows'=>[$evidence],'authorizing'=>false,
+     'fresh_live_observation'=>false,'evidence_source_commit'=>str_repeat('a',40)];
+ $GLOBALS['evidence_providers']=[$provider];
+ $r=$c::resource_operation_catalog();
+ ck(count($r['operations'])===2&&$r['unified_host_review_observed'],'registered evidence provider discovered through generic hook');
+ ck($c::select($r,'',null,0,['company'=>'fixture-target'])['auto_selection']===null,'registered evidence cannot auto-dispatch');
+ $GLOBALS['evidence_providers']=[$provider,$provider];
+ ck(count($c::resource_operation_catalog()['operations'])===1,'duplicate evidence rejected without losing native declarations');
+ foreach(['available','authorizing','capability_verified','executor'] as $field){
+     $bad=$provider;$bad['rows'][0][$field]=$field==='executor'?'fixture_execute':true;
+     $GLOBALS['evidence_providers']=[$bad];
+     ck(count($c::resource_operation_catalog()['operations'])===1,'executable evidence rejected '.$field);
+ }
+ $GLOBALS['evidence_providers']=[];
+ ck(!$c::resource_operation_catalog()['unified_host_review_observed'],'absent addon remains unobserved');
