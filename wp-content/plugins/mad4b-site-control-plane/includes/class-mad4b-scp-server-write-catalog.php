@@ -28,6 +28,27 @@ trait MAD4B_SCP_Server_Write_Catalog {
 		return $result;
 	}
 
+	/** Discover already-reviewed central first-party operations from their original registry.
+	 * Do not absorb vendor adapters or change their certification requirements.
+	 * Catalog membership never creates an actor grant or bypasses execution checks.
+	 */
+	private static function native_central_write_candidates() {
+		if ( ! is_callable( array( 'MAD4B_Content_Hub', 'central_identity_ready' ) )
+			|| ! MAD4B_Content_Hub::central_identity_ready()
+			|| ! is_callable( array( 'MAD4B_SCP_Delegation_Mode', 'native_write_abilities' ) )
+			|| ! is_callable( array( 'MAD4B_SCP_Authorization', 'execution_boundary_verified' ) )
+			|| ! function_exists( 'wp_get_ability' ) ) return array();
+		$result = array();
+		foreach ( MAD4B_SCP_Delegation_Mode::native_write_abilities() as $name ) {
+			if ( ! is_string( $name ) || 0 !== strpos( $name, 'mad4b/' )
+				|| ! self::registered_mutation_ability( $name ) ) continue;
+			$ability = wp_get_ability( $name );
+			if ( ! is_object( $ability ) || ! MAD4B_SCP_Authorization::execution_boundary_verified( $ability ) ) continue;
+			$result[] = $name;
+		}
+		return array_values( array_unique( $result ) );
+	}
+
 	private static function core_write_candidates() {
 		$candidates = array_merge(
 			array(
@@ -143,7 +164,7 @@ trait MAD4B_SCP_Server_Write_Catalog {
 			&& MAD4B_Hub_Queue_Site_Health_Enqueue::site_enrolled() ) {
 			$candidates[] = MAD4B_Hub_Queue_Site_Health_Enqueue::ABILITY;
 		}
-		return array_values( array_unique( $candidates ) );
+		return array_values( array_unique( array_merge( $candidates, self::native_central_write_candidates() ) ) );
 	}
 
 	private static function registered_adapter_write_candidates() {
