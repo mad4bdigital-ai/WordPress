@@ -15,3 +15,6 @@ identity-options --scope company:environment calls the existing original Registr
 
 ## Registrar CLI alignment (2026-11-25)
 The active V3 Registrar CLI no longer advertises device-proof preparation (90424bb). The advisory retains the legacy protocol as historical, not a recommended bootstrap action. The central independent bootstrap is explicitly not verified by this interface. Existing signed registration validation and independent proof requirements are unchanged. No signer or authority is enrolled by this advisory.
+
+## Authority mode architecture review — 2026-11-27
+`identity-options` now includes `authority_mode_review`, a read-only design inventory distinguishing independent host authority, WordPress-native authority for existing native permissions, and hybrid use of the existing delegated WordPress principal and original host checks. The existing `MAD4B_SCP_Delegation_Mode` already supports delegated WordPress users and independent NHI principals. Principal authentication is not host release authorization. Proposed mode selection and scope inheritance require a reviewed trust-policy migration; this inventory cannot select, save, activate or dispatch a mode, override an explicit denial, or replace original proof. No automatic downgrade or grant creation.

@@ -125,6 +125,21 @@ def original_bootstrap_preflight():
         raise ValueError('ORIGINAL_BOOTSTRAP_SIGNATURE_EVIDENCE_INVALID')
     return result
 
+def authority_mode_review():
+    """Architecture review only; no mode selection or authorization side effects."""
+    return {
+        "contract":"mad4b.authority-mode-review.v1",
+        "current_host_policy_unchanged":True,
+        "modes":[
+            {"id":"independent","state":"EXISTING_HOST_AUTHORITY"},
+            {"id":"wordpress_native","state":"DESIGN_REVIEW_ONLY","existing_principal_model":"delegated_user","scope":"existing_native_wordpress_permissions"},
+            {"id":"hybrid","state":"DESIGN_REVIEW_ONLY","existing_principal_model":"delegated_user","scope":"existing_native_wordpress_permissions_and_original_host_gates"}],
+        "protected_host_operations_use_original_policy":True,
+        "automatic_fallback":False,
+        "activation_supported":False,
+        "authorization_conferred":False,
+        "dispatch_attempted":False}
+
 def identity_options(rows,scope,registrar):
     """Describe existing proofs and possible recovery routes; never approve one."""
     if scope not in rows:raise ValueError('EXACT_SCOPE_NOT_OBSERVED')
@@ -175,6 +190,7 @@ def main():
         if a.operation=='delegation-plan':result['delegation_review']=delegation_review(rows,a.scope,read_private(DELEGATION_POLICY))
         if a.operation=='identity-options':
             result['identity_options']=identity_options(rows,a.scope,original_owner_status())
+            result['authority_mode_review']=authority_mode_review()
             if a.scope=='mad4b-central:staging':
                 bootstrap=original_bootstrap_preflight()
                 result['identity_options']['bootstrap_preflight']=bootstrap

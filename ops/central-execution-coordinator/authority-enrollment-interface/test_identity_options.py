@@ -61,6 +61,14 @@ class Tests(unittest.TestCase):
         self.assertFalse(option['approval_receiver_verified'])
         self.assertFalse(option['authorization_conferred'])
         self.assertFalse(self.result()['guidance']['request_user_approval_now'])
+    def test_authority_modes_are_review_only(self):
+        review=m.authority_mode_review()
+        self.assertEqual([x['id'] for x in review['modes']],['independent','wordpress_native','hybrid'])
+        self.assertTrue(review['current_host_policy_unchanged'])
+        self.assertTrue(review['protected_host_operations_use_original_policy'])
+        for key in ('automatic_fallback','activation_supported','authorization_conferred','dispatch_attempted'):self.assertFalse(review[key])
+        self.assertEqual(review['modes'][1]['state'],'DESIGN_REVIEW_ONLY')
+        self.assertEqual(review['modes'][2]['state'],'DESIGN_REVIEW_ONLY')
     def test_wrong_registrar_rejected(self):
         self.reg['scope']='other:production'
         with self.assertRaises(ValueError):self.result()
