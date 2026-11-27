@@ -13,7 +13,7 @@ final class MAD4B_Transport_Package_Workflow_V1 {
   '_mad4b_transport_stages_v1','transport_price_policy',self::INPUTS_META];
  const STAGE_FIELDS=['key','label','day_offset','origin_term_id',
   'destination_term_id','return_to_origin','required','join',
-  'service_kind','price_policy','transport_ids'];
+  'service_kind','price_policy','transport_ids','pickup_point_type','pickup_point_ref_id','pickup_point_notes','dropoff_point_type','dropoff_point_ref_id','dropoff_point_notes'];
 
  public static function permitted():bool {
   return class_exists('MAD4B_Transport_Tour_Rate_Routing_V1')
@@ -96,11 +96,12 @@ final class MAD4B_Transport_Package_Workflow_V1 {
      foreach(MAD4B_Transport_Distance_Time_V1::VEHICLES as $vehicle){
       $input=['transportation_id'=>$id,'vehicle'=>$vehicle];
       if($native)$input+=['from_term_id'=>$from,'to_term_id'=>$to];
+      $sector=$item['geographic_sector']??null;if($sector)$input+=$sector['input'];
       $binding=MAD4B_Transport_Native_Cost_Inheritance_V1::identity($input);
       if(is_wp_error($binding)||!is_array($binding))continue;
       $fixed=null;$nativeRate=null;
       if($serviceDate!==''&&!$round&&in_array($kind,['transfer','any'],true)&&is_callable(['MAD4B_Transport_Cost_Bridge_V1','native_fixed_rate'])){
-       $nr=MAD4B_Transport_Cost_Bridge_V1::native_fixed_rate($input+['from_term_id'=>$from,'to_term_id'=>$to,'service'=>'transfer'],$binding,$serviceDate);
+       $nr=MAD4B_Transport_Cost_Bridge_V1::native_fixed_rate($input+['from_term_id'=>$from,'to_term_id'=>$to,'service'=>'transfer'],$binding,$serviceDate,$binding['geographic_segment']??null);
        if(is_wp_error($nr)){$priceReviews[$vehicle]=$nr->get_error_code();continue;}
        if(($nr['status']??'')==='native_fixed_rate_ready')$nativeRate=$nr;
       }
@@ -207,8 +208,8 @@ final class MAD4B_Transport_Package_Workflow_V1 {
     return new WP_Error('transport_package_or_stage_select_one_for_cost');
    $matching=self::candidates(array_merge($original,['transport_ids'=>[]]),$lang,$startDate);
    if(is_wp_error($matching))return $matching;
-   $allowed=[];
-   foreach($matching['draft_eligible'] as $c)$allowed[(int)$c['post_id']]=true;
+   $allowed=[];$sectorOptions=[];
+   foreach($matching['draft_eligible'] as $c){$pid=(int)$c['post_id'];$allowed[$pid]=true;if(!empty($c['geographic_sector']))$sectorOptions[$pid][]=$c['geographic_sector']['input'];}
    foreach($ids as $id){
     if(!isset($allowed[$id]))return new WP_Error('transport_package_source_not_draft_qualified');
     $selected[$id]=true;
@@ -227,14 +228,14 @@ final class MAD4B_Transport_Package_Workflow_V1 {
    }
    $row['transport_ids']=array_values($ids);
    $out[]=$row;
-   $joins[$key]=['join'=>$validated['join'],'ids'=>$ids,'day_offset'=>$validated['day_offset'],'origin_term_id'=>$validated['origin_term_id'],'destination_term_id'=>$validated['destination_term_id'],'return_to_origin'=>$validated['return_to_origin']];
+   $joins[$key]=['join'=>$validated['join'],'ids'=>$ids,'day_offset'=>$validated['day_offset'],'origin_term_id'=>$validated['origin_term_id'],'destination_term_id'=>$validated['destination_term_id'],'return_to_origin'=>$validated['return_to_origin'],'sector_options'=>$sectorOptions];
   }
   return ['stages'=>$out,'selected'=>array_keys($selected),'joins'=>$joins];
  }
  private static function checked_lines($raw,array $joins,array $selected,string $startDate='') {
   if(!is_array($raw)||!array_is_list($raw)||count($raw)>30)
    return new WP_Error('transport_package_cost_lines_invalid');
-  if(!$raw)return [];
+  if(!$raw){foreach($joins as $group)foreach($group['ids'] as $id)if(!empty($group['sector_options'][$id]))return new WP_Error('transport_package_cost_exact_sector_required');return [];}
   $selected=array_fill_keys($selected,true);
   $seen=[];$out=[];
   foreach($raw as $line){
@@ -251,6 +252,11 @@ final class MAD4B_Transport_Package_Workflow_V1 {
     $validKey=$group['join']==='OR'?$stage:$stage.'_'.$id;
     if($key===$validKey){
      if(array_key_exists('route_line_id',$line)&&(!empty($group['return_to_origin'])||!MAD4B_Transport_Cost_Bridge_V1::same_segment_terms($line,$group,'origin_term_id','destination_term_id')))return new WP_Error('transport_package_cost_stage_segment_mismatch');
+     $options=$group['sector_options'][$id]??[];
+     if($options){
+      $valid=false;foreach($options as $option){$match=true;foreach($option as $field=>$value)if(($line[$field]??null)!==$value){$match=false;break;}if($match){$valid=true;break;}}
+      if(!$valid)return new WP_Error('transport_package_cost_exact_sector_required');
+     }
      if(isset($line['day_offset'])&&(string)$line['day_offset']!==(string)$group['day_offset'])return new WP_Error('transport_package_cost_stage_day_mismatch');
      $line['day_offset']=$group['day_offset'];$belongs=true;break;}
    }
@@ -259,6 +265,7 @@ final class MAD4B_Transport_Package_Workflow_V1 {
    $seen[$key]=true;
    $out[]=$line;
   }
+  foreach($joins as $stage=>$group){foreach($group['sector_options'] as $id=>$options){if(!in_array($id,$group['ids'],true))continue;$requiredKey=$group['join']==='OR'?$stage:$stage.'_'.$id;if(!isset($seen[$requiredKey]))return new WP_Error('transport_package_cost_exact_sector_required');}}
   $estimate=MAD4B_Transport_Cost_Bridge_V1::evaluate([
    'context'=>'planning','travel_date'=>$startDate,'lines'=>$out]);
   if(is_wp_error($estimate))return $estimate;

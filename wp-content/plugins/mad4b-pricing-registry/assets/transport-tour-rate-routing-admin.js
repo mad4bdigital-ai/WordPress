@@ -29,10 +29,7 @@ function ready(){
     const terms=[['','Choose destination term']].concat(
       (cfg.terms||[]).map(t=>[String(t.term_id),t.name+' ('+t.slug+')'])
     );
-    const origins=[['','Select origin city']].concat(
-      (cfg.terms||[]).filter(t=>['cairo','aswan-gov','luxor'].includes(t.slug))
-        .map(t=>[String(t.term_id),t.name])
-    );
+    const origins=terms;
 
     const costForm=root.querySelector('[data-tr="cost-form"]');
     const costSelected=root.querySelector('[data-tr="cost-selected"]');
@@ -103,7 +100,7 @@ function ready(){
     }
     function refreshCostSource(){
       costSource.replaceChildren(new Option(
-        costAvailable.length?'Choose one stage/candidate':'No city-matched candidate yet',''));
+        costAvailable.length?'Choose one stage/candidate':'No qualified route candidate yet',''));
       costAvailable.forEach(item=>costSource.add(new Option(
         item.stageLabel+' · '+item.sourceKey+' · #'+item.sourceId,
         String(item.id))));
@@ -120,7 +117,7 @@ function ready(){
       table.append(heading);
       costLines.forEach((item,index)=>{
         const tr=document.createElement('tr');
-        for(const v of [item.stage_key,item.day_offset??0,'#'+item.transportation_id,item.vehicle,item.quantity]){
+        for(const v of [item.stage_key,item.day_offset??0,'#'+item.transportation_id+(item.route_line_id?' / Line #'+item.route_line_id:''),item.vehicle,item.quantity]){
           tr.append(h('td',v));
         }
         const action=h('td',''),btn=h('button','Remove');
@@ -141,8 +138,10 @@ function ready(){
         const qty=Number(costQty.value);
         const evidence=found.vehicleSources?.[costVehicle.value];
         if(!evidence)throw Error('Choose a qualified vehicle');
+        if(found.sectorInput&&costService.value!=='transfer')throw Error('Exact sector requires Transfer service');
+        const manualPair=costKm.value!==''||costMinutes.value!=='';
         const needsModel=evidence.preferred_source!=='fixed_route'||costService.value!=='transfer'||Number(costWait.value)!==0||Number(costTolls.value)!==0;
-        if((needsModel&&(!Number.isFinite(kms)||kms<.5||kms>5000||!Number.isFinite(mins)||mins<1||mins>20000))||
+        if((needsModel&&(!found.sectorInput||manualPair)&&(!Number.isFinite(kms)||kms<.5||kms>5000||!Number.isFinite(mins)||mins<1||mins>20000))||
           !Number.isInteger(qty)||qty<1||qty>20)
           throw Error('Enter valid km, driving minutes and whole vehicle count');
         const key=found.join==='AND'?
@@ -155,7 +154,8 @@ function ready(){
         costLines.push({
           stage_key:key,day_offset:found.dayOffset,transportation_id:found.sourceId,
           vehicle:costVehicle.value,service:costService.value,
-          road:costRoad.value,...(needsModel?{km:kms,drive_min:mins}:{}),
+          road:costRoad.value,...(needsModel&&(!found.sectorInput||manualPair)?{km:kms,drive_min:mins}:{}),
+          ...(found.sectorInput||{}),
           from_term_id:found.originId,to_term_id:found.destinationId,
           wait_min:wait,tolls:tolls,quantity:qty,night:false,peak:false
         });
@@ -283,7 +283,14 @@ function ready(){
       const price=select('Rate policy',[
         ['inquiry','Inquiry'],['included','Included'],['additional','Additional']
       ],value.price_policy||'inquiry');
-      const widgets=[key,label,day,origin,destination,kind,join,required,roundtrip,price];
+      const pointTypes=[['pending','Not specified'],['hotel','Property'],['airport','Airport'],['rail_station','Rail station'],['marina','Marina'],['meeting_point','Meeting point (manual)'],['custom','Custom (manual)']];
+      const pickupType=select('Pickup point type',pointTypes,value.pickup_point_type||'pending');
+      const pickupId=control('Pickup native reference ID','number',value.pickup_point_ref_id||'');pickupId[1].min='1';
+      const dropoffType=select('Dropoff point type',pointTypes,value.dropoff_point_type||'pending');
+      const dropoffId=control('Dropoff native reference ID','number',value.dropoff_point_ref_id||'');dropoffId[1].min='1';
+      const pickupNotes=control('Pickup notes','text',value.pickup_point_notes||'');
+      const dropoffNotes=control('Dropoff notes','text',value.dropoff_point_notes||'');
+      const widgets=[key,label,day,origin,destination,kind,join,required,roundtrip,price,pickupType,pickupId,dropoffType,dropoffId,pickupNotes,dropoffNotes];
       widgets.forEach(x=>fields.append(x[0]));
       el.append(heading,fields);
       const remove=document.createElement('button');
@@ -297,7 +304,7 @@ function ready(){
       });
       el.append(remove);stageHost.append(el);
       stages.push({el,widgets:[key[1],label[1],day[1],origin[1],
-        destination[1],kind[1],join[1],required[1],roundtrip[1],price[1]]});
+        destination[1],kind[1],join[1],required[1],roundtrip[1],price[1],pickupType[1],pickupId[1],dropoffType[1],dropoffId[1],pickupNotes[1],dropoffNotes[1]]});
       updateMode();return el;
     }
     function updateMode(){
@@ -324,7 +331,7 @@ function ready(){
           destination_term_id:Number(w[4].value||0),
           service_kind:w[5].value,join:w[6].value,
           required:w[7].checked,return_to_origin:w[8].checked,
-          price_policy:w[9].value
+          price_policy:w[9].value,pickup_point_type:w[10].value,pickup_point_ref_id:Number(w[11].value||0),dropoff_point_type:w[12].value,dropoff_point_ref_id:Number(w[13].value||0),pickup_point_notes:w[14].value,dropoff_point_notes:w[15].value
         }));
     }
     function group(title,items){
@@ -375,14 +382,14 @@ function ready(){
               stageLabel:row.stage.label,dayOffset:Number(row.stage.day_offset||0),join:row.join_operator,
               originId:Number(row.stage.origin_term_id||0),
               destinationId:Number(row.stage.destination_term_id||0),
-              vehicleSources:candidate.vehicle_price_sources||{}
+              vehicleSources:candidate.vehicle_price_sources||{},sectorInput:candidate.geographic_sector?.input||null
             });
           }
         }
         refreshCostSource();renderCostSelected();costResults.replaceChildren(
           h('p',costAvailable.length?
-            'Choose one matched source per OR stage. Enter distance and duration only for distance/time costing.':
-            'No city-matched sources found for costing.'));
+            'Choose one source and sector per OR stage. For exact sectors leave both distance fields empty to use Google, or enter both manually.':
+            'No qualified sources found for costing.'));
         result.replaceChildren(h('h4',
           data.mode==='simple'?'Simple OR alternatives preview':
           'Multi-stage AND / OR preview'));
@@ -394,7 +401,7 @@ function ready(){
           section.className='mad4b-tr-stage-result';
           section.append(h('h4',row.stage.label+' · Day '+row.stage.day_offset+
             ' · '+(row.service_date||'Date not selected')+' · '+row.join_operator));
-          section.append(group('City-level PDF matches (Draft candidates)',row.alternatives));
+          section.append(group('Qualified transport routes (Draft candidates)',row.alternatives));
           section.append(group('Needs route review',row.review_queue));
           if(row.required&&!row.candidate_count)
             section.append(h('p','Required stage has no route-confirmed candidate; review before generating a package.'));

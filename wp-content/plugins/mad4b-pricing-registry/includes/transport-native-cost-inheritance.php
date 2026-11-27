@@ -164,6 +164,18 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
   if(!$from||!$to||(!$exactSegment&&$canonical($from)===$canonical($to))||!in_array($canonical($from),$sets[0],true)||!in_array($canonical($to),$sets[1],true))return new WP_Error('native_road_route_direction_not_matched');
   return ['from_term_id'=>$from,'to_term_id'=>$to];
  }
+ public static function route_for_input(int $source,array $input):array|WP_Error {
+   $hasSector=array_key_exists('route_line_id',$input)||array_key_exists('route_from_point',$input)||array_key_exists('route_to_point',$input);
+   $segment=null;
+   if($hasSector){
+    if(!class_exists('MAD4B_Transport_Cost_Bridge_V1',false))return new WP_Error('transport_bridge_geographic_segment_invalid');
+    $segment=MAD4B_Transport_Cost_Bridge_V1::resolve_geographic_segment($source,$input);if(is_wp_error($segment))return $segment;
+    if(!$segment)return new WP_Error('transport_bridge_geographic_segment_invalid');
+   }
+   $route=self::route_scope($source,absint($input['from_term_id']??0),absint($input['to_term_id']??0),$segment!==null);
+  if(is_wp_error($route))return $route;
+  return $route+['geographic_segment'=>$segment];
+ }
  public static function identity(array $input) {
   $source=absint($input['transportation_id']??0);
   $rate=absint($input['transport_rate_id']??0);
@@ -193,15 +205,9 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
   if(!in_array($vehicle,MAD4B_Transport_Distance_Time_V1::VEHICLES,true))return new WP_Error('transportation_vehicle_selection_required');
   if($kind==='native_road'){
    $sourceRates=[$vehicle=>null];$raw=null;
-   $hasSector=array_key_exists('route_line_id',$input)||array_key_exists('route_from_point',$input)||array_key_exists('route_to_point',$input);
-   $segment=null;
-   if($hasSector){
-    if(!class_exists('MAD4B_Transport_Cost_Bridge_V1',false))return new WP_Error('transport_bridge_geographic_segment_invalid');
-    $segment=MAD4B_Transport_Cost_Bridge_V1::resolve_geographic_segment($source,$input);if(is_wp_error($segment))return $segment;
-    if(!$segment)return new WP_Error('transport_bridge_geographic_segment_invalid');
-   }
-   $route=self::route_scope($source,absint($input['from_term_id']??0),absint($input['to_term_id']??0),$segment!==null);
+   $route=self::route_for_input($source,$input);
    if(is_wp_error($route))return $route;
+   $segment=$route['geographic_segment']??null;unset($route['geographic_segment']);
   }else{
    if(!is_callable(['MAD4B_Transport_Self_Pricing_Controls_V1','verified_post_rates']))return new WP_Error('transportation_pdf_integrity_provider_unavailable');
    $sourceRates=MAD4B_Transport_Self_Pricing_Controls_V1::verified_post_rates($source);
