@@ -15,7 +15,7 @@ CENTRAL_HINT='php-wkgtkzta35wkkgouwt6ruljc'
 _CENTRAL_VERIFIED=None
 CONTRACT='mad4b.company.site-operations.v1'
 LOCK='/run/lock/mad4b-company-site-ops.lock'
-OPERATIONS={'site.binding.inspect','site.readiness.run','site.presentation.inspect','site.runtime.inspect','site.content.inspect'}
+OPERATIONS={'site.binding.inspect','site.readiness.run','site.presentation.inspect','site.runtime.inspect','site.content.inspect','site.authority.inspect'}
 MAX_JOBS=5
 RUN_PHP_USER='www-data'
 EXPECTED_CENTRAL_ORIGIN='https://tours.dev.mad4b.com'
@@ -24,6 +24,8 @@ VPS_MCP=pathlib.Path('/opt/mad4b-company-transport/registry-remote-v1/mcp_stdio_
 REMOTE_PHP="""$p=MAD4B_SCP_Site_Profile::status();echo wp_json_encode(["contract"=>"mad4b.company-site.remote-binding-readback.v1","site_uuid"=>(string)($p["site_uuid"]??""),"canonical_origin"=>untrailingslashit(home_url("/")),"environment"=>wp_get_environment_type(),"origin_match"=>(bool)($p["origin_match"]??false),"environment_match"=>(bool)($p["environment_match"]??false),"deployment_binding_match"=>(bool)($p["deployment_binding_match"]??false),"deployment_binding_configured"=>(bool)($p["deployment_binding_configured"]??false),"authority_ready"=>(bool)($p["authority_ready"]??false),"profile_revision"=>(int)($p["revision"]??0),"mutation_pending_audit"=>(bool)($p["mutation_pending_audit"]??false)]);"""
 
 CONTENT_PHP='$p=MAD4B_SCP_Site_Profile::status();$brand=class_exists("MAD4B_SCP_Brand_Core_Control_Loop")?MAD4B_SCP_Brand_Core_Control_Loop::publication_preflight(["operation"=>"publish","post_type"=>"tours-and-activities"]):new WP_Error("brand_core_not_installed");$loop=class_exists("MAD4B_Source_Content_Loop_V1")?MAD4B_Source_Content_Loop_V1::status():null;$neutral=class_exists("MAD4B_SCP_Context_Authority")?MAD4B_SCP_Context_Authority::review_queue():null;$neutral_count=0;$neutral_approved=0;if(is_array($neutral))foreach((array)($neutral["items"]??[]) as $asset){if(str_starts_with((string)($asset["title"]??""),"MAD4B Demo")){$neutral_count++;if(($asset["review_status"]??"")==="approved" && !empty($asset["review_binding_exact"]))$neutral_approved++;}}$prov=class_exists("MAD4B_SCP_Live_Acceptance_Observer")?MAD4B_SCP_Live_Acceptance_Observer::build_provenance_status():[];$state=["contract"=>"mad4b.company-site.content-readback.v1","site_uuid"=>(string)($p["site_uuid"]??""),"canonical_origin"=>untrailingslashit(home_url("/")),"environment"=>wp_get_environment_type(),"exact_site_binding"=>!empty($p["authority_ready"]),"source_loop_installed"=>is_array($loop),"source_loop_source_count"=>is_array($loop)?(int)($loop["count"]??0):0,"source_loop_reconciliation_required"=>is_array($loop)?!empty($loop["reconciliation_required"]):false,"source_loop_invalid_key_count"=>is_array($loop)?count((array)($loop["registry_inconsistencies"]??[])):0,"demo_mode"=>(string)($loop["default_authoring_brand_policy"]["mode"]??"site_brand_core"),"demo_source_scan_ready"=>!empty($loop["default_authoring_brand_policy"]["source_scan_ready"]),"brand_core_ready"=>is_array($brand)&&!empty($brand["ready"]),"brand_core_blocker"=>is_wp_error($brand)?$brand->get_error_code():"","neutral_asset_review_count"=>$neutral_count,"neutral_exact_approved"=>$neutral_approved,"provenance_ready"=>!empty($prov["runtime_manifest_match"])&&!empty($prov["manifest_valid"]),"provenance_mismatch_count"=>count((array)($prov["provenance_mismatch"]??[])),"remote_write_authorized"=>false,"review_tickets_issued"=>false];echo wp_json_encode($state,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);'
+
+AUTHORITY_PHP="$p=MAD4B_SCP_Site_Profile::status();\n$providers=['agent'=>['MAD4B_SCP_Agent_Registry','counts'],'grant'=>['MAD4B_SCP_Agent_Grant_Lifecycle','status'],'gates'=>['MAD4B_SCP_Governed_Runtime_Gates','status'],'approval'=>['MAD4B_SCP_Approval_Tickets','get']];\n$seen=[];foreach($providers as $key=>$provider)$seen[$key]=is_callable($provider);\n$gate=is_callable(['MAD4B_SCP_Policy','mutation_gate_status'])?MAD4B_SCP_Policy::mutation_gate_status():[];\n$native=is_callable(['MAD4B_Authority_Enrollment_Read_Interface','native_provider_inventory'])?MAD4B_Authority_Enrollment_Read_Interface::native_provider_inventory():[];\necho wp_json_encode(['contract'=>'mad4b.company-site.authority-readback.v1','site_uuid'=>(string)($p['site_uuid']??''),'canonical_origin'=>untrailingslashit(home_url('/')),'environment'=>wp_get_environment_type(),'summary'=>$seen+['remote_write'=>is_bool($gate['effective']??null)?$gate['effective']:null,'native_count'=>is_array($native['registered_abilities']??null)?count($native['registered_abilities']):null],'read_only'=>true,'authorization_conferred'=>false,'mutation_performed'=>false]);"
 
 class Blocked(Exception):
     def __init__(self,reason):super().__init__(reason)
@@ -173,7 +175,7 @@ def remote_wpcli(registry,route,root,args,timeout=60):
         raise Blocked('remote_wpcli_args_invalid')
     # This function can only be called with fixed, code-owned read-only
     # arguments. Mutation is *never* admitted by this remote branch.
-    if args!=['eval',REMOTE_PHP] and args!=['eval',CONTENT_PHP] and args!=['mad4b','presentation-browser-status'] and args!=['mad4b','readiness','plan'] and args!=['plugin','list','--format=json']:
+    if args!=['eval',REMOTE_PHP] and args!=['eval',CONTENT_PHP] and args!=['eval',AUTHORITY_PHP] and args!=['mad4b','presentation-browser-status'] and args!=['mad4b','readiness','plan'] and args!=['plugin','list','--format=json']:
         raise Blocked('remote_wpcli_not_readonly_allowlisted')
     command=shlex.join(['/usr/local/bin/wp','--path='+root,'--skip-themes',*args])
     try:
@@ -181,6 +183,25 @@ def remote_wpcli(registry,route,root,args,timeout=60):
         return json.loads(result)
     except (OSError,RuntimeError,ValueError,subprocess.TimeoutExpired) as exc:
         raise Blocked('remote_original_readback_unavailable_'+type(exc).__name__) from exc
+
+
+def authority_observation(row,state,remote=False):
+    contract='mad4b.company-site.authority-readback.v1'
+    if (not isinstance(state,dict) or state.get('contract')!=contract
+        or any(state.get(k)!=row.get(k) for k in ('site_uuid','canonical_origin','environment'))
+        or state.get('read_only') is not True or state.get('authorization_conferred') is not False
+        or state.get('mutation_performed') is not False):
+        raise Blocked('authority_readback_identity_unverified')
+    summary=state.get('summary')
+    keys=('agent','grant','gates','approval','remote_write','native_count')
+    if (not isinstance(summary,dict) or set(summary)!=set(keys)
+        or any(summary[k] is not None and type(summary[k]) is not bool for k in keys[:-1])
+        or (summary['native_count'] is not None and (type(summary['native_count']) is not int or not 0<=summary['native_count']<=1000))):
+        raise Blocked('authority_readback_shape_invalid')
+    if remote:contract='mad4b.company-site.remote-authority-readback.v1'
+    return 'COMPLETED',{'contract':contract,**{k:row[k] for k in ('site_uuid','canonical_origin','environment')},
+        'summary':{k:summary[k] for k in keys},'read_only':True,
+        'authorization_conferred':False,'mutation_performed':False},contract
 
 
 def remote_perform(row):
@@ -203,8 +224,11 @@ def remote_perform(row):
             'contract':'mad4b.company-site.remote-binding-readback.v1',
             **scope,'binding':binding},'mad4b.company-site.remote-binding-readback.v1'
     if not trusted:
+        if row['operation']=='site.authority.inspect':raise Blocked('REMOTE_SITE_PROFILE_UNREADY')
         return 'BLOCKED',{'contract':'mad4b.company-site.remote-readiness-plan.v1',
             **scope,'reason':'REMOTE_SITE_PROFILE_UNREADY'},'mad4b.company-site.remote-readiness-plan.v1'
+    if row['operation']=='site.authority.inspect':
+        return authority_observation(row,remote_wpcli(registry,route,root,['eval',AUTHORITY_PHP]),True)
     if row['operation']=='site.content.inspect':
         state=remote_wpcli(registry,route,root,['eval',CONTENT_PHP])
         if state.get('contract')!='mad4b.company-site.content-readback.v1' or any(
@@ -310,6 +334,8 @@ def perform(row):
     op=row['operation']
     if op=='site.binding.inspect':
         return 'COMPLETED',proof,'mad4b.company-site.binding-readback.v1'
+    if op=='site.authority.inspect':
+        return authority_observation(row,wp(name,['eval',AUTHORITY_PHP]))
     if op=='site.content.inspect':
         state=wp(name,['eval',CONTENT_PHP],75)
         if (state.get('contract')!='mad4b.company-site.content-readback.v1'
@@ -403,7 +429,8 @@ def advisory_diagnostic(row,state,data,contract):
     blockers=data.get('site_policy_blockers',data.get('readiness_blockers',data.get('blockers',[])))
     if not isinstance(blockers,list):blockers=[]
     if state=='COMPLETED':
-        finding=('RUNTIME_INSPECTED' if row['operation'] in ('site.runtime.inspect','site.content.inspect') else
+        finding=('AUTHORITY_INSPECTED' if row['operation']=='site.authority.inspect' else
+                 'RUNTIME_INSPECTED' if row['operation'] in ('site.runtime.inspect','site.content.inspect') else
                  'BINDING_VERIFIED' if row['operation']=='site.binding.inspect' else
                  'PRESENTATION_VERIFIED' if row['operation']=='site.presentation.inspect' else
                  'READINESS_COMPLETED')
@@ -419,9 +446,11 @@ def advisory_diagnostic(row,state,data,contract):
     elif state=='BLOCKED' and row['operation']=='site.readiness.run':
         finding='REMOTE_SITE_POLICY_BLOCKED'
     else:finding='STATUS_UNVERIFIED'
-    return {'route':route,'finding':finding,'site_binding_verified':site_binding_verified,
+    result={'route':route,'finding':finding,'site_binding_verified':site_binding_verified,
             'presentation_fresh':fresh if isinstance(fresh,bool) else None,
             'policy_blockers_count':min(100,len(blockers))}
+    if finding=='AUTHORITY_INSPECTED':result['authority_summary']=data['summary']
+    return result
 
 
 def main():

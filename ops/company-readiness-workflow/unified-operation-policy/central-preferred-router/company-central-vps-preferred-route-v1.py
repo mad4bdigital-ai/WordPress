@@ -24,6 +24,7 @@ VALID_OPS={
     'wordpress.wpcli.read':'read',
     'site.binding.inspect':'read',
     'site.runtime.inspect':'read',
+    'site.authority.inspect':'read',
     'site.content.inspect':'read',
     'fleet-intake.auto':'write',
     'fleet-intake.plan':'write',

@@ -39,4 +39,33 @@ class InventoryTests(TestCase):
         with patch.object(m,'source_containers',return_value=names),patch.object(m,'origin_proof',side_effect=probe):
             with self.assertRaisesRegex(m.Blocked,'local_wpcli_target_ambiguous'):
                 m.exact_container(row)
+class AuthorityObservationTests(TestCase):
+    def setUp(self):
+        self.row={'site_uuid':'target','canonical_origin':'https://example.test','environment':'production','operation':'site.authority.inspect'}
+        self.summary={'agent':True,'grant':True,'gates':True,'approval':True,'remote_write':False,'native_count':15}
+        self.evidence={'contract':'mad4b.company-site.authority-readback.v1',**{k:self.row[k] for k in ('site_uuid','canonical_origin','environment')},
+            'summary':self.summary,'read_only':True,'authorization_conferred':False,'mutation_performed':False}
+    def test_local_and_remote_evidence(self):
+        for remote in (False,True):
+            state,data,contract=m.authority_observation(self.row,self.evidence,remote)
+            self.assertEqual(state,'COMPLETED')
+            self.assertEqual(contract,'mad4b.company-site.'+('remote-' if remote else '')+'authority-readback.v1')
+            self.assertFalse(data['authorization_conferred'])
+            diag=m.advisory_diagnostic(self.row,state,data,contract)
+            self.assertEqual(diag['finding'],'AUTHORITY_INSPECTED')
+            self.assertEqual(diag['authority_summary'],self.summary)
+    def test_mismatch_and_claims_rejected(self):
+        for field,value in [('site_uuid','foreign'),('environment','staging'),('authorization_conferred',True),('mutation_performed',True),('read_only',False)]:
+            with self.subTest(field=field),self.assertRaisesRegex(m.Blocked,'authority_readback_identity_unverified'):
+                m.authority_observation(self.row,dict(self.evidence,**{field:value}))
+    def test_unexpected_summary_data_rejected(self):
+        with self.assertRaisesRegex(m.Blocked,'authority_readback_shape_invalid'):
+            m.authority_observation(self.row,dict(self.evidence,summary=dict(self.summary,unexpected='secret')))
+    def test_local_route_calls_only_fixed_read(self):
+        with patch.object(m,'exact_container',return_value=('fixture',{})),patch.object(m,'wp',return_value=self.evidence) as wp:
+            self.assertEqual(m.perform(self.row)[0],'COMPLETED')
+            wp.assert_called_once_with('fixture',['eval',m.AUTHORITY_PHP])
+    def test_unknown_inventory_not_zero(self):
+        state,data,_=m.authority_observation(self.row,dict(self.evidence,summary=dict(self.summary,native_count=None)))
+        self.assertEqual(state,'COMPLETED');self.assertIsNone(data['summary']['native_count'])
 if __name__=='__main__':main()

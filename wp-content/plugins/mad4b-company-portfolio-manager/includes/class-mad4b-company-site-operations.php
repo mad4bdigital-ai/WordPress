@@ -13,6 +13,7 @@ final class MAD4B_Company_Site_Operations_V1 {
         'site.binding.inspect' => 'Inspect exact Site Profile and deployment binding',
         'site.readiness.run' => 'Run existing authorized Content Readiness scan',
         'site.runtime.inspect' => 'Inspect Control Plane and Readiness operational capabilities',
+        'site.authority.inspect' => 'Inspect registered Agent, Grant, Runtime Gates and Approval providers',
         'site.content.inspect' => 'Inspect exact-site Source Loop, Brand Core, and governed publication blockers',
         'site.presentation.inspect' => 'Inspect Presentation Integrity browser evidence'
     ];
@@ -158,10 +159,19 @@ final class MAD4B_Company_Site_Operations_V1 {
     private static function receipt_diagnostic(array $candidate):?array {
         // Advisory-only status label, not a signed privilege or proof. Evidence
         // digest and the immutable host receipt remain the authoritative source.
+        $summary=$candidate['authority_summary']??null;
+        if(array_key_exists('authority_summary',$candidate)){
+            if(!is_array($summary)||array_keys($summary)!==['agent','grant','gates','approval','remote_write','native_count'])return null;
+            foreach(['agent','grant','gates','approval','remote_write'] as $key)
+                if(!is_bool($summary[$key])&&$summary[$key]!==null)return null;
+            if($summary['native_count']!==null&&(!is_int($summary['native_count'])||$summary['native_count']<0||$summary['native_count']>1000))return null;
+            if(($candidate['finding']??null)!=='AUTHORITY_INSPECTED')return null;
+            unset($candidate['authority_summary']);
+        }
         if(array_keys($candidate)!==['route','finding','site_binding_verified','presentation_fresh','policy_blockers_count'])return null;
         if(!in_array($candidate['route'],['local_wpcli','vps_client_mcp_cross_ssh','unavailable'],true))return null;
         if(!in_array($candidate['finding'],[
-            'BINDING_VERIFIED','BINDING_UNVERIFIED','PRESENTATION_VERIFIED','RUNTIME_INSPECTED',
+            'BINDING_VERIFIED','BINDING_UNVERIFIED','PRESENTATION_VERIFIED','RUNTIME_INSPECTED','AUTHORITY_INSPECTED',
             'PRESENTATION_EVIDENCE_NOT_VERIFIED','READINESS_COMPLETED',
             'READINESS_NOT_DUE','ORIGINAL_SIGNED_REMOTE_WRITE_REQUIRED',
             'REMOTE_SITE_POLICY_BLOCKED','REMOTE_SITE_PROFILE_UNREADY',
@@ -171,6 +181,7 @@ final class MAD4B_Company_Site_Operations_V1 {
             if(!is_bool($candidate[$key])&&$candidate[$key]!==null)return null;
         if(!is_int($candidate['policy_blockers_count'])||$candidate['policy_blockers_count']<0
             ||$candidate['policy_blockers_count']>100)return null;
+        if($summary!==null)$candidate['authority_summary']=$summary;
         return $candidate;
     }
     public static function receipt(string $request_id,string $expected_sha,string $state,
@@ -185,6 +196,8 @@ final class MAD4B_Company_Site_Operations_V1 {
                 'mad4b.company-site.remote-readiness-plan.v1',
                 'mad4b.company-site.remote-readiness-run.v1',
                 'mad4b.company-site.runtime-readback.v1',
+                'mad4b.company-site.authority-readback.v1',
+                'mad4b.company-site.remote-authority-readback.v1',
                 'mad4b.company-site.content-readback.v1',
                 'mad4b.company-site.remote-content-readback.v1',
                 'mad4b.company-site.remote-presentation-readback.v1',
@@ -206,6 +219,9 @@ final class MAD4B_Company_Site_Operations_V1 {
                     'mad4b.company-site.remote-readiness-plan.v1'=>['NOT_DUE','BLOCKED'],
                     'mad4b.company-site.remote-readiness-run.v1'=>['COMPLETED']],
                 'site.runtime.inspect'=>['mad4b.company-site.runtime-readback.v1'=>['COMPLETED']],
+                'site.authority.inspect'=>[
+                    'mad4b.company-site.authority-readback.v1'=>['COMPLETED'],
+                    'mad4b.company-site.remote-authority-readback.v1'=>['COMPLETED']],
                 'site.content.inspect'=>[
                     'mad4b.company-site.content-readback.v1'=>['COMPLETED','BLOCKED'],
                     'mad4b.company-site.remote-content-readback.v1'=>['COMPLETED','BLOCKED']],
@@ -228,6 +244,7 @@ final class MAD4B_Company_Site_Operations_V1 {
             if($diagnostic){
                 $safe=self::receipt_diagnostic($diagnostic);
                 if($safe===null)return ['state'=>'RECEIPT_DIAGNOSTIC_INVALID'];
+                if(isset($safe['authority_summary'])&&($r['operation']!=='site.authority.inspect'||$state!=='COMPLETED'))return ['state'=>'RECEIPT_DIAGNOSTIC_INVALID'];
                 $r['diagnostic']=$safe;
                 if($safe['route']==='vps_client_mcp_cross_ssh')$r['host_local_only']=false;
             }

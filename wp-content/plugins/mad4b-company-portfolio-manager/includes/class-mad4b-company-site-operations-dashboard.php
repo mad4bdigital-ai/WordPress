@@ -7,6 +7,7 @@ final class MAD4B_Company_Site_Operations_Dashboard_V1 {
     private const LABELS=[
         'site.binding.inspect'=>['Site binding','Verify the site UUID, hostname, environment and deployment binding.','Verify binding'],
         'site.runtime.inspect'=>['Runtime capabilities','Inspect site binding, Control Plane and Readiness capability without scanning images or content.','Inspect runtime'],
+        'site.authority.inspect'=>['Authority Management','Read registered Agent, Grant, Runtime Gates and Approval providers on this exact site. No permissions are changed.','Inspect authority'],
         'site.content.inspect'=>['Content & Brand Core','Check source-loop integrity, neutral demo policy, Brand Core approvals and publication readiness for this exact company/site.','Inspect content'],
         'site.readiness.run'=>['Content Readiness','Run the site-owned readiness workflow when due and authorized.','Request readiness'],
     ];
@@ -20,6 +21,7 @@ final class MAD4B_Company_Site_Operations_Dashboard_V1 {
         'BINDING_UNVERIFIED'=>'Site binding requires reconciliation',
         'PRESENTATION_VERIFIED'=>'Fresh presentation evidence available',
         'RUNTIME_INSPECTED'=>'Site operational capabilities verified without content scanning',
+        'AUTHORITY_INSPECTED'=>'Original authority providers inspected; availability is not authorization',
         'PRESENTATION_EVIDENCE_NOT_VERIFIED'=>'Remote Presentation Integrity evidence is unavailable or stale',
         'READINESS_COMPLETED'=>'Readiness scan completed',
         'READINESS_NOT_DUE'=>'Readiness has already run within its scheduling window',
@@ -95,7 +97,7 @@ final class MAD4B_Company_Site_Operations_Dashboard_V1 {
                 'evidence'=>(string)($item['evidence_sha256']??''),
                 'result_contract'=>(string)($item['result_contract']??''),
                 'diagnostic'=>array_intersect_key((array)($item['diagnostic']??[]),array_flip(
-                    ['finding','site_binding_verified','presentation_fresh','policy_blockers_count'])),
+                    ['finding','site_binding_verified','presentation_fresh','policy_blockers_count','authority_summary'])),
             ];
             $filtered[]=$record;
         }
@@ -218,6 +220,15 @@ final class MAD4B_Company_Site_Operations_Dashboard_V1 {
             echo '<header><h3>'.esc_html($labels[0]).'</h3><span class="mad4b-so-current-state">'.($row?self::pill($status):'<span class="mad4b-so-pill mad4b-so-pill--unknown">Not checked</span>').'</span></header>';
             echo '<p class="mad4b-so-operation-desc">'.esc_html($labels[1]).'</p>';
             echo '<p class="mad4b-so-guide">'.esc_html($row?$row['guidance']:'Choose this operation to request its first exact-target readback.').'</p>';
+            if($operation==='site.authority.inspect'&&isset($row['diagnostic']['authority_summary'])){
+                $summary=$row['diagnostic']['authority_summary'];
+                echo '<div class="mad4b-so-operation-meta">';
+                foreach(['agent'=>'Agent Registry','grant'=>'Grant Lifecycle','gates'=>'Runtime Gates','approval'=>'Approval Provider','remote_write'=>'Governed mutation gate'] as $key=>$label){
+                    $v=$summary[$key]??null;
+                    echo '<span>'.esc_html($label).'</span><strong>'.esc_html($v===null?'Unknown':($v?'Observed / enabled':'Not observed / disabled')).'</strong>';
+                }
+                echo '<span>Native registered abilities</span><strong>'.esc_html($summary['native_count']===null?'Unknown':(string)$summary['native_count']).'</strong></div>';
+            }
             echo '<div class="mad4b-so-operation-meta"><span>Last result</span><strong>'.($row?self::esc_date($row['finished_at']?:$row['requested_at']):'Not checked').'</strong>';
             echo '<span>Execution route</span><strong>'.esc_html($row['route']??'Verified when dispatched').'</strong></div>';
             echo '<form class="mad4b-so-run" method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
