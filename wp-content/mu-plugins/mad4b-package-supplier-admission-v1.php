@@ -204,11 +204,16 @@ final class MAD4B_Package_Supplier_Admission_V1 {
     }
     /** Prepare intake of an already-issued receipt. Never issue or sign one here. */
     public static function receiptIntakePreview(int $tour,int $tier,string $departure,string $stageKey,array $receipt):array|WP_Error {
+        $result=self::receiptIntakePlan($tour,$tier,$departure,$stageKey,$receipt);
+        return is_wp_error($result)?$result:$result['preview'];
+    }
+    private static function receiptIntakePlan(int $tour,int $tier,string $departure,string $stageKey,array $receipt):array|WP_Error {
         if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('stay_intake_forbidden');
         $guard='MAD4B_Package_Stage_Rate_Guard_V1';
         if(!is_callable([$guard,'hotelReceiptReview'])||!is_callable([$guard,'nonHotelStageReview'])||!is_callable([$guard,'nonHotelAssignmentReview']))return new WP_Error('stay_intake_native_provider_missing');
         if($guard::canonicalTour($tour)!==$tour||$guard::canonicalTier($tier)!==$tier||!$guard::applies($tour)||!self::receiptDate($departure))return new WP_Error('stay_intake_source_scope_invalid');
         $plan=get_post_meta($tour,$guard::SOURCE,true);$links=get_post_meta($tour,self::LINK_META,true);
+        if(get_post_meta($tour,$guard::SOURCE,false)!==[$plan]||get_post_meta($tour,self::LINK_META,false)!==[$links])return new WP_Error('stay_intake_storage_review_required');
         if(!is_array($plan)||($plan['schema']??null)!=='mad4b.package-accommodation-source-plan.v1')return new WP_Error('stay_intake_source_scope_invalid');
         $stages=self::sourceStages($tour,$plan,$links);if(is_wp_error($stages))return $stages;
         if(($links['checkout_ready']??false)!==false)return new WP_Error('stay_intake_source_scope_invalid');
@@ -235,8 +240,25 @@ final class MAD4B_Package_Supplier_Admission_V1 {
         // Preview binds the exact original records, not an arbitrary client-supplied replacement.
         if(get_post_meta($tour,$guard::SOURCE,true)!==$plan||get_post_meta($tour,self::LINK_META,true)!==$links)return new WP_Error('stay_intake_source_changed');
         $next=$links;foreach($next['bindings'] as &$binding)if(($binding['stage_key']??null)===$stageKey){$binding['supplier_cost_receipts_by_service_date']=$candidate['supplier_cost_receipts_by_service_date'];break;}unset($binding);
-        $out=['contract'=>'mad4b.supplier-receipt-intake-preview.v1','tour_id'=>$tour,'tier_id'=>$tier,'departure'=>$departure,'stage_key'=>$stageKey,'service_date'=>$service,'cohort'=>$cohort,'source_sha256'=>hash('sha256',wp_json_encode([$plan,$links])),'receipt_sha256'=>hash('sha256',wp_json_encode($receipt)),'next_binding_sha256'=>hash('sha256',wp_json_encode($next)),'unchanged'=>$next===$links,'receipt_verified'=>true,'commercially_approved'=>false,'checkout_ready'=>false];
-        $out['preview_sha256']=hash('sha256',wp_json_encode($out));return $out;
+        $out=['contract'=>'mad4b.supplier-receipt-intake-preview.v1','tour_id'=>$tour,'tier_id'=>$tier,'departure'=>$departure,'stage_key'=>$stageKey,'service_date'=>$service,'cohort'=>$cohort,'source_sha256'=>hash('sha256',wp_json_encode([$plan,$links])),'receipt_sha256'=>hash('sha256',wp_json_encode($receipt)),'next_binding_sha256'=>hash('sha256',wp_json_encode($next)),'verification_sha256'=>hash('sha256',wp_json_encode([$row,$assignment??null])),'unchanged'=>$next===$links,'receipt_verified'=>true,'commercially_approved'=>false,'checkout_ready'=>false];
+        $out['preview_sha256']=hash('sha256',wp_json_encode($out));return ['preview'=>$out,'source'=>$plan,'previous'=>$links,'next'=>$next];
+    }
+    /** Persist only a freshly verified externally issued receipt, using the original binding field. */
+    public static function receiptIntakeApply(int $tour,int $tier,string $departure,string $stageKey,array $receipt,string $expected):array|WP_Error {
+        if(!preg_match('/^[a-f0-9]{64}$/D',$expected)||!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('stay_intake_forbidden');
+        $lock='mad4b_package_receipt_intake_'.$tour;
+        if(!add_option($lock,'locked','',false))return new WP_Error('stay_intake_busy');
+        try {
+            $prepared=self::receiptIntakePlan($tour,$tier,$departure,$stageKey,$receipt);if(is_wp_error($prepared))return $prepared;
+            $preview=$prepared['preview'];if(!hash_equals($expected,$preview['preview_sha256']))return new WP_Error('stay_intake_preview_changed');
+            $guard='MAD4B_Package_Stage_Rate_Guard_V1';
+            if(get_post_status($tour)!=='publish'||get_post_meta($tour,$guard::SOURCE,false)!==[$prepared['source']]||get_post_meta($tour,self::LINK_META,false)!==[$prepared['previous']])return new WP_Error('stay_intake_source_changed');
+            if(!$preview['unchanged']){
+                $ok=update_post_meta($tour,self::LINK_META,wp_slash($prepared['next']),$prepared['previous']);
+                if(!$ok||get_post_meta($tour,self::LINK_META,false)!==[$prepared['next']])return new WP_Error('stay_intake_readback_failed');
+            }
+            return ['status'=>$preview['unchanged']?'unchanged':'receipt_recorded','tour_id'=>$tour,'stage_key'=>$stageKey,'service_date'=>$preview['service_date'],'cohort'=>$preview['cohort'],'receipt_sha256'=>$preview['receipt_sha256'],'receipt_verified'=>true,'commercially_approved'=>false,'checkout_ready'=>false];
+        }finally{delete_option($lock);}
     }
     public static function inspect(int $tour,string $date,string $currency='EGP',
         int $adults=2,int $children=0,int $infants=0):array|WP_Error {
