@@ -214,3 +214,67 @@ class PublisherCreatePreflight(unittest.TestCase):
         (self.target/'new.py').write_text('unexpected')
         with self.assertRaises(ValueError):
             txn.verify_mixed_recovery_record_candidate(record,plan,self.catalog)
+
+    @unittest.skipUnless(__import__('os').geteuid()==0,'root-owned isolated journal fixture')
+    def test_interrupted_mixed_batch_reconciles_actual_file_effects(self):
+        import os
+        from pathlib import Path
+        import native_host_source_transaction as txn
+        import native_host_source_readback as rb
+        import host_source_create_filesystem as fs
+        import host_source_create_recovery as recovery
+        self.target.chmod(0o700)
+        journal=self.base/'journal';journal.mkdir(mode=0o700)
+        plan=self.cli('host-plan',self.mixed_req())
+        record=txn.mixed_recovery_record_candidate(plan,self.catalog)
+        path=txn.checked_journal(journal,plan)
+        txn.new_intent(path,owner.canon(record))
+        record=rb.read_private_json(path,journal)
+        row=plan['replace_plan']['files'][0]
+        backup=record['replace_backups'][row['target']]
+        create_row=plan['create_plan']['files'][0]
+        target=self.target/row['target']
+        fd=os.open(self.target,os.O_RDONLY|os.O_DIRECTORY)
+        jfd=os.open(journal,os.O_RDONLY|os.O_DIRECTORY)
+        self.addCleanup(os.close,fd);self.addCleanup(os.close,jfd)
+        self.assertEqual(rb.observe_replacement_recovery(target,row,backup)['state'],
+                         'ORIGINAL_BYTES_OBSERVED')
+        self.assertEqual(recovery.observe(fd,jfd,plan['plan_sha256'],create_row['target'],
+                         create_row['source_sha256'])['reason'],'PREPARED_RECORD_UNAVAILABLE')
+        data=(self.repo/create_row['source']).read_bytes()
+        fs._atomic_create(fd,create_row['target'],data,create_row['source_sha256'],
+                         journal_fd=jfd,plan_sha256=plan['plan_sha256'])
+        # Stop between CREATE and REPLACE; no completion result exists.
+        observed=recovery.observe(fd,jfd,plan['plan_sha256'],create_row['target'],
+                                  create_row['source_sha256'])
+        self.assertEqual(observed['state'],'EXPECTED_TARGET_OBSERVED')
+        self.assertFalse(observed['automatic_retry_allowed'])
+        self.assertEqual(rb.observe_replacement_recovery(target,row,backup)['state'],
+                         'ORIGINAL_BYTES_OBSERVED')
+        with self.assertRaisesRegex(txn.HostTransactionDenied,'RECOVERY_REQUIRED_EXISTING_INTENT'):
+            txn.checked_journal(journal,plan)
+        txn.atomic(self.target,Path(row['target']),(self.repo/row['source']).read_bytes(),
+                   backup['mode'])
+        self.assertEqual(rb.observe_replacement_recovery(target,row,backup)['state'],
+                         'EXPECTED_REPLACEMENT_OBSERVED')
+        target.write_text('concurrent fixture')
+        observed=rb.observe_replacement_recovery(target,row,backup)
+        self.assertEqual(observed['state'],'RECOVERY_REQUIRED')
+        self.assertFalse(observed['automatic_retry_allowed'])
+        self.assertEqual(target.read_text(),'concurrent fixture')
+
+    @unittest.skipUnless(__import__('os').geteuid()==0,'root-owned isolated journal fixture')
+    def test_replacement_recovery_rejects_backup_or_mode_drift(self):
+        import native_host_source_transaction as txn
+        import native_host_source_readback as rb
+        self.target.chmod(0o700)
+        plan=self.cli('host-plan',self.mixed_req())
+        record=txn.mixed_recovery_record_candidate(plan,self.catalog)
+        row=plan['replace_plan']['files'][0]
+        backup=record['replace_backups'][row['target']]
+        target=self.target/row['target']
+        self.assertEqual(rb.observe_replacement_recovery(target,row,
+                         dict(backup,data_b64='AAAA'))['reason'],'PREPARED_BACKUP_INVALID')
+        target.chmod(0o600 if backup['mode']!=0o600 else 0o640)
+        self.assertEqual(rb.observe_replacement_recovery(target,row,backup)['reason'],
+                         'LIVE_METADATA_OR_IDENTITY_CHANGED')

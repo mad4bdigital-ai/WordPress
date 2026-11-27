@@ -30,6 +30,49 @@ def read_private_json(path:Path,root:Path)->dict:
     return value
 
 
+def observe_replacement_recovery(path:Path,row:dict,backup:dict)->dict:
+    """Classify an interrupted replacement, never authorize a retry or restore.
+
+    Caller must supply the original validated plan row and prepared backup,
+    and hold the original owner lock for coherent observation.
+    """
+    result={'state':'RECOVERY_REQUIRED','read_only':True,
+            'automatic_retry_allowed':False,'publication_authorized':False}
+    try:
+        if (set(row)!={'source','target','expected_before_sha256','source_sha256','changed'}
+            or set(backup)!={'sha256','data_b64','mode','uid','gid'}
+            or not all(isinstance(row[k],str) and owner.SHA.fullmatch(row[k])
+                       for k in ('expected_before_sha256','source_sha256'))
+            or type(row['changed']) is not bool
+            or row['changed']!=(row['expected_before_sha256']!=row['source_sha256'])
+            or backup['sha256']!=row['expected_before_sha256']
+            or backup['uid']!=0 or backup['gid']!=0
+            or type(backup['mode']) is not int
+            or owner.digest(base64.b64decode(backup['data_b64'],validate=True))!=backup['sha256']):
+            return {**result,'reason':'PREPARED_BACKUP_INVALID'}
+        owner.root_owned(path,file=True)
+        before=path.stat()
+        if before.st_size>owner.MAX_BYTES:
+            return {**result,'reason':'LIVE_FILE_TOO_LARGE'}
+        raw=path.read_bytes()
+        after=path.stat()
+        def stamp(m):
+            return (m.st_dev,m.st_ino,m.st_size,m.st_mtime_ns,m.st_ctime_ns,
+                    m.st_mode,m.st_uid,m.st_gid,m.st_nlink)
+        if (stamp(before)!=stamp(after) or len(raw)!=before.st_size
+            or stat.S_IMODE(after.st_mode)!=backup['mode']
+            or after.st_uid!=backup['uid'] or after.st_gid!=backup['gid']):
+            return {**result,'reason':'LIVE_METADATA_OR_IDENTITY_CHANGED'}
+        actual=owner.digest(raw)
+        if actual==backup['sha256']:
+            return {**result,'state':'ORIGINAL_BYTES_OBSERVED','reason':'MATCHES_PREIMAGE'}
+        if actual==row['source_sha256']:
+            return {**result,'state':'EXPECTED_REPLACEMENT_OBSERVED','reason':'MATCHES_POSTIMAGE'}
+        return {**result,'reason':'LIVE_BYTES_DIFFER_FROM_BOTH'}
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,owner.HostSourceDenied):
+        return {**result,'reason':'OBSERVATION_UNAVAILABLE_OR_INVALID'}
+
+
 def independent_readback(plan:dict,catalog:dict,root:Path,nonce:str)->dict:
     txn.private_receipts(root)
     if not isinstance(nonce,str) or not txn.NONCE.fullmatch(nonce):
