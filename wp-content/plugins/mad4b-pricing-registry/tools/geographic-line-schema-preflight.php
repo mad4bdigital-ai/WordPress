@@ -34,6 +34,16 @@ final class MAD4B_Geographic_Line_Schema_Preflight_V1 {
   else{$f=$fields[$index];if(($f['type']??'')!=='posts'||empty($f['is_multiple'])||array_values(array_unique((array)($f['search_post_type']??[])))!==$lineTypes)return new WP_Error('geographic_schema_existing_contract_conflict');$state='already_present';}
   return ['post_type'=>'transportations','state'=>$state,'old_count'=>count($names),'new_count'=>count($fields),'fields'=>$fields,'legacy_required_fields_unchanged'=>true,'write_performed'=>false];
  }
+ public static function rate_plan(array $fields,array $lineTypes):array|WP_Error {
+  $names=array_column($fields,'name');if(count($names)!==count($fields)||count(array_unique($names))!==count($names))return new WP_Error('geographic_schema_field_identity_ambiguous');
+  foreach(['source_post_id'=>'posts','trans_from_term_id'=>'select','trans_to_term_id'=>'select'] as $name=>$type){$i=array_search($name,$names,true);if($i===false||($fields[$i]['type']??'')!==$type)return new WP_Error('geographic_schema_native_field_missing');}
+  $lineTypes=array_values(array_intersect(array_keys(MAD4B_Geographic_Route_Registry_V1::LINES),$lineTypes));if(!$lineTypes)return new WP_Error('geographic_schema_line_types_missing');
+  $used=[];$walk=static function(array $rows)use(&$walk,&$used){foreach($rows as $row){if(isset($row['id'])&&is_numeric($row['id']))$used[]=(int)$row['id'];if(is_array($row['repeater-fields']??null))$walk($row['repeater-fields']);}};$walk($fields);
+  $name=MAD4B_Geographic_Route_Registry_V1::RATE_LINE_FIELD;$index=array_search($name,$names,true);$state='append';
+  if($index===false)$fields[]=['name'=>$name,'title'=>'Geographic Line / Route Scope','type'=>'posts','object_type'=>'field','options_source'=>'manual','is_multiple'=>false,'search_post_type'=>$lineTypes,'width'=>'100%','id'=>max(array_merge([0],$used))+1,'description'=>'Optional exact line for a directional sector. Must belong to Related Transportation. Leave empty for existing unscoped rates. Sector cost requires one exact From and To destination.'];
+  else{$f=$fields[$index];if(($f['type']??'')!=='posts'||!empty($f['is_multiple'])||array_values(array_unique((array)($f['search_post_type']??[])))!==$lineTypes)return new WP_Error('geographic_schema_existing_contract_conflict');$state='already_present';}
+  return ['post_type'=>'transport-rates','state'=>$state,'old_count'=>count($names),'new_count'=>count($fields),'fields'=>$fields,'legacy_required_fields_unchanged'=>true,'write_performed'=>false];
+ }
  public static function discover():array|WP_Error {
   global $wpdb;$table=$wpdb->prefix.'jet_post_types';$out=[];
   foreach(array_keys(MAD4B_Geographic_Route_Registry_V1::LINES) as $type){
@@ -54,6 +64,14 @@ final class MAD4B_Geographic_Line_Schema_Preflight_V1 {
    $relation=self::transport_plan($fields,array_column($out,'post_type'));if(is_wp_error($relation))return $relation;
    $relation['schema_id']=(int)$rows[0]['id'];$relation['before_sha256']=hash('sha256',$raw);$relation['after_sha256']=hash('sha256',serialize($relation['fields']));unset($relation['fields']);
   }
-  return ['status'=>'read_only_preflight','schemas'=>$out,'transportation_relation_schema'=>$relation,'schema_mutated'=>false,'post_meta_mutated'=>false];
+  $rate=null;$rows=$wpdb->get_results($wpdb->prepare("SELECT id,slug,status,meta_fields FROM {$table} WHERE slug=%s",'transport-rates'),ARRAY_A);
+  if(!is_array($rows))return new WP_Error('geographic_schema_discovery_failed');
+  if($rows){
+   if(count($rows)!==1||$rows[0]['status']!=='publish')return new WP_Error('geographic_schema_native_owner_ambiguous');
+   $raw=(string)$rows[0]['meta_fields'];$fields=maybe_unserialize($raw);if(!is_array($fields))return new WP_Error('geographic_schema_native_fields_invalid');
+   $rate=self::rate_plan($fields,array_column($out,'post_type'));if(is_wp_error($rate))return $rate;
+   $rate['schema_id']=(int)$rows[0]['id'];$rate['before_sha256']=hash('sha256',$raw);$rate['after_sha256']=hash('sha256',serialize($rate['fields']));unset($rate['fields']);
+  }
+  return ['status'=>'read_only_preflight','schemas'=>$out,'transportation_relation_schema'=>$relation,'transport_rate_scope_schema'=>$rate,'schema_mutated'=>false,'post_meta_mutated'=>false];
  }
 }

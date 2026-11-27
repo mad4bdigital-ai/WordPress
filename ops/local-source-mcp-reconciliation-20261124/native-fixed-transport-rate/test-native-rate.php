@@ -54,3 +54,18 @@ $meta[20]['_mad4b_transport_stages_v1'][0]['destination_term_id']=2;$meta[20]['_
 unset($meta[20]['_mad4b_transport_stages_v1']);$meta[20]['_mad4b_transport_component_cost_inputs_v1']=[$sectorInput];
 ck(is_array($packageRun($sectorInput)),'simple saved package resolves exact sector');
 unset($meta[20]['_mad4b_transport_component_cost_inputs_v1']);ck($packageRun($sectorInput)->get_error_code()==='transport_bridge_saved_stage_segment_mismatch','unsaved simple sector rejected');
+ck($n::exact_reference_id(['2'])===2&&$n::exact_reference_id('2')===2,'native scalar and singleton JetEngine references');
+foreach([['1','2'],[],['x'=>2],true,2.0,'2.5','-2','99999999999999999999999'] as $bad)ck($n::exact_reference_id($bad)===0,'invalid or ambiguous reference rejected '.json_encode($bad));
+$meta[40]['trans_from_term_id']=['1'];$meta[40]['trans_to_term_id']=['2'];$meta[40]['trans_route_line_id_v1']=['50'];
+$r=$runSector();ck(is_array($r)&&$r['lines'][0]['selected_price_source']==='fixed_route','singleton JetEngine endpoints and line scope match');
+$r=$runSector('2026-12-12',['transport_rate_id'=>40]);ck(is_array($r)&&$r['lines'][0]['transport_rate_id']===40,'explicit singleton scope accepted');
+$meta[40]['trans_from_term_id']=['1','3'];ck($runSector()->get_error_code()==='transport_bridge_segment_distance_time_required','ambiguous From cannot resolve to term one');
+ck($runSector('2026-12-12',['transport_rate_id'=>40])->get_error_code()==='transport_bridge_rate_segment_scope_mismatch','ambiguous explicit rate scope rejected');
+$meta[40]['trans_from_term_id']=['1'];$meta[40]['trans_to_term_id']=['2','3'];ck($runSector()->get_error_code()==='transport_bridge_segment_distance_time_required','ambiguous To cannot match fixed sector');
+$meta[40]['trans_to_term_id']=['2'];$meta[40]['source_post_id']=[10,20];ck($runSector()->get_error_code()==='transport_bridge_segment_distance_time_required','ambiguous rate source rejected');$meta[40]['source_post_id']=10;
+require dirname(__DIR__,3).'/wp-content/plugins/mad4b-pricing-registry/tools/geographic-line-schema-preflight.php';
+$schema=MAD4B_Geographic_Line_Schema_Preflight_V1::class;
+$fields=[['name'=>'source_post_id','type'=>'posts','id'=>1],['name'=>'trans_from_term_id','type'=>'select','is_multiple'=>true,'id'=>2],['name'=>'trans_to_term_id','type'=>'select','is_multiple'=>true,'id'=>3]];
+$p=$schema::rate_plan($fields,['train_line','shared-vehicle-lines']);ck($p['new_count']===4&&array_slice($p['fields'],0,3)===$fields&&!$p['fields'][3]['is_multiple'],'rate schema preserves existing source and endpoints');
+ck($schema::rate_plan($p['fields'],['train_line','shared-vehicle-lines'])['state']==='already_present','rate scope schema idempotent');
+$p['fields'][3]['is_multiple']=true;ck(is_wp_error($schema::rate_plan($p['fields'],['train_line','shared-vehicle-lines'])),'incompatible rate scope field rejected');

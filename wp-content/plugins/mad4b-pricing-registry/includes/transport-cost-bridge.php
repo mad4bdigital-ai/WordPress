@@ -30,7 +30,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
  private static function verified_rate(int $id,int $source):bool {
   return get_post_type($id)==='transport-rates' &&
    in_array(get_post_status($id),['draft','pending','publish'],true) &&
-   (int)get_post_meta($id,'source_post_id',true)===$source;
+   MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($id,'source_post_id',true))===$source;
  }
  /** Fixed route only for the exact selected source and supported route dimensions. */
  private static function fixed_route(array $input,array $identity):array|WP_Error {
@@ -46,7 +46,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
   $from=absint($input['from_term_id']??0);$to=absint($input['to_term_id']??0);
   if($from===0&&$to===0){
    if(!empty($input['from_lat_lon'])||!empty($input['to_lat_lon']))return ['status'=>'explicit_geometry_without_term_identity'];
-   if($rate){$from=absint(get_post_meta($rate,'trans_from_term_id',true));$to=absint(get_post_meta($rate,'trans_to_term_id',true));}
+   if($rate){$from=MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($rate,'trans_from_term_id',true));$to=MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($rate,'trans_to_term_id',true));}
    if(!$from&&!$to){$from=absint(get_post_meta($id,'_mad4b_pdf_route_origin_term_id_v1',true));$to=absint(get_post_meta($id,'_mad4b_pdf_route_destination_term_id_v1',true));}
   }
   if(!$from||!$to||$from===$to)return ['status'=>'fixed_route_endpoints_unverified'];
@@ -71,7 +71,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
   $source=(int)$identity['transportation_id'];$vehicle=$identity['vehicle'];$explicit=(int)$identity['transport_rate_id'];
   $from=absint($input['from_term_id']??0);$to=absint($input['to_term_id']??0);
   if(!$from&&!$to){$from=(int)($identity['native_route']['from_term_id']??0);$to=(int)($identity['native_route']['to_term_id']??0);}
-  if(!$from&&!$to&&$explicit){$from=absint(get_post_meta($explicit,'trans_from_term_id',true));$to=absint(get_post_meta($explicit,'trans_to_term_id',true));}
+  if(!$from&&!$to&&$explicit){$from=MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($explicit,'trans_from_term_id',true));$to=MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($explicit,'trans_to_term_id',true));}
   if(!$from||!$to||$from===$to)return ['status'=>'native_rate_endpoints_required'];
   if(!class_exists('MAD4B_Transport_Tour_Rate_Routing_V1',false))return ['status'=>'native_route_identity_provider_missing'];
   $fromSlug=MAD4B_Transport_Tour_Rate_Routing_V1::slug_from_term($from);$toSlug=MAD4B_Transport_Tour_Rate_Routing_V1::slug_from_term($to);
@@ -86,10 +86,10 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    $lineRaw=$m('trans_route_line_id_v1');
    $lineBound=$lineRaw!==''&&$lineRaw!==null&&$lineRaw!=='0'&&$lineRaw!==0;
    if($lineBound){
-    $lineId=self::positive_id($lineRaw);
+    $lineId=MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id($lineRaw);
     if(!$segment||!$lineId||!class_exists('MAD4B_Geographic_Route_Registry_V1',false)||MAD4B_Geographic_Route_Registry_V1::canonical_line_id($lineId)!==$segment['canonical_line_id']||is_wp_error(MAD4B_Geographic_Route_Registry_V1::line($lineId)))continue;
    }elseif($segment)continue;
-   if(MAD4B_Transport_Tour_Rate_Routing_V1::slug_from_term(absint($m('trans_from_term_id')))!==$fromSlug||MAD4B_Transport_Tour_Rate_Routing_V1::slug_from_term(absint($m('trans_to_term_id')))!==$toSlug)continue;
+   if(MAD4B_Transport_Tour_Rate_Routing_V1::slug_from_term(MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id($m('trans_from_term_id')))!==$fromSlug||MAD4B_Transport_Tour_Rate_Routing_V1::slug_from_term(MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id($m('trans_to_term_id')))!==$toSlug)continue;
    if(!in_array($m('trans_route_pattern'),['point_to_point','fixed_route'],true)||!in_array($m('trans_service_kind'),['airport_transfer','station_transfer','intercity_transfer','point_to_point'],true)||$m('trans_inventory_model')!=='vehicle'||!in_array($m('trans_service_arrangement'),['private','chauffeured'],true))continue;
    $start=$m('valid_from');$end=$m('valid_to');
    if(!$validDate($start)||!$validDate($end)||$start>$end||$date<$start||$date>$end)continue;
@@ -219,8 +219,8 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    if($rate){
     $bound=get_post_meta($rate,'trans_route_line_id_v1',true);$hasBound=$bound!==''&&$bound!==null&&$bound!=='0'&&$bound!==0;
     if($segment||$hasBound){
-     if(!$segment||!$hasBound||!self::positive_id($bound)||MAD4B_Geographic_Route_Registry_V1::canonical_line_id((int)$bound)!==$segment['canonical_line_id']||is_wp_error(MAD4B_Geographic_Route_Registry_V1::line((int)$bound)))return new WP_Error('transport_bridge_rate_segment_scope_mismatch');
-     foreach(['from','to'] as $side){$endpoint=$side==='from'?'origin':'destination';$ref=MAD4B_Geographic_Route_Registry_V1::point(['kind'=>'destination','id'=>absint(get_post_meta($rate,'trans_'.$side.'_term_id',true))]);if(is_wp_error($ref)||$ref['identity']!==$segment[$endpoint]['identity'])return new WP_Error('transport_bridge_rate_segment_scope_mismatch');}
+     if(!$segment||!$hasBound||!($boundId=MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id($bound))||MAD4B_Geographic_Route_Registry_V1::canonical_line_id($boundId)!==$segment['canonical_line_id']||is_wp_error(MAD4B_Geographic_Route_Registry_V1::line($boundId)))return new WP_Error('transport_bridge_rate_segment_scope_mismatch');
+     foreach(['from','to'] as $side){$endpoint=$side==='from'?'origin':'destination';$ref=MAD4B_Geographic_Route_Registry_V1::point(['kind'=>'destination','id'=>MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($rate,'trans_'.$side.'_term_id',true))]);if(is_wp_error($ref)||$ref['identity']!==$segment[$endpoint]['identity'])return new WP_Error('transport_bridge_rate_segment_scope_mismatch');}
     }
    }
    $segmentEvidence=$segment?['geographic_segment'=>['line_id'=>$segment['line_id'],'canonical_line_id'=>$segment['canonical_line_id'],'identity'=>$segment['segment_identity'],'ordered_points'=>array_column($segment['points'],'identity'),'intermediate_point_count'=>$segment['intermediate_point_count']]]:[];

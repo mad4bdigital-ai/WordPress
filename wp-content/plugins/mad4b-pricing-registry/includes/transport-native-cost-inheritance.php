@@ -144,6 +144,12 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
   if(is_wp_error($assigned)||!is_array($assigned)||!in_array($mode,array_map('intval',$assigned),true)||!in_array($type,array_map('intval',$assigned),true))return '';
   return 'native_road';
  }
+ /** Exact native selection; a multiple-value JetEngine field is not a scalar ID. */
+ public static function exact_reference_id($raw):int {
+  if(is_array($raw)){if(!array_is_list($raw)||count($raw)!==1)return 0;$raw=$raw[0];}
+  if(!is_int($raw)&&!(is_string($raw)&&preg_match('/^[1-9][0-9]*$/D',$raw)))return 0;
+  $id=(int)$raw;return $id>0&&(string)$id===(string)$raw?$id:0;
+ }
  public static function native_route(int $source,int $from=0,int $to=0):array|WP_Error {
   if(self::source_kind($source)!=='native_road'||get_post_meta($source,'service_mode',true)!=='point_to_point')return new WP_Error('native_road_route_not_configured');
   $canonical=static function(int $id):int {if(!$id||!(get_term($id,'destinations') instanceof WP_Term))return 0;$en=(int)apply_filters('wpml_object_id',$id,'destinations',false,'en');return $en&&get_term($en,'destinations') instanceof WP_Term?$en:$id;};
@@ -166,7 +172,7 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
    if(get_post_type($rate)!=='transport-rates'||
       !in_array(get_post_status($rate),['draft','pending','publish'],true))
     return new WP_Error('transport_rate_identity_invalid');
-   $bound=(int)get_post_meta($rate,'source_post_id',true);
+   $bound=self::exact_reference_id(get_post_meta($rate,'source_post_id',true));
    if($source&&$source!==$bound)
     return new WP_Error('transport_rate_source_mismatch');
    $source=$bound;
@@ -240,8 +246,8 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
   }
   $terms=$identity['native_route']??[];
   if($rate&&$identity['source_kind']==='verified_pdf'){
-   $terms['from_term_id']=absint(get_post_meta($rate,'trans_from_term_id',true));
-   $terms['to_term_id']=absint(get_post_meta($rate,'trans_to_term_id',true));
+   $terms['from_term_id']=self::exact_reference_id(get_post_meta($rate,'trans_from_term_id',true));
+   $terms['to_term_id']=self::exact_reference_id(get_post_meta($rate,'trans_to_term_id',true));
   }
   if(empty($terms['from_term_id']))
    $terms['from_term_id']=absint(get_post_meta($source,'_mad4b_pdf_route_origin_term_id_v1',true));
