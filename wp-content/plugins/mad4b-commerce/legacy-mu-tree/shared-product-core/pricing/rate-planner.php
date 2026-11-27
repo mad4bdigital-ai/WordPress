@@ -5,6 +5,7 @@ final class MAD4B_Rate_Planner {
  const SOURCE='mad4b-rate-planner';
  const TYPE='mad4b_rate_plan';
  private static bool $writing=false;
+ private static array $registeredAbilities=[];
  public static function allowed():bool {if(get_current_user_id()&&get_user_meta(get_current_user_id(),'mad4b_company_suspension_v1',true))return false;return class_exists('MAD4B_Lifecycle_Access')&&MAD4B_Lifecycle_Access::can('commerce_manage_pricing');}
  private static function date($v):bool {if(!is_string($v)||!preg_match('/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/D',$v))return false;$d=is_string($v)?DateTimeImmutable::createFromFormat('!Y-m-d',$v,new DateTimeZone('UTC')):false;return $d&&$d->format('Y-m-d')===$v;}
  public static function canonical(int $id,string $type):int {return (int)apply_filters('wpml_object_id',$id,$type,true,apply_filters('wpml_default_language',null));}
@@ -387,6 +388,50 @@ final class MAD4B_Rate_Planner {
   $r=$op==='generate'||isset($assoc['record-gaps'])?self::persist($p,$op==='generate'):$p;
   if(is_wp_error($r))WP_CLI::error($r->get_error_code());WP_CLI::line(wp_json_encode($r,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
  }
+ /** The catalog projects these same original callbacks, not a second operation registry. */
+ public static function abilityAvailable(bool $write):bool {
+  return function_exists('mad4b_rate_authoring_enabled')&&mad4b_rate_authoring_enabled()
+   &&is_callable(['Shared_Product_Rate_Generation','prepare'])
+   &&is_callable(['MAD4B_Package_Stage_Rate_Guard_V1','review'])
+   &&is_callable(['Commerce\Composition\CompanyCommercePolicy','resolve'])
+   &&function_exists('shared_product_assignment_cities')
+   &&(!$write||(is_callable(['Shared_Product_Rate_Generation','create'])&&is_callable(['MAD4B_SCP_Content_Readiness_Alerts','reconcile_rate_plan'])));
+ }
+ private static function abilitySchema():array {
+  return ['type'=>'object','required'=>['options'],'properties'=>['options'=>self::schema()],'additionalProperties'=>false];
+ }
+ public static function executeAbility(bool $write,$input):array|WP_Error {
+  if(!self::allowed())return new WP_Error('rate_plan_permission_denied');
+  if(!self::abilityAvailable($write))return new WP_Error('rate_plan_provider_unavailable');
+  if(!is_array($input)||array_keys($input)!==['options']||!is_array($input['options']))return new WP_Error('rate_plan_request_invalid');
+  $p=self::plan($input['options']);return is_wp_error($p)||!$write?$p:self::persist($p,true);
+ }
+ public static function registerAbilities():void {
+  if(!function_exists('wp_register_ability'))return;
+  foreach(['preview'=>false,'generate'=>true] as $op=>$write){
+   $name='mad4b/rate-plan-'.$op;
+   if(!self::abilityAvailable($write)||(function_exists('wp_has_ability')&&wp_has_ability($name)))continue;
+   $a=wp_register_ability($name,[
+    'label'=>'Rate plan '.$op,'description'=>$write?'Create or reconcile eligible stopped Tour Rate drafts from the current native plan. No publication, payment or supplier booking.':'Review native Rate candidates, verified scoped costs and readiness gaps without writing.',
+    'category'=>$write?'mad4b-write':'mad4b-read','input_schema'=>self::abilitySchema(),'output_schema'=>['type'=>'object','additionalProperties'=>true],
+    'permission_callback'=>static fn()=>self::allowed()&&self::abilityAvailable($write),'execute_callback'=>static fn($input)=>self::executeAbility($write,$input),
+    'meta'=>['show_in_rest'=>true,'rate_plan_native_operation'=>$op,'mcp'=>['public'=>false,'type'=>'tool','surface'=>$write?'write':'read'],'annotations'=>['readonly'=>!$write,'destructive'=>$write,'idempotent'=>!$write]]
+   ]);
+   if(is_object($a)&&!is_wp_error($a))self::$registeredAbilities[$name]=$a;
+  }
+ }
+ public static function projectAbilities(array $rows):array {
+  if(!function_exists('wp_get_ability')||!function_exists('wp_has_ability')||(function_exists('doing_action')&&doing_action('wp_abilities_api_init')))return $rows;
+  foreach(self::$registeredAbilities as $name=>$registered){
+   $a=wp_get_ability($name);if($a!==$registered||!is_callable([$a,'get_meta'])||!is_callable([$a,'get_input_schema'])||!is_callable([$a,'execute']))continue;
+   $m=$a->get_meta();$op=$m['rate_plan_native_operation']??null;
+   if(!in_array($op,['preview','generate'],true)||$name!=='mad4b/rate-plan-'.$op)continue;
+   $write=$op==='generate';$key='rate-plan-'.$op;$surface=$write?'write':'read';
+   if(isset($rows[$key])||!self::abilityAvailable($write)||!wp_has_ability($name)||$a->get_input_schema()!==self::abilitySchema()||($m['mcp']['public']??null)!==false||($m['mcp']['surface']??null)!==$surface||($m['annotations']['readonly']??null)!==!$write||($m['annotations']['destructive']??null)!==$write||($m['annotations']['idempotent']??null)!==!$write)continue;
+   $rows[$key]=['feature_id'=>'pricing-management','capability_tags'=>['pricing','tour-rate','native','planner',$surface,'scoped-package'],'provider'=>'mad4b-commerce','status_ability'=>'mad4b/rate-plan-preview','local_surface'=>'wp-admin:Commercial Rate Plan; REST:shared-product/v1/rate-plan; WP-CLI:mad4b rate-plan '.$op,'remote_ability'=>$name,'authority_surface'=>'mad4b-'.$surface,'executor'=>'wordpress_native','remote_mode'=>$write?'reviewed_native_stopped_draft_generation':'native_read_only','remote_caller_role'=>$write?'owner':'operator','production_policy'=>'deny','human_decision_required'=>$write,'registrar_id'=>'mad4b-commerce','source_plugin'=>'mad4b-commerce','trust_class'=>'informational'];
+  }
+  return $rows;
+ }
  public static function boot():void {
   if(defined('WP_CLI')&&WP_CLI)WP_CLI::add_command('mad4b rate-plan',[self::class,'cli']);
   add_action('init',static function(){register_post_type(self::TYPE,['label'=>'Rate Planning Runs','public'=>false,'show_ui'=>false,'supports'=>['title'],'capability_type'=>['commerce_rate','commerce_rates'],'map_meta_cap'=>true]);});
@@ -396,7 +441,8 @@ final class MAD4B_Rate_Planner {
   add_action('save_post',static function($id){if(in_array(get_post_type($id),['tours-and-activities','tour-rates','properties','units','property-rates'],true))self::schedule();},100);
   add_action('set_object_terms',static function(){self::schedule();},100);add_action('edited_term',static function(){self::schedule();},100);foreach(['added_option','updated_option','deleted_option'] as $hook)add_action($hook,static function($key){if(str_contains($key,'site_profile')||preg_match('/(?:^|_)shared_/',$key)||in_array($key,['commerce_company_policy_registry_v1','service-activation','commerce_management_company_definitions_v1','mad4b_content_readiness_workflow_v1','commerce_request_review_board'],true))self::schedule();},100);
   add_filter('mad4b/content_readiness/external_issues',static function($rows){if(!is_array($rows))return $rows;foreach((array)get_option(MAD4B_SCP_Content_Readiness_Alerts::STORE,[]) as $r)if(($r['source']??'')===self::SOURCE&&($r['status']??'open')!=='resolved')$rows[]=array_intersect_key($r,array_flip(['id','post_type','object_id','code','severity','label','source']));return $rows;},35);
-  add_action('wp_abilities_api_init',static function(){if(!function_exists('wp_register_ability'))return;foreach(['preview'=>false,'generate'=>true] as $name=>$write)wp_register_ability('mad4b/rate-plan-'.$name,['label'=>'Rate plan '.$name,'description'=>'Native partial-data Tour Rate plan with company policy review and MAD4B gaps. No publication, payment or supplier booking.','category'=>$write?'mad4b-write':'mad4b-read','input_schema'=>['type'=>'object','required'=>['options'],'properties'=>['options'=>self::schema()],'additionalProperties'=>false],'output_schema'=>['type'=>'object','additionalProperties'=>true],'permission_callback'=>[self::class,'allowed'],'execute_callback'=>static function($input)use($write){$p=self::plan((array)($input['options']??[]));return is_wp_error($p)||!$write?$p:self::persist($p,true);},'meta'=>['show_in_rest'=>true,'mcp'=>['public'=>false,'type'=>'tool','surface'=>$write?'write':'read'],'annotations'=>['readonly'=>!$write,'destructive'=>false,'idempotent'=>!$write]]]);},61);
+  add_action('wp_abilities_api_init',[self::class,'registerAbilities'],61);
+  add_filter('mad4b_scp_remote_operation_catalog',[self::class,'projectAbilities'],30);
   add_action('rest_api_init',static function(){register_rest_route('shared-product/v1','/rate-plan',['methods'=>'POST','permission_callback'=>[self::class,'allowed'],'callback'=>static function($r){$body=$r->get_json_params();if(!is_array($body)||array_diff(array_keys($body),['options','generate','persist'])||(isset($body['generate'])&&!is_bool($body['generate']))||(isset($body['persist'])&&!is_bool($body['persist'])))return new WP_Error('rate_plan_request_invalid','Invalid request',['status'=>400]);$p=self::plan((array)($body['options']??[]));if(is_wp_error($p))return $p;return rest_ensure_response(!empty($body['persist'])?self::persist($p,!empty($body['generate'])):$p);}]);});
   add_action('admin_menu',static function(){add_submenu_page('edit.php?post_type=tour-rates','Commercial Rate Plan','Plan & Generate','commerce_manage_pricing','mad4b-rate-planner',[self::class,'page']);});
  }
