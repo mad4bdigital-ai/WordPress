@@ -51,25 +51,9 @@
    const i=info(row,list);const target=i?.target||container(row);
    target.classList.add('booking-component-item');
    transportButton(row,list,i,!!i&&(i.locked||setFor(i).has(i.id)));
-   if(i?.g.type==='extra'){
-    const detail=window.NativeExtraCardMediaV1?.[i.id];
-    // Restore the old media column when JetEngine's image_vertical
-    // visibility rule hides it, reading only the approved CPT Featured Image.
-    let preview=[...target.children].find(n=>n.classList.contains('booking-extra-preview-media'));
-    const legacy=target.querySelector('.elementor-element-1bc9269');
-    if(detail?.image&&!legacy){
-     if(!preview){
-      preview=document.createElement('figure');
-      preview.className='booking-extra-preview-media';
-      preview.setAttribute('aria-hidden','true');
-      const image=document.createElement('img');
-      image.alt='';image.loading='lazy';image.decoding='async';
-      preview.append(image);target.insertBefore(preview,target.firstChild);
-     }
-     const photo=preview.querySelector('img');
-     if(photo.getAttribute('src')!==detail.image)photo.src=detail.image;
-    }else if(preview)preview.remove();
-   }
+   // Media is authored by Elementor's native Listing template. JetEngine's
+   // Dynamic Visibility (if configured) decides whether to render the image.
+   // No synthetic image/background is injected by the selection controller.
    let status=[...target.children].find(n=>n.classList.contains('booking-component-status'));
    if(!status){status=document.createElement('span');status.className='booking-component-status';target.append(status);}
    const message=i?(i.locked?'Included':(i.g.type==='transport'?(i.g.policies?.[i.id]==='additional'?'Additional':'On request'):'')):'';

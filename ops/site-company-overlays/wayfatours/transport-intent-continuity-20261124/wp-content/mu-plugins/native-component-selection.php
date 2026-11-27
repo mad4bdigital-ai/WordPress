@@ -108,36 +108,7 @@ add_action('wp_enqueue_scripts',static function(){
  $dir=__DIR__.'/listing-option-selection-assets/';$base=content_url('mu-plugins/listing-option-selection-assets/');
  foreach(['js','css']as$extension){$file=$extension==='js'?'components.lifecycle-2.0.0-20261111.js':'components.css';if(!is_file($dir.$file))continue;$version=(string)filemtime($dir.$file);
  if($extension==='js')wp_enqueue_script('native-component-selection',$base.$file,[],$version,true);else wp_enqueue_style('native-component-selection',$base.$file,[],$version);}
- // Card imagery is the same approved Extra CPT data used by the native
- // selection plan; Elementor may hide its legacy 'image_vertical' container
- // even when the Extra has a real Featured Image.
- $tour=(int)get_queried_object_id();
- $media=[];
- if($tour&&function_exists('native_component_selection_plan')){
-  $plan=native_component_selection_plan($tour,'extras');
-  foreach($plan['groups']??[] as $group){
-   if(($group['type']??'')!=='extra')continue;
-   foreach((array)($group['ids']??[]) as $candidate){
-    $extra=absint($candidate);
-    if(!$extra||get_post_type($extra)!=='tours-and-activities'||
-       get_post_status($extra)!=='publish')continue;
-    $src=get_the_post_thumbnail_url($extra,'medium');
-    if(!is_string($src)||!wp_http_validate_url($src))continue;
-    $site=wp_parse_url(home_url('/'),PHP_URL_HOST);
-    $host=wp_parse_url($src,PHP_URL_HOST);
-    if($host&&$site&&strcasecmp($host,$site)===0){
-     $path=wp_parse_url($src,PHP_URL_PATH);
-     $query=wp_parse_url($src,PHP_URL_QUERY);
-     if(is_string($path)&&str_starts_with($path,'/'))
-      $src=$path.($query?'?'.$query:'');
-    }
-    $media[(string)$extra]=['image'=>esc_url_raw($src),
-       'alt'=>wp_strip_all_tags(get_the_title($extra))];
-   }
-  }
- }
- wp_add_inline_script('native-component-selection',
-  'window.NativeExtraCardMediaV1='.wp_json_encode($media,JSON_UNESCAPED_SLASHES|JSON_HEX_TAG).';','before');
+
 });
 add_action('elementor/frontend/widget/before_render',static function($widget){
  if($widget->get_name()!=='jet-listing-grid')return;

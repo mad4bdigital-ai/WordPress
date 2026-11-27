@@ -49,6 +49,15 @@ body.single-tours-and-activities .shared-extra-feature-carousel .shared-extra-ac
  .mad4b-extra-quick-preview-toolbar small {display:none;}
 }
 
+/* Quick View presentation keeps Elementor native buttons inside the
+   source Single template. The same dialog and iframe are reused; no footer
+   or duplicate CTA exists outside the iframe. */
+body.mad4b-transport-quickview-frame .elementor-element-55314bb,
+body.mad4b-transport-quickview-frame .elementor-element-55314bb ~ .elementor-element,
+body.mad4b-transport-quickview-frame .elementor-element-5131633 ~ .elementor-element{
+ display:none!important;
+}
+
 /* One visual gallery surface inside the existing authorised Quick Preview.
    Preserve the child Elementor popup: only remove the outer toolbar while
    its native Gallery is visible. Its own close button restores the toolbar. */
