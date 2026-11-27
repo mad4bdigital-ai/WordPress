@@ -1,0 +1,58 @@
+import importlib.util
+import json
+import pathlib
+import subprocess
+import sys
+import types
+import unittest
+from unittest.mock import patch
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+with patch.dict(sys.modules, {'central_staging_container': types.SimpleNamespace(resolve_container=lambda: 'central-fixture')}):
+    READ = load('readback_fixture', ROOT/'ops/host-service-runtime/bin/company-plugin-target-readback.py')
+REFRESH = load('refresh_fixture', ROOT/'ops/company-reconcile/price-presentation-v1/company-reconcile-inventory-refresh-v1.py')
+
+class ScopedReadbackTests(unittest.TestCase):
+    def test_explicit_scope_and_legacy(self):
+        self.assertEqual(READ.scope_args([]), ('wayfatours','production'))
+        self.assertEqual(READ.scope_args(['--company','fixture-company','--environment','staging']), ('fixture-company','staging'))
+        self.assertIn('$company="fixture-company";$environment="staging";', READ.plan_code('fixture-company','staging'))
+
+    def test_invalid_scope_rejected(self):
+        for company, env in [('bad:name','production'), ('fixture-company','unknown'), (None,'staging')]:
+            with self.assertRaises(RuntimeError):
+                READ.plan_code(company,env)
+
+    def test_plan_scope_mismatch_rejected_before_target_discovery(self):
+        plan={'contract':'mad4b.company-plugin-sync-plan.v1','company':'other-company','environment':'staging','plan_hash':'a'*64}
+        with patch.object(READ,'cli',return_value=plan):
+            with self.assertRaisesRegex(RuntimeError,'CENTRAL_PLAN_IDENTITY_NOT_VERIFIED'):
+                READ.inspect('fixture-company','staging')
+
+    def test_refresh_uses_exact_scope_and_does_not_relabel_reply(self):
+        pairs=[('first-company','production'),('second-company','staging')]
+        replies=[
+            subprocess.CompletedProcess([],0,json.dumps({'state':'SCOPED_TARGET_READBACK_PUBLISHED','company':'first-company','environment':'production','tenant_mutated':False,'original_313_certified':False}), ''),
+            subprocess.CompletedProcess([],0,json.dumps({'state':'SCOPED_TARGET_READBACK_PUBLISHED','company':'first-company','environment':'production','tenant_mutated':False,'original_313_certified':False}), ''),
+        ]
+        with patch.object(REFRESH,'TARGET_READBACK',types.SimpleNamespace(is_file=lambda:True)), patch.object(REFRESH.subprocess,'run',side_effect=replies) as run:
+            rows=REFRESH.collect_plugin_readbacks(pairs)
+        self.assertEqual([x['state'] for x in rows],['LIVE_WPCLI_INVENTORY_PUBLISHED','READBACK_DEFERRED'])
+        self.assertEqual(run.call_args_list[1].args[0][-4:],['--company','second-company','--environment','staging'])
+
+    def test_refresh_isolates_failed_scope(self):
+        pairs=[('first-company','production'),('second-company','staging')]
+        replies=[subprocess.TimeoutExpired('fixture',85), subprocess.CompletedProcess([],0,json.dumps({'state':'SCOPED_TARGET_READBACK_PUBLISHED','company':'second-company','environment':'staging','tenant_mutated':False,'original_313_certified':False}), '')]
+        with patch.object(REFRESH,'TARGET_READBACK',types.SimpleNamespace(is_file=lambda:True)), patch.object(REFRESH.subprocess,'run',side_effect=replies):
+            rows=REFRESH.collect_plugin_readbacks(pairs)
+        self.assertEqual([x['state'] for x in rows],['READBACK_DEFERRED','LIVE_WPCLI_INVENTORY_PUBLISHED'])
+
+if __name__=='__main__':
+    unittest.main()

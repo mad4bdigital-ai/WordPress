@@ -476,6 +476,34 @@ def refresh_lifecycle_evidence(*, now=None):
                 'end_to_end_accepted_count':0,'site_mutated':False}
 
 
+def collect_plugin_readbacks(pairs):
+    results=[]
+    if not TARGET_READBACK.is_file():
+        return results
+    for company,env in pairs:
+        if env not in ('production','staging'):
+            continue
+        row={'company':company,'environment':env,'state':'READBACK_DEFERRED',
+             'signed_313_produced':False,'target_mutated':False}
+        try:
+            observed=subprocess.run([sys.executable,str(TARGET_READBACK),
+                '--company',company,'--environment',env],
+                capture_output=True,text=True,timeout=85,check=False)
+            data=json.loads(observed.stdout.strip().splitlines()[-1]) if observed.returncode==0 else {}
+            correct=(data.get('state')=='SCOPED_TARGET_READBACK_PUBLISHED'
+                and data.get('company')==company and data.get('environment')==env
+                and data.get('tenant_mutated') is False
+                and data.get('original_313_certified') is False)
+            if correct:
+                row.update(state='LIVE_WPCLI_INVENTORY_PUBLISHED',
+                    install_missing_count=data.get('missing'),
+                    activation_needed_count=data.get('inactive'),
+                    plan_hash=data.get('plan_hash'))
+        except (subprocess.TimeoutExpired,ValueError,IndexError,OSError,AttributeError):
+            pass
+        results.append(row)
+    return results
+
 def main():
     a=argparse.ArgumentParser()
     a.add_argument('--status',action='store_true')
@@ -543,29 +571,9 @@ def main():
             count=None
         results.append({'company':company,'environment':env,'state':state,'different_files':count,
                         'publisher_exit':result.returncode})
-    # Exact target adapters are observations, not native execution providers.
-    # Reuse the existing reconcile timer, avoiding a second host scheduling loop.
-    # This adapter currently covers Wayfatours Production only.
-    plugin_results=[]
-    if ('wayfatours','production') in pairs and TARGET_READBACK.is_file():
-        try:
-            observed=subprocess.run([sys.executable,str(TARGET_READBACK)],
-                capture_output=True,text=True,timeout=85,check=False)
-            data=json.loads(observed.stdout.strip().splitlines()[-1]) if observed.returncode==0 else {}
-            correct=(data.get('state')=='SCOPED_TARGET_READBACK_PUBLISHED'
-                and data.get('tenant_mutated') is False
-                and data.get('original_313_certified') is False)
-            plugin_results.append({
-                'company':'wayfatours','environment':'production',
-                'state':'LIVE_WPCLI_INVENTORY_PUBLISHED' if correct else 'READBACK_DEFERRED',
-                'install_missing_count':data.get('missing') if correct else None,
-                'activation_needed_count':data.get('inactive') if correct else None,
-                'plan_hash':data.get('plan_hash') if correct else None,
-                'signed_313_produced':False,'target_mutated':False})
-        except (subprocess.TimeoutExpired,ValueError,IndexError,OSError):
-            plugin_results.append({'company':'wayfatours','environment':'production',
-                'state':'READBACK_DEFERRED','signed_313_produced':False,
-                'target_mutated':False})
+    # Existing enrolled bindings are the scope source. The publisher rechecks
+    # each exact target against the central WordPress environment registry.
+    plugin_results=collect_plugin_readbacks(pairs)
     package_results=[]
     if ('wayfatours','production') in pairs and PACKAGE_PREFLIGHT.is_file():
         try:

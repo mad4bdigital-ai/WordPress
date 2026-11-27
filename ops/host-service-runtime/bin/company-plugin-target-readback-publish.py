@@ -10,7 +10,8 @@ SOURCE=Path('/opt/mad4b-company-provisioning/bin/company-plugin-target-readback.
 spec=importlib.util.spec_from_file_location('scoped_wpcli_inventory',SOURCE)
 module=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
-record=module.inspect()
+company,environment=module.scope_args()
+record=module.inspect(company,environment)
 if record.get('production_mutated') is not False or record.get('original_305_issued') is not False:
     raise SystemExit('READ_ONLY_INVENTORY_REQUIRED')
 if record.get('target_identity_verified') is not True or record.get('coolify_runtime_verified') is not True:
@@ -21,11 +22,25 @@ if (untrailingslashit(home_url('/'))!=='https://tours.dev.mad4b.com')
     WP_CLI::error('CENTRAL_ORIGIN_MISMATCH');
 $input=json_decode((string)getenv('MAD4B_PLUGIN_TARGET_READBACK'),true);
 $plans=get_option('mad4b_company_plugin_sync_plan_v1',[]);
-$plan=is_array($plans)?($plans['wayfatours:production']??null):null;
+$company=$input['company']??null;$environment=$input['environment']??null;
+if(!is_string($company)||!preg_match('/^[a-z][a-z0-9-]{2,47}$/D',$company)
+ ||!in_array($environment,['production','staging'],true))
+ WP_CLI::error('INVALID_COMPANY_ENVIRONMENT_SCOPE');
+$key=$company.':'.$environment;
+$plan=is_array($plans)?($plans[$key]??null):null;
+$target=class_exists('MAD4B_Company_Environment_Registry_V2',false)
+ ?MAD4B_Company_Environment_Registry_V2::target($company,$environment):null;
 if (!is_array($input)||!is_array($plan)
  || ($input['contract']??null)!=='mad4b.company-plugin-target-readback.v1'
- || ($input['company']??null)!=='wayfatours'
- || ($input['environment']??null)!=='production'
+ || !is_array($target)
+ || ($plan['contract']??null)!=='mad4b.company-plugin-sync-plan.v1'
+ || ($plan['company']??null)!==$company || ($plan['environment']??null)!==$environment
+ || ($target['company_id']??null)!==$company || ($target['environment']??null)!==$environment
+ || !wp_is_uuid((string)($input['site_uuid']??''))
+ || ($target['site_uuid']??null)!==($input['site_uuid']??null)
+ || empty($input['canonical_origin'])
+ || ($target['canonical_origin']??null)!==($input['canonical_origin']??null)
+ || !is_string($plan['plan_hash']??null) || !preg_match('/^[a-f0-9]{64}$/D',$plan['plan_hash'])
  || ($input['site_uuid']??null)!==($plan['site_uuid']??null)
  || ($input['canonical_origin']??null)!==($plan['canonical_origin']??null)
  || !hash_equals((string)($plan['plan_hash']??''),(string)($input['plan_hash']??''))
@@ -51,7 +66,7 @@ foreach($input['plugins'] as $plugin) {
 }
 $records=get_option('mad4b_company_plugin_target_inventory_readback_v1',[]);
 if(!is_array($records))WP_CLI::error('READBACK_STORE_INVALID');
-$records['wayfatours:production']=[
+$records[$key]=[
  'contract'=>$input['contract'],'company'=>$input['company'],
  'environment'=>$input['environment'],'site_uuid'=>$input['site_uuid'],
  'canonical_origin'=>$input['canonical_origin'],'plan_hash'=>$input['plan_hash'],
@@ -64,11 +79,11 @@ $records['wayfatours:production']=[
 ];
 update_option('mad4b_company_plugin_target_inventory_readback_v1',$records,false);
 $check=get_option('mad4b_company_plugin_target_inventory_readback_v1',[]);
-if(($check['wayfatours:production']['plan_hash']??null)!==$input['plan_hash']
- ||($check['wayfatours:production']['site_uuid']??null)!==$input['site_uuid'])
+if(($check[$key]['plan_hash']??null)!==$input['plan_hash']
+ ||($check[$key]['site_uuid']??null)!==$input['site_uuid'])
  WP_CLI::error('READBACK_STORAGE_READ_AFTER_WRITE_FAILED');
 echo wp_json_encode(['state'=>'SCOPED_TARGET_READBACK_PUBLISHED',
- 'site_uuid'=>$input['site_uuid'],'plan_hash'=>$input['plan_hash'],
+ 'company'=>$company,'environment'=>$environment,'site_uuid'=>$input['site_uuid'],'plan_hash'=>$input['plan_hash'],
  'missing'=>$input['install_missing_count'],'inactive'=>$input['activation_needed_count'],
  'original_313_certified'=>false,'tenant_mutated'=>false]);
 '''
