@@ -445,6 +445,41 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   $out['composition_sha256']=hash('sha256',wp_json_encode($out));
   return $out;
  }
+ /** Read original internal guide cost, not a signed supplier or retail approval. */
+ static function nativeGuideEvidence(int $tour,?int $language,?int $guides):array|WP_Error {
+  if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('guide_cost_scope_forbidden');
+  $provider=MAD4B_Guide_Service_Composition_V1::class;$admission=MAD4B_Package_Supplier_Admission_V1::class;
+  if(!is_callable([$provider,'guide'])||!is_callable([$admission,'guideEvidenceReady']))return new WP_Error('guide_cost_provider_missing');
+  // Only the original provider can establish that a guide is not required.
+  $receipt=$provider::guide($tour,$language??0,0,$guides??1);
+  if(is_wp_error($receipt))return $receipt;
+  if(!$admission::guideEvidenceReady($receipt)||($receipt['tour_id']??null)!==$tour)return new WP_Error('guide_native_evidence_invalid');
+  $zero=($receipt['tier']??null)==='not_required';
+  if($zero){
+   if((float)$receipt['cost']!==0.0||$receipt['guide_count']!==0||(float)$receipt['effective_guide_days']!==0.0)return new WP_Error('guide_zero_scope_invalid');
+   $minor=0;
+  }else{
+   if(!$language||!$guides||$receipt['guide_count']!==$guides||(float)$receipt['cost']<=0)return new WP_Error('guide_selection_required');
+   if(($receipt['source_currency']??null)!=='EGP'||($receipt['fx_source']??null)!=='same_currency'||(float)($receipt['fx_rate']??0)!==1.0||self::decimal($receipt['source_unit_cost']??null)!==self::decimal($receipt['unit_cost']))return new WP_Error('guide_source_fx_requires_commercial_review');
+   $amount=self::decimal($receipt['cost']);if($amount===null||$amount%100!==0||$amount/100>self::LIMIT)return new WP_Error('guide_cost_arithmetic_invalid');
+   $minor=intdiv($amount,100);
+  }
+  return ['status'=>$zero?'explicitly_not_required':'native_internal_cost_verified','currency'=>'EGP','source_total_minor'=>$minor,'guide_count'=>$receipt['guide_count'],'language_code'=>$receipt['language_code']??null,'effective_guide_days'=>$receipt['effective_guide_days'],'source_revision'=>$receipt['source_record_revision'],'source_hash'=>$receipt['source_hash'],'cost_fingerprint'=>$receipt['cost_fingerprint'],'supplier_receipt_signed'=>false,'commercially_approved'=>false,'checkout_ready'=>false];
+ }
+ /** Project current service references without upgrading editorial coverage into commercial authority. */
+ static function serviceCostEvidence(int $tour,array $preflight,array $c,array $native):array {
+  $guide=self::nativeGuideEvidence($tour,$c['guide_language_id']??null,$c['guides']??null);
+  $coverage=self::coverageSummary($preflight,$native);
+  $transport=$preflight['transport_itinerary_coverage']??[];$reference=$preflight['selected_transport_cost_reference']??[];
+  $transportNone=($transport['declared_requirements_covered']??false)===true&&($transport['required_count']??null)===0&&empty($reference['selected_tour_rate_id'])&&empty($reference['selected_route_inputs'])&&empty($reference['lines']);
+  $daily=$preflight['daily_component_cost_review']??[];
+  $dailyKeys=(array)($native['included_daily_component_keys']??[]);
+  return ['contract'=>'mad4b.native-service-cost-evidence.v1','tour_id'=>$tour,'tier_id'=>$c['tier_id']??null,'departure'=>$c['date']??null,'adults'=>$c['adults']??null,
+   'guide'=>is_wp_error($guide)?['status'=>$guide->get_error_code(),'source_total_minor'=>null]:$guide,
+   'transport'=>['status'=>$transportNone?'declared_not_required':(($transport['declared_requirements_covered']??false)===true?'reference_coverage_matched':'reference_coverage_unverified'),'required_count'=>$transport['required_count']??null,'matched_count'=>$transport['matched_count']??null,'reference_cost_egp'=>$reference['cost_egp']??null,'commercial_cost_approved'=>false],
+   'daily_services'=>['status'=>$coverage['groups']['daily_services']['state'],'source_review_fresh'=>($daily['fresh']??false)===true,'included_reference_keys'=>$dailyKeys,'unmatched_required_keys'=>$coverage['groups']['daily_services']['unmatched_required_keys'],'commercial_cost_approved'=>false],
+   'commercial_total_minor'=>null,'commercial_blockers'=>['transport_supplier_cost_and_inventory_authority_required','daily_service_cost_and_inclusion_authority_required','guide_commercial_admission_required'],'rate_generation_ready'=>false,'checkout_ready'=>false];
+ }
  static function inspect(array $rows,array $options,array $native=[]):array {
   $c=self::context($options);$fx=self::fxSnapshot();
   return ['contract'=>self::CONTRACT,'context'=>$c,'fx_snapshot'=>$fx?['source'=>$fx['source']??null,

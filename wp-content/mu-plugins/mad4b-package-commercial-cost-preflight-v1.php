@@ -362,6 +362,7 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
                 $out['daily_component_cost_review']['included_in_native_total']=!empty($native['included_daily_component_keys']);
             }
             $out['reference_coverage_summary']=$g::coverageSummary($out+['tier_id'=>$tier],$native);
+            $out['native_service_cost_evidence']=$g::serviceCostEvidence($tour,$out+['tier_id'=>$tier],$ctx,$native);
             $out['financial_reference_illustration']=$g::financialIllustration($native,$ctx,($_POST['component_tax_scenario']??null)==='base_standard');
             $out['unified_component_reference_preview']=['context'=>$ctx,'native'=>$native,'fx_snapshot'=>$fx?['source'=>$fx['source']??null,'fetched_at'=>$fx['fetched_at']??null,'commercially_approved'=>false]:null,'margin_deferred'=>true,'complete_package_cost'=>null,'approved_price'=>null];
         }

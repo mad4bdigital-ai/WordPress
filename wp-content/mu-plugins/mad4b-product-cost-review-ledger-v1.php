@@ -290,6 +290,8 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
                     $_POST=array_replace($_POST,[
                         'travel_date'=>$date,'rooms'=>(string)max(1,(int)($options['rooms']??1)),
                         'adults'=>(string)$adults,'children'=>(string)$children,
+                        'component_guide_language_id'=>(string)($options['guide_language_id']??''),
+                        'component_guide_count'=>(string)($options['guides']??''),
                         'infants'=>(string)$infants,'currency'=>$currency]);
                     $lab=MAD4B_Package_Pricing_Lab_Readiness_V1::inspect($id,$tier);
                 } finally {$_POST=$before;}
@@ -306,6 +308,7 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
                         'missing_source_errors'=>$cost['source_errors']??[],
                         'native_guide_cost_references'=>$cost['native_guide_cost_references']??null,
                         'native_transport_cost_readiness'=>$cost['native_transport_cost_readiness']??null,
+                        'native_service_cost_evidence'=>$cost['native_service_cost_evidence']??null,
                         'stages'=>array_map(static fn($r)=>[
                             'key'=>$r['stage_key']??null,'kind'=>$r['kind']??null,
                             'property_id'=>$r['pricing_property_id']??null,
