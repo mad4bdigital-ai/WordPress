@@ -155,7 +155,21 @@ def selected_source_status():
     except OSError as exc:
         raise RouteBlocked('central_source_observation_reader_unavailable') from exc
     ensure(len(run.stdout)<=65536,'central_source_observation_oversize')
-    row=json.loads(run.stdout)
+    try:
+        row=json.loads(run.stdout)
+    except ValueError as exc:
+        raise RouteBlocked('central_source_observation_response_invalid') from exc
+    ensure(isinstance(row,dict),'central_source_observation_response_invalid')
+    if (run.returncode!=0 and row.get('contract')=='mad4b.canonical-source-identity.v1'
+            and row.get('state')=='BLOCKED' and row.get('authorizing') is False
+            and row.get('release_authorized') is False):
+        # Preserve temporary worker admission refusal. Never substitute
+        # a cached source or retry around the original executor's gate.
+        if row.get('reason')=='command_failed:docker:75':
+            raise RouteBlocked('central_source_observation_deferred')
+        reason=row.get('reason')
+        if isinstance(reason,str) and re.fullmatch(r'[a-zA-Z0-9_:-]{1,100}',reason):
+            raise RouteBlocked('central_source_observation_blocked:'+reason)
     ensure(run.returncode==0 and row.get('contract')=='mad4b.canonical-source-identity.v1'
            and row.get('source_kind')=='local_integration'
            and row.get('repository_id')=='mad4bdigital-ai/WordPress'

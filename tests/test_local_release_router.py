@@ -480,3 +480,23 @@ class SelectedReaderTimeoutTests(unittest.TestCase):
                 router.selected_source_status()
             self.assertEqual(run.call_args.kwargs['timeout'],150)
             pinned.assert_not_called()
+
+    def test_original_temporary_refusal_is_distinct_from_invalid_source(self):
+        row={'contract':'mad4b.canonical-source-identity.v1','state':'BLOCKED',
+             'reason':'command_failed:docker:75','authorizing':False,'release_authorized':False}
+        with mock.patch.object(router.Path,'lstat',return_value=mock.Mock(st_uid=0,st_mode=0o100640)),mock.patch.object(router.Path,'resolve',lambda p:p),mock.patch.object(router.subprocess,'run') as run,mock.patch.object(router,'verified_source') as pinned:
+            run.return_value.returncode=2
+            run.return_value.stdout=json.dumps(row)
+            with self.assertRaisesRegex(router.RouteBlocked,'central_source_observation_deferred'):
+                router.selected_source_status()
+            run.assert_called_once()
+            pinned.assert_not_called()
+            row['reason']='central_source_head_changed';run.return_value.stdout=json.dumps(row)
+            with self.assertRaisesRegex(router.RouteBlocked,'central_source_observation_blocked:central_source_head_changed'):
+                router.selected_source_status()
+            row['authorizing']=True;run.return_value.stdout=json.dumps(row)
+            with self.assertRaisesRegex(router.RouteBlocked,'central_source_observation_unavailable'):
+                router.selected_source_status()
+            run.return_value.stdout='invalid'
+            with self.assertRaisesRegex(router.RouteBlocked,'central_source_observation_response_invalid'):
+                router.selected_source_status()
