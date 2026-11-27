@@ -8,7 +8,7 @@ sys.path.insert(0,str(OPS/'dynamic-operation-registry-v1'))
 import registry as r
 CORE='company-code-release-v1/company_code_release.py'
 COMPANY='dynamic-operation-registry-v1/providers/company.code.release/manifest.json'
-HOST='dynamic-operation-registry-v1/providers/host.source.release/manifest.v10.CANDIDATE.json'
+HOST='dynamic-operation-registry-v1/providers/host.source.release/manifest.v11.CANDIDATE.json'
 
 def refs(m):
  return [m[k] for k in ('handler','verifier','finalizer','evidence') if k in m]+m.get('dependencies',[])
@@ -43,7 +43,7 @@ class JointCanonicalSourceCandidate(unittest.TestCase):
  def test_shared_core_and_original_command_contracts(self):
   registry=r.Registry(self.root)
   company=registry.resolve('company.code.release');host=registry.resolve('host.source.release')
-  self.assertEqual(company['version'],8);self.assertEqual(host['version'],10)
+  self.assertEqual(company['version'],9);self.assertEqual(host['version'],11)
   pins=lambda m:{d['path']:d['sha256'] for d in m['dependencies']}
   self.assertEqual(pins(company)[CORE],pins(host)[CORE])
   self.assertEqual(company['command']['format'],'wpcli.argv.json.v1')
@@ -63,7 +63,8 @@ class JointCanonicalSourceCandidate(unittest.TestCase):
   self.assertEqual(old['command'],new['command'])
   self.assertEqual(old['handler'],new['handler'])
   self.assertEqual(old['verifier'],new['verifier'])
-  self.assertEqual(old['finalizer'],new['finalizer'])
+  self.assertEqual(old['finalizer']['path'],new['finalizer']['path'])
+  self.assertNotEqual(old['finalizer']['sha256'],new['finalizer']['sha256'])
   with self.assertRaises(r.RegistryDenied):r.Registry(self.root).validate_manifest(old)
 
  def test_joint_migration_projection_keeps_original_index_and_manifests(self):
@@ -91,10 +92,23 @@ class JointCanonicalSourceCandidate(unittest.TestCase):
   with self.assertRaisesRegex(ValueError,'CANONICAL_HELPER_DRIFT'):
    migration.joint_registry_review(self.root,read)
 
+ def test_changed_finalizer_not_admitted_as_dependency_only_upgrade(self):
+  sys.path.insert(0,str(OPS/'company-code-release-v1'))
+  import canonical_migration_review as migration
+  def read(path):
+   if path==HOST:
+    candidate=json.loads((OPS/path).read_bytes())
+    candidate['version']+=1
+    candidate['finalizer']['sha256']='f'*64
+    return r.canonical(candidate)
+   return (OPS/path).read_bytes()
+  with self.assertRaisesRegex(ValueError,'ORIGINAL_PROVIDER_CONTRACT_CHANGED:host.source.release'):
+   migration.joint_registry_review(self.root,read)
+
  def test_joint_migration_rejects_versioned_manifest_conflict(self):
   sys.path.insert(0,str(OPS/'company-code-release-v1'))
   import canonical_migration_review as migration
-  p=self.root/'dynamic-operation-registry-v1/providers/company.code.release/manifest.v8.json'
+  p=self.root/'dynamic-operation-registry-v1/providers/company.code.release/manifest.v9.json'
   p.write_text('{}');p.chmod(0o600)
   with self.assertRaisesRegex(ValueError,'VERSIONED_MANIFEST_CONFLICT'):
    migration.joint_registry_review(self.root,lambda p:(OPS/p).read_bytes())
