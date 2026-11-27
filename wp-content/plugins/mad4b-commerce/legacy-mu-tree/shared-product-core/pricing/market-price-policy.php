@@ -226,3 +226,22 @@ function shared_product_market_price_apply($tour_or_product,$rate,$base_amount,$
  return ['status'=>'no_market_rule_for_profile','amount'=>round((float)$base_amount,2),'applied'=>false,
   'market_profile_id'=>$id];
 }
+
+
+/** Read-only commercial scenario, not an assertion of actual passenger identity. */
+function shared_product_market_composed_net_review(int $tour,?int $rate,string $profile,string $nationality,int $adults,int $net_minor,string $currency):array|WP_Error {
+ if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('market_composed_net_review_forbidden');
+ if(!in_array($adults,[1,2,3],true)||$net_minor<1||$net_minor>1000000000||!in_array($currency,['USD','EUR','EGP','GBP'],true)||!preg_match('/^[A-Z]{2}$/D',$nationality)||!preg_match('/^[a-z0-9_-]{1,100}$/D',$profile)||!class_exists('MAD4B_SCP_Market_Profiles')||!class_exists('ETG_Traveller_Nationality_Switcher')||ETG_Traveller_Nationality_Switcher::valid($nationality)!==$nationality)return new WP_Error('market_composed_net_scope_invalid');
+ if($rate!==null&&($rate<1||get_post_type($rate)!=='tour-rates'||get_post_status($rate)!=='publish'||!current_user_can('edit_post',$rate)||(string)get_post_meta($rate,'related_tour_id',true)!==(string)$tour))return new WP_Error('market_composed_net_rate_scope_invalid');
+ $p=MAD4B_SCP_Market_Profiles::approved($profile);
+ if(!$p||($p['profile_id']??null)!==$profile||($p['authority_status']??null)!=='site_approved')return new WP_Error('market_composed_net_profile_not_approved');
+ $context=['status'=>'explicit_site_approved_market','profile_id'=>$profile,'profile_revision'=>$p['revision'],'site_uuid'=>$p['site_uuid'],'country'=>$p['country'],'language'=>$p['language'],'nationality'=>$nationality,'source'=>'commercial_cost_review_scenario','nationality_source'=>$adults===1?'self_declared_passenger_list':'self_declared_passenger_list_all_same'];
+ $rules=shared_product_market_price_rules();
+ $r=shared_product_market_price_apply($tour,$rate,$net_minor/100,$currency,$context,$adults);
+ if(is_wp_error($r))return $r;
+ $receipt=$r['receipt']??[];
+ if(($r['applied']??false)!==true||($receipt['nationality_scope']??null)!==$nationality||($receipt['market_profile_id']??null)!==$profile||($receipt['market_revision']??null)!==$p['revision'])return new WP_Error('market_composed_net_exact_rule_required');
+ if((float)($receipt['percent']??0)!==100.0||(int)round((float)$r['amount']*100)!==$net_minor)return new WP_Error('market_composed_net_adjustment_requires_recomposition');
+ if($rules!==shared_product_market_price_rules()||$p!==MAD4B_SCP_Market_Profiles::approved($profile))return new WP_Error('market_composed_net_source_changed');
+ return ['contract'=>'mad4b.package-market-net-scenario.v1','tour_id'=>$tour,'rate_id'=>$rate,'profile_id'=>$profile,'profile_revision'=>$p['revision'],'site_uuid'=>$p['site_uuid'],'market_country'=>$p['country'],'market_language'=>$p['language'],'nationality'=>$nationality,'adults'=>$adults,'currency'=>$currency,'cohort_net_minor'=>$net_minor,'market_rule_target_id'=>$receipt['target_id'],'market_rule_sha256'=>hash('sha256',wp_json_encode([$p,$receipt,$rules])),'market_policy_matches'=>true,'scenario_only'=>true,'actual_passports_verified'=>false,'rate_generation_ready'=>false,'checkout_ready'=>false];
+}

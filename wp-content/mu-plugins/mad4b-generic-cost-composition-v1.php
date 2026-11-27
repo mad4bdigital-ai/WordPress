@@ -844,6 +844,31 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   $out['candidate_sha256']=hash('sha256',wp_json_encode($out));
   return $out;
  }
+ /** Prospective market-specific price, never a general Rate. */
+ static function packageMarketComposition(int $tour,int $tier,string $departure,string $nationality,string $target,array $scenarios,string $profile,?int $marketRate=null):array|WP_Error {
+  $candidate=self::packageOccupancyComposition($tour,$tier,$departure,$nationality,$target,$scenarios);
+  if(is_wp_error($candidate))return $candidate;
+  if(!$candidate['cost_receipts_verified']||!$candidate['amount']||!is_array($candidate['factors']))return new WP_Error('package_market_occupancy_incomplete','Independent cohort prices required',['blockers'=>$candidate['blockers']]);
+  if(!function_exists('shared_product_market_composed_net_review'))return new WP_Error('package_market_native_provider_missing');
+  if($marketRate!==null&&(string)get_post_meta($marketRate,'related_package_term_id',true)!==(string)$tier)return new WP_Error('package_market_rate_tier_mismatch');
+  $reviews=[];$rule=null;
+  foreach(['single'=>1,'double'=>2,'triple'=>3] as $key=>$adults){
+   $f=$candidate['financial_cohorts'][$key];
+   $r=shared_product_market_composed_net_review($tour,$marketRate,$profile,$nationality,$adults,$f['cohort_net_minor'],$target);
+   if(is_wp_error($r))return $r;
+   $identity=[$r['market_rule_target_id'],$r['profile_revision'],$r['site_uuid'],$r['nationality']];
+   if($rule!==null&&$rule!==$identity)return new WP_Error('package_market_cohort_rule_conflict');
+   $rule=$identity;$reviews[$key]=$r;
+  }
+  $fresh=self::packageOccupancyComposition($tour,$tier,$departure,$nationality,$target,$scenarios);
+  if(is_wp_error($fresh)||$fresh['candidate_sha256']!==$candidate['candidate_sha256'])return new WP_Error('package_market_cost_changed');
+  foreach(['single'=>1,'double'=>2,'triple'=>3] as $key=>$adults){
+   $r=shared_product_market_composed_net_review($tour,$marketRate,$profile,$nationality,$adults,$candidate['financial_cohorts'][$key]['cohort_net_minor'],$target);
+   if(is_wp_error($r)||$r!==$reviews[$key])return new WP_Error('package_market_rule_changed');
+  }
+  $out=['contract'=>'mad4b.package-market-price-candidate.v1','tour_id'=>$tour,'package_id'=>$tier,'departure'=>$departure,'nationality'=>$nationality,'currency'=>$target,'market_profile_id'=>$profile,'market_rate_id'=>$marketRate,'occupancy_candidate'=>$candidate,'market_cohorts'=>$reviews,'market_policy_matches'=>true,'nationality_scenario_verified'=>true,'actual_passports_verified'=>false,'nationality_scope_verified'=>false,'blockers'=>['commercial_tax_scope_approval_required','native_booking_market_scope_enforcement_required','signed_approved_price_provider_required'],'approved_price'=>null,'rate_generation_ready'=>false,'checkout_ready'=>false];
+  $out['market_candidate_sha256']=hash('sha256',wp_json_encode($out));return $out;
+ }
  /** Project current service references without upgrading editorial coverage into commercial authority. */
  static function serviceCostEvidence(int $tour,array $preflight,array $c,array $native):array {
   $guide=self::nativeGuideEvidence($tour,$c['guide_language_id']??null,$c['guides']??null);

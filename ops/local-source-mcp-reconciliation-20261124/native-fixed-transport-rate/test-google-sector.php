@@ -1006,4 +1006,40 @@ ck($candidate['amount']==='48.00'&&$candidate['net_person_minor']===['single'=>5
 $form=['receipt_operation'=>'prepare_request','receipt_review_nonce'=>'fixture:mad4b_receipt_review_70','receipt_tier_id'=>'90','receipt_departure'=>'2026-12-12','receipt_stage_key'=>'package-occupancy','receipt_json'=>wp_json_encode(['contract'=>'mad4b.package-occupancy-preview-request.v1','tour_id'=>70,'nationality'=>'US','target_currency'=>'USD','scenarios'=>$scenarios])];
 $r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['candidate_sha256']===$candidate['candidate_sha256'],'existing Cost Review Ledger exposes three-cohort native preview');
 $form['receipt_operation']='apply_signed';ck(is_wp_error($ledger::receiptReviewRequest(70,$form))&&$intakeWrites===$count,'occupancy preview cannot be applied as signed evidence');
-unset($fixtureItineraryHash,$guideCostFixture,$fixtureWooSettings);
+
+require dirname(__DIR__,3).'/wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/market-price-policy.php';
+class MAD4B_SCP_Market_Profiles {static function approved($id){return $GLOBALS['fixtureMarkets'][$id]??[];}}
+class ETG_Traveller_Nationality_Switcher {static function valid($v){return in_array($v,['US','EG'],true)?$v:'';}}
+$fixtureMarkets=['us-en'=>['profile_id'=>'us-en','authority_status'=>'site_approved','site_uuid'=>'fixture-site','revision'=>1,'country'=>'US','language'=>'en']];
+$rule=['target_id'=>70,'profile_id'=>'us-en','nationality'=>'US','percent'=>100,'currency'=>'','enabled'=>true,'note'=>'Fixture exact composed net'];
+$fixtureWooSettings['booking_experience_market_price_rules_v1']=[$rule];
+$before=$meta;$count=$intakeWrites;
+$r=shared_product_market_composed_net_review(70,null,'us-en','US',2,9600,'USD');
+ck(is_array($r)&&$r['market_policy_matches']&&$r['cohort_net_minor']===9600&&!$r['actual_passports_verified'],'native market rule preserves composed cohort net in scenario');
+$m=$generic::packageMarketComposition(70,90,'2026-12-12','US','USD',$scenarios,'us-en');
+if(is_wp_error($m))echo 'MARKET ERROR '.$m->get_error_code().PHP_EOL;
+ck(is_array($m)&&count($m['market_cohorts'])===3&&$m['nationality_scenario_verified']&&!$m['nationality_scope_verified']&&!$m['rate_generation_ready'],'three independently priced cohorts match original market rule without authorizing general rate');
+ck($m['market_candidate_sha256']===$generic::packageMarketComposition(70,90,'2026-12-12','US','USD',$scenarios,'us-en')['market_candidate_sha256']&&$meta===$before&&$intakeWrites===$count,'market candidate stable and read-only');
+$fixtureWooSettings['booking_experience_market_price_rules_v1']=[array_replace($rule,['nationality'=>''])];
+ck(is_wp_error(shared_product_market_composed_net_review(70,null,'us-en','US',2,9600,'USD')),'any-nationality rule cannot authorize exact cost scope');
+$fixtureWooSettings['booking_experience_market_price_rules_v1']=[array_replace($rule,['percent'=>90])];
+ck(shared_product_market_composed_net_review(70,null,'us-en','US',2,9600,'USD')->get_error_code()==='market_composed_net_adjustment_requires_recomposition','extra market discount cannot silently erode certified margin');
+$fixtureWooSettings['booking_experience_market_price_rules_v1']=[array_replace($rule,['percent'=>110])];
+ck(is_wp_error(shared_product_market_composed_net_review(70,null,'us-en','US',2,9600,'USD')),'market markup needs recomposition too');
+$fixtureWooSettings['booking_experience_market_price_rules_v1']=[$rule,$rule];
+ck(is_wp_error(shared_product_market_composed_net_review(70,null,'us-en','US',2,9600,'USD')),'ambiguous native market rules fail closed');
+$fixtureWooSettings['booking_experience_market_price_rules_v1']=[$rule];
+ck(is_wp_error(shared_product_market_composed_net_review(70,null,'us-en','EG',2,9600,'USD')),'other nationality cannot inherit scope');
+ck(is_wp_error(shared_product_market_composed_net_review(70,null,'missing','US',2,9600,'USD')),'unapproved profile blocked');
+$fixtureWooSettings['booking_experience_market_price_rules_v1']=[array_replace($rule,['profile_revision'=>0])];
+ck(is_wp_error(shared_product_market_composed_net_review(70,null,'us-en','US',2,9600,'USD')),'stale approved profile revision rejected');
+$fixtureWooSettings['booking_experience_market_price_rules_v1']=[$rule,array_replace($rule,['target_id'=>20,'nationality'=>'','percent'=>100])];
+ck(is_wp_error(shared_product_market_composed_net_review(70,20,'us-en','US',2,9600,'USD')),'native rate precedence cannot fall back through broad rule');
+$fixtureWooSettings['booking_experience_market_price_rules_v1']=[$rule,array_replace($rule,['target_id'=>20])];
+$r=shared_product_market_composed_net_review(70,20,'us-en','US',2,9600,'USD');
+ck(is_array($r)&&$r['market_rule_target_id']===20,'native exact rate rule supersedes parent tour');
+$fixtureWooSettings['booking_experience_market_price_rules_v1']=[$rule];
+$form=['receipt_operation'=>'prepare_request','receipt_review_nonce'=>'fixture:mad4b_receipt_review_70','receipt_tier_id'=>'90','receipt_departure'=>'2026-12-12','receipt_stage_key'=>'package-market','receipt_json'=>wp_json_encode(['contract'=>'mad4b.package-market-preview-request.v1','tour_id'=>70,'nationality'=>'US','target_currency'=>'USD','scenarios'=>$scenarios,'market_profile_id'=>'us-en','market_rate_id'=>null])];
+$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['market_candidate_sha256']===$m['market_candidate_sha256'],'existing ledger routes market review');
+$form['receipt_operation']='apply_signed';ck(is_wp_error($ledger::receiptReviewRequest(70,$form))&&$intakeWrites===$count,'market review cannot be written as signed price');
+unset($fixtureItineraryHash,$guideCostFixture,$fixtureWooSettings,$fixtureMarkets);
