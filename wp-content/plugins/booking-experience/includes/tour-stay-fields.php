@@ -123,6 +123,72 @@ foreach(['accommodation_assignment_mode'=>['manual','auto'],'has_multiple_accomm
  },10,3);
 }
 
+/** Native draft assignment from saved source selections; no price or sale activation. */
+function tour_stay_draft_source_assignment(int $rate):array|\WP_Error {
+ if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$rate)||get_post_type($rate)!=='tour-rates'||get_post_status($rate)!=='draft'||(string)get_post_meta($rate,'stop_sale',true)!=='1'||(string)get_post_meta($rate,'avilabile_status',true)!=='0')return new \WP_Error('typed_assignment_requires_stopped_draft');
+ if(get_post_meta($rate,'_shared_generated_rate_key',true)!==''||get_post_meta($rate,'related_program_term_id',true)!=='')return new \WP_Error('typed_assignment_existing_generator_or_program_scope');
+ $tour=(int)get_post_meta($rate,'related_tour_id',true);$tier=(int)get_post_meta($rate,'related_package_term_id',true);
+ if(!$tour||!$tier||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish'||!current_user_can('edit_post',$tour))return new \WP_Error('typed_assignment_parent_scope_invalid');
+ $from=get_post_meta($rate,'tour_rate_start_date',true);$to=get_post_meta($rate,'tour_rate_end_date',true);
+ if(!is_scalar($from)||!ctype_digit((string)$from)||(int)$from<1||(int)$from%86400!==0||(string)$from!==(string)$to)return new \WP_Error('typed_assignment_exact_departure_required');
+ $date=gmdate('Y-m-d',(int)$from);
+ $guard='MAD4B_Package_Stage_Rate_Guard_V1';$admission='MAD4B_Package_Supplier_Admission_V1';$pre='MAD4B_Package_Commercial_Cost_Preflight_V1';$bridge='MAD4B_Transport_Cost_Bridge_V1';
+ foreach([[$guard,'review'],[$admission,'sourceStages'],[$pre,'nonHotelReference'],[$bridge,'stage_date']] as $cb)if(!is_callable($cb))return new \WP_Error('typed_assignment_native_provider_missing');
+ $plan=get_post_meta($tour,$guard::SOURCE,true);$links=get_post_meta($tour,$guard::BINDINGS,true);$bindings=$admission::sourceStages($tour,$plan,$links);if(is_wp_error($bindings))return $bindings;
+ if(count($bindings)>20)return new \WP_Error('typed_assignment_stage_limit');
+ $review=$guard::review($tour,$tier,$date,$date);
+ if(($review['applies']??false)!==true||($review['source_tour_id']??null)!==$tour||($review['tier_id']??null)!==$tier||!in_array($tier,$review['effective_tier_ids']??[],true)||!is_string($review['source_digest']??null)||!preg_match('/^[a-f0-9]{64}$/D',$review['source_digest']))return new \WP_Error('typed_assignment_source_scope_unverified');
+ // Global source drift is never downgraded to an editorial draft issue.
+ $stageKeys=array_column($bindings,'stage_key');foreach($review['blockers']??[] as $reason){if(!is_string($reason)||!in_array(explode(':',$reason,2)[0],$stageKeys,true))return new \WP_Error('typed_assignment_source_scope_unverified');}
+ $by=[];foreach($review['stages']??[] as $item){$key=$item['key']??null;if(!is_string($key)||isset($by[$key]))return new \WP_Error('typed_assignment_stage_review_invalid');$by[$key]=$item;}
+ if(count($by)!==count($bindings))return new \WP_Error('typed_assignment_stage_review_invalid');
+ $originals=array_column($plan['stages'],null,'stage_key');$rows=[];$hasRail=false;
+ foreach($bindings as $binding){$key=$binding['stage_key'];$kind=$binding['lodging_kind'];$r=$by[$key]??[];$offset=$binding['source_day_start']-1;$nights=$binding['nights'];
+  if(!preg_match('/^[a-z0-9_-]{2,45}$/D',$key)||($r['kind']??null)!==$kind||($r['day_start']??null)!==$offset+1||($r['nights']??null)!==$nights)return new \WP_Error('typed_assignment_stage_review_invalid');
+  $service=$bridge::stage_date($date,$offset);if(is_wp_error($service)||$service==='')return new \WP_Error('typed_assignment_service_date_invalid');
+  $row=['key'=>$key,'label'=>$key,'stage_kind'=>$kind,'day_offset'=>$offset,'nights'=>$nights,'traveler_group'=>'all','destination_term_id'=>0,'properties'=>[],'transport_ids'=>[],'price_policy'=>'inquiry','service_date'=>$service];
+  if(in_array($kind,['hotel','resort'],true)){
+   $allowed=['stage_supplier_cost_receipt_missing','stage_supplier_rate_not_verified','stage_supplier_rate_period_uncovered','stage_property_standard_party_cost_receipt_recheck_required'];
+   if(array_diff($r['blocked']??[],$allowed))return new \WP_Error('typed_assignment_hotel_scope_unverified');
+   $id=(int)($binding['selected_property_id']??0);$units=array_values(array_unique(array_map('intval',$binding['bookable_unit_ids']??[])));
+   if(!$id||!current_user_can('edit_post',$id)||$id!==($r['selected_property_id']??null)||!in_array($id,$r['eligible_property_ids']??[],true)||$units!==($r['selected_unit_ids']??null)||!tour_stay_property_package_allowed($rate,$id,$tier)||!function_exists(__NAMESPACE__.'\\booking_experience_stay_context'))return new \WP_Error('typed_assignment_hotel_scope_unverified');
+   foreach($units as $unit)if(!current_user_can('edit_post',$unit)||is_wp_error(booking_experience_stay_context($id,$unit)))return new \WP_Error('typed_assignment_hotel_unit_unverified');
+   $row['properties']=[$id];$row['unit_ids']=$units;
+  }elseif($kind==='sleeper_train'){
+   if($nights!==1||!empty($binding['selected_property_id']))return new \WP_Error('typed_assignment_rail_scope_invalid');
+   $ref=$pre::nonHotelReference($tour,$tier,$originals[$key],$binding,['start_date'=>$date,'adults'=>2,'children'=>0,'infants'=>0,'currency'=>'EGP']);
+   $train=(int)($binding['selected_train_id']??0);$line=$ref['line_id']??null;$seg=$ref['segment']??[];$board=$seg['boarding_station_id']??null;$arrival=$seg['arrival_station_id']??null;
+   if(!$train||!current_user_can('edit_post',$train)||($ref['status']??null)!=='rail_dated_sector_cost_reference_only'||($ref['train_id']??null)!==$train||($ref['service_date']??null)!==$service||!is_int($line)||$line<1||!is_int($board)||!is_int($arrival)||$board<1||$arrival<1||$board===$arrival||!in_array($ref['cabin_class']??null,['Standard','Elite'],true)||($ref['cabin_class']??null)!==($binding['selected_train_cabin_class']??null))return new \WP_Error('typed_assignment_rail_sector_unverified');
+   $row['transport_ids']=[$train];$row['route_line_id']=$line;$row['boarding_station_id']=$board;$row['arrival_station_id']=$arrival;$row['cabin_class']=$ref['cabin_class'];$hasRail=true;
+  }else return new \WP_Error('typed_assignment_cruise_authoring_pending');
+  $rows[]=$row;
+ }
+ if(!$hasRail)return new \WP_Error('typed_assignment_use_existing_hotel_editor');
+ if(get_post_meta($tour,$guard::SOURCE,true)!==$plan||get_post_meta($tour,$guard::BINDINGS,true)!==$links)return new \WP_Error('typed_assignment_source_changed');
+ $stored=get_post_meta($rate,'_booking_experience_stay_stages_v1',false);
+ if(!is_array($stored)||count($stored)>1||(count($stored)===1&&(!is_array($stored[0])||!$stored[0])))return new \WP_Error('typed_assignment_storage_review_required');
+ $out=['contract'=>'mad4b.tour-stay-draft-source-assignment.v1','rate_id'=>$rate,'tour_id'=>$tour,'tier_id'=>$tier,'departure'=>$date,'source_digest'=>$review['source_digest'],'source_records_sha256'=>hash('sha256',wp_json_encode([$plan,$links])),'previous_rows_sha256'=>hash('sha256',wp_json_encode($stored)),'rows'=>$rows,'commercially_approved'=>false,'checkout_ready'=>false];
+ $out['plan_sha256']=hash('sha256',wp_json_encode($out));return $out;
+}
+/** Explicit save of the freshly re-derived draft plan, using the original stage field. */
+function tour_stay_save_draft_source_assignment(int $rate,string $expected):array|\WP_Error {
+ if(!preg_match('/^[a-f0-9]{64}$/D',$expected)||!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$rate))return new \WP_Error('typed_assignment_save_denied');
+ $lock='mad4b_tour_stay_draft_assignment_'.$rate;if(!add_option($lock,'locked','',false))return new \WP_Error('typed_assignment_busy');
+ try{
+  $plan=tour_stay_draft_source_assignment($rate);if(is_wp_error($plan))return $plan;
+  if(!hash_equals($expected,$plan['plan_sha256']))return new \WP_Error('typed_assignment_plan_changed');
+  $key='_booking_experience_stay_stages_v1';$old=get_post_meta($rate,$key,false);
+  if(hash('sha256',wp_json_encode($old))!==$plan['previous_rows_sha256']||get_post_status($rate)!=='draft'||(string)get_post_meta($rate,'stop_sale',true)!=='1'||(string)get_post_meta($rate,'avilabile_status',true)!=='0')return new \WP_Error('typed_assignment_draft_changed');
+  $guard='MAD4B_Package_Stage_Rate_Guard_V1';$tour=$plan['tour_id'];
+  if((int)get_post_meta($rate,'related_tour_id',true)!==$tour||(int)get_post_meta($rate,'related_package_term_id',true)!==$plan['tier_id']||get_post_meta($rate,'_shared_generated_rate_key',true)!==''||get_post_meta($rate,'related_program_term_id',true)!==''||hash('sha256',wp_json_encode([get_post_meta($tour,$guard::SOURCE,true),get_post_meta($tour,$guard::BINDINGS,true)]))!==$plan['source_records_sha256'])return new \WP_Error('typed_assignment_source_changed');
+  $ts=(string)strtotime($plan['departure'].' 00:00:00 UTC');if((string)get_post_meta($rate,'tour_rate_start_date',true)!==$ts||(string)get_post_meta($rate,'tour_rate_end_date',true)!==$ts)return new \WP_Error('typed_assignment_draft_changed');
+  if($old===[$plan['rows']])return ['status'=>'unchanged','rate_id'=>$rate,'checkout_ready'=>false];
+  $ok=$old?update_post_meta($rate,$key,$plan['rows'],$old[0]):add_post_meta($rate,$key,$plan['rows'],true);
+  if(!$ok||get_post_meta($rate,$key,false)!==[$plan['rows']])return new \WP_Error('typed_assignment_readback_failed');
+  return ['status'=>'saved_draft_references','rate_id'=>$rate,'stage_count'=>count($plan['rows']),'checkout_ready'=>false];
+ }finally{delete_option($lock);}
+}
+
 function tour_stay_native_fields(){
  $child=static function($name,$title,$type,$extra=[]) {return array_merge(['name'=>$name,'title'=>$title,'type'=>$type,'options_source'=>'manual'],$extra);};
  $boolean=static function($name,$title,$extra=[]){return array_merge(['name'=>$name,'title'=>$title,'object_type'=>'field','type'=>'radio','options_source'=>'glossary','glossary_id'=>'321','default_val'=>'0','width'=>'50%','show_in_rest'=>false],$extra);};
