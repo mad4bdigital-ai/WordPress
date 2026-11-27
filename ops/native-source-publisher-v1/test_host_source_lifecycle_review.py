@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 import native_host_source_ownership as original
 import host_source_lifecycle_review as lifecycle
+import host_component_catalog_review as components
 
 class LifecycleReview(unittest.TestCase):
     def setUp(self):
@@ -73,3 +74,55 @@ class LifecycleReview(unittest.TestCase):
         with self.assertRaisesRegex(original.HostSourceDenied,'HOST_SOURCE_ROOT_OUTSIDE_HOST_OWNER'):
             original.catalog_data_validate(proposed)
         self.assertEqual((target/'host_worker.py').read_text(),'print("old")')
+
+    def component_fixture(self, manifest_extra='', omit=()):
+        target=self.base/'worker';target.mkdir()
+        src=self.repo/'ops/release-source-host-v1';src.mkdir(parents=True)
+        names={'host_worker.py':'import source_preflight\n',
+               'source_preflight.py':'# fixture\n','policy.json':'{}\n'}
+        for name,body in names.items():(src/name).write_text(body)
+        (target/'host_worker.py').write_text('# old\n')
+        lines=[original.digest((src/name).read_bytes())+'  '+name
+               for name in sorted(names) if name not in omit]
+        (src/'SHA256SUMS').write_text('\n'.join(lines)+'\n'+manifest_extra)
+        subprocess.run(['git','-C',str(self.repo),'add','.'],check=True)
+        subprocess.run(['git','-C',str(self.repo),'-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','component'],check=True)
+        commit=subprocess.check_output(['git','-C',str(self.repo),'rev-parse','HEAD'],text=True).strip()
+        return target,commit,set(names)|{'SHA256SUMS'}
+    def test_manifest_discovers_complete_component_and_existing_claims(self):
+        target,sha,names=self.component_fixture()
+        with patch.object(lifecycle,'PREFLIGHT_WORKER_ROOT',target),patch.object(lifecycle,'PREFLIGHT_WORKER_FILES',frozenset(names)):
+            r=components.component_catalog(self.catalog,sha)
+            self.assertEqual(r,components.component_catalog(self.catalog,sha))
+        a,b=r['components']
+        self.assertEqual(a['component_id'],'native-test')
+        self.assertTrue(b['manifest_scope_complete'])
+        self.assertEqual(b['local_python_imports']['host_worker.py'],['source_preflight.py'])
+        self.assertEqual({x['action'] for x in b['reviews'][0]['files']},{'CREATE','REPLACE'})
+        self.assertFalse(r['publication_authorized'])
+        self.assertFalse((target/'source_preflight.py').exists())
+    def test_unknown_member_not_admitted_and_omission_not_delete(self):
+        target,sha,names=self.component_fixture('a'*64+'  unknown.py\n',omit=('source_preflight.py',))
+        with patch.object(lifecycle,'PREFLIGHT_WORKER_ROOT',target),patch.object(lifecycle,'PREFLIGHT_WORKER_FILES',frozenset(names)):
+            b=components.component_catalog(self.catalog,sha)['components'][-1]
+        self.assertFalse(b['manifest_scope_complete'])
+        self.assertEqual(b['unreviewed_members'],['unknown.py'])
+        self.assertEqual(b['omitted_members_preserve_live'],['source_preflight.py'])
+        self.assertEqual(b['missing_local_dependencies'],['source_preflight.py'])
+        self.assertFalse(b['publication_authorized'])
+    def test_duplicate_manifest_entry_rejected(self):
+        target,sha,names=self.component_fixture('a'*64+'  host_worker.py\n')
+        with patch.object(lifecycle,'PREFLIGHT_WORKER_ROOT',target),patch.object(lifecycle,'PREFLIGHT_WORKER_FILES',frozenset(names)):
+            with self.assertRaisesRegex(ValueError,'COMPONENT_MANIFEST_DUPLICATE'):
+                components.component_catalog(self.catalog,sha)
+
+    def test_missing_owner_source_does_not_hide_other_component(self):
+        target,sha,names=self.component_fixture()
+        self.catalog['owners']['native-test']['file_claims'].append({'source':'absent.py','target':'absent.py'})
+        with patch.object(lifecycle,'PREFLIGHT_WORKER_ROOT',target),patch.object(lifecycle,'PREFLIGHT_WORKER_FILES',frozenset(names)):
+            a,b=components.component_catalog(self.catalog,sha)['components']
+        self.assertFalse(a['review_complete'])
+        self.assertEqual(a['unresolved_members'],[{'source':'absent.py','target':'absent.py','state':'SOURCE_NOT_VERIFIED'}])
+        self.assertEqual(a['reviews'],[])
+        self.assertTrue(b['manifest_scope_complete'])
+        self.assertFalse(b['publication_authorized'])
