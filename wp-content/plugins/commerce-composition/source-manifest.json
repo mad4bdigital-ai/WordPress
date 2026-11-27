@@ -118,9 +118,9 @@
     },
     {
       "path": "includes/CompanyManagementRest.php",
-      "bytes": 32759,
-      "sha256": "3866d8bb647c1403c9c0a3dd0d37a823c82f8778509eafdff6eaa924e892a567",
-      "git_blob_sha": "32af6ace6fbb109bc0182ff70ec35195bba89c33"
+      "bytes": 38764,
+      "sha256": "61d1f2f6cf8248982f561f3aea25d66c67ccc84c2f489adc555286700252d4a0",
+      "git_blob_sha": "1c40181fd7ef149d671fe2a0ce93ef84d3aa3f94"
     },
     {
       "path": "includes/Composer.php",

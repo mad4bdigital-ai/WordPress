@@ -32,7 +32,14 @@ function get_post_type_object($t){return (object)['show_ui'=>true];}
 class MAD4B_SCP_Site_Profile {
  static function profile(){return $GLOBALS['profile'];}
  static function status(){return $GLOBALS['profileStatus'];}
+ static function user_is_enrolled($id){return $id===7&&!($GLOBALS['unenrolled']??false);}
 }
+class MAD4B_SCP_Policy {
+ static function can_mutate(){return !($GLOBALS['gateDenied']??false);}
+ static function can_approve_mutations(){return !($GLOBALS['approvalDenied']??false);}
+}
+class MAD4B_SCP_Identity_Context {static function current(){return $GLOBALS['identity']??['authenticated'=>false,'origin'=>'wordpress'];}}
+class MAD4B_SCP_Delegation_Mode {static function verified_wordpress_user($ctx){return (object)['ID'=>7];}}
 require dirname(__DIR__).'/includes/RateProvenance.php';
 require dirname(__DIR__).'/includes/CompanyManagementRest.php';
 require dirname(__DIR__).'/includes/CompanyCommercePolicy.php';
@@ -48,7 +55,24 @@ ck($ability['meta']['annotations']===['readonly'=>true,'destructive'=>false,'ide
 ck(($ability['permission_callback'])()&&is_array(($ability['execute_callback'])([]))&&$writes===0,'native registered callback previews without writes');
 ck(is_wp_error(($ability['execute_callback'])(['apply'=>true])),'native read callback rejects mutation input');
 $denied=['manage_options'];ck(!($ability['permission_callback'])()&&is_wp_error(($ability['execute_callback'])([])),'direct invocation still checks original administrator authority');$denied=[];
-M::registerAbilities();ck(count($abilities)===1,'ability registration idempotent');
+M::registerAbilities();ck(count($abilities)===2,'ability registration idempotent');
+$preview=M::onboardingPreview();
+$init=$abilities['mad4b/commerce-onboarding-initialize'];
+$cmd=['expected_candidate_sha256'=>$preview['candidate_sha256']];
+ck(!isset($init['meta']['mcp'])&&!$init['meta']['show_in_rest']&&$init['meta']['annotations']['readonly']===false,'typed initializer registered local only, not remote write');
+ck(is_wp_error(($init['execute_callback'])($cmd+['option_name'=>'arbitrary']))&&$writes===0,'initializer cannot accept arbitrary option names or values');
+$gateDenied=true;ck(!($init['permission_callback'])()&&is_wp_error(M::initializeOnboardingDefinition($cmd))&&$writes===0,'native mutation gate preserved');$gateDenied=false;
+$approvalDenied=true;ck(is_wp_error(M::initializeOnboardingDefinition($cmd))&&$writes===0,'native approval authority required');$approvalDenied=false;
+$unenrolled=true;ck(is_wp_error(M::initializeOnboardingDefinition($cmd))&&$writes===0,'unenrolled local actor denied');$unenrolled=false;
+$identity=['authenticated'=>true,'origin'=>'mcp','subject_type'=>'oauth'];ck(is_wp_error(M::initializeOnboardingDefinition($cmd))&&$writes===0,'remote authenticated transport cannot use local initializer');unset($identity);
+$profileStatus['write_enabled']=false;ck(is_wp_error(M::initializeOnboardingDefinition($cmd))&&$writes===0,'site write state retained');$profileStatus['write_enabled']=true;
+$options['commerce_composition_rate_relations']['definitions'][0]['parent_meta']='different_parent';ck(is_wp_error(M::initializeOnboardingDefinition($cmd))&&$writes===0,'review digest includes native parent relation, not just type names');$options['commerce_composition_rate_relations']['definitions'][0]['parent_meta']='related_tour_id';
+$conflict=true;ck(is_wp_error(M::initializeOnboardingDefinition($cmd))&&$options[$defKey]===['race_winner'=>true]&&$writes===0,'concurrent definition preserved by insert only');$conflict=false;unset($options[$defKey]);
+$v=($init['execute_callback'])($cmd);ck(is_array($v)&&$v['state']==='initialized'&&$options[$defKey]===$preview['definition_candidate']&&$writes===1&&!isset($options[$key])&&!$v['financial_execution_authorized'],'typed initializer stores only exact reviewed definition, no policy activation');
+ck(is_array(P::context())&&P::context()['company_revision']===1,'native company policy now resolves site binding');
+$v=M::initializeOnboardingDefinition($cmd);ck(is_array($v)&&$v['state']==='unchanged'&&$writes===1,'identical definition replay is read-only');
+$options[$defKey]['domains']['payments']=true;ck(is_wp_error(M::initializeOnboardingDefinition($cmd))&&$options[$defKey]['domains']['payments']&&$writes===1,'existing definition not overwritten');
+unset($options[$defKey]);$writes=0;
 $preview=M::onboardingPreview();
 ck(is_array($preview)&&$preview['definition_candidate']['site_uuid']===$profile['site_uuid']&&$preview['definition_candidate']['site_profile_revision']===4,'initial definition uses current site profile');
 ck($preview['definition_candidate']['source_types']===['services'=>['tours-and-activities'],'rates'=>['tour-rates']]&&$preview['native_rate_relations']['tour-rates']['parent_meta']==='related_tour_id','native registry supplies source relations');

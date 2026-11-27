@@ -196,10 +196,14 @@ final class CompanyManagementRest
      * The enrolled Control Plane remains the owner of definition writes.
      */
     public static function onboardingPreview():array|\WP_Error {
+        return self::onboardingCandidate(false);
+    }
+    private static function onboardingCandidate(bool $allowExisting):array|\WP_Error {
         if(!current_user_can('manage_options')||!current_user_can('manage_woocommerce'))
             return new \WP_Error('management_onboarding_permission_denied');
         $p=self::profile();if(is_wp_error($p))return $p;
-        if(get_option(self::PROFILE_OPTION,null)!==null)
+        $existing=get_option(self::PROFILE_OPTION,null);
+        if(!$allowExisting&&$existing!==null)
             return new \WP_Error('management_onboarding_existing_definition_requires_review');
         if(!preg_match('/^[a-f0-9]{64}$/D',$p['digest']))
             return new \WP_Error('management_onboarding_profile_digest_invalid');
@@ -226,12 +230,73 @@ final class CompanyManagementRest
             'site_profile_digest'=>$p['digest'],'environment'=>$p['environment'],'revision'=>1,
             'domains'=>$domains,'form_roles'=>[],'source_types'=>['services'=>$services,'rates'=>$rates],'role_personas'=>[]];
         $fresh=self::profile();$r2=RateProvenance::registry();
-        if(is_wp_error($fresh)||$fresh!==$p||is_wp_error($r2)||$r2!==$registry||get_option(self::PROFILE_OPTION,null)!==null)
+        if(is_wp_error($fresh)||$fresh!==$p||is_wp_error($r2)||$r2!==$registry||get_option(self::PROFILE_OPTION,null)!==$existing)
             return new \WP_Error('management_onboarding_source_changed');
         return ['contract'=>'commerce.management.onboarding-preview.v1','definition_candidate'=>$candidate,
-            'native_rate_relations'=>$relations,'candidate_sha256'=>hash('sha256',wp_json_encode($candidate)),
+            'native_rate_relations'=>$relations,'candidate_sha256'=>hash('sha256',wp_json_encode([$candidate,$relations])),
             'definition_owner'=>'enrolled_control_plane','requires_owner_review'=>true,
             'mutation_performed'=>false,'financial_execution_authorized'=>false];
+    }
+    /** Typed create-only CAS. No caller-supplied option key, value or identity.
+     * Local authenticated owner path only until a remote exact-job provider is admitted.
+     */
+    public static function onboardingInitializePermission():bool {
+        if(!current_user_can('manage_options')||!current_user_can('manage_woocommerce')
+            ||!is_callable(['MAD4B_SCP_Policy','can_mutate'])
+            ||!is_callable(['MAD4B_SCP_Policy','can_approve_mutations'])
+            ||!is_callable(['MAD4B_SCP_Identity_Context','current'])
+            ||!is_callable(['MAD4B_SCP_Delegation_Mode','verified_wordpress_user'])
+            ||!is_callable(['MAD4B_SCP_Site_Profile','user_is_enrolled']))return false;
+        $identity=\MAD4B_SCP_Identity_Context::current();
+        if(!is_array($identity)||!empty($identity['authenticated'])
+            ||''!==(string)($identity['subject_type']??'')
+            ||'mcp'===(string)($identity['origin']??''))return false;
+        $user=\MAD4B_SCP_Delegation_Mode::verified_wordpress_user($identity);
+        return is_object($user)&&(int)($user->ID??0)>0&&(int)$user->ID===get_current_user_id()
+            &&\MAD4B_SCP_Site_Profile::user_is_enrolled((int)$user->ID)
+            &&\MAD4B_SCP_Policy::can_approve_mutations()===true
+            &&\MAD4B_SCP_Policy::can_mutate()===true;
+    }
+    public static function initializeOnboardingDefinition($input):array|\WP_Error {
+        global $wpdb;
+        if(!self::onboardingInitializePermission())return new \WP_Error('management_onboarding_write_permission_denied');
+        if(!is_array($input)||count($input)!==1||!is_string($input['expected_candidate_sha256']??null)
+            ||!preg_match('/^[a-f0-9]{64}$/D',$input['expected_candidate_sha256']))
+            return new \WP_Error('management_onboarding_write_input_invalid');
+        $p=self::profile();if(is_wp_error($p))return $p;
+        $status=$p['status'];
+        foreach(['authority_ready','write_enabled','origin_match','environment_match','deployment_binding_match'] as $key)
+            if(($status[$key]??null)!==true)return new \WP_Error('management_onboarding_site_write_not_ready');
+        if(($status['profile_authority_quarantined']??null)!==false)return new \WP_Error('management_onboarding_site_write_not_ready');
+        $review=self::onboardingCandidate(true);if(is_wp_error($review))return $review;
+        if(!hash_equals($review['candidate_sha256'],$input['expected_candidate_sha256']))
+            return new \WP_Error('management_onboarding_candidate_changed');
+        $candidate=$review['definition_candidate'];
+        $existing=get_option(self::PROFILE_OPTION,null);
+        if($existing!==null){
+            if($existing!==$candidate)return new \WP_Error('management_onboarding_existing_definition_requires_review');
+            $ctx=CompanyCommercePolicy::context();
+            if(is_wp_error($ctx)||!$ctx['site_write_ready'])return new \WP_Error('management_onboarding_readback_unconfirmed');
+            return ['contract'=>'commerce.management.onboarding-initialize.v1','state'=>'unchanged',
+                'candidate_sha256'=>$review['candidate_sha256'],'definition_revision'=>1,
+                'mutation_performed'=>false,'financial_execution_authorized'=>false];
+        }
+        $fresh=self::onboardingCandidate(false);
+        if(is_wp_error($fresh)||$fresh!==$review||self::profile()!==$p||!self::onboardingInitializePermission())
+            return new \WP_Error('management_onboarding_source_changed');
+        $changed=$wpdb->query($wpdb->prepare(
+            "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, %s)",
+            self::PROFILE_OPTION,maybe_serialize($candidate),'no'
+        ));
+        wp_cache_delete(self::PROFILE_OPTION,'options');wp_cache_delete('notoptions','options');wp_cache_delete('alloptions','options');
+        if($changed!==1||!empty($wpdb->last_error))return new \WP_Error('management_onboarding_concurrent_create_conflict');
+        $ctx=CompanyCommercePolicy::context();$after=self::onboardingCandidate(true);
+        if(get_option(self::PROFILE_OPTION,null)!==$candidate||is_wp_error($ctx)||!$ctx['site_write_ready']
+            ||is_wp_error($after)||$after!==$review||self::profile()!==$p)
+            return new \WP_Error('management_onboarding_readback_unconfirmed');
+        return ['contract'=>'commerce.management.onboarding-initialize.v1','state'=>'initialized',
+            'candidate_sha256'=>$review['candidate_sha256'],'definition_revision'=>1,
+            'mutation_performed'=>true,'financial_execution_authorized'=>false];
     }
     public static function definitions():\WP_REST_Response|\WP_Error {
         $context=self::context();
@@ -538,8 +603,7 @@ final class CompanyManagementRest
     public static function registerAbilities():void {
         if(!function_exists('wp_register_ability')||!self::onboardingAbilityAvailable())return;
         $name='mad4b/commerce-onboarding-preview';
-        if(function_exists('wp_has_ability')&&wp_has_ability($name))return;
-        wp_register_ability($name,[
+        if(!function_exists('wp_has_ability')||!wp_has_ability($name))wp_register_ability($name,[
             'label'=>'Commerce onboarding preview',
             'description'=>'Discover the exact tenant-bound initial Commerce definition from native Rate relations. Read only; no policy writes, authority grants or sales.',
             'category'=>'mad4b-read',
@@ -549,6 +613,20 @@ final class CompanyManagementRest
             'execute_callback'=>[self::class,'executeOnboardingPreview'],
             'meta'=>['show_in_rest'=>true,'mcp'=>['public'=>false,'type'=>'tool','surface'=>'read'],
                 'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]]
+        ]);
+        $name='mad4b/commerce-onboarding-initialize';
+        if(!is_callable(['MAD4B_SCP_Policy','can_mutate'])||!is_callable(['MAD4B_SCP_Delegation_Mode','verified_wordpress_user'])
+            ||(function_exists('wp_has_ability')&&wp_has_ability($name)))return;
+        wp_register_ability($name,[
+            'label'=>'Initialize reviewed Commerce definition',
+            'description'=>'Create the exact reviewed tenant-local definition once. Existing local WordPress owner authority only; no remote execution or sale activation.',
+            'category'=>'mad4b-write',
+            'input_schema'=>['type'=>'object','additionalProperties'=>false,'required'=>['expected_candidate_sha256'],
+                'properties'=>['expected_candidate_sha256'=>['type'=>'string','pattern'=>'^[a-f0-9]{64}$']]],
+            'output_schema'=>['type'=>'object','additionalProperties'=>true],
+            'permission_callback'=>[self::class,'onboardingInitializePermission'],
+            'execute_callback'=>[self::class,'initializeOnboardingDefinition'],
+            'meta'=>['show_in_rest'=>false,'public'=>false,'annotations'=>['readonly'=>false,'destructive'=>false,'idempotent'=>true]]
         ]);
     }
     public static function bootstrap():void {
