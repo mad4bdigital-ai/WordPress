@@ -530,6 +530,20 @@ final class MAD4B_SCP_Original305_Incident_Review {
         echo '<div class="notice notice-info inline"><p><strong>Next step</strong> — <span id="mad4b-o305-next" aria-live="polite">Checking current evidence…</span></p><p id="mad4b-o305-responsibility">No manual input is required for monitoring.</p></div>';
         echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page=mad4b-approval-decisions')).'">Open Approval Decisions</a> <a class="button" href="'.esc_url(admin_url('admin.php?page=mad4b-remote-operations')).'">Open Remote Operations</a></p>';
         echo '<p class="description">Approval Decisions handles eligible administrative tickets. Use the native incident preflight before requesting a review. A WordPress ticket alone never clears a HOLD.</p>';
+        $candidate=class_exists('MAD4B_SCP_Approval_Decision_Admin',false)?MAD4B_SCP_Approval_Decision_Admin::current_candidate():array();
+        $provenance=class_exists('MAD4B_SCP_Live_Acceptance_Observer',false)?MAD4B_SCP_Live_Acceptance_Observer::build_provenance_status():array();
+        $mismatches=is_array($provenance['provenance_mismatch']??null)?$provenance['provenance_mismatch']:array();
+        $file_mismatches=count(array_filter($mismatches,static function($reason){return is_string($reason)&&strpos($reason,'runtime_file_mismatch:')===0;}));
+        echo '<h2>Review admission prerequisites</h2><table class="widefat striped" style="max-width:850px"><tbody>';
+        foreach(array('Site profile'=>!empty($candidate['profile_ready'])?'Ready':'Not ready',
+            'Exact build provenance'=>!empty($candidate['ready'])?'Ready':'Not ready — reconcile the approved package',
+            'Runtime file mismatches'=>(string)$file_mismatches,
+            'Historical request admission'=>'Original independent review required; current provenance is advisory only') as $label=>$value){
+            echo '<tr><th>'.esc_html($label).'</th><td>'.esc_html($value).'</td></tr>';
+        }
+        echo '</tbody></table>';
+        if(empty($candidate['ready']))echo '<p class="description">No review request is available from this build. The technical operator must reconcile the original package first; no additional owner action is requested.</p>';
+
         echo '<table class="widefat striped" style="max-width:850px"><tbody>';
         foreach (array('state'=>'Readiness status','signed'=>'Verified WordPress signed lease',
             'registry'=>'Historical Registry V8 baseline','provenance'=>'Current Registry provenance (advisory)','hold'=>'Historical signed-write HOLD',
