@@ -330,19 +330,66 @@ def build(root: Path, output: Path, source: str, adapter: Path,
     return result
 
 
+def selected_build(root: Path, output: Path, adapter: Path, *,
+                   run_tests: bool = False, php: str = "auto", read_selection=None) -> dict:
+    """Use the original central source reader for an explicit unsigned build.
+
+    The caller supplies a clean, exact checkout. Do not update the live
+    selection, register a release candidate, or authorize installation.
+    """
+    from mad4b_local_release_router import selected_source_status, RouteBlocked
+    reader = read_selection or selected_source_status
+    try:
+        selected = reader()
+    except (RouteBlocked, OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+        raise BuildBlocked("original_selected_source_unavailable") from exc
+    source = selected.get("source_commit_sha", "")
+    require(selected.get("contract") == "mad4b.selected-control-plane-source-status.v1"
+            and isinstance(source, str) and SHA40.fullmatch(source) is not None
+            and selected.get("observation_only") is True
+            and all(selected.get(k) is False for k in ("authorizing", "write_authorized", "release_certified")),
+            "original_selected_source_invalid")
+    source_identity(root, source)
+    report = build(root, output, source, adapter, run_tests=run_tests, php=php)
+    try:
+        current = reader()
+    except (RouteBlocked, OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+        raise BuildBlocked("selected_source_recheck_unavailable_unsigned_build_only") from exc
+    require(current == selected, "selected_source_changed_during_build_unsigned_build_only")
+    # The original build report remains unchanged. This observation binds
+    # its exact archive to the selection, without conferring any authority.
+    observation = {"contract": "mad4b.selected-source-build-observation.v1",
+                   "source_commit_sha": source, "source_generation": selected["source_generation"],
+                   "selected_ref": selected["selected_ref"], "archive_sha256": report["archive_sha256"],
+                   "build_report_sha256": sha(output / "STANDALONE-BUILD-REPORT.json"),
+                   "state": "EXACT_SELECTED_SOURCE_BUILT_UNVERIFIED",
+                   "release_registered": False, "release_certified": False,
+                   "installation_authorized": False, "authorizing": False}
+    (output / "SELECTED-SOURCE-BUILD-OBSERVATION.json").write_text(
+        json.dumps(observation, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    return {**report, "selected_source_build_observation": observation}
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--repo-root", type=Path, required=True)
-    p.add_argument("--expected-head", required=True)
+    mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--expected-head")
+    mode.add_argument("--selected-source", action="store_true", help="Resolve exact current central selection before and after unsigned build")
     p.add_argument("--adapter-archive", type=Path, required=True)
     p.add_argument("--output-dir", type=Path, required=True)
     p.add_argument("--profile", choices=("build-only", "local-checks"), default="build-only")
     p.add_argument("--php", default="auto", help="Pinned local isolated PHP 8.3; explicit trusted CLI override")
     args = p.parse_args()
     try:
-        report = build(args.repo_root, args.output_dir, args.expected_head,
-                       args.adapter_archive, run_tests=args.profile == "local-checks",
-                       php=args.php)
+        if args.selected_source:
+            report = selected_build(args.repo_root.resolve(strict=True), args.output_dir,
+                                    args.adapter_archive, run_tests=args.profile == "local-checks",
+                                    php=args.php)
+        else:
+            report = build(args.repo_root, args.output_dir, args.expected_head,
+                           args.adapter_archive, run_tests=args.profile == "local-checks",
+                           php=args.php)
     except (BuildBlocked, FileNotFoundError, ValueError, json.JSONDecodeError,
             KeyError, zipfile.BadZipFile, OSError) as exc:
         print("BLOCKED: " + (str(exc) if isinstance(exc, BuildBlocked)

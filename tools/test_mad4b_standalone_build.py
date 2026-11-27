@@ -83,7 +83,7 @@ class StandalonePackageTests(unittest.TestCase):
             raise AssertionError("Unexpected command")
         with mock.patch.object(builder.shutil, "which", return_value="/trusted/php83"), \
              mock.patch.object(builder, "command", side_effect=run_checked):
-            with self.assertRaisesRegex(builder.BuildBlocked, "php_syntax_invalid:"):
+            with self.assertRaisesRegex(builder.BuildBlocked, "php_syntax_invalid_or_incomplete:"):
                 REAL_PHP_SYNTAX_GATE(self.root, "php")
 
     def test_real_php_gate_checks_every_php_source(self):
@@ -92,8 +92,9 @@ class StandalonePackageTests(unittest.TestCase):
             if "-r" in argv:
                 return subprocess.CompletedProcess(argv, 0, stdout="8.3", stderr="")
             if "-l" in argv:
-                calls.append(argv[-1])
-                return subprocess.CompletedProcess(argv, 0, stdout="No syntax errors", stderr="")
+                batch = argv[argv.index("-l")+1:]
+                calls.extend(batch)
+                return subprocess.CompletedProcess(argv, 0, stdout="\n".join("No syntax errors detected in "+f for f in batch)+"\n", stderr="")
             raise AssertionError("Unexpected command")
         with mock.patch.object(builder.shutil, "which", return_value="/trusted/php83"), \
              mock.patch.object(builder, "command", side_effect=run_checked):
@@ -172,6 +173,29 @@ class StandalonePackageTests(unittest.TestCase):
         self.assertEqual(builder.CONTRACT, "mad4b.standalone-source-build.v1")
         self.assertTrue(builder.SHA40.fullmatch(self.head))
         self.assertFalse(builder.SHA40.fullmatch("x" * 40))
+
+
+class SelectedBuildTests(unittest.TestCase):
+    def test_exact_selection_and_post_build_drift(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);out=root/"output";out.mkdir()
+            (out/"STANDALONE-BUILD-REPORT.json").write_text("{}")
+            selection={"contract":"mad4b.selected-control-plane-source-status.v1",
+                       "source_commit_sha":"a"*40,"source_generation":"b"*64,
+                       "selected_ref":"refs/heads/main","observation_only":True,
+                       "authorizing":False,"write_authorized":False,"release_certified":False}
+            with mock.patch.object(builder,"source_identity"),mock.patch.object(builder,"build",return_value={"archive_sha256":"c"*64}) as build:
+                r=builder.selected_build(root,out,root/"adapter",read_selection=lambda:selection)
+                build.assert_called_once_with(root,out,"a"*40,root/"adapter",run_tests=False,php="auto")
+                self.assertFalse(r["selected_source_build_observation"]["release_registered"])
+                self.assertFalse(r["selected_source_build_observation"]["installation_authorized"])
+                reader=mock.Mock(side_effect=[selection,dict(selection,source_commit_sha="d"*40)])
+                with self.assertRaisesRegex(builder.BuildBlocked,"selected_source_changed_during_build"):
+                    builder.selected_build(root,out,root/"adapter",read_selection=reader)
+            with mock.patch.object(builder,"source_identity"),mock.patch.object(builder,"build") as build:
+                with self.assertRaises(builder.BuildBlocked):
+                    builder.selected_build(root,out,root/"adapter",read_selection=lambda:dict(selection,authorizing=True))
+                build.assert_not_called()
 
 
 if __name__ == "__main__":
