@@ -27,6 +27,10 @@ function tour_stay_public_rate($id){
  return $p;
 }
 add_action('rest_api_init',static function(){
+ register_rest_route('booking-experience/v1','/tour-stay-stage-inspection',[
+  'methods'=>'GET','permission_callback'=>static function(\WP_REST_Request $r){$id=absint($r->get_param('rate_id'));return get_post_type($id)==='tour-rates'&&current_user_can('edit_post',$id);},
+  'callback'=>static function(\WP_REST_Request $r){$result=tour_stay_stage_inspection(absint($r->get_param('rate_id')));return is_wp_error($result)?$result:rest_ensure_response($result);}
+ ]);
  register_rest_route('booking-experience/v1','/tour-stay-options',[
   'methods'=>'GET','permission_callback'=>'__return_true',
   'callback'=>static function(\WP_REST_Request $r){

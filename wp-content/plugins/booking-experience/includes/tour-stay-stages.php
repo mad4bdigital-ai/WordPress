@@ -91,6 +91,55 @@ function tour_stay_has_typed_rows($rows):bool {
 function tour_stay_legacy_editor_compatible($rate_id):bool {
  return !tour_stay_has_typed_rows(get_post_meta($rate_id,'_booking_experience_stay_stages_v1',true));
 }
+/** Staff readback of saved stage references, not an assignment or commercial validator. */
+function tour_stay_stage_inspection(int $rate_id):array|\WP_Error {
+ if(get_post_type($rate_id)!=='tour-rates'||!in_array(get_post_status($rate_id),['publish','draft','pending','private'],true)||!current_user_can('edit_post',$rate_id))return new \WP_Error('tour_stage_inspection_forbidden','Stage inspection unavailable',['status'=>403]);
+ $tour=(int)get_post_meta($rate_id,'related_tour_id',true);
+ if($tour<1||get_post_type($tour)!=='tours-and-activities'||!current_user_can('edit_post',$tour))return new \WP_Error('tour_stage_inspection_forbidden','Stage inspection unavailable',['status'=>403]);
+ $saved=get_post_meta($rate_id,'_booking_experience_stay_stages_v1',true);
+ if($saved==='')$saved=[];
+ if(!is_array($saved)||count($saved)>20)return new \WP_Error('tour_stage_inspection_invalid','Stage records require review',['status'=>422]);
+ $typed=tour_stay_has_typed_rows($saved);$rows=[];$seen=[];
+ $integer=static fn($v,$min,$max)=>is_int($v)||is_string($v)?filter_var($v,FILTER_VALIDATE_INT,['options'=>['min_range'=>$min,'max_range'=>$max]]):false;
+ $date=static function($v){if(!is_string($v)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$v))return null;$d=\DateTimeImmutable::createFromFormat('!Y-m-d',$v,new \DateTimeZone('UTC'));return $d&&$d->format('Y-m-d')===$v?$v:null;};
+ $refs=static function($values,$type,$max)use($integer){
+  if(!is_array($values)||count($values)>$max)return null;$out=[];$seen=[];
+  foreach($values as $value){$id=$integer($value,1,PHP_INT_MAX);if(!$id||isset($seen[$id]))return null;$seen[$id]=true;$out[]=['id'=>$id,'published_type_match'=>get_post_type($id)===$type&&get_post_status($id)==='publish'];}return $out;
+ };
+ foreach($saved as $raw){
+  $row=['key'=>null,'kind'=>null,'day_offset'=>null,'nights'=>null,'service_date'=>null,'references'=>[],'issues'=>[]];
+  if(!is_array($raw)){$row['issues'][]='stage_record_invalid';$rows[]=$row;continue;}
+  $key=$raw['key']??null;if(!is_string($key)||!preg_match('/^[a-z0-9_-]{2,45}$/D',$key)||isset($seen[$key]))$row['issues'][]='stage_key_invalid_or_duplicate';else{$row['key']=$key;$seen[$key]=true;}
+  $kind=$raw['stage_kind']??(tour_stay_has_typed_rows([$raw])?null:'legacy_hotel');
+  if(!in_array($kind,['legacy_hotel','hotel','resort','cruise','sleeper_train'],true)){$row['issues'][]='stage_kind_invalid';$rows[]=$row;continue;}$row['kind']=$kind;
+  $offset=$integer($raw['day_offset']??null,0,365);$nights=$integer($raw['nights']??null,1,90);
+  if($offset===false||$nights===false||$offset+$nights>366)$row['issues'][]='stage_geometry_invalid';else{$row['day_offset']=$offset;$row['nights']=$nights;}
+  if($kind!=='legacy_hotel'){$row['service_date']=$date($raw['service_date']??null);if(!$row['service_date'])$row['issues'][]='stage_service_date_invalid';}
+  $allowed=['key','label','day_offset','nights','traveler_group','destination_term_id','properties','transport_ids','price_policy'];
+  if($kind!=='legacy_hotel')$allowed=array_merge($allowed,['stage_kind','service_date','unit_ids']);
+  if($kind==='cruise')$allowed=array_merge($allowed,['cruise_program_id','sailing_run_key','sailing_date']);
+  if($kind==='sleeper_train')$allowed=array_merge($allowed,['route_line_id','boarding_station_id','arrival_station_id','cabin_class']);
+  if(array_diff(array_keys($raw),$allowed))$row['issues'][]='stage_fields_outside_kind';
+  foreach(['properties'=>['properties',30],'transport_ids'=>['transportations',15],'unit_ids'=>['units',30]] as $field=>[$type,$max]){
+   $values=$refs($raw[$field]??[],$type,$max);if($values===null){$row['issues'][]=$field.'_invalid';continue;}$row['references'][$field]=$values;
+   foreach($values as $value)if(!$value['published_type_match']){$row['issues'][]=$field.'_reference_unavailable';break;}
+  }
+  $properties=$row['references']['properties']??[];$transports=$row['references']['transport_ids']??[];$units=$row['references']['unit_ids']??[];
+  if($kind==='sleeper_train'){
+   if($properties||$units||count($transports)!==1||$nights!==1)$row['issues'][]='rail_stage_shape_invalid';
+   foreach(['route_line_id'=>'train_line','boarding_station_id'=>'stations','arrival_station_id'=>'stations'] as $field=>$type){$value=$refs([$raw[$field]??null],$type,1);if($value===null||!$value[0]['published_type_match'])$row['issues'][]=$field.'_reference_unavailable';if($value!==null)$row['references'][$field]=$value;}
+   if(isset($row['references']['boarding_station_id'][0]['id'],$row['references']['arrival_station_id'][0]['id'])&&$row['references']['boarding_station_id'][0]['id']===$row['references']['arrival_station_id'][0]['id'])$row['issues'][]='rail_station_pair_invalid';
+   if(in_array($raw['cabin_class']??null,['Standard','Elite'],true))$row['cabin_class']=$raw['cabin_class'];else $row['issues'][]='rail_cabin_class_invalid';
+  }elseif($kind==='cruise'){
+   if(count($properties)!==1||count($units)>1)$row['issues'][]='cruise_stage_shape_invalid';
+   $pid=$integer($raw['cruise_program_id']??null,1,PHP_INT_MAX);if(!$pid||!get_term($pid,'programs') instanceof \WP_Term)$row['issues'][]='cruise_program_reference_unavailable';else $row['cruise_program_id']=$pid;
+   $run=$raw['sailing_run_key']??null;if(!is_string($run)||!preg_match('/^[a-zA-Z0-9_-]{1,100}$/D',$run))$row['issues'][]='cruise_run_key_invalid';else $row['sailing_run_key']=$run;
+   if(!$row['service_date']||$date($raw['sailing_date']??null)!==$row['service_date'])$row['issues'][]='cruise_sailing_date_mismatch';
+  }elseif(!$properties)$row['issues'][]='hotel_property_missing';
+  $rows[]=$row;
+ }
+ return ['contract'=>'mad4b.tour-stay-stage-inspection.v1','rate_id'=>$rate_id,'tour_id'=>$tour,'typed_rows_present'=>$typed,'source'=>'_booking_experience_stay_stages_v1','rows'=>$rows,'stage_count'=>count($rows),'inspection_only'=>true,'assignment_verified'=>false,'commercially_approved'=>false,'checkout_ready'=>false];
+}
 function tour_stay_rate_plan($rate_id){
  $rate_id=absint($rate_id);
  if(!tour_stay_legacy_editor_compatible($rate_id))return new \WP_Error('tour_stay_typed_consumer_not_qualified');

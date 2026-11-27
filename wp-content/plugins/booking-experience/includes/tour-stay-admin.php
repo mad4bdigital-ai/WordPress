@@ -5,7 +5,14 @@ if(!defined('ABSPATH'))return;
 add_action('add_meta_boxes_tour-rates',static function(){
  add_meta_box('tour-stay-composition','Accommodation authoring and transport policies',static function($post){
   if(!current_user_can('edit_post',$post->ID))return;
-  if(!tour_stay_legacy_editor_compatible($post->ID)){echo '<p>Typed itinerary stages require a compatible stage editor. Existing stage settings are preserved.</p>';return;}
+  if(!tour_stay_legacy_editor_compatible($post->ID)){
+   echo '<p>Typed itinerary stages — stored references only. Assignment, availability and pricing are not confirmed. Existing settings are preserved.</p>';
+   $inspection=tour_stay_stage_inspection((int)$post->ID);
+   if(is_wp_error($inspection)){echo '<p>'.esc_html($inspection->get_error_code()).'</p>';return;}
+   echo '<table class="widefat striped"><thead><tr><th>Stage</th><th>Day / Nights</th><th>Saved references</th><th>Review issues</th></tr></thead><tbody>';
+   foreach($inspection['rows'] as $row){$refs=[];foreach($row['references'] as $field=>$values)foreach($values as $value)$refs[]=$field.' #'.$value['id'].($value['published_type_match']?'':' (unavailable)');foreach(['cruise_program_id','sailing_run_key','cabin_class'] as $field)if(isset($row[$field]))$refs[]=$field.': '.$row[$field];echo '<tr><td>'.esc_html(($row['key']??'Invalid').' / '.($row['kind']??'Unknown')).'</td><td>'.esc_html(($row['day_offset']===null?'?':$row['day_offset']+1).' / '.($row['nights']??'?').' · '.($row['service_date']??'')).'</td><td>'.esc_html(implode(' · ',$refs)).'</td><td>'.esc_html(implode(' · ',$row['issues'])?:'Stored shape inspected; assignment not verified').'</td></tr>';}
+   echo '</tbody></table>';return;
+  }
   echo '<p>Accommodation choices and stages are edited in the native Tour Rate fields. Enable “Has Multiple Accommodation Stages” to configure sequential stays. Each stage keeps its own alternative hotels. Dates, nights and order must be authored explicitly.</p>';
   wp_nonce_field('tour_stay_stages_'.$post->ID,'tour_stay_stages_nonce');
   $simple=(string)get_post_meta($post->ID,'_booking_experience_simple_stay_price_policy_v1',true);
