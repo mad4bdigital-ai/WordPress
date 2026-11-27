@@ -82,8 +82,18 @@ function tour_stay_stage_validate($rate_id,$rows,$package_override=null){
  }
  return $output;
 }
+/** A legacy reader cannot safely interpret a typed itinerary as hotel-only choices. */
+function tour_stay_has_typed_rows($rows):bool {
+ if(!is_array($rows))return false;
+ foreach($rows as $row)if(is_array($row)&&array_intersect(array_keys($row),['stage_kind','unit_ids','cruise_program_id','sailing_run_key','sailing_date','route_line_id','boarding_station_id','arrival_station_id','cabin_class','service_date']))return true;
+ return false;
+}
+function tour_stay_legacy_editor_compatible($rate_id):bool {
+ return !tour_stay_has_typed_rows(get_post_meta($rate_id,'_booking_experience_stay_stages_v1',true));
+}
 function tour_stay_rate_plan($rate_id){
  $rate_id=absint($rate_id);
+ if(!tour_stay_legacy_editor_compatible($rate_id))return new \WP_Error('tour_stay_typed_consumer_not_qualified');
  if((string)get_post_meta($rate_id,'has_properties',true)==='0')return new \WP_Error('tour_accommodation_disabled');
  if(!function_exists('shared_product_rate_related_options'))return new \WP_Error('tour_stage_provider_missing');
  $base=\shared_product_rate_related_options($rate_id);if(is_wp_error($base))return $base;

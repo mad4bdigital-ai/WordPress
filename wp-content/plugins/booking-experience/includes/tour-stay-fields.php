@@ -35,6 +35,7 @@ function tour_stay_property_package_allowed($rate_id,$property_id,$package_overr
 add_filter('cx_post_meta/pre_process_key/related_properties_id',static function($processed,$id,$key){
  if(get_post_type($id)!=='tour-rates')return $processed;
  if(!current_user_can('edit_post',$id)||(defined('DOING_AUTOSAVE')&&DOING_AUTOSAVE))return true;
+ if(!tour_stay_legacy_editor_compatible($id)){tour_stay_stage_notice('tour_stay_typed_editor_not_qualified');return true;}
  if(!array_key_exists($key,$_POST))return true;
  $multiple=$_POST['has_multiple_accommodation_stages']??(tour_stay_has_multiple($id)?'1':'0');
  if((string)$multiple==='1')return true;
@@ -88,6 +89,7 @@ function tour_stay_stage_normalize($rows){
 function tour_stay_native_save($processed,$id,$key,$field=null,$box=null){
  if(get_post_type($id)!=='tour-rates')return $processed;
  if(!current_user_can('edit_post',$id)||(defined('DOING_AUTOSAVE')&&DOING_AUTOSAVE)||wp_is_post_revision($id))return true;
+ if(!tour_stay_legacy_editor_compatible($id)){tour_stay_stage_notice('tour_stay_typed_editor_not_qualified');return true;}
  $helper=isset($_POST['has_multiple_accommodation_stages'])?wp_unslash($_POST['has_multiple_accommodation_stages']):null;
  if($helper!==null&&!in_array($helper,['0','1'],true)){tour_stay_stage_notice('tour_stage_helper_invalid');return true;}
  $enabled=$helper!==null?$helper==='1':tour_stay_has_multiple($id);
@@ -107,6 +109,7 @@ add_filter('cx_post_meta/pre_process_key/_booking_experience_stay_stages_v1',__N
 foreach(['accommodation_assignment_mode'=>['manual','auto'],'has_multiple_accommodation_stages'=>['0','1'],'prop_use_in_tour_rate_generation'=>['0','1']] as $meta_key=>$allowed){
  add_filter('cx_post_meta/pre_process_key/'.$meta_key,static function($processed,$id,$key)use($allowed){
   if(!current_user_can('edit_post',$id)||(defined('DOING_AUTOSAVE')&&DOING_AUTOSAVE))return true;
+  if(get_post_type($id)==='tour-rates'&&!tour_stay_legacy_editor_compatible($id)){tour_stay_stage_notice('tour_stay_typed_editor_not_qualified');return true;}
   if(!array_key_exists($key,$_POST))return true;
   $value=wp_unslash($_POST[$key]);
   if(!is_string($value)||!in_array($value,$allowed,true)){tour_stay_stage_notice('tour_accommodation_setting_invalid');return true;}

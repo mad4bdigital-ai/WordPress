@@ -5,6 +5,7 @@ if(!defined('ABSPATH'))return;
 add_action('add_meta_boxes_tour-rates',static function(){
  add_meta_box('tour-stay-composition','Accommodation authoring and transport policies',static function($post){
   if(!current_user_can('edit_post',$post->ID))return;
+  if(!tour_stay_legacy_editor_compatible($post->ID)){echo '<p>Typed itinerary stages require a compatible stage editor. Existing stage settings are preserved.</p>';return;}
   echo '<p>Accommodation choices and stages are edited in the native Tour Rate fields. Enable “Has Multiple Accommodation Stages” to configure sequential stays. Each stage keeps its own alternative hotels. Dates, nights and order must be authored explicitly.</p>';
   wp_nonce_field('tour_stay_stages_'.$post->ID,'tour_stay_stages_nonce');
   $simple=(string)get_post_meta($post->ID,'_booking_experience_simple_stay_price_policy_v1',true);
@@ -25,6 +26,7 @@ add_action('save_post_tour-rates',static function($id,$post){
  if(!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['tour_stay_stages_nonce'])),'tour_stay_stages_'.$id))return;
  if(defined('DOING_AUTOSAVE')&&DOING_AUTOSAVE)return;
  if(!current_user_can('edit_post',$id)||get_post_type($id)!=='tour-rates')return;
+ if(!tour_stay_legacy_editor_compatible($id)){tour_stay_stage_notice('tour_stay_typed_editor_not_qualified');return;}
  $simple=$_POST['tour_stay_simple_price_policy']??null;
  if(is_string($simple)&&in_array($simple,['inquiry','included'],true))
   update_post_meta($id,'_booking_experience_simple_stay_price_policy_v1',$simple);
