@@ -511,7 +511,8 @@ final class MAD4B_SCP_Provider_Behavioral_Recertification {
 
 	private static function resolve_adapter( $provider ) {
 		if ( ! class_exists( 'MAD4B_SCP_Adapter_Registry' ) ) return new WP_Error( 'mad4b_provider_recertification_adapter_registry_unavailable', 'Adapter registry is unavailable.' );
-		$adapter = MAD4B_SCP_Adapter_Registry::instance()->get( $provider );
+		$adapter = is_callable( array( 'MAD4B_SCP_Provider_Compatibility_Certification', 'adapter_for_provider' ) )
+			? MAD4B_SCP_Provider_Compatibility_Certification::adapter_for_provider( $provider ) : null;
 		if ( ! $adapter instanceof MAD4B_SCP_Adapter_Base || ! method_exists( $adapter, 'provider_key' ) || ! hash_equals( $provider, (string) $adapter->provider_key() ) ) return new WP_Error( 'mad4b_provider_recertification_adapter_unavailable', 'No exact provider adapter is available for bounded recertification.' );
 		return $adapter;
 	}

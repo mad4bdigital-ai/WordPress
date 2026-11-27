@@ -64,6 +64,7 @@ class MAD4B_SCP_Provider_Compatibility_Certification {
 	const ACTIVATION_SHADOW = 'shadow';
 	public static $cache_clears = 0;
 	public static function supports_provider( $provider ) { return 'jetsmartfilters' === $provider; }
+	public static function adapter_for_provider( $provider ) { return MAD4B_SCP_Adapter_Registry::instance()->get( 'jetsmartfilters' === $provider ? 'fixture-filter-adapter' : $provider ); }
 	public static function ability_status( $provider, $ability, $adapter ) {
 		return array(
 			'capability_id' => 'filter_meta.bounded-write',
@@ -108,7 +109,7 @@ class MAD4B_SCP_Adapter_Registry {
 	private $adapter;
 	public static function instance() { if ( ! self::$instance ) self::$instance = new self(); return self::$instance; }
 	public function __construct() { $this->adapter = new FakeAdapter(); }
-	public function get( $id ) { return 'jetsmartfilters' === $id ? $this->adapter : null; }
+	public function get( $id ) { return 'fixture-filter-adapter' === $id ? $this->adapter : null; }
 	public function register( $adapter ) { return true; }
 }
 class MAD4B_SCP_Identity_Context { public static function current() { return array( 'approval_ticket_id' => $GLOBALS['ticket_id'] ); } }

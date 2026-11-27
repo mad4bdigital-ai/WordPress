@@ -1140,7 +1140,8 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
 		return $registry;
 	}
 
-	private static function adapter_for_provider( $provider ) {
+	/** Original catalog identity lookup; this does not confer execution authority. */
+	public static function adapter_for_provider( $provider ) {
 		$catalog = self::catalog();
 		$declaration = isset( $catalog['providers'][ $provider ] ) && is_array( $catalog['providers'][ $provider ] ) ? $catalog['providers'][ $provider ] : array();
 		$adapter_id = isset( $declaration['adapter_id'] ) ? sanitize_key( (string) $declaration['adapter_id'] ) : sanitize_key( (string) $provider );
