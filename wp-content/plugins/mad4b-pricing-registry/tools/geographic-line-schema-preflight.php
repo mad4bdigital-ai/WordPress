@@ -1,0 +1,41 @@
+<?php
+/** Read-only JetEngine schema plan. No schema or post mutation. */
+defined('ABSPATH') || exit;
+final class MAD4B_Geographic_Line_Schema_Preflight_V1 {
+ public static function plan(string $type,array $fields):array|WP_Error {
+  $registry=MAD4B_Geographic_Route_Registry_V1::class;
+  if(!isset($registry::LINES[$type]))return new WP_Error('geographic_schema_type_invalid');
+  [$mode,$prefix]=$registry::LINES[$type];$names=array_column($fields,'name');
+  if(count($names)!==count($fields)||count(array_unique($names))!==count($names))return new WP_Error('geographic_schema_field_identity_ambiguous');
+  foreach(['from_station'=>'posts','to_station'=>'posts','stops'=>'repeater'] as $suffix=>$expected){$i=array_search($prefix.$suffix,$names,true);if($i===false||($fields[$i]['type']??'')!==$expected)return new WP_Error('geographic_schema_native_field_missing');}
+  $kinds=$mode==='rail'?['station']:array_keys($registry::POINTS);
+  $used=[];$walk=static function(array $rows)use(&$walk,&$used){foreach($rows as $row){if(!is_array($row))continue;if(isset($row['id'])&&is_numeric($row['id']))$used[]=(int)$row['id'];if(is_array($row['repeater-fields']??null))$walk($row['repeater-fields']);}};$walk($fields);
+  $next=max(array_merge([0],$used))+1;
+  $options=array_map(static fn($k)=>['key'=>$k,'value'=>ucwords(str_replace('_',' ',$k))],$kinds);
+  $desired=['name'=>$registry::POINTS_FIELD,'title'=>'Geographic Route Points (ordered)','type'=>'repeater','object_type'=>'field','options_source'=>'manual','width'=>'100%','repeater_save_separate'=>false,'repeater_title_field'=>'kind','id'=>$next++,'description'=>'First point is origin, last point is destination. Intermediate points follow row order. Existing station fields remain supported.','repeater-fields'=>[
+   ['name'=>'kind','title'=>'Geographic point type','type'=>'select','object_type'=>'field','options_source'=>'manual','options'=>$options,'id'=>$next++],
+   ['name'=>'ref_id','title'=>'Native post or destination term ID','type'=>'number','object_type'=>'field','min_value'=>1,'step_value'=>1,'id'=>$next++]
+  ]];
+  $index=array_search($registry::POINTS_FIELD,$names,true);$state='append';
+  if($index!==false){
+   $existing=$fields[$index];$children=$existing['repeater-fields']??null;
+   if(($existing['type']??'')!=='repeater'||!empty($existing['repeater_save_separate'])||!is_array($children)||array_column($children,'name')!==['kind','ref_id']||($children[0]['type']??'')!=='select'||($children[0]['options_source']??'')!=='manual'||array_column($children[0]['options']??[],'key')!==$kinds||($children[1]['type']??'')!=='number')return new WP_Error('geographic_schema_existing_contract_conflict');
+   $state='already_present';
+  }else $fields[]=$desired;
+  return ['post_type'=>$type,'mode'=>$mode,'state'=>$state,'old_count'=>count($names),'new_count'=>count($fields),'fields'=>$fields,'legacy_required_fields_unchanged'=>true,'write_performed'=>false];
+ }
+ public static function discover():array|WP_Error {
+  global $wpdb;$table=$wpdb->prefix.'jet_post_types';$out=[];
+  foreach(array_keys(MAD4B_Geographic_Route_Registry_V1::LINES) as $type){
+   $rows=$wpdb->get_results($wpdb->prepare("SELECT id,slug,status,meta_fields FROM {$table} WHERE slug=%s",$type),ARRAY_A);
+   if(!is_array($rows))return new WP_Error('geographic_schema_discovery_failed');
+   if(!$rows)continue;
+   if(count($rows)!==1||$rows[0]['status']!=='publish')return new WP_Error('geographic_schema_native_owner_ambiguous');
+   $raw=(string)$rows[0]['meta_fields'];$fields=maybe_unserialize($raw);
+   if(!is_array($fields))return new WP_Error('geographic_schema_native_fields_invalid');
+   $plan=self::plan($type,$fields);if(is_wp_error($plan))return $plan;
+   $plan['schema_id']=(int)$rows[0]['id'];$plan['before_sha256']=hash('sha256',$raw);$plan['after_sha256']=hash('sha256',serialize($plan['fields']));unset($plan['fields']);$out[]=$plan;
+  }
+  return ['status'=>'read_only_preflight','schemas'=>$out,'schema_mutated'=>false,'post_meta_mutated'=>false];
+ }
+}

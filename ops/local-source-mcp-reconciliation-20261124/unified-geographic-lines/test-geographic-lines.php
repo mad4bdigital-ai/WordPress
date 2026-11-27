@@ -37,3 +37,21 @@ require dirname(__DIR__,3).'/wp-content/plugins/booking-experience/includes/tran
 $r=\BookingExperience\transport_itinerary_data(12);
 ck($r['geographic_line_status']==='native_lines_resolved'&&$r['geographic_line_refs'][0]['canonical_line_id']===10,'existing itinerary exposes canonical line reference');
 ck($r['from']['id']===1&&$r['to']['id']===3&&!$r['checkout_ready']&&!$r['schedule_verified'],'original service endpoints and commercial state preserved');
+$status[11]='publish';$meta[11]['shared-vehicle-line_from_station']='';$meta[11]['shared-vehicle-line_to_station']='';
+$meta[11]['route_points_v1']=[['kind'=>'destination','ref_id'=>100],['kind'=>'property','ref_id'=>4],['kind'=>'tour_origin','ref_id'=>5]];
+$r=$c::line(11);ck(is_array($r)&&$r['origin']['identity']==='destination:100'&&$r['destination']['identity']==='tour_origin:5'&&$r['point_source']==='typed_native_references','mixed geographic route on existing shared line');
+ck($c::segment(11,['kind'=>'property','id'=>4],['kind'=>'tour_origin','id'=>5])['points'][0]['id']===4,'mixed geographic segment');
+$meta[11]['shared-vehicle-line_from_station']='1';ck(is_wp_error($c::line(11)),'typed and legacy endpoints cannot conflict');$meta[11]['shared-vehicle-line_from_station']='';
+$meta[11]['route_points_v1'][]=['kind'=>'property','ref_id'=>4];ck(is_wp_error($c::line(11)),'ambiguous repeated point rejected');array_pop($meta[11]['route_points_v1']);
+ck(is_wp_error($c::typed_points($meta[11]['route_points_v1'],'rail')),'rail preserves station-specific constraint');
+$meta[10]['route_points_v1']=[['kind'=>'station','ref_id'=>1],['kind'=>'station','ref_id'=>2],['kind'=>'station','ref_id'=>3]];$meta[13]['train_line_to_station']='3';
+ck($c::line(13)['canonical_line_id']===10,'translation inherits typed canonical line');
+$meta[13]['route_points_v1']=[['kind'=>'station','ref_id'=>3],['kind'=>'station','ref_id'=>1]];ck(is_wp_error($c::line(13)),'translated typed geometry conflicts diagnosed');
+require dirname(__DIR__,3).'/wp-content/plugins/mad4b-pricing-registry/tools/geographic-line-schema-preflight.php';
+$schema=MAD4B_Geographic_Line_Schema_Preflight_V1::class;
+foreach(['train_line'=>'train_line_','shared-vehicle-lines'=>'shared-vehicle-line_'] as $type=>$prefix){
+ $fields=[['name'=>$prefix.'from_station','type'=>'posts','id'=>42,'is_required'=>true],['name'=>$prefix.'to_station','type'=>'posts','id'=>43,'is_required'=>true],['name'=>$prefix.'stops','type'=>'repeater','id'=>44,'repeater-fields'=>[['name'=>'station_id','id'=>99]]]];
+ $r=$schema::plan($type,$fields);ck($r['old_count']===3&&$r['new_count']===4&&array_slice($r['fields'],0,3)===$fields&&$r['fields'][3]['id']===100,'schema preserves native fields '.$type);
+ ck($schema::plan($type,$r['fields'])['state']==='already_present','schema idempotence '.$type);
+ $r['fields'][3]['repeater_save_separate']=true;ck(is_wp_error($schema::plan($type,$r['fields'])),'conflicting schema rejected '.$type);
+}
