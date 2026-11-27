@@ -625,6 +625,88 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   $out['commercial_blockers']=['whole_itinerary_inclusion_authority_required','commercial_fx_and_tax_policy_required','commercial_price_approval_required','full_rate_window_and_occupancy_approval_required'];
   $out['composition_sha256']=hash('sha256',wp_json_encode($out));return $out;
  }
+ /** Explicit review of all original itinerary days against current signed component costs.
+  * No persisted authority is inferred from an editorial row or an unsigned statement.
+  */
+ static function packageCoverageReview(int $tour,int $tier,string $departure,int $adults,string $nationality,int $tourRate,?int $bags,?int $language,?int $guides,array $statement,bool $request=false):array|WP_Error {
+  $package=self::verifiedPackageComposition($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides);
+  if(is_wp_error($package))return $package;
+  if(!$package['declared_component_cost_coverage_complete']||!$package['lines']||$package['internal_source_subtotals_minor'])return new WP_Error('package_coverage_costs_incomplete','All declared component costs must be verified',['blockers'=>$package['blockers']]);
+  $daily=MAD4B_Daily_Cost_Components_V1::class;$source=$daily::source($tour,0);if(is_wp_error($source))return $source;
+  $record=$daily::current($tour,0);
+  if(($record['source_hash']??null)!==($source['source_hash']??null)||!is_array($source['days']??null)||!$source['days'])return new WP_Error('package_coverage_daily_source_stale');
+  $allowed=['contract','tour_id','tier_id','departure','adults','nationality','tour_rate_id','large_bags','guide_language_id','guides','composition_sha256','day_reviews','approval_ref','commercial_approval'];
+  if(array_diff(array_keys($statement),$allowed)||($statement['contract']??null)!=='mad4b.package-coverage-review.v1'||!is_string($statement['approval_ref']??null)||trim($statement['approval_ref'])===''||strlen($statement['approval_ref'])>500)return new WP_Error('package_coverage_statement_invalid');
+  foreach(['tour_id','tier_id','departure','adults','nationality','tour_rate_id','large_bags','guide_language_id','guides','composition_sha256'] as $key)if(!array_key_exists($key,$statement)||$statement[$key]!==$package[$key])return new WP_Error('package_coverage_statement_scope_changed');
+  $dayReviews=$statement['day_reviews']??null;
+  if(!is_array($dayReviews)||array_diff(array_keys($source['days']),array_keys($dayReviews))||array_diff(array_keys($dayReviews),array_keys($source['days'])))return new WP_Error('package_coverage_all_days_required');
+  $keysByDay=[];$excludedByDay=[];
+  foreach($record['rows'] as $row){
+   $v=$daily::normalize($row,$source);if(is_wp_error($v))return $v;
+   if($v['tier_id']&&$v['tier_id']!==$tier)continue;
+   if($v['inclusion']==='included')$keysByDay[$v['day_key']][]=$v['component_key'];
+   else $excludedByDay[$v['day_key']][]=$v['component_key'];
+  }
+  foreach($source['days'] as $day=>$data){
+   $r=$dayReviews[$day];$inc=$keysByDay[$day]??[];$exc=$excludedByDay[$day]??[];sort($inc,SORT_STRING);sort($exc,SORT_STRING);
+   if(!is_array($r)||array_diff(array_keys($r),['included_keys','excluded_keys','all_required_services_reviewed','native_provider_overlap_reviewed','review_note'])||($r['all_required_services_reviewed']??null)!==true||($r['native_provider_overlap_reviewed']??null)!==true||!is_string($r['review_note']??null)||trim($r['review_note'])===''||strlen($r['review_note'])>1000||($r['included_keys']??null)!==$inc||($r['excluded_keys']??null)!==$exc)return new WP_Error('package_coverage_day_review_incomplete','Exact included and excluded keys and explicit day review required',['day_key'=>$day]);
+  }
+  $ctx=['kind'=>'package_coverage','tour_id'=>$tour,'tier_id'=>$tier,'departure'=>$departure,'adults'=>$adults,'nationality'=>$nationality,'source_evidence_sha256'=>hash('sha256',wp_json_encode([$package['composition_sha256'],$source,$record]))];
+  // Re-read the original native composition to detect intervening source changes.
+  $fresh=self::verifiedPackageComposition($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides);
+  if(is_wp_error($fresh)||$fresh['composition_sha256']!==$package['composition_sha256']||$daily::current($tour,0)!==$record)return new WP_Error('package_coverage_source_changed');
+  $gate=MAD4B_Package_Cost_Receipt_Gate_V1::class;
+  if($request){
+   $envelope=$gate::unsignedCoverageEnvelope($statement,$ctx);if(is_wp_error($envelope))return $envelope;
+   return ['contract'=>'mad4b.package-coverage-signing-request.v1','envelope'=>$envelope,'whole_itinerary_cost_coverage_certified'=>false,'commercial_total_minor'=>null,'checkout_ready'=>false];
+  }
+  if(!$gate::verifyCommercialApproval(false,$statement,$ctx))return new WP_Error('package_coverage_signed_authority_required');
+  return ['contract'=>'mad4b.verified-package-coverage.v1','tour_id'=>$tour,'tier_id'=>$tier,'departure'=>$departure,'adults'=>$adults,'nationality'=>$nationality,'composition_sha256'=>$package['composition_sha256'],'coverage_sha256'=>hash('sha256',wp_json_encode([$statement,$ctx])),'whole_itinerary_cost_coverage_certified'=>true,'signed_source_subtotals_minor'=>$package['signed_source_subtotals_minor'],'commercial_total_minor'=>null,'approved_price'=>null,'rate_generation_ready'=>false,'checkout_ready'=>false];
+ }
+ private static function coverageSlot(int $tour,int $tier,string $departure,int $adults,string $nationality,int $tourRate,?int $bags,?int $language,?int $guides):string {
+  return '_mad4b_package_coverage_review_v1_'.hash('sha256',wp_json_encode([$tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides]));
+ }
+ private static function coverageIntakePlan(int $tour,int $tier,string $departure,int $adults,string $nationality,int $tourRate,?int $bags,?int $language,?int $guides,array $statement):array|WP_Error {
+  $review=self::packageCoverageReview($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides,$statement);if(is_wp_error($review))return $review;
+  $slot=self::coverageSlot($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides);
+  $previous=get_post_meta($tour,$slot,false);
+  if(!is_array($previous)||count($previous)>1||($previous&&!is_array($previous[0])))return new WP_Error('package_coverage_slot_conflict');
+  $unchanged=$previous===[$statement];
+  if($previous&&!$unchanged&&!is_wp_error(self::packageCoverageReview($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides,$previous[0])))return new WP_Error('package_coverage_active_conflict');
+  $preview=array_replace($review,['contract'=>'mad4b.package-coverage-intake-preview.v1','saved'=>false,'unchanged'=>$unchanged,'replacement_required'=>(bool)$previous&&!$unchanged,'slot_sha256'=>hash('sha256',wp_json_encode([$slot,$previous]))]);
+  $preview['preview_sha256']=hash('sha256',wp_json_encode($preview));
+  return ['preview'=>$preview,'slot'=>$slot,'previous'=>$previous];
+ }
+ static function packageCoverageIntakePreview(int $tour,int $tier,string $departure,int $adults,string $nationality,int $tourRate,?int $bags,?int $language,?int $guides,array $statement):array|WP_Error {
+  $p=self::coverageIntakePlan($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides,$statement);return is_wp_error($p)?$p:$p['preview'];
+ }
+ static function packageCoverageIntakeApply(int $tour,int $tier,string $departure,int $adults,string $nationality,int $tourRate,?int $bags,?int $language,?int $guides,array $statement,string $expected):array|WP_Error {
+  if(!preg_match('/^[a-f0-9]{64}$/D',$expected)||!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities')return new WP_Error('package_coverage_intake_forbidden');
+  global $wpdb;$lock='mad4b_daily_cost_'.get_current_blog_id().'_'.$tour;
+  if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$lock))!==1)return new WP_Error('package_coverage_intake_busy');
+  try{
+   $p=self::coverageIntakePlan($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides,$statement);if(is_wp_error($p))return $p;
+   $v=$p['preview'];$slot=$p['slot'];
+   if(!hash_equals($expected,$v['preview_sha256'])||get_post_meta($tour,$slot,false)!==$p['previous'])return new WP_Error('package_coverage_preview_changed');
+   if(!$v['unchanged']){
+    $written=$p['previous']?update_post_meta($tour,$slot,wp_slash($statement),$p['previous'][0]):add_post_meta($tour,$slot,wp_slash($statement),true);
+    if(!$written||get_post_meta($tour,$slot,false)!==[$statement])return new WP_Error('package_coverage_readback_failed');
+   }
+   $read=self::packageCoverageIntakePreview($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides,$statement);
+   if(is_wp_error($read)||!$read['unchanged'])return new WP_Error('package_coverage_postwrite_revalidation_failed');
+   return array_replace($v,['saved'=>true,'status'=>$v['unchanged']?'unchanged':($v['replacement_required']?'coverage_replaced':'coverage_recorded')]);
+  }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
+ }
+ static function verifiedPackageCoverageReadback(int $tour,int $tier,string $departure,int $adults,string $nationality,int $tourRate=0,?int $bags=null,?int $language=null,?int $guides=null):array|WP_Error {
+  if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities')return new WP_Error('package_coverage_readback_forbidden');
+  $slot=self::coverageSlot($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides);
+  $rows=get_post_meta($tour,$slot,false);
+  if(count($rows)!==1||!is_array($rows[0]))return new WP_Error('package_coverage_missing_or_ambiguous');
+  $read=self::packageCoverageReview($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides,$rows[0]);
+  if(is_wp_error($read))return $read;
+  if(get_post_meta($tour,$slot,false)!==$rows)return new WP_Error('package_coverage_readback_changed');
+  return $read+['saved'=>true];
+ }
  /** Project current service references without upgrading editorial coverage into commercial authority. */
  static function serviceCostEvidence(int $tour,array $preflight,array $c,array $native):array {
   $guide=self::nativeGuideEvidence($tour,$c['guide_language_id']??null,$c['guides']??null);

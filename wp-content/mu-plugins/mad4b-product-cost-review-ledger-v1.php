@@ -317,6 +317,7 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
                         'verified_entrance_cost_composition'=>$cost['verified_entrance_cost_composition']??null,
                         'verified_daily_service_cost_composition'=>$cost['verified_daily_service_cost_composition']??null,
                         'verified_package_cost_composition'=>$cost['verified_package_cost_composition']??null,
+                        'verified_package_coverage'=>$cost['verified_package_coverage']??null,
                         'stages'=>array_map(static fn($r)=>[
                             'key'=>$r['stage_key']??null,'kind'=>$r['kind']??null,
                             'property_id'=>$r['pricing_property_id']??null,
