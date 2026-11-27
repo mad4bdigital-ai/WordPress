@@ -748,3 +748,35 @@ $form=['receipt_operation'=>'prepare_request','receipt_review_nonce'=>'fixture:m
 $r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&!$r['saved'],'existing ledger supports unsigned admission request');
 $form['receipt_operation']='preview_signed';$form['receipt_json']=wp_json_encode($renew);$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['unchanged'],'existing ledger previews saved signed admission');
 $form['receipt_operation']='apply_signed';$form['receipt_preview_sha256']=$r['preview_sha256'];$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['status']==='unchanged'&&$intakeWrites===$count+2,'existing ledger applies admission idempotently');
+
+// Dynamic standalone service uses existing registry mapping and common daily intake.
+$meta[70]['_mad4b_daily_cost_components_v1']['program:0']['rows']=[$dailyRow,$service];
+$registryMappings=['service'=>$mapping];$registryRows=[['source'=>'registry:service','status'=>'reverify','value'=>['entity_kind'=>'post_type','entity_type'=>'operational-services','entity_id'=>84,'row_key'=>null,'amount'=>'200','currency'=>'EGP','basis'=>'per_item','mapping'=>$mapping,'issue'=>null]]];
+$daily=$dailyClass::inspect(70,['date'=>'2026-12-12','tier_id'=>90,'currency'=>'EGP','adults'=>2,'children'=>0,'infants'=>0,'nationality'=>'US'],['snapshot'=>null]);$ref=$daily['rows'][1]['registry_reference'];
+$svc=array_replace($entry,['kind'=>'daily_service','stage_key'=>'meet','currency'=>'EGP','basis'=>'per_item','cost_minor'=>20000,'source_id'=>84,'source_kind'=>'post_type','source_type'=>'operational-services','source_identity'=>$ref['identity'],'mapping_key'=>'service','day_key'=>'first','quantity'=>2,'service_date'=>'2026-12-12','availability'=>array_replace($entry['availability'],['service_date'=>'2026-12-12','quantity_unit'=>'item','available_quantity'=>2])]);
+unset($svc['fee_key'],$svc['visitor_category'],$svc['market_scope']);
+$before=$meta;$count=$intakeWrites;
+$req=$admission::dailyServiceReceiptReview(70,90,'2026-12-12',2,'US',$svc,true);
+if(is_wp_error($req))echo 'SERVICE ERROR '.$req->get_error_code().' '.json_encode($req->get_error_data()).PHP_EOL;
+ck(is_array($req)&&!$req['saved']&&$meta===$before,'dynamic service original registry supplies signing request');
+$env=$req['envelope'];$signedSvc=$svc;$signedSvc['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];
+$r=$admission::dailyServiceReceiptReview(70,90,'2026-12-12',2,'US',$signedSvc);ck(is_array($r)&&$r['source_total_minor']===40000&&$r['receipt_verified'],'signed standalone service extends original quantity once');
+foreach(['cost_minor'=>1,'source_id'=>85,'mapping_key'=>'other','source_identity'=>str_repeat('0',64),'quantity'=>3,'day_key'=>'second','service_date'=>'2026-12-13','currency'=>'USD'] as $f=>$bad)ck(is_wp_error($admission::dailyServiceReceiptReview(70,90,'2026-12-12',2,'US',array_replace($svc,[$f=>$bad]),true)),'daily service rejects mismatched '.$f);
+$bad=$svc;$bad['availability']['available_quantity']=1;ck(is_wp_error($admission::dailyServiceReceiptReview(70,90,'2026-12-12',2,'US',$bad,true)),'daily service availability must cover exact quantity');
+$meta[70]['_mad4b_daily_cost_components_v1']['program:0']['rows'][]=array_replace($service,['component_key'=>'duplicate_meet']);ck(is_wp_error($admission::dailyServiceReceiptReview(70,90,'2026-12-12',2,'US',$svc,true)),'same underlying service cannot appear twice on a day');$meta=$before;
+$meta[70]['_mad4b_daily_cost_components_v1']['program:0']['rows'][1]['inclusion']='extra';ck(is_wp_error($admission::dailyServiceReceiptReview(70,90,'2026-12-12',2,'US',$svc,true)),'optional extras excluded from base service receipt');$meta=$before;
+$registryMappings['service']['amount_field']='start_price';ck(is_wp_error($admission::dailyServiceReceiptReview(70,90,'2026-12-12',2,'US',$svc,true)),'retail registry mapping excluded');$registryMappings['service']=$mapping;
+$meta[84]['supplier_id']='external-test';ck(is_wp_error($admission::dailyServiceReceiptReview(70,90,'2026-12-12',2,'US',$svc,true)),'original service supplier assignment enforced');$meta=$before;
+ck(!$generic::verifiedDailyServiceComposition(70,90,'2026-12-12',2,'US')['lines'],'unsaved service cannot enter verified composition');
+$v=$admission::entranceReceiptIntakePreview(70,90,'2026-12-12',2,'US',$signedSvc);
+ck(is_array($v)&&!$v['saved']&&!$v['unchanged']&&$intakeWrites===$count,'daily service reuses native daily preview');
+$r=$admission::entranceReceiptIntakeApply(70,90,'2026-12-12',2,'US',$signedSvc,$v['preview_sha256']);
+ck(is_array($r)&&$r['status']==='receipt_recorded'&&$intakeWrites===$count+1,'daily service persisted via existing writer');
+$r=$admission::verifiedEntranceReceiptReadback(70,90,'2026-12-12',2,'US','meet','daily_service');
+ck(is_array($r)&&$r['saved']&&$r['receipt_verified'],'daily service stored proof revalidated');
+$r=$generic::verifiedDailyServiceComposition(70,90,'2026-12-12',2,'US');ck($r['declared_service_cost_coverage_complete']&&$r['source_subtotals_minor']===['EGP'=>40000]&&!$r['whole_daily_itinerary_covered']&&!$r['checkout_ready'],'daily service cost composed separately in original EGP');
+$registryRows[0]['value']['amount']='220';ck(!$generic::verifiedDailyServiceComposition(70,90,'2026-12-12',2,'US')['lines'],'registry cost changes invalidate stored service proof');$registryRows[0]['value']['amount']='200';
+$form=['receipt_operation'=>'prepare_request','receipt_review_nonce'=>'fixture:mad4b_receipt_review_70','receipt_tier_id'=>'90','receipt_departure'=>'2026-12-12','receipt_stage_key'=>'meet','receipt_json'=>wp_json_encode($svc)];
+$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&!$r['saved'],'existing ledger prepares dynamic daily service request');
+$form['receipt_operation']='preview_signed';$form['receipt_json']=wp_json_encode($signedSvc);$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['unchanged'],'existing ledger previews dynamic service receipt');
+$form['receipt_operation']='apply_signed';$form['receipt_preview_sha256']=$r['preview_sha256'];$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['status']==='unchanged'&&$intakeWrites===$count+1,'existing ledger applies dynamic service idempotently');

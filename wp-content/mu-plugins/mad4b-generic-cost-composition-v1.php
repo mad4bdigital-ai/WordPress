@@ -447,6 +447,12 @@ final class MAD4B_Generic_Cost_Composition_V1 {
  }
  /** Native daily admissions, preserving source currencies and independent from the indicative total. */
  static function verifiedEntranceComposition(int $tour,int $tier,string $departure,int $adults,string $nationality):array|WP_Error {
+  return self::verifiedDailyComposition($tour,$tier,$departure,$adults,$nationality,'entrance_admission');
+ }
+ static function verifiedDailyServiceComposition(int $tour,int $tier,string $departure,int $adults,string $nationality):array|WP_Error {
+  return self::verifiedDailyComposition($tour,$tier,$departure,$adults,$nationality,'daily_service');
+ }
+ private static function verifiedDailyComposition(int $tour,int $tier,string $departure,int $adults,string $nationality,string $kind):array|WP_Error {
   if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('entrance_composition_forbidden');
   $daily=MAD4B_Daily_Cost_Components_V1::class;$a=MAD4B_Package_Supplier_Admission_V1::class;$guard=MAD4B_Package_Stage_Rate_Guard_V1::class;
   if(!is_callable([$daily,'source'])||!is_callable([$a,'verifiedEntranceReceiptReadback'])||!is_callable([$guard,'canonicalTier']))return new WP_Error('entrance_composition_provider_missing');
@@ -463,10 +469,10 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    $key=$v['component_key'];if(isset($seen[$key]))return new WP_Error('entrance_composition_duplicate_component');$seen[$key]=true;
    if($v['tier_id']&&$v['tier_id']!==$tier)continue;
    $covered[$v['day_key']]=true;
-   if($v['inclusion']!=='included'||$v['component_type']!=='tickets')continue;
+   if($v['inclusion']!=='included'||($kind==='daily_service'?!str_starts_with($v['component_type'],'registry:'):$v['component_type']!=='tickets'))continue;
    $out['expected_admissions']++;
-   if(!in_array($v['source_type'],['attraction','activity'],true)||$v['requirement']!=='required'){$out['blockers'][]=$key.':entrance_scope_review_required';continue;}
-   $r=$a::verifiedEntranceReceiptReadback($tour,$tier,$departure,$adults,$nationality,$key);
+   if(($kind==='entrance_admission'&&!in_array($v['source_type'],['attraction','activity'],true))||$v['requirement']!=='required'){$out['blockers'][]=$key.':entrance_scope_review_required';continue;}
+   $r=$a::verifiedEntranceReceiptReadback($tour,$tier,$departure,$adults,$nationality,$key,$kind);
    if(is_wp_error($r)){$out['blockers'][]=$key.':'.$r->get_error_code();continue;}
    $total=$r['source_total_minor'];$currency=$r['currency'];$sum=$out['source_subtotals_minor'][$currency]??0;
    if(!in_array($currency,self::CUR,true)||!is_int($total)||$total<1||$sum>self::LIMIT-$total){$out['blockers'][]=$key.':entrance_cost_subtotal_invalid';continue;}
@@ -475,6 +481,12 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   if($daily::current($tour,0)!==$record)return new WP_Error('entrance_composition_source_changed');
   $out['unmapped_days']=array_values(array_diff(array_keys($source['days']??[]),array_keys($covered)));
   $out['declared_admission_cost_coverage_complete']=count($out['lines'])===$out['expected_admissions']&&!$out['blockers']&&!$out['unmapped_days']&&!empty($source['days']);
+  if($kind==='daily_service'){
+   $out['contract']='mad4b.verified-daily-service-cost-composition.v1';
+   $out['expected_services']=$out['expected_admissions'];
+   $out['declared_service_cost_coverage_complete']=$out['declared_admission_cost_coverage_complete'];
+   unset($out['expected_admissions'],$out['declared_admission_cost_coverage_complete']);
+  }
   $out['composition_sha256']=hash('sha256',wp_json_encode($out));return $out;
  }
  /** Compose only stored signed road receipts for the exact original itinerary and party. */
