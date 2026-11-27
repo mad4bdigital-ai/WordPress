@@ -859,6 +859,37 @@ try {
   check($lockedReview($lockedLease,$storagePreimage,$saved)['state']==='LOCKED_PREIMAGE_UNQUALIFIED','locked preimage refuses changed value under same row identity');
  }finally{check(MAD4B_SCP_Database_Transaction_Guard::rollback($lockedLease)===true,'locked preimage fixture rolls back');}
  check($lockedReview($lockedLease,$storagePreimage,$saved)['state']==='LOCKED_PREIMAGE_UNQUALIFIED'&&$physicalCustom()===$beforeCustom,'closed lease cannot qualify preimage and fixture is restored');
+ // Test the private primitive only on the disposable fixture's existing policy-approved field.
+ // This is not a provider certification or an authorized MCP dispatch test.
+ $primitive=new ReflectionMethod($nativeAdapter,'write_locked_custom_scalar');
+ $candidateInput=$nativeInput;$candidateInput['value']='fixture transactional writer';
+ $staleCandidate=$candidateInput;$staleCandidate['expected_sha256']=str_repeat('a',64);
+ $refused=$primitive->invoke($nativeAdapter,$tour,'fixture_custom','original custom value',$staleCandidate,$storagePreimage);
+ check(is_wp_error($refused)&&$physicalCustom()===$beforeCustom,'transactional primitive refuses stale expected value');
+ $wrongIdentity=$storagePreimage;$wrongIdentity['storage_row_identity_sha256']=str_repeat('f',64);
+ unset($wrongIdentity['evidence_sha256']);$wrongIdentity['evidence_sha256']=hash('sha256',serialize($wrongIdentity));
+ $refused=$primitive->invoke($nativeAdapter,$tour,'fixture_custom','original custom value',$candidateInput,$wrongIdentity);
+ check(is_wp_error($refused)&&$physicalCustom()===$beforeCustom,'transactional primitive refuses different physical identity');
+
+ $unknownHook=static fn($result)=>$result;
+ add_filter('update_post_metadata',$unknownHook,20,1);
+ try {
+  $refused=$primitive->invoke($nativeAdapter,$tour,'fixture_custom','original custom value',$candidateInput,$storagePreimage);
+  check(is_wp_error($refused)&&$physicalCustom()===$beforeCustom,'transactional primitive refuses unknown native metadata interceptor');
+ } finally {remove_filter('update_post_metadata',$unknownHook,20);}
+ $hookEvents=[];
+ $listener=static function($mid,$pid,$key,$value)use(&$hookEvents,$tour,$wpdb){if($pid===$tour&&$key==='fixture_custom')$hookEvents[]=[$value,MAD4B_SCP_Database_Transaction_Guard::transaction_state()];};
+ add_action('updated_post_meta',$listener,10,4);
+ try {
+  $result=$primitive->invoke($nativeAdapter,$tour,'fixture_custom','original custom value',$candidateInput,$storagePreimage);
+  explain($result);
+  check($result===true&&get_post_meta($tour,'fixture_custom',true)===$candidateInput['value'],'transactional primitive commits original native field with exact readback');
+  $expected=$beforeCustom;$expected['fixture_custom']=$candidateInput['value'];
+  check($physicalCustom()===$expected&&$physicalCore()===$beforeCore,'transactional primitive preserves all other physical columns');
+  check($hookEvents===[[$candidateInput['value'],0]],'transactional primitive emits native updated hook after commit only');
+ } finally {remove_action('updated_post_meta',$listener,10);update_post_meta($tour,'fixture_custom','original custom value');}
+ check($physicalCustom()===$beforeCustom&&$activityCustom()===$activityCustomIdentity,'transactional primitive fixture restored');
+
 
  $altered=$storagePreimage;$altered['storage_row_identity_sha256']=str_repeat('f',64);
  check(!$continuity($altered),'journal preimage rejects altered row evidence');

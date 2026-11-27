@@ -382,14 +382,87 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 		$id = absint( $input['post_id'] ); $field = $this->validate_write_target( $id, $input );
 		if ( is_wp_error( $field ) ) return $field;
 		$exists = metadata_exists( 'post', $id, $field ); $current = get_post_meta( $id, $field, true ); $hash = $this->hash_value( $current );
-		$result = update_post_meta( $id, $field, $input['value'] );
+        $context = class_exists('MAD4B_SCP_Reversible_Adapter_Mutations') ? MAD4B_SCP_Reversible_Adapter_Mutations::current_mutation_context() : [];
+        $preimage = $context['storage_preimage'] ?? null;
+        if (is_array($preimage) && ($preimage['storage']??null)==='jetengine_custom_post_meta') {
+            // Keep the original reversible dispatch and field policy boundary.
+            if (($context['ability']??null)!=='jetengine/update-post-meta'||($context['adapter_id']??null)!==$this->id()||
+                ($context['target_type']??null)!=='jetengine-post-meta'||($context['target_id']??null)!==$id.':'.$field||
+                ($context['before_sha256']??null)!==hash('sha256',wp_json_encode(['exists'=>$exists,'value'=>$current],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)))
+                return new WP_Error('mad4b_jetengine_native_context_mismatch','Journaled scalar target changed before native write.');
+            $result = $this->write_locked_custom_scalar($id,$field,$current,$input,$preimage);
+            if(is_wp_error($result))return $result;
+        } else {
+            $result = update_post_meta( $id, $field, $input['value'] );
+        }
 		if ( false === $result && $current !== $input['value'] ) return new WP_Error( 'mad4b_jetengine_update_failed', 'Unable to update meta.' );
 		$after = $this->single_post_meta_state( $id, $field ); if ( is_wp_error( $after ) ) return $after;
 		if ( ! $after['exists'] ) return new WP_Error( 'mad4b_jetengine_update_failed', 'Updated meta is missing in readback.' );
 		$new = $after['value']; $new_hash = $this->hash_value( $new );
+        if(is_array($preimage)&&($preimage['storage']??null)==='jetengine_custom_post_meta'&&$new!==$input['value'])
+            return new WP_Error('mad4b_jetengine_native_postcommit_changed','Committed native scalar changed before final provider readback.',['reconciliation_required'=>true,'blind_retry_allowed'=>false]);
 		MAD4B_SCP_Audit::record( 'jetengine/update-post-meta', array( 'post_id' => $id, 'field' => $field, 'before_sha256' => $hash, 'after_sha256' => $new_hash, 'created' => ! $exists ) );
 		return array( 'post_id' => $id, 'field' => $field, 'updated' => true, 'value' => $new, 'sha256' => $new_hash );
 	}
+
+    /** Existing journaled text field only. No create, generic SQL or fallback.
+     * The caller retains the existing reversible authorization and audit path. */
+    private function write_locked_custom_scalar(int $id,string $field,$current,array $input,array $preimage) {
+        global $wpdb;
+        $value=$input['value']??null;
+        if(!current_user_can('manage_options')||!$this->can_edit_post($input)||wp_is_post_revision($id)||
+            !is_string($current)||!is_string($value)||strlen($value)>262144||strlen($current)>262144||is_serialized($value)||is_serialized($current)||
+            !preg_match('/^[A-Za-z0-9_]{1,64}$/D',$field)||($preimage['storage']??null)!=='jetengine_custom_post_meta')
+            return new WP_Error('mad4b_jetengine_native_scalar_unsupported','Journaled native writer requires an existing bounded text field.');
+        $validated=$this->validate_write_target($id,$input);
+        if(is_wp_error($validated))return $validated;
+        if($validated!==$field||$this->hash_value($current)!==strtolower(trim((string)($input['expected_sha256']??'')))||
+            wp_unslash($value)!==$value||sanitize_meta($field,$value,'post',get_post_type($id))!==$value)
+            return new WP_Error('mad4b_jetengine_native_scalar_normalization','Native scalar write requires exact value and unchanged metadata normalization.');
+        require_once dirname(__DIR__).'/class-mad4b-scp-database-transaction-guard.php';
+        require_once dirname(__DIR__).'/class-mad4b-scp-resource-registry.php';
+        $guard='MAD4B_SCP_Database_Transaction_Guard';$registry='MAD4B_SCP_Resource_Registry';
+        $lease=$guard::begin('jetengine_native_scalar',['outbox'],true,'REPEATABLE READ');
+        if(is_wp_error($lease))return $lease;
+        $closed=false;$target=null;
+        $snapshot=['target'=>['post_id'=>$id,'field'=>$field],'state'=>['exists'=>true,'value'=>$current]];
+        try {
+            $review=MAD4B_SCP_Reversible_Adapter_Mutations::observe_locked_custom_preimage('jetengine/update-post-meta',$snapshot,$preimage,$lease,$target);
+            if(($review['state']??null)!=='LOCKED_CUSTOM_PREIMAGE_MATCH'||!is_array($target))
+                return new WP_Error('mad4b_jetengine_native_preimage_changed','Journaled native row did not qualify under lock.');
+            if($current!==$value){
+                $table=$target['table'];$mid=$target['meta_id'];
+                $affected=$wpdb->query($wpdb->prepare("UPDATE `{$table}` SET `{$field}`=%s WHERE meta_ID=%d AND object_ID=%d AND BINARY `{$field}`=BINARY %s LIMIT 1",$value,$mid,$id,$current));
+                if($affected!==1||$wpdb->last_error)return new WP_Error('mad4b_jetengine_native_cas_failed','Native scalar CAS did not update the exact row.');
+            }
+            $after=$registry::inspect_owned_custom_post_meta(get_post_type($id).':'.$id,$lease,$field,true,['key'=>$field,'value'=>$value],true,$afterTarget);
+            $lock=$after['range_lock_observation']??[];
+            if(($after['scalar_parity']??null)!==true||($lock['storage_row_identity_sha256']??null)!==$preimage['storage_row_identity_sha256']||
+                ($lock['resource_identity_sha256']??null)!==$preimage['resource_identity_sha256']||!is_array($afterTarget)||
+                $afterTarget['other_columns_sha256']!==$target['other_columns_sha256']||$afterTarget['owner']!==$target['owner']||
+                is_wp_error($guard::observe_owned_transaction($lease)))return new WP_Error('mad4b_jetengine_native_locked_readback_failed','Native scalar readback changed before commit.');
+            $commit=$guard::commit($lease);$closed=true;
+            if(is_wp_error($commit))return $commit;
+        } finally {
+            if(!$closed&&$guard::rollback($lease)!==true)return new WP_Error('mad4b_jetengine_native_rollback_uncertain','Native transaction rollback requires reconciliation.',['reconciliation_required'=>true,'blind_retry_allowed'=>false]);
+        }
+        // Never publish cache or hook effects before the database commit.
+        try {
+            $target['db']->reset_found_items_cache();
+            wp_cache_delete($target['owner']->get_cache_key($id),'jet_engine_custom_tables');
+            wp_cache_delete($id,'post_meta');
+            if($current!==$value){
+                do_action('updated_post_meta',0,$id,$field,$value);
+                do_action('updated_postmeta',0,$id,$field,$value);
+            }
+            $read=$registry::observe_native_field_parity($id,$field);
+            if(($read['state']??null)==='SCALAR_VALUE_MATCH'&&($read['storage']??null)==='jetengine_custom_post_meta'&&
+                ($read['resource_identity_sha256']??null)===$preimage['resource_identity_sha256']&&
+                ($read['storage_row_identity_sha256']??null)===$preimage['storage_row_identity_sha256']&&
+                ($read['native_state_sha256']??null)===hash('sha256',wp_json_encode(['exists'=>true,'value'=>$value],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)))return true;
+        }catch(Throwable $e){}
+        return new WP_Error('mad4b_jetengine_native_postcommit_uncertain','Committed native scalar requires reconciliation after cache/hook readback.', ['reconciliation_required'=>true,'blind_retry_allowed'=>false]);
+    }
 
 	/**
 	 * Internal exact-name bounded writer for behavioral recertification.

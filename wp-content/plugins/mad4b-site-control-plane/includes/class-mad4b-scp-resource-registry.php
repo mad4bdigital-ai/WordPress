@@ -493,8 +493,28 @@ final class MAD4B_SCP_Resource_Registry {
             $out['review_sha256']=self::digest($out);return $out;
         }catch(Throwable $e){return $out;}
     }
+    /** Only the exact installed native custom metadata filters may be replaced
+     * by the bounded scalar path. Unknown interceptors require separate parity. */
+    private static function native_custom_update_chain_matches(object $owner):bool {
+        global $wp_filter;
+        $hook=$wp_filter['update_post_metadata']??null;
+        if(!$hook instanceof WP_Hook)return false;
+        $matches=0;$seen=0;
+        foreach($hook->callbacks as $group)foreach($group as $entry){
+            if(++$seen>500)return false;
+            $cb=$entry['function']??null;
+            if(!$cb instanceof Closure)return false;
+            $ref=new ReflectionFunction($cb);$bound=$ref->getClosureThis();
+            if(!is_object($bound)||get_class($bound)!==get_class($owner)||$bound->object_type!=='post')return false;
+            $method=new ReflectionMethod($bound,'hook_crud_handlers');
+            if($ref->getFileName()!==$method->getFileName()||$ref->getStartLine()<$method->getStartLine()||$ref->getEndLine()>$method->getEndLine())return false;
+            if($bound===$owner)++$matches;
+        }
+        return $matches===1;
+    }
 	/** Exact native custom post metadata row (not merged WP meta). */
-	public static function inspect_owned_custom_post_meta(string $id,array $lease,?string $field=null,bool $inventory=false,?array $parity=null,bool $lock=false):array {
+	public static function inspect_owned_custom_post_meta(string $id,array $lease,?string $field=null,bool $inventory=false,?array $parity=null,bool $lock=false,?array &$internalTarget=null):array {
+        $internalTarget=null;
 		global $wpdb;
 		$hold=['state'=>'EXACT_RESOURCE_READBACK_HOLD','authorizing'=>false];
 		$guard='MAD4B_SCP_Database_Transaction_Guard';
@@ -589,6 +609,16 @@ final class MAD4B_SCP_Resource_Registry {
 				isset($fields[$parity['key']])&&is_string($parity['value']??null)){
 				$out['scalar_parity']=self::scalar_metadata_parity($rows[0][$parity['key']],$parity['value']);
 			}
+            // Do not replace an unknown metadata filter chain with physical SQL.
+            $knownUpdateChain=$lock&&self::native_custom_update_chain_matches($o);
+            // Internal PHP-only locator, not part of the observation or MCP result.
+            if($lock&&$knownUpdateChain&&$field!==null&&($parity['key']??null)===$field&&($out['scalar_parity']??null)===true&&
+                current_user_can('edit_post',(int)$m[2])&&preg_match('/^[1-9][0-9]{0,17}$/D',(string)$rows[0]['meta_ID'])&&
+                preg_match('/^(?:tinytext|text|mediumtext|longtext|varchar\([0-9]+\))$/D',strtolower($c[$field]['Type']??''))&&empty($c[$field]['Extra'])&&
+                is_callable([$o,'get_cache_key'])&&is_callable([$db,'reset_found_items_cache'])){
+                $other=$rows[0];unset($other[$field]);
+                $internalTarget=['table'=>$table,'meta_id'=>(int)$rows[0]['meta_ID'],'owner'=>$o,'db'=>$db,'other_columns_sha256'=>self::digest($other)];
+            }
 			return $out;
 		}catch(Throwable $e){return $hold;}
 	}

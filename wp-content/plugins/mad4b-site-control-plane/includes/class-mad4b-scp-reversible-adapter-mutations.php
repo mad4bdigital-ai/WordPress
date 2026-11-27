@@ -275,7 +275,8 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
      * Evidence only; successful comparison cannot authorize a mutation. */
     /** Recompare the original scalar preimage inside an already owned custom
      * storage range lock. No nested transaction, mutation or new authorization. */
-    public static function observe_locked_custom_preimage( string $ability, array $snapshot, array $recorded, array $lease ): array {
+    public static function observe_locked_custom_preimage( string $ability, array $snapshot, array $recorded, array $lease, ?array &$internalTarget = null ): array {
+        $internalTarget=null;
         $out = ['contract'=>'mad4b.locked-custom-preimage-review.v1','state'=>'LOCKED_PREIMAGE_UNQUALIFIED','authorizing'=>false,'execution_ready'=>false,'mutation_qualified'=>false];
         if (!current_user_can('manage_options') || ($recorded['contract']??null)!=='mad4b.scalar-storage-preimage.v1' ||
             ($recorded['ability']??null)!==$ability || ($recorded['storage']??null)!=='jetengine_custom_post_meta' ||
@@ -296,7 +297,7 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
                 ($recorded['post_id']??null)!==$id||($recorded['field']??null)!==$field||!current_user_can('read_post',$id))return $out;
             $type=get_post_type($id);$def=is_string($type)?get_post_type_object($type):null;
             if(!$def||!$def->public||in_array($type,['shop_order','shop_order_refund','shop_coupon','fluentform','fluentform_submissions','attachment'],true))return $out;
-            $read=$r::inspect_owned_custom_post_meta($type.':'.$id,$lease,$field,true,['key'=>$field,'value'=>$state['value']],true);
+            $read=$r::inspect_owned_custom_post_meta($type.':'.$id,$lease,$field,true,['key'=>$field,'value'=>$state['value']],true,$locator);
             $lock=$read['range_lock_observation']??[];
             if(($lock['state']??null)!=='INDEXED_LOCKING_READ_COMPLETED'||($lock['core_shadow_absent_under_lock']??null)!==true||
                 ($lock['post_identity_locking_read']??null)!==true||($read['scalar_parity']??null)!==true||
@@ -304,6 +305,7 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
                 ($lock['storage_row_identity_sha256']??null)!==($recorded['storage_row_identity_sha256']??null)||
                 ($read['field_inventory']['fields'][$field]['state_sha256']??null)!==($recorded['field_state_sha256']??null)||
                 $b!==$d::observe_registered_impact($ability)||is_wp_error($g::observe_owned_transaction($lease)))return $out;
+            $internalTarget=$locator;
             $out['state']='LOCKED_CUSTOM_PREIMAGE_MATCH';$out['preimage_sha256']=$digest;
             $out['storage_row_identity_sha256']=$lock['storage_row_identity_sha256'];$out['resource_identity_sha256']=$lock['resource_identity_sha256'];
             $out['review_sha256']=hash('sha256',serialize($out));return $out;
