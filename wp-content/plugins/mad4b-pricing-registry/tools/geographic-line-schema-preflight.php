@@ -42,6 +42,12 @@ final class MAD4B_Geographic_Line_Schema_Preflight_V1 {
   $name=MAD4B_Geographic_Route_Registry_V1::RATE_LINE_FIELD;$index=array_search($name,$names,true);$state='append';
   if($index===false)$fields[]=['name'=>$name,'title'=>'Geographic Line / Route Scope','type'=>'posts','object_type'=>'field','options_source'=>'manual','is_multiple'=>false,'search_post_type'=>$lineTypes,'width'=>'100%','id'=>max(array_merge([0],$used))+1,'description'=>'Optional exact line for a directional sector. Must belong to Related Transportation. Leave empty for existing unscoped rates. Sector cost requires one exact From and To destination.'];
   else{$f=$fields[$index];if(($f['type']??'')!=='posts'||!empty($f['is_multiple'])||array_values(array_unique((array)($f['search_post_type']??[])))!==$lineTypes)return new WP_Error('geographic_schema_existing_contract_conflict');$state='already_present';}
+  $pointName=MAD4B_Geographic_Route_Registry_V1::RATE_POINTS_FIELD;$pointIndex=array_search($pointName,$names,true);$kinds=array_keys(MAD4B_Geographic_Route_Registry_V1::POINTS);$next=max(array_merge([0],$used))+2;
+  if($pointIndex===false){
+   $fields[]=['name'=>$pointName,'title'=>'Exact Geographic Sector Points','type'=>'repeater','object_type'=>'field','options_source'=>'manual','width'=>'100%','repeater_save_separate'=>false,'id'=>$next++,'description'=>'Optional exact From and To point references, in that order. Two rows only; legacy destination scope must agree.','repeater-fields'=>[
+    ['name'=>'kind','title'=>'Point type','type'=>'select','object_type'=>'field','options_source'=>'manual','options'=>array_map(static fn($k)=>['key'=>$k,'value'=>ucwords(str_replace('_',' ',$k))],$kinds),'id'=>$next++],
+    ['name'=>'ref_id','title'=>'Native reference ID','type'=>'number','object_type'=>'field','min_value'=>1,'step_value'=>1,'id'=>$next++]]];$state='append';
+  }else{$f=$fields[$pointIndex];$children=$f['repeater-fields']??[];if(($f['type']??'')!=='repeater'||!empty($f['repeater_save_separate'])||array_column($children,'name')!==['kind','ref_id']||($children[0]['type']??'')!=='select'||array_column($children[0]['options']??[],'key')!==$kinds||($children[1]['type']??'')!=='number')return new WP_Error('geographic_schema_existing_contract_conflict');}
   return ['post_type'=>'transport-rates','state'=>$state,'old_count'=>count($names),'new_count'=>count($fields),'fields'=>$fields,'legacy_required_fields_unchanged'=>true,'write_performed'=>false];
  }
  public static function discover():array|WP_Error {

@@ -11,6 +11,7 @@ final class MAD4B_Geographic_Route_Registry_V1 {
  const POINTS_FIELD='route_points_v1';
  const LINKS_FIELD='trans_route_line_ids_v1';
  const RATE_LINE_FIELD='trans_route_line_id_v1';
+ const RATE_POINTS_FIELD='trans_route_sector_points_v1';
  const POINTS=['station'=>['stations','station_map_location'],'property'=>['properties','property_map'],'tour_origin'=>['tours-and-activities','tour_origin_address'],'destination'=>['destinations','google_location']];
  private static function id($v):int {return (is_int($v)||is_string($v)&&ctype_digit($v))&&(int)$v>0?(int)$v:0;}
  private static function canonical(int $id,string $type):int {
