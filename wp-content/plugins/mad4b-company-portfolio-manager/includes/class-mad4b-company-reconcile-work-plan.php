@@ -116,6 +116,7 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    $plan['state']='IDENTITY_REGISTRY_REVIEW_REQUIRED';
    $plan['next_action']='RECONCILE_COMPANY_BINDING_BEFORE_SITE_OPERATIONS';
   }
+  $plan['authority_mode_assessment']=self::authority_mode_assessment($company,$requestedEnvironment,$matchedBinding===true?$target:null);
   $plan['environment_is_not_interchangeable']=true;
   $plan['full_clone_admission']='NOT_AUTHORIZED_BY_RECONCILE_PLAN';
   $plan['clone_preservation_contract']=[
@@ -141,6 +142,19 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
   $plan['no_new_grants_created']=true;
   $plan['native_313_receipts_required_before_publication']=true;
   return $plan;
+ }
+ /** Read-only target assessment; central design inventory is not target evidence. */
+ public static function authority_mode_assessment(string $company,string $environment,?array $target):array {
+  $reader='MAD4B_Authority_Enrollment_Read_Interface';
+  $review=is_callable([$reader,'authority_mode_review'])?$reader::authority_mode_review():null;
+  $valid=is_array($review)&&($review['contract']??null)==='mad4b.authority-mode-review.v1'
+   &&($review['authorization_conferred']??null)===false&&($review['activation_supported']??null)===false;
+  return ['contract'=>'mad4b.company-authority-mode-assessment.v1','company'=>$company,'environment'=>$environment,
+   'site_uuid'=>$target['site_uuid']??null,'scope_registered'=>$target!==null,
+   'central_design_review'=>$valid?array_values($review['modes']??[]):[],
+   'central_principal_mode_is_not_target_policy'=>true,'effective_policy'=>null,
+   'provider_readiness'=>'EXACT_TARGET_OBSERVATION_REQUIRED','delegation_status'=>'NOT_VERIFIED',
+   'activation_supported'=>false,'authorizing'=>false,'read_only'=>true];
  }
  /**
   * Advisory fleet projection of original provider plans. Supplied observations
@@ -292,6 +306,7 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    .'+" · "+String(r.depth_audit?.dependency_wave_count||0)+" diagnostic waves"'
    .'+" · "+String(r.depth_audit?.incident_scenarios_without_named_probe||0)+" incident probes undeclared";'
    .'box.appendChild(summary);'
+   .'const ar=r.authority_mode_assessment;if(ar){const a=document.createElement("p");a.textContent="Authority Mode: "+String(ar.effective_policy||"Not verified for exact target")+" · Provider: "+String(ar.provider_readiness)+" · Delegation: "+String(ar.delegation_status);box.appendChild(a);}'
    .'const depth=r.depth_audit||{};'
    .'const evidence=document.createElement("p");'
    .'const lanes=depth.incident_evidence_lane_counts||{};'
