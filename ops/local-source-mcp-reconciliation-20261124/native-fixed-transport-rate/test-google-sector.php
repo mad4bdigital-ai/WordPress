@@ -117,7 +117,7 @@ $v=$generic::native($ledger,array_replace($ctx,['guide_language_id'=>null]),$fx,
 
 function get_current_user_id(){return 1;}function get_user_meta(...$a){return '';}function admin_url($v){return '/wp-admin/'.$v;}function term_exists($id,$tax){return $id;}
 class MAD4B_Package_Components_Editor_Context_V1{static function canonical($id){return $id;}}
-class MAD4B_Cost_Source_Registry_V1{static function mappings(){return $GLOBALS['registryMappings']??[];}static function rows(...$a){return $GLOBALS['registryRows']??[];}}
+class MAD4B_Cost_Source_Registry_V1{static function types(array $native):array{return $native;}static function mappings(){return $GLOBALS['registryMappings']??[];}static function rows(...$a){return $GLOBALS['registryRows']??[];}}
 require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-entrance-source-rates-v1.php';
 require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-daily-cost-components-v1.php';
 $dailyClass=MAD4B_Daily_Cost_Components_V1::class;
@@ -482,3 +482,19 @@ $signedRequest=$env['receipt'];$signedRequest['commercial_approval']=$env['proof
 $v=$admission::receiptIntakePreview(70,90,'2026-12-14','hotel-1',$signedRequest);ck(is_array($v)&&$v['receipt_verified'],'native unsigned request can be signed by separate ephemeral fixture signer and verified');
 $r=$admission::receiptIntakeApply(70,90,'2026-12-14','hotel-1',$signedRequest,$v['preview_sha256']);ck(is_array($r)&&$r['status']==='receipt_recorded'&&$intakeWrites===$count+1&&!$r['checkout_ready'],'request to real fixture signature to native persistence succeeds without approving sale');
 ck($admission::receiptApprovalRequest(70,90,'2026-12-14','hotel-1',$signedRequest)->get_error_code()==='commercial_receipt_already_has_approval','signed receipt cannot be repackaged as an unsigned request');
+// Actual original Cost Review Ledger request and rendered form with isolated WP boundaries.
+function esc_html($s){return htmlspecialchars((string)$s,ENT_QUOTES);}function esc_attr($s){return esc_html($s);}function esc_textarea($s){return esc_html($s);}function esc_url($s){return esc_html($s);}function selected($a,$b,$echo=true){$v=(string)$a===(string)$b?' selected="selected"':'';if($echo)echo $v;return $v;}
+function wp_verify_nonce($n,$a){return $n==='fixture:'.$a;}function wp_nonce_field($a,$name){echo '<input type="hidden" name="'.esc_attr($name).'" value="'.esc_attr('fixture:'.$a).'">';}
+require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-product-cost-review-ledger-v1.php';$ledger=MAD4B_Product_Cost_Review_Ledger_V1::class;
+$meta[70][$guard::BINDINGS]=$intakeLinks;$count=$intakeWrites;$form=['receipt_operation'=>'prepare_request','receipt_review_nonce'=>'fixture:mad4b_receipt_review_70','receipt_tier_id'=>'90','receipt_departure'=>'2026-12-14','receipt_stage_key'=>'hotel-1','receipt_json'=>wp_json_encode($d2)];
+$v=$ledger::receiptReviewRequest(70,$form);ck(is_array($v)&&$v['requires_signer_review']&&!$v['saved']&&$intakeWrites===$count,'original ledger delegates unsigned request without writing');
+$bad=$form;$bad['receipt_review_nonce']='wrong';ck($ledger::receiptReviewRequest(70,$bad)->get_error_code()==='cost_receipt_review_nonce_invalid','ledger receipt action requires tour-bound nonce');
+$bad=$form;$bad['receipt_json']='{"bad":';ck(is_wp_error($ledger::receiptReviewRequest(70,$bad)),'malformed receipt JSON rejected');
+$bad=$form;$bad['receipt_stage_key']='other';ck(is_wp_error($ledger::receiptReviewRequest(70,$bad)),'cross stage form rejected');
+$fixtureDeniedCaps=['manage_woocommerce'];ck(is_wp_error($ledger::receiptReviewRequest(70,$form)),'ledger requires original commerce role');$fixtureDeniedCaps=[];
+ob_start();$ledger::renderReceiptReview(70,['tier_id'=>90,'date'=>'2026-12-14'],$form);$html=ob_get_clean();ck(str_contains($html,'hotel-1')&&str_contains($html,'Prepare unsigned signing request')&&!str_contains($html,'value="apply_signed"'),'unsigned request UI never exposes record action');
+$signedForm=$form;$signedForm['receipt_operation']='preview_signed';$signedForm['receipt_json']=wp_json_encode($signedRequest);$v=$ledger::receiptReviewRequest(70,$signedForm);ck(is_array($v)&&$v['receipt_verified']&&$intakeWrites===$count,'ledger delegates signed preview without writing');
+ob_start();$ledger::renderReceiptReview(70,['tier_id'=>90,'date'=>'2026-12-14'],$signedForm);$html=ob_get_clean();ck(str_contains($html,'value="apply_signed"')&&str_contains($html,$v['preview_sha256'])&&str_contains($html,'receipt_review_nonce'),'signed preview renders explicit reviewed apply control');
+$applyForm=$signedForm;$applyForm['receipt_operation']='apply_signed';ck($ledger::receiptReviewRequest(70,$applyForm)->get_error_code()==='cost_receipt_review_preview_required','ledger apply requires reviewed digest');$applyForm['receipt_preview_sha256']=$v['preview_sha256'];
+$bad=$applyForm;$bad['receipt_preview_sha256']=str_repeat('a',64);ck(is_wp_error($ledger::receiptReviewRequest(70,$bad))&&$intakeWrites===$count,'ledger rejects stale preview');
+$r=$ledger::receiptReviewRequest(70,$applyForm);ck(is_array($r)&&$r['status']==='receipt_recorded'&&$intakeWrites===$count+1&&!$r['checkout_ready'],'ledger records valid signed fixture receipt via native writer');

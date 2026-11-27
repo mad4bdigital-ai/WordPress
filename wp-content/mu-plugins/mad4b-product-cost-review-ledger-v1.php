@@ -518,6 +518,45 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
         if(!$displayed)echo '<tr><td colspan="5">No products accessible under current pricing permissions.</td></tr>';
         echo '</tbody></table>';
     }
+    /** Existing Cost Review page delegates to original admission owner; no signing or approval here. */
+    public static function receiptReviewRequest(int $id,array $input):array|WP_Error {
+        if(get_post_type($id)!=='tours-and-activities'||!self::allowed($id)||!current_user_can('manage_woocommerce'))return new WP_Error('cost_receipt_review_forbidden');
+        $owner='MAD4B_Package_Supplier_Admission_V1';
+        foreach(['receiptApprovalRequest','receiptIntakePreview','receiptIntakeApply'] as $method)if(!is_callable([$owner,$method]))return new WP_Error('cost_receipt_review_provider_missing');
+        $action=$input['receipt_operation']??null;$raw=$input['receipt_json']??null;$nonce=$input['receipt_review_nonce']??null;
+        $tier=$input['receipt_tier_id']??null;$date=$input['receipt_departure']??null;$stage=$input['receipt_stage_key']??null;
+        if(!is_string($nonce)||!wp_verify_nonce($nonce,'mad4b_receipt_review_'.$id))return new WP_Error('cost_receipt_review_nonce_invalid');
+        if(!in_array($action,['prepare_request','preview_signed','apply_signed'],true)||!is_string($raw)||strlen($raw)>65536||!is_string($tier)||!preg_match('/^[1-9][0-9]*$/D',$tier)||!is_string($date)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)||!is_string($stage)||!preg_match('/^[a-z0-9_-]{1,80}$/D',$stage))return new WP_Error('cost_receipt_review_input_invalid');
+        $tid=filter_var($tier,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$receipt=json_decode($raw,true,32);
+        if(!$tid||json_last_error()!==JSON_ERROR_NONE||!is_array($receipt)||array_is_list($receipt)||($receipt['tour_id']??null)!==$id||($receipt['stage_key']??null)!==$stage)return new WP_Error('cost_receipt_review_input_invalid');
+        if($action==='prepare_request')return $owner::receiptApprovalRequest($id,$tid,$date,$stage,$receipt);
+        if($action==='preview_signed')return $owner::receiptIntakePreview($id,$tid,$date,$stage,$receipt);
+        $expected=$input['receipt_preview_sha256']??null;
+        if(!is_string($expected)||!preg_match('/^[a-f0-9]{64}$/D',$expected))return new WP_Error('cost_receipt_review_preview_required');
+        return $owner::receiptIntakeApply($id,$tid,$date,$stage,$receipt,$expected);
+    }
+    public static function renderReceiptReview(int $id,array $options,array $submitted=[]):void {
+        if(get_post_type($id)!=='tours-and-activities'||!self::allowed($id)||!current_user_can('manage_woocommerce'))return;
+        $owner='MAD4B_Package_Supplier_Admission_V1';$guard='MAD4B_Package_Stage_Rate_Guard_V1';
+        if(!is_callable([$owner,'sourceStages'])||!is_callable([$owner,'receiptApprovalRequest'])||!is_callable([$guard,'applies'])||!$guard::applies($id)||$guard::canonicalTour($id)!==$id)return;
+        echo '<h2>Commercial supplier receipt review</h2><p>Prepare an unsigned request for separate commercial review, or preview an externally signed receipt and explicitly record it. No Rate publication or checkout approval.</p>';
+        $trust=is_callable(['MAD4B_Package_Cost_Receipt_Gate_V1','commercialTrustStatus'])?MAD4B_Package_Cost_Receipt_Gate_V1::commercialTrustStatus():[];
+        echo '<p><strong>Commercial verifier:</strong> '.esc_html(!empty($trust['configured'])?'Configured public key; signing remains separate':'Commercial public key not configured').'</p>';
+        $stages=$owner::sourceStages($id,get_post_meta($id,$guard::SOURCE,true),get_post_meta($id,$owner::LINK_META,true));
+        if(is_wp_error($stages)){echo '<p>'.esc_html($stages->get_error_code()).'</p>';return;}
+        $result=null;if($submitted){$result=self::receiptReviewRequest($id,$submitted);if(is_wp_error($result))echo '<div class="notice notice-error"><p>'.esc_html($result->get_error_code()).'</p></div>';else echo '<h3>Original provider result</h3><textarea readonly rows="12" style="width:100%;max-width:1000px">'.esc_textarea(wp_json_encode($result,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)).'</textarea>';}
+        $preview=is_array($result)&&($result['contract']??null)==='mad4b.supplier-receipt-intake-preview.v1'&&($submitted['receipt_operation']??null)==='preview_signed'&&($result['receipt_verified']??false)===true;
+        $str=static fn($k,$default='')=>is_string($submitted[$k]??null)?$submitted[$k]:$default;
+        echo '<form method="post" action="'.esc_url(self::link($id)).'">';wp_nonce_field('mad4b_receipt_review_'.$id,'receipt_review_nonce');
+        echo '<p><label>Departure <input type="date" required name="receipt_departure" value="'.esc_attr($str('receipt_departure',(string)($options['date']??''))).'"></label> ';
+        echo '<label>Package tier ID <input type="number" min="1" required name="receipt_tier_id" value="'.esc_attr($str('receipt_tier_id',(string)($options['tier_id']??''))).'"></label> ';
+        echo '<label>Stage <select required name="receipt_stage_key"><option value="">Choose original stage</option>';
+        foreach($stages as $stage){$key=$stage['stage_key'];echo '<option value="'.esc_attr($key).'"'.selected($key,$str('receipt_stage_key'),false).'>'.esc_html($key.' — '.$stage['lodging_kind']).'</option>';}
+        echo '</select></label></p><p><label>Supplier receipt JSON (unsigned proposal or externally signed receipt)<br><textarea required name="receipt_json" rows="10" maxlength="65536" style="width:100%;max-width:1000px">'.esc_textarea($str('receipt_json')).'</textarea></label></p>';
+        echo '<button class="button" name="receipt_operation" value="prepare_request">Prepare unsigned signing request</button> <button class="button" name="receipt_operation" value="preview_signed">Preview signed receipt</button>';
+        if($preview){echo '<input type="hidden" name="receipt_preview_sha256" value="'.esc_attr($result['preview_sha256']).'"><p>Record only the exact reviewed receipt. Any source or input change requires a new preview.</p><button class="button button-primary" name="receipt_operation" value="apply_signed">Record reviewed signed receipt</button>';}
+        echo '</form>';
+    }
     private static function renderReview(int $id,array $options):void {
         if(!self::allowed($id)){wp_die('Cost review: this product is not in your pricing scope.');}
         $data=self::inspect($id,$options);
@@ -544,6 +583,7 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
             echo '<a class="button" href="'.esc_url($data['links']['accommodation_pricing']).'">Property &amp; Unit Pricing</a> ';
         echo '</p>';
         self::dateForm($id,$options);
+        self::renderReceiptReview($id,$options,($_SERVER['REQUEST_METHOD']??'')==='POST'&&isset($_POST['receipt_operation'])?wp_unslash($_POST):[]);
         $composition=$data['original_readbacks']['generic_cost_composition']??null;
         if(is_array($composition)){
             echo '<h2>Cost Composition — reference only</h2><p>Native and dynamic registry scopes remain separate until source coverage and deduplication are approved. No commercial Rate or payment is authorized.</p>';
