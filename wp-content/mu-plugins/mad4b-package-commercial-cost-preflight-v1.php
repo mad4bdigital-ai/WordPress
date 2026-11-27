@@ -107,7 +107,7 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
         if(!is_string($date)||$date===''){$out['status']='transport_travel_date_required';return $out;}
         $quote=MAD4B_Transport_Package_Workflow_V1::selected_cost_preview($rate,$date,$party);
         if(is_wp_error($quote)){$out['status']=$quote->get_error_code();return $out;}
-        return array_replace($out,['status'=>'selected_transport_cost_reference_only','cost_egp'=>$quote['total_selected_company_cost_egp'],'lines'=>$quote['lines'],'trip_start_date'=>$date,'party'=>$party,'saved_selection_coverage_verified'=>$quote['saved_selection_coverage_verified'],'receipt_sha256'=>$quote['receipt_sha256']]);
+        return array_replace($out,['status'=>'selected_transport_cost_reference_only','cost_egp'=>$quote['total_selected_company_cost_egp'],'lines'=>$quote['lines'],'trip_start_date'=>$date,'party'=>$party,'saved_selection_coverage_verified'=>$quote['saved_selection_coverage_verified'],'selected_route_inputs'=>$quote['selected_route_inputs'],'receipt_sha256'=>$quote['receipt_sha256']]);
     }
     public static function referenceSubtotals(array $hotel,array $transport):array {
         $parts=[];if(empty($hotel['source_errors']))foreach((array)($hotel['preliminary_hotel_reference_subtotals_by_currency']??[]) as $currency=>$cost){if(in_array($currency,['EGP','USD','EUR','GBP'],true)&&is_numeric($cost)&&is_finite((float)$cost)&&$cost>0)$parts[$currency]['accommodation']=round((float)$cost,2);}
@@ -207,6 +207,12 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
         $rate=$rawRate===''?0:filter_var($rawRate,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
         $bags=$rawBags===''?null:filter_var($rawBags,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>480]]);
         $reference=($rate===false||$bags===false)?['status'=>'transport_preview_input_invalid','cost_egp'=>null]:self::transportReference($tour,$tier,$rate,$hotel,$bags);
+        if(isset($trans)&&class_exists('MAD4B_Package_Transport_Needs_V2',false)){
+            $coverage=MAD4B_Package_Transport_Needs_V2::coverage($trans,$reference);
+            if($rate&&get_post_meta($rate,'related_program_term_id',true)){$coverage['declared_requirements_covered']=false;$coverage['status']='transport_program_scope_review_required';$coverage['blockers'][]='alternate_program_scope_unverified';}
+            $out['transport_itinerary_coverage']=$coverage;
+            $reference['declared_requirements_covered']=$coverage['declared_requirements_covered'];
+        }
         $out['selected_transport_cost_reference']=$reference;
         $out['partial_component_cost_references']=self::referenceSubtotals($out,$reference);
         $out['mixed_currency_costs_not_summed']=true;

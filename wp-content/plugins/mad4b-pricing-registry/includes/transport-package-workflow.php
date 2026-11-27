@@ -85,7 +85,8 @@ final class MAD4B_Transport_Package_Workflow_V1 {
   $quote=MAD4B_Transport_Cost_Bridge_V1::evaluate(['context'=>'package','tour_rate_id'=>$id,'travel_date'=>$date,'lines'=>$lines,'party_scenario'=>$party]);
   if(is_wp_error($quote))return $quote;
   $after=self::snapshot($id);if(is_wp_error($after)||!hash_equals($saved['hash'],$after['hash']))return new WP_Error('transport_package_stale_editor');
-  return $quote+['saved_selection_coverage_verified'=>true,'itinerary_coverage_verified'=>false,'saved_selection_hash'=>$saved['hash']];
+  $inputs=[];foreach($lines as $line){$inputs[] = array_intersect_key($line,array_flip(['stage_key','transportation_id','from_term_id','to_term_id','service','route_line_id','route_from_point','route_to_point']));}
+  return $quote+['saved_selection_coverage_verified'=>true,'itinerary_coverage_verified'=>false,'saved_selection_hash'=>$saved['hash'],'selected_route_inputs'=>$inputs];
  }
  private static function lang(int $id):string {
   $d=apply_filters('wpml_post_language_details',null,$id);

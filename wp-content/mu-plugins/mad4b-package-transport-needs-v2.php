@@ -316,6 +316,51 @@ final class MAD4B_Package_Transport_Needs_V2 {
         $out['status']='ok';
         return $out;
     }
+    /** One-to-one matching of declared transfer needs, not commercial receipt approval. */
+    public static function coverage(array $needs,array $reference):array {
+        $out=['status'=>'transport_requirements_unavailable','required_count'=>0,'matched_count'=>0,'matches'=>[],'blockers'=>[],'unmatched_saved_stages'=>[],'declared_requirements_covered'=>false,'pickup_dropoff_confirmed'=>false,'commercially_approved'=>false];
+        if(($needs['status']??null)!=='ok'||empty($needs['days'])||empty($needs['source_hash']))return $out;
+        $date=$needs['trip_start_date_sample']??null;
+        if(!is_string($date)||$date===''||!class_exists('MAD4B_Transport_Cost_Bridge_V1',false))return $out;
+        $inputs=[];$lines=[];
+        if(($reference['status']??null)==='selected_transport_cost_reference_only'&&!empty($reference['saved_selection_coverage_verified'])&&($reference['trip_start_date']??null)===$date){
+            foreach((array)($reference['selected_route_inputs']??[]) as $r){$key=$r['stage_key']??null;if(!is_string($key)||$key===''||isset($inputs[$key])){$out['blockers'][]='duplicate_saved_route_input';continue;}$inputs[$key]=$r;}
+            foreach((array)($reference['lines']??[]) as $r){$key=$r['stage_key']??null;if(!is_string($key)||$key===''||isset($lines[$key])||!isset($inputs[$key])){$out['blockers'][]='saved_route_quote_identity_mismatch';continue;}$lines[$key]=$r;}
+        }
+        $options=[];$seen=[];$reverse=[];
+        $exact=MAD4B_Transport_Native_Cost_Inheritance_V1::class;
+        foreach($needs['days'] as $day){
+            $key=$day['day_key']??null;$need=$day['need']??null;
+            if(!is_string($key)||$key===''||isset($seen[$key])){$out['blockers'][]='invalid_or_duplicate_itinerary_need';continue;}$seen[$key]=true;
+            if(in_array($need,['none','optional'],true))continue;
+            if($need!=='required'){$out['blockers'][]=$key.':transport_need_unreviewed';continue;}
+            $out['required_count']++;$options[$key]=[];
+            // The current original itinerary schema declares city transfers, not exact pickup points or round trips.
+            if(($day['service_kind']??null)!=='transfer'||!in_array($day['mode']??null,['auto','road'],true)||!empty($day['boundary_conflict_requires_review'])||!in_array($day['boundary']['scope']??null,['city','governorate','country'],true)){$out['blockers'][]=$key.':transport_scope_review_required';continue;}
+            $from=$exact::exact_reference_id($day['from']??0);$to=$exact::exact_reference_id($day['to']??0);
+            if(!$from||!$to||$from===$to){$out['blockers'][]=$key.':transport_endpoint_scope_unverified';continue;}
+            $serviceDate=MAD4B_Transport_Cost_Bridge_V1::stage_date($date,$day['day_offset']??null);
+            if(is_wp_error($serviceDate)||$serviceDate!==($day['service_date']??null)){$out['blockers'][]=$key.':transport_service_date_unverified';continue;}
+            foreach($lines as $stage=>$line){
+                $input=$inputs[$stage];$id=$exact::exact_reference_id($input['transportation_id']??0);
+                if(!$id||$id!==($line['transportation_id']??null)||($input['service']??'transfer')!=='transfer'||($line['service_date']??null)!==$serviceDate||($line['day_offset']??null)!==($day['day_offset']??null)||self::canonicalTerm($exact::exact_reference_id($input['from_term_id']??0))!==self::canonicalTerm($from)||self::canonicalTerm($exact::exact_reference_id($input['to_term_id']??0))!==self::canonicalTerm($to)||!is_numeric($line['selected_line_cost_egp']??null)||!is_finite((float)$line['selected_line_cost_egp'])||(float)$line['selected_line_cost_egp']<=0)continue;
+                foreach((array)($day['eligible']??[]) as $candidate){
+                    if(($candidate['transportation_id']??null)!==$id||($candidate['vehicle_key']??null)!==($line['vehicle']??null))continue;
+                    $options[$key][]=$stage;$reverse[$stage][]=$key;break;
+                }
+            }
+        }
+        $used=[];foreach($options as $key=>$matches){
+            if(count($matches)!==1||count($reverse[$matches[0]]??[])!==1){$out['blockers'][]=$key.':'.($matches?'ambiguous_saved_transport_match':'required_transport_cost_missing');continue;}
+            $stage=$matches[0];$used[$stage]=true;$out['matches'][]=['day_key'=>$key,'stage_key'=>$stage,'service_date'=>$lines[$stage]['service_date'],'transportation_id'=>$lines[$stage]['transportation_id']];$out['matched_count']++;
+        }
+        $out['unmatched_saved_stages']=array_values(array_diff(array_keys($inputs),array_keys($used)));
+        if($out['unmatched_saved_stages'])$out['blockers'][]='saved_transport_not_mapped_to_required_itinerary';
+        if(!empty($reference['selected_tour_rate_id'])&&($reference['status']??null)!=='selected_transport_cost_reference_only')$out['blockers'][]='selected_transport_cost_unavailable';
+        $out['declared_requirements_covered']=!$out['blockers']&&$out['matched_count']===$out['required_count'];
+        $out['status']=$out['declared_requirements_covered']?'declared_transport_requirements_matched':'transport_requirement_gaps';
+        return $out;
+    }
     public static function ratePreview(int $rate):array {
         $tour=(int)get_post_meta($rate,'related_tour_id',true);
         $tier=(int)get_post_meta($rate,'related_package_term_id',true);

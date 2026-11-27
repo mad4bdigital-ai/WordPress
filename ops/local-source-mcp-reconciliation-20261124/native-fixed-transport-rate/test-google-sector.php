@@ -155,3 +155,18 @@ $daily=$dailyClass::inspect(70,$dailyOptions,['snapshot'=>$fx]);$daily['rows'][1
 $daily=$dailyClass::inspect(70,$dailyOptions,['snapshot'=>$fx]);$daily['rows'][1]['registry_reference']['source_type']='transportations';$v=$generic::native($ledger+['daily_component_cost_review'=>$daily],$ctx,$fx,false);ck($v['converted_reference_subtotal_minor']===1530000,'native transport owner cannot be duplicated through registry alias');
 $daily=$dailyClass::inspect(70,$dailyOptions,['snapshot'=>$fx]);$daily['rows'][1]['reference_line']['target_total_minor']=1;$v=$generic::native($ledger+['daily_component_cost_review'=>$daily],$ctx,$fx,false);ck($v['converted_reference_subtotal_minor']===1530000&&in_array('meet:daily_reference_total_mismatch',$v['blockers'],true),'reference arithmetic rechecked before merge');
 ck(is_wp_error($dailyClass::normalize(array_replace($dailyRow,['native_overlap_review'=>'standalone_supplier_reference']),['days'=>['second'=>true]])),'standalone review not accepted for non-registry row');
+// Match the re-priced saved route to the declared itinerary, not merely the saved stage list.
+$meta[20]['_mad4b_transport_component_cost_inputs_v1']=[array_replace($savedLine,['day_offset'=>1])];
+$tr=$pre::transportReference(70,90,20,$hotel,11);$demand=$needs::inspect(70,90,0,'2026-12-12');
+// Fixture lacks country ancestors; explicitly supply the known same-country classification for the pure matching test.
+$demand['days'][1]['boundary']['scope']='country';
+$v=$needs::coverage($demand,$tr);ck($v['declared_requirements_covered']&&$v['matched_count']===1&&$v['required_count']===1&&!$v['commercially_approved'],'actual saved cost and itinerary candidates match one required transfer');
+$wrong=$tr;$wrong['selected_route_inputs'][0]['from_term_id']=2;$v=$needs::coverage($demand,$wrong);ck(!$v['declared_requirements_covered']&&$v['matched_count']===0,'different directional endpoints not covered');
+$wrong=$tr;$wrong['lines'][0]['service_date']='2026-12-12';ck(!$needs::coverage($demand,$wrong)['declared_requirements_covered'],'wrong execution day not covered');
+$wrong=$tr;$wrong['lines'][0]['vehicle']='bus';ck(!$needs::coverage($demand,$wrong)['declared_requirements_covered'],'vehicle not in tier candidates not covered');
+$wrong=$demand;$wrong['days'][]=array_replace($wrong['days'][1],['day_key'=>'second-other']);$v=$needs::coverage($wrong,$tr);ck(!$v['declared_requirements_covered']&&$v['matched_count']===0&&$v['required_count']===2,'one cost cannot satisfy two indistinguishable required legs');
+$wrong=$tr;$wrong['selected_route_inputs'][]=array_replace($wrong['selected_route_inputs'][0],['stage_key'=>'alternate']);$wrong['lines'][]=array_replace($wrong['lines'][0],['stage_key'=>'alternate']);$v=$needs::coverage($demand,$wrong);ck(!$v['declared_requirements_covered']&&count($v['unmatched_saved_stages'])===2,'two indistinguishable saved costs require review');
+$wrong=$demand;$wrong['days'][0]['need']='review';ck(!$needs::coverage($wrong,$tr)['declared_requirements_covered'],'unreviewed itinerary need prevents complete declared coverage');
+$wrong=$demand;$wrong['days'][1]['boundary']['scope']='unknown';ck(!$needs::coverage($wrong,$tr)['declared_requirements_covered'],'unknown geographic boundary not treated as qualified coverage');
+$none=$demand;$none['days'][1]['need']='none';$v=$needs::coverage($none,[]);ck($v['declared_requirements_covered']&&$v['required_count']===0,'explicit no transport days require no cost');
+ck(!$needs::coverage($none,$tr)['declared_requirements_covered'],'unrequested saved transport cost remains unmapped');

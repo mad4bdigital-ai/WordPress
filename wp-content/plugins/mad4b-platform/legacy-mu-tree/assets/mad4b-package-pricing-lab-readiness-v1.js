@@ -432,6 +432,13 @@ function renderReport(data){
     if(transport)pane.append(el('p','mad4b-pcl-warning',
       'Transport classification: '+JSON.stringify(transport.day_status_counts||{})+
       ' · qualified cost receipts unavailable; review required travel legs.'));
+    const coverage=costLedger.transport_itinerary_coverage;
+    if(coverage){
+      pane.append(el('p','mad4b-pcl-note','Declared transport coverage: '+String(coverage.matched_count||0)+' / '+String(coverage.required_count||0)+' required legs · '+String(coverage.status||'unknown')));
+      for(const match of coverage.matches||[])pane.append(el('p','mad4b-pcl-note',String(match.day_key)+' → '+String(match.stage_key)+' · '+String(match.service_date)));
+      if((coverage.blockers||[]).length)pane.append(el('p','mad4b-pcl-warning',coverage.blockers.join(' · ')));
+      if((coverage.unmatched_saved_stages||[]).length)pane.append(el('p','mad4b-pcl-warning','Unmapped saved stages: '+coverage.unmatched_saved_stages.join(', ')));
+    }
     const selectedTransport=costLedger.selected_transport_cost_reference;
     if(selectedTransport){
       pane.append(el('p','mad4b-pcl-note','Saved transport preview: '+String(selectedTransport.status||'unknown')));
