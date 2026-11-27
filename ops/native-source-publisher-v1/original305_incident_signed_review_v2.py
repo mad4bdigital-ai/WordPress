@@ -221,13 +221,20 @@ def verify_approval(approval:dict,request:dict,public_key:bytes,*,now:int|None=N
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     g=p.add_mutually_exclusive_group(required=True)
-    g.add_argument('--plan',action='store_true')
+    g.add_argument('--plan',action='store_true',help='Prepare the exact historical V1 signed-review request only')
+    g.add_argument('--plan-current',action='store_true',
+                   help='Assemble current incident evidence for independent assessment, not approval')
     g.add_argument('--observe-current',action='store_true')
     g.add_argument('--verify-approval',type=Path)
     args=p.parse_args()
     try:
         if args.observe_current:
             result=current_incident_context()
+        elif args.plan_current:
+            # Reuse the original exact current-context/dossier handoff.
+            # Never return the historical signable request for a recurrent HOLD.
+            from original305_pre_genesis_dossier import observe_handoff
+            result=observe_handoff()
         elif args.plan:
             result=plan()
         else:
@@ -239,8 +246,12 @@ if __name__=='__main__':
             result=verify_approval(receipt,request,public_master_key())
         print(json.dumps(result,sort_keys=True))
     except (OSError,ValueError,KeyError,TypeError,json.JSONDecodeError) as e:
-        print(json.dumps({'state':'ORIGINAL305_INCIDENT_REVIEW_NOT_VERIFIED',
-                          'error_code':str(e) if isinstance(e,IncidentReviewDenied) else
-                           'INCIDENT_REVIEW_INVALID_INPUT',
-                          'host_release_authorized':False},sort_keys=True))
+        result={'state':'ORIGINAL305_INCIDENT_REVIEW_NOT_VERIFIED',
+                'error_code':str(e) if isinstance(e,IncidentReviewDenied) else
+                 'INCIDENT_REVIEW_INVALID_INPUT',
+                'host_release_authorized':False}
+        if args.plan and result['error_code'] in ('INCIDENT_LEGACY_HOLD_IDENTITY_CHANGED',
+                                                   'INCIDENT_ENROLLED_SOURCE_CHANGED'):
+            result['next_readonly_action']='--plan-current'
+        print(json.dumps(result,sort_keys=True))
         raise SystemExit(3) from None

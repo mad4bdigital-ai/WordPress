@@ -49,3 +49,30 @@ class CurrentIncidentContext(unittest.TestCase):
         r=self.observe()
         self.assertEqual(r['error_code'],'INCIDENT_ENROLLED_SUPERVISOR_OR_SERVICE_CHANGED')
         self.assertFalse(r['current_registry_provenance_verified'])
+
+class CurrentIncidentCLI(unittest.TestCase):
+    def test_current_plan_delegates_without_approval_issuance(self):
+        import io,json,runpy,sys
+        from contextlib import redirect_stdout
+        import original305_pre_genesis_dossier as dossier
+        fixture={'handoff':{'state':'READY_FOR_INDEPENDENT_ASSESSMENT_NOT_ADMISSION',
+                            'authorizing':False,'ticket_created':False,'incident_closed':False}}
+        with patch.object(dossier,'observe_handoff',return_value=fixture) as read, \
+             patch.object(sys,'argv',[str(m.__file__),'--plan-current']), \
+             redirect_stdout(io.StringIO()) as out:
+            runpy.run_path(str(m.__file__),run_name='__main__')
+        read.assert_called_once_with()
+        self.assertEqual(json.loads(out.getvalue()),fixture)
+    def test_current_plan_failure_is_not_historical_signable_request(self):
+        import io,json,runpy,sys
+        from contextlib import redirect_stdout
+        import original305_pre_genesis_dossier as dossier
+        with patch.object(dossier,'observe_handoff',side_effect=ValueError('changed evidence')), \
+             patch.object(sys,'argv',[str(m.__file__),'--plan-current']), \
+             redirect_stdout(io.StringIO()) as out:
+            with self.assertRaises(SystemExit) as exc:
+                runpy.run_path(str(m.__file__),run_name='__main__')
+        self.assertEqual(exc.exception.code,3)
+        result=json.loads(out.getvalue())
+        self.assertFalse(result['host_release_authorized'])
+        self.assertNotIn('request_sha256',result)
