@@ -104,9 +104,64 @@ def locate_relative(names: set[str], prefix: str, relative: str) -> str | None:
     return matches[0] if len(matches) == 1 else None
 
 
+def package_manifest(zf: zipfile.ZipFile) -> dict:
+    """Compare complete archive entries, not just reviewed critical files.
+
+    Excludes compression and timestamp metadata only. This is package comparison
+    evidence, not runtime equivalence or certification evidence.
+    """
+    entries = zf.infolist()
+    if len(entries) > 20000 or sum(e.file_size for e in entries) > 536870912:
+        raise SystemExit("package comparison exceeds bounded inventory")
+    manifest = {}
+    for entry in entries:
+        name = entry.filename
+        if (not name or name in manifest or "\\" in name or name.startswith("/")
+                or any(part in ("", ".", "..") for part in name.rstrip("/").split("/"))):
+            raise SystemExit("package comparison has ambiguous entry identity")
+        digest = hashlib.sha256()
+        with zf.open(entry) as stream:
+            while chunk := stream.read(1048576):
+                digest.update(chunk)
+        manifest[name] = [digest.hexdigest(), entry.file_size, entry.create_system, entry.external_attr]
+    return manifest
+
+
+def plugin_content_manifest(manifest: dict, main_entry: str) -> dict:
+    # Normalize only the identified enclosing plugin directory. Preserve
+    # entries outside it separately, and never drop any non-directory entry.
+    prefix = main_entry.rsplit("/", 1)[0] + "/" if "/" in main_entry else ""
+    result = {}
+    for name, evidence in manifest.items():
+        if name == prefix and name.endswith("/"):
+            continue
+        logical = "plugin/" + name[len(prefix):] if name.startswith(prefix) else "outside/" + name
+        result[logical] = evidence[:2]
+    return result
+
+
+def compare_package_manifests(old: dict, new: dict) -> dict:
+    shared = old.keys() & new.keys()
+    changed = sorted(name for name in shared if old[name] != new[name])
+    added = sorted(new.keys() - old.keys())
+    removed = sorted(old.keys() - new.keys())
+    def digest(manifest):
+        return sha256(json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode())
+    return {
+        "baseline_manifest_sha256": digest(old),
+        "candidate_manifest_sha256": digest(new),
+        "baseline_entry_count": len(old), "candidate_entry_count": len(new),
+        "changed_entries": changed, "added_entries": added, "removed_entries": removed,
+        "unchanged_entry_count": len(shared) - len(changed),
+        "compared_entries_identical": not (changed or added or removed),
+        "runtime_equivalence_verified": False, "certification_reuse_authorized": False,
+    }
+
+
 def inspect_archive(raw: bytes, provider: str, governed_paths: list[str]) -> dict:
     with zipfile.ZipFile(io.BytesIO(raw)) as zf:
-        names = set(zf.namelist())
+        manifest = package_manifest(zf)
+        names = set(manifest)
         main = locate_main(names, PLUGIN_ENTRIES[provider])
         prefix = main.rsplit("/", 1)[0] + "/" if "/" in main else ""
         header = zf.read(main).decode("utf-8", errors="replace")[:65536]
@@ -131,6 +186,7 @@ def inspect_archive(raw: bytes, provider: str, governed_paths: list[str]) -> dic
             "main_entry": main,
             "files": files,
             "missing": missing,
+            "package_manifest": manifest,
         }
 
 
@@ -239,6 +295,11 @@ def main() -> int:
             "archive_sha256": sha256(current_raw),
             "source_commit": run("git", "rev-parse", "HEAD").decode().strip(),
         },
+        "package_delta": compare_package_manifests(old["package_manifest"], new["package_manifest"]),
+        "plugin_content_delta": compare_package_manifests(
+            plugin_content_manifest(old["package_manifest"], old["main_entry"]),
+            plugin_content_manifest(new["package_manifest"], new["main_entry"]),
+        ),
         "critical_file_count": len(governed_paths),
         "changed_critical_file_count": len(changed),
         "unchanged_critical_file_count": len(unchanged),
