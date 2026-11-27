@@ -52,6 +52,41 @@ final class MAD4B_Transport_Package_Workflow_V1 {
    'writable'=>get_post_status($id)==='draft',
    'commercial_ready'=>false,'checkout_authorized'=>false];
  }
+ /** Reprice explicitly saved transport components, not historical Tour Rate retail. */
+ public static function selected_cost_preview(int $id,string $date,array $party):array|WP_Error {
+  $saved=self::snapshot($id);if(is_wp_error($saved))return $saved;
+  if(!in_array($saved['post_status'],['draft','pending','publish'],true)||$date==='')return new WP_Error('transport_package_cost_preview_context_invalid');
+  $lines=$saved['cost_inputs'];if(!is_array($lines)||!array_is_list($lines)||!$lines||count($lines)>30)return new WP_Error('transport_package_saved_cost_inputs_required');
+  $expected=[];
+  if($saved['mode']==='stages'){
+   $verified=self::canonical_stages($saved['stages'],'stages',self::lang($id),$date);if(is_wp_error($verified))return $verified;
+   foreach($verified['joins'] as $key=>$group){
+    if(!empty($group['return_to_origin']))return new WP_Error('transport_package_return_cost_review_required');
+    foreach($group['ids'] as $source){$lineKey=$group['join']==='AND'?$key.'_'.$source:$key;if(isset($expected[$lineKey]))return new WP_Error('transport_package_cost_stage_invalid');$expected[$lineKey]=['source'=>$source,'group'=>$group];}
+   }
+  }elseif($saved['mode']==='simple'){
+   if(!is_array($saved['simple_selected'])||count($lines)!==1)return new WP_Error('transport_package_simple_cost_choice_required');
+   $line=$lines[0];$key=is_array($line)?($line['stage_key']??''):'';$source=is_array($line)?($line['transportation_id']??0):0;
+   if(!is_string($key)||$key===''||!in_array((string)$source,array_map('strval',$saved['simple_selected']),true))return new WP_Error('transport_package_simple_cost_choice_required');
+   $expected[$key]=['source'=>(int)$source,'group'=>null];
+  }else return new WP_Error('transport_package_mode_invalid');
+  foreach($lines as $line){
+   if(!is_array($line))return new WP_Error('transport_package_cost_line_fields_invalid');
+   $key=$line['stage_key']??null;if(!is_string($key)||!isset($expected[$key]))return new WP_Error('transport_package_cost_stage_invalid');
+   $e=$expected[$key];if((string)($line['transportation_id']??'')!==(string)$e['source'])return new WP_Error('transport_package_cost_source_not_selected');
+   $group=$e['group'];if($group){
+    if(!MAD4B_Transport_Cost_Bridge_V1::same_segment_terms($line,$group,'origin_term_id','destination_term_id'))return new WP_Error('transport_package_cost_stage_segment_mismatch');
+    $options=$group['sector_options'][$e['source']]??[];
+    if($options){$match=false;foreach($options as $option){$equal=true;foreach($option as $field=>$value)if(($line[$field]??null)!==$value){$equal=false;break;}if($equal){$match=true;break;}}if(!$match)return new WP_Error('transport_package_cost_exact_sector_required');}
+   }
+   unset($expected[$key]);
+  }
+  if($expected)return new WP_Error('transport_package_saved_cost_coverage_incomplete');
+  $quote=MAD4B_Transport_Cost_Bridge_V1::evaluate(['context'=>'package','tour_rate_id'=>$id,'travel_date'=>$date,'lines'=>$lines,'party_scenario'=>$party]);
+  if(is_wp_error($quote))return $quote;
+  $after=self::snapshot($id);if(is_wp_error($after)||!hash_equals($saved['hash'],$after['hash']))return new WP_Error('transport_package_stale_editor');
+  return $quote+['saved_selection_coverage_verified'=>true,'itinerary_coverage_verified'=>false,'saved_selection_hash'=>$saved['hash']];
+ }
  private static function lang(int $id):string {
   $d=apply_filters('wpml_post_language_details',null,$id);
   return is_array($d)&&is_string($d['language_code']??null)

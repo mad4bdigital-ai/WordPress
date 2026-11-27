@@ -95,6 +95,26 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             'all_stage_keys_covered'=>!$invalid&&count($rows)>0&&count($rows)===count($planStages),
             'all_supplier_receipts_qualified'=>false];
     }
+    /** Same occupancy as the hotel preview; only the selected rate's saved transport inputs. */
+    public static function transportReference(int $tour,int $tier,int $rate,array $hotel,?int $bags=null):array {
+        $out=['status'=>'transport_rate_selection_required','selected_tour_rate_id'=>$rate?:null,'cost_egp'=>null,'lines'=>[],'commercial_cost_approved'=>false,'whole_itinerary_covered'=>false];
+        if(!$rate)return $out;
+        if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$tour)||!current_user_can('edit_post',$rate)||get_post_type($rate)!=='tour-rates'||
+           !class_exists('MAD4B_Transport_Native_Cost_Inheritance_V1',false)||MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($rate,'related_tour_id',true))!==$tour||MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($rate,'related_package_term_id',true))!==$tier){$out['status']='transport_rate_scope_mismatch';return $out;}
+        if(!class_exists('MAD4B_Transport_Package_Workflow_V1',false)){$out['status']='transport_package_provider_unavailable';return $out;}
+        $date=$hotel['start_date']??null;$party=['large_bags'=>$bags];
+        foreach(['adults','children','infants'] as $key){if(!is_int($hotel[$key]??null)){$out['status']='transport_occupancy_required';return $out;}$party[$key]=$hotel[$key];}
+        if(!is_string($date)||$date===''){$out['status']='transport_travel_date_required';return $out;}
+        $quote=MAD4B_Transport_Package_Workflow_V1::selected_cost_preview($rate,$date,$party);
+        if(is_wp_error($quote)){$out['status']=$quote->get_error_code();return $out;}
+        return array_replace($out,['status'=>'selected_transport_cost_reference_only','cost_egp'=>$quote['total_selected_company_cost_egp'],'lines'=>$quote['lines'],'trip_start_date'=>$date,'party'=>$party,'saved_selection_coverage_verified'=>$quote['saved_selection_coverage_verified'],'receipt_sha256'=>$quote['receipt_sha256']]);
+    }
+    public static function referenceSubtotals(array $hotel,array $transport):array {
+        $parts=[];if(empty($hotel['source_errors']))foreach((array)($hotel['preliminary_hotel_reference_subtotals_by_currency']??[]) as $currency=>$cost){if(in_array($currency,['EGP','USD','EUR','GBP'],true)&&is_numeric($cost)&&is_finite((float)$cost)&&$cost>0)$parts[$currency]['accommodation']=round((float)$cost,2);}
+        if(($transport['status']??'')==='selected_transport_cost_reference_only'&&is_numeric($transport['cost_egp']??null)&&is_finite((float)$transport['cost_egp'])&&$transport['cost_egp']>0)$parts['EGP']['transportation']=round((float)$transport['cost_egp'],2);
+        $out=[];foreach($parts as $currency=>$costs)$out[$currency]=['components'=>$costs,'partial_cost_reference_subtotal'=>round(array_sum($costs),2)];
+        return ['by_currency'=>$out,'complete_package_cost'=>null,'margin_applied'=>false,'approved_price'=>null,'guide_alternatives_not_summed'=>true,'fx_applied'=>false,'full_itinerary_coverage_verified'=>false];
+    }
     public static function extendReport(array $report,int $tour,int $tier):array {
         $out=['contract'=>self::CONTRACT,'tour_id'=>$tour,'tier_id'=>$tier,
             'status'=>'source_stage_plan_unavailable','stage_count'=>0,
@@ -183,6 +203,13 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             }
         }
         $out['native_transport_cost_readiness']=$transport;
+        $rawRate=$_POST['transport_tour_rate_id']??'';$rawBags=$_POST['transport_large_bags']??'';
+        $rate=$rawRate===''?0:filter_var($rawRate,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        $bags=$rawBags===''?null:filter_var($rawBags,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>480]]);
+        $reference=($rate===false||$bags===false)?['status'=>'transport_preview_input_invalid','cost_egp'=>null]:self::transportReference($tour,$tier,$rate,$hotel,$bags);
+        $out['selected_transport_cost_reference']=$reference;
+        $out['partial_component_cost_references']=self::referenceSubtotals($out,$reference);
+
         $out['mixed_currency_costs_not_summed']=true;
         $out['missing_groups']=['signed_stage_cost_receipts','supplier_inventory_or_allotment',
             'included_transfers_and_transport','guide_and_required_visit_services',

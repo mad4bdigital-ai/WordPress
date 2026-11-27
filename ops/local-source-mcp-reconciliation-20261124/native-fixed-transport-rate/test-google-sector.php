@@ -85,3 +85,17 @@ $r=$c::evaluate($verifiedRequest);ck(is_array($r)&&$r['quantity_basis']==='verif
 $request_acl=false;ck($c::evaluate($verifiedRequest)->get_error_code()==='transport_form6_scope_denied','original form ACL enforced');$request_acl=true;
 $request_tour=71;ck($c::evaluate($verifiedRequest)->get_error_code()==='transport_request_tour_mismatch','request from another tour rejected');$request_tour=70;
 ck($c::evaluate($verifiedRequest+['party_scenario'=>$party])->get_error_code()==='transport_bridge_party_source_ambiguous','two party sources cannot be combined');
+function metadata_exists($type,$id,$key){return array_key_exists($key,$GLOBALS['meta'][$id]??[]);}
+require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-package-commercial-cost-preflight-v1.php';
+$pre=MAD4B_Package_Commercial_Cost_Preflight_V1::class;
+$hotel=['start_date'=>'2026-12-12','adults'=>5,'children'=>1,'infants'=>1];
+$r=$pre::transportReference(70,90,20,$hotel,11);ck($r['cost_egp']===2550.0&&$r['lines'][0]['quantity_vehicles']===3&&$r['saved_selection_coverage_verified']&&!$r['whole_itinerary_covered'],'saved transport preview uses same hotel occupancy, not historic retail');
+ck($pre::transportReference(71,90,20,$hotel,11)['status']==='transport_rate_scope_mismatch','unrelated tour rejected');
+ck($pre::transportReference(70,91,20,$hotel,11)['status']==='transport_rate_scope_mismatch','unrelated tier rejected');
+ck($pre::transportReference(70,90,0,$hotel)['cost_egp']===null,'no implicit rate selection');
+$x=$pre::referenceSubtotals(['preliminary_hotel_reference_subtotals_by_currency'=>['USD'=>500.0]],$r);ck($x['by_currency']['USD']['partial_cost_reference_subtotal']===500.0&&$x['by_currency']['EGP']['partial_cost_reference_subtotal']===2550.0&&$x['complete_package_cost']===null&&!$x['margin_applied'],'mixed currencies kept separate and no full price');
+$x=$pre::referenceSubtotals(['preliminary_hotel_reference_subtotals_by_currency'=>['EGP'=>1000.0]],$r);ck($x['by_currency']['EGP']['partial_cost_reference_subtotal']===3550.0,'same currency raw cost references combined once');
+$meta[20]['transport_selection_mode']='stages';$meta[20]['_mad4b_transport_stages_v1']=[$stage+['transport_ids'=>[10]],array_replace($stage,['key'=>'second-pickup','transport_ids'=>[10]])];
+ck($pre::transportReference(70,90,20,$hotel,11)['status']==='transport_package_saved_cost_coverage_incomplete','incomplete saved stage selections rejected');
+$meta[20]['transport_selection_mode']='simple';unset($meta[20]['_mad4b_transport_stages_v1']);$meta[20]['_mad4b_transport_component_cost_inputs_v1']=[];
+ck($pre::transportReference(70,90,20,$hotel,11)['status']==='transport_package_saved_cost_inputs_required','no saved cost inputs remain unknown');

@@ -78,6 +78,9 @@ const numeric=(id,min,max,value)=>{const field=el('input','small-text');field.ty
 const rooms=numeric('mad4b-pcl-preview-rooms',1,30,1);
 const adults=numeric('mad4b-pcl-preview-adults',1,60,2);
 const children=numeric('mad4b-pcl-preview-children',0,30,0);
+const infants=numeric('mad4b-pcl-preview-infants',0,20,0);
+const transportRate=numeric('mad4b-pcl-transport-rate',1,2147483647,'');transportRate.required=false;
+const transportBags=numeric('mad4b-pcl-transport-bags',0,480,'');transportBags.required=false;
 const currency=el('select','regular-text');currency.id='mad4b-pcl-preview-currency';
 opts(currency,['USD','EGP','EUR','GBP'].map(x=>({id:x,label:x})));
 const form=el('form','mad4b-pcl-form');
@@ -88,6 +91,9 @@ form.append(
   row('label',[el('span','','Rooms (cost preview)'),rooms],'mad4b-pcl-label'),
   row('label',[el('span','','Adults'),adults],'mad4b-pcl-label'),
   row('label',[el('span','','Children'),children],'mad4b-pcl-label'),
+  row('label',[el('span','','Infants'),infants],'mad4b-pcl-label'),
+  row('label',[el('span','','Optional Tour Rate ID for saved transport choices'),transportRate],'mad4b-pcl-label'),
+  row('label',[el('span','','Large bags (blank = unknown)'),transportBags],'mad4b-pcl-label'),
   row('label',[el('span','','Cost currency'),currency],'mad4b-pcl-label'),
   b
 );
@@ -417,6 +423,15 @@ function renderReport(data){
     if(transport)pane.append(el('p','mad4b-pcl-warning',
       'Transport classification: '+JSON.stringify(transport.day_status_counts||{})+
       ' · qualified cost receipts unavailable; review required travel legs.'));
+    const selectedTransport=costLedger.selected_transport_cost_reference;
+    if(selectedTransport){
+      pane.append(el('p','mad4b-pcl-note','Saved transport preview: '+String(selectedTransport.status||'unknown')));
+      if(selectedTransport.cost_egp!==null&&selectedTransport.cost_egp!==undefined){
+        pane.append(el('p','mad4b-pcl-note','Selected transport cost: '+String(selectedTransport.cost_egp)+' EGP · Rate #'+selectedTransport.selected_tour_rate_id+' · planning only.'));
+        for(const line of selectedTransport.lines||[])pane.append(el('p','mad4b-pcl-note',String(line.stage_key)+' · '+String(line.service_date||'')+' · '+String(line.quantity_vehicles)+' vehicle(s) · '+String(line.selected_line_cost_egp)+' EGP'));
+      }
+    }
+    for(const [cur,entry] of Object.entries(costLedger.partial_component_cost_references?.by_currency||{}))pane.append(el('p','mad4b-pcl-warning','Partial COST references: '+String(entry.partial_cost_reference_subtotal)+' '+cur+' · '+Object.keys(entry.components||{}).join(' + ')+' · no margin, no FX, not complete.'));
     pane.append(el('p','mad4b-pcl-warning',
       'Remaining required groups: '+(costLedger.missing_groups||[]).join(' · ').replaceAll('_',' ')+
       '. New Tour Rate, Form 6 final price and Woo deposit remain gated.'));
@@ -924,7 +939,7 @@ async function load(event){
     action:String(cfg.action),nonce:String(cfg.nonce),
     tour_id:p.value,tier_id:t.value,
     travel_date:date.value,rooms:rooms.value,adults:adults.value,
-    children:children.value,infants:'0',currency:currency.value
+    children:children.value,infants:infants.value,currency:currency.value,transport_tour_rate_id:transportRate.value,transport_large_bags:transportBags.value
   });
   try{
     const response=await fetch(cfg.endpoint,{method:'POST',credentials:'same-origin',
@@ -948,8 +963,8 @@ async function load(event){
 }
 form.addEventListener('submit',load);
 date.addEventListener('change',load);
-for(const field of [rooms,adults,children,currency])field.addEventListener('change',load);
-p.addEventListener('change',()=>{applyTourTierOptions();load();});
-t.addEventListener('change',load);
+for(const field of [rooms,adults,children,infants,currency])field.addEventListener('change',load);
+p.addEventListener('change',()=>{transportRate.value='';applyTourTierOptions();load();});
+t.addEventListener('change',()=>{transportRate.value='';load();});
 load();
 })();
