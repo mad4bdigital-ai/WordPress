@@ -34,11 +34,19 @@ final class MAD4B_Transport_Tour_Component_Eligibility_V1 {
         // Keep presentation classification and eligibility with the native owner.
         $category=null;
         $owner='Shared_Product_Presentation_Transport_Context_v1';
-        if(is_callable([$owner,'categories'])&&is_callable([$owner,'mode_identity'])){
+        if(is_callable([$owner,'categories'])&&is_callable([$owner,'candidate'])){
             $matches=[];
             foreach($owner::categories() as $key=>$definition){
-                $identity=$owner::mode_identity($post_id,$key);
-                if(!empty($identity['ok']))$matches[]=$key;
+                if(is_callable([$owner,'mode_identity'])){
+                    $identity=$owner::mode_identity($post_id,$key);
+                    if(!empty($identity['ok']))$matches[]=$key;
+                }elseif(is_array($definition)&&is_int($definition['mode_term']??null)
+                    &&$definition['mode_term']>0&&$result['mode']===$definition['mode_term']){
+                    // Older deployed owner exposes its exact category and candidate,
+                    // but not mode_identity. Preserve its original scalar mapping;
+                    // the original candidate below still verifies every prerequisite.
+                    $matches[]=$key;
+                }
             }
             if(count($matches)===1)$category=$matches[0];
             elseif(count($matches)>1)$result['reason_codes'][]='ambiguous_transport_mode';
@@ -91,8 +99,26 @@ final class MAD4B_Transport_Tour_Component_Eligibility_V1 {
     public static function filter_tour_query_items($items,$query) {
         if(!is_array($items)||!is_object($query))return $items;
         $id=(int)($query->id??0);
-        if($id<=0||!is_callable(['Shared_Product_Presentation_Transport_Context_v1','query_binding']))return $items;
-        $binding=Shared_Product_Presentation_Transport_Context_v1::query_binding($id);
+        if($id<=0)return $items;
+        $owner='Shared_Product_Presentation_Transport_Context_v1';
+        if(is_callable([$owner,'query_binding'])){
+            $binding=$owner::query_binding($id);
+        }else{
+            // Transitional compatibility with the already mounted native owner.
+            // Never guess a query from its ID or name; only read its own registry.
+            if(!is_callable([$owner,'categories'])||!is_callable([$owner,'binding'])
+                ||!is_callable([$owner,'candidate']))return $items;
+            $matches=[];
+            foreach($owner::categories() as $key=>$definition){
+                if(is_array($definition)&&($definition['query_id']??null)===$id)$matches[]=$key;
+            }
+            if(!$matches)return $items;
+            if(count($matches)!==1)return [];
+            $category=$matches[0];$binding=$owner::binding($category);
+            if(!is_array($binding)||empty($binding['ok'])
+                ||($binding['query_id']??null)!==$id||($binding['category']??null)!==$category)return [];
+            $binding['recognized']=true;
+        }
         if(empty($binding['recognized']))return $items;
         $type=method_exists($query,'get_query_type')
             ?(string)$query->get_query_type():(string)($query->query_type??'');
@@ -102,7 +128,7 @@ final class MAD4B_Transport_Tour_Component_Eligibility_V1 {
             $id=$item instanceof WP_Post ?(int)$item->ID:
                 (is_array($item)&&isset($item['ID'])?(int)$item['ID']:0);
             return $id>0&&self::eligible($id)
-                &&!empty(Shared_Product_Presentation_Transport_Context_v1::mode_identity($id,$category)['ok']);
+                &&!empty(Shared_Product_Presentation_Transport_Context_v1::candidate($id,$category)['ok']);
         }));
     }
     public static function rest():void {
