@@ -16,6 +16,15 @@
             text += ' | Since previous observation: unchanged '+p.unchanged+', changed '+p.changed+', new '+p.new+', no longer different '+p.no_longer_different+' (not approval)';
         return text;
     }
+    function lastReport(row) {
+        if (!row || row.authorizing !== false || row.observation_only !== true ||
+            !/^[a-f0-9]{40}$/.test(row.source_sha) || !Number.isSafeInteger(row.conflicts) ||
+            row.conflicts < 0 || !Number.isSafeInteger(row.processed_at) ||
+            row.processed_at < 0 || row.processed_at > Math.floor(Date.now()/1000)+30)
+            return 'No request-matched report recorded';
+        const date = new Date(row.processed_at*1000).toISOString().slice(0,19).replace('T',' ');
+        return row.source_sha.slice(0,12)+' · '+row.conflicts+' differences · '+date+' UTC (last report, not current verification)';
+    }
     function fields(view) {
         if (!view || view.contract !== 'mad4b.release-source-presentation.v1' ||
             view.authorizing !== false || view.observation_only !== true ||
@@ -30,6 +39,7 @@
             selection: (view.source_type || 'UNSELECTED') + (view.source_reference ? ' / ' + view.source_reference : ''),
             current_head: view.current_head || 'Unavailable',
             report_source_sha: view.report_source_sha || 'Unavailable',
+            last_report: lastReport(view.last_report),
             source_state: view.source_state,
             host_reconciliation: view.host_reconciliation,
             conflicts: current && Number.isSafeInteger(view.conflicts) && view.conflicts >= 0 ?
@@ -125,7 +135,7 @@
             } catch (_) {
                 lastFields = null;
                 updateBranches(null);
-                write({current_head: unavailable, report_source_sha: unavailable, source_state: unavailable,
+                write({current_head: unavailable, report_source_sha: unavailable, last_report: unavailable, source_state: unavailable,
                     host_reconciliation: unavailable, conflicts: unavailable,
                     signed_current_preflight: 'NOT VERIFIED', blockers: unavailable, incremental_components: unavailable, reconciliation_components: unavailable});
                 message(paused ? 'Access expired. Reload the page to restore access.' : 'Status unavailable. Refresh or wait for the next check.');

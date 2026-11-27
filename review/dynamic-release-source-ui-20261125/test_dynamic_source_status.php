@@ -27,7 +27,7 @@ class MAD4B_SCP_Site_Profile {
 $GLOBALS['request']=['contract'=>'mad4b.release-source-request.v1','type'=>'local_integration','reference'=>'fix/fixture','site_uuid'=>'fixture','profile_digest'=>'fixture-profile','requested_at'=>time()-10,'requested_by'=>1,'authorizing'=>false];
 $dir=WP_CONTENT_DIR.'/mu-plugins/mad4b-source-preflight';
 mkdir($dir,0700,true);
-require __DIR__.'/532-mad4b-release-source-admission.php';
+require dirname(__DIR__,2).'/wp-content/mu-plugins/532-mad4b-release-source-admission.php';
 $sha=str_repeat('a',40);
 $req=$GLOBALS['request'];ksort($req,SORT_STRING);
 $obs=['contract'=>'mad4b.host-source-observation.v1','request_sha'=>hash('sha256',json_encode($req,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)."\n"),'source_kind'=>'local_integration','source_reference'=>'fix/fixture','current_head'=>$sha,'report_current'=>true,'observed_at'=>time(),'observation_only'=>true,'authorizing'=>false];
@@ -55,6 +55,13 @@ try {
  $inc=['contract'=>'mad4b.incremental-source-review.v1','observation_only'=>true,'authorizing'=>false,'commit'=>$sha,'request_sha'=>$obs['request_sha'],'observed_at'=>time(),'source_reference'=>'fix/fixture','full_preflight_required'=>true,'affected_components'=>[],'affected_logical_paths'=>0,'blobs_hashed'=>0,'blobs_reused'=>2600,'bytes_hashed'=>0,'cache_state'=>'RESTORED'];
  check_fixture(MAD4B_Release_Source_Admission::validate_component_observation($inc,'incremental',$req,$sha,time())['blobs_reused']===2600,'incremental cache observation');
  write_fixture($dir,$obs,$status);
+ $history=$status;$history['authorizing']=false;$history['request_sha']=$obs['request_sha'];
+ $history_view=MAD4B_Release_Source_Admission::last_report_observation($history,$GLOBALS['request'],time());
+ check_fixture($history_view['conflicts']===22&&$history_view['authorizing']===false,'last report is advisory only');
+ $history['request_sha']=str_repeat('0',64);
+ check_fixture(MAD4B_Release_Source_Admission::last_report_observation($history,$GLOBALS['request'],time())===null,'wrong request history rejected');
+ $history['request_sha']=$obs['request_sha'];$history['authorizing']=true;
+ check_fixture(MAD4B_Release_Source_Admission::last_report_observation($history,$GLOBALS['request'],time())===null,'authorizing history rejected');
  $r=MAD4B_Release_Source_Admission::dynamic_source_status();
  check_fixture($r['state']==='CURRENT_SOURCE_REPORT'&&$r['conflicts']===22&&!$r['signed_current_preflight'],'current report shows exact count, no signed qualification');
  MAD4B_Release_Source_Admission::register_read_route();

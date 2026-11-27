@@ -338,6 +338,31 @@ final class MAD4B_Release_Source_Admission {
             'plan_sha'=>(string)($row['reconciliation_plan_sha256']??''),
             'source_sha'=>preg_match('/^[a-f0-9]{40}$/D',(string)($row['source_sha']??'')) ? (string)$row['source_sha'] : '');
     }
+    /** Last request-bound report, for display only; never current evidence. */
+    public static function last_report_observation($row,$req,$now) {
+        if(!is_array($row)||!is_array($req)||($req['type']??'')!=='local_integration'
+           ||($row['authorizing']??null)!==false
+           ||!in_array($row['status']??'',array('NEEDS_RECONCILIATION','NEEDS_PACKAGE_PROVENANCE','READY_FOR_CERTIFICATION_REVIEW'),true)
+           ||!is_int($req['requested_at']??null)||!is_int($row['processed_at']??null)||$row['processed_at']<$req['requested_at']
+           ||$row['processed_at']>$now+30
+           ||!preg_match('/^[a-f0-9]{40}$/D',(string)($row['source_sha']??''))
+           ||!is_int($row['conflicts']??null)||$row['conflicts']<0)return null;
+        ksort($req,SORT_STRING);
+        $sha=hash('sha256',wp_json_encode($req,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)."\n");
+        if(!hash_equals($sha,(string)($row['request_sha']??'')))return null;
+        return array('source_sha'=>$row['source_sha'],'state'=>$row['status'],'conflicts'=>$row['conflicts'],
+            'processed_at'=>$row['processed_at'],'observation_only'=>true,'authorizing'=>false);
+    }
+    private static function last_report() {
+        if(!self::can_read())return null;
+        $path=self::dir().'status.json';
+        if(!is_file($path)||is_link($path)||filesize($path)>10000)return null;
+        return self::last_report_observation(json_decode((string)file_get_contents($path),true),self::request(),time());
+    }
+    private static function last_report_text($row) {
+        if(!is_array($row))return 'No request-matched report recorded';
+        return substr($row['source_sha'],0,12).' · '.$row['conflicts'].' differences · '.gmdate('Y-m-d H:i:s',$row['processed_at']).' UTC (last report, not current verification)';
+    }
     /** Read-only projection; never a source of admission or a signed receipt. */
     public static function dynamic_source_status() {
         $req=self::request();$host=self::host_report_status();
@@ -472,6 +497,7 @@ final class MAD4B_Release_Source_Admission {
             'source_state'=>$state,'host_reconciliation'=>$host,'conflicts'=>$conflicts,
             'signed_current_preflight'=>$ready,'blockers'=>$blockers,
             'authorizing'=>false,'observation_only'=>true,'branch_catalog'=>self::local_branch_catalog(),
+            'last_report'=>self::last_report(),
             'incremental_review'=>self::component_observation('incremental',$r,$head),
             'component_review'=>self::component_observation('reconciliation',$r,$head,$conflicts,self::host_report_status()['plan_sha']??''));
     }
@@ -515,16 +541,17 @@ final class MAD4B_Release_Source_Admission {
         self::status_field('Source status','selection',($view['source_type']?:'UNSELECTED').($view['source_reference']?' / '.$view['source_reference']:''));
         self::status_field('Resolved Git commit','current_head',$view['current_head']?:'Unavailable');
         self::status_field('Report commit','report_source_sha',$view['report_source_sha']?:'Unavailable');
+        self::status_field('Last recorded report','last_report',self::last_report_text($view['last_report']));
         self::status_field('Source synchronization','source_state',$view['source_state']);
         self::status_field('Host reconciliation','host_reconciliation',$view['host_reconciliation']);
         self::status_field('Differences awaiting review','conflicts',is_int($view['conflicts'])?(string)$view['conflicts']:'Awaiting current report');
-        self::status_field('Signed Host preflight','signed_current_preflight',$view['signed_current_preflight']?'QUALIFIED FOR RELEASE REVIEW':'NOT QUALIFIED');
+        self::status_field('Signed Host preflight (release review only)','signed_current_preflight',$view['signed_current_preflight']?'QUALIFIED FOR RELEASE REVIEW':'NOT QUALIFIED');
         self::status_field('Blockers','blockers',implode(', ',$view['blockers'])?:'None reported');
         self::status_field('Git changes in latest observation (not site differences)','incremental_components',self::component_text($view['incremental_review']));
         self::status_field('Current site differences by component','reconciliation_components',self::component_text($view['component_review']));
 
-        echo '<p><button type="button" class="button button-secondary" data-source-refresh>Refresh status</button> <span role="status" aria-live="polite" data-source-feedback>Automatic status refresh enabled when this page is visible.</span></p></div>';
-        wp_enqueue_script('mad4b-source-preflight-ui',plugin_dir_url(__FILE__).'mad4b-source-preflight-ui.js',array(),'1.1.1',true);
+        echo '<p><button type="button" class="button button-secondary" data-source-refresh>Refresh status</button> <span role="status" aria-live="polite" data-source-feedback>Status display refreshes while this page is visible; Host evidence is refreshed separately.</span></p></div>';
+        wp_enqueue_script('mad4b-source-preflight-ui',plugin_dir_url(__FILE__).'mad4b-source-preflight-ui.js',array(),'1.1.2',true);
         echo '<p><em>This screen does not approve or execute a release. Original signed package, owner, grant and rollback gates remain mandatory.</em></p></section>';
     }
 }

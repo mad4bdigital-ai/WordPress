@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const {fields} = require('./mad4b-source-preflight-ui.js');
+const {fields} = require('../../wp-content/mu-plugins/mad4b-source-preflight-ui.js');
 const sha = 'a'.repeat(40);
 const base = {contract:'mad4b.release-source-presentation.v1', authorizing:false, observation_only:true,
     source_type:'local_integration', source_reference:'fix/actual', current_head:sha, report_source_sha:sha,
@@ -18,7 +18,7 @@ const tests = [
     ['source text retained',()=>assert.equal(fields(base).selection,'local_integration / fix/actual')]
 ];
 for (const [name,test] of tests) { test(); console.log('PASS '+name); }
-const {branchChoices} = require('./mad4b-source-preflight-ui.js');
+const {branchChoices} = require('../../wp-content/mu-plugins/mad4b-source-preflight-ui.js');
 const catalog = {state:'CURRENT_BRANCH_CATALOG',branches:[{reference:'fix/actual',head:sha}]};
 assert.equal(branchChoices(catalog).length,1); console.log('PASS dynamic local choices');
 assert.equal(branchChoices({...catalog,state:'AWAITING_BRANCH_DISCOVERY'}).length,0); console.log('PASS stale catalog suppressed');
@@ -30,3 +30,9 @@ assert.equal(fields({...base,component_review:components}).reconciliation_compon
 assert.equal(fields({...base,report_source_sha:'b'.repeat(40),component_review:components}).reconciliation_components,'Awaiting current component review'); console.log('PASS stale component counts suppressed');
 assert.equal(fields({...base,component_review:{...components,total:4}}).reconciliation_components,'Awaiting current component review'); console.log('PASS invalid component sum suppressed');
 assert.equal(fields({...base,incremental_review:{state:'CURRENT_COMPONENT_REVIEW',components:[],total:0}}).incremental_components,'No differences in this observation'); console.log('PASS zero Git changes distinct from site differences');
+
+const historical={source_sha:sha,conflicts:587,processed_at:Math.floor(Date.now()/1000),observation_only:true,authorizing:false};
+const stale=fields({...base,source_state:'AWAITING_CURRENT_SOURCE_OBSERVATION',current_head:'',report_source_sha:'',last_report:historical});
+assert.match(stale.last_report,/587 differences.*not current verification/); console.log('PASS historical count clearly separate');
+assert.equal(stale.conflicts,'Awaiting current report'); console.log('PASS history never replaces current count');
+assert.equal(fields({...base,last_report:{...historical,authorizing:true}}).last_report,'No request-matched report recorded'); console.log('PASS authorizing history ignored');
