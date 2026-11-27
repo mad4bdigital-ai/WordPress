@@ -12,21 +12,34 @@ from stdio_read_probe import run_once
 
 
 def run_dynamic(*, discover: Callable = central_target,
-                execute: Callable = run_once,
+                execute: Callable | None = None,
                 sleeper: Callable = time.sleep) -> dict:
+    # Production uses the original enrolled scope resolver and independently
+    # verified actor. Custom executors retain their existing test interface.
+    native = execute is None
+    if native:
+        sys.path.insert(0, '/opt/mad4b-company-transport')
+        from wpcli_dynamic_actor import enrolled_target, resolve_actor
+        execute = run_once
     for attempt in range(2):
-        # The enrolled resolver already owns its bounded busy retries.
-        # Defer to the original optional scheduler on exhausted discovery.
-        target = discover('staging')
+        # Discovery already owns its bounded busy retries.
+        target = enrolled_target(discover=discover) if native else discover('staging')
+        def exact_target(uuid, origin, environment):
+            if (uuid == target['site_uuid'] and
+                origin == target['canonical_origin'] and
+                environment == target['environment']):
+                return target['container']
+            return _reject_scope()
         try:
+            kwargs = {'target': exact_target}
+            if native:
+                # Actor readback checks the same live profile again, without
+                # another Docker/WordPress discovery bootstrap.
+                kwargs['actor_resolver'] = lambda: resolve_actor(
+                    target_resolver=lambda: target)
             result = execute(
-                target['site_uuid'], target['canonical_origin'], target['environment'],
-                target=lambda uuid, origin, environment:
-                    target['container'] if (
-                        uuid == target['site_uuid'] and
-                        origin == target['canonical_origin'] and
-                        environment == target['environment']) else
-                    _reject_scope())
+                target['site_uuid'], target['canonical_origin'],
+                target['environment'], **kwargs)
             return dict(result, original_313_verified=False)
         except RuntimeError as exc:
             if attempt or str(exc) != "MCP_STDIO_READ_SLOT_BUSY":

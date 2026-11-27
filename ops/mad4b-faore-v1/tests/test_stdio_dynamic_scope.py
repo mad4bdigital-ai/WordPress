@@ -104,6 +104,44 @@ class ScopeTests(unittest.TestCase):
         self.assertFalse(result['authorization_granted'])
         self.assertFalse(result['original_313_verified'])
 
+    def test_default_probe_reuses_original_enrolled_target(self):
+        from types import ModuleType
+        from unittest.mock import Mock
+        module=ModuleType('wpcli_dynamic_actor')
+        target={'site_uuid':SITE,'canonical_origin':ORIGIN,
+                'environment':'staging','container':'php-stage'}
+        discover=Mock(return_value=target)
+        module.enrolled_target=Mock(side_effect=lambda *,discover:discover('staging'))
+        module.resolve_actor=Mock(side_effect=lambda *,target_resolver:
+                                  7 if target_resolver()==target else 0)
+        def execute(uuid,origin,environment,*,target,actor_resolver):
+            self.assertEqual(target(uuid,origin,environment),'php-stage')
+            self.assertEqual(actor_resolver(),7)
+            return {'state':'READ_PROBE_RECORDED','authorization_granted':False}
+        with patch.dict(sys.modules,{'wpcli_dynamic_actor':module}), \
+             patch.object(sys,'path',list(sys.path)), \
+             patch.object(stdio_probe_auto,'run_once',side_effect=execute):
+            result=stdio_probe_auto.run_dynamic(discover=discover)
+        discover.assert_called_once_with('staging')
+        module.enrolled_target.assert_called_once_with(discover=discover)
+        module.resolve_actor.assert_called_once()
+        self.assertFalse(result['authorization_granted'])
+        self.assertFalse(result['original_313_verified'])
+
+    def test_default_probe_scope_denial_stops_before_read(self):
+        from types import ModuleType
+        from unittest.mock import Mock
+        module=ModuleType('wpcli_dynamic_actor')
+        module.enrolled_target=Mock(side_effect=RuntimeError('HOST_SCOPE_SITE_PROFILE_MISMATCH'))
+        module.resolve_actor=Mock()
+        with patch.dict(sys.modules,{'wpcli_dynamic_actor':module}), \
+             patch.object(sys,'path',list(sys.path)), \
+             patch.object(stdio_probe_auto,'run_once') as execute:
+            with self.assertRaisesRegex(RuntimeError,'HOST_SCOPE_SITE_PROFILE_MISMATCH'):
+                stdio_probe_auto.run_dynamic()
+        execute.assert_not_called()
+        module.resolve_actor.assert_not_called()
+
     def test_probe_uses_exact_scope(self):
         captured=[]
         def execute(uuid,origin,environment,*,target):
@@ -211,7 +249,7 @@ class ScopeTests(unittest.TestCase):
             raise RuntimeError('CENTRAL_WORDPRESS_BUSY')
         with patch.object(stdio_probe_auto.time,'sleep') as sleep:
             with self.assertRaisesRegex(RuntimeError,'CENTRAL_WORDPRESS_BUSY'):
-                stdio_probe_auto.run_dynamic(discover=discover,sleeper=sleep)
+                stdio_probe_auto.run_dynamic(discover=discover,execute=lambda *a,**k:None,sleeper=sleep)
         self.assertEqual(calls,['staging'])
         sleep.assert_not_called()
 
@@ -221,7 +259,7 @@ class ScopeTests(unittest.TestCase):
             calls.append(environment)
             raise RuntimeError('CENTRAL_RUNTIME_AMBIGUOUS')
         with self.assertRaisesRegex(RuntimeError,'AMBIGUOUS'):
-            stdio_probe_auto.run_dynamic(discover=discover,sleeper=lambda n:None)
+            stdio_probe_auto.run_dynamic(discover=discover,execute=lambda *a,**k:None,sleeper=lambda n:None)
         self.assertEqual(len(calls),1)
 
     def test_probe_busy_max_two_attempts(self):
