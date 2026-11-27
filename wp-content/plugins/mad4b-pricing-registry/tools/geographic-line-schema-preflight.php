@@ -48,6 +48,10 @@ final class MAD4B_Geographic_Line_Schema_Preflight_V1 {
     ['name'=>'kind','title'=>'Point type','type'=>'select','object_type'=>'field','options_source'=>'manual','options'=>array_map(static fn($k)=>['key'=>$k,'value'=>ucwords(str_replace('_',' ',$k))],$kinds),'id'=>$next++],
     ['name'=>'ref_id','title'=>'Native reference ID','type'=>'number','object_type'=>'field','min_value'=>1,'step_value'=>1,'id'=>$next++]]];$state='append';
   }else{$f=$fields[$pointIndex];$children=$f['repeater-fields']??[];if(($f['type']??'')!=='repeater'||!empty($f['repeater_save_separate'])||array_column($children,'name')!==['kind','ref_id']||($children[0]['type']??'')!=='select'||array_column($children[0]['options']??[],'key')!==$kinds||($children[1]['type']??'')!=='number')return new WP_Error('geographic_schema_existing_contract_conflict');}
+  $policy='trans_geographic_price_scope_v1';$policyIndex=array_search($policy,$names,true);
+  $options=[['key'=>'exact','value'=>'Exact scope only (default)'],['key'=>'destination_scope','value'=>'Allow exact destination pair to cover linked geographic sectors']];
+  if($policyIndex===false){$walk($fields);$fields[]=['name'=>$policy,'title'=>'Geographic Price Scope','type'=>'select','object_type'=>'field','options_source'=>'manual','is_multiple'=>false,'options'=>$options,'default_val'=>'exact','width'=>'100%','id'=>max(array_merge([0],$used))+1,'description'=>'Opt in only when this supplier cost covers any verified point within the exact directional From/To destination pair. Exact point prices take priority.'];$state='append';}
+  else{$f=$fields[$policyIndex];if(($f['type']??'')!=='select'||!empty($f['is_multiple'])||($f['options_source']??'')!=='manual'||array_column($f['options']??[],'key')!==array_column($options,'key'))return new WP_Error('geographic_schema_existing_contract_conflict');}
   return ['post_type'=>'transport-rates','state'=>$state,'old_count'=>count($names),'new_count'=>count($fields),'fields'=>$fields,'legacy_required_fields_unchanged'=>true,'write_performed'=>false];
  }
  public static function discover():array|WP_Error {

@@ -85,6 +85,26 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
   }
   return true;
  }
+ /** Exact sector first; broader scope only by explicit native Rate policy. */
+ private static function rate_scope_rank(int $rate,?array $segment):int {
+  $bound=get_post_meta($rate,'trans_route_line_id_v1',true);
+  $hasBound=!in_array($bound,['',null,0,'0'],true);
+  $raw=get_post_meta($rate,'trans_route_sector_points_v1',true);
+  $hasPoints=!in_array($raw,['',null,[]],true);
+  if(!$segment)return !$hasBound&&!$hasPoints?3:0;
+  if($hasBound){
+   $id=MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id($bound);
+   if(!$id||MAD4B_Geographic_Route_Registry_V1::canonical_line_id($id)!==$segment['canonical_line_id']||is_wp_error(MAD4B_Geographic_Route_Registry_V1::line($id)))return 0;
+  }
+  if($hasPoints)return $hasBound&&self::rate_segment_matches($rate,$segment)?3:0;
+  if($hasBound&&self::rate_segment_matches($rate,$segment))return 3;
+  if(get_post_meta($rate,'trans_geographic_price_scope_v1',true)!=='destination_scope')return 0;
+  foreach(['from'=>'origin','to'=>'destination'] as $side=>$endpoint){
+   $term=MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($rate,'trans_'.$side.'_term_id',true));
+   if(!self::point_scope($segment[$endpoint],$term))return 0;
+  }
+  return $hasBound?2:1;
+ }
  public static function resolve_geographic_segment(int $source,array $input):array|WP_Error|null {
    $segment=null;
    $typed=array_key_exists('route_from_point',$input)||array_key_exists('route_to_point',$input);
@@ -121,22 +141,14 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
   if(!class_exists('MAD4B_Transport_Tour_Rate_Routing_V1',false))return ['status'=>'native_route_identity_provider_missing'];
   $fromSlug=MAD4B_Transport_Tour_Rate_Routing_V1::slug_from_term($from);$toSlug=MAD4B_Transport_Tour_Rate_Routing_V1::slug_from_term($to);
   if(!$fromSlug||!$toSlug||(!$segment&&$fromSlug===$toSlug))return ['status'=>'native_rate_endpoints_required'];
-  $ids=$explicit?[$explicit]:get_posts(['post_type'=>'transport-rates','post_status'=>'publish','fields'=>'ids','posts_per_page'=>101,'suppress_filters'=>true,'meta_query'=>[['key'=>'source_post_id','value'=>$source],['key'=>'trans_vehicle_category_key','value'=>$vehicle]]]);
+  $ids=$explicit&&!$segment?[$explicit]:get_posts(['post_type'=>'transport-rates','post_status'=>'publish','fields'=>'ids','posts_per_page'=>101,'suppress_filters'=>true,'meta_query'=>[['key'=>'source_post_id','value'=>$source],['key'=>'trans_vehicle_category_key','value'=>$vehicle]]]);
   if(count($ids)>100)return new WP_Error('transport_native_rate_scope_requires_review');
+  if($explicit&&!in_array($explicit,array_map('intval',$ids),true))$ids[]=$explicit;
   $matches=[];
   foreach($ids as $id){
    $id=(int)$id;if(!self::verified_rate($id,$source)||get_post_status($id)!=='publish'||get_post_meta($id,'trans_vehicle_category_key',true)!==$vehicle)continue;
    $m=static fn($k)=>get_post_meta($id,$k,true);
-   // A line-scoped rate may only serve its verified, explicitly selected sector.
-   $lineRaw=$m('trans_route_line_id_v1');
-   $lineBound=$lineRaw!==''&&$lineRaw!==null&&$lineRaw!=='0'&&$lineRaw!==0;
-   if($lineBound){
-    $lineId=MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id($lineRaw);
-    if(!$segment||!$lineId||!class_exists('MAD4B_Geographic_Route_Registry_V1',false)||MAD4B_Geographic_Route_Registry_V1::canonical_line_id($lineId)!==$segment['canonical_line_id']||is_wp_error(MAD4B_Geographic_Route_Registry_V1::line($lineId)))continue;
-   }elseif($segment)continue;
-   $pointScope=$m('trans_route_sector_points_v1');
-   if(!$segment&&$pointScope!==''&&$pointScope!==null&&$pointScope!==[])continue;
-   if($segment&&!self::rate_segment_matches($id,$segment))continue;
+   $rank=self::rate_scope_rank($id,$segment);if(!$rank)continue;
    if(MAD4B_Transport_Tour_Rate_Routing_V1::slug_from_term(MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id($m('trans_from_term_id')))!==$fromSlug||MAD4B_Transport_Tour_Rate_Routing_V1::slug_from_term(MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id($m('trans_to_term_id')))!==$toSlug)continue;
    if(!in_array($m('trans_route_pattern'),['point_to_point','fixed_route'],true)||!in_array($m('trans_service_kind'),['airport_transfer','station_transfer','intercity_transfer','point_to_point'],true)||$m('trans_inventory_model')!=='vehicle'||!in_array($m('trans_service_arrangement'),['private','chauffeured'],true))continue;
    $start=$m('valid_from');$end=$m('valid_to');
@@ -145,10 +157,14 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    if($m('trans_review_status')!=='validated'||!in_array($m('trans_price_role'),['cost','self_cost','actual_company_cost'],true)||$m('currency')!=='EGP')continue;
    $amount=$m('trans_cost_amount');if(!is_numeric($amount)||!is_finite((float)$amount)||(float)$amount<=0)continue;
    // Confirmed cost field is already the cost; never reapply a supplier discount.
-   $matches[]=['status'=>'native_fixed_rate_ready','rate_id'=>$id,'cost_egp'=>round((float)$amount,2),'valid_from'=>$start,'valid_to'=>$end,'source_key'=>'transport-rate:'.$id];
+   $matches[]=['status'=>'native_fixed_rate_ready','rate_id'=>$id,'cost_egp'=>round((float)$amount,2),'valid_from'=>$start,'valid_to'=>$end,'source_key'=>'transport-rate:'.$id,'geographic_price_scope'=>$rank===3?'exact':($rank===2?'line_destination_scope':'destination_scope'),'scope_rank'=>$rank];
   }
+  if(!$matches)return ['status'=>'native_fixed_rate_not_available'];
+  $best=max(array_column($matches,'scope_rank'));
+  $matches=array_values(array_filter($matches,static fn($m)=>$m['scope_rank']===$best));
+  if($explicit){foreach($matches as $m)if($m['rate_id']===$explicit)return $m;return new WP_Error('transport_native_rate_explicit_scope_not_preferred');}
   if(count($matches)>1)return new WP_Error('transport_native_rate_choice_required');
-  return $matches[0]??['status'=>'native_fixed_rate_not_available'];
+  return $matches[0];
  }
  /** Start date + zero-based itinerary day; UTC calendar arithmetic, not seconds. */
  public static function stage_date(string $start,$offset):string|WP_Error {
@@ -265,8 +281,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
     $bound=get_post_meta($rate,'trans_route_line_id_v1',true);$hasBound=$bound!==''&&$bound!==null&&$bound!=='0'&&$bound!==0;
     $pointScope=get_post_meta($rate,'trans_route_sector_points_v1',true);
     if($segment||$hasBound||($pointScope!==''&&$pointScope!==null&&$pointScope!==[])){
-     if(!$segment||!$hasBound||!($boundId=MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id($bound))||MAD4B_Geographic_Route_Registry_V1::canonical_line_id($boundId)!==$segment['canonical_line_id']||is_wp_error(MAD4B_Geographic_Route_Registry_V1::line($boundId)))return new WP_Error('transport_bridge_rate_segment_scope_mismatch');
-     if(!self::rate_segment_matches($rate,$segment)||!self::same_segment_terms($line,['from'=>MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($rate,'trans_from_term_id',true)),'to'=>MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($rate,'trans_to_term_id',true))],'from','to'))return new WP_Error('transport_bridge_rate_segment_scope_mismatch');
+     if(!self::rate_scope_rank($rate,$segment)||!self::same_segment_terms($line,['from'=>MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($rate,'trans_from_term_id',true)),'to'=>MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($rate,'trans_to_term_id',true))],'from','to'))return new WP_Error('transport_bridge_rate_segment_scope_mismatch');
     }
    }
    $segmentEvidence=$segment?['geographic_segment'=>['line_id'=>$segment['line_id'],'canonical_line_id'=>$segment['canonical_line_id'],'identity'=>$segment['segment_identity'],'ordered_points'=>array_column($segment['points'],'identity'),'intermediate_point_count'=>$segment['intermediate_point_count']]]:[];
@@ -289,7 +304,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    if(($nativeFixed['status']??'')==='native_fixed_rate_ready'){
     $unit=$nativeFixed['cost_egp'];$cost=round($unit*$qty,2);$totalSelected=round($totalSelected+$cost,2);$fixedCount++;$nativeFixedCount++;$missingReferenceCount++;
     $isAssigned=$context==='package';if(!$isAssigned)$pending++;
-    $result[]=['stage_key'=>$key,'day_offset'=>$offset,'service_date'=>$serviceDate?:null,'transportation_id'=>$source,'transport_rate_id'=>$nativeFixed['rate_id'],'tour_rate_id'=>$isAssigned?$tour:null,'quantity_vehicles'=>$qty,'vehicle'=>$vehicle,'source_key'=>$nativeFixed['source_key'],'selected_price_source'=>'fixed_route','fixed_route_provider'=>'native_transport_rate','selected_unit_cost_egp'=>$unit,'selected_line_cost_egp'=>$cost,'native_rate_valid_from'=>$nativeFixed['valid_from'],'native_rate_valid_to'=>$nativeFixed['valid_to'],'source_actual_cost_reference_egp'=>null,'pdf_reference_line_cost_egp'=>null,'pdf_reference_less_model_variance_egp'=>null,'pdf_reference_cost_basis'=>'not_used_for_native_fixed_rate','modeled_unit_cost_egp'=>null,'modeled_line_cost_egp'=>null,'indicative_line_scenario_egp'=>null,'markup_pct'=>null,'markup_rule'=>'not_applied_to_component_cost','profile_field_sources'=>[],'distance_evidence'=>null,'base_minimum_nonadditive'=>true,'native_tour_relation_verified'=>$isAssigned,'optional_rate_status'=>'publish','road_distance_verified'=>false,'supplier_capacity_verified'=>false,'commercially_approved'=>false]+$segmentEvidence;
+    $result[]=['stage_key'=>$key,'day_offset'=>$offset,'service_date'=>$serviceDate?:null,'transportation_id'=>$source,'transport_rate_id'=>$nativeFixed['rate_id'],'tour_rate_id'=>$isAssigned?$tour:null,'quantity_vehicles'=>$qty,'vehicle'=>$vehicle,'source_key'=>$nativeFixed['source_key'],'selected_price_source'=>'fixed_route','fixed_route_provider'=>'native_transport_rate','selected_unit_cost_egp'=>$unit,'selected_line_cost_egp'=>$cost,'geographic_price_scope'=>$nativeFixed['geographic_price_scope'],'native_rate_valid_from'=>$nativeFixed['valid_from'],'native_rate_valid_to'=>$nativeFixed['valid_to'],'source_actual_cost_reference_egp'=>null,'pdf_reference_line_cost_egp'=>null,'pdf_reference_less_model_variance_egp'=>null,'pdf_reference_cost_basis'=>'not_used_for_native_fixed_rate','modeled_unit_cost_egp'=>null,'modeled_line_cost_egp'=>null,'indicative_line_scenario_egp'=>null,'markup_pct'=>null,'markup_rule'=>'not_applied_to_component_cost','profile_field_sources'=>[],'distance_evidence'=>null,'base_minimum_nonadditive'=>true,'native_tour_relation_verified'=>$isAssigned,'optional_rate_status'=>'publish','road_distance_verified'=>false,'supplier_capacity_verified'=>false,'commercially_approved'=>false]+$segmentEvidence;
     continue;
    }
    $fixed=$segment?['status'=>'explicit_line_requires_scoped_rate']:self::fixed_route($calc,$identity);

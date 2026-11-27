@@ -66,7 +66,7 @@ $meta[40]['trans_to_term_id']=['2'];$meta[40]['source_post_id']=[10,20];ck($runS
 require dirname(__DIR__,3).'/wp-content/plugins/mad4b-pricing-registry/tools/geographic-line-schema-preflight.php';
 $schema=MAD4B_Geographic_Line_Schema_Preflight_V1::class;
 $fields=[['name'=>'source_post_id','type'=>'posts','id'=>1],['name'=>'trans_from_term_id','type'=>'select','is_multiple'=>true,'id'=>2],['name'=>'trans_to_term_id','type'=>'select','is_multiple'=>true,'id'=>3]];
-$p=$schema::rate_plan($fields,['train_line','shared-vehicle-lines']);ck($p['new_count']===5&&array_slice($p['fields'],0,3)===$fields&&!$p['fields'][3]['is_multiple'],'rate schema preserves existing source and endpoints');
+$p=$schema::rate_plan($fields,['train_line','shared-vehicle-lines']);ck($p['new_count']===6&&array_slice($p['fields'],0,3)===$fields&&!$p['fields'][3]['is_multiple'],'rate schema preserves existing source and endpoints');
 ck($schema::rate_plan($p['fields'],['train_line','shared-vehicle-lines'])['state']==='already_present','rate scope schema idempotent');
 $p['fields'][3]['is_multiple']=true;ck(is_wp_error($schema::rate_plan($p['fields'],['train_line','shared-vehicle-lines'])),'incompatible rate scope field rejected');
 
@@ -99,3 +99,16 @@ $meta[10]['trans_pickup_destinations_allowed']=['1'];ck($runSector('2026-12-12',
 $meta[10]['trans_pickup_destinations_allowed']=['1','2'];$meta[40]['trans_route_sector_points_v1']=[];ck($runSector('2026-12-12',$local)->get_error_code()==='transport_bridge_segment_distance_time_required','city-only rate not an exact local transfer');
 $meta[40]['trans_route_sector_points_v1']=[['kind'=>'property','ref_id'=>60],['kind'=>'property','ref_id'=>61]];
 $localPackage=array_replace($typedPackage,$local);$meta[20]['_mad4b_transport_component_cost_inputs_v1']=[$localPackage];ck(is_array($packageRun($localPackage)),'saved same-city package input resolves exact sector');
+// Explicit scope policy permits an exact directional destination pair only.
+$meta[41]=$meta[40];$meta[41]['trans_route_sector_points_v1']=[];$meta[41]['trans_route_line_id_v1']='';$meta[41]['trans_cost_amount']='500';$meta[41]['trans_geographic_price_scope_v1']='destination_scope';$rate_ids=[40,41];
+$r=$runSector('2026-12-12',$local);ck($r['lines'][0]['transport_rate_id']===40&&$r['lines'][0]['geographic_price_scope']==='exact','exact point rate takes priority over cheaper inherited rate');
+ck($runSector('2026-12-12',$local+['transport_rate_id'=>41])->get_error_code()==='transport_native_rate_explicit_scope_not_preferred','explicit lower priority rate cannot displace exact rate');
+$meta[40]['valid_to']='2026-12-10';$r=$runSector('2026-12-12',$local);ck($r['total_selected_company_cost_egp']===1000.0&&$r['lines'][0]['geographic_price_scope']==='destination_scope','expired exact rate permits opted-in destination price');
+$meta[41]['trans_geographic_price_scope_v1']='exact';ck($runSector('2026-12-12',$local)->get_error_code()==='transport_bridge_segment_distance_time_required','default scope cannot inherit');
+$meta[41]['trans_geographic_price_scope_v1']='destination_scope';$meta[41]['trans_from_term_id']='1';ck($runSector('2026-12-12',$local)->get_error_code()==='transport_bridge_segment_distance_time_required','different directional destination pair cannot inherit');
+$meta[41]['trans_from_term_id']='2';$meta[41]['trans_route_line_id_v1']='51';ck($runSector('2026-12-12',$local)->get_error_code()==='transport_bridge_segment_distance_time_required','bound rate cannot escape its line');
+$meta[41]['trans_route_line_id_v1']='50';$r=$runSector('2026-12-12',$local);ck($r['lines'][0]['geographic_price_scope']==='line_destination_scope','line-scoped destination inheritance');
+$meta[40]=$meta[41];$meta[40]['trans_route_line_id_v1']='';$meta[40]['trans_cost_amount']='400';$r=$runSector('2026-12-12',$local);ck($r['lines'][0]['transport_rate_id']===41,'line-specific inherited rate outranks unbound general rate');
+$meta[40]['trans_route_line_id_v1']='50';ck($runSector('2026-12-12',$local)->get_error_code()==='transport_native_rate_choice_required','equal specificity rates require explicit choice');
+$r=$runSector('2026-12-12',$local+['transport_rate_id'=>41]);ck($r['lines'][0]['transport_rate_id']===41,'explicit choice resolves equal specificity');
+$meta[40]['stop_sale']='1';ck($runSector('2026-12-12',$local)->get_error_code()==='transport_native_rate_stop_sale','applicable stop sale blocks inherited pricing');
