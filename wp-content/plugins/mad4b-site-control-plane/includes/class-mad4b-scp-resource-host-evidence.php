@@ -84,6 +84,20 @@ final class MAD4B_SCP_Resource_Host_Evidence {
                     'source_commit'=>$s->source_commit,'summary_sha256'=>$s->summary_sha256,
                     'fresh_live_observation'=>false,'complete_reconciliation_verified'=>false];
                 if(isset($e->check_states))$summary['check_states']=self::count_map($e->check_states);
+                if(isset($e->database_metadata_summary)){
+                    $v=$e->database_metadata_summary;
+                    if(!is_object($v)||!in_array($ss,['TARGET_METADATA_ONLY','COMPARED_METADATA_ONLY'],true)
+                        ||($v->operation??null)!=='database.schema.inventory.read'
+                        ||!in_array($v->reader??null,['original_local_wpcli','cross_ssh_wpcli','hostinger_pinned_read'],true)
+                        ||!is_int($v->table_count??null)||$v->table_count<0
+                        ||!self::sha($v->provider_observation_sha256??null)||!self::sha($v->observation_sha256??null)
+                        ||($v->native_sql_endpoint_verified??null)!==false||($v->backup_execution_ready??null)!==false
+                        ||($v->execution_authorized??null)!==false)return $empty;
+                    $summary['database_metadata_summary']=['operation'=>$v->operation,'reader'=>$v->reader,
+                        'table_count'=>$v->table_count,'provider_observation_sha256'=>$v->provider_observation_sha256,
+                        'observation_sha256'=>$v->observation_sha256,'native_sql_endpoint_verified'=>false,
+                        'backup_execution_ready'=>false,'execution_authorized'=>false];
+                }
                 if(isset($e->schema_summary)){
                     $v=$e->schema_summary;
                     if(!is_int($v->table_count??null)||$v->table_count<0||($v->ownership_verified??null)!==false)return $empty;

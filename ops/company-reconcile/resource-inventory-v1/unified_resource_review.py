@@ -139,6 +139,21 @@ def evidence_summary(document):
                     item['definition_families'].append(row)
                 item['resource_review_sha256']=digest(r)
                 item['check_states']=dict(collections.Counter(x['state'] for x in r['checks']))
+            metadata=entry.get('database_metadata')
+            if metadata is not None:
+                hashes=('endpoint_sha256','snapshot_sha256','readiness_sha256','provider_observation_sha256')
+                if (metadata.get('operation')!='database.schema.inventory.read'
+                    or metadata.get('state')!='WORDPRESS_DATABASE_METADATA_OBSERVED'
+                    or metadata.get('reader') not in ('original_local_wpcli','cross_ssh_wpcli','hostinger_pinned_read')
+                    or type(metadata.get('table_count')) is not int or metadata['table_count']<0
+                    or any(not isinstance(metadata.get(k),str) or not re.fullmatch('[a-f0-9]{64}',metadata[k]) for k in hashes)
+                    or any(metadata.get(k) is not False for k in ('native_sql_endpoint_verified','backup_execution_ready','execution_authorized'))):
+                    raise ValueError('DATABASE_METADATA_EVIDENCE_INVALID')
+                item['database_metadata_summary']={'operation':metadata['operation'],
+                    'reader':metadata['reader'],'table_count':metadata['table_count'],
+                    'provider_observation_sha256':metadata['provider_observation_sha256'],
+                    'observation_sha256':digest(metadata),'native_sql_endpoint_verified':False,
+                    'backup_execution_ready':False,'execution_authorized':False}
             catalog=entry.get('database_resource_catalog')
             if catalog is not None:
                 if (c is None or catalog.get('contract')!='mad4b.database.resource-catalog.review.v1' or catalog.get('census_sha256')!=digest(c)

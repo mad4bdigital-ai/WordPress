@@ -111,3 +111,26 @@ class UnifiedReview(unittest.TestCase):
         self.assertFalse(event['published'])
         with self.assertRaises(ValueError):output_review(doc,host_observation=True)
         with self.assertRaises(ValueError):output_review(doc,self.registry,host_observation=True,summary=True)
+
+    def test_database_metadata_projects_without_schema_or_execution_claim(self):
+        from unified_resource_review import output_review
+        m={'contract':'mad4b.database.inventory-observation.v1','target':self.target,
+           'read_only':True,'authorizing':False,'mutation_performed':False,
+           'operation':'database.schema.inventory.read','state':'WORDPRESS_DATABASE_METADATA_OBSERVED',
+           'reader':'cross_ssh_wpcli','table_count':12,'endpoint_sha256':'a'*64,
+           'snapshot_sha256':'b'*64,'readiness_sha256':'c'*64,'provider_observation_sha256':'d'*64,
+           'native_sql_endpoint_verified':False,'backup_execution_ready':False,'execution_authorized':False}
+        def project(value):
+            row=review_target(self.target,self.source,metadata=value)
+            doc=combine('a'*40,self.registry,{'fixture:staging':row})
+            return output_review(doc,self.registry,host_observation=True)
+        result=project(m)
+        target=next(x for x in result['observation']['summary']['environments'] if x['environment_key']=='fixture:staging')
+        self.assertEqual(target['database_metadata_summary']['table_count'],12)
+        self.assertFalse(target['database_metadata_summary']['execution_authorized'])
+        self.assertIsNone(target['schema_summary'])
+        self.assertFalse(result['published'])
+        for change in ({'execution_authorized':True},{'reader':'unregistered'},{'table_count':True},
+                       {'snapshot_sha256':'invalid'},{'operation':'database.write'}):
+            with self.subTest(change=change),self.assertRaisesRegex(ValueError,'DATABASE_METADATA_EVIDENCE_INVALID'):
+                project(dict(m,**change))

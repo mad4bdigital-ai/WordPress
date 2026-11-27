@@ -32,6 +32,21 @@ ck($c::project(json_encode($d),['fixture-source:staging'=>$id,'fixture-target:pr
 $d->summary->environments[1]->definition_families[0]->candidate_count=9;
 ck($c::project(json_encode($d),$registry)['rows']===[],'tampered summary rejected');
 ck($c::observe()['rows']===[],'missing original permission context rejected');
+$e=$d->summary->environments[1];$e->definition_families[0]->candidate_count=0;
+$e->schema_state='TARGET_METADATA_ONLY';
+$e->database_metadata_summary=(object)['operation'=>'database.schema.inventory.read',
+    'reader'=>'cross_ssh_wpcli','table_count'=>12,'provider_observation_sha256'=>str_repeat('d',64),
+    'observation_sha256'=>str_repeat('e',64),'native_sql_endpoint_verified'=>false,
+    'backup_execution_ready'=>false,'execution_authorized'=>false];
+unset($d->summary->summary_sha256);$d->summary->summary_sha256=dg($d->summary);
+$r=$c::project(json_encode($d),$registry);
+ck($r['state']==='HISTORICAL_REVIEW_OBSERVED','database metadata accepted as historical evidence');
+$q=$disc::select(['operations'=>$r['rows']],'',null,0,['company'=>'fixture-target','environment'=>'production']);
+$env=array_values(array_filter($q['results'],static fn($x)=>$x['kind']==='historical_environment_evidence'))[0];
+ck($env['evidence_summary']['database_metadata_summary']['table_count']===12&&!$env['available']&&!$env['authorizing'],'database metadata searchable without execution');
+$e->database_metadata_summary->execution_authorized=true;
+unset($d->summary->summary_sha256);$d->summary->summary_sha256=dg($d->summary);
+ck($c::project(json_encode($d),$registry)['rows']===[],'authorizing metadata rejected even with matching digest');
 if(isset($argv[1])){
     $raw=file_get_contents($argv[1]);$record=json_decode($raw,true);
     $registry=array_column($record['summary']['environments'],'target','environment_key');
