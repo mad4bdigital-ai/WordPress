@@ -423,6 +423,9 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
         require_once dirname(__DIR__).'/class-mad4b-scp-resource-registry.php';
         $guard='MAD4B_SCP_Database_Transaction_Guard';$registry='MAD4B_SCP_Resource_Registry';
         $externalCacheBefore=wp_using_ext_object_cache();
+        $lifecycle='MAD4B_Cache_Lifecycle_V1';$durable=class_exists($lifecycle,false);$intent=null;
+        if($durable&&(!is_callable([$lifecycle,'capture_owned_resource_generation'])||!is_callable([$lifecycle,'persist_owned_custom_object_intent'])||!is_callable([$lifecycle,'recover_object_intents'])))
+            return new WP_Error('mad4b_jetengine_native_outbox_unavailable','Active cache lifecycle does not support native transactional delivery.');
         $lease=$guard::begin('jetengine_native_scalar',['outbox'],true,'REPEATABLE READ');
         if(is_wp_error($lease))return $lease;
         $closed=false;$target=null;
@@ -431,6 +434,10 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
             $review=MAD4B_SCP_Reversible_Adapter_Mutations::observe_locked_custom_preimage('jetengine/update-post-meta',$snapshot,$preimage,$lease,$target);
             if(($review['state']??null)!=='LOCKED_CUSTOM_PREIMAGE_MATCH'||!is_array($target))
                 return new WP_Error('mad4b_jetengine_native_preimage_changed','Journaled native row did not qualify under lock.');
+            if($durable){
+                $generation=$lifecycle::capture_owned_resource_generation($lease,$id);
+                if(!is_array($generation))return new WP_Error('mad4b_jetengine_native_outbox_unavailable','Native resource generation could not be captured.');
+            }
             if($current!==$value){
                 $table=$target['table'];$mid=$target['meta_id'];
                 $affected=$wpdb->query($wpdb->prepare("UPDATE `{$table}` SET `{$field}`=%s WHERE meta_ID=%d AND object_ID=%d AND BINARY `{$field}`=BINARY %s LIMIT 1",$value,$mid,$id,$current));
@@ -442,6 +449,8 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
                 ($lock['resource_identity_sha256']??null)!==$preimage['resource_identity_sha256']||!is_array($afterTarget)||
                 $afterTarget['other_columns_sha256']!==$target['other_columns_sha256']||$afterTarget['owner']!==$target['owner']||
                 is_wp_error($guard::observe_owned_transaction($lease)))return new WP_Error('mad4b_jetengine_native_locked_readback_failed','Native scalar readback changed before commit.');
+            if($durable&&(!$lifecycle::persist_owned_custom_object_intent($lease,$id,$field,$value,$preimage,$generation,$intent)||!is_array($intent)))
+                return new WP_Error('mad4b_jetengine_native_outbox_unavailable','Native cache intent could not be persisted; source transaction must roll back.');
             $commit=$guard::commit($lease);$closed=true;
             if(is_wp_error($commit))return $commit;
         } finally {
@@ -449,6 +458,12 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
         }
         // Never publish cache or hook effects before the database commit.
         try {
+            if($durable){
+                require_once dirname(__DIR__).'/class-mad4b-scp-object-cache-diagnostics.php';
+                $delivery=$externalCacheBefore===wp_using_ext_object_cache()?$lifecycle::recover_object_intents(1,$intent):[];
+                if(($delivery['observed_absent']??0)!==1||($delivery['failed']??1)!==0||$externalCacheBefore!==wp_using_ext_object_cache())
+                    return new WP_Error('mad4b_jetengine_native_cache_delivery_uncertain','Committed native cache intent requires reconciliation.',['database_commit_confirmed'=>true,'cache_delivery_confirmed'=>false,'native_hooks_delivered'=>false,'reconciliation_required'=>true,'blind_retry_allowed'=>false]);
+            }else{
             $target['db']->reset_found_items_cache();
             $customDeleted=wp_cache_delete($target['owner']->get_cache_key($id),'jet_engine_custom_tables');
             $coreDeleted=wp_cache_delete($id,'post_meta');
@@ -471,6 +486,7 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
             if($externalCacheBefore!==$externalCacheAfter||($externalCacheAfter&&(!$customConfirmed||!$coreConfirmed)))
                 return new WP_Error('mad4b_jetengine_native_cache_delivery_uncertain','Database commit succeeded but persistent cache invalidation was not confirmed. Reconcile cache delivery before retry.',[
                     'database_commit_confirmed'=>true,'cache_delivery_confirmed'=>false,'native_hooks_delivered'=>false,'reconciliation_required'=>true,'blind_retry_allowed'=>false]);
+            }
             if($current!==$value){
                 do_action('updated_post_meta',0,$id,$field,$value);
                 do_action('updated_postmeta',0,$id,$field,$value);

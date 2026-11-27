@@ -1493,6 +1493,47 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  $db->reset_found_items_cache();wp_cache_delete($storage->get_cache_key($tour),'jet_engine_custom_tables');
  update_post_meta($tour,'fixture_custom',$original);
  check($physicalCustom()===$initial&&$ledger()===$baselineLedger,'atomic custom cache fixture restores source and existing ledger');
+ $chain=new ReflectionMethod('MAD4B_SCP_Resource_Registry','native_custom_update_chain_matches');
+ check($chain->invoke(null,$storage,'fixture_custom','fixture_tours')===true,'original lifecycle observer is neutral for unrelated native field');
+ check($chain->invoke(null,$storage,'related_tour_id','fixture_tours')===false,'relation dependency observer is not omitted for its active field');
+ check($chain->invoke(null,$storage,'fixture_custom','product')===false,'WooCommerce product metadata observer remains unqualified');
+ $opaque=static fn($result)=>$result;add_filter('update_post_metadata',$opaque,20,1);
+ try{check($chain->invoke(null,$storage,'fixture_custom','fixture_tours')===false,'unknown metadata interceptor remains unqualified with lifecycle active');}
+ finally{remove_filter('update_post_metadata',$opaque,20);}
+ add_filter('mad4b_scp_jetengine_field_write_allowed',$allowFixture,10,3);
+ try{
+  $headBefore=$cacheLifecycle::observe_resource_generation($tour);
+  $badIntent=$pending;$badIntent['cache_key_sha256']=str_repeat('f',64);
+  check($cacheLifecycle::mutate_route_ledger(static function($rows)use($objectKey,$badIntent){$rows[$objectKey]=$badIntent;return $rows;}),'writer rollback fixture seeds conflicting intent');
+  $refused=$primitive->invoke($nativeAdapter,$tour,'fixture_custom',$original,$candidateInput,$storagePreimage);
+  check(is_wp_error($refused)&&$refused->get_error_code()==='mad4b_jetengine_native_outbox_unavailable','active native writer refuses conflicting durable intent');
+  check($external()===$original&&$ledger()[$objectKey]===$badIntent&&$cacheLifecycle::observe_resource_generation($tour)===$headBefore,'writer rollback preserves source ledger and generation on outbox conflict');
+  check($cacheLifecycle::mutate_route_ledger(static function($rows)use($objectKey){unset($rows[$objectKey]);return $rows;}),'fixture clears conflicting intent');
+  $hookEvents=[];add_action('updated_post_meta',$listener,10,4);
+  try{
+   $result=$primitive->invoke($nativeAdapter,$tour,'fixture_custom',$original,$candidateInput,$storagePreimage);explain($result);
+   check($result===true&&$external()===$candidateInput['value']&&$ledger()===$baselineLedger,'active native writer commits and acknowledges only exact outbox intent');
+   check($cacheLifecycle::observe_resource_generation($tour)!==$headBefore&&$hookEvents===[[$candidateInput['value'],0]],'native writer advances generation and emits hook after confirmed delivery');
+  }finally{remove_action('updated_post_meta',$listener,10);update_post_meta($tour,'fixture_custom',$original);}
+  if(is_file(ABSPATH.'cache-child.php')){
+   $hookEvents=[];add_action('updated_post_meta',$listener,10,4);
+   $GLOBALS['wp_object_cache']=$faultCache;
+   try{
+    $result=$primitive->invoke($nativeAdapter,$tour,'fixture_custom',$original,$candidateInput,$storagePreimage);
+    $durableRow=$ledger()[$objectKey]??null;
+    check(is_wp_error($result)&&$result->get_error_code()==='mad4b_jetengine_native_cache_delivery_uncertain'&&is_array($durableRow)&&$external()===$candidateInput['value'],'native writer persists committed intent when delivery fails');
+    check($hookEvents===[],'durable delivery failure does not emit native update hooks');
+   }finally{$GLOBALS['wp_object_cache']=$nativeCache;remove_action('updated_post_meta',$listener,10);}
+   $staleIntent=$durableRow;$staleIntent['revision']=str_repeat('a',24);
+   check($cacheLifecycle::recover_object_intents(1,$staleIntent)['state']==='EXACT_INTENT_UNAVAILABLE'&&$ledger()[$objectKey]===$durableRow,'exact recovery cannot acknowledge a different intent revision');
+   $cacheChild('stale',$original);
+   $delivery=$cacheLifecycle::recover_object_intents(1,$durableRow);
+   check($delivery['observed_absent']===1&&$delivery['failed']===0&&$ledger()===$baselineLedger&&$external()===$candidateInput['value'],'exact recovery clears durable intent without source replay');
+   $cacheChild('verify',$candidateInput['value']);
+   update_post_meta($tour,'fixture_custom',$original);
+  }
+ }finally{remove_filter('mad4b_scp_jetengine_field_write_allowed',$allowFixture,10);}
+ check($physicalCustom()===$initial&&$ledger()===$baselineLedger,'integrated native writer fixture restored');
  $observer->close();
 }
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;

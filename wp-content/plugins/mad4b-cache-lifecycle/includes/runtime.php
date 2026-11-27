@@ -23,7 +23,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
    if(self::metadata_changes_public_html($key))self::post($id);
   },40,3);
   add_action('set_object_terms',[__CLASS__,'post_terms_changed'],40,6);
-  foreach(['update_post_metadata','delete_post_metadata'] as $hook)add_filter($hook,static function($check,$id,$key){if($key==='related_tour_id'){ $old=(int)get_post_meta($id,$key,true);if($old&&get_post_type($old)==='tours-and-activities')self::post($old);}return $check;},10,3);
+  foreach(['update_post_metadata','delete_post_metadata'] as $hook)add_filter($hook,[__CLASS__,'observe_previous_related_tour'],10,3);
   add_action('pre_delete_term',static function($id,$taxonomy){self::term($id,0,$taxonomy);},40,2);
   foreach(['created_term','edited_term','delete_term'] as $hook)add_action($hook,[__CLASS__,'term'],40,3);
   add_action('shutdown',[__CLASS__,'flush'],15);
@@ -32,6 +32,11 @@ final class MAD4B_Cache_Lifecycle_V1 {
   add_action('template_redirect',[__CLASS__,'headers'],0);
   add_filter('rest_post_dispatch',[__CLASS__,'rest_headers'],999,3);
   add_filter('wp_headers',[__CLASS__,'early_headers'],999);
+ }
+ /** Preserve the original old-relation dependency observation. */
+ public static function observe_previous_related_tour($check,$id,$key){
+  if($key==='related_tour_id'){ $old=(int)get_post_meta($id,$key,true);if($old&&get_post_type($old)==='tours-and-activities')self::post($old);}
+  return $check;
  }
  /**
   * Non-rendering, runtime-derived metadata is NOT a content edit.
@@ -530,7 +535,8 @@ final class MAD4B_Cache_Lifecycle_V1 {
  /** Internal object-only participant; no source mutation, hooks or delivery.
   * Keep the original generation and route ledger as the single durable owner.
   */
- public static function persist_owned_custom_object_intent(array $lease,int $postId,string $field,string $value,array $preimage,array $generationBefore):bool {
+ public static function persist_owned_custom_object_intent(array $lease,int $postId,string $field,string $value,array $preimage,array $generationBefore,?array &$recorded=null):bool {
+  $recorded=null;
   $guard='MAD4B_SCP_Database_Transaction_Guard';$registry='MAD4B_SCP_Resource_Registry';
   if($postId<1||!current_user_can('manage_options')||!current_user_can('edit_post',$postId)||
      !is_callable([$guard,'observe_owned_transaction'])||!is_callable([$registry,'inspect_owned_custom_post_meta'])||
@@ -553,7 +559,8 @@ final class MAD4B_Cache_Lifecycle_V1 {
    'cache_key_sha256'=>$keySha,'storage_row_identity_sha256'=>$lock['storage_row_identity_sha256'],
    'resource_identity_sha256'=>$lock['resource_identity_sha256'],'route_keys'=>null,
    'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),'updated'=>time()];
-  return self::persist_owned_ledger_rows($lease,$cid,$postId,[],$custom);
+  if(!self::persist_owned_ledger_rows($lease,$cid,$postId,[],$custom))return false;
+  $recorded=$custom;return true;
  }
  private static function persist_owned_ledger_rows(array $lease,string $cid,int $postId,array $intents,?array $custom=null):bool {
   global $wpdb;$guard='MAD4B_SCP_Database_Transaction_Guard';
@@ -636,11 +643,19 @@ final class MAD4B_Cache_Lifecycle_V1 {
   * A missing cache entry is an observation, not a backend health receipt.
   * Exact revision removal protects newer pending resource changes.
   */
- public static function recover_object_intents(int $limit=3):array {
+ public static function recover_object_intents(int $limit=3,?array $exactCustom=null):array {
   $out=['observed_absent'=>0,'pending'=>0,'failed'=>0,'unconfirmed_absence'=>0,'native_absence_observed'=>0,'deferred_operator'=>0];
   $rows=self::read_route_ledger();
   if($rows===null)return $out+['state'=>'LEDGER_UNAVAILABLE'];
   $pending=array_filter($rows,static fn($r,$k)=>is_string($k)&&str_starts_with($k,'object:'),ARRAY_FILTER_USE_BOTH);
+  if($exactCustom!==null){
+   $id=$exactCustom['post_id']??null;$key=is_int($id)&&$id>0?'object:jet_engine_custom_tables:'.$id:'';
+   // Immediate delivery selects only the exact committed row, never another
+   // pending resource or a newer generation of the same resource.
+   if(!current_user_can('manage_options')||$key===''||($pending[$key]??null)!==$exactCustom)
+    return array_replace($out,['state'=>'EXACT_INTENT_UNAVAILABLE','failed'=>1,'pending'=>count($pending),'provider_receipt_verified'=>false]);
+   $pending=[$key=>$exactCustom];
+  }
   // An unauthenticated timer must not exhaust the existing core recovery
   // budget on custom intents requiring an operator. Leave those rows intact.
   if(!current_user_can('manage_options'))foreach($pending as $key=>$row){

@@ -495,14 +495,28 @@ final class MAD4B_SCP_Resource_Registry {
     }
     /** Only the exact installed native custom metadata filters may be replaced
      * by the bounded scalar path. Unknown interceptors require separate parity. */
-    private static function native_custom_update_chain_matches(object $owner):bool {
+    private static function native_custom_update_chain_matches(object $owner,string $field,string $postType):bool {
         global $wp_filter;
         $hook=$wp_filter['update_post_metadata']??null;
         if(!$hook instanceof WP_Hook)return false;
         $matches=0;$seen=0;
-        foreach($hook->callbacks as $group)foreach($group as $entry){
+        foreach($hook->callbacks as $priority=>$group)foreach($group as $entry){
             if(++$seen>500)return false;
             $cb=$entry['function']??null;
+            // This original observer is a pass-through except for the relation field.
+            // Never omit its old-target side effect for that field or any unknown filter.
+            if($cb===['MAD4B_Cache_Lifecycle_V1','observe_previous_related_tour']&&$priority===10&&($entry['accepted_args']??null)===3){
+                if($field==='related_tour_id')return false;
+                continue;
+            }
+            // Reviewed WooCommerce observer: for bounded text outside product
+            // records neither its product-cache deletion nor float rewrite applies.
+            if($cb===['WC_Post_Data','update_post_metadata']&&$priority===10&&($entry['accepted_args']??null)===5){
+                if(in_array($postType,['product','product_variation','shop_order','shop_order_refund','shop_coupon'],true))return false;
+                $method=new ReflectionMethod('WC_Post_Data','update_post_metadata');$file=$method->getFileName();
+                if(!$method->isStatic()||!is_string($file)||hash_file('sha256',$file)!=='a74bfa9157bea491533077592c63e23e0d199e00d0b5670925bc1001a1d730e6')return false;
+                continue;
+            }
             if(!$cb instanceof Closure)return false;
             $ref=new ReflectionFunction($cb);$bound=$ref->getClosureThis();
             if(!is_object($bound)||get_class($bound)!==get_class($owner)||$bound->object_type!=='post')return false;
@@ -646,7 +660,7 @@ final class MAD4B_SCP_Resource_Registry {
 				$out['scalar_parity']=self::scalar_metadata_parity($rows[0][$parity['key']],$parity['value']);
 			}
             // Do not replace an unknown metadata filter chain with physical SQL.
-            $knownUpdateChain=$lock&&self::native_custom_update_chain_matches($o);
+            $knownUpdateChain=$lock&&$field!==null&&self::native_custom_update_chain_matches($o,$field,$m[1]);
             // Internal PHP-only locator, not part of the observation or MCP result.
             if($lock&&$knownUpdateChain&&$field!==null&&($parity['key']??null)===$field&&($out['scalar_parity']??null)===true&&
                 current_user_can('edit_post',(int)$m[2])&&preg_match('/^[1-9][0-9]{0,17}$/D',(string)$rows[0]['meta_ID'])&&
