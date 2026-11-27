@@ -61,6 +61,33 @@ def branch_name(ref: str) -> str:
         raise Blocked('git_branch_reference_invalid')
     return ref
 
+def local_reference(ref: str) -> tuple[str, str | None]:
+    """An exact branch or branch@full-commit; never Git revision expressions."""
+    if not isinstance(ref, str):
+        raise Blocked('unsafe_local_reference')
+    branch, sep, sha = ref.partition('@')
+    branch = branch_name(branch)
+    if sep and not SHA.fullmatch(sha):
+        raise Blocked('local_commit_sha_invalid')
+    return branch, sha if sep else None
+
+
+def resolve_local_reference(repo: Path, ref: str) -> tuple[str, str]:
+    branch, pinned = local_reference(ref)
+    args = ['git','-C',str(repo)]
+    head = command(args+['rev-parse','--verify','refs/heads/'+branch+'^{commit}']).decode()
+    if not SHA.fullmatch(head):
+        raise Blocked('local_branch_sha_invalid')
+    if pinned:
+        if command(args+['cat-file','-t',pinned]) != b'commit':
+            raise Blocked('local_commit_object_required')
+        try:
+            command(args+['merge-base','--is-ancestor',pinned,head])
+        except Blocked as exc:
+            raise Blocked('local_commit_branch_membership_unverified') from exc
+    return pinned or head, head
+
+
 def safe_path(raw: str) -> str | None:
     if '\\' in raw or '\x00' in raw or raw.startswith('/'):
         raise Blocked('unsafe_archive_path')
@@ -242,13 +269,11 @@ def source_identity(kind: str, ref: str, repo: Path, policy: dict, live_source: 
                 inventory_live(live_source, policy),
                 manifest_path.read_bytes() if manifest_path.is_file() else None)
     if kind == 'local_integration':
-        branch = branch_name(ref)
-        sha = command(['git','-C',str(repo),'rev-parse','--verify','refs/heads/'+branch+'^{commit}']).decode()
-        if not SHA.fullmatch(sha): raise Blocked('local_branch_sha_invalid')
+        sha, head = resolve_local_reference(repo, ref)
         files, manifest_raw = archive_git(repo, sha, policy)
-        again = command(['git','-C',str(repo),'rev-parse','--verify','refs/heads/'+branch+'^{commit}']).decode()
-        if again != sha: raise Blocked('local_branch_moved_during_preflight')
-        return {'type':kind,'repository':REPO,'reference':branch,'immutable_git_sha':sha,'origin_verified':'host_git_ref'}, files, manifest_raw
+        if resolve_local_reference(repo, ref) != (sha, head):
+            raise Blocked('local_branch_moved_during_preflight')
+        return {'type':kind,'repository':REPO,'reference':ref,'immutable_git_sha':sha,'origin_verified':'host_git_ref'}, files, manifest_raw
     if kind in ('github_master', 'github_candidate'):
         branch = 'master' if kind == 'github_master' else branch_name(ref)
         # A fixed repository is used even when origin is reconfigured in local Git.
@@ -519,7 +544,7 @@ def main() -> int:
     parser=argparse.ArgumentParser(description='MAD4B reconciliation preflight before release-source approval')
     parser.add_argument('--source',choices=SOURCE_KINDS)
     parser.add_argument('--show-selection',action='store_true',help='Read back pinned nonauthorizing source choice and evidence')
-    parser.add_argument('--ref',default='',help='Exact local integration or GitHub candidate branch')
+    parser.add_argument('--ref',default='',help='Exact local branch (optionally branch@full-commit) or GitHub candidate branch')
     parser.add_argument('--target',default='both',choices=['toursdev','wayfa','both'])
     parser.add_argument('--host-config',default='/opt/mad4b-company-provisioning/config/release-source-host-config.json')
     parser.add_argument('--output',default='',help='Optional exact receipt filename within managed reports directory')
@@ -541,6 +566,9 @@ def main() -> int:
             raise Blocked('branch_reference_required')
         if args.source in ('github_master','live_toursdev') and args.ref:
             raise Blocked('reference_not_allowed_for_this_source')
+        historical=args.source=='local_integration' and '@' in args.ref
+        if historical and args.select:
+            raise Blocked('historical_comparison_cannot_select_canonical_release')
         source,files,manifest_raw=source_identity(args.source,args.ref,Path(config['repo']),policy,Path(config['toursdev']))
         external_candidate=False
         if args.source=='local_integration' and manifest_raw is None:
@@ -589,7 +617,8 @@ def main() -> int:
                           'READY_FOR_CERTIFICATION_REVIEW'),
                 'reconciliation_complete':reconciliation_complete,
                 'source_identity_qualified_for_reconciliation':True,
-                'immutable_release_candidate':source['immutable_snapshot'],
+                'immutable_release_candidate':source['immutable_snapshot'] and not historical,
+                'historical_comparison_only':historical,
                 'eligible_for_release_approval':False,
                 'automatic_merge':False,'automatic_deployment':False,
                 'mutations_performed':False,'grants_modified':False,

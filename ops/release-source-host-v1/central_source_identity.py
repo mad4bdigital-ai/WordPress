@@ -25,6 +25,8 @@ def observe():
         raise read.SourceReadError('central_source_identity_mismatch')
     if request.get('type')!='local_integration' or request.get('authorizing') is not False:
         raise read.SourceReadError('central_local_source_not_selected')
+    if '@' in request['reference']:
+        raise read.SourceReadError('historical_comparison_is_not_canonical_development_head')
     ref=pre.branch_name(request['reference'])
     policy=json.loads((Path(pre.__file__).parent/'policy.json').read_text())
     if policy.get('repository')!=pre.REPO:

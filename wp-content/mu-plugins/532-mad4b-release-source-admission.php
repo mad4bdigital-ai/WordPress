@@ -27,9 +27,16 @@ final class MAD4B_Release_Source_Admission {
         if(!in_array($kind,array('local_integration','live_toursdev','github_master','github_candidate'),true))
             return new WP_Error('mad4b_release_source_kind_invalid','Unknown allowlisted source kind.');
         if(in_array($kind,array('local_integration','github_candidate'),true)) {
-            if(!is_string($ref)||strlen($ref)>120||!preg_match('#^[A-Za-z0-9_][A-Za-z0-9._/-]*$#D',$ref)
-                ||strpos($ref,'..')!==false||strpos($ref,'//')!==false||substr($ref,-1)==='/'
-                ||substr($ref,-1)==='.'||substr($ref,-5)==='.lock')
+            $branch=$ref;
+            if($kind==='local_integration' && is_string($ref) && strpos($ref,'@')!==false) {
+                $parts=explode('@',$ref);
+                if(count($parts)!==2||!preg_match('/^[a-f0-9]{40}$/D',$parts[1]))
+                    return new WP_Error('mad4b_release_source_commit_invalid','Use branch@full-commit SHA.');
+                $branch=$parts[0];
+            }
+            if(!is_string($branch)||strlen($branch)>120||!preg_match('#^[A-Za-z0-9_][A-Za-z0-9._/-]*$#D',$branch)
+                ||strpos($branch,'..')!==false||strpos($branch,'//')!==false||substr($branch,-1)==='/'
+                ||substr($branch,-1)==='.'||substr($branch,-5)==='.lock')
                 return new WP_Error('mad4b_release_source_ref_invalid','A bounded, safe Git branch is required.');
         }elseif($ref!=='')return new WP_Error('mad4b_release_source_ref_unexpected','This source does not accept a branch reference.');
         return array('type'=>$kind,'reference'=>$ref);
@@ -201,6 +208,9 @@ final class MAD4B_Release_Source_Admission {
            || !hash_equals((string)($request['profile_digest']??''),(string)MAD4B_SCP_Site_Profile::profile_digest())) {
             $out['blockers'][]='source_site_profile_changed';return $out;
         }
+        if(($request['type']??'')==='local_integration' && strpos((string)$request['reference'],'@')!==false) {
+            $out['blockers'][]='historical_source_comparison_only';return $out;
+        }
         $path=self::evidence_file();$public=self::dir().'release-public.pem';
         if(!is_file($path)||is_link($path)||!is_file($public)||is_link($public)) {
             $out['blockers'][]='signed_host_preflight_missing';return $out;
@@ -336,7 +346,7 @@ final class MAD4B_Release_Source_Admission {
         $branches=array();$seen=array();
         foreach($row['branches'] as $item){
             if(!is_array($item)||!is_string($item['reference']??null)||!is_string($item['head']??null)
-               ||is_wp_error(self::validate_selection('local_integration',$item['reference']))
+               ||strpos($item['reference'],'@')!==false||is_wp_error(self::validate_selection('local_integration',$item['reference']))
                ||!preg_match('/^[a-f0-9]{40}$/D',$item['head'])||isset($seen[$item['reference']]))return $empty;
             $seen[$item['reference']]=true;
             $branches[]=array('reference'=>$item['reference'],'head'=>$item['head']);
@@ -453,7 +463,7 @@ final class MAD4B_Release_Source_Admission {
         echo '<p><label>Release source <select name="source_kind">';
         $types=array('local_integration'=>'Local Git branch / master','live_toursdev'=>'Live Tours.dev code','github_master'=>'GitHub master','github_candidate'=>'GitHub candidate branch');
         foreach($types as $key=>$title)echo '<option value="'.esc_attr($key).'" '.selected($type,$key,false).'>'.esc_html($title).'</option>';
-        echo '</select></label></p><p><label>Branch (only for local/candidate) <input class="regular-text" name="source_ref" '.($type==='local_integration'?'list="mad4b-source-local-branches" ':'').'maxlength="120" value="'.esc_attr($ref).'" placeholder="Search or enter a branch"></label></p>';
+        echo '</select></label></p><p><label>Branch or local branch@commit (comparison only) <input class="regular-text" name="source_ref" '.($type==='local_integration'?'list="mad4b-source-local-branches" ':'').'maxlength="161" value="'.esc_attr($ref).'" placeholder="Search or enter a branch"></label></p>';
         $catalog=self::local_branch_catalog();
         echo '<datalist id="mad4b-source-local-branches">';
         foreach($catalog['branches'] as $branch)echo '<option value="'.esc_attr($branch['reference']).'" label="'.esc_attr(substr($branch['head'],0,10)).'"></option>';
@@ -463,7 +473,7 @@ final class MAD4B_Release_Source_Admission {
         $view=self::presentation_status();
         echo '<div data-mad4b-source-status data-url="'.esc_url(rest_url('mad4b-source-preflight/v1/status')).'" data-nonce="'.esc_attr(wp_create_nonce('wp_rest')).'">';
         self::status_field('Source status','selection',($view['source_type']?:'UNSELECTED').($view['source_reference']?' / '.$view['source_reference']:''));
-        self::status_field('Current Git HEAD','current_head',$view['current_head']?:'Unavailable');
+        self::status_field('Resolved Git commit','current_head',$view['current_head']?:'Unavailable');
         self::status_field('Report commit','report_source_sha',$view['report_source_sha']?:'Unavailable');
         self::status_field('Source synchronization','source_state',$view['source_state']);
         self::status_field('Host reconciliation','host_reconciliation',$view['host_reconciliation']);

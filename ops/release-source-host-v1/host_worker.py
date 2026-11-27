@@ -58,7 +58,9 @@ def request_for(container):
     kind=req.get('type');ref=req.get('reference')
     if kind not in pre.SOURCE_KINDS or not isinstance(ref,str):
         raise WorkerBlocked('unknown_source_request')
-    if kind in ('local_integration','github_candidate'):
+    if kind == 'local_integration':
+        pre.local_reference(ref)
+    elif kind == 'github_candidate':
         pre.branch_name(ref)
     elif ref!='':
         raise WorkerBlocked('unexpected_source_reference')
@@ -83,6 +85,9 @@ def remove_attestation(container):
     run(['docker','exec','-u','root',container,'rm','-f','/var/www/html/'+ARTIFACT_REL+'/attestation.json'],timeout=12)
 
 def attest(report,site,request,site_data,config,key):
+    # Historical pins are comparison-only; never sign or promote them.
+    if request.get('type')=='local_integration' and '@' in request.get('reference',''):
+        return None
     status=report.get('preflight',{})
     source=report.get('source',{})
     target=report.get('targets',{}).get(site,{})
@@ -171,6 +176,8 @@ def publish_branch_catalog(container,data):
 def incremental_observation(site,config,request,request_sha,head):
     from persistent_source_review import observe
     policy=json.loads((Path(__file__).parent/'policy.json').read_text())
+    if '@' in request['reference']:
+        raise WorkerBlocked('historical_reference_incremental_review_not_applicable')
     result=observe(config,policy,request['reference'],head,site)
     result['request_sha']=request_sha
     return result
@@ -195,12 +202,7 @@ def observe_local_source(request, config):
     """Read the actual selected ref. No signing, selection change or deployment."""
     if request['type'] != 'local_integration':
         return None
-    ref=pre.branch_name(request['reference'])
-    repo=str(Path(config['repo']))
-    sha=pre.command(['git','-C',repo,'rev-parse','--verify','refs/heads/'+ref+'^{commit}']).decode()
-    if not pre.SHA.fullmatch(sha):
-        raise WorkerBlocked('local_source_observation_invalid')
-    return sha
+    return pre.resolve_local_reference(Path(config['repo']),request['reference'])[0]
 
 def reuse_previous(previous, request_sha, head, now, force=False):
     if force or previous.get('request_sha')!=request_sha:

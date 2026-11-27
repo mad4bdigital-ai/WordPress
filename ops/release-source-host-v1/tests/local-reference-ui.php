@@ -1,0 +1,14 @@
+<?php
+define('ABSPATH',__DIR__);function add_action(...$a){} function get_option($k,$d=[]){return $GLOBALS['fixture']??$d;}
+class WP_Error {public function __construct(public $code,...$a){}} function is_wp_error($x){return $x instanceof WP_Error;}
+class MAD4B_SCP_Site_Profile {static function origin_enrolled(){return true;}static function site_urls_match_enrollment(){return true;}static function site_uuid(){return 'fixture';}static function profile_digest(){return 'fixture-profile';}}
+require dirname(__DIR__,3).'/wp-content/mu-plugins/532-mad4b-release-source-admission.php';
+function ck($b,$label){if(!$b)throw new RuntimeException($label);echo "PASS $label\n";}
+$c=MAD4B_Release_Source_Admission::class;$sha=str_repeat('a',40);$ref='fix/fixture@'.$sha;
+ck($c::validate_selection('local_integration',$ref)===['type'=>'local_integration','reference'=>$ref],'local historical reference normalized');
+ck(!is_wp_error($c::validate_selection('local_integration','fix/fixture')),'original branch accepted');
+foreach(['fix/fixture@HEAD','fix/fixture@abc','../bad@'.$sha,'fix/fixture@'.$sha.'@'.$sha] as $bad)ck(is_wp_error($c::validate_selection('local_integration',$bad)),'unsafe historical reference denied');
+ck(is_wp_error($c::validate_selection('github_candidate',$ref)),'legacy GitHub branch semantics preserved');
+$GLOBALS['fixture']=['contract'=>'mad4b.release-source-request.v1','type'=>'local_integration','reference'=>$ref,'site_uuid'=>'fixture','profile_digest'=>'fixture-profile'];
+$r=$c::check($sha);ck(!$r['preflight_ready']&&!$r['authorizing']&&$r['blockers']===['historical_source_comparison_only'],'historical reference never passes signed preflight');
+$catalog=['contract'=>'mad4b.local-source-branch-catalog.v1','observation_only'=>true,'authorizing'=>false,'observed_at'=>time(),'branches'=>[['reference'=>$ref,'head'=>$sha]]];ck($c::validate_branch_catalog($catalog,time())['branches']===[],'branch catalog cannot contain historical selectors');
