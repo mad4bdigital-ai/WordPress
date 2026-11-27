@@ -604,6 +604,11 @@ final class MAD4B_SCP_Resource_Registry {
                     'core_shadow_absent_under_lock'=>true,'post_identity_locking_read'=>true,
                     'resource_identity_sha256'=>self::digest([home_url('/'),get_current_blog_id(),$wpdb->posts,(int)$m[2],$m[1]]),
                     'row_count'=>1,'authorizing'=>false,'mutation_qualified'=>false];
+                if(is_callable([$o,'get_cache_key'])){
+                    $cacheKey=$o->get_cache_key((int)$m[2]);
+                    if(is_string($cacheKey)&&strlen($cacheKey)<=200&&preg_match('/^[A-Za-z0-9_]+$/D',$cacheKey))
+                        $out['range_lock_observation']['custom_cache_key_sha256']=hash('sha256',$cacheKey);
+                }
 			}
 			if($inventory&&$parity!==null&&self::reviewable_metadata_key($parity['key']??null)&&
 				isset($fields[$parity['key']])&&is_string($parity['value']??null)){

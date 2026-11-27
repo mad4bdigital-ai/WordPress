@@ -1416,4 +1416,52 @@ if(is_file(ABSPATH.'wp-content/plugins/woocommerce/woocommerce.php')){
  }finally{remove_filter('schedule_event',$schedule);remove_filter('pre_unschedule_event',$unschedule,10);}
 
 }
+// Load the actual cache lifecycle participant after the independent native writer
+// tests. Its normal metadata interceptor is not removed or replaced.
+if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
+ require ABSPATH.'cache-lifecycle-runtime.php';
+ $cacheLifecycle='MAD4B_Cache_Lifecycle_V1';$guard='MAD4B_SCP_Database_Transaction_Guard';
+ $objectKey='object:jet_engine_custom_tables:'.$tour;
+ $otherKey='object:post_meta:'.$rate;
+ $baselineLedger=[$otherKey=>['state'=>'OBJECT_INVALIDATION_PENDING','post_id'=>$rate,'route_keys'=>[str_repeat('a',64)],'revision'=>str_repeat('b',24),'updated'=>time()]];
+ check(add_option($cacheLifecycle::OPTION,$baselineLedger,'','no'),'atomic custom cache fixture seeds existing ledger');
+ $observer=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
+ $external=static fn()=> $observer->get_var($observer->prepare("SELECT fixture_custom FROM `{$db->table()}` WHERE object_ID=%d",$tour));
+ $ledger=static fn()=>maybe_unserialize($observer->get_var($observer->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$cacheLifecycle::OPTION)));
+ $initial=$physicalCustom();$original=$initial['fixture_custom'];
+ check($original==='original custom value','atomic custom cache baseline is original native value');
+ $candidate='fixture outbox committed';
+ $identity=$storagePreimage['storage_row_identity_sha256'];
+ foreach(['rollback','commit'] as $mode){
+  $lease=$guard::begin('fixture_custom_outbox_'.$mode,['outbox'],true,'REPEATABLE READ');
+  check(!is_wp_error($lease),'atomic custom cache begins '.$mode);
+  $closed=false;
+  try{
+   $lock=MAD4B_SCP_Resource_Registry::inspect_owned_custom_post_meta('fixture_tours:'.$tour,$lease,'fixture_custom',true,['key'=>'fixture_custom','value'=>$original],true);
+   check(($lock['range_lock_observation']['storage_row_identity_sha256']??null)===$identity,'atomic custom cache locks original row '.$mode);
+   $generation=$cacheLifecycle::capture_owned_resource_generation($lease,$tour);
+   check(is_array($generation)&&$generation['head']['state']==='HEAD_ABSENT','atomic custom cache locks absent generation '.$mode);
+   check($fixtureCustomCas($customMid,$tour,$original,$candidate)===1,'atomic custom cache changes synthetic row '.$mode);
+   check(!$cacheLifecycle::persist_owned_custom_object_intent($lease,$tour,'fixture_custom','wrong value',$storagePreimage,$generation),'custom outbox refuses wrong locked postimage '.$mode);
+   check($cacheLifecycle::persist_owned_custom_object_intent($lease,$tour,'fixture_custom',$candidate,$storagePreimage,$generation),'custom outbox persists exact native intent '.$mode);
+   check($external()===$original&&$ledger()===$baselineLedger,'independent connection sees neither uncommitted content nor intent '.$mode);
+   check(!$cacheLifecycle::persist_owned_custom_object_intent($lease,$tour,'fixture_custom',$candidate,$storagePreimage,$generation),'custom outbox refuses stale generation owner '.$mode);
+   $result=$mode==='rollback'?$guard::rollback($lease):$guard::commit($lease);$closed=true;check($result===true,'atomic custom cache closes '.$mode);
+  }finally{if(!$closed)$guard::rollback($lease);}
+  $persisted=$ledger();$head=$cacheLifecycle::observe_resource_generation($tour);
+  if($mode==='rollback')check($external()===$original&&$persisted===$baselineLedger&&$head['state']==='HEAD_ABSENT','atomic rollback removes content effect intent and generation together');
+  else{
+   $intent=$persisted[$objectKey]??[];
+   check($external()===$candidate&&$head['state']==='HEAD_OBSERVED'&&($intent['state']??null)==='OBJECT_INVALIDATION_PENDING','atomic commit persists content intent and generation together');
+   check($intent['cache_key_sha256']===hash('sha256',$storage->get_cache_key($tour))&&$intent['storage_row_identity_sha256']===$identity&&$intent['route_keys']===null&&!str_contains(serialize($intent),$candidate),'durable custom intent binds native key without value or invented dependencies');
+   check($persisted[$otherKey]===$baselineLedger[$otherKey],'custom outbox preserves unrelated core intent');
+  }
+ }
+ // Fixture cleanup only. Recovery and source writer integration are separate.
+ check($cacheLifecycle::mutate_route_ledger(static function($rows)use($objectKey){unset($rows[$objectKey]);return $rows;}),'fixture removes committed custom intent');
+ $db->reset_found_items_cache();wp_cache_delete($storage->get_cache_key($tour),'jet_engine_custom_tables');
+ update_post_meta($tour,'fixture_custom',$original);
+ check($physicalCustom()===$initial&&$ledger()===$baselineLedger,'atomic custom cache fixture restores source and existing ledger');
+ $observer->close();
+}
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;

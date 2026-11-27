@@ -525,6 +525,38 @@ final class MAD4B_Cache_Lifecycle_V1 {
   // Resource rows -> head -> route ledger. Reject an intervening
   // generation owner rather than silently rotate twice.
   if(!self::advance_owned_generation($lease,$postId,$cid,$generationBefore))return false;
+  return self::persist_owned_ledger_rows($lease,$cid,$postId,$intents);
+ }
+ /** Internal object-only participant; no source mutation, hooks or delivery.
+  * Keep the original generation and route ledger as the single durable owner.
+  */
+ public static function persist_owned_custom_object_intent(array $lease,int $postId,string $field,string $value,array $preimage,array $generationBefore):bool {
+  $guard='MAD4B_SCP_Database_Transaction_Guard';$registry='MAD4B_SCP_Resource_Registry';
+  if($postId<1||!current_user_can('manage_options')||!current_user_can('edit_post',$postId)||
+     !is_callable([$guard,'observe_owned_transaction'])||!is_callable([$registry,'inspect_owned_custom_post_meta'])||
+     is_wp_error($guard::observe_owned_transaction($lease))||strlen($value)>262144||is_serialized($value))return false;
+  if(($preimage['contract']??null)!=='mad4b.scalar-storage-preimage.v1'||($preimage['storage']??null)!=='jetengine_custom_post_meta'||
+     ($preimage['post_id']??null)!==$postId||($preimage['field']??null)!==$field)return false;
+  $digest=$preimage['evidence_sha256']??null;$material=$preimage;unset($material['evidence_sha256']);
+  if(!is_string($digest)||!hash_equals(hash('sha256',serialize($material)),$digest))return false;
+  $type=get_post_type($postId);if(!is_string($type)||!preg_match('/^[a-z0-9_-]{1,20}$/D',$type))return false;
+  $read=$registry::inspect_owned_custom_post_meta($type.':'.$postId,$lease,$field,true,['key'=>$field,'value'=>$value],true);
+  $lock=$read['range_lock_observation']??[];$keySha=$lock['custom_cache_key_sha256']??null;
+  if(($read['scalar_parity']??null)!==true||($lock['state']??null)!=='INDEXED_LOCKING_READ_COMPLETED'||
+     ($lock['storage_row_identity_sha256']??null)!==($preimage['storage_row_identity_sha256']??null)||
+     ($lock['resource_identity_sha256']??null)!==($preimage['resource_identity_sha256']??null)||
+     !is_string($keySha)||!preg_match('/^[a-f0-9]{64}$/D',$keySha))return false;
+  $cid=self::ledger_connection(true);if($cid===null||!self::advance_owned_generation($lease,$postId,$cid,$generationBefore))return false;
+  // A distinct custom intent covers both native meta caches; no URL dependency
+  // absence is inferred. The future delivery worker must resolve this owner.
+  $custom=['state'=>'OBJECT_INVALIDATION_PENDING','post_id'=>$postId,'post_type'=>$type,'field'=>$field,
+   'cache_key_sha256'=>$keySha,'storage_row_identity_sha256'=>$lock['storage_row_identity_sha256'],
+   'resource_identity_sha256'=>$lock['resource_identity_sha256'],'route_keys'=>null,
+   'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),'updated'=>time()];
+  return self::persist_owned_ledger_rows($lease,$cid,$postId,[],$custom);
+ }
+ private static function persist_owned_ledger_rows(array $lease,string $cid,int $postId,array $intents,?array $custom=null):bool {
+  global $wpdb;$guard='MAD4B_SCP_Database_Transaction_Guard';
   $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",self::OPTION));
   if($wpdb->last_error||!is_string($raw)||strlen($raw)>4194304)return false;
   $rows=@unserialize($raw,['allowed_classes'=>false,'max_depth'=>64]);
@@ -532,6 +564,15 @@ final class MAD4B_Cache_Lifecycle_V1 {
   // Independent reserved key: a later URL revision cannot discard a
   // pending resource invalidation. A newer mutation of this same resource
   // supersedes the deletion intent, never a different resource.
+  if($custom!==null){
+   $objectKey='object:jet_engine_custom_tables:'.$postId;
+   if(isset($rows[$objectKey])){
+    $previous=$rows[$objectKey];
+    if(!is_array($previous)||($previous['state']??null)!=='OBJECT_INVALIDATION_PENDING'||
+       ($previous['post_id']??null)!==$postId||($previous['cache_key_sha256']??null)!==$custom['cache_key_sha256'])return false;
+   }
+   $intents[$objectKey]=$custom;
+  }else{
   $objectKey='object:post_meta:'.$postId;
   $routeKeys=array_keys($intents);
   if(isset($rows[$objectKey])){
@@ -543,6 +584,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if(is_array($routeKeys))sort($routeKeys,SORT_STRING);
   $intents[$objectKey]=['state'=>'OBJECT_INVALIDATION_PENDING','post_id'=>$postId,'route_keys'=>$routeKeys,
    'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),'updated'=>time()];
+  }
   $next=serialize(array_replace($rows,$intents));
   if(strlen($next)>4194304||self::ledger_connection(true)!==$cid||is_wp_error($guard::observe_owned_transaction($lease)))return false;
   $n=$wpdb->query($wpdb->prepare(

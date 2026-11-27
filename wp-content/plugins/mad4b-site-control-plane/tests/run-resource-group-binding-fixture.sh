@@ -26,6 +26,9 @@ for vendor in jetformbuilder woocommerce; do
   if [ -d "$s/wp-content/plugins/$vendor" ]; then cp -r "$s/wp-content/plugins/$vendor" "$t/wp/wp-content/plugins/"; fi
 done
 cp "$p/tests/resource-group-binding-fixture.php" "$t/wp/test.php"
+if [ -f "$p/../mad4b-cache-lifecycle/includes/runtime.php" ]; then
+  cp "$p/../mad4b-cache-lifecycle/includes/runtime.php" "$t/wp/cache-lifecycle-runtime.php"
+fi
 if [ "$backend" != none ]; then
   cp -r "$s/wp-content/plugins/litespeed-cache" "$t/wp/wp-content/plugins/"
   cp "$t/wp/wp-content/plugins/litespeed-cache/lib/object-cache.php" "$t/wp/wp-content/object-cache.php"
