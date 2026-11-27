@@ -23,6 +23,49 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 		return is_array( $current ) ? $current : array();
 	}
 
+    /** Internal checkpoint for the existing executing journal only. No dispatch,
+     * recovery authority, successful terminal status or after-state is minted. */
+    public static function checkpoint_native_effect(int $id,string $field,array $preimage,string $stage,?array $lease=null):bool {
+        return self::persist_native_effect_checkpoint(self::current_mutation_context(),$id,$field,$preimage,$stage,$lease);
+    }
+    private static function persist_native_effect_checkpoint(array $context,int $id,string $field,array $preimage,string $stage,?array $lease):bool {
+        global $wpdb;
+        $previous=['native_source_persisted'=>'','native_cache_confirmed'=>'native_source_persisted',
+            'native_hooks_entered'=>'native_cache_confirmed','native_hooks_returned'=>'native_hooks_entered',
+            'native_hooks_not_required'=>'native_cache_confirmed'];
+        if(!isset($previous[$stage])||!current_user_can('manage_options')||!current_user_can('edit_post',$id)||
+            ($context['contract']??null)!=='mad4b.reversible-execution-context.v1'||($context['ability']??null)!=='jetengine/update-post-meta'||
+            ($context['target_type']??null)!=='jetengine-post-meta'||($context['target_id']??null)!==$id.':'.$field||
+            ($context['storage_preimage']??null)!==$preimage||($preimage['storage']??null)!=='jetengine_custom_post_meta'||
+            ($preimage['post_id']??null)!==$id||($preimage['field']??null)!==$field)return false;
+        $mid=$context['mutation_id']??null;$payloadSha=$context['rollback_payload_sha256']??null;$beforeSha=$context['before_sha256']??null;
+        if(!is_string($mid)||!preg_match('/^[a-f0-9-]{36}$/D',$mid)||!is_string($payloadSha)||!preg_match('/^[a-f0-9]{64}$/D',$payloadSha)||
+            !is_string($beforeSha)||!preg_match('/^[a-f0-9]{64}$/D',$beforeSha))return false;
+        $g='MAD4B_SCP_Database_Transaction_Guard';
+        if(!is_callable([$g,'observe_owned_transaction']))return false;
+        $inside=$stage==='native_source_persisted';
+        if($inside){
+            if(!is_array($lease)||($lease['scope']??null)!=='jetengine_native_scalar'||is_wp_error($g::observe_owned_transaction($lease)))return false;
+        }elseif($lease!==null||is_wp_error($g::preflight(['mutations'],true)))return false;
+        $table=MAD4B_SCP_Schema::tables()['mutations'];
+        $row=$wpdb->get_row($wpdb->prepare("SELECT mutation_id,ability_name,provider,target_type,target_id,status,verification_code,before_sha256,after_sha256,rollback_payload,rollback_payload_sha256 FROM `{$table}` WHERE mutation_id=%s".($inside?' FOR UPDATE':''),$mid),ARRAY_A);
+        if($wpdb->last_error||!is_array($row)||($row['mutation_id']??null)!==$mid||$row['ability_name']!==$context['ability']||
+            $row['provider']!==($context['provider']??null)||$row['target_type']!==$context['target_type']||$row['target_id']!==$context['target_id']||
+            $row['status']!=='executing'||$row['verification_code']!==$previous[$stage]||$row['before_sha256']!==$beforeSha||$row['after_sha256']!==''||
+            $row['rollback_payload_sha256']!==$payloadSha||!is_string($row['rollback_payload'])||strlen($row['rollback_payload'])>self::MAX_ROLLBACK_BYTES||
+            !hash_equals(hash('sha256',$row['rollback_payload']),$payloadSha))return false;
+        $payload=json_decode($row['rollback_payload'],true);
+        if(!is_array($payload)||($payload['contract']??null)!==self::ROLLBACK_CONTRACT||($payload['adapter_id']??null)!==($context['adapter_id']??null)||
+            ($payload['ability']??null)!==$context['ability']||($payload['target']??null)!==['post_id'=>$id,'field'=>$field]||
+            ($payload['storage_preimage']??null)!==$preimage||!is_array($payload['state']??null)||self::state_hash($payload['state'])!==$beforeSha)return false;
+        $where=['mutation_id'=>$mid,'status'=>'executing','verification_code'=>$previous[$stage],'before_sha256'=>$beforeSha,
+            'after_sha256'=>'','rollback_payload_sha256'=>$payloadSha];
+        if($inside&&is_wp_error($g::observe_owned_transaction($lease)))return false;
+        if(1!==$wpdb->update($table,['verification_code'=>$stage,'updated_at'=>gmdate('Y-m-d H:i:s')],$where))return false;
+        $observed=$wpdb->get_var($wpdb->prepare("SELECT verification_code FROM `{$table}` WHERE mutation_id=%s AND status='executing' AND rollback_payload_sha256=%s",$mid,$payloadSha));
+        return !$wpdb->last_error&&$observed===$stage&&($inside?!is_wp_error($g::observe_owned_transaction($lease)):$g::assert_no_external_transaction()===true);
+    }
+
 	public static function execute( $adapter, $ability_name, $method, $input ) {
 		global $wpdb;
 		if ( ! $adapter instanceof MAD4B_SCP_Adapter_Base ) return new WP_Error( 'mad4b_reversible_adapter_invalid', 'Reversible adapter execution requires a registered MAD4B adapter.' );
@@ -128,6 +171,7 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 			'target_type' => (string) $before['target_type'],
 			'target_id' => (string) $before['target_id'],
 			'before_sha256' => $before_hash,
+			'rollback_payload_sha256' => hash( 'sha256', $rollback_json ),
 			'undo_expires_at' => gmdate( 'c', time() + $ttl ),
 		) + ( $storage_preimage !== null ? array( 'storage_preimage' => $storage_preimage ) : array() );
 		try {
@@ -573,6 +617,7 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
             'mad4b_jetengine_native_postcommit_changed'=>'native_postcommit_readback_changed',
             'mad4b_jetengine_native_commit_uncertain'=>'native_commit_unconfirmed',
             'mad4b_jetengine_native_rollback_uncertain'=>'native_rollback_unconfirmed',
+            'mad4b_jetengine_native_effect_checkpoint_uncertain'=>'native_effect_checkpoint_unconfirmed',
         ];
         if ($adapter instanceof MAD4B_SCP_JetEngine_Adapter && $ability_name==='jetengine/update-post-meta' &&
             isset($nativeUncertain[$error_code]) && is_wp_error($error) && $error->get_error_code()===$error_code) {

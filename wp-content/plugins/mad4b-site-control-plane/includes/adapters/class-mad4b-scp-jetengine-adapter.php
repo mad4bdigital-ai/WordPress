@@ -426,7 +426,9 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
         $lifecycle='MAD4B_Cache_Lifecycle_V1';$durable=class_exists($lifecycle,false);$intent=null;
         if($durable&&(!is_callable([$lifecycle,'capture_owned_resource_generation'])||!is_callable([$lifecycle,'persist_owned_custom_object_intent'])||!is_callable([$lifecycle,'recover_object_intents'])))
             return new WP_Error('mad4b_jetengine_native_outbox_unavailable','Active cache lifecycle does not support native transactional delivery.');
-        $lease=$guard::begin('jetengine_native_scalar',['outbox'],true,'REPEATABLE READ');
+        $journaled=!empty(MAD4B_SCP_Reversible_Adapter_Mutations::current_mutation_context());
+        $checkpoint=static fn($stage,$lease=null)=>!$journaled||MAD4B_SCP_Reversible_Adapter_Mutations::checkpoint_native_effect($id,$field,$preimage,$stage,$lease);
+        $lease=$guard::begin('jetengine_native_scalar',$journaled?['outbox','mutations']:['outbox'],true,'REPEATABLE READ');
         if(is_wp_error($lease))return $lease;
         $closed=false;$target=null;
         $snapshot=['target'=>['post_id'=>$id,'field'=>$field],'state'=>['exists'=>true,'value'=>$current]];
@@ -451,6 +453,7 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
                 is_wp_error($guard::observe_owned_transaction($lease)))return new WP_Error('mad4b_jetengine_native_locked_readback_failed','Native scalar readback changed before commit.');
             if($durable&&(!$lifecycle::persist_owned_custom_object_intent($lease,$id,$field,$value,$preimage,$generation,$intent)||!is_array($intent)))
                 return new WP_Error('mad4b_jetengine_native_outbox_unavailable','Native cache intent could not be persisted; source transaction must roll back.');
+            if(!$checkpoint('native_source_persisted',$lease))return new WP_Error('mad4b_jetengine_native_outbox_unavailable','Native journal checkpoint could not be persisted; source transaction must roll back.');
             $commit=$guard::commit($lease);$closed=true;
             if($commit!==true)return new WP_Error('mad4b_jetengine_native_commit_uncertain','Native transaction commit requires reconciliation.',['database_commit_confirmed'=>false,'reconciliation_required'=>true,'blind_retry_allowed'=>false]);
         } finally {
@@ -489,9 +492,12 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
                     'database_commit_confirmed'=>true,'cache_delivery_confirmed'=>false,'native_hooks_delivered'=>false,'reconciliation_required'=>true,'blind_retry_allowed'=>false]);
             }
             $postcommitStage='hooks';
+            if(!$checkpoint('native_cache_confirmed')||!$checkpoint($current!==$value?'native_hooks_entered':'native_hooks_not_required'))
+                return new WP_Error('mad4b_jetengine_native_effect_checkpoint_uncertain','Committed native effect checkpoint requires reconciliation.',['reconciliation_required'=>true,'blind_retry_allowed'=>false]);
             if($current!==$value){
                 do_action('updated_post_meta',0,$id,$field,$value);
                 do_action('updated_postmeta',0,$id,$field,$value);
+                if(!$checkpoint('native_hooks_returned'))return new WP_Error('mad4b_jetengine_native_effect_checkpoint_uncertain','Native hooks returned but checkpoint could not be persisted.',['reconciliation_required'=>true,'blind_retry_allowed'=>false]);
             }
             $postcommitStage='readback';
             $read=$registry::observe_native_field_parity($id,$field);

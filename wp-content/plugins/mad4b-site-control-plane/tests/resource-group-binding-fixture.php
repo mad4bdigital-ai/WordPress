@@ -1573,6 +1573,42 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  check($entered===1&&$later===0&&$external()===$candidateInput['value'],'journal classification does not replay hooks or source');
  update_post_meta($tour,'fixture_custom',$original);
  check($physicalCustom()===$initial&&$ledger()===$baselineLedger,'native hook failure fixture restored');
+ // Test the internal persistence primitive using a disposable synthetic journal.
+ // No execution identity is installed and no provider dispatch is authorized.
+ $checkpointMethod=new ReflectionMethod('MAD4B_SCP_Reversible_Adapter_Mutations','persist_native_effect_checkpoint');
+ $mid=wp_generate_uuid4();$payloadSha=hash('sha256',$payload);
+ $journal=['mutation_id'=>$mid,'request_id'=>'fixture-effect-checkpoint','server_id'=>'fixture','ability_name'=>$nativeAbility,'provider'=>$nativeAdapter->provider_key(),'target_type'=>$saved['target_type'],'target_id'=>$saved['target_id'],'impact'=>'high','status'=>'executing','reversible'=>1,'before_sha256'=>$beforeHash,'after_sha256'=>'','rollback_payload'=>$payload,'rollback_payload_sha256'=>$payloadSha,'verification_code'=>'','error_code'=>'','created_at'=>$now,'updated_at'=>$now];
+ check($wpdb->insert($mutations,$journal)===1,'effect checkpoint fixture seeds executing journal');
+ $context=['contract'=>'mad4b.reversible-execution-context.v1','mutation_id'=>$mid,'ability'=>$nativeAbility,'adapter_id'=>$nativeAdapter->id(),'provider'=>$nativeAdapter->provider_key(),'target_type'=>$saved['target_type'],'target_id'=>$saved['target_id'],'before_sha256'=>$beforeHash,'rollback_payload_sha256'=>$payloadSha,'storage_preimage'=>$storagePreimage];
+ $step=static fn($stage,$lease=null)=>$checkpointMethod->invoke(null,$context,$tour,'fixture_custom',$storagePreimage,$stage,$lease);
+ $outside=static fn()=>$observer->get_row($observer->prepare("SELECT status,verification_code,after_sha256 FROM `{$mutations}` WHERE mutation_id=%s",$mid),ARRAY_A);
+ check(!MAD4B_SCP_Reversible_Adapter_Mutations::checkpoint_native_effect($tour,'fixture_custom',$storagePreimage,'native_cache_confirmed'),'effect checkpoint public handoff requires original execution context');
+ check(!$step('native_hooks_entered')&&!$step('native_source_persisted'),'effect checkpoint rejects skipped stage and missing lease');
+ foreach(['rollback','commit'] as $mode){
+  $lease=$guard::begin('jetengine_native_scalar',['outbox','mutations'],true,'REPEATABLE READ');
+  check(!is_wp_error($lease),'effect checkpoint fixture transaction '.$mode);
+  $closed=false;
+  try{
+   check($fixtureCustomCas($customMid,$tour,$original,$candidateInput['value'])===1,'effect checkpoint fixture writes synthetic row '.$mode);
+   $wrong=$context;$wrong['rollback_payload_sha256']=str_repeat('0',64);
+   check(!$checkpointMethod->invoke(null,$wrong,$tour,'fixture_custom',$storagePreimage,'native_source_persisted',$lease),'effect checkpoint refuses mismatched original payload '.$mode);
+   check($step('native_source_persisted',$lease)&&!$step('native_source_persisted',$lease),'effect checkpoint exact transition once '.$mode);
+   check($outside()['verification_code']===''&&$external()===$original,'independent connection cannot see uncommitted checkpoint or source '.$mode);
+   $result=$mode==='rollback'?$guard::rollback($lease):$guard::commit($lease);$closed=true;
+   check($result===true,'effect checkpoint closes transaction '.$mode);
+  }finally{if(!$closed)$guard::rollback($lease);}
+  if($mode==='rollback')check($outside()['verification_code']===''&&$external()===$original,'effect checkpoint rolls back with source');
+  else check($outside()['verification_code']==='native_source_persisted'&&$external()===$candidateInput['value'],'effect checkpoint commits with source');
+ }
+ check(!$step('native_hooks_entered')&&$step('native_cache_confirmed')&&$outside()['verification_code']==='native_cache_confirmed','effect checkpoint records cache before entering hooks');
+ check(!$step('native_hooks_returned')&&$step('native_hooks_entered')&&$outside()['verification_code']==='native_hooks_entered','effect checkpoint records entered hooks before return');
+ check(!$step('native_hooks_not_required')&&$step('native_hooks_returned')&&$outside()['verification_code']==='native_hooks_returned','effect checkpoint refuses inconsistent branch and records return');
+ $record=MAD4B_SCP_Mutation_Manager::get($mid);
+ check($record['status']==='executing'&&$record['after_sha256']===''&&!MAD4B_SCP_Reversible_Adapter_Mutations::can_undo_record($record),'effect checkpoints never mint verified status or undo evidence');
+ check($wpdb->delete($mutations,['mutation_id'=>$mid])===1,'effect checkpoint synthetic journal removed');
+ $db->reset_found_items_cache();wp_cache_delete($storage->get_cache_key($tour),'jet_engine_custom_tables');
+ update_post_meta($tour,'fixture_custom',$original);
+ check($physicalCustom()===$initial&&$ledger()===$baselineLedger,'effect checkpoint fixture restored');
  $observer->close();
 }
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;
