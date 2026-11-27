@@ -233,8 +233,8 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             }
             $native=$g::native($out,$ctx,$fx,false);
             if(isset($out['daily_component_cost_review'])){
-                $out['daily_component_cost_review']['included_component_keys']=$native['included_daily_admission_keys']??[];
-                $out['daily_component_cost_review']['included_in_native_total']=!empty($native['included_daily_admission_keys']);
+                $out['daily_component_cost_review']['included_component_keys']=$native['included_daily_component_keys']??[];
+                $out['daily_component_cost_review']['included_in_native_total']=!empty($native['included_daily_component_keys']);
             }
             $out['unified_component_reference_preview']=['context'=>$ctx,'native'=>$native,'fx_snapshot'=>$fx?['source'=>$fx['source']??null,'fetched_at'=>$fx['fetched_at']??null,'commercially_approved'=>false]:null,'margin_deferred'=>true,'complete_package_cost'=>null,'approved_price'=>null];
         }

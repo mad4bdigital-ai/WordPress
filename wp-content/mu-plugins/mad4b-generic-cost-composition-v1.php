@@ -159,13 +159,13 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    ['profit_preview'=>!$blockers&&!$t['unpriced_line_count']?self::profit($t['converted_reference_subtotal_minor'],$c['currency']):null,
     'native_eligibility_verified'=>false,'commercial_total_minor'=>null];
  }
- /** Only reviewed admission-only attraction references are disjoint from native room, vehicle and guide costs. */
+ /** Compose admission-only and explicitly reviewed standalone daily references; never approve supplier cost. */
  static function dailyAdmissions(array $daily,array $c,?array $fx):array {
   $out=['lines'=>[],'blockers'=>[],'included_component_keys'=>[]];
   if(($daily['fresh']??false)!==true){$out['blockers'][]='daily_itinerary_review_missing_or_stale';return $out;}
   foreach(['date','currency','tier_id','adults','children','infants'] as $k){if(!array_key_exists($k,$daily['inspection_context']??[])||($daily['inspection_context'][$k]??null)!==($c[$k]??null)){$out['blockers'][]='daily_cost_context_mismatch';return $out;}}
   if(($daily['inspection_fx_sha256']??null)!==hash('sha256',wp_json_encode($fx))){$out['blockers'][]='daily_cost_fx_snapshot_mismatch';return $out;}
-  $groups=[];$keys=[];$invalidKeys=[];
+  $groups=[];$registryGroups=[];$keys=[];$invalidKeys=[];
   foreach((array)($daily['rows']??[]) as $row){
    if(!is_array($row)){$out['blockers'][]='daily_component_invalid';continue;}
    if(($row['inclusion']??null)!=='included')continue;
@@ -174,6 +174,11 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    if(in_array($row['component_type']??null,['accommodation','guide','transportation'],true))continue;
    if(($row['tier_id']??0)&&($row['tier_id']??0)!==($c['tier_id']??0))continue;
    if(($row['requirement']??null)!=='required'){$out['blockers'][]=$key.':inclusion_review_required';continue;}
+   if(str_starts_with((string)($row['component_type']??''),'registry:')){
+    $ref=$row['registry_reference']??[];$identity=$ref['identity']??null;$day=$row['day_key']??null;
+    if(($row['native_overlap_review']??'')!=='standalone_supplier_reference'||!is_string($identity)||!preg_match('/^[a-f0-9]{64}$/D',$identity)||!is_string($day)||!isset($daily['days'][$day])){$out['blockers'][]=$key.':standalone_cost_scope_review_required';continue;}
+    $registryGroups[$day.':'.$identity][]=$row;continue;
+   }
    if(($row['component_type']??null)!=='tickets'||($row['source_type']??null)!=='attraction'){$out['blockers'][]=$key.':cross_provider_cost_scope_review_required';continue;}
    $day=$row['day_key']??'';$ref=$row['source_ref']??0;
    if(!is_string($day)||$day===''||!is_int($ref)||$ref<1){$out['blockers'][]=$key.':admission_identity_invalid';continue;}
@@ -198,6 +203,18 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    }
    if(!$valid||!$entries||$sum!==($resolved['reference_total_minor']??null)){$out['blockers'][]=$key.':admission_total_mismatch';continue;}
    $out['lines']=array_merge($out['lines'],$entries);$out['included_component_keys'][]=$key;
+  }
+  foreach($registryGroups as $identity=>$rows){
+   $row=$rows[0];$key=$row['component_key'];$ref=$row['registry_reference'];$l=$row['reference_line']??[];
+   if(count($rows)!==1||isset($invalidKeys[$key])){$out['blockers'][]=$key.':duplicate_daily_source_scope';continue;}
+   // Never import a native provider-owned field or known retail amount via registry aliases.
+   $reserved=['properties','units','property-rates','tour-rates','transportations','transport-rates','attractions','guide-languages'];
+   if(($row['state']??null)!=='reference_calculated'||empty($ref['source_published'])||($ref['role']??null)!=='unverified_cost_reference'||!empty($ref['source_issue'])||!empty($ref['source_provider'])||in_array($ref['source_type']??null,$reserved,true)||preg_match('/(?:start_price|selling|retail|sale_price|^price$|^base_amount$)/i',(string)($ref['amount_field']??''))||!in_array($ref['basis']??null,['per_person','per_group','per_day','per_item'],true)){$out['blockers'][]=$key.':standalone_source_not_eligible';continue;}
+   $date=class_exists('MAD4B_Entrance_Source_Rates_V1',false)?MAD4B_Entrance_Source_Rates_V1::serviceDate($c['date'],$daily['days'][$row['day_key']]??[]):null;
+   if(!$date||!is_int($l['quantity']??null)||!is_string($l['source_currency']??null)){$out['blockers'][]=$key.':daily_reference_missing';continue;}
+   $check=self::line('daily:service:'.$key,$l['unit_amount']??null,$l['source_currency'],$l['quantity'],$c['currency'],$fx);
+   if(!is_int($check['target_total_minor'])||$check['source_total_minor']!==($l['source_total_minor']??null)||$check['target_total_minor']!==($l['target_total_minor']??null)){$out['blockers'][]=$key.':daily_reference_total_mismatch';continue;}
+   $out['lines'][]=$check+['basis'=>'standalone_daily_supplier_reference','day_key'=>$row['day_key'],'service_date'=>$date,'source_identity'=>$ref['identity'],'source_id'=>$ref['source_id']];$out['included_component_keys'][]=$key;
   }
   if(!empty($daily['unmapped_days']))$out['blockers'][]='daily_itinerary_coverage_incomplete';
   return $out;
@@ -248,7 +265,7 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   if(isset($preflight['daily_component_cost_review'])){$lines=array_merge($lines,$admissions['lines']);$blockers=array_merge($blockers,$admissions['blockers']);}
   $t=self::totals($lines);
   if($t['unpriced_line_count'])$blockers[]='native_line_fx_or_amount_missing';
-  return ['scope'=>'native_partial_reference_only','lines'=>$lines,'included_daily_admission_keys'=>$admissions['included_component_keys'],'blockers'=>array_values(array_unique($blockers))]+$t+
+  return ['scope'=>'native_partial_reference_only','lines'=>$lines,'included_daily_admission_keys'=>array_values(array_filter($admissions['included_component_keys'],static fn($key)=>!in_array('daily:service:'.$key,array_column($admissions['lines'],'line_key'),true))),'included_daily_component_keys'=>$admissions['included_component_keys'],'blockers'=>array_values(array_unique($blockers))]+$t+
    ['profit_preview'=>$previewMargin?self::profit($t['converted_reference_subtotal_minor'],$target):null,'commercial_total_minor'=>null];
  }
  static function inspect(array $rows,array $options,array $native=[]):array {

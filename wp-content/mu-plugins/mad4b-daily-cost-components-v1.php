@@ -53,9 +53,11 @@ final class MAD4B_Daily_Cost_Components_V1 {
       ($sourceType==='activity'&&(int)($source['tour_id']??0)===$ref))
     return new WP_Error('daily_cost_entrance_source_invalid');
   }elseif($ref)return new WP_Error('daily_cost_native_reference_owned_by_provider');
+  $scope=$row['native_overlap_review']??'unreviewed';
+  if(!in_array($scope,['unreviewed','standalone_supplier_reference'],true)||($scope==='standalone_supplier_reference'&&(!str_starts_with($type,'registry:')||!$ref)))return new WP_Error('daily_cost_overlap_scope_invalid');
   $out=['day_key'=>$day,'component_key'=>$key,'component_type'=>$type,'label'=>sanitize_text_field($label),
    'requirement'=>$requirement,'inclusion'=>$inclusion,'selection_mode'=>$selection,'quantity_source'=>$qty,
-   'quantity_override'=>$fixed,'tier_id'=>$tier,'source_type'=>$sourceType,'source_ref'=>$ref];
+   'quantity_override'=>$fixed,'tier_id'=>$tier,'source_type'=>$sourceType,'source_ref'=>$ref,'native_overlap_review'=>$scope];
   foreach(['source_row_key','from_ref','to_ref','service_duration','notes'] as $k){
    $v=$row[$k]??'';if(!is_string($v)||strlen($v)>500)return new WP_Error('daily_cost_text_invalid');
    $out[$k]=sanitize_text_field($v);
@@ -93,7 +95,7 @@ final class MAD4B_Daily_Cost_Components_V1 {
   $fresh=isset($r['source_hash'])&&hash_equals($r['source_hash'],$s['source_hash']);
   $ctx=MAD4B_Generic_Cost_Composition_V1::context($options);$fx=$sharedFx['snapshot']??null;$fxLoaded=$sharedFx!==null;
   foreach((array)($r['rows']??[]) as $row){
-   $v=self::normalize($row,$s);$state='source_missing';$line=null;$entrance=null;
+   $v=self::normalize($row,$s);$state='source_missing';$line=null;$entrance=null;$registry=null;
    if(is_wp_error($v)){$rows[]=array_merge($row,['state'=>'invalid_source_or_day','reference_line'=>null]);continue;}
    if(!$fresh)$state='itinerary_changed';
    elseif($v['tier_id']&&$v['tier_id']!==($ctx['tier_id']??0))$state='tier_selection_required';
@@ -137,12 +139,16 @@ final class MAD4B_Daily_Cost_Components_V1 {
      if($qty&&$ctx['currency']){
       if(!$fxLoaded){$fx=MAD4B_Generic_Cost_Composition_V1::fxSnapshot();$fxLoaded=true;}
       $line=MAD4B_Generic_Cost_Composition_V1::line($v['component_key'],$a['amount'],$a['currency'],$qty,$ctx['currency'],$fx);
-      if(is_int($line['target_total_minor']))$state='reference_calculated';
+      if(is_int($line['target_total_minor'])){
+       $state='reference_calculated';
+       $canonical=(int)apply_filters('wpml_object_id',$v['source_ref'],$m['slug'],false,'en');
+       $registry=['identity'=>MAD4B_Generic_Cost_Composition_V1::identity(array_replace($a,['entity_id'=>$canonical?:$v['source_ref']])),'mapping_key'=>$mappingKey,'source_kind'=>$m['kind'],'source_type'=>$m['slug'],'source_id'=>$v['source_ref'],'source_row_key'=>$a['row_key']??null,'amount_field'=>$m['amount_field'],'source_provider'=>$m['source_provider']??'','basis'=>$a['basis'],'role'=>$m['role']??null,'source_issue'=>$a['issue']??null,'source_published'=>$m['kind']==='taxonomy'||get_post_status($v['source_ref'])==='publish'];
+      }
      }
     }elseif(count($match)>1)$state='source_row_selection_required';
    }
    if($v['requirement']==='conditional'&&in_array($state,['reference_calculated','entrance_reference_calculated'],true))$state='condition_unresolved';
-   $rows[]=$v+['state'=>$state,'reference_line'=>$line,'entrance_source'=>$entrance,'commercially_approved'=>false];
+   $rows[]=$v+['state'=>$state,'reference_line'=>$line,'entrance_source'=>$entrance,'registry_reference'=>$registry,'commercially_approved'=>false];
    $covered[$v['day_key']]=true;
   }
   return ['contract'=>self::CONTRACT,'tour_id'=>$id,'program_id'=>$program,'source_hash'=>$s['source_hash'],
@@ -210,6 +216,7 @@ final class MAD4B_Daily_Cost_Components_V1 {
   foreach(['requirement'=>['required','optional','conditional'],'inclusion'=>['included','extra','upgrade'],'selection_mode'=>['inherit','automatic','manual'],'quantity_source'=>['basis','fixed']] as $k=>$values){
    echo '<label>'.esc_html($k).' ';self::select($k,array_combine($values,$values),$row[$k]??$values[0]);echo '</label> ';
   }
+  echo '<p><label>Native component overlap review ';self::select('native_overlap_review',['unreviewed'=>'Unreviewed — separate reference','standalone_supplier_reference'=>'Standalone supplier cost outside room, meal plan, guide, transport and admissions'],$row['native_overlap_review']??'unreviewed');echo '</label></p>';
   echo '<p><label>Quantity override <input name="quantity_override" type="number" min="1" max="500" value="'.esc_attr((string)($row['quantity_override']??1)).'"></label> <label>Package level ';
   $tiers=['0'=>'All levels'];$terms=get_terms(['taxonomy'=>'package_levels','hide_empty'=>false]);foreach(is_wp_error($terms)?[]:$terms as $term)$tiers[$term->term_id]=$term->name;
   self::select('tier_id',$tiers,$row['tier_id']??0);echo '</label></p>';
@@ -262,8 +269,8 @@ final class MAD4B_Daily_Cost_Components_V1 {
   }
   // A changed source cannot be silently re-certified by editing only one row.
   if(isset($old['source_hash'])&&!hash_equals($old['source_hash'],$hash))wp_die('Source revision changed. Full itinerary review required before editing.');
-  $row=[];foreach(['day_key','component_key','component_type','label','requirement','inclusion','selection_mode','quantity_source','quantity_override','tier_id','source_type','source_ref','source_row_key','from_ref','to_ref','service_duration','notes'] as $k){
-   $v=$_POST[$k]??'';if(!is_string($v))wp_die('Invalid field');$row[$k]=wp_unslash($v);
+  $row=[];foreach(['day_key','component_key','component_type','label','requirement','inclusion','selection_mode','quantity_source','quantity_override','tier_id','source_type','source_ref','native_overlap_review','source_row_key','from_ref','to_ref','service_duration','notes'] as $k){
+   $v=$_POST[$k]??($k==='native_overlap_review'?'unreviewed':'');if(!is_string($v))wp_die('Invalid field');$row[$k]=wp_unslash($v);
   }
   $rows=[];foreach((array)($old['rows']??[]) as $v)if($v['component_key']!==$row['component_key'])$rows[]=$v;
   if(($_POST['operation']??'')!=='remove')$rows[]=$row;
