@@ -129,6 +129,42 @@ function tour_stay_source_property_eligible(int $rate,int $property,int $tier):b
  if(!$tier||get_post_type($property)!=='properties'||get_post_status($property)!=='publish'||!get_term($tier,'package_levels') instanceof \WP_Term)return false;
  $terms=wp_get_object_terms($property,'package_levels',['fields'=>'ids']);return is_array($terms)&&in_array($tier,array_map('intval',$terms),true);
 }
+/** One native non-hotel assignment projection, independent of Stage Guard review. */
+function tour_stay_nonhotel_source_assignment(int $tour,int $tier,string $date,array $original,array $binding,int $rate=0):array|\WP_Error {
+ if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish'||$tier<1)return new \WP_Error('typed_assignment_parent_scope_invalid');
+ $pre='MAD4B_Package_Commercial_Cost_Preflight_V1';$bridge='MAD4B_Transport_Cost_Bridge_V1';
+ if(!is_callable([$pre,'nonHotelReference'])||!is_callable([$bridge,'stage_date']))return new \WP_Error('typed_assignment_native_provider_missing');
+ $kind=$original['lodging_kind']??null;$key=$original['stage_key']??null;$day=(int)($original['source_day_start']??0);$nights=(int)($original['nights']??0);$offset=$day-1;
+ if(!is_string($key)||!preg_match('/^[a-z0-9_-]{2,45}$/D',$key)||$day<1||$nights<1||$nights>30||($binding['stage_key']??null)!==$key||($binding['lodging_kind']??null)!==$kind||(int)($binding['source_day_start']??0)!==$day||(int)($binding['nights']??0)!==$nights)return new \WP_Error('typed_assignment_stage_review_invalid');
+ $service=$bridge::stage_date($date,$offset);if(is_wp_error($service)||$service==='')return new \WP_Error('typed_assignment_service_date_invalid');
+ $row=['key'=>$key,'label'=>$key,'stage_kind'=>$kind,'day_offset'=>$offset,'nights'=>$nights,'traveler_group'=>'all','destination_term_id'=>0,'properties'=>[],'transport_ids'=>[],'price_policy'=>'inquiry','service_date'=>$service];$sailingEvidence=null;
+ if($kind==='sleeper_train'){
+   if($nights!==1||!empty($binding['selected_property_id']))return new \WP_Error('typed_assignment_rail_scope_invalid');
+   $ref=$pre::nonHotelReference($tour,$tier,$original,$binding,['start_date'=>$date,'adults'=>2,'children'=>0,'infants'=>0,'currency'=>'EGP']);
+   $train=(int)($binding['selected_train_id']??0);$line=$ref['line_id']??null;$seg=$ref['segment']??[];$board=$seg['boarding_station_id']??null;$arrival=$seg['arrival_station_id']??null;
+   if(!$train||!current_user_can('edit_post',$train)||($ref['status']??null)!=='rail_dated_sector_cost_reference_only'||($ref['train_id']??null)!==$train||($ref['service_date']??null)!==$service||!is_int($line)||$line<1||!is_int($board)||!is_int($arrival)||$board<1||$arrival<1||$board===$arrival||!in_array($ref['cabin_class']??null,['Standard','Elite'],true)||($ref['cabin_class']??null)!==($binding['selected_train_cabin_class']??null))return new \WP_Error('typed_assignment_rail_sector_unverified');
+   $row['transport_ids']=[$train];$row['route_line_id']=$line;$row['boarding_station_id']=$board;$row['arrival_station_id']=$arrival;$row['cabin_class']=$ref['cabin_class'];
+  }elseif($kind==='cruise'){
+   $runs='MAD4B_Property_Cruise_Runs_V1';
+   if(!is_callable([$runs,'sailings'])||!is_callable([$runs,'isCruise'])||!function_exists(__NAMESPACE__.'\\booking_experience_stay_context'))return new \WP_Error('typed_assignment_cruise_provider_missing');
+   $vessel=(int)($binding['selected_vessel_id']??0);$unit=(int)($binding['selected_cabin_unit_id']??0);$program=$binding['cruise_program']??null;
+   if(!is_array($program)||!$vessel||!$unit||!current_user_can('edit_post',$vessel)||!current_user_can('edit_post',$unit)||!$runs::isCruise($vessel)||!tour_stay_source_property_eligible($rate,$vessel,$tier)||is_wp_error(booking_experience_stay_context($vessel,$unit)))return new \WP_Error('typed_assignment_cruise_cabin_unverified');
+   $pid=(int)($program['program_term_id_en']??0);$fromPort=$program['route_from']??null;$toPort=$program['route_to']??null;$variant=$program['route_variant']??'';
+   if(!$pid||!get_term($pid,'programs') instanceof \WP_Term||(int)($program['nights']??0)!==$nights||empty($program['source_first_and_last_days_direction_checked'])||!is_string($fromPort)||$fromPort===''||!is_string($toPort)||$toPort===''||!is_string($variant)||(!empty($binding['selected_property_id'])&&(int)$binding['selected_property_id']!==$vessel)||(!empty($program['vessel_id'])&&(int)$program['vessel_id']!==$vessel)||(!empty($program['cabin_unit_id'])&&(int)$program['cabin_unit_id']!==$unit))return new \WP_Error('typed_assignment_cruise_program_unverified');
+   // The existing preflight validates the native Program duration, tier, and direction even when cost is missing.
+   $ref=$pre::nonHotelReference($tour,$tier,$original,$binding,['start_date'=>$date,'adults'=>2,'children'=>0,'infants'=>0,'currency'=>'EGP']);
+   if(($ref['schedule_confirmed']??null)!==true||($ref['vessel_id']??null)!==$vessel||($ref['cabin_unit_id']??null)!==$unit||($ref['program_id']??null)!==$pid||($ref['service_date']??null)!==$service)return new \WP_Error('typed_assignment_cruise_schedule_unverified');
+   $sail=$runs::sailings($vessel,$pid,$service,['from'=>$fromPort,'to'=>$toPort,'variant'=>$variant]);$matches=$sail['matches']??[];
+   if(!is_array($matches)||count($matches)!==1||!empty($sail['reviews']))return new \WP_Error('typed_assignment_cruise_schedule_unverified');
+   $run=$matches[0];$runKey=$run['run_key']??null;
+   if(!is_string($runKey)||!preg_match('/^[a-z0-9_-]{1,100}$/D',$runKey)||($run['property_id']??null)!==$vessel||($run['program_term_id']??null)!==$pid||($run['departure_date']??null)!==$service||($run['operator_schedule_status']??null)!=='operator_confirmed'||($run['operator_evidence_present']??null)!==true||!empty($run['exceptions']['issues'])||!empty($run['exceptions']['cancelled']))return new \WP_Error('typed_assignment_cruise_schedule_unverified');
+   $row['properties']=[$vessel];$row['unit_ids']=[$unit];$row['cruise_program_id']=$pid;$row['sailing_run_key']=$runKey;$row['sailing_date']=$service;
+   // Bind the exact schedule observation into the preview digest, including time changes.
+   $sailingEvidence=hash('sha256',wp_json_encode([$run,get_post_meta($vessel,$runs::RUNS,true),get_post_meta($vessel,$runs::EXCEPTIONS,true)]));
+  }else return new \WP_Error('typed_assignment_stage_kind_invalid');
+ return ['row'=>$row,'sailing_evidence_sha256'=>$sailingEvidence];
+}
+
 /** Shared source-only projection for the existing manual draft writer and native generator. */
 function tour_stay_source_assignment(int $tour,int $tier,string $date,int $rate=0):array|\WP_Error {
  if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish'||$tier<1)return new \WP_Error('typed_assignment_parent_scope_invalid');
@@ -155,30 +191,10 @@ function tour_stay_source_assignment(int $tour,int $tier,string $date,int $rate=
    if(!$id||!current_user_can('edit_post',$id)||$id!==($r['selected_property_id']??null)||!in_array($id,$r['eligible_property_ids']??[],true)||$units!==($r['selected_unit_ids']??null)||!tour_stay_source_property_eligible($rate,$id,$tier)||!function_exists(__NAMESPACE__.'\\booking_experience_stay_context'))return new \WP_Error('typed_assignment_hotel_scope_unverified');
    foreach($units as $unit)if(!current_user_can('edit_post',$unit)||is_wp_error(booking_experience_stay_context($id,$unit)))return new \WP_Error('typed_assignment_hotel_unit_unverified');
    $row['properties']=[$id];$row['unit_ids']=$units;
-  }elseif($kind==='sleeper_train'){
-   if($nights!==1||!empty($binding['selected_property_id']))return new \WP_Error('typed_assignment_rail_scope_invalid');
-   $ref=$pre::nonHotelReference($tour,$tier,$originals[$key],$binding,['start_date'=>$date,'adults'=>2,'children'=>0,'infants'=>0,'currency'=>'EGP']);
-   $train=(int)($binding['selected_train_id']??0);$line=$ref['line_id']??null;$seg=$ref['segment']??[];$board=$seg['boarding_station_id']??null;$arrival=$seg['arrival_station_id']??null;
-   if(!$train||!current_user_can('edit_post',$train)||($ref['status']??null)!=='rail_dated_sector_cost_reference_only'||($ref['train_id']??null)!==$train||($ref['service_date']??null)!==$service||!is_int($line)||$line<1||!is_int($board)||!is_int($arrival)||$board<1||$arrival<1||$board===$arrival||!in_array($ref['cabin_class']??null,['Standard','Elite'],true)||($ref['cabin_class']??null)!==($binding['selected_train_cabin_class']??null))return new \WP_Error('typed_assignment_rail_sector_unverified');
-   $row['transport_ids']=[$train];$row['route_line_id']=$line;$row['boarding_station_id']=$board;$row['arrival_station_id']=$arrival;$row['cabin_class']=$ref['cabin_class'];$hasNonHotel=true;
-  }elseif($kind==='cruise'){
-   $runs='MAD4B_Property_Cruise_Runs_V1';
-   if(!is_callable([$runs,'sailings'])||!is_callable([$runs,'isCruise'])||!function_exists(__NAMESPACE__.'\\booking_experience_stay_context'))return new \WP_Error('typed_assignment_cruise_provider_missing');
-   $vessel=(int)($binding['selected_vessel_id']??0);$unit=(int)($binding['selected_cabin_unit_id']??0);$program=$binding['cruise_program']??null;
-   if(!is_array($program)||!$vessel||!$unit||!current_user_can('edit_post',$vessel)||!current_user_can('edit_post',$unit)||!$runs::isCruise($vessel)||!tour_stay_source_property_eligible($rate,$vessel,$tier)||is_wp_error(booking_experience_stay_context($vessel,$unit)))return new \WP_Error('typed_assignment_cruise_cabin_unverified');
-   $pid=(int)($program['program_term_id_en']??0);$fromPort=$program['route_from']??null;$toPort=$program['route_to']??null;$variant=$program['route_variant']??'';
-   if(!$pid||!get_term($pid,'programs') instanceof \WP_Term||(int)($program['nights']??0)!==$nights||empty($program['source_first_and_last_days_direction_checked'])||!is_string($fromPort)||$fromPort===''||!is_string($toPort)||$toPort===''||!is_string($variant)||(!empty($binding['selected_property_id'])&&(int)$binding['selected_property_id']!==$vessel)||(!empty($program['vessel_id'])&&(int)$program['vessel_id']!==$vessel)||(!empty($program['cabin_unit_id'])&&(int)$program['cabin_unit_id']!==$unit))return new \WP_Error('typed_assignment_cruise_program_unverified');
-   // The existing preflight validates the native Program duration, tier, and direction even when cost is missing.
-   $ref=$pre::nonHotelReference($tour,$tier,$originals[$key],$binding,['start_date'=>$date,'adults'=>2,'children'=>0,'infants'=>0,'currency'=>'EGP']);
-   if(($ref['schedule_confirmed']??null)!==true||($ref['vessel_id']??null)!==$vessel||($ref['cabin_unit_id']??null)!==$unit||($ref['program_id']??null)!==$pid||($ref['service_date']??null)!==$service)return new \WP_Error('typed_assignment_cruise_schedule_unverified');
-   $sail=$runs::sailings($vessel,$pid,$service,['from'=>$fromPort,'to'=>$toPort,'variant'=>$variant]);$matches=$sail['matches']??[];
-   if(!is_array($matches)||count($matches)!==1||!empty($sail['reviews']))return new \WP_Error('typed_assignment_cruise_schedule_unverified');
-   $run=$matches[0];$runKey=$run['run_key']??null;
-   if(!is_string($runKey)||!preg_match('/^[a-z0-9_-]{1,100}$/D',$runKey)||($run['property_id']??null)!==$vessel||($run['program_term_id']??null)!==$pid||($run['departure_date']??null)!==$service||($run['operator_schedule_status']??null)!=='operator_confirmed'||($run['operator_evidence_present']??null)!==true||!empty($run['exceptions']['issues'])||!empty($run['exceptions']['cancelled']))return new \WP_Error('typed_assignment_cruise_schedule_unverified');
-   $row['properties']=[$vessel];$row['unit_ids']=[$unit];$row['cruise_program_id']=$pid;$row['sailing_run_key']=$runKey;$row['sailing_date']=$service;$hasNonHotel=true;
-   // Bind the exact schedule observation into the preview digest, including time changes.
-   $sailingEvidence[$key]=hash('sha256',wp_json_encode([$run,get_post_meta($vessel,$runs::RUNS,true),get_post_meta($vessel,$runs::EXCEPTIONS,true)]));
-  }else return new \WP_Error('typed_assignment_stage_kind_invalid');
+  }else{
+   $part=tour_stay_nonhotel_source_assignment($tour,$tier,$date,$originals[$key],$binding,$rate);if(is_wp_error($part))return $part;
+   $row=$part['row'];if($part['sailing_evidence_sha256']!==null)$sailingEvidence[$key]=$part['sailing_evidence_sha256'];$hasNonHotel=true;
+  }
   $rows[]=$row;
  }
  if(!$hasNonHotel)return new \WP_Error('typed_assignment_use_existing_hotel_editor');

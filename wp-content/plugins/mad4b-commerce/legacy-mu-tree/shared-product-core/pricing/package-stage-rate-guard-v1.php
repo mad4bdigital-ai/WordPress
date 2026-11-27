@@ -275,6 +275,15 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
         $out['blockers']=array_values(array_unique($out['blockers']));
         return $out;
     }
+    /** Read the same typed component used by Rate Generator, without recursing into review(). */
+    public static function nonHotelAssignmentReview(int $tour,int $tier,array $original,array $saved,string $from,string $to):array {
+        $out=['verified'=>false,'blocker'=>null,'evidence_sha256'=>null];
+        if($from===''||$from!==$to){$out['blocker']='typed_assignment_exact_departure_required';return $out;}
+        if(!function_exists('BookingExperience'.chr(92).'tour_stay_nonhotel_source_assignment')){$out['blocker']='typed_assignment_native_provider_missing';return $out;}
+        $part=\BookingExperience\tour_stay_nonhotel_source_assignment($tour,$tier,$from,$original,$saved);
+        if(is_wp_error($part)){$out['blocker']=$part->get_error_code();return $out;}
+        $out['verified']=true;$out['evidence_sha256']=hash('sha256',wp_json_encode($part));return $out;
+    }
     public static function review(int $tour,int $tier,string $from='',string $to=''): array {
         return self::withSourceLocale(static fn()=>
             self::reviewInSourceLocale($tour,$tier,$from,$to));
@@ -601,15 +610,20 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
                 $native=self::nonHotelStageReview($parent,$tier,$original,$saved,$from,$to);
                 $stage['native_component_review']=$native;
                 foreach($native['blockers'] as $reason)$flag($reason);
-                // Native accommodation assignment still cannot store this typed sailing component.
-                $flag('cruise_rate_stage_assignment_contract_required');
+                $assignment=self::nonHotelAssignmentReview($parent,$tier,$original,$saved,$from,$to);
+                $stage['native_component_review']['native_assignment_verified']=$assignment['verified'];
+                $stage['native_assignment_evidence_sha256']=$assignment['evidence_sha256'];
+                if(!$assignment['verified'])$flag($assignment['blocker']);
             }elseif($kind==='sleeper_train'){
                 if((int)($saved['selected_property_id']??0)>0)
                     $flag('sleeper_train_hotel_property_reuse_forbidden');
                 $native=self::nonHotelStageReview($parent,$tier,$original,$saved,$from,$to);
                 $stage['native_component_review']=$native;
                 foreach($native['blockers'] as $reason)$flag($reason);
-                $flag('sleeper_train_rate_stage_assignment_contract_required');
+                $assignment=self::nonHotelAssignmentReview($parent,$tier,$original,$saved,$from,$to);
+                $stage['native_component_review']['native_assignment_verified']=$assignment['verified'];
+                $stage['native_assignment_evidence_sha256']=$assignment['evidence_sha256'];
+                if(!$assignment['verified'])$flag($assignment['blocker']);
             }else{$flag('unknown_lodging_component_kind');}
             $out['stages'][]=$stage;
         }
@@ -633,6 +647,8 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
                 'base_source_digest'=>$out['source_digest'],
                 'component_supplier_identity'=>$supplierProof
             ],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
+        $typedProof=[];foreach($out['stages'] as $entry)if(in_array($entry['kind']??null,['cruise','sleeper_train'],true))$typedProof[$entry['key']]=$entry['native_assignment_evidence_sha256']??null;
+        if($typedProof&&$out['source_digest']!==null)$out['source_digest']=hash('sha256',wp_json_encode(['base_source_digest'=>$out['source_digest'],'typed_assignment_evidence'=>$typedProof]));
         $out['supplier_default_policy']='company_self_unless_explicit_external_assigned';
         $out['ready']=!$out['blockers'];
         return $out;
