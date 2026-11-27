@@ -458,13 +458,13 @@ trait MAD4B_SCP_Content_Experience_Ability_Definitions {
 				'schema' => self::schema( array(
                 'profile_slug' => array( 'type' => 'string', 'minLength' => 2, 'maxLength' => 48 ),
                 'entity_id' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 180 ),
-                'field_sources' => array( 'type' => 'object', 'maxProperties' => 40, 'additionalProperties' => array( 'type' => 'string' ) ),
             ), array( 'profile_slug', 'entity_id' ) ),
 				'surface' => 'read', 'readonly' => true, 'destructive' => false, 'idempotent' => true ),
 			array( 'name' => 'mad4b/business-activity-sync-plan', 'label' => 'Plan Authoritative Multi-Source Sync', 'callback' => array( 'MAD4B_SCP_Activity_Sync_Runtime', 'plan' ), 'permission' => array( __CLASS__, 'can_manage_profiles' ),
 				'schema' => self::schema( array(
                 'profile_slug' => array( 'type' => 'string', 'minLength' => 2, 'maxLength' => 48 ),
                 'entity_id' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 180 ),
+                'field_sources' => array( 'type' => 'object', 'maxProperties' => 40, 'additionalProperties' => array( 'type' => 'string' ) ),
             ), array( 'profile_slug', 'entity_id' ) ),
 				'surface' => 'read', 'readonly' => true, 'destructive' => false, 'idempotent' => true ),
 			array( 'name' => 'mad4b/business-activity-sync-begin', 'label' => 'Begin Exact Governed Activity Sync', 'callback' => array( 'MAD4B_SCP_Activity_Sync_Runtime', 'begin' ), 'permission' => array( __CLASS__, 'can_manage_profiles' ),
