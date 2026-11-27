@@ -1,5 +1,5 @@
 <?php
-define('ABSPATH',__DIR__);
+define('ABSPATH',__DIR__);define('WP_PLUGIN_DIR',dirname(__DIR__,3).'/wp-content/plugins');
 class WP_Error {function __construct(public string $code, ...$args){} function get_error_code(){return $this->code;}}
 class WP_Term {function __construct(public int $term_id,public string $name){}}
 class WP_Query {public array $posts;public int $max_num_pages=2;function __construct($args){$GLOBALS['last_query']=$args;$this->posts=$args['post_type']==='transportations'?[20,21]:($args['post_type']==='properties'?[4,6]:[1,2]);}}
@@ -7,7 +7,14 @@ function add_action(...$args){} function is_wp_error($v){return $v instanceof WP
 function current_user_can($cap,$id){return ($GLOBALS['permissions'][$id]??true);}
 function get_post_type($id){return $GLOBALS['types'][$id]??false;}
 function get_post_status($id){return $GLOBALS['status'][$id]??'publish';}
-function get_post_meta($id,$key,$single){return $GLOBALS['meta'][$id][$key]??'';}
+function get_post_meta($id,$key,$single){$exists=array_key_exists($key,$GLOBALS['meta'][$id]??[]);return $single?($GLOBALS['meta'][$id][$key]??''):($exists?[$GLOBALS['meta'][$id][$key]]:[]);}
+function add_post_meta($id,$key,$value,$unique){if(get_post_meta($id,$key,false))return false;$GLOBALS['meta'][$id][$key]=$value;return 1;}
+function update_post_meta($id,$key,$value,$previous){if(get_post_meta($id,$key,true)!==$previous)return false;$GLOBALS['meta'][$id][$key]=$value;return true;}
+function wp_generate_uuid4(){return 'test-lock';} function add_option($key,$v,...$args){if(isset($GLOBALS['options'][$key]))return false;$GLOBALS['options'][$key]=$v;return true;} function get_option($key){return $GLOBALS['options'][$key]??false;} function delete_option($key){unset($GLOBALS['options'][$key]);}
+function maybe_unserialize($v){return unserialize($v,['allowed_classes'=>false]);}
+const ARRAY_A='ARRAY_A';
+class SchemaDB {public string $prefix='wp_';function prepare($sql,$slug){return $slug;}function get_results($slug,$mode){return isset($GLOBALS['schemas'][$slug])?[['id'=>1,'slug'=>$slug,'status'=>'publish','meta_fields'=>serialize($GLOBALS['schemas'][$slug])]]:[];}}
+$wpdb=new SchemaDB;$schemas=[];$options=[];
 function get_term($id,$type){return $type==='destinations'&&in_array($id,[100,101],true)?new WP_Term($id,'Destination '.$id):null;}
 function get_terms($a){return [get_term(100,'destinations'),get_term(101,'destinations')];}
 function get_term_meta($id,$key,$single){return '30,31';}
@@ -35,3 +42,18 @@ $r=$c::snapshot(10);ck($r['saved_state']==='saved_line_resolved'&&count($r['poin
 ck($last_query['meta_query'][0]['key']==='trans_train_line_id','uses existing relation field');
 $status[11]='draft';ck($c::snapshot(11)['saved_state']==='draft_line_resolved_for_editor'&&count($c::snapshot(11)['points'])===2&&is_wp_error(MAD4B_Geographic_Route_Registry_V1::line(11)),'draft points visible only to editor');
 $permissions[11]=false;ck(is_wp_error($c::search(11,'property',''))&&is_wp_error($c::preview(11,[]))&&is_wp_error($c::snapshot(11)),'all operations require edit permission');
+
+$permissions[11]=true;
+$points=[['kind'=>'station','ref_id'=>1],['kind'=>'property','ref_id'=>4]];
+$s=$c::snapshot(11);ck(!$s['writable']&&$s['save_blocker']==='geographic_line_schema_not_ready','native schema required before write');
+$prefix='shared-vehicle-line_';$fields=[['name'=>$prefix.'from_station','type'=>'posts','id'=>1],['name'=>$prefix.'to_station','type'=>'posts','id'=>2],['name'=>$prefix.'stops','type'=>'repeater','id'=>3]];
+$schemas['shared-vehicle-lines']=MAD4B_Geographic_Line_Schema_Preflight_V1::plan('shared-vehicle-lines',$fields)['fields'];
+$s=$c::snapshot(11);ck($s['writable'],'canonical draft with native schema writable');
+$before=$meta[11];$result=$c::save(11,$points,$s['expected_hash']);ck(is_array($result)&&$result['saved']&&$result['write_performed']&&$result['expected_hash']!==$s['expected_hash']&&$meta[11]['route_points_v1']===[['kind'=>'station','ref_id'=>'1'],['kind'=>'property','ref_id'=>'4']],'native draft save and readback');
+ck(array_diff_key($meta[11],['route_points_v1'=>true])===$before&&$status[11]==='draft','legacy fields and draft status unchanged');
+ck($c::save(11,$points,$s['expected_hash'])->get_error_code()==='geographic_line_stale_editor','stale revision rejected');
+$hash=$result['expected_hash'];$result=$c::save(11,$points,$hash);ck($result['saved']&&!$result['write_performed'],'identical save is no-op');
+$bad=array_reverse($points);ck($c::save(11,$bad,$hash)->get_error_code()==='geographic_typed_legacy_endpoint_conflict','legacy mismatch denied');
+ck($c::save(10,[['kind'=>'station','ref_id'=>1],['kind'=>'station','ref_id'=>2]],$c::snapshot(10)['expected_hash'])->get_error_code()==='geographic_line_draft_required','published line remains read-only');
+$options['mad4b_geographic_line_save_11']='other';ck($c::save(11,$points,$hash)->get_error_code()==='geographic_line_save_in_progress','parallel composer save blocked');unset($options['mad4b_geographic_line_save_11']);
+$permissions[11]=false;ck($c::save(11,$points,$hash)->get_error_code()==='geographic_line_editor_forbidden','save requires edit capability');

@@ -72,6 +72,17 @@ final class MAD4B_Geographic_Route_Registry_V1 {
   }
   return ['contract'=>self::CONTRACT,'line_id'=>$id,'canonical_line_id'=>$canonical,'post_type'=>$type,'mode'=>$mode,'origin'=>$from,'destination'=>$to,'points'=>$points,'intermediate_stops_known'=>count($points)>2,'identity'=>'line:'.$type.':'.$canonical,'point_source'=>'typed_native_references','commercial_ready'=>false,'schedule_verified'=>false];
  }
+ public static function authoring_preview(int $id,$rows):array|WP_Error {
+  if(!current_user_can('edit_post',$id))return new WP_Error('geographic_line_editor_forbidden');
+  $type=get_post_type($id);if(!isset(self::LINES[$type]))return new WP_Error('geographic_line_type_invalid');
+  [$mode,$prefix]=self::LINES[$type];$canonical=self::canonical($id,$type);
+  if($canonical!==$id)return new WP_Error('geographic_edit_canonical_line_required');
+  $points=self::typed_points($rows,$mode);if(is_wp_error($points))return $points;
+  return self::typed_line($id,$canonical,$type,$mode,$prefix,$points);
+ }
+ public static function canonical_line_id(int $id):int {
+  $type=get_post_type($id);return isset(self::LINES[$type])?self::canonical($id,$type):0;
+ }
  public static function line(int $id):array|WP_Error {return self::resolve_line($id,false);}
  public static function authoring_line(int $id):array|WP_Error {
   if(!current_user_can('edit_post',$id))return new WP_Error('geographic_line_editor_forbidden');
