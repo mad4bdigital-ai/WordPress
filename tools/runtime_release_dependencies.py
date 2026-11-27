@@ -4,8 +4,8 @@ from generic_plugin_source_review import git_bytes, require, SourceReviewError
 PREFIX='wp-content/plugins/'
 # Only literal WP_PLUGIN_DIR requires/includes on a single PHP source line.
 PATTERN=r'''^\s*(require(?:_once)?|include(?:_once)?)\s*\(?\s*WP_PLUGIN_DIR\s*\.\s*['"]/([a-z0-9][a-z0-9-]+)/([a-zA-Z0-9_./-]+\.php)['"]\s*\)?\s*;'''
-def mu_class_observation(repo,commit):
-    """Lexical discovery of first-party MU class consumers; not a boot proof."""
+def class_observations(repo,commit,active_plugins=()):
+    """Observe MU and cross-plugin class references from one immutable Git tree."""
     def scan(pattern,scopes):
         result=subprocess.run(['git','-C',str(repo),'grep','-n','-I','-E',pattern,commit,'--',*scopes],
                               capture_output=True,timeout=45)
@@ -23,11 +23,22 @@ def mu_class_observation(repo,commit):
     for path,number,code in scan('(class|interface|trait|enum)[[:space:]]+MAD4B_',mu+plugins):
         for symbol in re.findall(declaration,code,re.I):
             declarations.setdefault(symbol.lower(),set()).add(path)
-    refs={}
-    for path,number,code in scan(r'MAD4B_[A-Za-z0-9_]+[[:space:]]*::|class_exists[[:space:]]*\(',mu):
+    refs={};plugin_refs={}
+    active_plugins=set(active_plugins)
+    for path,number,code in scan(r'MAD4B_[A-Za-z0-9_]+[[:space:]]*::|class_exists[[:space:]]*\(',mu+plugins if active_plugins else mu):
         names=re.findall(r'\b(MAD4B_[A-Za-z0-9_]+)\s*::',code)
         names+=re.findall(r"""class_exists\s*\(\s*['"](MAD4B_[A-Za-z0-9_]+)['"]""",code)
         for name in names:
+            if path.startswith(PREFIX):
+                plugin=path[len(PREFIX):].split('/')[0]
+                if plugin not in active_plugins:continue
+                providers=declarations.get(name.lower(),set())
+                # Internal implementation references are not inter-component edges.
+                if any(p.startswith(PREFIX+plugin+'/') for p in providers):continue
+                key=(plugin,name.lower())
+                row=plugin_refs.setdefault(key,{'consumer':plugin,'symbol':name,'source_paths':set()})
+                row['source_paths'].add(path)
+                continue
             key=(path,name.lower())
             row=refs.setdefault(key,{'consumer':path,'symbol':name,'lines':set()})
             row['lines'].add(int(number))
@@ -36,11 +47,26 @@ def mu_class_observation(repo,commit):
         providers=sorted(declarations.get(key,set()))
         observed.append({**row,'lines':sorted(row['lines']),'declaration_paths':providers,
                          'state':'DECLARATION_OBSERVED' if providers else 'DECLARATION_NOT_OBSERVED'})
-    return {'contract':'mad4b.mu-static-class-dependency-observation.v1',
+    mu_result={'contract':'mad4b.mu-static-class-dependency-observation.v1',
             'references':observed,
             'unresolved':[r for r in observed if not r['declaration_paths']],
             'coverage':'Lexical MU static references and literal class_exists; declarations may be conditional or inactive; external providers may exist.',
             'complete_dependency_graph':False,'release_authorized':False}
+    plugin_rows=[]
+    for (plugin,key),row in sorted(plugin_refs.items()):
+        providers=sorted(declarations.get(key,set()))
+        plugin_rows.append({**row,'source_paths':sorted(row['source_paths']),
+                            'declaration_paths':providers,
+                            'state':'DECLARATION_OBSERVED' if providers else 'DECLARATION_NOT_OBSERVED'})
+    plugin_result={'contract':'mad4b.plugin-cross-component-class-observation.v1',
+                   'references':plugin_rows,
+                   'unresolved':[r for r in plugin_rows if not r['declaration_paths']],
+                   'coverage':'Static MAD4B class references from discovered plugin trees, grouped by consumer and symbol. Declarations do not prove registration, callability or authority.',
+                   'complete_dependency_graph':False,'release_authorized':False}
+    return mu_result,plugin_result
+
+def mu_class_observation(repo,commit):
+    return class_observations(repo,commit)[0]
 
 def graph(repo,commit,rows):
     active={r['plugin'] for r in rows if r['source_tree'] and r['source_version']}
@@ -76,9 +102,11 @@ def graph(repo,commit,rows):
         order.extend(ready)
         for k in ready:del pending[k]
         for v in pending.values():v.difference_update(ready)
+    mu_observed,plugin_observed=class_observations(repo,commit,active)
     return {'contract':'mad4b.runtime-component-dependency-observation.v1','edges':edges,
        'unresolved':unresolved,'observed_dependency_order':order,
        'cycle_or_cycle_dependent_components':sorted(pending),
-       'mu_class_observation':mu_class_observation(repo,commit),
+       'mu_class_observation':mu_observed,
+       'plugin_class_observation':plugin_observed,
        'coverage':'WordPress Requires Plugins and direct literal WP_PLUGIN_DIR includes; dynamic providers, hooks and conditional runtime dependencies not certified',
        'complete_dependency_graph':False,'release_authorized':False}

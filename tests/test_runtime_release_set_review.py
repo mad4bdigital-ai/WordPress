@@ -64,6 +64,23 @@ class ReleaseReview(unittest.TestCase):
   self.plugin('mad4b-a','1.0.0')
   b=self.commit();g=prepare(self.repo,a,b)['dependency_observation']['mu_class_observation']
   self.assertEqual({r['symbol'] for r in g['unresolved']},{'MAD4B_Example','MAD4B_Missing'})
+ def test_cross_plugin_class_dependencies_are_observed_without_inferred_authority(self):
+  self.plugin('mad4b-core','1.0.0',body='class MAD4B_Existing { }')
+  self.plugin('mad4b-addon','1.0.0',dep='mad4b-core',body="class MAD4B_Internal {}\nMAD4B_Internal::run();\nif (class_exists('MAD4B_Existing')) MAD4B_Existing::run();\nif (class_exists('MAD4B_Absent')) MAD4B_Absent::run();")
+  includes=self.repo/'wp-content/plugins/mad4b-addon/includes';includes.mkdir()
+  (includes/'second.php').write_text('<?php MAD4B_Absent::run();')
+  a=self.commit();g=prepare(self.repo,a,a)['dependency_observation']
+  self.assertEqual(len(g['edges']),1)
+  r=g['plugin_class_observation']
+  rows={v['symbol']:v for v in r['references'] if v['consumer']=='mad4b-addon'}
+  self.assertEqual(set(rows),{'MAD4B_Existing','MAD4B_Absent'})
+  self.assertEqual(rows['MAD4B_Existing']['declaration_paths'],['wp-content/plugins/mad4b-core/mad4b-core.php'])
+  self.assertEqual(len(rows['MAD4B_Absent']['source_paths']),2)
+  self.assertEqual([v['symbol'] for v in r['unresolved']],['MAD4B_Absent'])
+  self.assertFalse(r['release_authorized'])
+  self.assertFalse(r['complete_dependency_graph'])
+  self.plugin('mad4b-core','1.0.0',body='class MAD4B_Existing {}\nclass MAD4B_Absent {}')
+  b=self.commit();self.assertFalse(prepare(self.repo,a,b)['dependency_observation']['plugin_class_observation']['unresolved'])
  def test_cycle(self):
   self.plugin('mad4b-a','1.0.0',dep='mad4b-b');self.plugin('mad4b-b','1.0.0',dep='mad4b-a')
   a=self.commit();g=prepare(self.repo,a,a)['dependency_observation']
