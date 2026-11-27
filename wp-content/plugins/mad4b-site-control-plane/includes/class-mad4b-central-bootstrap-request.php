@@ -129,7 +129,9 @@ HTML;
             check_admin_referer('mad4b_request_owner_enrollment');
             $result=self::submit();
             if (is_wp_error($result)) wp_die(esc_html($result->get_error_message()));
-            wp_die(esc_html('Request recorded: '.$result['request']['request_id']));
+            // Post/Redirect/Get: the destination reads the persisted request state.
+            wp_safe_redirect(admin_url('admin.php?page=mad4b-host-v3-owner-review'), 303);
+            exit;
         });
     }
 }

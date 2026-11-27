@@ -4,7 +4,10 @@ define('ABSPATH',__DIR__);
 class WP_Error{function __construct(public $code,public $message='',public $data=[]){}}
 function is_wp_error($v){return $v instanceof WP_Error;}
 function current_user_can($c){return $GLOBALS['admin'];}
-function add_action(...$a){if($a[0]==='admin_footer')$GLOBALS['footer']=$a[1];}
+function add_action(...$a){if($a[0]==='admin_footer')$GLOBALS['footer']=$a[1];if($a[0]==='admin_post_mad4b_request_owner_enrollment')$GLOBALS['post_handler']=$a[1];}
+class RedirectObserved extends Exception{}
+function check_admin_referer($a){if($a!=='mad4b_request_owner_enrollment')throw new Exception('unexpected nonce action');$GLOBALS['nonce_checked']=true;}
+function wp_safe_redirect($url,$status){if(empty($GLOBALS['nonce_checked'])||$url!=='/wp-admin/admin.php?page=mad4b-host-v3-owner-review'||$status!==303)throw new Exception('incorrect redirect');throw new RedirectObserved();}
 function wp_json_encode($x,$f=0){return json_encode($x,$f);}
 function get_option($k,$d=false){return $GLOBALS['saved']??$d;}
 function add_option($k,$v,...$a){$GLOBALS['saved']=$v;$GLOBALS['writes']++;return true;}
@@ -30,3 +33,7 @@ unset($GLOBALS['saved']);$GLOBALS['identity']=false;ck(is_wp_error($c::submit())
 $GLOBALS['identity']=true;$GLOBALS['admin']=false;ck(is_wp_error($c::submit())&&render()==='','nonadministrator refused');
 $GLOBALS['admin']=true;$GLOBALS['enrolled']=false;ck(is_wp_error($c::submit())&&render()==='','original permission refused');
 ck($GLOBALS['writes']===1,'no extra writes');
+
+$GLOBALS['admin']=true;$GLOBALS['enrolled']=true;$GLOBALS['saved']=$r['request'];
+$redirected=false;try{($GLOBALS['post_handler'])();}catch(RedirectObserved $e){$redirected=true;}
+ck($redirected&&$GLOBALS['nonce_checked']&&$GLOBALS['writes']===1,'successful recorded request returns to original page without duplicate write');
