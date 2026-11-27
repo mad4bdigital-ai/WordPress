@@ -3,6 +3,8 @@
 import tempfile
 from pathlib import Path
 import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
 
 import mad4b_standalone_evidence as native
 import mad4b_standalone_runner_receipt as signer
@@ -32,9 +34,40 @@ class EvidencePolicyTests(unittest.TestCase):
 
     def test_no_signature_or_deployment_capability(self):
         self.assertEqual(native.CONTRACT, "mad4b.standalone-native-evidence.v1")
-        self.assertEqual(len(native.GATES), 5)
+        self.assertEqual(len(native.GATES), 6)
+        self.assertIn("php74_tree_syntax", native.GATES)
         self.assertFalse(hasattr(native, "sign_release"))
         self.assertFalse(hasattr(native, "deploy_to_wordpress"))
+
+
+    def test_php74_requires_actual_compatible_cli(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            self.assertEqual(native.php74_syntax(root, None)["result"], "BLOCKED")
+            with patch.object(native.shutil, "which", return_value="/fixture/php"), \
+                 patch.object(native.build, "command", return_value=SimpleNamespace(returncode=0, stdout="8.3")), \
+                 patch.object(native, "check_command") as lint:
+                self.assertEqual(native.php74_syntax(root, "php")["result"], "BLOCKED")
+                lint.assert_not_called()
+
+    def test_php74_checks_entire_tree_and_propagates_failure(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            plugin = root / native.build.PLUGIN
+            plugin.mkdir(parents=True)
+            (plugin / "a.php").write_text("<?php")
+            (plugin / "b.php").write_text("<?php")
+            with patch.object(native.shutil, "which", return_value="/fixture/php"), \
+                 patch.object(native.build, "command", return_value=SimpleNamespace(returncode=0, stdout="7.4")), \
+                 patch.object(native, "check_command", side_effect=["PASS", "FAIL"]) as lint:
+                result = native.php74_syntax(root, "php74")
+                self.assertEqual(result["result"], "FAIL")
+                self.assertEqual(result["files_checked"], 2)
+                self.assertEqual(lint.call_count, 2)
+            with patch.object(native.shutil, "which", return_value="/fixture/php"), \
+                 patch.object(native.build, "command", return_value=SimpleNamespace(returncode=0, stdout="7.4")), \
+                 patch.object(native, "check_command", return_value="PASS"):
+                self.assertEqual(native.php74_syntax(root, "php74")["result"], "PASS")
 
 
 

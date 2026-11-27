@@ -2,13 +2,17 @@
 /** Read-only archive verifier regression: canonical and legacy version fields. */
 define('ABSPATH', __DIR__);
 class WP_Error {
-    public function __construct(public $code, public $message='', public $data=[]) {}
+    public $code; public $message; public $data;
+    public function __construct($code, $message='', $data=[]) {
+        $this->code=$code; $this->message=$message; $this->data=$data;
+    }
 }
 require dirname(__DIR__).'/includes/class-mad4b-scp-self-update.php';
 function version_check($condition,$message) {
     if (!$condition) { fwrite(STDERR,$message.PHP_EOL); exit(1); }
 }
 $verify=new ReflectionMethod(MAD4B_SCP_Self_Update::class,'verify_archive');
+$verify->setAccessible(true);
 $target=['version'=>'0.4.130','source_commit_sha'=>str_repeat('1',40),
     'build_fingerprint'=>str_repeat('2',64),'package_manifest_digest'=>str_repeat('3',64)];
 $base=['contract'=>'mad4b.build-provenance.v1']+array_diff_key($target,['version'=>true]);

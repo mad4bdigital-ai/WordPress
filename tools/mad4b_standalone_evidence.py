@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CI-independent native evidence replayer for exact MAD4B Staging package.
 
-Produces observed five-gate results from executed checks. Never signs,
+Produces observed six-gate results from executed checks. Never signs,
 publishes, deploys, contacts WordPress or claims that repository-controlled
 tests are trusted without independent operator review/isolation.
 """
@@ -19,7 +19,7 @@ import zipfile
 
 import mad4b_standalone_build as build
 
-GATES = ("g9_delivery_contract", "php83_tree_syntax", "canonical_package_receipt",
+GATES = ("g9_delivery_contract", "php74_tree_syntax", "php83_tree_syntax", "canonical_package_receipt",
          "isolated_zip_runtime_integrity", "exact_source_verification")
 CONTRACT = "mad4b.standalone-native-evidence.v1"
 
@@ -59,8 +59,33 @@ def status_from_checks(rows: list[dict]) -> str:
     return "PASS"
 
 
+def php74_syntax(root: Path, php74: str | None) -> dict:
+    """Execute the existing required compatibility gate, never infer PASS."""
+    out = {"result": "BLOCKED", "files_checked": 0, "failures": [],
+           "native_php_version": "unavailable"}
+    binary = shutil.which(php74) if php74 else None
+    if not binary:
+        return out
+    try:
+        v = build.command([binary, "-r", "echo PHP_MAJOR_VERSION,'.',PHP_MINOR_VERSION;"],
+                          root, 15)
+        out["native_php_version"] = v.stdout.strip() if v.returncode == 0 else "unavailable"
+    except (OSError, subprocess.TimeoutExpired):
+        return out
+    if out["native_php_version"] != "7.4":
+        return out
+    lint = []
+    for item in sorted((root / build.PLUGIN).rglob("*.php")):
+        state = "BLOCKED" if item.is_symlink() or not item.is_file() else check_command(
+            [binary, "-l", str(item)], root, 30)
+        lint.append({"name": str(item.relative_to(root)), "state": state})
+    out.update(result=status_from_checks(lint), files_checked=len(lint),
+               failures=[r["name"] for r in lint if r["state"] != "PASS"][:20])
+    return out
+
+
 def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
-             php: str) -> tuple[dict, dict]:
+             php: str, php74: str | None = None) -> tuple[dict, dict]:
     results = {name: "BLOCKED" for name in GATES}
     notes: dict[str, object] = {"contract": CONTRACT, "source_commit_sha": source,
         "archive_sha256": "", "trusted_signer_verified": False,
@@ -85,6 +110,9 @@ def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
     except (build.BuildBlocked, ValueError, KeyError, OSError, zipfile.BadZipFile) as exc:
         notes["blocker"] = type(exc).__name__ if not isinstance(exc, build.BuildBlocked) else str(exc)
         return results, notes
+
+    notes["php74_syntax"] = php74_syntax(root, php74)
+    results["php74_tree_syntax"] = notes["php74_syntax"]["result"]
 
     php_bin = shutil.which(php)
     if not php_bin:
@@ -140,7 +168,7 @@ def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
         build.source_identity(root, source)
     except build.BuildBlocked:
         results["exact_source_verification"] = "FAIL"
-    notes["all_five_gates_pass"] = all(v == "PASS" for v in results.values())
+    notes["all_six_gates_pass"] = all(v == "PASS" for v in results.values())
     notes["gate_results"] = results
     notes["authorizing"] = False
     return results, notes
@@ -154,6 +182,7 @@ def main() -> int:
     ap.add_argument("--receipt", required=True, type=Path)
     ap.add_argument("--output-dir", required=True, type=Path)
     ap.add_argument("--php", default="php")
+    ap.add_argument("--php74", help="Explicit PHP 7.4 CLI for the required compatibility gate")
     args = ap.parse_args()
     root = args.repo_root.resolve(strict=True)
     output = args.output_dir
@@ -164,22 +193,22 @@ def main() -> int:
                       "invalid_exact_head")
         results, notes = evidence(root, args.expected_head,
                                   args.zip.resolve(strict=True), args.receipt.resolve(strict=True),
-                                  args.php)
+                                  args.php, args.php74)
     except (build.BuildBlocked, OSError) as exc:
         raise SystemExit("BLOCKED: " + str(exc)) from exc
     output.mkdir(parents=True, exist_ok=True)
     notes["evidence_state"] = "OBSERVED_NOT_SIGNED"
-    notes["all_five_gates_pass"] = all(v == "PASS" for v in results.values())
-    # The existing offline publisher consumes the five exact keys and a separate
+    notes["all_six_gates_pass"] = all(v == "PASS" for v in results.values())
+    # The existing offline publisher consumes the six exact keys and a separate
     # source-bound evidence bundle. Neither file is a trusted signer signature.
     (output / "GATE-RESULTS.json").write_text(
         json.dumps(results, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     (output / "NATIVE-TEST-EVIDENCE-BUNDLE.json").write_text(
         json.dumps(notes, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"gate_results": results, "evidence": notes["evidence_state"],
-                      "eligible_for_independent_owner_review": notes["all_five_gates_pass"],
+                      "eligible_for_independent_owner_review": notes["all_six_gates_pass"],
                       "staging_certified": False}, sort_keys=True))
-    return 0 if notes["all_five_gates_pass"] else 2
+    return 0 if notes["all_six_gates_pass"] else 2
 
 
 if __name__ == "__main__":
