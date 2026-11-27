@@ -1,0 +1,335 @@
+{
+  "contract": "mad4b.host-worker-source-qualification-observation.v1",
+  "host_worker_suite": {
+    "failed": 0,
+    "passed": 67,
+    "skipped": 0
+  },
+  "live_mutation_performed": false,
+  "manifest_entries_verified": 7,
+  "native_lifecycle_suite": {
+    "failed": 0,
+    "passed": 102,
+    "skipped": 0
+  },
+  "original_authority_verified": false,
+  "php_image": "sha256:9e2a4e9b1704c05cc469fddbf9b0f0f205e2bb13efd249bbad177289ebdc5c7c",
+  "publication_authorized": false,
+  "review": {
+    "component_filter": "release-source-preflight-worker",
+    "components": [
+      {
+        "component_id": "release-source-preflight-worker",
+        "discovery": "SOURCE_CHECKSUM_MANIFEST",
+        "execution_preconditions": {
+          "blockers": [
+            "CREATE_DIRECTORY_NOT_ROOT_PRIVATE",
+            "CREATE_NOT_ADMITTED_V1",
+            "FORMAT_NOT_ADMITTED_V1",
+            "ORIGINAL_REPLACE_VALIDATOR_NOT_QUALIFIED",
+            "OWNER_CLAIM_MISSING",
+            "OWNER_ROOT_NOT_ADMITTED_V1"
+          ],
+          "contract": "mad4b.host-worker-execution-preconditions-review.v1",
+          "execution_authorized": false,
+          "files": [
+            {
+              "action": "REPLACE",
+              "blockers": [
+                "FORMAT_NOT_ADMITTED_V1",
+                "ORIGINAL_REPLACE_VALIDATOR_NOT_QUALIFIED",
+                "OWNER_CLAIM_MISSING",
+                "OWNER_ROOT_NOT_ADMITTED_V1"
+              ],
+              "target": "SHA256SUMS"
+            },
+            {
+              "action": "REPLACE",
+              "blockers": [
+                "OWNER_CLAIM_MISSING",
+                "OWNER_ROOT_NOT_ADMITTED_V1"
+              ],
+              "target": "central_source_identity.py"
+            },
+            {
+              "action": "REPLACE",
+              "blockers": [
+                "OWNER_CLAIM_MISSING",
+                "OWNER_ROOT_NOT_ADMITTED_V1"
+              ],
+              "target": "host_worker.py"
+            },
+            {
+              "action": "CREATE",
+              "blockers": [
+                "CREATE_DIRECTORY_NOT_ROOT_PRIVATE",
+                "CREATE_NOT_ADMITTED_V1",
+                "OWNER_CLAIM_MISSING",
+                "OWNER_ROOT_NOT_ADMITTED_V1"
+              ],
+              "target": "incremental_source_review.py"
+            },
+            {
+              "action": "CREATE",
+              "blockers": [
+                "CREATE_DIRECTORY_NOT_ROOT_PRIVATE",
+                "CREATE_NOT_ADMITTED_V1",
+                "OWNER_CLAIM_MISSING",
+                "OWNER_ROOT_NOT_ADMITTED_V1"
+              ],
+              "target": "persistent_source_review.py"
+            },
+            {
+              "action": "REPLACE",
+              "blockers": [
+                "FORMAT_NOT_ADMITTED_V1",
+                "ORIGINAL_REPLACE_VALIDATOR_NOT_QUALIFIED",
+                "OWNER_CLAIM_MISSING",
+                "OWNER_ROOT_NOT_ADMITTED_V1"
+              ],
+              "target": "policy.json"
+            },
+            {
+              "action": "REPLACE",
+              "blockers": [
+                "OWNER_CLAIM_MISSING",
+                "OWNER_ROOT_NOT_ADMITTED_V1"
+              ],
+              "target": "source_preflight.py"
+            }
+          ],
+          "original_authority_verified": false,
+          "read_only": true,
+          "target_directory_mode": 488
+        },
+        "local_python_imports": {
+          "canonical_source_read.py": [],
+          "central_source_identity.py": [
+            "canonical_source_read.py",
+            "host_worker.py",
+            "source_preflight.py"
+          ],
+          "host_worker.py": [
+            "incremental_source_review.py",
+            "persistent_source_review.py",
+            "source_preflight.py"
+          ],
+          "incremental_source_review.py": [
+            "source_preflight.py"
+          ],
+          "persistent_source_review.py": [
+            "incremental_source_review.py",
+            "source_preflight.py"
+          ],
+          "source_preflight.py": []
+        },
+        "manifest_scope_complete": true,
+        "manifest_sha256": "ffeddab87a0dc87cdab1146dd013d4a8248ca08e4f2f72cd4ec7b969aac456de",
+        "missing_local_dependencies": [],
+        "omitted_members_preserve_live": [],
+        "policy_format_review": {
+          "additional_semantic_review_required": false,
+          "after_sha256": "4a127da07b7ae65221b0b952952285c5d1cd02dfc9192abdb88669dd26b54838",
+          "before_sha256": "cd9a830d6b0f633431b37b6ff3c1acdfe822d3bb886b84ad0402b24da663274b",
+          "budget_changes": {},
+          "contract": "mad4b.worker-policy-format-review.v1",
+          "fixed_invariants_preserved": true,
+          "format_validated": true,
+          "list_changes": {
+            "allowed_sources": {
+              "added": [],
+              "removed": []
+            },
+            "protected_components": {
+              "added": [
+                "plugin/config/central-release-issuer-public.pem",
+                "plugin/config/central-release-issuer-public.pub",
+                "plugin/includes/class-mad4b-scp-host-agent-bridge.php",
+                "plugin/includes/class-mad4b-scp-native-host-source-release-review.php",
+                "plugin/includes/class-mad4b-scp-native-source-release-review.php"
+              ],
+              "removed": []
+            },
+            "protected_path_fragments": {
+              "added": [],
+              "removed": []
+            },
+            "site_specific_paths": {
+              "added": [],
+              "removed": []
+            }
+          },
+          "publication_authorized": false,
+          "read_only": true
+        },
+        "publication_authorized": false,
+        "reviews": [
+          {
+            "contract": "mad4b.native-host-source-lifecycle-review.v1",
+            "files": [
+              {
+                "action": "REPLACE",
+                "blockers": [
+                  "OWNER_ROOT_NOT_ADMITTED_V1",
+                  "OWNER_CLAIM_MISSING",
+                  "FORMAT_NOT_ADMITTED_V1"
+                ],
+                "observed_before": {
+                  "mode": 416,
+                  "sha256": "905ff2e41ca5ace0d9fc7d9f241451a17955ee64d6d5309032e3a4fa3c38d7aa",
+                  "state": "PRESENT"
+                },
+                "owner_id": null,
+                "publication_authorized": false,
+                "source": "ops/release-source-host-v1/SHA256SUMS",
+                "source_sha256": "ffeddab87a0dc87cdab1146dd013d4a8248ca08e4f2f72cd4ec7b969aac456de",
+                "target": "SHA256SUMS"
+              },
+              {
+                "action": "UNCHANGED",
+                "blockers": [
+                  "OWNER_ROOT_NOT_ADMITTED_V1",
+                  "OWNER_CLAIM_MISSING"
+                ],
+                "observed_before": {
+                  "mode": 416,
+                  "sha256": "ae4d4d66ad84641b9f2bfcb3e5b02de97b751cf9c17f944ca311ea426ac59b24",
+                  "state": "PRESENT"
+                },
+                "owner_id": null,
+                "publication_authorized": false,
+                "source": "ops/release-source-host-v1/canonical_source_read.py",
+                "source_sha256": "ae4d4d66ad84641b9f2bfcb3e5b02de97b751cf9c17f944ca311ea426ac59b24",
+                "target": "canonical_source_read.py"
+              },
+              {
+                "action": "REPLACE",
+                "blockers": [
+                  "OWNER_ROOT_NOT_ADMITTED_V1",
+                  "OWNER_CLAIM_MISSING"
+                ],
+                "observed_before": {
+                  "mode": 416,
+                  "sha256": "bab6d0d64d3023b80a871ee032d84f93bfeb98554cbbcc24da4e2a26d50aea16",
+                  "state": "PRESENT"
+                },
+                "owner_id": null,
+                "publication_authorized": false,
+                "source": "ops/release-source-host-v1/central_source_identity.py",
+                "source_sha256": "7d240da6270f86f530208c5b8bac9b8a3712265bef9c7c862e712c48ed96ae7f",
+                "target": "central_source_identity.py"
+              },
+              {
+                "action": "REPLACE",
+                "blockers": [
+                  "OWNER_ROOT_NOT_ADMITTED_V1",
+                  "OWNER_CLAIM_MISSING"
+                ],
+                "observed_before": {
+                  "mode": 488,
+                  "sha256": "d68fef07f27ff06ee88d62e599704e25f89a2bf4b3a14c1f978de19942be2744",
+                  "state": "PRESENT"
+                },
+                "owner_id": null,
+                "publication_authorized": false,
+                "source": "ops/release-source-host-v1/host_worker.py",
+                "source_sha256": "192e2d63dbb54ea22770360a9e3ccf9f92d60c42f7b56bc6ba4cb4081ee6d9be",
+                "target": "host_worker.py"
+              },
+              {
+                "action": "CREATE",
+                "blockers": [
+                  "OWNER_ROOT_NOT_ADMITTED_V1",
+                  "OWNER_CLAIM_MISSING",
+                  "CREATE_NOT_ADMITTED_V1"
+                ],
+                "observed_before": {
+                  "mode": null,
+                  "sha256": null,
+                  "state": "ABSENT"
+                },
+                "owner_id": null,
+                "publication_authorized": false,
+                "source": "ops/release-source-host-v1/incremental_source_review.py",
+                "source_sha256": "90fc653d31458e847c467634c30ccd5ecc8d9df75cac129f1e3e831a3a0a9fbb",
+                "target": "incremental_source_review.py"
+              },
+              {
+                "action": "CREATE",
+                "blockers": [
+                  "OWNER_ROOT_NOT_ADMITTED_V1",
+                  "OWNER_CLAIM_MISSING",
+                  "CREATE_NOT_ADMITTED_V1"
+                ],
+                "observed_before": {
+                  "mode": null,
+                  "sha256": null,
+                  "state": "ABSENT"
+                },
+                "owner_id": null,
+                "publication_authorized": false,
+                "source": "ops/release-source-host-v1/persistent_source_review.py",
+                "source_sha256": "bab5f7699642ba95dd720bdc58a4d3ed952e6d0e630bab7264969f69437020ef",
+                "target": "persistent_source_review.py"
+              },
+              {
+                "action": "REPLACE",
+                "blockers": [
+                  "OWNER_ROOT_NOT_ADMITTED_V1",
+                  "OWNER_CLAIM_MISSING",
+                  "FORMAT_NOT_ADMITTED_V1"
+                ],
+                "observed_before": {
+                  "mode": 416,
+                  "sha256": "cd9a830d6b0f633431b37b6ff3c1acdfe822d3bb886b84ad0402b24da663274b",
+                  "state": "PRESENT"
+                },
+                "owner_id": null,
+                "publication_authorized": false,
+                "source": "ops/release-source-host-v1/policy.json",
+                "source_sha256": "4a127da07b7ae65221b0b952952285c5d1cd02dfc9192abdb88669dd26b54838",
+                "target": "policy.json"
+              },
+              {
+                "action": "REPLACE",
+                "blockers": [
+                  "OWNER_ROOT_NOT_ADMITTED_V1",
+                  "OWNER_CLAIM_MISSING"
+                ],
+                "observed_before": {
+                  "mode": 488,
+                  "sha256": "d200fd358636a70fa7ce32b05aa406597c362f0ac344ab758fd21d539e201097",
+                  "state": "PRESENT"
+                },
+                "owner_id": null,
+                "publication_authorized": false,
+                "source": "ops/release-source-host-v1/source_preflight.py",
+                "source_sha256": "9bb7d5b250e1b1cc1a7701017d0debb4196674342391facd29c550d693e8c45d",
+                "target": "source_preflight.py"
+              }
+            ],
+            "git_commit": "34c3e8bf876a28192efa745169bc9bd1ae9e0811",
+            "mutation_performed": false,
+            "owner_catalog_sha256": "06109284daa49520c523dce6f60279a1998d0cc7f95870df76e0ac84ec86ef8c",
+            "publication_authorized": false,
+            "read_only": true,
+            "requires_lifecycle_contract_revision": true,
+            "target_root": "/opt/mad4b-company-provisioning/bin/release-source-preflight-v1"
+          }
+        ],
+        "scope": "OBSERVATION_ONLY_NOT_ENROLLED",
+        "unreviewed_members": []
+      }
+    ],
+    "contract": "mad4b.host-component-lifecycle-catalog-review.v1",
+    "git_commit": "34c3e8bf876a28192efa745169bc9bd1ae9e0811",
+    "mutation_performed": false,
+    "owner_catalog_sha256": "06109284daa49520c523dce6f60279a1998d0cc7f95870df76e0ac84ec86ef8c",
+    "publication_authorized": false,
+    "read_only": true,
+    "review_sha256": "5320055c32aae15b2e51b787a9ad122ffccc3c37f7ce87266f5a923b886368b6"
+  },
+  "review_reverified": true,
+  "test_runner_sha256": "a8797744ed6e05eddfdb74c5fcdd939aa611e0e5cca429b40e4a40be04311a8a",
+  "tested_source_commit": "34c3e8bf876a28192efa745169bc9bd1ae9e0811"
+}
