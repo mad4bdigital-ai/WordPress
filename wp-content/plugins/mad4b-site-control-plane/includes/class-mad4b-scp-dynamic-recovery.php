@@ -501,6 +501,42 @@ final class MAD4B_SCP_Dynamic_Recovery {
 		$out['suffix_sha256']=$suffix['suffix_sha256'];$out['review_sha256']=hash('sha256',serialize($out));return $out;
 	}
 
+    /** Local journal review only. A checkpoint is not independent proof of
+     * delivery or permission to resume, and a missing intent is not a receipt. */
+    public static function review_native_effect_checkpoint(string $mutation):array {
+        $out=['contract'=>'mad4b.native-effect-checkpoint-review.v1','state'=>'CHECKPOINT_UNQUALIFIED',
+            'authorizing'=>false,'execution_ready'=>false,'mutation_performed'=>false,'blind_retry_allowed'=>false,
+            'restore_available'=>false,'hook_replay_qualified'=>false];
+        if(!current_user_can('manage_options')||!preg_match('/^[a-f0-9-]{36}$/D',$mutation)||
+            !class_exists('MAD4B_SCP_Reversible_Adapter_Mutations')||!class_exists('MAD4B_SCP_Mutation_Manager'))return $out;
+        $g='MAD4B_SCP_Database_Transaction_Guard';
+        if(!is_callable([$g,'assert_no_external_transaction'])||$g::assert_no_external_transaction()!==true)return $out;
+        $row=MAD4B_SCP_Mutation_Manager::get($mutation);
+        if(!is_array($row)||($row['mutation_id']??null)!==$mutation||($row['ability_name']??null)!=='jetengine/update-post-meta'||
+            ($row['target_type']??null)!=='jetengine-post-meta'||!in_array($row['status']??null,['executing','verification_failed'],true)||
+            ($row['after_sha256']??null)!==''||!in_array($row['verification_code']??null,MAD4B_SCP_Reversible_Adapter_Mutations::native_effect_checkpoints(),true))return $out;
+        $raw=$row['rollback_payload']??null;
+        if(!is_string($raw)||strlen($raw)>262144||hash('sha256',$raw)!==($row['rollback_payload_sha256']??null))return $out;
+        $payload=json_decode($raw,true);$p=$payload['storage_preimage']??null;$target=$payload['target']??null;$before=$payload['state']??null;
+        if(($payload['contract']??null)!=='mad4b.rollback.adapter.v1'||($payload['ability']??null)!==$row['ability_name']||
+            !is_array($target)||count($target)!==2||!is_int($id=$target['post_id']??null)||$id<1||!is_string($field=$target['field']??null)||
+            $row['target_id']!==$id.':'.$field||!current_user_can('read_post',$id)||!is_array($before)||count($before)!==2||
+            ($before['exists']??null)!==true||!is_string($before['value']??null)||!is_array($p)||($p['contract']??null)!=='mad4b.scalar-storage-preimage.v1'||
+            ($p['ability']??null)!==$row['ability_name']||($p['storage']??null)!=='jetengine_custom_post_meta'||($p['post_id']??null)!==$id||($p['field']??null)!==$field||
+            ($p['authorizing']??null)!==false||($p['snapshot_certified']??null)!==false||
+            hash('sha256',wp_json_encode($before,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE))!==$row['before_sha256']||($p['native_state_sha256']??null)!==$row['before_sha256'])return $out;
+        $digest=$p['evidence_sha256']??null;unset($p['evidence_sha256']);
+        if(!is_string($digest)||hash('sha256',serialize($p))!==$digest)return $out;
+        if(MAD4B_SCP_Mutation_Manager::get($mutation)!==$row||$g::assert_no_external_transaction()!==true)return $out;
+        $stage=$row['verification_code'];
+        $actions=['native_source_persisted'=>'review_cache_delivery','native_cache_confirmed'=>'review_not_entered_hooks',
+            'native_hooks_entered'=>'review_possible_partial_hook_effects','native_hooks_returned'=>'review_readback_and_effects',
+            'native_hooks_not_required'=>'review_readback'];
+        return array_replace($out,['state'=>'LOCAL_CHECKPOINT_OBSERVED','mutation_id'=>$mutation,'journal_status'=>$row['status'],
+            'checkpoint'=>$stage,'error_code'=>$row['error_code'],'review_next'=>$actions[$stage],
+            'journal_row_sha256'=>hash('sha256',serialize($row)),'reconciliation_required'=>true,'provider_receipt_verified'=>false]);
+    }
+
 	public static function plan(array $input){
 		$operation_id=isset($input['operation_id'])?(string)$input['operation_id']:'';
 		$inspect=self::inspect($operation_id);

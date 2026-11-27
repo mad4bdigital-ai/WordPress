@@ -23,6 +23,10 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 		return is_array( $current ) ? $current : array();
 	}
 
+    public static function native_effect_checkpoints():array {
+        return ['native_source_persisted','native_cache_confirmed','native_hooks_entered','native_hooks_returned','native_hooks_not_required'];
+    }
+
     /** Internal checkpoint for the existing executing journal only. No dispatch,
      * recovery authority, successful terminal status or after-state is minted. */
     public static function checkpoint_native_effect(int $id,string $field,array $preimage,string $stage,?array $lease=null):bool {
@@ -621,10 +625,26 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
         ];
         if ($adapter instanceof MAD4B_SCP_JetEngine_Adapter && $ability_name==='jetengine/update-post-meta' &&
             isset($nativeUncertain[$error_code]) && is_wp_error($error) && $error->get_error_code()===$error_code) {
-            if (1!==self::update_record($mutation_id,['status'=>'verification_failed','after_sha256'=>'',
-                'error_code'=>$error_code,'verification_code'=>$nativeUncertain[$error_code]]))
+            // Preserve a durable stage, if present, rather than overwrite it
+            // with a transient error classification. The error code is separate.
+            global $wpdb;
+            $row=MAD4B_SCP_Mutation_Manager::get($mutation_id);
+            if(!is_array($row)||($row['status']??null)!=='executing'||($row['ability_name']??null)!==$ability_name||
+                ($row['provider']??null)!==$provider||($row['target_type']??null)!==($before['target_type']??null)||
+                ($row['target_id']??null)!==($before['target_id']??null)||($row['before_sha256']??null)!==$before_hash||
+                ($row['after_sha256']??null)!=='')return self::journal_recovery_error($mutation_id,'Native uncertainty journal identity changed.');
+            $stage=$row['verification_code']??'';
+            $checkpoint=in_array($stage,self::native_effect_checkpoints(),true)?$stage:null;
+            if($stage!==''&&$checkpoint===null)return self::journal_recovery_error($mutation_id,'Native uncertainty journal stage is unrecognized.');
+            $table=MAD4B_SCP_Schema::tables()['mutations'];
+            if(1!==$wpdb->update($table,['status'=>'verification_failed','error_code'=>$error_code,
+                'verification_code'=>$checkpoint??$nativeUncertain[$error_code],'updated_at'=>gmdate('Y-m-d H:i:s')],
+                ['mutation_id'=>$mutation_id,'status'=>'executing','verification_code'=>$stage,'before_sha256'=>$before_hash,
+                 'after_sha256'=>'','rollback_payload_sha256'=>$row['rollback_payload_sha256']]))
                 return self::journal_recovery_error($mutation_id,'Native transaction or effect uncertainty could not be recorded.');
             $evidence=self::failure_evidence($mutation_id,$ability_name,$provider,$before,$before_hash,'','verification_failed',false);
+            $evidence['native_effect_checkpoint']=$checkpoint;
+            $evidence['native_failure_classification']=$nativeUncertain[$error_code];
             // Do not make an observed-after hash from a provider declaration.
             if($error_code==='mad4b_jetengine_native_cache_delivery_uncertain')$evidence['cache_delivery_state']='unconfirmed';
             if($error_code==='mad4b_jetengine_native_hooks_uncertain')$evidence['native_hooks_delivery_state']='entered_unconfirmed';

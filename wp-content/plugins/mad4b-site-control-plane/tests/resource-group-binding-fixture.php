@@ -1605,6 +1605,23 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  check(!$step('native_hooks_not_required')&&$step('native_hooks_returned')&&$outside()['verification_code']==='native_hooks_returned','effect checkpoint refuses inconsistent branch and records return');
  $record=MAD4B_SCP_Mutation_Manager::get($mid);
  check($record['status']==='executing'&&$record['after_sha256']===''&&!MAD4B_SCP_Reversible_Adapter_Mutations::can_undo_record($record),'effect checkpoints never mint verified status or undo evidence');
+ $reviewEffect=static fn()=>MAD4B_SCP_Dynamic_Recovery::review_native_effect_checkpoint($mid);
+ $observed=$reviewEffect();
+ check($observed['state']==='LOCAL_CHECKPOINT_OBSERVED'&&$observed['checkpoint']==='native_hooks_returned'&&$observed['review_next']==='review_readback_and_effects','dynamic recovery observes original local checkpoint');
+ check(!$observed['authorizing']&&!$observed['execution_ready']&&!$observed['hook_replay_qualified']&&!$observed['provider_receipt_verified']&&$reviewEffect()===$observed,'checkpoint recovery review stable and nonauthorizing');
+ $actor=get_current_user_id();wp_set_current_user(0);
+ try{check($reviewEffect()['state']==='CHECKPOINT_UNQUALIFIED','checkpoint recovery requires existing operator capability');}finally{wp_set_current_user($actor);}
+ $err=new WP_Error('mad4b_jetengine_native_postcommit_uncertain','synthetic readback uncertainty');
+ $failure=$finalizer->invoke(null,$nativeAdapter,$nativeAbility,$nativeAdapter->provider_key(),$mid,$saved,$beforeHash,$err,$err->get_error_code());
+ $record=MAD4B_SCP_Mutation_Manager::get($mid);
+ check($record['status']==='verification_failed'&&$record['verification_code']==='native_hooks_returned'&&$record['error_code']===$err->get_error_code()&&$record['after_sha256']==='','failure finalization preserves last durable checkpoint separately from error');
+ $evidence=$failure->get_error_data()['mad4b_mutation_evidence'];
+ check($evidence['native_effect_checkpoint']==='native_hooks_returned'&&$evidence['native_failure_classification']==='native_postcommit_readback_unconfirmed'&&!$evidence['restore_available'],'failure evidence distinguishes stage and error without restore');
+ $observed=$reviewEffect();
+ check($observed['state']==='LOCAL_CHECKPOINT_OBSERVED'&&$observed['journal_status']==='verification_failed'&&$observed['checkpoint']==='native_hooks_returned','dynamic recovery reads checkpoint after failure finalization');
+ check($wpdb->update($mutations,['rollback_payload_sha256'=>str_repeat('f',64)],['mutation_id'=>$mid])===1&&$reviewEffect()['state']==='CHECKPOINT_UNQUALIFIED','checkpoint review refuses corrupted rollback envelope');
+ check($wpdb->update($mutations,['rollback_payload_sha256'=>$payloadSha],['mutation_id'=>$mid])===1,'fixture restores original envelope digest');
+ check($external()===$candidateInput['value']&&!MAD4B_SCP_Reversible_Adapter_Mutations::can_undo_record(MAD4B_SCP_Mutation_Manager::get($mid)),'checkpoint review and failure classification leave source unchanged and undo unavailable');
  check($wpdb->delete($mutations,['mutation_id'=>$mid])===1,'effect checkpoint synthetic journal removed');
  $db->reset_found_items_cache();wp_cache_delete($storage->get_cache_key($tour),'jet_engine_custom_tables');
  update_post_meta($tour,'fixture_custom',$original);
