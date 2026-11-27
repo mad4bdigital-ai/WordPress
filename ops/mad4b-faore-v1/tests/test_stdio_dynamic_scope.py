@@ -276,6 +276,41 @@ class BrokerTests(unittest.TestCase):
         self.assertFalse(output['new_jobs_created'])
         self.assertEqual(len(calls),2)
 
+    def test_default_broker_actor_reuses_original_verified_target(self):
+        from types import ModuleType
+        from unittest.mock import Mock
+        module=ModuleType('wpcli_dynamic_actor')
+        target={'container':'php-stage','site_uuid':SITE,
+                'canonical_origin':ORIGIN,'environment':'staging'}
+        discover=Mock(return_value=target)
+        module.enrolled_target=Mock(side_effect=lambda *,discover:discover('staging'))
+        module.resolve_actor=Mock(side_effect=lambda *,target_resolver:
+                                  7 if target_resolver()==target else 0)
+        runner,calls=self.fake(2,1)
+        with patch.dict(sys.modules,{'wpcli_dynamic_actor':module}), \
+             patch.object(sys,'path',list(sys.path)):
+            result=broker_313_readiness.inspect(discover=discover,runner=runner)
+        discover.assert_called_once_with('staging')
+        module.enrolled_target.assert_called_once_with(discover=discover)
+        module.resolve_actor.assert_called_once()
+        self.assertEqual(len(calls),2)
+        self.assertTrue(all(a[4]=='php-stage' for a in calls))
+        self.assertFalse(result['mutation_performed'])
+
+    def test_default_broker_scope_denial_stops_before_actor_and_queue(self):
+        from types import ModuleType
+        from unittest.mock import Mock
+        module=ModuleType('wpcli_dynamic_actor')
+        module.enrolled_target=Mock(side_effect=RuntimeError('HOST_SCOPE_SITE_PROFILE_MISMATCH'))
+        module.resolve_actor=Mock()
+        runner,calls=self.fake()
+        with patch.dict(sys.modules,{'wpcli_dynamic_actor':module}), \
+             patch.object(sys,'path',list(sys.path)):
+            with self.assertRaisesRegex(RuntimeError,'HOST_SCOPE_SITE_PROFILE_MISMATCH'):
+                broker_313_readiness.inspect(runner=runner)
+        module.resolve_actor.assert_not_called()
+        self.assertEqual(calls,[])
+
     def test_invalid_broker_contract_is_refused(self):
         runner,_=self.fake(correct=False)
         with self.assertRaisesRegex(RuntimeError,'CONTRACT_UNVERIFIED'):

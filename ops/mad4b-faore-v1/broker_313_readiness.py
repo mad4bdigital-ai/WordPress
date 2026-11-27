@@ -30,10 +30,14 @@ def inspect(*, discover: Callable = central_target,
             runner: Callable = run) -> dict:
     if actor_resolver is None:
         sys.path.insert(0, '/opt/mad4b-company-transport')
-        from wpcli_dynamic_actor import resolve_actor as enrolled_actor
-        actor_resolver = enrolled_actor
-    target = discover('staging')
-    actor = actor_resolver()
+        from wpcli_dynamic_actor import enrolled_target, resolve_actor
+        # Resolve through the original root-scope and live profile checks
+        # exactly once. Actor readback independently rechecks that identity.
+        target = enrolled_target(discover=discover)
+        actor = resolve_actor(target_resolver=lambda: target)
+    else:
+        target = discover('staging')
+        actor = actor_resolver()
     pending = _bounded_cli(target['container'], actor,
                            ['broker', 'pending', '--limit=10'], runner=runner)
     claimed = _bounded_cli(target['container'], actor,
