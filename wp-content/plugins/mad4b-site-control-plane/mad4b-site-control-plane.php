@@ -584,6 +584,8 @@ require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-dependency-impact-graph.p
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-operation-registry.php';
 // Source-only bounded catalog review; never installs or activates a Provider.
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-native-source-release-review.php';
+// Preserve historical Host ticket validation and deny-only Ability; no execution authority.
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-native-host-source-release-review.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-semantic-intent-router.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-operation-pipeline.php';
 // Company-specific inventory/readback abilities are owned by the Company Management Add-on.
@@ -917,6 +919,7 @@ if ( ! $mad4b_passive_admin_read || '' !== $mad4b_diagnostic_catalog_target ) {
 	MAD4B_SCP_Dependency_Impact_Graph::boot();
 	MAD4B_SCP_Operation_Registry::boot();
 	MAD4B_SCP_Native_Source_Release_Review::boot();
+	MAD4B_SCP_Native_Host_Source_Release_Review::boot();
 	MAD4B_SCP_Company_Code_Reconciliation::boot();
 	MAD4B_SCP_Operation_Pipeline::boot();
 	MAD4B_SCP_Provider_Autopilot::boot();
