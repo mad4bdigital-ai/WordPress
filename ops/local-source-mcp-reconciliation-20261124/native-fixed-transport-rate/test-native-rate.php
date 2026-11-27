@@ -66,7 +66,7 @@ $meta[40]['trans_to_term_id']=['2'];$meta[40]['source_post_id']=[10,20];ck($runS
 require dirname(__DIR__,3).'/wp-content/plugins/mad4b-pricing-registry/tools/geographic-line-schema-preflight.php';
 $schema=MAD4B_Geographic_Line_Schema_Preflight_V1::class;
 $fields=[['name'=>'source_post_id','type'=>'posts','id'=>1],['name'=>'trans_from_term_id','type'=>'select','is_multiple'=>true,'id'=>2],['name'=>'trans_to_term_id','type'=>'select','is_multiple'=>true,'id'=>3]];
-$p=$schema::rate_plan($fields,['train_line','shared-vehicle-lines']);ck($p['new_count']===10&&array_slice($p['fields'],0,3)===$fields&&!$p['fields'][3]['is_multiple'],'rate schema preserves existing source and endpoints');
+$p=$schema::rate_plan($fields,['train_line','shared-vehicle-lines']);ck($p['new_count']===11&&array_slice($p['fields'],0,3)===$fields&&!$p['fields'][3]['is_multiple'],'rate schema preserves existing source and endpoints');
 ck($schema::rate_plan($p['fields'],['train_line','shared-vehicle-lines'])['state']==='already_present','rate scope schema idempotent');
 $p['fields'][3]['is_multiple']=true;ck(is_wp_error($schema::rate_plan($p['fields'],['train_line','shared-vehicle-lines'])),'incompatible rate scope field rejected');
 

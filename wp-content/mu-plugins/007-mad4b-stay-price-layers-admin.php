@@ -67,7 +67,8 @@ final class MAD4B_Stay_Layers_Admin_V1 {
             (string)($savedCost['source_reference']??''));
         if($unit)self::choice('Minor cost treatment (supplier reference, not selling policy)','minor_cost_treatment',
             (string)($savedCost['minor_cost_treatment']??'unconfigured'),
-            ['unconfigured'=>'Not established','included_in_unit_cost'=>'Children / infants included in the documented unit acquisition cost']);
+            ['unconfigured'=>'Not established','included_in_unit_cost'=>'Children / infants included in the documented unit acquisition cost','supplier_age_factors'=>'Documented adult-based person cost with age factors']);
+        if($unit)self::field('Supplier age-cost policy (JSON; dates and age bands, factor_bps: 10000 = 100%)','minor_age_cost_policy',isset($savedCost['minor_age_cost_policy'])?wp_json_encode($savedCost['minor_age_cost_policy']):'');
         echo '<p><small>This is a private acquisition-cost record. The amount is NOT written to public Starting From fields or to Property Rates; it cannot confirm inventory or approve checkout.</small></p>';
         $legacyKey=$unit?'unit_start_price':'prop_start_price';
         $legacy=(string)get_post_meta($id,$legacyKey,true);
@@ -215,8 +216,14 @@ final class MAD4B_Stay_Layers_Admin_V1 {
         if(!array_key_exists($basis,self::basis()))return;
         if(strlen($reference)>180)return;
         $minor=self::post_string('minor_cost_treatment')??'unconfigured';
-        if(!in_array($minor,['unconfigured','included_in_unit_cost'],true))return;
+        if(!in_array($minor,['unconfigured','included_in_unit_cost','supplier_age_factors'],true))return;
         if($minor==='included_in_unit_cost'&&($post->post_type!=='units'||!in_array($basis,['per_room_night','per_cabin_night'],true)||trim(sanitize_text_field($reference))===''))return;
+        $agePolicy=null;
+        if($minor==='supplier_age_factors'){
+            $raw=self::post_string('minor_age_cost_policy');
+            if($post->post_type!=='units'||$basis!=='per_person_night'||trim(sanitize_text_field($reference))===''||!is_string($raw)||strlen($raw)>12000||!class_exists('MAD4B_Generic_Cost_Composition_V1',false))return;
+            $agePolicy=MAD4B_Generic_Cost_Composition_V1::supplierAgePolicy(json_decode($raw,true,16));if(is_wp_error($agePolicy))return;
+        }
         $current=get_post_meta($id,'_mad4b_direct_cost_v1',true);
         $record=[
            'contract'=>'mad4b.private-direct-acquisition-cost.v1',
@@ -227,11 +234,12 @@ final class MAD4B_Stay_Layers_Admin_V1 {
            'cost_certified'=>false,
            'retail_quote_authorized'=>false
         ];
+        if($agePolicy!==null)$record['minor_age_cost_policy']=$agePolicy;
         if(is_array($current)&&
            (string)($current['amount']??'')===$amount &&
            (string)($current['currency']??'')===$currency &&
            (string)($current['price_unit']??'')===$basis &&
-           (string)($current['source_reference']??'')===$reference&&($current['minor_cost_treatment']??'unconfigured')===$minor)return;
+           (string)($current['source_reference']??'')===$reference&&($current['minor_cost_treatment']??'unconfigured')===$minor&&($current['minor_age_cost_policy']??null)===$agePolicy)return;
         update_post_meta($id,'_mad4b_direct_cost_v1',$record);
     }
     public static function save_rate(int $id,WP_Post $post):void {

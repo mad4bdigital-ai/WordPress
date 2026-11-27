@@ -421,6 +421,7 @@ function renderReport(data){
       if(reference){
         cell.append(el('p','mad4b-pcl-note',String(reference.status||'').replaceAll('_',' ')));
         if(reference.unit_allocation)cell.append(el('p','mad4b-pcl-note','Planning allocation: '+reference.unit_allocation.assignments.map(x=>String(x.adults)+'A / '+String(x.children||0)+' minors').join(' + ')+' · '+reference.unit_allocation.unit_count+' '+(entry.family_room_reference?'rooms':'cabins')+' · stock unverified'));
+        if(Number.isInteger(reference.adult_equivalent_bps))cell.append(el('p','mad4b-pcl-note','Supplier cost: '+String(reference.adult_equivalent_bps/10000)+' adult equivalents · '+(reference.minor_cost_factors||[]).map(x=>String(x.category)+' '+String(x.factor_bps/100)+'%').join(' · ')+' · source validity '+String(reference.minor_policy_valid_from||reference.valid_from)+' → '+String(reference.minor_policy_valid_to||reference.valid_to)));
         if(reference.service_date)cell.append(el('p','mad4b-pcl-note','Service date: '+String(reference.service_date)));
         const unit=reference.unit_reference||reference.planning_unit_reference;
         if(unit?.amount!=null)cell.append(el('p','mad4b-pcl-note',String(unit.amount)+' '+String(unit.currency||'')+' / '+String(unit.price_unit||unit.unit||'')+' · reference only'));

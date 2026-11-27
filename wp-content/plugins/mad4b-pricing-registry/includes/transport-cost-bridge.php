@@ -148,6 +148,16 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    if(!class_exists('MAD4B_Generic_Cost_Composition_V1',false))return new WP_Error('rail_cost_composition_missing');
    $c=MAD4B_Generic_Cost_Composition_V1::class;$cur=$m('currency');if(!in_array($cur,$c::CUR,true))continue;
    $basis=null;$allocation=null;$qty=$adults;
+   if($mixed&&in_array($m('pricing_type'),['person','per_person'],true)&&in_array($m('trans_inventory_model'),['seat','ticket'],true)&&$cabins!==null&&$m('trans_rail_minor_cost_treatment_v1')==='supplier_age_factors'){
+    $cap=$c::number($m('trans_rail_cabin_max_adults_v1'),1,60);$total=$c::number($m('trans_rail_cabin_max_occupancy_v1'),1,60);
+    if(!$cap||!$total||$total<$cap)continue;
+    $party=['adults'=>$adults,'children'=>$minors['children']??null,'infants'=>$minors['infants']??null];$scenario=(array)($minors['scenario']??[]);
+    $allocation=$c::mixedStayAllocation($source,0,$id,$party,$cabins,$total,$date,$scenario,'transportation',$cap);if(is_wp_error($allocation))continue;
+    $raw=$m('trans_rail_minor_age_cost_policy_v1');if(!is_string($raw)||strlen($raw)>12000)continue;
+    $weighted=$c::supplierAgeCost(['minor_cost_treatment'=>'supplier_age_factors','source_reference'=>$m('trans_source_row_key'),'price_unit'=>'per_person_trip','currency'=>$cur,'amount'=>$m('trans_cost_amount'),'minor_age_cost_policy'=>json_decode($raw,true,16)],$party,$allocation,$scenario,1,$date);
+    if(is_wp_error($weighted))continue;
+    $matches[]=array_replace($weighted,['status'=>'rail_dated_sector_cost_reference_only','rate_id'=>$id,'line_id'=>$canonical,'segment_identity'=>$seg['segment_identity'],'cabin_class'=>$class,'quantity'=>null,'price_unit'=>'per_person_trip','unit_allocation'=>$allocation,'unit_reference'=>['amount'=>$m('trans_cost_amount'),'currency'=>$cur,'price_unit'=>'per_person_trip'],'valid_from'=>$from,'valid_to'=>$to,'minor_policy_valid_from'=>$weighted['valid_from'],'minor_policy_valid_to'=>$weighted['valid_to']]);continue;
+   }
    if(!$mixed&&in_array($m('pricing_type'),['person','per_person'],true)&&in_array($m('trans_inventory_model'),['seat','ticket'],true))$basis='per_person_trip';
    elseif(in_array($m('pricing_type'),['cabin','per_cabin'],true)&&$m('trans_inventory_model')==='cabin'&&$cabins!==null){
     $capacity=$c::number($m('trans_rail_cabin_max_adults_v1'),1,60);if(!$capacity)continue;

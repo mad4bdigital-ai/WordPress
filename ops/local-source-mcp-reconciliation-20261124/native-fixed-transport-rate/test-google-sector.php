@@ -273,3 +273,27 @@ $meta[42]['trans_rail_minor_cost_treatment_v1']='unconfigured';ck($pre::nonHotel
 $meta[42]=$railRate;ck($pre::nonHotelReference(70,90,$trainStage,$trainBinding,$railMixed)['reference_cost']===null,'adult seat fare not used for mixed party');
 
 $v=$generic::native($j,array_replace($familyCtx,['adults'=>3]),$fx,false);ck(!$v['lines']&&in_array('family-hotel:family_room_context_mismatch',$v['blockers'],true),'family room references cannot be reused for another party');
+
+// Supplier acquisition factors are deliberately different from retail factors.
+$supplierPolicy=['valid_from'=>'2026-12-13','valid_to'=>'2026-12-15','bands'=>[['category'=>'child','min_age'=>2,'max_age'=>11.99,'factor_bps'=>7500],['category'=>'infant','min_age'=>0,'max_age'=>1.99,'factor_bps'=>0]]];
+$meta[65]['_mad4b_direct_cost_v1']=array_replace($meta[65]['_mad4b_direct_cost_v1'],['amount'=>'70','price_unit'=>'per_person_night','minor_cost_treatment'=>'supplier_age_factors','minor_age_cost_policy'=>$supplierPolicy]);
+$v=$cruisePreview($cruiseStage,$cb,$mixed);ck($v['reference_cost']==577.5&&$v['adult_equivalent_bps']===27500&&$v['minor_cost_factors'][0]['factor_bps']===7500,'cruise supplier cost factors independent of retail 50 percent');
+$h=$generic::familyRoomReference(64,65,$mixed,1,3,'2026-12-13',$ageScenario);ck($h['reference_cost']==577.5&&$h['source_total_minor']===57750,'hotel uses same weighted source cost and exact rounding');
+$meta[65]['_mad4b_direct_cost_v1']['minor_age_cost_policy']['valid_to']='2026-12-14';ck($cruisePreview($cruiseStage,$cb,$mixed)['status']==='supplier_age_cost_date_uncovered','supplier window covers every night');
+$meta[65]['_mad4b_direct_cost_v1']['minor_age_cost_policy']=$supplierPolicy;
+$meta[65]['_mad4b_direct_cost_v1']['minor_age_cost_policy']['bands'][0]['min_age']=8;ck($cruisePreview($cruiseStage,$cb,$mixed)['status']==='supplier_age_cost_band_missing','age gap is not silently free');
+$meta[65]['_mad4b_direct_cost_v1']['minor_age_cost_policy']=$supplierPolicy;
+$bad=$supplierPolicy;$bad['bands'][]=['category'=>'child','min_age'=>7,'max_age'=>9,'factor_bps'=>10000];ck(is_wp_error($generic::supplierAgePolicy($bad)),'overlapping supplier bands rejected');
+$bad=$supplierPolicy;$bad['bands'][0]['factor_bps']=-1;ck(is_wp_error($generic::supplierAgePolicy($bad)),'negative factor rejected');
+$bad=$supplierPolicy;$bad['bands'][0]['factor_bps']='7500';ck(is_wp_error($generic::supplierAgePolicy($bad)),'factor type must be explicit integer');
+$bad=$supplierPolicy;$bad['valid_from']='2026-02-30';ck(is_wp_error($generic::supplierAgePolicy($bad)),'invalid calendar date rejected');
+$meta[65]['_mad4b_direct_cost_v1']['minor_age_cost_policy']['bands'][0]['factor_bps']=10000;$v=$cruisePreview($cruiseStage,$cb,$mixed);ck($v['reference_cost']==630,'full adult child cost permitted when supplier states it');
+$meta[65]['_mad4b_direct_cost_v1']['minor_age_cost_policy']['bands'][0]['factor_bps']=0;$v=$cruisePreview($cruiseStage,$cb,$mixed);ck($v['reference_cost']==420,'explicit free child cost permitted');
+
+$meta[42]=array_replace($railRate,['trans_rail_cabin_max_adults_v1'=>'2','trans_rail_cabin_max_occupancy_v1'=>'3','trans_rail_minor_cost_treatment_v1'=>'supplier_age_factors','trans_rail_minor_age_cost_policy_v1'=>json_encode($supplierPolicy),'trans_source_row_key'=>'fixture:rail-age','trans_cost_amount'=>'90']);$rate_ids=[42];
+$v=$pre::nonHotelReference(70,90,$trainStage,$trainBinding,$railMixed);ck($v['reference_cost']==247.5&&$v['adult_equivalent_bps']===27500&&$v['rate_id']===42,'rail exact dated adult-based fare uses original supplier factor math');
+$meta[42]['trans_rail_minor_age_cost_policy_v1']=json_encode(array_replace($supplierPolicy,['valid_to'=>'2026-12-12']));ck($pre::nonHotelReference(70,90,$trainStage,$trainBinding,$railMixed)['reference_cost']===null,'expired rail minor fare policy not substituted');
+$meta[42]['trans_rail_minor_age_cost_policy_v1']=json_encode($supplierPolicy);$meta[42]['trans_rail_cabin_max_occupancy_v1']='2';ck($pre::nonHotelReference(70,90,$trainStage,$trainBinding,$railMixed)['reference_cost']===null,'rail age fare cannot bypass cabin capacity');
+
+$allocation=$generic::mixedStayAllocation(64,65,0,$mixed,1,3,'2026-12-13',$ageScenario);$wrongScenario=$ageScenario;$wrongScenario['assignments'][0]['child_ages']=[8];
+ck(is_wp_error($generic::supplierAgeCost($meta[65]['_mad4b_direct_cost_v1'],$mixed,$allocation,$wrongScenario,3,'2026-12-13')),'weighted cost bound to exact validated age allocation');

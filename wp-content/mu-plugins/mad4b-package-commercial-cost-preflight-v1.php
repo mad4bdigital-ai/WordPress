@@ -171,6 +171,15 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
                 if(($cost['source_contract']??null)!=='mad4b.private-direct-acquisition-cost.v1'||!is_array($savedCost)||($savedCost['contract']??null)!=='mad4b.private-direct-acquisition-cost.v1'||($savedCost['minor_cost_treatment']??null)!=='included_in_unit_cost'||!is_string($savedCost['source_reference']??null)||trim($savedCost['source_reference'])==='')return array_replace($out,['status'=>'cruise_minor_acquisition_cost_policy_required']);
                 $out['minor_cost_treatment']='included_in_unit_cost';
             }
+        }elseif($mixed&&$basis==='per_person_night'){
+            $cabins=$g::number($hotel['cruise_cabins']??null,1,30);$savedCost=$unit?get_post_meta($unit,'_mad4b_direct_cost_v1',true):null;
+            if(!$unit||!$cabins||$cost['source']!=='unit_direct'||($cost['source_contract']??null)!=='mad4b.private-direct-acquisition-cost.v1'||!is_array($savedCost)||!function_exists('abk_meta'))return array_replace($out,['status'=>'cruise_party_cabin_policy_required']);
+            $capacity=$g::number(abk_meta($unit,'max_occupancy'),1,60);if(!$capacity)return array_replace($out,['status'=>'cruise_cabin_capacity_required']);
+            $scenario=(array)($hotel['cruise_age_allocation']??[]);$allocation=$g::mixedStayAllocation($id,$unit,0,$party,$cabins,$capacity,$date,$scenario);
+            if(is_wp_error($allocation))return array_replace($out,['status'=>$allocation->get_error_code()]);
+            $weighted=$g::supplierAgeCost($savedCost,$party,$allocation,$scenario,$nights,$date);
+            if(is_wp_error($weighted))return array_replace($out,['status'=>$weighted->get_error_code(),'unit_allocation'=>$allocation]);
+            return array_replace($out,$weighted,['status'=>'cruise_supplier_age_cost_reference_only','unit_allocation'=>$allocation,'meal_plan_verified'=>false,'date_coverage_verified'=>false]);
         }elseif($mixed)return array_replace($out,['status'=>'cruise_party_cabin_policy_required']);
         elseif($basis!=='per_person_night')return array_replace($out,['status'=>'cruise_explicit_cabin_or_trip_basis_required']);
         $qty=$g::quantity(['quantity_source'=>'basis'],$basis,$party);
