@@ -10,6 +10,7 @@ final class MAD4B_Geographic_Route_Registry_V1 {
  const LINES=['train_line'=>['rail','train_line_','trans_train_line_id'],'shared-vehicle-lines'=>['road','shared-vehicle-line_','trans_shared_vehicle_line_id'],'shared-shuttle-lines'=>['road','shared-vehicle-line_','trans_shared_vehicle_line_id']];
  const POINTS_FIELD='route_points_v1';
  const LINKS_FIELD='trans_route_line_ids_v1';
+ const RATE_LINE_FIELD='trans_route_line_id_v1';
  const POINTS=['station'=>['stations','station_map_location'],'property'=>['properties','property_map'],'tour_origin'=>['tours-and-activities','tour_origin_address'],'destination'=>['destinations','google_location']];
  private static function id($v):int {return (is_int($v)||is_string($v)&&ctype_digit($v))&&(int)$v>0?(int)$v:0;}
  private static function canonical(int $id,string $type):int {
@@ -151,6 +152,15 @@ final class MAD4B_Geographic_Route_Registry_V1 {
   }
   if(array_diff_key($legacy,$refs))return new WP_Error('geographic_transportation_legacy_line_conflict');
   return array_values($refs);
+ }
+ /** Resolve a directional sector only on a line actually linked to this published service. */
+ public static function transportation_segment(int $id,int $line,array $from,array $to):array|WP_Error {
+  if(get_post_type($id)!=='transportations'||get_post_status($id)!=='publish')return new WP_Error('geographic_transportation_not_published');
+  $refs=self::line_references($id);if(is_wp_error($refs))return $refs;
+  $canonical=self::canonical_line_id($line);if(!$canonical||!in_array($canonical,array_map([self::class,'canonical_line_id'],$refs),true))return new WP_Error('geographic_transportation_line_not_linked');
+  foreach($refs as $ref){if(self::canonical_line_id($ref)!==$canonical)continue;$linked=self::line($ref);if(is_wp_error($linked))return $linked;}
+  $r=self::segment($line,$from,$to);if(is_wp_error($r))return $r;
+  return $r+['transportation_id'=>$id,'segment_identity'=>'line:'.$canonical.':'.$r['origin']['identity'].'>'.$r['destination']['identity'],'intermediate_point_count'=>count($r['points'])-2];
  }
  public static function transportation_lines(int $id):array|WP_Error {
   if(get_post_type($id)!=='transportations'||get_post_status($id)!=='publish')return new WP_Error('geographic_transportation_not_published');

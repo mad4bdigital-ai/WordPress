@@ -227,7 +227,7 @@ final class MAD4B_Transport_Package_Workflow_V1 {
    }
    $row['transport_ids']=array_values($ids);
    $out[]=$row;
-   $joins[$key]=['join'=>$validated['join'],'ids'=>$ids,'day_offset'=>$validated['day_offset']];
+   $joins[$key]=['join'=>$validated['join'],'ids'=>$ids,'day_offset'=>$validated['day_offset'],'origin_term_id'=>$validated['origin_term_id'],'destination_term_id'=>$validated['destination_term_id'],'return_to_origin'=>$validated['return_to_origin']];
   }
   return ['stages'=>$out,'selected'=>array_keys($selected),'joins'=>$joins];
  }
@@ -250,6 +250,7 @@ final class MAD4B_Transport_Package_Workflow_V1 {
     if(!in_array($id,$group['ids'],true))continue;
     $validKey=$group['join']==='OR'?$stage:$stage.'_'.$id;
     if($key===$validKey){
+     if(array_key_exists('route_line_id',$line)&&(!empty($group['return_to_origin'])||!MAD4B_Transport_Cost_Bridge_V1::same_segment_terms($line,$group,'origin_term_id','destination_term_id')))return new WP_Error('transport_package_cost_stage_segment_mismatch');
      if(isset($line['day_offset'])&&(string)$line['day_offset']!==(string)$group['day_offset'])return new WP_Error('transport_package_cost_stage_day_mismatch');
      $line['day_offset']=$group['day_offset'];$belongs=true;break;}
    }
