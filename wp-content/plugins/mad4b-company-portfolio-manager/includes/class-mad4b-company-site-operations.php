@@ -19,6 +19,71 @@ final class MAD4B_Company_Site_Operations_V1 {
     ];
     const MAX_ITEMS = 100;
     const AGE = 7200;
+    const ABILITY='mad4b/company-authority-inspection';
+    private static $authority_registration=null;
+    public static function registration_matches():bool {
+        return self::central()&&is_object(self::$authority_registration)
+            &&function_exists('wp_get_ability')&&wp_get_ability(self::ABILITY)===self::$authority_registration;
+    }
+    public static function authority_read_permission():bool {
+        return self::owner()&&is_user_logged_in()
+            &&class_exists('MAD4B_SCP_Policy',false)
+            &&MAD4B_SCP_Policy::can_read()===true&&MAD4B_SCP_Policy::can_admin()===true;
+    }
+    /** Read the exact target and its latest existing diagnostic; never queue an operation. */
+    public static function authority_inspection($input=[]){
+        if(!self::authority_read_permission())return self::deny('authority_read_denied');
+        if(!is_array($input)||array_diff(array_keys($input),['company','environment'])
+            ||!is_string($input['company']??null)||!is_string($input['environment']??null))
+            return self::deny('authority_input_invalid');
+        $plan=self::plan($input['company'],$input['environment'],'site.authority.inspect');
+        $latest=null;
+        if(isset($plan['plan_sha256'])){
+            foreach(self::rows() as $r){
+                if(!is_array($r)||($r['operation']??null)!=='site.authority.inspect'
+                    ||($r['company_code']??null)!==$plan['company_code']
+                    ||($r['environment']??null)!==$plan['environment']
+                    ||($r['site_uuid']??null)!==$plan['site_uuid']
+                    ||($r['canonical_origin']??null)!==$plan['canonical_origin']
+                    ||($r['plan_sha256']??null)!==$plan['plan_sha256'])continue;
+                if($latest===null||(int)($r['requested_epoch']??0)>(int)($latest['requested_epoch']??0))$latest=$r;
+            }
+        }
+        $summary=null;$fresh=false;$state=$latest['state']??'NOT_CHECKED';
+        if($latest!==null&&$state==='QUEUED'&&(int)($latest['expires_epoch']??0)<time())$state='EXPIRED';
+        if($state==='COMPLETED'&&in_array($latest['result_contract']??null,
+            ['mad4b.company-site.authority-readback.v1','mad4b.company-site.remote-authority-readback.v1'],true)
+            &&is_string($latest['evidence_sha256']??null)&&preg_match('/^[a-f0-9]{64}$/D',$latest['evidence_sha256'])){
+            $diag=self::receipt_diagnostic((array)($latest['diagnostic']??[]));
+            if(is_array($diag)&&isset($diag['authority_summary'])){
+                $summary=$diag['authority_summary'];
+                $finished=strtotime((string)($latest['finished_at']??''));
+                $fresh=$finished!==false&&$finished<=time()&&$finished>=time()-self::AGE;
+            }
+        }
+        return ['contract'=>'mad4b.company.authority-inspection.v1','plan'=>$plan,
+            'latest_state'=>$state,'summary'=>$summary,'summary_fresh'=>$fresh,
+            'request_id'=>$latest['request_id']??null,
+            'observed_at'=>$latest['finished_at']??null,
+            'read_only'=>true,'execution_ready'=>false,'authorization_conferred'=>false,'mutation_performed'=>false];
+    }
+    /** Discover the existing workflow only when this Addon owns its read registration. */
+    public static function project_authority_operation($rows){
+        if(!is_array($rows)||!self::registration_matches())return $rows;
+        $id='company_site_authority_inspection';
+        if(array_key_exists($id,$rows))return $rows;
+        $rows[$id]=['feature_id'=>'company-authority-management',
+            'capability_tags'=>['company','authority','agent','agent-grant','runtime-gates','approval-ticket','inspection','readback'],
+            'provider'=>'mad4b-company-portfolio-manager','registrar_id'=>'mad4b-company-portfolio-manager',
+            'source_plugin'=>'mad4b-company-portfolio-manager','trust_class'=>'informational',
+            'remote_ability'=>self::ABILITY,'status_ability'=>self::ABILITY,
+            'local_surface'=>'wp-admin:Company Manager/Site Operations/Authority Management',
+            'authority_surface'=>'mad4b-read','executor'=>'wordpress_native',
+            'remote_mode'=>'existing_exact_site_plan_and_receipt_read_only',
+            'remote_caller_role'=>'owner','production_policy'=>'deny','human_decision_required'=>false];
+        return $rows;
+    }
+
     private static function central():bool {
         return class_exists('MAD4B_Company_Portfolio_Manager_V1',false)
             && MAD4B_Company_Portfolio_Manager_V1::staging()
@@ -241,6 +306,8 @@ final class MAD4B_Company_Site_Operations_V1 {
             $r['evidence_sha256']=$result_hash;$r['result_contract']=$result_contract;
             $r['host_local_only']=!str_starts_with($result_contract,'mad4b.company-site.remote-');
             $r['original_313_certified']=false;
+            if($r['operation']==='site.authority.inspect'&&$state==='COMPLETED'
+                &&!isset($diagnostic['authority_summary']))return ['state'=>'RECEIPT_DIAGNOSTIC_INVALID'];
             if($diagnostic){
                 $safe=self::receipt_diagnostic($diagnostic);
                 if($safe===null)return ['state'=>'RECEIPT_DIAGNOSTIC_INVALID'];
@@ -349,6 +416,21 @@ final class MAD4B_Company_Site_Operations_V1 {
     }
     public static function abilities():void {
         if(!self::central() || !function_exists('wp_register_ability'))return;
+        if(function_exists('wp_has_ability')&&!wp_has_ability(self::ABILITY)){
+            self::$authority_registration=wp_register_ability(self::ABILITY,[
+                'label'=>'Company Authority Inspection',
+                'description'=>'Read exact company and environment authority inspection plan and existing diagnostic receipt. No execution, grant or policy change.',
+                'category'=>'mad4b-read','permission_callback'=>[__CLASS__,'authority_read_permission'],
+                'execute_callback'=>[__CLASS__,'authority_inspection'],
+                'input_schema'=>['type'=>'object','properties'=>[
+                    'company'=>['type'=>'string','maxLength'=>48],
+                    'environment'=>['type'=>'string','enum'=>['staging','production']]],
+                    'required'=>['company','environment'],'additionalProperties'=>false],
+                'output_schema'=>['type'=>'object','additionalProperties'=>true],
+                'meta'=>['public'=>false,'show_in_rest'=>false,'mcp'=>['public'=>false,'type'=>'tool','surface'=>'read'],
+                    'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]]
+            ]);
+        }
         $defs=[
             'mad4b/company-site-operation-plan'=>[
                 'required'=>['company','environment','operation'],
@@ -383,6 +465,7 @@ final class MAD4B_Company_Site_Operations_V1 {
         if(!self::central())return;
         add_action('rest_api_init',[__CLASS__,'rest']);
         add_action('wp_abilities_api_init',[__CLASS__,'abilities'],39);
+        add_filter('mad4b_scp_remote_operation_catalog',[__CLASS__,'project_authority_operation'],30);
         if(is_admin()){
             require_once __DIR__.'/class-mad4b-company-site-operations-dashboard.php';
             add_action('admin_menu',[__CLASS__,'menu'],50);
