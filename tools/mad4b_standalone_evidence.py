@@ -111,6 +111,16 @@ def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
         notes["blocker"] = type(exc).__name__ if not isinstance(exc, build.BuildBlocked) else str(exc)
         return results, notes
 
+    # The Python contract gate is independent of the PHP runner. Preserve
+    # an observed contract failure even when PHP is missing or incompatible.
+    g9 = root / build.PLUGIN / "tests/g9-delivery-contract.py"
+    checks = [{"name": "g9-delivery-contract.py",
+               "state": check_command([sys.executable, str(g9)], root, 180)
+               if g9.is_file() else "BLOCKED"}]
+    notes["checks"] = checks
+    if checks[0]["state"] == "FAIL":
+        results["g9_delivery_contract"] = "FAIL"
+
     notes["php74_syntax"] = php74_syntax(root, php74)
     results["php74_tree_syntax"] = notes["php74_syntax"]["result"]
 
@@ -139,11 +149,6 @@ def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
                             "failures": [row["name"] for row in lint if row["state"] != "PASS"][:20]}
 
     # Named native fixtures must actually execute; their mere presence is not evidence.
-    checks = []
-    g9 = root / build.PLUGIN / "tests/g9-delivery-contract.py"
-    checks.append({"name": "g9-delivery-contract.py",
-                   "state": check_command([sys.executable, str(g9)], root, 180)
-                   if g9.is_file() else "BLOCKED"})
     for filename in build.TESTS:
         fixture = root / build.PLUGIN / "tests" / filename
         checks.append({"name": filename,
@@ -234,6 +239,7 @@ def main() -> int:
     notes["evidence_state"] = "OBSERVED_NOT_SIGNED"
     notes["technical_release_review"] = qualification(results, notes)
     notes["all_six_gates_pass"] = all(v == "PASS" for v in results.values())
+    notes["gate_results"] = dict(results)
     # The existing offline publisher consumes the six exact keys and a separate
     # source-bound evidence bundle. Neither file is a trusted signer signature.
     (output / "GATE-RESULTS.json").write_text(

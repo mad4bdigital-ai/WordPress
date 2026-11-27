@@ -259,3 +259,18 @@ class AutomaticTechnicalReviewTests(unittest.TestCase):
         self.assertFalse(native.qualification(results,dict(notes,production_authorized=True))["eligible_for_independent_release_review"])
     def test_unknown_check_never_passes(self):
         self.assertEqual(native.status_from_checks([{"state":"SKIPPED"}]),"BLOCKED")
+
+    def test_python_contract_failure_preserved_without_php(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            fixture=root/native.build.PLUGIN/"tests/g9-delivery-contract.py"
+            fixture.parent.mkdir(parents=True)
+            fixture.write_text("raise AssertionError('fixture failure')")
+            archive=root/"candidate.zip";archive.write_bytes(b"fixture")
+            receipt=root/"receipt.json";receipt.write_text(json.dumps({"build_fingerprint":"a"*64,"package_manifest_digest":"b"*64}))
+            with patch.object(native.build,"source_identity"),patch.object(native.build,"verify_zip"),patch.object(native.shutil,"which",return_value=None):
+                gates,notes=native.evidence(root,"c"*40,archive,receipt,"missing")
+            self.assertEqual(gates["g9_delivery_contract"],"FAIL")
+            self.assertEqual(gates["php83_tree_syntax"],"BLOCKED")
+            self.assertEqual(notes["checks"],[{"name":"g9-delivery-contract.py","state":"FAIL"}])
+            self.assertEqual(native.qualification(gates,notes)["state"],"TECHNICAL_VALIDATION_FAILED")
