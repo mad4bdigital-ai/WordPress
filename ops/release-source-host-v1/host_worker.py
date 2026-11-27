@@ -242,6 +242,26 @@ def observe_local_source(request, config):
         return None
     return pre.resolve_local_reference(Path(config['repo']),request['reference'])[0]
 
+def qualification_event(request_sha, head, candidate):
+    """Stable exact-selection handoff; never dispatch from this observer."""
+    if not isinstance(head,str) or not pre.SHA.fullmatch(head):
+        raise WorkerBlocked('qualification_event_source_invalid')
+    archive=None
+    if (candidate.get('state')=='VERIFIED_UNSIGNED_BUILD'
+            and candidate.get('source_commit')==head
+            and isinstance(candidate.get('archive_sha256'),str)
+            and re.fullmatch('[a-f0-9]{64}',candidate['archive_sha256'])):
+        archive=candidate['archive_sha256']
+    identity={'request_sha':request_sha,'source_commit':head,'archive_sha256':archive}
+    return {'contract':'mad4b.selected-source-qualification-event.v1',
+            **identity,'event_key':pre.digest(pre.canonical(identity)),
+            'state':'EXACT_PACKAGE_QUALIFICATION_REQUIRED' if archive else 'WAITING_EXACT_PACKAGE',
+            'trigger':'selected_source_or_exact_artifact_change',
+            'original_evidence_engine':'mad4b_standalone_evidence',
+            'execution_dispatched':False,'mandatory_gate_reuse_authorized':False,
+            'release_certified':False,'observation_only':True,'authorizing':False}
+
+
 def release_version_observation(config, request_sha, head, now):
     # Immutable source headers, not version constants from the live worktree.
     if not isinstance(head,str) or not pre.SHA.fullmatch(head):
@@ -280,6 +300,7 @@ def release_version_observation(config, request_sha, head, now):
         pass
     return {'contract':'mad4b.release-version-observation.v1','request_sha':request_sha,
             'source_commit':head,'observed_at':now,'source_versions':versions,'candidate':candidate,
+            'qualification_event':qualification_event(request_sha,head,candidate),
             'observation_only':True,'authorizing':False}
 
 def reuse_previous(previous, request_sha, head, now, force=False):

@@ -111,3 +111,23 @@ class ReleaseVersionTests(unittest.TestCase):
    with patch.object(w.Path,'lstat',return_value=SimpleNamespace(st_mode=0o100750,st_uid=0)),patch.object(w.pre,'command',return_value=b'* Version: 0.4.130'),patch.object(w,'run',return_value=json.dumps(row).encode()):
     r=w.release_version_observation({'repo':'/fixture'},'request',head,100)
    self.assertEqual(r['candidate']['state'],state)
+
+class QualificationEventTests(unittest.TestCase):
+ def test_waiting_exact_package_stable_event(self):
+  head='a'*40
+  x=w.qualification_event('request',head,{'state':'NO_VERIFIED_BUILD_FOR_SELECTED_COMMIT'})
+  self.assertEqual(x['state'],'WAITING_EXACT_PACKAGE')
+  self.assertEqual(x,w.qualification_event('request',head,{}))
+  self.assertFalse(x['execution_dispatched'])
+  self.assertFalse(x['authorizing'])
+  self.assertNotEqual(x['event_key'],w.qualification_event('request','b'*40,{})['event_key'])
+ def test_exact_artifact_changes_event_and_requires_qualification(self):
+  head='a'*40
+  row={'state':'VERIFIED_UNSIGNED_BUILD','source_commit':head,'archive_sha256':'b'*64}
+  x=w.qualification_event('request',head,row)
+  self.assertEqual(x['state'],'EXACT_PACKAGE_QUALIFICATION_REQUIRED')
+  self.assertNotEqual(x['event_key'],w.qualification_event('request',head,{})['event_key'])
+  self.assertNotEqual(x['event_key'],w.qualification_event('request',head,dict(row,archive_sha256='c'*64))['event_key'])
+  self.assertEqual(w.qualification_event('request','d'*40,row)['state'],'WAITING_EXACT_PACKAGE')
+  self.assertFalse(x['mandatory_gate_reuse_authorized'])
+  self.assertFalse(x['release_certified'])
