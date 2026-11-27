@@ -320,7 +320,7 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    return array_replace($out,['state'=>'TARGET_CATALOG_DRIFT']);
   $observed=$inventory['solutions']??null;
   if(!is_array($observed)||!array_is_list($observed)||count($observed)!==count($catalog['solutions']))return $out;
-  $solutions=[];$seen=[];
+  $solutions=[];$seen=[];$decision_counts=[];$shared_files=[];$provider_identity=[];
   foreach($observed as $item){
    $id=$item['solution_id']??null;$spec=is_string($id)?($catalog['solutions'][$id]??null):null;
    if(!is_array($item)||!is_array($spec)||isset($seen[$id])||($item['revision']??null)!==($spec['revision']??null)
@@ -343,14 +343,60 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    }
    if($item['provider_active_bound']&&(!preg_match('/^[A-Za-z0-9.+_-]{1,80}$/D',$item['installed_version'])
     ||!preg_match('/^[a-f0-9]{64}$/D',$item['main_file_sha256'])))return $out;
+   $provider=$item['provider'];
+   $identity=[$item['provider_active_bound'],$item['installed_version'],$item['main_file_sha256']];
+   if(isset($provider_identity[$provider])&&$provider_identity[$provider]!==$identity)return $out;
+   $provider_identity[$provider]=$identity;
+   foreach($item['files'] as $path=>$hash){
+    $key=$provider.'/'.$path;
+    if(array_key_exists($key,$shared_files)&&$shared_files[$key]!==$hash)return $out;
+    $shared_files[$key]=$hash;
+   }
    $seen[$id]=true;
+   $decision=self::managed_solution_target_decision($catalog,$id,$spec,$item);
+   $decision_counts[$decision['action']]=($decision_counts[$decision['action']]??0)+1;
    $solutions[]=['solution_id'=>$id,'revision'=>$item['revision'],'provider'=>$item['provider'],
+    'reconcile_decision'=>$decision,
     'installed_version'=>$item['installed_version'],'files'=>$item['files'],
     'native_hook_registered'=>$item['native_hook_registered'],'state'=>!$item['provider_active_bound']?'PROVIDER_NOT_OBSERVED_ACTIVE':
       ($complete?'TARGET_FILES_OBSERVED':'TARGET_FILE_EVIDENCE_INCOMPLETE'),'runtime_acceptance_verified'=>false];
   }
   return array_replace($out,['state'=>'FRESH_HOST_WPCLI_UNSIGNED','catalog_identity_matched'=>true,
-   'site_uuid'=>$target['site_uuid'],'observed_epoch'=>$epoch,'solutions'=>$solutions]);
+   'site_uuid'=>$target['site_uuid'],'observed_epoch'=>$epoch,'solutions'=>$solutions,'decision_counts'=>$decision_counts]);
+ }
+ /** Source-derived variant evidence determines only the affected solution action.
+  * A file digest is not a behavioral receipt and must never retire a solution. */
+ private static function managed_solution_target_decision(array $catalog,string $id,array $spec,array $item):array {
+  $files=[];$has=[];$unknown=false;
+  foreach($item['files'] as $path=>$digest){
+   $variants=$catalog['implementation_profiles'][$item['provider']][$path]??null;
+   $applied=is_array($variants)&&is_string($digest)?($variants[$digest]??null):null;
+   if(!is_array($applied)||!array_is_list($applied)){
+    $unknown=true;$state=$digest===null?'NOT_OBSERVED':'UNREVIEWED_IMPLEMENTATION';
+   }else{
+    $present=in_array($id,$applied,true);$has[]=$present;
+    $state=$present?'SOLUTION_BYTES_MATCH':'KNOWN_VARIANT_WITHOUT_SOLUTION';
+   }
+   $files[$path]=$state;
+  }
+  $all_present=!$unknown&&count($has)>0&&!in_array(false,$has,true);
+  $all_known=!$unknown&&count($has)===count($item['files'])&&count($has)>0;
+  $action='REVIEW_AFFECTED_SOLUTION_ONLY';$rewrite=null;
+  if(!$item['provider_active_bound']){$action='PROVIDER_NOT_ACTIVE_OR_UNRESOLVED';}
+  elseif(($spec['preferred_delivery']??null)==='wordpress_hook'){
+   $action=$item['native_hook_registered']===true?'QUALIFY_REGISTERED_NATIVE_HOOK':'QUALIFY_CENTRAL_NATIVE_HOOK';
+   // Never recommend rewriting the vendor as a substitute for a native hook.
+   $rewrite=false;
+  }elseif($all_present){
+   $action='NO_REPEAT_REPAIR_VERIFY_RUNTIME';$rewrite=false;
+  }elseif($all_known){
+   $action='EXISTING_SOLUTION_REPAIR_CANDIDATE';$rewrite=true;
+  }
+  return ['action'=>$action,'preferred_delivery'=>$spec['preferred_delivery']??null,
+   'file_evidence'=>$files,'repair_candidate'=>$rewrite===true,
+   'vendor_rewrite_needed_from_known_bytes'=>$rewrite,
+   'preserve_other_managed_solutions'=>true,'runtime_acceptance_required'=>true,
+   'retirement_allowed'=>false,'execution_authorized'=>false];
  }
  /**
   * Advisory fleet projection of original provider plans. Supplied observations
@@ -601,7 +647,10 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    .'+" · "+String(r.depth_audit?.incident_scenarios_without_named_probe||0)+" incident probes undeclared";'
    .'box.appendChild(summary);'
    .'const ar=r.authority_mode_assessment;if(ar){const a=document.createElement("p");a.textContent="Authority Mode: "+String(ar.effective_policy||"Not verified for exact target")+" · Provider: "+String(ar.provider_readiness)+" · Delegation: "+String(ar.delegation_status);box.appendChild(a);const n=document.createElement("p");const local=ar.central_native_provider_inventory;const target=ar.target_native_provider_inventory;n.textContent="Native WordPress provider · Central: "+(local?String(local.registered_abilities?.length||0)+" registered":"Unavailable")+" · Exact target: "+(target?String(target.registered_abilities?.length||0)+" registered":"Not observed");box.appendChild(n);}'
-   .'const so=r.managed_solution_observation;if(so){const p=document.createElement("p");p.textContent="Managed solutions: "+String(so.state)+" · "+String((so.solutions||[]).length)+" observed · Runtime acceptance not verified";box.appendChild(p);}'
+   .'const so=r.managed_solution_observation;if(so){const p=document.createElement("p");p.textContent="Managed solutions: "+String(so.state)+" · "+String((so.solutions||[]).length)+" observed · Runtime acceptance not verified";box.appendChild(p);'
+   .'if((so.solutions||[]).length){const t=document.createElement("table");t.className="widefat striped";const h=document.createElement("tr");'
+   .'for(const x of ["Solution","Installed version","Selective next action"]){const th=document.createElement("th");th.textContent=x;h.appendChild(th)}t.appendChild(h);'
+   .'for(const s of so.solutions){const tr=document.createElement("tr");for(const x of [s.solution_id,s.installed_version,s.reconcile_decision?.action||"Unresolved"]){const td=document.createElement("td");td.textContent=String(x);tr.appendChild(td)}t.appendChild(tr)}box.appendChild(t)}}'
    .'const depth=r.depth_audit||{};'
    .'const evidence=document.createElement("p");'
    .'const lanes=depth.incident_evidence_lane_counts||{};'

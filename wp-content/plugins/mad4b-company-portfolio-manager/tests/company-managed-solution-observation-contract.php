@@ -59,6 +59,43 @@ try{
  $GLOBALS['fixture_options'][$store]=[$key=>array_replace($row,['managed_solution_inventory'=>$bad])];
  ck($f($company,$environment,$target)['state']==='NOT_OBSERVED_FOR_EXACT_TARGET','unexpected file path rejected');
  echo "MANAGED_SOLUTION_OBSERVATION 16/16 PASS\n";
+ // Actual known implementation profiles are derived from pinned source archives.
+ $variants=$catalog['implementation_profiles'];$digest=static function($table,$ids){
+  foreach($table as $hash=>$set)if($set===$ids)return $hash;
+  throw new RuntimeException('Missing variant');
+ };
+ $v=$i;
+ foreach($v['solutions'] as &$item){
+  $id=$item['solution_id'];$provider=$item['provider'];
+  if(in_array($provider,['jet-engine','jet-smart-filters'],true)){
+   $item['provider_active_bound']=true;$item['installed_version']='9.1.0';$item['main_file_sha256']=str_repeat('a',64);
+   foreach($item['files'] as $path=>&$hash){
+    $ids=($id==='jetengine.block-identity')?[$id]:[];
+    if($provider==='jet-smart-filters')$ids=['jetsmartfilters.pagination-url'];
+    $hash=$digest($variants[$provider][$path],$ids);
+   }unset($hash);
+  }
+ }unset($item);
+ $project=static function($inv)use($f,$company,$environment,$target,$store,$key,$row){
+  $GLOBALS['fixture_options'][$store]=[$key=>array_replace($row,['managed_solution_inventory'=>$inv])];
+  return $f($company,$environment,$target);
+ };
+ $result=$project($v);$actions=array_column($result['solutions'],'reconcile_decision','solution_id');
+ ck($actions['jetengine.block-identity']['action']==='NO_REPEAT_REPAIR_VERIFY_RUNTIME','known managed repair is not repeated');
+ ck($actions['jetengine.maps-case-syntax']['action']==='EXISTING_SOLUTION_REPAIR_CANDIDATE','known original implementation is repair candidate');
+ ck($actions['jetsmartfilters.pagination-url']['action']==='NO_REPEAT_REPAIR_VERIFY_RUNTIME'&&$actions['jetsmartfilters.sort-type']['action']==='EXISTING_SOLUTION_REPAIR_CANDIDATE','shared file independently classifies each solution');
+ ck($actions['jetsearch.ajax-search-context']['action']==='QUALIFY_REGISTERED_NATIVE_HOOK'&&$actions['jetsearch.ajax-search-context']['vendor_rewrite_needed_from_known_bytes']===false,'native hook takes precedence over vendor fallback');
+ ck($actions['elementor.text-dynamic-tag']['action']==='PROVIDER_NOT_ACTIVE_OR_UNRESOLVED','inactive provider excluded from repair candidates');
+ foreach($v['solutions'] as &$item)if($item['solution_id']==='jetengine.block-identity')$item['files'][$relative]=str_repeat('f',64);
+ unset($item);
+ $actions=array_column($project($v)['solutions'],'reconcile_decision','solution_id');
+ ck($actions['jetengine.block-identity']['action']==='REVIEW_AFFECTED_SOLUTION_ONLY'&&$actions['jetengine.block-identity']['vendor_rewrite_needed_from_known_bytes']===null,'unknown bytes do not trigger blind rewrite');
+ ck(!$result['authorizing']&&!$result['retirement_allowed']&&array_sum($result['decision_counts'])===7,'all solution decisions counted without authority');
+ foreach($v['solutions'] as &$item)if($item['solution_id']==='jetsmartfilters.sort-type')$item['files']['includes/utils.php']=str_repeat('f',64);
+ unset($item);
+ ck($project($v)['state']==='NOT_OBSERVED_FOR_EXACT_TARGET','conflicting shared file observations rejected');
+ echo "SELECTIVE_SOLUTION_DECISIONS 8/8 PASS\n";
+
 }finally{
  $iter=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
  foreach($iter as $item){if($item->isLink()||$item->isFile())unlink($item->getPathname());else rmdir($item->getPathname());}rmdir($root);

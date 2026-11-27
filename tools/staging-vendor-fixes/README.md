@@ -137,3 +137,11 @@ and conflicting observations. They remain source-level advisory plans until
 the exact target installation and runtime acceptance are established.
 
 The single canonical recipe catalog is now `wp-content/plugins/mad4b-site-control-plane/config/managed-compatibility-solutions.json`. Build, verification and target observation use the same bytes. Exact target file digests and native hook registration are passive observations, not behavioral acceptance.
+
+
+The catalog includes derived implementation profiles for exact known solution
+subsets in each file. Regenerate the reviewed evidence with
+`build.py --source wp-content/plugins --implementation-profiles`; build and
+review reject stale profiles. Shared files retain other managed solutions.
+The Company Manager uses the same profiles to recommend only affected solution
+work; an unknown digest requests a behavioral review, not a blind rewrite.

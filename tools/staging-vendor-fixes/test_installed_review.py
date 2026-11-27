@@ -59,3 +59,25 @@ with tempfile.TemporaryDirectory(prefix="mad4b-native-solution-") as scratch:
     except ValueError:pass
     else:raise AssertionError("compile-boundary solution must not be silently omitted")
 print("NATIVE_DELIVERY_BUILD: 5/5 PASS")
+
+# Independent solutions sharing a file must not force each other's repair.
+profiles=m.verify_implementation_profiles(source,c,'jet-smart-filters')
+utils=profiles['includes/utils.php']
+assert len(utils)==4
+pagination='jetsmartfilters.pagination-url';sort='jetsmartfilters.sort-type'
+digest=lambda table,ids: next(k for k,v in table.items() if v==ids)
+obs={'plugin':'jet-smart-filters','version':'9.0.0','files':{
+    'includes/utils.php':digest(utils,[pagination]),
+    'assets/js/public.js':digest(profiles['assets/js/public.js'],[pagination])}}
+report=m.review_installed_files(source,c,'jet-smart-filters',obs)
+states={r['solution_id']:r['state'] for r in report['solutions']}
+assert states=={pagination:'managed_implementation_observed',sort:'existing_solution_applicable_candidate'}
+obs['files']['includes/utils.php']=digest(utils,[sort])
+report=m.review_installed_files(source,c,'jet-smart-filters',obs)
+states={r['solution_id']:r['state'] for r in report['solutions']}
+assert states=={pagination:'existing_solution_applicable_candidate',sort:'managed_implementation_observed'}
+bad=json.loads(json.dumps(c));bad['implementation_profiles']['jet-smart-filters']['includes/utils.php']={}
+try:m.verify_implementation_profiles(source,bad,'jet-smart-filters')
+except ValueError as exc:assert 'profile drift' in str(exc)
+else:raise AssertionError('profile drift accepted')
+print("SHARED_IMPLEMENTATION_VARIANTS: 4/4 PASS")

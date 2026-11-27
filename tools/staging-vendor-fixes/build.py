@@ -50,6 +50,49 @@ def solution_catalog(recipes):
     return catalog
 
 
+def implementation_profiles(source, recipes, plugin):
+    """Derive exact known implementations from the original pinned bytes.
+
+    Files shared by several solutions are classified by the subset of complete
+    solution transformations, never by assuming every repair in a file applies.
+    """
+    path = Path(source) / (plugin + '.zip')
+    raw = path.read_bytes()
+    if sha(raw) != recipes['archives'][plugin]:
+        raise ValueError('input archive drift: ' + plugin)
+    grouped = {}
+    for patch in recipes['patches']:
+        if patch['plugin'] == plugin:
+            grouped.setdefault(patch['entry'], []).append(patch)
+    profiles = {}
+    with zipfile.ZipFile(path) as archive:
+        for entry, patches in sorted(grouped.items()):
+            if archive.namelist().count(entry) != 1:
+                raise ValueError('ambiguous archive entry')
+            raw = archive.read(entry)
+            ids = sorted({p['solution_id'] for p in patches})
+            if len(ids) > 5:
+                raise ValueError('shared solution variant budget exceeded')
+            variants = {}
+            for mask in range(1 << len(ids)):
+                active = [sid for i, sid in enumerate(ids) if mask & (1 << i)]
+                repaired = apply_pinned_recipes({entry:raw}, [p for p in patches if p['solution_id'] in active])
+                digest = sha(repaired[entry])
+                if digest in variants and variants[digest] != active:
+                    raise ValueError('ambiguous solution implementation digest')
+                variants[digest] = active
+            relative = entry.removeprefix(plugin + '/')
+            profiles[relative] = dict(sorted(variants.items()))
+    return profiles
+
+
+def verify_implementation_profiles(source, recipes, plugin):
+    expected = implementation_profiles(source, recipes, plugin)
+    if recipes.get('implementation_profiles', {}).get(plugin) != expected:
+        raise ValueError('managed implementation profile drift: ' + plugin)
+    return expected
+
+
 def solution_review(recipes, plugin, rows):
     catalog = solution_catalog(recipes)
     result = []
@@ -63,7 +106,7 @@ def solution_review(recipes, plugin, rows):
             state = 'qualify_central_hook_before_vendor_fallback'
         elif len(evidence) != len(paths) or states & {'observation_missing_or_invalid','different_source_review_required'}:
             state = 'verify_solution_behavior_on_changed_source'
-        elif states == {'already_matches_central_repair'}:
+        elif evidence and all(sid in (r.get('applied_solution_ids') or []) for r in evidence):
             state = 'managed_implementation_observed'
         else:
             state = 'existing_solution_applicable_candidate'
@@ -81,6 +124,7 @@ def review_installed_files(source, recipes, plugin, observation):
     """Compare observed exact file digests, without assuming version parity or installing."""
     if recipes.get('contract') != 'mad4b.staging-vendor-repair-recipes.v1' or plugin not in recipes['archives']:
         raise ValueError('unknown pinned provider recipe')
+    profiles = verify_implementation_profiles(source, recipes, plugin)
     path = Path(source) / (plugin + '.zip')
     raw = path.read_bytes()
     if sha(raw) != recipes['archives'][plugin]:
@@ -108,9 +152,12 @@ def review_installed_files(source, recipes, plugin, observation):
             state = 'already_matches_central_repair'
         elif observed == before:
             state = 'exact_recipe_input_match'
+        elif observed in profiles[relative]:
+            state = 'known_partial_solution_variant'
         else:
             state = 'different_source_review_required'
         rows.append({'entry': relative, 'state': state,
+                     'applied_solution_ids': profiles[relative].get(observed) if isinstance(observed,str) else None,
                      'observed_sha256': observed if isinstance(observed, str) and re.fullmatch(r'[a-f0-9]{64}', observed) else None,
                      'pinned_input_sha256': before, 'expected_repair_sha256': after,
                      'requires_version_specific_runtime_acceptance': state != 'already_matches_central_repair',
@@ -138,6 +185,7 @@ def build(source, output, recipes, *, native_solution_ids=()):
         raise ValueError('output directory must be empty')
     pending = []
     for plugin, archive_pin in sorted(recipes['archives'].items()):
+        verify_implementation_profiles(source, recipes, plugin)
         path = Path(source) / (plugin + '.zip')
         if sha(path.read_bytes()) != archive_pin:
             raise ValueError('input archive drift: ' + plugin)
@@ -200,12 +248,17 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', required=True)
     parser.add_argument('--output')
+    parser.add_argument('--implementation-profiles', action='store_true', help='Emit derived implementation profiles for review')
     parser.add_argument('--review-installed', help='Read-only JSON observation file')
     parser.add_argument('--plugin', help='Exact recipe provider for installed review')
     parser.add_argument('--native-solution', action='append', default=[], help='Review-only package build selecting a centrally delivered hook; requires target acceptance')
     args = parser.parse_args()
     config = json.loads(CATALOG_PATH.read_text())
-    if args.review_installed:
+    if args.implementation_profiles:
+        if args.output or args.review_installed or args.plugin or args.native_solution:
+            parser.error('implementation profile generation takes only --source')
+        print(json.dumps({plugin:implementation_profiles(args.source,config,plugin) for plugin in sorted(config['archives'])},indent=2))
+    elif args.review_installed:
         if not args.plugin or args.output or args.native_solution:
             parser.error('installed review requires --plugin and no --output')
         print(json.dumps(review_installed_files(args.source, config, args.plugin, json.loads(Path(args.review_installed).read_text())), indent=2))
