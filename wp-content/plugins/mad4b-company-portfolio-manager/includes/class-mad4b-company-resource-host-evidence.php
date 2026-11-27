@@ -84,6 +84,20 @@ final class MAD4B_Company_Resource_Host_Evidence {
                     'source_commit'=>$s->source_commit,'summary_sha256'=>$s->summary_sha256,
                     'fresh_live_observation'=>false,'complete_reconciliation_verified'=>false];
                 if(isset($e->check_states))$summary['check_states']=self::count_map($e->check_states);
+                if(isset($e->reader_coverage_summary)){
+                    $v=$e->reader_coverage_summary;
+                    if(!is_object($v)||($v->operation??null)!=='wordpress.resource.inventory.read'
+                        ||!in_array($v->state??null,['CENTRAL_SOURCE','ORIGINAL_LOCAL_WPCLI_READ','PINNED_STAGING_READ',
+                          'ORIGINAL_PINNED_RESOURCE_READ','REGISTERED_IDENTITY_INCOMPLETE','EXACT_HOST_SCOPE_NOT_REGISTERED',
+                          'NATIVE_LOCAL_RESOURCE_READER_NOT_QUALIFIED','NATIVE_ENVIRONMENT_RESOURCE_READER_NOT_QUALIFIED',
+                          'CENTRAL_AND_HOST_SCOPE_MISMATCH','ORIGINAL_RESOURCE_READER_OBSERVATION_UNAVAILABLE'],true)
+                        ||!is_bool($v->local_database_binding_observed??null)||!self::sha($v->coverage_sha256??null)
+                        ||($v->host_authority_required_globally??null)!==false
+                        ||($v->operation_specific_admission_required??null)!==true||($v->authorizing??null)!==false)return $empty;
+                    $summary['reader_coverage_summary']=['operation'=>$v->operation,'state'=>$v->state,
+                        'coverage_sha256'=>$v->coverage_sha256,'local_database_binding_observed'=>$v->local_database_binding_observed,
+                        'host_authority_required_globally'=>false,'operation_specific_admission_required'=>true,'authorizing'=>false];
+                }
                 if(isset($e->database_metadata_summary)){
                     $v=$e->database_metadata_summary;
                     if(!is_object($v)||!in_array($ss,['TARGET_METADATA_ONLY','COMPARED_METADATA_ONLY'],true)

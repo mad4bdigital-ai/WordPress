@@ -134,3 +134,19 @@ class UnifiedReview(unittest.TestCase):
                        {'snapshot_sha256':'invalid'},{'operation':'database.write'}):
             with self.subTest(change=change),self.assertRaisesRegex(ValueError,'DATABASE_METADATA_EVIDENCE_INVALID'):
                 project(dict(m,**change))
+
+class CoverageProjection(unittest.TestCase):
+    def test_exact_coverage_visible_without_execution(self):
+        from unified_resource_review import evidence_summary
+        source={'company':'tours-central','environment':'staging','site_uuid':'source','origin':'https://tours.dev.mad4b.com'}
+        target={'company':'fixture','environment':'production','site_uuid':'target','origin':'https://fixture.invalid'}
+        registry={SOURCE:source,'fixture:production':target}
+        coverage={k:{'target':v,'resource_reader_state':'CENTRAL_SOURCE' if k==SOURCE else 'ORIGINAL_PINNED_RESOURCE_READ',
+            'local_database_binding_observed':k==SOURCE,'host_authority_required_globally':False,
+            'operation_specific_admission_required':True,'authorizing':False} for k,v in registry.items()}
+        row=evidence_summary(combine('a'*40,registry,{},coverage=coverage))['environments'][0]
+        self.assertEqual(row['reader_coverage_summary']['state'],'ORIGINAL_PINNED_RESOURCE_READ')
+        self.assertFalse(row['reader_coverage_summary']['authorizing'])
+        self.assertEqual(row['resource_state'],'NOT_OBSERVED')
+        coverage['fixture:production']['authorizing']=True
+        with self.assertRaises(ValueError):evidence_summary(combine('a'*40,registry,{},coverage=coverage))

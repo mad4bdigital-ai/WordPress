@@ -60,3 +60,17 @@ if(isset($argv[1])){
     foreach($r['rows'] as $row)if($row['authorizing']||$row['available']||!$row['discovery_only'])throw new RuntimeException('unexpected admission');
     ck(true,'all historical rows nonexecuting');
 }
+
+$e->database_metadata_summary->execution_authorized=false;
+$e->reader_coverage_summary=(object)['operation'=>'wordpress.resource.inventory.read','state'=>'ORIGINAL_PINNED_RESOURCE_READ',
+ 'local_database_binding_observed'=>false,'coverage_sha256'=>str_repeat('f',64),'host_authority_required_globally'=>false,
+ 'operation_specific_admission_required'=>true,'authorizing'=>false];
+unset($d->summary->summary_sha256);$d->summary->summary_sha256=dg($d->summary);
+$r=$c::project(json_encode($d),$registry);
+ck($r['state']==='HISTORICAL_REVIEW_OBSERVED','read provider coverage projected');
+$q=$disc::select(['operations'=>$r['rows']],'',null,0,['company'=>'fixture-target','environment'=>'production']);
+$env=array_values(array_filter($q['results'],static fn($x)=>$x['kind']==='historical_environment_evidence'))[0];
+ck($env['evidence_summary']['reader_coverage_summary']['state']==='ORIGINAL_PINNED_RESOURCE_READ'&&!$env['available']&&!$env['authorizing'],'reader state visible without new admission');
+$e->reader_coverage_summary->authorizing=true;
+unset($d->summary->summary_sha256);$d->summary->summary_sha256=dg($d->summary);
+ck($c::project(json_encode($d),$registry)['rows']===[],'authorizing reader coverage rejected');

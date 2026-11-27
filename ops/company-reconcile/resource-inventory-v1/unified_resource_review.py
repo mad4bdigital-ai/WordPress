@@ -115,6 +115,23 @@ def evidence_summary(document):
         item={'environment_key':key,'target':identity_view(target),'resource_state':entry['resource_state'],
             'schema_state':entry['schema_state'],'definition_families':[],
             'schema_summary':None,'option_storage_summary':None,'authorizing':False}
+        coverage=entry.get('reader_coverage')
+        if coverage is not None:
+            state=coverage.get('resource_reader_state')
+            if (coverage.get('target')!=target or coverage.get('authorizing') is not False
+                or coverage.get('host_authority_required_globally') is not False
+                or coverage.get('operation_specific_admission_required') is not True
+                or type(coverage.get('local_database_binding_observed')) is not bool
+                or state not in ('CENTRAL_SOURCE','ORIGINAL_LOCAL_WPCLI_READ','PINNED_STAGING_READ',
+                   'ORIGINAL_PINNED_RESOURCE_READ','REGISTERED_IDENTITY_INCOMPLETE',
+                   'EXACT_HOST_SCOPE_NOT_REGISTERED','NATIVE_LOCAL_RESOURCE_READER_NOT_QUALIFIED',
+                   'NATIVE_ENVIRONMENT_RESOURCE_READER_NOT_QUALIFIED','CENTRAL_AND_HOST_SCOPE_MISMATCH',
+                   'ORIGINAL_RESOURCE_READER_OBSERVATION_UNAVAILABLE')):
+                raise ValueError('RESOURCE_READER_COVERAGE_INVALID')
+            item['reader_coverage_summary']={'operation':'wordpress.resource.inventory.read',
+                'state':state,'local_database_binding_observed':coverage['local_database_binding_observed'],
+                'coverage_sha256':digest(coverage),'host_authority_required_globally':False,
+                'operation_specific_admission_required':True,'authorizing':False}
         if key==SOURCE and (entry['resource_state']!='SOURCE_REFERENCE' or entry['schema_state']!='SOURCE_REFERENCE'):
             raise ValueError('SOURCE_STATE_MISMATCH')
         if key!=SOURCE:
