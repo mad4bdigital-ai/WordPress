@@ -855,6 +855,9 @@ def executor(plan: dict, policy: dict, approval: dict,
 def host_preflight_plan(request,catalog):
     """Use the existing publisher read-only surface; never route to a worker."""
     import host_source_create_contract as create
+    import host_component_catalog_review as components
+    if isinstance(request,dict) and request.get('contract')==components.REQUEST:
+        return components.plan_request(request,catalog)
     if isinstance(request,dict) and request.get('contract')==create.REQUEST:
         return create.plan_request(request,catalog)
     return host_source.create_host_plan(request,catalog)
@@ -862,6 +865,9 @@ def host_preflight_plan(request,catalog):
 
 def host_preflight_verify(plan,catalog):
     import host_source_create_contract as create
+    import host_component_catalog_review as components
+    if isinstance(plan,dict) and plan.get('contract')=='mad4b.host-component-lifecycle-catalog-review.v1':
+        return components.verify_component_review(plan,catalog)
     if isinstance(plan,dict) and plan.get('contract')==create.CONTRACT:
         create.verify_candidate(plan,catalog)
         return {'state':'EXACT_HOST_CREATE_CANDIDATE_PREFLIGHT_VERIFIED',

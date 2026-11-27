@@ -47,3 +47,31 @@ class PublisherCreatePreflight(unittest.TestCase):
     def test_v1_signed_plan_parser_rejects_create(self):
         p=self.cli('host-plan',self.req())
         with self.assertRaises(owner.HostSourceDenied):owner.verify_host_plan(p,self.catalog)
+
+    def test_original_cli_component_review_and_verify(self):
+        import host_component_catalog_review as components
+        req={'contract':components.REQUEST,'git_commit':self.commit,'component_id':'native-test'}
+        report=self.cli('host-plan',req)
+        result=self.cli('host-verify',report)
+        self.assertEqual(result['state'],'EXACT_COMPONENT_REVIEW_REVERIFIED')
+        self.assertEqual(result['review_sha256'],report['review_sha256'])
+        self.assertFalse(result['execution_authorized'])
+        self.assertFalse(result['publication_authorized'])
+        self.assertFalse((self.target/'new.py').exists())
+        with self.assertRaises(owner.HostSourceDenied):
+            owner.verify_host_plan(report,self.catalog)
+
+    def test_component_review_cannot_request_execution(self):
+        import host_component_catalog_review as components
+        req={'contract':components.REQUEST,'git_commit':self.commit,
+             'component_id':'native-test','execution_enabled':True}
+        with self.assertRaisesRegex(ValueError,'COMPONENT_REVIEW_REQUEST_INVALID'):
+            self.cli('host-plan',req)
+
+    def test_component_review_drift_through_original_cli(self):
+        import host_component_catalog_review as components
+        req={'contract':components.REQUEST,'git_commit':self.commit,'component_id':'native-test'}
+        report=self.cli('host-plan',req)
+        (self.target/'old.py').write_text('# changed')
+        with self.assertRaisesRegex(ValueError,'SOURCE_OR_LIVE_DRIFT'):
+            self.cli('host-verify',report)

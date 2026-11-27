@@ -246,6 +246,18 @@ def verify_component_review(report,catalog):
             'component_filter':report['component_filter'],'read_only':True,
             'execution_authorized':False,'publication_authorized':False}
 
+REQUEST='mad4b.host-component-lifecycle-review-request.v1'
+
+
+def plan_request(request,catalog):
+    """Use the same read-only component review through the original publisher."""
+    if (not isinstance(request,dict) or
+        set(request)!={'contract','git_commit','component_id'} or
+        request['contract']!=REQUEST or not isinstance(request['component_id'],str)):
+        raise ValueError('COMPONENT_REVIEW_REQUEST_INVALID')
+    return component_catalog(catalog,request['git_commit'],request['component_id'])
+
+
 def main():
     import argparse,sys
     ap=argparse.ArgumentParser(description='Read-only native host component lifecycle evidence')
