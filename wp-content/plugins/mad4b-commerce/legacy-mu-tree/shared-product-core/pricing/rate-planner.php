@@ -397,14 +397,24 @@ final class MAD4B_Rate_Planner {
    &&function_exists('shared_product_assignment_cities')
    &&(!$write||(is_callable(['Shared_Product_Rate_Generation','create'])&&is_callable(['MAD4B_SCP_Content_Readiness_Alerts','reconcile_rate_plan'])));
  }
- private static function abilitySchema():array {
-  return ['type'=>'object','required'=>['options'],'properties'=>['options'=>self::schema()],'additionalProperties'=>false];
+ private static function abilitySchema(bool $write=false):array {
+  $schema=['type'=>'object','required'=>['options'],'properties'=>['options'=>self::schema()],'additionalProperties'=>false];
+  if($write){
+   $schema['required'][]='expected_plan_sha256';
+   $schema['properties']['expected_plan_sha256']=['type'=>'string','pattern'=>'^[a-f0-9]{64}$'];
+  }
+  return $schema;
  }
  public static function executeAbility(bool $write,$input):array|WP_Error {
   if(!self::allowed())return new WP_Error('rate_plan_permission_denied');
   if(!self::abilityAvailable($write))return new WP_Error('rate_plan_provider_unavailable');
-  if(!is_array($input)||array_keys($input)!==['options']||!is_array($input['options']))return new WP_Error('rate_plan_request_invalid');
-  $p=self::plan($input['options']);return is_wp_error($p)||!$write?$p:self::persist($p,true);
+  $required=$write?['options','expected_plan_sha256']:['options'];
+  if(!is_array($input)||count($input)!==count($required)||array_diff(array_keys($input),$required)||!is_array($input['options']??null))return new WP_Error('rate_plan_request_invalid');
+  if($write&&(!is_string($input['expected_plan_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$input['expected_plan_sha256'])))return new WP_Error('rate_plan_expected_digest_invalid');
+  $p=self::plan($input['options']);if(is_wp_error($p)||!$write)return $p;
+  // Match the exact reviewed plan, not a fresh set of candidates chosen after review.
+  if(!hash_equals($p['digest'],$input['expected_plan_sha256']))return new WP_Error('rate_plan_changed_replan_required');
+  return self::persist($p,true);
  }
  public static function registerAbilities():void {
   if(!function_exists('wp_register_ability'))return;
@@ -412,8 +422,8 @@ final class MAD4B_Rate_Planner {
    $name='mad4b/rate-plan-'.$op;
    if(!self::abilityAvailable($write)||(function_exists('wp_has_ability')&&wp_has_ability($name)))continue;
    $a=wp_register_ability($name,[
-    'label'=>'Rate plan '.$op,'description'=>$write?'Create or reconcile eligible stopped Tour Rate drafts from the current native plan. No publication, payment or supplier booking.':'Review native Rate candidates, verified scoped costs and readiness gaps without writing.',
-    'category'=>$write?'mad4b-write':'mad4b-read','input_schema'=>self::abilitySchema(),'output_schema'=>['type'=>'object','additionalProperties'=>true],
+    'label'=>'Rate plan '.$op,'description'=>$write?'Create or reconcile eligible stopped Tour Rate drafts from the exact reviewed native plan digest. No publication, payment or supplier booking.':'Review native Rate candidates, verified scoped costs and readiness gaps without writing.',
+    'category'=>$write?'mad4b-write':'mad4b-read','input_schema'=>self::abilitySchema($write),'output_schema'=>['type'=>'object','additionalProperties'=>true],
     'permission_callback'=>static fn()=>self::allowed()&&self::abilityAvailable($write),'execute_callback'=>static fn($input)=>self::executeAbility($write,$input),
     'meta'=>['show_in_rest'=>true,'rate_plan_native_operation'=>$op,'mcp'=>['public'=>false,'type'=>'tool','surface'=>$write?'write':'read'],'annotations'=>['readonly'=>!$write,'destructive'=>$write,'idempotent'=>!$write]]
    ]);
@@ -427,8 +437,16 @@ final class MAD4B_Rate_Planner {
    $m=$a->get_meta();$op=$m['rate_plan_native_operation']??null;
    if(!in_array($op,['preview','generate'],true)||$name!=='mad4b/rate-plan-'.$op)continue;
    $write=$op==='generate';$key='rate-plan-'.$op;$surface=$write?'write':'read';
-   if(isset($rows[$key])||!self::abilityAvailable($write)||!wp_has_ability($name)||$a->get_input_schema()!==self::abilitySchema()||($m['mcp']['public']??null)!==false||($m['mcp']['surface']??null)!==$surface||($m['annotations']['readonly']??null)!==!$write||($m['annotations']['destructive']??null)!==$write||($m['annotations']['idempotent']??null)!==!$write)continue;
-   $rows[$key]=['feature_id'=>'pricing-management','capability_tags'=>['pricing','tour-rate','native','planner',$surface,'scoped-package'],'provider'=>'mad4b-commerce','status_ability'=>'mad4b/rate-plan-preview','local_surface'=>'wp-admin:Commercial Rate Plan; REST:shared-product/v1/rate-plan; WP-CLI:mad4b rate-plan '.$op,'remote_ability'=>$name,'authority_surface'=>'mad4b-'.$surface,'executor'=>'wordpress_native','remote_mode'=>$write?'reviewed_native_stopped_draft_generation':'native_read_only','remote_caller_role'=>$write?'owner':'operator','production_policy'=>'deny','human_decision_required'=>$write,'registrar_id'=>'mad4b-commerce','source_plugin'=>'mad4b-commerce','trust_class'=>'informational'];
+   if(isset($rows[$key])||!self::abilityAvailable($write)||!wp_has_ability($name)||$a->get_input_schema()!==self::abilitySchema($write)||($m['mcp']['public']??null)!==false||($m['mcp']['surface']??null)!==$surface||($m['annotations']['readonly']??null)!==!$write||($m['annotations']['destructive']??null)!==$write||($m['annotations']['idempotent']??null)!==!$write)continue;
+   // Reuse the original pair registry for read admission; discovery alone grants nothing.
+   $provider='mad4b-commerce';$trust='informational';
+   if(!$write&&is_callable(['MAD4B_SCP_Addon_Registry','execution_binding'])){
+    $binding=MAD4B_SCP_Addon_Registry::execution_binding('mad4b-commerce');
+    if(is_array($binding)&&is_string($binding['provider_id']??null)&&preg_match('/^[a-z0-9_-]{1,96}$/D',$binding['provider_id'])&&is_string($binding['pair_fingerprint']??null)&&preg_match('/^[a-f0-9]{64}$/D',$binding['pair_fingerprint'])&&is_string($binding['certification_fingerprint']??null)&&preg_match('/^[a-f0-9]{64}$/D',$binding['certification_fingerprint'])){
+     $provider=$binding['provider_id'];$trust='certified_addon';
+    }
+   }
+   $rows[$key]=['feature_id'=>'pricing-management','capability_tags'=>['pricing','tour-rate','native','planner',$surface,'scoped-package'],'provider'=>$provider,'status_ability'=>'mad4b/rate-plan-preview','local_surface'=>'wp-admin:Commercial Rate Plan; REST:shared-product/v1/rate-plan; WP-CLI:mad4b rate-plan '.$op,'remote_ability'=>$name,'authority_surface'=>'mad4b-'.$surface,'executor'=>'wordpress_native','remote_mode'=>$write?'reviewed_native_stopped_draft_generation':'native_read_only','remote_caller_role'=>$write?'owner':'operator','production_policy'=>'deny','human_decision_required'=>$write,'registrar_id'=>'mad4b-commerce','source_plugin'=>'mad4b-commerce','trust_class'=>$trust];
   }
   return $rows;
  }

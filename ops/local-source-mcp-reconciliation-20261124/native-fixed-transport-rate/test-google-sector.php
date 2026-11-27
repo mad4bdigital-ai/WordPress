@@ -1195,6 +1195,17 @@ $rp::registerAbilities();$rows=$rp::projectAbilities([]);
 ck(array_keys($rows)===['rate-plan-preview','rate-plan-generate']&&$rows['rate-plan-generate']['remote_ability']==='mad4b/rate-plan-generate'&&$rows['rate-plan-generate']['authority_surface']==='mad4b-write'&&$rows['rate-plan-generate']['human_decision_required']&&$rows['rate-plan-generate']['trust_class']==='informational','write descriptor appears only with callable native persistence owner');
 $write=wp_get_ability('mad4b/rate-plan-generate');
 ck($write->get_meta()['annotations']===['readonly'=>false,'destructive'=>true,'idempotent'=>false]&&is_wp_error($write->execute(['options'=>['from'=>'invalid']])),'write metadata reflects draft reconciliation and invalid input never writes');
+$before=$meta;$writes=$intakeWrites;
+ck(in_array('expected_plan_sha256',$write->get_input_schema()['required'],true),'write descriptor requires reviewed plan digest');
+ck(is_wp_error($write->execute(['options'=>$opts])),'write requires exact preview digest');
+ck($write->execute(['options'=>$opts,'expected_plan_sha256'=>str_repeat('0',64)])->get_error_code()==='rate_plan_changed_replan_required'&&$meta===$before&&$intakeWrites===$writes,'stale reviewed plan rejected before persistence');
+ck(is_wp_error($write->execute(['options'=>$opts,'expected_plan_sha256'=>'bad']))&&$meta===$before,'invalid digest rejected before persistence');
+class MAD4B_SCP_Addon_Registry {static function execution_binding($id){return $GLOBALS['fixtureRatePlannerBinding']??new WP_Error('mad4b_addon_pair_not_certified');}}
+$rows=$rp::projectAbilities([]);ck($rows['rate-plan-preview']['trust_class']==='informational','uncertified read remains informational');
+$fixtureRatePlannerBinding=['provider_id'=>'commerce','pair_fingerprint'=>str_repeat('a',64),'certification_fingerprint'=>str_repeat('b',64)];
+$rows=$rp::projectAbilities([]);ck($rows['rate-plan-preview']['trust_class']==='certified_addon'&&$rows['rate-plan-preview']['provider']==='commerce'&&$rows['rate-plan-generate']['trust_class']==='informational','read uses exact existing certification while write remains governed separately');
+$fixtureRatePlannerBinding['certification_fingerprint']='bad';ck($rp::projectAbilities([])['rate-plan-preview']['trust_class']==='informational','malformed binding cannot upgrade discovery trust');
+unset($fixtureRatePlannerBinding);
 $fixtureWooSettings['mad4b_rate_authoring_enabled']=false;ck(!$rp::projectAbilities([])&&is_wp_error($ability->execute(['options'=>$opts])),'disabled native authoring withdraws descriptors and execution');$fixtureWooSettings['mad4b_rate_authoring_enabled']=true;
 ck($rp::projectAbilities(['rate-plan-preview'=>['sentinel'=>true]])['rate-plan-preview']===['sentinel'=>true],'existing catalog row preserved');
 unset($fixtureGeneratorPlan);
