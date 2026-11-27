@@ -121,7 +121,7 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             $party=$g::context($hotel);
             if($party['children']!==0||$party['infants']!==0||!$party['adults'])return array_replace($out,['status'=>'rail_party_cabin_policy_required']);
             if(!in_array($out['cabin_class'],['Standard','Elite'],true))return array_replace($out,['status'=>'rail_cabin_class_required']);
-            $cost=MAD4B_Transport_Cost_Bridge_V1::rail_cost_reference($id,(int)$out['segment']['boarding_station_id'],(int)$out['segment']['arrival_station_id'],$out['cabin_class'],$date,$party['adults']);
+            $cost=MAD4B_Transport_Cost_Bridge_V1::rail_cost_reference($id,(int)$out['segment']['boarding_station_id'],(int)$out['segment']['arrival_station_id'],$out['cabin_class'],$date,$party['adults'],$g::number($hotel['rail_cabins']??null,1,30));
             if(is_wp_error($cost))return array_replace($out,['status'=>$cost->get_error_code()]);
             return array_replace($out,$cost); // General unit reference remains separate.
 
@@ -149,13 +149,21 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
         $cost=$price['cost_reference']??null;
         if(!is_array($cost)||($cost['price_kind']??null)!=='cost'||!in_array($cost['source']??null,['unit_direct','property_direct'],true)||!in_array($cost['currency']??null,$g::CUR,true))return array_replace($out,['status'=>'cruise_explicit_acquisition_cost_missing']);
         $out['unit_reference']=array_intersect_key($cost,array_flip(['source','id','amount','currency','price_unit','source_contract']));
-        // Do not use hotel rooms as cabin count or assume a per-person amount covers a whole voyage.
-        if(($cost['price_unit']??null)!=='per_person_night')return array_replace($out,['status'=>'cruise_explicit_cabin_or_trip_basis_required']);
-        $qty=$g::quantity(['quantity_source'=>'basis'],'per_person_night',$party);
+        $basis=$cost['price_unit']??null;$allocation=null;
+        if($basis==='per_cabin_night'){
+            $cabins=$g::number($hotel['cruise_cabins']??null,1,30);
+            if(!$unit||$cost['source']!=='unit_direct'||!$cabins||!function_exists('abk_meta'))return array_replace($out,['status'=>'cruise_explicit_cabin_or_trip_basis_required']);
+            $capacity=$g::number(abk_meta($unit,'max_occupancy'),1,60);
+            if(!$capacity)return array_replace($out,['status'=>'cruise_cabin_capacity_required']);
+            $allocation=$g::adultUnitAllocation($party['adults'],$cabins,$capacity);
+            if(is_wp_error($allocation))return array_replace($out,['status'=>$allocation->get_error_code()]);
+            $party['cabins']=$cabins;
+        }elseif($basis!=='per_person_night')return array_replace($out,['status'=>'cruise_explicit_cabin_or_trip_basis_required']);
+        $qty=$g::quantity(['quantity_source'=>'basis'],$basis,$party);
         if(!$qty)return array_replace($out,['status'=>'cruise_party_cabin_policy_required']);
         $line=$g::line('cruise:'.$key,$cost['amount'],$cost['currency'],$qty,$cost['currency'],null);
         if(!is_int($line['source_total_minor']))return array_replace($out,['status'=>'cruise_cost_arithmetic_invalid']);
-        return array_replace($out,['status'=>'cruise_undated_acquisition_reference_only','reference_cost'=>$line['source_total_minor']/100,'currency'=>$cost['currency'],'quantity'=>$qty,'price_unit'=>'per_person_night','meal_plan_verified'=>false,'date_coverage_verified'=>false]);
+        return array_replace($out,['status'=>'cruise_undated_acquisition_reference_only','reference_cost'=>$line['source_total_minor']/100,'currency'=>$cost['currency'],'quantity'=>$qty,'price_unit'=>$basis,'unit_allocation'=>$allocation,'meal_plan_verified'=>false,'date_coverage_verified'=>false]);
     }
     /** Same occupancy as the hotel preview; only the selected rate's saved transport inputs. */
     public static function transportReference(int $tour,int $tier,int $rate,array $hotel,?int $bags=null):array {
@@ -212,6 +220,7 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             $out['status']='original_hotel_cost_preview_missing';
             $report['commercial_cost_preflight']=$out;return $report;
         }
+        foreach(['cruise_cabins','rail_cabins'] as $field){$raw=$_POST[$field]??'';$hotel[$field]=is_scalar($raw)&&$raw!==''?filter_var($raw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>30]]):null;}
         $joined=self::join($plan['stages'],$hotel,$saved['bindings']);
         $out=array_replace($out,$joined);
         $byStage=[];$byBinding=[];

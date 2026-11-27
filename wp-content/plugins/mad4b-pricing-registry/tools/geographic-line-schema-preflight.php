@@ -57,6 +57,11 @@ final class MAD4B_Geographic_Line_Schema_Preflight_V1 {
    if($railIndex===false){$walk($fields);$fields[]=['name'=>$rail,'title'=>'Sleeper Train Cabin Class','type'=>'select','object_type'=>'field','options_source'=>'manual','is_multiple'=>false,'options'=>$classes,'width'=>'100%','id'=>max(array_merge([0],$used))+1,'description'=>'Required for exact rail sector cost references. Leave empty for non-rail rates.'];$state='append';}
    else{$f=$fields[$railIndex];if(($f['type']??'')!=='select'||!empty($f['is_multiple'])||($f['options_source']??'')!=='manual'||array_column($f['options']??[],'key')!==array_column($classes,'key'))return new WP_Error('geographic_schema_existing_contract_conflict');}
   }
+  if(in_array('train_line',$lineTypes,true)){
+   $capacity='trans_rail_cabin_max_adults_v1';$i=array_search($capacity,$names,true);
+   if($i===false){$walk($fields);$fields[]=['name'=>$capacity,'title'=>'Rail Cabin Maximum Adults','type'=>'number','object_type'=>'field','min_value'=>1,'max_value'=>60,'step_value'=>1,'width'=>'100%','id'=>max(array_merge([0],$used))+1,'description'=>'Required for cabin-priced rail cost references; use supplier-specific adult capacity.'];$state='append';}
+   else{$f=$fields[$i];if(($f['type']??'')!=='number'||(string)($f['min_value']??'')!=='1'||(string)($f['max_value']??'')!=='60'||(string)($f['step_value']??'')!=='1')return new WP_Error('geographic_schema_existing_contract_conflict');}
+  }
   return ['post_type'=>'transport-rates','state'=>$state,'old_count'=>count($names),'new_count'=>count($fields),'fields'=>$fields,'legacy_required_fields_unchanged'=>true,'write_performed'=>false];
  }
  public static function discover():array|WP_Error {

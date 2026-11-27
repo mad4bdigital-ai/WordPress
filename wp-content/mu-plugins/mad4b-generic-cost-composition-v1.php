@@ -53,6 +53,16 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    'per_item'=>$src==='fixed'?$fixed:null,
    default=>null};
  }
+ /** Planning placement only: balanced adults across explicitly requested identical units. */
+ static function adultUnitAllocation(int $adults,int $units,int $capacity):array|WP_Error {
+  if(!function_exists('abk_validate_room_occupancy'))return new WP_Error('native_stay_occupancy_provider_missing');
+  if($adults<1||$adults>60||$units<1||$units>30||$capacity<1||$capacity>60||$units>$adults)return new WP_Error('stay_unit_allocation_invalid');
+  $base=intdiv($adults,$units);$remainder=$adults%$units;$rows=[];
+  for($i=0;$i<$units;$i++)$rows[]=['adults'=>$base+($i<$remainder?1:0),'children'=>0];
+  $verified=abk_validate_room_occupancy($units,$adults,0,$capacity,0,$capacity,$rows);
+  if(is_wp_error($verified))return $verified;
+  return ['unit_count'=>$units,'adults'=>$adults,'max_adults_per_unit'=>$capacity,'assignments'=>$verified,'uniform_occupancy'=>$remainder===0,'planning_only'=>true,'inventory_verified'=>false];
+ }
  static function fxSnapshot():?array {
   if(!function_exists('pricing_public_fx_snapshot'))return null;
   $s=pricing_public_fx_snapshot();return is_array($s)?$s:null;

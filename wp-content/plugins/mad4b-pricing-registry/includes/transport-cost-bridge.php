@@ -126,7 +126,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    return $segment;
  }
  /** Rail has no road model fallback. Reuse the exact native geographic rate scope. */
- public static function rail_cost_reference(int $source,int $boarding,int $arrival,string $class,string $date,int $adults):array|WP_Error {
+ public static function rail_cost_reference(int $source,int $boarding,int $arrival,string $class,string $date,int $adults,?int $cabins=null):array|WP_Error {
   if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$source))return new WP_Error('rail_cost_permission_required');
   $g=MAD4B_Geographic_Route_Registry_V1::class;$n=MAD4B_Transport_Native_Cost_Inheritance_V1::class;
   if(!class_exists($g,false)||!class_exists($n,false))return new WP_Error('rail_geographic_provider_missing');
@@ -144,11 +144,19 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    if(!$seg||is_wp_error($g::line($line))||!self::rate_segment_matches($id,$seg)||$m('trans_rail_cabin_class_v1')!==$class)continue;
    $from=$m('valid_from');$to=$m('valid_to');if(!is_string($from)||!is_string($to)||$from===''||$to===''||self::stage_date($from,0)!==$from||self::stage_date($to,0)!==$to||$from>$date||$to<$date)continue;
    if(!in_array($m('stop_sale'),['0',0,false],true))return new WP_Error('rail_rate_stop_sale');
-   if($m('trans_review_status')!=='validated'||!in_array($m('trans_price_role'),['cost','self_cost','actual_company_cost'],true)||!in_array($m('pricing_type'),['person','per_person'],true)||!in_array($m('trans_inventory_model'),['seat','ticket'],true)||!in_array($m('trans_route_pattern'),['point_to_point','fixed_route'],true)||!in_array($m('trans_service_kind'),['intercity_transfer','point_to_point'],true))continue;
+   if($m('trans_review_status')!=='validated'||!in_array($m('trans_price_role'),['cost','self_cost','actual_company_cost'],true)||!in_array($m('trans_route_pattern'),['point_to_point','fixed_route'],true)||!in_array($m('trans_service_kind'),['intercity_transfer','point_to_point'],true))continue;
    if(!class_exists('MAD4B_Generic_Cost_Composition_V1',false))return new WP_Error('rail_cost_composition_missing');
    $c=MAD4B_Generic_Cost_Composition_V1::class;$cur=$m('currency');if(!in_array($cur,$c::CUR,true))continue;
-   $amount=$m('trans_cost_amount');$value=$c::line('rail:'.$id,$amount,$cur,$adults,$cur,null);if(!is_int($value['source_total_minor']))continue;
-   $matches[]=['status'=>'rail_dated_sector_cost_reference_only','rate_id'=>$id,'line_id'=>$canonical,'segment_identity'=>$seg['segment_identity'],'cabin_class'=>$class,'currency'=>$cur,'reference_cost'=>$value['source_total_minor']/100,'quantity'=>$adults,'price_unit'=>'per_person_trip','unit_reference'=>['amount'=>$amount,'currency'=>$cur,'price_unit'=>'per_person_trip'],'valid_from'=>$from,'valid_to'=>$to,'commercially_approved'=>false];
+   $basis=null;$allocation=null;$qty=$adults;
+   if(in_array($m('pricing_type'),['person','per_person'],true)&&in_array($m('trans_inventory_model'),['seat','ticket'],true))$basis='per_person_trip';
+   elseif(in_array($m('pricing_type'),['cabin','per_cabin'],true)&&$m('trans_inventory_model')==='cabin'&&$cabins!==null){
+    $capacity=$c::number($m('trans_rail_cabin_max_adults_v1'),1,60);if(!$capacity)continue;
+    $allocation=$c::adultUnitAllocation($adults,$cabins,$capacity);if(is_wp_error($allocation))continue;
+    $qty=$cabins;$basis='per_cabin_trip';
+   }
+   if(!$basis)continue;
+   $amount=$m('trans_cost_amount');$value=$c::line('rail:'.$id,$amount,$cur,$qty,$cur,null);if(!is_int($value['source_total_minor']))continue;
+   $matches[]=['status'=>'rail_dated_sector_cost_reference_only','rate_id'=>$id,'line_id'=>$canonical,'segment_identity'=>$seg['segment_identity'],'cabin_class'=>$class,'currency'=>$cur,'reference_cost'=>$value['source_total_minor']/100,'quantity'=>$qty,'price_unit'=>$basis,'unit_allocation'=>$allocation,'unit_reference'=>['amount'=>$amount,'currency'=>$cur,'price_unit'=>$basis],'valid_from'=>$from,'valid_to'=>$to,'commercially_approved'=>false];
   }
   if(count($matches)>1)return new WP_Error('rail_rate_choice_required');return $matches[0]??['status'=>'sleeper_train_dated_segment_cost_required'];
  }

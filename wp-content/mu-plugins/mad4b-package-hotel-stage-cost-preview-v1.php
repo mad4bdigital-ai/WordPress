@@ -193,6 +193,11 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
             $perRoom=$ctx['rooms']>0&&$ctx['adults']%$ctx['rooms']===0
                 ?intdiv($ctx['adults'],$ctx['rooms']):0;
             $occupancy=match($perRoom){1=>'single',2=>'double',3=>'triple',default=>''};
+            // Uniform hotel tariff cohorts retain their original rate lookup.
+            if($occupancy!==''&&$ctx['children']===0&&$ctx['infants']===0&&class_exists('MAD4B_Generic_Cost_Composition_V1',false)&&function_exists('abk_validate_room_occupancy')){
+                $allocation=MAD4B_Generic_Cost_Composition_V1::adultUnitAllocation($ctx['adults'],$ctx['rooms'],$perRoom);
+                if(is_wp_error($allocation))$occupancy='';else $item['unit_allocation']=$allocation;
+            }
             $meal=strtoupper((string)($row['board']??''));
             $item['occupancy']=$occupancy?:null;
             $item['meal_plan']=$meal?:null;
