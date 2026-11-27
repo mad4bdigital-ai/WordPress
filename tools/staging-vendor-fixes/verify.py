@@ -90,6 +90,83 @@ def probe_solution_archive(archive_path, solution_id, php):
         return dict(report,state='behavior_contract_passed',reason='isolated_candidate_probe_passed',assertions=assertions)
 
 
+def plan_solution_lifecycle(source, provider, archive_path, php):
+    """Plan from observed candidate behavior, not version numbers or caller verdicts."""
+    recipes=json.loads((HERE/'recipes.json').read_text())
+    catalog=builder.solution_catalog(recipes)
+    specs={sid:spec for sid,spec in catalog.items() if spec['provider']==provider}
+    if not specs:
+        raise ValueError('unknown managed provider')
+    archive_path=Path(archive_path)
+    if archive_path.stat().st_size>512*1024*1024:
+        raise ValueError('candidate archive budget exceeded')
+    raw=archive_path.read_bytes()
+    digest=builder.sha(raw)
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        names=z.namelist()
+        if len(names)!=len(set(names)) or len(names)>25000:
+            raise ValueError('ambiguous candidate archive')
+        headers=[n for n in names if n in (provider+'.php',provider+'/'+provider+'.php')]
+        if len(headers)!=1 or z.getinfo(headers[0]).file_size>4194304:
+            raise ValueError('candidate provider header not bound')
+        header=z.read(headers[0])[:8192]
+        versions=re.findall(rb'^\s*\*?\s*Version:\s*([^\s]+)',header,re.M|re.I)
+        if len(versions)!=1 or not re.fullmatch(rb'[A-Za-z0-9.+_-]{1,80}',versions[0]):
+            raise ValueError('candidate provider version not bound')
+        version=versions[0].decode('ascii')
+        files={}
+        for patch in recipes['patches']:
+            if patch['plugin']!=provider:
+                continue
+            relative=patch['entry'].removeprefix(provider+'/')
+            matches=[n for n in names if n in (relative,provider+'/'+relative)]
+            if len(matches)==1:
+                entry=z.getinfo(matches[0])
+                if entry.file_size<=4194304 and (entry.external_attr>>16)&0o170000 in (0,0o100000):
+                    files[relative]=builder.sha(z.read(entry))
+    review=builder.review_installed_files(source,recipes,provider,
+                                        {'plugin':provider,'version':version,'files':files})
+    observations={row['solution_id']:row for row in review['solutions']}
+    rows=[]
+    # Probe the same immutable byte snapshot used for the identity calculation.
+    with tempfile.TemporaryDirectory(prefix='mad4b-solution-lifecycle-') as scratch:
+        snapshot=Path(scratch)/'candidate.zip'
+        snapshot.write_bytes(raw)
+        for sid,spec in sorted(specs.items()):
+            observed=observations[sid]['state']
+            probe=None
+            if spec['preferred_delivery']=='wordpress_hook':
+                decision='qualify_existing_central_hook'
+            elif spec.get('probe')!='independent-regression.v1':
+                decision='review_affected_solution_only'
+            else:
+                probe=probe_solution_archive(snapshot,sid,php)
+                if probe.get('archive_sha256')!=digest:
+                    raise ValueError('probe candidate identity changed')
+                if probe['state']=='problem_observed':
+                    decision=('retain_existing_solution' if observed=='existing_solution_applicable_candidate'
+                              else 'review_existing_solution_implementation')
+                elif probe['state']=='behavior_contract_passed':
+                    decision=('retain_observed_managed_solution' if observed=='managed_implementation_observed'
+                              else 'review_possible_upstream_resolution')
+                else:
+                    decision='review_affected_solution_only'
+            rows.append({'solution_id':sid,'revision':spec['revision'],'owner':spec['owner'],
+                         'preferred_delivery':spec['preferred_delivery'],'decision':decision,
+                         'implementation_observation':observed,'probe':probe,
+                         'solution_identity_depends_on_vendor_version':False,
+                         'upstream_resolution_verified':False,'retirement_allowed':False,
+                         'runtime_acceptance_verified':False,'execution_authorized':False})
+    counts={}
+    for row in rows:
+        counts[row['decision']]=counts.get(row['decision'],0)+1
+    return {'contract':'mad4b.managed-solution-lifecycle-plan.v1','provider':provider,
+            'candidate_version':version,'candidate_archive_sha256':digest,
+            'catalog_sha256':builder.sha((HERE/'recipes.json').read_bytes()),
+            'solutions':rows,'decision_counts':counts,'read_only':True,
+            'mutation_performed':False,'authorizing':False}
+
+
 def verify(source, php):
     recipes = json.loads((HERE / 'recipes.json').read_text())
     with tempfile.TemporaryDirectory(prefix='mad4b-vendor-regression-') as scratch:
@@ -174,8 +251,13 @@ if __name__ == '__main__':
     parser.add_argument('--php', default='php')
     parser.add_argument('--probe-archive')
     parser.add_argument('--solution')
+    parser.add_argument('--lifecycle-provider', help='Project all managed solutions for a reviewed provider archive')
     args = parser.parse_args()
-    if args.probe_archive or args.solution:
+    if args.lifecycle_provider:
+        if not args.probe_archive or args.solution:
+            parser.error('lifecycle requires --probe-archive and no --solution')
+        print(json.dumps(plan_solution_lifecycle(args.source,args.lifecycle_provider,args.probe_archive,args.php),indent=2))
+    elif args.probe_archive or args.solution:
         if not args.probe_archive or not args.solution:
             parser.error('both --probe-archive and --solution required')
         print(json.dumps(probe_solution_archive(args.probe_archive,args.solution,args.php),indent=2))

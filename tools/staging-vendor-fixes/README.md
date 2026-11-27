@@ -108,3 +108,30 @@ a managed solution. A missing target or unrelated fixture error remains unresolv
 The full verification workflow exercises all declared independent probes against
 the original and repaired archives. Pagination checks both PHP and JavaScript;
 sorting is tested independently even though it shares a source file with pagination.
+
+### Provider solution lifecycle plan
+
+Use the existing verification command to evaluate every registered solution
+for a reviewed candidate archive, including the native-hook migration path:
+
+```bash
+python3 tools/staging-vendor-fixes/verify.py --source wp-content/plugins --probe-archive /path/to/jet-engine.zip --lifecycle-provider jet-engine
+```
+
+The plan distinguishes an existing repair still required by the candidate,
+an observed managed implementation, a possible upstream resolution and
+an unresolved affected solution. It does not infer upstream ownership
+from a passing test or authorize retirement. The original pinned package
+is used only to identify known implementation bytes. No installed site
+is changed.
+
+For central grouping, pass a JSON array of lifecycle plans through the existing
+Company Manager command (central administrator context required):
+
+```bash
+wp mad4b company-provider-review-plan --solution-lifecycle < lifecycle-plans.json
+```
+
+Groups use solution identity and revision, preserving archive-specific evidence
+and conflicting observations. They remain source-level advisory plans until
+the exact target installation and runtime acceptance are established.

@@ -258,15 +258,101 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
     'groups'=>array_values($groups),'unresolved'=>$unresolved,'observations_independently_verified'=>false,
     'read_only'=>true,'authorizing'=>false,'mutation_performed'=>false,'certification_reuse_authorized'=>false];
  }
- /** Central WP-CLI only; reads a bounded JSON array of already collected plans. */
+ /** Group source-level managed solutions without mistaking candidate evidence
+  * for installed site observations, provenance, or permission to retire a fix. */
+ public static function managed_solution_groups(array $plans):array {
+  $groups=[];$unresolved=[];$count=0;
+  $sha=static fn($v)=>is_string($v)&&preg_match('/^[a-f0-9]{64}$/D',$v);
+  $decisions=['retain_existing_solution','review_existing_solution_implementation','retain_observed_managed_solution',
+    'review_possible_upstream_resolution','review_affected_solution_only','qualify_existing_central_hook'];
+  if(count($plans)>200)return ['state'=>'observation_limit_exceeded','read_only'=>true,'authorizing'=>false];
+  foreach($plans as $plan){
+   if(!is_array($plan)||($plan['contract']??null)!=='mad4b.managed-solution-lifecycle-plan.v1'
+      ||($plan['read_only']??null)!==true||($plan['authorizing']??null)!==false
+      ||($plan['mutation_performed']??null)!==false||!$sha($plan['catalog_sha256']??null)
+      ||!$sha($plan['candidate_archive_sha256']??null)
+      ||!is_string($plan['provider']??null)||!preg_match('/^[a-z0-9-]{1,64}$/D',$plan['provider'])
+      ||!is_string($plan['candidate_version']??null)||!preg_match('/^[A-Za-z0-9.+_-]{1,80}$/D',$plan['candidate_version'])
+      ||!is_array($plan['solutions']??null)||count($plan['solutions'])>100){
+    $unresolved[]=['reason'=>'invalid_lifecycle_plan'];continue;
+   }
+   foreach($plan['solutions'] as $row){
+    if(!is_array($row)||!is_string($row['solution_id']??null)||!preg_match('/^[a-z0-9]+[.][a-z0-9-]+$/D',$row['solution_id'])
+       ||strlen($row['solution_id'])>100||!is_int($row['revision']??null)||$row['revision']<1
+       ||($row['owner']??null)!=='mad4b'||!in_array($row['preferred_delivery']??null,['wordpress_hook','managed_patch'],true)
+       ||!in_array($row['decision']??null,$decisions,true)
+       ||!is_string($row['implementation_observation']??null)
+       ||!in_array($row['implementation_observation'],['qualify_central_hook_before_vendor_fallback','verify_solution_behavior_on_changed_source','managed_implementation_observed','existing_solution_applicable_candidate'],true)
+       ||($row['solution_identity_depends_on_vendor_version']??null)!==false
+       ||($row['retirement_allowed']??null)!==false||($row['execution_authorized']??null)!==false
+       ||($row['upstream_resolution_verified']??null)!==false||($row['runtime_acceptance_verified']??null)!==false){
+     $unresolved[]=['reason'=>'invalid_solution_observation'];continue;
+    }
+    $probe=$row['probe']??null;
+    if($probe!==null&&(!is_array($probe)||($probe['contract']??null)!=='mad4b.managed-solution-behavior-probe.v1'
+       ||($probe['solution_id']??null)!==$row['solution_id']||($probe['revision']??null)!==$row['revision']
+       ||($probe['provider']??null)!==$plan['provider']||($probe['archive_sha256']??null)!==$plan['candidate_archive_sha256']
+       ||($probe['read_only']??null)!==true||($probe['authorizing']??null)!==false
+       ||($probe['retirement_allowed']??null)!==false||($probe['runtime_acceptance_verified']??null)!==false
+       ||($probe['vendor_origin_verified']??null)!==false
+       ||!in_array($probe['state']??null,['problem_observed','behavior_contract_passed','unresolved'],true))){
+     $unresolved[]=['reason'=>'probe_identity_or_scope_mismatch','solution_id'=>$row['solution_id']];continue;
+    }
+    // Recompute the advisory decision using the observed implementation and probe state.
+    $observation=$row['implementation_observation'];$behavior=$probe['state']??null;
+    if($row['preferred_delivery']==='wordpress_hook')$expected='qualify_existing_central_hook';
+    elseif($behavior==='problem_observed')$expected=$observation==='existing_solution_applicable_candidate'
+       ?'retain_existing_solution':'review_existing_solution_implementation';
+    elseif($behavior==='behavior_contract_passed')$expected=$observation==='managed_implementation_observed'
+       ?'retain_observed_managed_solution':'review_possible_upstream_resolution';
+    else $expected='review_affected_solution_only';
+    if($row['decision']!==$expected){$unresolved[]=['reason'=>'decision_mismatch','solution_id'=>$row['solution_id']];continue;}
+    $identity=['solution_id'=>$row['solution_id'],'revision'=>$row['revision'],'provider'=>$plan['provider'],
+      'owner'=>'mad4b','preferred_delivery'=>$row['preferred_delivery']];
+    $key=hash('sha256',wp_json_encode($identity));
+    if(!isset($groups[$key]))$groups[$key]=['solution_key'=>$key,'identity'=>$identity,'candidate_evidence'=>[],
+      'site_runtime_association_verified'=>false,'retirement_allowed'=>false,'execution_authorized'=>false];
+    $evidence=['archive_sha256'=>$plan['candidate_archive_sha256'],'version'=>$plan['candidate_version'],
+      'catalog_sha256'=>$plan['catalog_sha256'],'implementation_observation'=>$observation,
+      'probe_state'=>$behavior,'decision'=>$expected];
+    $evidence_key=hash('sha256',wp_json_encode($evidence));
+    if(!isset($groups[$key]['candidate_evidence'][$evidence_key])){
+     $groups[$key]['candidate_evidence'][$evidence_key]=$evidence;$count++;
+    }
+   }
+  }
+  ksort($groups,SORT_STRING);
+  foreach($groups as &$group){
+   ksort($group['candidate_evidence'],SORT_STRING);
+   $group['candidate_evidence']=array_values($group['candidate_evidence']);
+   $by_archive=[];
+   foreach($group['candidate_evidence'] as $row)$by_archive[$row['archive_sha256']][$row['decision']]=true;
+   $group['conflicting_candidate_evidence']=count(array_filter($by_archive,static fn($v)=>count($v)>1))>0;
+  }unset($group);
+  return ['contract'=>'mad4b.company-reconcile.managed-solution-groups.v1','state'=>'source_advisory_plan',
+    'solution_count'=>count($groups),'candidate_evidence_count'=>$count,'groups'=>array_values($groups),
+    'unresolved'=>$unresolved,'observations_independently_verified'=>false,'catalog_identity_independently_verified'=>false,
+    'site_runtime_association_verified'=>false,'retirement_allowed'=>false,'read_only'=>true,
+    'authorizing'=>false,'mutation_performed'=>false];
+ }
+ /**
+  * Central read-only grouping of already collected plans from standard input.
+  *
+  * ## OPTIONS
+  *
+  * [--solution-lifecycle]
+  * : Group source-level managed solution lifecycle plans instead of provider observations.
+  */
  public static function provider_review_cli($args,$assoc_args):void {
+  $solutions=($assoc_args['solution-lifecycle']??false)===true;
+  if($solutions)unset($assoc_args['solution-lifecycle']);
   if($args||$assoc_args||self::permission()!==true||!MAD4B_Company_Portfolio_Manager_V1::staging())
    WP_CLI::error('Central administrator and JSON observations on stdin required.');
   $raw=stream_get_contents(STDIN,1048577);
   if(!is_string($raw)||strlen($raw)>1048576)WP_CLI::error('Observation input too large.');
   $rows=json_decode($raw,true);
   if(!is_array($rows)||!array_is_list($rows))WP_CLI::error('Expected JSON array of provider plan observations.');
-  WP_CLI::line(wp_json_encode(self::provider_review_groups($rows)));
+  WP_CLI::line(wp_json_encode($solutions?self::managed_solution_groups($rows):self::provider_review_groups($rows)));
  }
  public static function permission(){
   return class_exists('MAD4B_Company_Portfolio_Manager_V1',false)
