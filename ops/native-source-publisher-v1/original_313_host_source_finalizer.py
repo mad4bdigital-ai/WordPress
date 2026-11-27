@@ -70,7 +70,10 @@ def finalize_signed_host_postimage(plan:dict, *, original_job:dict,
     require(Path(receipt_root)==root and not root.is_symlink(),
             'HOST313_RECEIPT_STORE_NOT_ORIGINAL_POLICY_ROOT')
     catalog=owner.checked_host_catalog()
-    owner.verify_host_plan(plan,catalog)
+    # The transaction has already changed the live preimages. Verify plan
+    # identity here; the mandatory independent readback below checks the
+    # enrolled owner, original journal/preimages and actual postimages.
+    owner.verify_host_plan_identity(plan)
     verified312=publisher.verify_original_host312_proof(
         plan,original_job,original_pending,original312_signed_proof)
     require(verified312.get('original_312_verified') is True and

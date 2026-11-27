@@ -424,6 +424,41 @@ class IsolatedHostTransactionTests(unittest.TestCase):
         self.assertEqual(state['file_count'],2)
         self.assertEqual(state['plan_sha256'],self.plan['plan_sha256'])
 
+    def test_preimage_and_postimage_are_distinct_lifecycle_phases(self):
+        h.verify_host_plan(self.plan,self.catalog)
+        self.execute()
+        with self.assertRaisesRegex(h.HostSourceDenied,'PREIMAGE_CHANGED'):
+            h.verify_host_plan(self.plan,self.catalog)
+        state=rb.independent_readback(self.plan,self.catalog,self.receipts,self.nonce)
+        self.assertEqual(state['state'],'HOST_READBACK_VERIFIED_PENDING_ORIGINAL_313')
+        self.assertFalse(state['publication_authorized'])
+
+    def test_finalizer_postimage_reaches_mandatory_authority_check(self):
+        import original_313_host_source_finalizer as finalizer
+        self.execute()
+        # Deliberately stop at the actual authority boundary. No fixture
+        # signature is issued or accepted by the finalizer in this test.
+        with mock.patch.object(t.publisher,'checked_policy',return_value={'receipt_dir':str(self.receipts)}), \
+             mock.patch.object(t.publisher,'verify_original_host312_proof',
+                               side_effect=RuntimeError('fixture authority denied')) as authority, \
+             mock.patch.object(finalizer,'original313_signer') as signer:
+            with self.assertRaisesRegex(RuntimeError,'fixture authority denied'):
+                finalizer.finalize_signed_host_postimage(self.plan,original_job=self.original306,
+                    original_pending=self.pending306,original312_signed_proof=self.signed312,
+                    signed_master_approval=self.master,signed_broker_grant=self.broker,
+                    receipt_root=self.receipts,nonce=self.nonce)
+            authority.assert_called_once()
+            signer.assert_not_called()
+        self.assertFalse((self.receipts/(self.nonce+'.host-313-signed.json')).exists())
+
+    def test_postimage_rejects_rehashed_wrong_plan_contract(self):
+        self.execute()
+        changed=copy.deepcopy(self.plan)
+        changed['contract']='fixture.foreign'
+        changed['plan_sha256']=h.digest(h.canon({k:v for k,v in changed.items() if k!='plan_sha256'}))
+        with self.assertRaisesRegex(rb.HostReadbackDenied,'PLAN_IDENTITY_INVALID'):
+            rb.independent_readback(changed,self.catalog,self.receipts,self.nonce)
+
     def test_independent_readback_rejects_changed_live_bytes(self):
         self.execute()
         (self.targetroot/'first.py').write_text('print("unverified change")\n')

@@ -223,7 +223,8 @@ def create_host_plan(request: dict,catalog: dict) -> dict:
     return response
 
 
-def verify_host_plan(plan:dict,catalog:dict)->None:
+def verify_host_plan_identity(plan:dict)->None:
+    """Check immutable plan shape and digest, without observing file state."""
     if not isinstance(plan,dict) or set(plan) != {'plan_sha256','contract',
             'owner_id','scope','git_root','git_commit','target_root','owner_catalog_sha256',
             'original_lock_paths','files','authority','publisher_registered',
@@ -235,6 +236,13 @@ def verify_host_plan(plan:dict,catalog:dict)->None:
         deny('HOST_SOURCE_PLAN_DIGEST_INVALID')
     if plan['plan_sha256']!=digest(canon({k:v for k,v in plan.items() if k!='plan_sha256'})):
         deny('HOST_SOURCE_PLAN_TAMPERED')
+    if plan['contract']!=PLAN:
+        deny('HOST_SOURCE_PLAN_CONTRACT_INVALID')
+
+
+def verify_host_plan(plan:dict,catalog:dict)->None:
+    """Pre-write validation includes the original live preimages."""
+    verify_host_plan_identity(plan)
     request={'contract':REQUEST,'owner_id':plan['owner_id'],
              'git_commit':plan['git_commit'],
              'files':[{k:v[k] for k in ('source','target','expected_before_sha256')}

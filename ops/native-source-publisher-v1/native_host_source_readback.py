@@ -41,6 +41,10 @@ def independent_readback(plan:dict,catalog:dict,root:Path,nonce:str)->dict:
     if plan['plan_sha256']!=owner.digest(owner.canon({k:v for k,v in plan.items()
                                                    if k!='plan_sha256'})):
         fail('HOST_READBACK_PLAN_TAMPERED')
+    try:
+        owner.verify_host_plan_identity(plan)
+    except owner.HostSourceDenied as exc:
+        raise HostReadbackDenied('HOST_READBACK_PLAN_IDENTITY_INVALID') from exc
     owner.catalog_data_validate(catalog)
     oid=plan.get('owner_id')
     entry=catalog['owners'].get(oid)
@@ -96,6 +100,8 @@ def independent_readback(plan:dict,catalog:dict,root:Path,nonce:str)->dict:
         if not all(isinstance(row.get(k),str) and owner.SHA.fullmatch(row[k])
                    for k in ('expected_before_sha256','source_sha256')):
             fail('HOST_READBACK_DIGEST_INVALID')
+        if type(row['changed']) is not bool or row['changed']!=(row['expected_before_sha256']!=row['source_sha256']):
+            fail('HOST_READBACK_ROW_CHANGE_FLAG_INVALID')
         blob=owner.git_blob(Path(plan['git_root']),plan['git_commit'],src)
         if owner.digest(blob)!=row['source_sha256']:
             fail('HOST_READBACK_GIT_OBJECT_DRIFT')
