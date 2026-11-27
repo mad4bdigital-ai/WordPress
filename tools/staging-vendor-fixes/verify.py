@@ -90,7 +90,80 @@ def probe_solution_archive(archive_path, solution_id, php):
         return dict(report,state='behavior_contract_passed',reason='isolated_candidate_probe_passed',assertions=assertions)
 
 
-def verify_selective_candidate(source, target_archive, candidate_dir, provider, requested, php):
+def match_target_transition(snapshot, expected, observation):
+    """Compare candidate bytes to supplied exact-site readback, not an authority check."""
+    import time
+    if (not isinstance(observation,dict)
+            or observation.get('contract')!='mad4b.company-managed-solution-observation.v1'
+            or observation.get('state')!='FRESH_HOST_WPCLI_UNSIGNED'
+            or observation.get('catalog_identity_matched') is not True
+            or observation.get('catalog_sha256')!=expected['catalog_sha256']
+            or observation.get('read_only') is not True
+            or observation.get('authorizing') is not False
+            or observation.get('runtime_acceptance_verified') is not False
+            or observation.get('retirement_allowed') is not False
+            or type(observation.get('observed_epoch')) is not int
+            or not 0<=time.time()-observation['observed_epoch']<=3600
+            or not re.fullmatch(r'[a-z0-9-]{1,64}',str(observation.get('company','')))
+            or observation.get('environment') not in ('staging','production')
+            or not re.fullmatch(r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}',str(observation.get('site_uuid','')))):
+        raise ValueError('target observation stale or not bound')
+    plans=observation.get('overlay_candidates')
+    if not isinstance(plans,list) or len(plans)>100:
+        raise ValueError('target transition list invalid')
+    matches=[p for p in plans if isinstance(p,dict) and p.get('provider')==expected['provider']]
+    if len(matches)!=1:
+        raise ValueError('exact target transition required')
+    plan=matches[0];provider=expected['provider']
+    if (plan.get('state')!='EXACT_TRANSITION_REVIEW_CANDIDATE'
+            or plan.get('executor_admission_verified') is not False
+            or plan.get('execution_authorized') is not False
+            or plan.get('candidate_bytes_verified') is not False
+            or plan.get('runtime_acceptance_verified') is not False
+            or plan.get('installed_version')!=expected['observed_version']
+            or plan.get('requested_solution_ids')!=expected['requested_solution_ids']
+            or plan.get('files')!=expected['files']
+            or plan.get('changed_count')!=expected['changed_count']):
+        raise ValueError('target transition does not match candidate')
+    preimages=plan.get('file_preimages')
+    recipes=json.loads(builder.CATALOG_PATH.read_text())
+    wanted={p['entry'].removeprefix(provider+'/') for p in recipes['patches']
+            if p['plugin']==provider and p['solution_id'] in expected['requested_solution_ids']}
+    if (not isinstance(preimages,list) or len(preimages)!=len(wanted)
+            or any(not isinstance(p,dict) or not isinstance(p.get('path'),str) for p in preimages)
+            or {p['path'] for p in preimages}!=wanted):
+        raise ValueError('target transition preimage coverage incomplete')
+    with zipfile.ZipFile(snapshot) as z:
+        names=z.namelist()
+        def exact_bytes(path):
+            matches=[n for n in names if n in (path,provider+'/'+path)]
+            if len(matches)!=1:raise ValueError('target observation archive entry mismatch')
+            item=z.getinfo(matches[0])
+            if item.file_size>4194304 or (item.external_attr>>16)&0o170000 not in (0,0o100000):
+                raise ValueError('target observation archive entry invalid')
+            return z.read(item)
+        if builder.sha(exact_bytes(provider+'.php'))!=plan.get('main_file_sha256'):
+            raise ValueError('target provider main digest mismatch')
+        changes={p['path']:p for p in expected['files']}
+        for row in preimages:
+            digest=builder.sha(exact_bytes(row['path']))
+            if digest!=row.get('before_sha256'):
+                raise ValueError('target observation preimage mismatch')
+            if row['path'] in changes:
+                if row!=changes[row['path']]:
+                    raise ValueError('target changed preimage transition mismatch')
+            else:
+                present=recipes['implementation_profiles'][provider][row['path']].get(digest)
+                if (not isinstance(present,list) or row.get('after_sha256')!=digest
+                        or row.get('preserved_solution_ids')!=present or row.get('added_solution_ids')!=[]):
+                    raise ValueError('unexpected target transition')
+    return {'state':'SUPPLIED_TARGET_TRANSITION_MATCHES','site_uuid':observation['site_uuid'],
+            'company':observation['company'],'environment':observation['environment'],
+            'observed_epoch':observation['observed_epoch'],'observation_independently_verified':False,
+            'executor_admission_verified':False,'execution_authorized':False}
+
+
+def verify_selective_candidate(source, target_archive, candidate_dir, provider, requested, php, *, target_observation=None):
     """Replay the original deterministic planner and test a reconstructed copy.
 
     No live writes. Rollback verification is against exact observed file bytes,
@@ -107,6 +180,7 @@ def verify_selective_candidate(source, target_archive, candidate_dir, provider, 
         expected=builder.selective_candidate(source,snapshot,base/'expected',recipes,provider,requested)
         manifest=json.loads((candidate_dir/'manifest.json').read_text())
         if manifest!=expected:raise ValueError('selective manifest mismatch')
+        transition=match_target_transition(snapshot,expected,target_observation) if target_observation is not None else None
         for name,key in [('overlay.zip','overlay_sha256'),('rollback.zip','rollback_sha256')]:
             if (candidate_dir/name).stat().st_size!=(base/'expected'/name).stat().st_size or builder.sha((candidate_dir/name).read_bytes())!=expected[key]:
                 raise ValueError('selective bundle digest mismatch')
@@ -140,6 +214,7 @@ def verify_selective_candidate(source, target_archive, candidate_dir, provider, 
                 'observed_archive_sha256':expected['observed_archive_sha256'],'changed_count':expected['changed_count'],
                 'untouched_file_contents_verified':True,'rollback_replay_verified':True,'probes':probes,
                 'state':'ISOLATED_ACCEPTANCE_PASSED' if passed else 'ISOLATED_ACCEPTANCE_FAILED',
+                'target_transition_comparison':transition,
                 'site_identity_verified':False,'runtime_acceptance_verified':False,'execution_authorized':False,'installed':False}
 
 
@@ -306,13 +381,19 @@ if __name__ == '__main__':
     parser.add_argument('--solution')
     parser.add_argument('--selective-directory', help='Verify a selective candidate from a reviewed target snapshot')
     parser.add_argument('--selective-provider')
+    parser.add_argument('--target-observation', help='Optional supplied exact-site observation JSON for comparison only')
     parser.add_argument('--select-solution', action='append', default=[])
     parser.add_argument('--lifecycle-provider', help='Project all managed solutions for a reviewed provider archive')
     args = parser.parse_args()
-    if args.selective_directory or args.selective_provider or args.select_solution:
+    if args.selective_directory or args.selective_provider or args.select_solution or args.target_observation:
         if not args.selective_directory or not args.selective_provider or not args.select_solution or not args.probe_archive or args.lifecycle_provider or args.solution:
             parser.error('selective verification requires directory, provider, solution and probe archive')
-        result=verify_selective_candidate(args.source,args.probe_archive,args.selective_directory,args.selective_provider,args.select_solution,args.php)
+        observation=None
+        if args.target_observation:
+            observation_path=Path(args.target_observation)
+            if observation_path.stat().st_size>1048576:parser.error('target observation exceeds review budget')
+            observation=json.loads(observation_path.read_text())
+        result=verify_selective_candidate(args.source,args.probe_archive,args.selective_directory,args.selective_provider,args.select_solution,args.php,target_observation=observation)
         print(json.dumps(result,indent=2))
         if result['state']!='ISOLATED_ACCEPTANCE_PASSED':
             raise SystemExit(2)

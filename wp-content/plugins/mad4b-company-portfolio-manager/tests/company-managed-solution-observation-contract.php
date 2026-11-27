@@ -103,6 +103,18 @@ try{
  ck($native['release_route']['operation']==='company.code.release'&&$native['release_route']['component']==='mad4b-platform-managed-search-context'
    &&$native['release_route']['execution_authorized']===false,'native hook maps to original release component without grant');
  echo "SELECTIVE_SOLUTION_DECISIONS 10/10 PASS\n";
+ $plans=array_column($result['overlay_candidates'],null,'provider');
+ ck(count($plans)===2,'only providers requiring repairs enter overlay review');
+ $js=$plans['jet-smart-filters'];
+ ck($js['requested_solution_ids']===['jetsmartfilters.sort-type']&&$js['changed_count']===1,'shared file single repair transition');
+ $change=$js['files'][0];
+ ck($change['path']==='includes/utils.php'&&$change['before_sha256']===$digest($variants['jet-smart-filters']['includes/utils.php'],['jetsmartfilters.pagination-url'])
+ &&$change['after_sha256']===$digest($variants['jet-smart-filters']['includes/utils.php'],['jetsmartfilters.pagination-url','jetsmartfilters.sort-type']),'exact before and after variant digests');
+ ck($change['preserved_solution_ids']===['jetsmartfilters.pagination-url']&&$change['added_solution_ids']===['jetsmartfilters.sort-type'],'preserve existing solution in transition');
+ ck($plans['jet-engine']['requested_solution_ids']===['jetengine.maps-case-syntax']&&$plans['jet-engine']['changed_count']===1,'already repaired JetEngine block excluded');
+ ck($js['state']==='EXACT_TRANSITION_REVIEW_CANDIDATE'&&!$js['executor_admission_verified']&&!$js['execution_authorized'],'transition remains review only');
+ echo "EXACT_OVERLAY_TRANSITIONS 6/6 PASS\n";
+
 
 }finally{
  $iter=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);

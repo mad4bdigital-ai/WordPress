@@ -357,12 +357,59 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    $decision_counts[$decision['action']]=($decision_counts[$decision['action']]??0)+1;
    $solutions[]=['solution_id'=>$id,'revision'=>$item['revision'],'provider'=>$item['provider'],
     'reconcile_decision'=>$decision,
-    'installed_version'=>$item['installed_version'],'files'=>$item['files'],
+    'installed_version'=>$item['installed_version'],'main_file_sha256'=>$item['main_file_sha256'],'files'=>$item['files'],
     'native_hook_registered'=>$item['native_hook_registered'],'state'=>!$item['provider_active_bound']?'PROVIDER_NOT_OBSERVED_ACTIVE':
       ($complete?'TARGET_FILES_OBSERVED':'TARGET_FILE_EVIDENCE_INCOMPLETE'),'runtime_acceptance_verified'=>false];
   }
   return array_replace($out,['state'=>'FRESH_HOST_WPCLI_UNSIGNED','catalog_identity_matched'=>true,
-   'site_uuid'=>$target['site_uuid'],'observed_epoch'=>$epoch,'solutions'=>$solutions,'decision_counts'=>$decision_counts]);
+   'site_uuid'=>$target['site_uuid'],'observed_epoch'=>$epoch,'catalog_sha256'=>hash('sha256',$raw),
+   'solutions'=>$solutions,'decision_counts'=>$decision_counts,
+   'overlay_candidates'=>self::managed_overlay_candidates($catalog,$solutions)]);
+ }
+ /** Exact source-derived transitions for the existing site observation.
+  * These are review inputs to the original release process, not executable
+  * instructions or evidence of admission. No code bytes are accepted. */
+ private static function managed_overlay_candidates(array $catalog,array $solutions):array {
+  $providers=[];
+  foreach($solutions as $row){
+   if(($row['reconcile_decision']['action']??null)!=='EXISTING_SOLUTION_REPAIR_CANDIDATE')continue;
+   $providers[$row['provider']][]=$row;
+  }
+  ksort($providers,SORT_STRING);$out=[];
+  foreach($providers as $provider=>$rows){
+   $selected=array_column($rows,'solution_id');sort($selected,SORT_STRING);
+   $files=[];$blocked=false;
+   foreach($rows as $row)foreach($row['files'] as $path=>$before){
+    if(isset($files[$path]))continue;
+    $profiles=$catalog['implementation_profiles'][$provider][$path]??null;
+    $present=is_array($profiles)&&is_string($before)?($profiles[$before]??null):null;
+    if(!is_array($present)||!array_is_list($present)){$blocked=true;continue;}
+    $applicable=[];
+    foreach($catalog['patches'] as $patch){
+     if(($patch['plugin']??null)!==$provider)continue;
+     $entry=$patch['entry'];$prefix=$provider.'/';
+     if(str_starts_with($entry,$prefix))$entry=substr($entry,strlen($prefix));
+     if($entry===$path&&in_array($patch['solution_id'],$selected,true))$applicable[]=$patch['solution_id'];
+    }
+    $desired=array_values(array_unique(array_merge($present,$applicable)));sort($desired,SORT_STRING);
+    $matches=[];
+    foreach($profiles as $sha=>$ids)if($ids===$desired&&is_string($sha)&&preg_match('/^[a-f0-9]{64}$/D',$sha))$matches[]=$sha;
+    if(count($matches)!==1){$blocked=true;continue;}
+    $added=array_values(array_diff($desired,$present));
+    $files[$path]=['path'=>$path,'before_sha256'=>$before,'after_sha256'=>$matches[0],
+      'preserved_solution_ids'=>$present,'added_solution_ids'=>$added];
+   }
+   ksort($files,SORT_STRING);
+   $transitions=array_values(array_filter($files,static fn($f)=>$f['before_sha256']!==$f['after_sha256']));
+   $out[]=['provider'=>$provider,'installed_version'=>$rows[0]['installed_version'],
+    'main_file_sha256'=>$rows[0]['main_file_sha256'],'requested_solution_ids'=>$selected,
+    'file_preimages'=>array_values($files),'files'=>$transitions,
+    'changed_count'=>count($transitions),
+    'state'=>$blocked?'TRANSITION_EVIDENCE_INCOMPLETE':'EXACT_TRANSITION_REVIEW_CANDIDATE',
+    'candidate_bytes_verified'=>false,'runtime_acceptance_verified'=>false,
+    'executor_admission_verified'=>false,'execution_authorized'=>false];
+  }
+  return $out;
  }
  /** Source-derived variant evidence determines only the affected solution action.
   * A file digest is not a behavioral receipt and must never retire a solution. */

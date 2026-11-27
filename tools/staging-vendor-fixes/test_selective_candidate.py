@@ -1,5 +1,5 @@
 """Exercise actual vendor archives in temporary copies, never a live target."""
-import copy, importlib.util, json, sys, tempfile, zipfile
+import copy, importlib.util, json, sys, tempfile, zipfile, time
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location('verify',HERE/'verify.py')
@@ -18,7 +18,31 @@ with tempfile.TemporaryDirectory(prefix='mad4b-selective-fixture-') as scratch:
   out.writestr('local-custom-fixture.txt',b'not selected')
  plan=b.selective_candidate(src,fixture,r/'sort-only',c,plugin,[sort])
  assert plan['changed_count']==1 and plan['files'][0]['preserved_solution_ids']==[pagination] and plan['files'][0]['added_solution_ids']==[sort]
- result=m.verify_selective_candidate(src,fixture,r/'sort-only',plugin,[sort],php)
+ with zipfile.ZipFile(fixture) as z:
+  header=b.sha(z.read(plugin+'.php'))
+ observation={'contract':'mad4b.company-managed-solution-observation.v1','state':'FRESH_HOST_WPCLI_UNSIGNED',
+  'company':'fixture-company','environment':'staging','site_uuid':'11111111-1111-4111-8111-111111111111',
+  'catalog_identity_matched':True,'catalog_sha256':plan['catalog_sha256'],'observed_epoch':int(time.time()),
+  'read_only':True,'authorizing':False,'runtime_acceptance_verified':False,'retirement_allowed':False,
+  'overlay_candidates':[{'provider':plugin,'installed_version':plan['observed_version'],'main_file_sha256':header,
+   'requested_solution_ids':plan['requested_solution_ids'],'files':plan['files'],'file_preimages':copy.deepcopy(plan['files']),
+   'changed_count':plan['changed_count'],'state':'EXACT_TRANSITION_REVIEW_CANDIDATE',
+   'candidate_bytes_verified':False,'runtime_acceptance_verified':False,'executor_admission_verified':False,'execution_authorized':False}]}
+ result=m.verify_selective_candidate(src,fixture,r/'sort-only',plugin,[sort],php,target_observation=observation)
+ assert result['target_transition_comparison']['state']=='SUPPLIED_TARGET_TRANSITION_MATCHES'
+ assert not result['target_transition_comparison']['observation_independently_verified']
+ for name,mutate in [
+  ('stale',lambda o:o.update(observed_epoch=int(time.time())-3601)),
+  ('catalog',lambda o:o.update(catalog_sha256='f'*64)),
+  ('header',lambda o:o['overlay_candidates'][0].update(main_file_sha256='f'*64)),
+  ('preimages',lambda o:o['overlay_candidates'][0].update(file_preimages=[])),
+  ('transition',lambda o:o['overlay_candidates'][0].update(files=[])),
+  ('after',lambda o:o['overlay_candidates'][0]['file_preimages'][0].update(after_sha256='f'*64))]:
+  invalid=copy.deepcopy(observation);mutate(invalid)
+  try:m.match_target_transition(fixture,plan,invalid)
+  except ValueError:pass
+  else:raise AssertionError('invalid target observation accepted: '+name)
+ print('TARGET_TRANSITION_COMPARISON 7/7 PASS',flush=True)
  assert result['state']=='ISOLATED_ACCEPTANCE_PASSED',result
  assert result['untouched_file_contents_verified'] and result['rollback_replay_verified']
  assert {p['solution_id'] for p in result['probes']}=={pagination,sort}

@@ -168,3 +168,11 @@ the normal immutable source, target policy, plan, signed execution and runtime
 acceptance flow. It is not permission to mutate vendor PHP. Selective vendor
 overlays remain separate admission candidates; the existing certified full
 package route is not an automatic fallback.
+
+The existing Company Manager observation now includes per-provider exact
+transition candidates. Pass the complete exported observation as
+`--target-observation observation.json` to the existing selective verifier
+to compare catalog identity, freshness, provider main-file digest, version,
+all requested target preimages (including unchanged files) and exact changed
+file transitions. This is only a consistency check of supplied evidence;
+the verifier does not attest its independent provenance or admit execution.
