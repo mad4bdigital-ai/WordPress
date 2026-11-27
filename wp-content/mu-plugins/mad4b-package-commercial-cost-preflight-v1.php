@@ -173,7 +173,7 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             'requirements_total'=>0,'day_status_counts'=>[],
             'commercial_cost_approved'=>false];
         if(class_exists('MAD4B_Package_Transport_Needs_V2',false)){
-            $trans=MAD4B_Package_Transport_Needs_V2::inspect($tour,$tier);
+            $trans=MAD4B_Package_Transport_Needs_V2::inspect($tour,$tier,0,(string)($out['start_date']??''));
             $transport['status']=(string)($trans['status']??'unknown');
             $transport['requirements_total']=(int)($trans['requirements_total']??0);
             $transport['qualified_candidate_total']=(int)($trans['qualified_candidate_total']??0);

@@ -178,9 +178,9 @@ final class MAD4B_Package_Transport_Needs_V2 {
         return ['eligible'=>true,'status'=>'tier_candidate_only',
             'vehicle_preferences'=>$evidence[$slug],'commercial_ready'=>false];
     }
-    public static function inspect(int $tour,int $tier,int $program=0):array {
+    public static function inspect(int $tour,int $tier,int $program=0,string $startDate=''):array {
         $out=['contract'=>self::CONTRACT,'tour_id'=>$tour,'package_term_id'=>$tier,
-            'program_id'=>$program,'days'=>[],'requirements_total'=>0,
+            'program_id'=>$program,'trip_start_date_sample'=>$startDate?:null,'date_basis'=>'single_start_date_preview_not_full_rate_window','days'=>[],'requirements_total'=>0,
             'qualified_candidate_total'=>0,'read_only'=>true,'prices_changed'=>false,
             'checkout_ready'=>false,'commercial_cost_approved'=>false,
             'component_sale_price_applied_to_package_total'=>false,
@@ -250,9 +250,10 @@ final class MAD4B_Package_Transport_Needs_V2 {
                     'required'=>$need==='required','join'=>'OR',
                     'service_kind'=>(string)($row['mad4b_transport_service_v1']??'any'),
                     'price_policy'=>'inquiry','transport_ids'=>[]];
-                $candidates=MAD4B_Transport_Package_Workflow_V1::candidates($stage,$lang);
+                $candidates=MAD4B_Transport_Package_Workflow_V1::candidates($stage,$lang,$startDate);
                 if(is_wp_error($candidates))$item['status']=$candidates->get_error_code();
                 else {
+                    $item['service_date']=$candidates['service_date']??null;
                     foreach((array)($candidates['draft_eligible']??[]) as $candidate){
                         $id=(int)($candidate['post_id']??0);
                         $sources=(array)($candidate['vehicle_price_sources']??[]);
@@ -264,7 +265,7 @@ final class MAD4B_Package_Transport_Needs_V2 {
                         }
                         $prices=$sources;
                         $preferred=$vehicle!=='auto'?$vehicle:null;
-                        $options=$preferred?[$preferred]:self::TIERS[$slug];
+                        $options=$preferred?array_values(array_intersect([$preferred],$matched['vehicle_preferences'])):$matched['vehicle_preferences'];
                         $available=array_values(array_filter($options,static fn($v)=>isset($prices[$v])));
                         if(!$available){
                             $item['reviews'][]=['transportation_id'=>$id,
@@ -284,7 +285,12 @@ final class MAD4B_Package_Transport_Needs_V2 {
                             'customer_promotion_applied'=>false,'source'=>'original_2026_pdf_after_company_policy',
                             'commercial_ready'=>false,'selected_for_rate'=>false,
                         ];
+                        $native=$selected['native_fixed_rate']??null;
+                        $nativeReference=is_array($native)&&($native['status']??'')==='native_fixed_rate_ready'?array_intersect_key($native,array_flip(['rate_id','cost_egp','valid_from','valid_to','source_key','geographic_price_scope'])):null;
                         $item['eligible'][]=['transportation_id'=>$id,
+                            'native_fixed_cost_reference'=>$nativeReference,
+                            'geographic_sector'=>$candidate['geographic_sector']??null,
+                            'service_date'=>$item['service_date'],
                             'source_key'=>(string)($candidate['source_key']??''),
                             'pdf_fallback_cost_reference'=>$pdfReference,
                             'vehicle_key'=>$available[0],
@@ -292,7 +298,8 @@ final class MAD4B_Package_Transport_Needs_V2 {
                             'vehicle_profile_per_km_egp'=>$selected['distance_time']['per_km']??null,
                             'vehicle_profile_per_min_egp'=>$selected['distance_time']['per_drive_min']??null,
                             'distance_and_time_source'=>'google_routes_when_available_else_low_confidence_estimate',
-                            'route_cost_estimate_egp'=>$pdfReference['company_cost_egp']??null,
+                            'route_cost_estimate_egp'=>$nativeReference['cost_egp']??$pdfReference['company_cost_egp']??null,
+                            'cost_unit'=>'per_vehicle_per_transfer','quantity_verified'=>false,
                             'price_role'=>'native_vehicle_cost_profile',
                             'requires_occupancy_and_date_recheck'=>true,
                             'rate_assigned'=>false,'source_price_approved'=>false];
@@ -313,7 +320,9 @@ final class MAD4B_Package_Transport_Needs_V2 {
         $tour=(int)get_post_meta($rate,'related_tour_id',true);
         $tier=(int)get_post_meta($rate,'related_package_term_id',true);
         $program=(int)get_post_meta($rate,'related_program_term_id',true);
-        return self::inspect($tour,$tier,$program);
+        $raw=get_post_meta($rate,'tour_rate_start_date',true);
+        $start=is_scalar($raw)&&ctype_digit((string)$raw)&&(int)$raw>0?gmdate('Y-m-d',(int)$raw):'';
+        return self::inspect($tour,$tier,$program,$start);
     }
     public static function addBox():void {
         add_meta_box('mad4b-transport-needs-v2','Transport Needs → Dynamic Tour Rate Candidates',
@@ -332,6 +341,8 @@ final class MAD4B_Package_Transport_Needs_V2 {
             $refs=array_slice((array)($r['eligible']??[]),0,5);
             $labels=array_map(static function($v){
                 $label=(string)($v['source_key']??'').'/'.$v['vehicle_key'];
+                $native=$v['native_fixed_cost_reference']??null;
+                if(is_array($native))return $label.' · Native rate #'.(int)$native['rate_id'].' · '.number_format($native['cost_egp'],2).' EGP/vehicle · '.($v['service_date']??'Date unknown');
                 $pdf=$v['pdf_fallback_cost_reference']??null;
                 if(is_array($pdf)){
                     $label.=' · PDF company cost '.number_format($pdf['company_cost_egp'],2).' EGP';
@@ -352,7 +363,7 @@ final class MAD4B_Package_Transport_Needs_V2 {
         if(!is_array($hint)||!is_array($plan)||($plan['kind']??'')!=='tour')return $hint;
         $tier=absint($input['package_term_id']??0);
         $preview=self::inspect((int)($plan['parent_id']??0),$tier,
-            absint($input['program_term_id']??0));
+            absint($input['program_term_id']??0),is_string($input['valid_from']??null)?$input['valid_from']:'');
         $hint['transport_need_resolution_v2']=$preview;
         if(!isset($hint['schema']))$hint['schema']='mad4b-rate-generator-hybrid-context.v1';
         return $hint;
