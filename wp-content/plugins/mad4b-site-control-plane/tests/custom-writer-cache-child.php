@@ -27,7 +27,7 @@ function check($ok,$name){if(!$ok)throw new RuntimeException($name);echo 'PASS '
 function explain($x){if(is_wp_error($x))throw new RuntimeException($x->get_error_code().':'.$x->get_error_message());}
 check($wpdb->get_var('SELECT DATABASE()')==='resource_fixture','isolated database identity');
 $id=(int)($argv[1]??0);$expected=$argv[2]??'';$mode=$argv[3]??'';
-check($id>0&&in_array($mode,['warm','verify','stale','interrupt-before-ack','interrupt-after-ack','interrupt-before-source-commit','interrupt-after-source-commit','late-fill','late-fill-local'],true),'cache child fixture arguments');
+check($id>0&&in_array($mode,['warm','verify','stale','interrupt-before-ack','interrupt-after-ack','interrupt-before-source-commit','interrupt-after-source-commit','late-fill','late-fill-local','local-recovery'],true),'cache child fixture arguments');
 check(wp_using_ext_object_cache()&&class_exists('LiteSpeed\\Object_Cache')&&\LiteSpeed\Object_Cache::cls()->usable(),'cache child native backend usable');
 $sourceCrash=in_array($mode,['interrupt-before-source-commit','interrupt-after-source-commit'],true);
 if($sourceCrash){
@@ -94,6 +94,23 @@ if(in_array($mode,['interrupt-before-ack','interrupt-after-ack'],true)){
  check($result['observed_absent']===1&&$result['failed']===0,'crash child completes original recovery worker');
  if($mode==='interrupt-after-ack')$barrier();
  throw new RuntimeException('expected crash barrier not reached');
+}
+if($mode==='local-recovery'){
+ $actor=get_user_by('login','fixture_admin');check($actor instanceof WP_User,'local recovery existing fixture operator');wp_set_current_user($actor->ID);
+ foreach(['policy','schema','database-topology','database-transaction-guard','resource-registry','object-cache-diagnostics'] as $n)require_once '/package/includes/class-mad4b-scp-'.$n.'.php';
+ require ABSPATH.'cache-lifecycle-runtime.php';
+ check(get_post_type($id)==='fixture_tours'&&$expected==='original custom value','local recovery exact synthetic target');
+ $lifecycle='MAD4B_Cache_Lifecycle_V1';$key='object:jet_engine_custom_tables:'.$id;
+ $intent=$lifecycle::read_route_ledger()[$key]??null;
+ check(is_array($intent)&&$intent['state']==='OBJECT_INVALIDATION_PENDING'&&$intent['field']==='fixture_custom','local recovery sees committed exact intent');
+ $found=null;$cached=wp_cache_get($storage->get_cache_key($id),'jet_engine_custom_tables',true,$found);
+ check($found&&$cached['fixture_custom']===$expected,'local recovery starts with old shared value');
+ wp_cache_add_non_persistent_groups(['jet_engine_custom_tables']);
+ $delivery=$lifecycle::recover_object_intents(1,$intent);
+ $absence=MAD4B_SCP_Object_Cache_Diagnostics::observe_native_custom_post_meta_absence($id,$storage);
+ check($absence['state']==='REQUEST_LOCAL_GROUP'&&!$absence['backend_absence_observed'],'isolated group does not claim backend absence');
+ check($delivery['failed']===1&&$delivery['unconfirmed_absence']===1&&$lifecycle::read_route_ledger()[$key]===$intent,'local recovery retains intent rather than falsely acknowledging shared deletion');
+ return;
 }
 if(in_array($mode,['late-fill','late-fill-local'],true)){
  check($expected==='original custom value'&&get_post_type($id)==='fixture_tours','late fill exact synthetic target');

@@ -83,8 +83,10 @@ final class MAD4B_SCP_Object_Cache_Diagnostics {
             if(!is_string($file)||hash_file('sha256',$file)!=='fba4fa7189d1506eac28fed65cfc2d415a52448dd482b364812f837bcfca6867')return $out;
             $native=\LiteSpeed\Object_Cache::cls();
             // Native wrapper exposes these through its compatibility __get.
-            if($cache->_object_cache!==$native||$native->is_non_persistent($group)||
-               !$native->can_read($group)||!$native->usable()){
+            if($cache->_object_cache===$native&&$native->is_non_persistent($group)){
+                $out['state']='REQUEST_LOCAL_GROUP';return $out;
+            }
+            if($cache->_object_cache!==$native||!$native->can_read($group)||!$native->usable()){
                 $out['state']='BACKEND_UNAVAILABLE_OR_BYPASSED';return $out;
             }
             $before=$cache->count_miss;$total=$cache->cache_total;

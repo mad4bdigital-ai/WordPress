@@ -1720,6 +1720,9 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
   $crashIntent=$ledger()[$objectKey]??null;
   check(is_array($crashIntent)&&$external()===$candidateInput['value'],'writer death after source commit retains exact pending intent');
   $cacheChild('stale',$original);
+  $cacheChild('local-recovery',$original);
+  check($ledger()[$objectKey]===$crashIntent&&$external()===$candidateInput['value'],'request-local recovery preserves durable work for persistent recovery');
+  $cacheChild('stale',$original);
   $delivery=$cacheLifecycle::recover_object_intents(1,$crashIntent);
   check($delivery['observed_absent']===1&&$delivery['failed']===0&&$ledger()===$baselineLedger&&$external()===$candidateInput['value'],'recovery after writer death repairs cache without replaying source');
   $cacheChild('verify',$candidateInput['value']);
