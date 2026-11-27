@@ -168,3 +168,24 @@ class LifecycleReview(unittest.TestCase):
         r['publication_authorized']=True
         with self.assertRaisesRegex(ValueError,'CONTRACT_INVALID'):
             components.verify_component_review(r,self.catalog)
+
+    def test_policy_format_review_preserves_authority_and_detects_scope_change(self):
+        import json
+        raw={'contract':'mad4b.release-source-preflight-policy.v1','repository':'mad4bdigital-ai/WordPress',
+             'release_admission_default':False,'source_identity_required':True,'immutable_git_commit_required_for_package':True,
+             'allowed_sources':['local_integration'],'site_specific_paths':['plugin/site.php'],
+             'protected_components':['plugin/authority.php'],'protected_path_fragments':['authority'],
+             'max_files':6000,'max_bytes':268435456,'max_differences_returned':45}
+        encode=lambda row:json.dumps(row).encode()
+        added=dict(raw,protected_components=raw['protected_components']+['plugin/new.php'])
+        result=components.worker_policy_format_review(encode(raw),encode(added))
+        self.assertTrue(result['format_validated'])
+        self.assertEqual(result['list_changes']['protected_components']['added'],['plugin/new.php'])
+        self.assertFalse(result['additional_semantic_review_required'])
+        self.assertFalse(result['publication_authorized'])
+        widened=dict(raw,allowed_sources=['local_integration','github_master'])
+        self.assertTrue(components.worker_policy_format_review(encode(raw),encode(widened))['additional_semantic_review_required'])
+        with self.assertRaisesRegex(ValueError,'FIXED_INVARIANT_CHANGED'):
+            components.worker_policy_format_review(encode(raw),encode(dict(raw,release_admission_default=True)))
+        with self.assertRaisesRegex(ValueError,'DUPLICATE_POLICY_KEY'):
+            components.worker_policy_format_review(encode(raw),b'{"contract":1,"contract":2}')

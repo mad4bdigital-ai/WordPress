@@ -12,6 +12,48 @@ def git_review_bytes(repo,commit,source):
         raise ValueError('COMPONENT_SOURCE_BYTES_DRIFT')
     return data
 
+def worker_policy_format_review(before,after):
+    """Review exact policy format and safety-relevant changes, not a write admission."""
+    def unique(pairs):
+        result={}
+        for k,v in pairs:
+            if k in result:raise ValueError('DUPLICATE_POLICY_KEY')
+            result[k]=v
+        return result
+    fixed={'contract':'mad4b.release-source-preflight-policy.v1',
+           'repository':'mad4bdigital-ai/WordPress',
+           'release_admission_default':False,'source_identity_required':True,
+           'immutable_git_commit_required_for_package':True}
+    lists=('allowed_sources','site_specific_paths','protected_components','protected_path_fragments')
+    budgets=('max_files','max_bytes','max_differences_returned')
+    def parse(raw):
+        if not isinstance(raw,bytes) or not 0<len(raw)<=original.MAX_BYTES:raise ValueError('POLICY_BYTES_INVALID')
+        row=json.loads(raw,object_pairs_hook=unique)
+        if not isinstance(row,dict) or set(row)!=set(fixed)|set(lists)|set(budgets):
+            raise ValueError('POLICY_FIELDS_NOT_QUALIFIED')
+        if any(type(row[k]) is not type(v) or row[k]!=v for k,v in fixed.items()):
+            raise ValueError('POLICY_FIXED_INVARIANT_CHANGED')
+        for k in lists:
+            v=row[k]
+            if not isinstance(v,list) or not v or len(v)>6000 or any(not isinstance(x,str) or not x or len(x)>240 for x in v) or len(set(v))!=len(v):
+                raise ValueError('POLICY_LIST_INVALID')
+        if set(row['allowed_sources'])-{'local_integration','live_toursdev','github_master','github_candidate'}:
+            raise ValueError('POLICY_SOURCE_KIND_NOT_QUALIFIED')
+        for k in ('protected_components','site_specific_paths'):
+            for value in row[k]:
+                if not value.startswith('plugin/') or str(lifecycle.review_path(value))!=value:raise ValueError('POLICY_PATH_INVALID')
+        if any(type(row[k]) is not int or not 0<row[k]<=2**31 for k in budgets):raise ValueError('POLICY_BUDGET_INVALID')
+        return row
+    a,b=parse(before),parse(after)
+    changes={k:{'added':sorted(set(b[k])-set(a[k])),'removed':sorted(set(a[k])-set(b[k]))} for k in lists}
+    budget_changes={k:{'before':a[k],'after':b[k]} for k in budgets if a[k]!=b[k]}
+    review_required=bool(changes['allowed_sources']['added'] or any(changes[k]['removed'] for k in lists[1:]) or budget_changes)
+    return {'contract':'mad4b.worker-policy-format-review.v1',
+            'before_sha256':original.digest(before),'after_sha256':original.digest(after),
+            'fixed_invariants_preserved':True,'list_changes':changes,'budget_changes':budget_changes,
+            'additional_semantic_review_required':review_required,
+            'format_validated':True,'publication_authorized':False,'read_only':True}
+
 def worker_execution_preconditions(candidate):
     """Explain compatibility with existing primitives, never admit execution."""
     root=Path(candidate['target_root'])
@@ -102,6 +144,17 @@ def component_catalog(catalog,commit,component_id=None):
                 if not isinstance(json.loads(data),dict):raise ValueError('COMPONENT_JSON_OBJECT_REQUIRED')
             rows.append({'source':source,'target':name,'sha256':files[name]})
         candidate=lifecycle.review(catalog,commit,lifecycle.PREFLIGHT_WORKER_ROOT,rows)
+        policy_review={'state':'POLICY_PREIMAGE_NOT_AVAILABLE','format_validated':False,'publication_authorized':False}
+        policy_row=next((x for x in candidate['files'] if x['target']=='policy.json'),None)
+        if policy_row and policy_row['observed_before']['state']=='PRESENT':
+            try:
+                before=(lifecycle.PREFLIGHT_WORKER_ROOT/'policy.json').read_bytes()
+                after=git_review_bytes(repo,commit,lifecycle.PREFLIGHT_SOURCE_ROOT+'/policy.json')
+                if original.digest(before)!=policy_row['observed_before']['sha256'] or original.digest(after)!=policy_row['source_sha256']:
+                    raise ValueError('POLICY_REVIEW_BYTES_DRIFT')
+                policy_review=worker_policy_format_review(before,after)
+            except (ValueError,UnicodeError,OSError,original.HostSourceDenied,subprocess.SubprocessError):
+                policy_review={'state':'POLICY_FORMAT_NOT_QUALIFIED','format_validated':False,'publication_authorized':False}
         groups.append({'component_id':worker_id,
                        'discovery':'SOURCE_CHECKSUM_MANIFEST',
                        'scope':'OBSERVATION_ONLY_NOT_ENROLLED',
@@ -111,6 +164,7 @@ def component_catalog(catalog,commit,component_id=None):
                        'missing_local_dependencies':sorted({d for ds in dependencies.values() for d in ds if d not in files}),
                        'manifest_scope_complete':not unknown and not omitted,
                        'reviews':[candidate],'execution_preconditions':worker_execution_preconditions(candidate),
+                       'policy_format_review':policy_review,
                        'publication_authorized':False})
     result={'contract':'mad4b.host-component-lifecycle-catalog-review.v1','git_commit':commit,
             'owner_catalog_sha256':original.digest(original.canon(catalog)),
