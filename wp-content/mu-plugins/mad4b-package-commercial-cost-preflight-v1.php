@@ -152,14 +152,23 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
         $party=$g::context(array_replace($hotel,['date'=>$start,'nights'=>$nights]));
         if(!$party['adults']||$party['adults']>20||$party['children']===null||$party['infants']===null)return array_replace($out,['status'=>'cruise_party_cabin_policy_required']);
         $mixed=$party['children']>0||$party['infants']>0;
-        $price=MAD4B_Cruise_Price_Source_Fallback_V1::preview($id,$date,$nights,$party['adults'],$unit);
-        $cost=$price['cost_reference']??null;
-        if(!is_array($cost)||($cost['price_kind']??null)!=='cost'||!in_array($cost['source']??null,['unit_direct','property_direct'],true)||!in_array($cost['currency']??null,$g::CUR,true))return array_replace($out,['status'=>'cruise_explicit_acquisition_cost_missing']);
+        // Dated native cost Rates are independent of the existing retail fallback. Start with one exact adult cabin.
+        $dated=null;
+        if(!$mixed&&$unit&&is_callable(['MAD4B_Stay_Layered_Pricing_V1','datedUnitCost'])){
+            $cabins=$g::number($hotel['cruise_cabins']??null,1,30);
+            if($cabins===1){
+                $dated=MAD4B_Stay_Layered_Pricing_V1::datedUnitCost($id,$unit,$date,$nights,$party['adults']);
+                if(is_wp_error($dated))return array_replace($out,['status'=>$dated->get_error_code()]);
+            }
+        }
+        $price=$dated?[]:MAD4B_Cruise_Price_Source_Fallback_V1::preview($id,$date,$nights,$party['adults'],$unit);
+        $cost=$dated??($price['cost_reference']??null);
+        if(!is_array($cost)||($cost['price_kind']??null)!=='cost'||!in_array($cost['source']??null,['unit_direct','property_direct','unit_rate','property_rate'],true)||!in_array($cost['currency']??null,$g::CUR,true))return array_replace($out,['status'=>'cruise_explicit_acquisition_cost_missing']);
         $out['unit_reference']=array_intersect_key($cost,array_flip(['source','id','amount','currency','price_unit','source_contract']));
         $basis=$cost['price_unit']??null;$allocation=null;
         if($basis==='per_cabin_night'){
             $cabins=$g::number($hotel['cruise_cabins']??null,1,30);
-            if(!$unit||$cost['source']!=='unit_direct'||!$cabins||!function_exists('abk_meta'))return array_replace($out,['status'=>'cruise_explicit_cabin_or_trip_basis_required']);
+            if(!$unit||!in_array($cost['source'],['unit_direct','unit_rate','property_rate'],true)||!$cabins||!function_exists('abk_meta'))return array_replace($out,['status'=>'cruise_explicit_cabin_or_trip_basis_required']);
             $capacity=$g::number(abk_meta($unit,'max_occupancy'),1,60);
             if(!$capacity)return array_replace($out,['status'=>'cruise_cabin_capacity_required']);
             $allocation=$mixed?$g::mixedStayAllocation($id,$unit,0,$party,$cabins,$capacity,$date,(array)($hotel['cruise_age_allocation']??[])):$g::adultUnitAllocation($party['adults'],$cabins,$capacity);
@@ -186,7 +195,9 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
         if(!$qty)return array_replace($out,['status'=>'cruise_party_cabin_policy_required']);
         $line=$g::line('cruise:'.$key,$cost['amount'],$cost['currency'],$qty,$cost['currency'],null);
         if(!is_int($line['source_total_minor']))return array_replace($out,['status'=>'cruise_cost_arithmetic_invalid']);
-        return array_replace($out,['status'=>'cruise_undated_acquisition_reference_only','reference_cost'=>$line['source_total_minor']/100,'currency'=>$cost['currency'],'quantity'=>$qty,'price_unit'=>$basis,'unit_allocation'=>$allocation,'meal_plan_verified'=>false,'date_coverage_verified'=>false]);
+        $result=array_replace($out,['status'=>$dated?'cruise_dated_acquisition_reference_only':'cruise_undated_acquisition_reference_only','reference_cost'=>$line['source_total_minor']/100,'currency'=>$cost['currency'],'quantity'=>$qty,'price_unit'=>$basis,'unit_allocation'=>$allocation,'meal_plan_verified'=>false,'date_coverage_verified'=>$dated!==null]);
+        if($dated)$result['dated_rate_evidence']=['rate_id'=>$dated['id'],'source'=>$dated['source'],'valid_from'=>$dated['valid_from'],'valid_to'=>$dated['valid_to'],'board_type'=>$dated['board_type'],'rate_board_matched'=>true,'raw_unit_amount'=>$dated['raw_unit_amount']];
+        return $result;
     }
     /** Same occupancy as the hotel preview; only the selected rate's saved transport inputs. */
     public static function transportReference(int $tour,int $tier,int $rate,array $hotel,?int $bags=null):array {

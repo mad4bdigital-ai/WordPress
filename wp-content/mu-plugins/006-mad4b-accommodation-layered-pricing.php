@@ -210,6 +210,22 @@ final class MAD4B_Stay_Layered_Pricing_V1 {
            'cost_authority'=>false,'checkout_authority'=>false,
            'source_rule'=>'unit_rate_then_property_rate_then_direct_for_indicative_sell'];
     }
+    /** Original dated cost lane for a single selected accommodation unit and adult cohort. */
+    public static function datedUnitCost(int $property,int $unit,string $date,int $nights,int $adults) {
+        if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$property)||!current_user_can('edit_post',$unit)||get_post_type($property)!=='properties'||get_post_status($property)!=='publish'||!self::date_valid($date)||$nights<1||$nights>30||$adults<1||$adults>20)return new WP_Error('stay_dated_cost_scope_invalid');
+        $link=self::unit_link($property,$unit);if(is_wp_error($link))return $link;
+        $capacity=(int)get_post_meta($unit,'unit_max_occupancy',true);if($capacity<1||$adults>$capacity)return new WP_Error('stay_dated_cost_capacity_unverified');
+        if(!is_callable(['MAD4B_Hotel_Meal_Base_Policy_V1','resolve']))return new WP_Error('stay_layer_meal_policy_unavailable');
+        $policy=MAD4B_Hotel_Meal_Base_Policy_V1::resolve($property);if(is_wp_error($policy))return $policy;
+        $board=$policy['base_board']??'';if(!is_string($board)||$board===''||!get_term_by('slug',$board,'board-type') instanceof WP_Term)return new WP_Error('stay_layer_board_invalid');
+        $rates=self::rate_sources($property,$unit,$date,$nights,$adults,0,$board);if(is_wp_error($rates))return $rates;
+        // Retail alternatives do not participate in the acquisition cost decision.
+        foreach($rates as &$rows)$rows=array_values(array_filter($rows,static fn($r)=>($r['price_kind']??null)==='cost'));unset($rows);
+        $choice=self::choose($rates);if(is_wp_error($choice))return $choice;
+        $cost=$choice['cost_reference'];if(!$cost)return null;
+        if(!current_user_can('edit_post',$cost['id']))return new WP_Error('stay_dated_cost_rate_forbidden');
+        return $cost+['cost_authority'=>false,'checkout_authority'=>false,'date_coverage_verified'=>true,'rate_board_matched'=>true,'raw_unit_amount'=>(string)get_post_meta($cost['id'],'base_amount',true)];
+    }
     public static function preview(array $input) {
         if(array_diff(array_keys($input),['property_id','unit_id','checkin','nights','adults','children','board_type']))
             return new WP_Error('stay_layer_unknown_field');
