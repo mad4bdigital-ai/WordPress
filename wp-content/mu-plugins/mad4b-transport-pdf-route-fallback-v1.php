@@ -39,15 +39,13 @@ final class MAD4B_Transport_PDF_Route_Fallback_V1 {
             'margin_already_added_to_cost'=>false,'checkout_authorized'=>false,
             'price_published'=>false];
         $site=(string)wp_parse_url(home_url('/'),PHP_URL_HOST);
-        $expected=['tours.dev.mad4b.com'=>20,'wayfatours.com'=>25];
-        if(!isset($expected[$site]))return $base+['reason'=>'unknown_company_scope'];
         if(!class_exists('MAD4B_Company_Global_Profit_V1',false))
             return $base+['reason'=>'native_company_profit_policy_missing'];
         $policy=MAD4B_Company_Global_Profit_V1::current();
         if(is_wp_error($policy))return $base+['reason'=>$policy->get_error_code()];
         if(($policy['scope']??'')!=='company'||
            ($policy['kind']??'')!=='target_margin_percent'||
-           ($policy['percent']??null)!==$expected[$site]||
+           !is_int($policy['percent']??null)||$policy['percent']<0||$policy['percent']>80||
            ($policy['component_level_markups']??true)!==false)
             return $base+['reason'=>'company_global_profit_policy_mismatch'];
         if(!is_finite($cost)||$cost<=0||$cost>10000000)
@@ -55,7 +53,7 @@ final class MAD4B_Transport_PDF_Route_Fallback_V1 {
         $minor=(int)round($cost*100);
         $quote=MAD4B_Company_Global_Profit_V1::preview($minor,'EGP');
         if(is_wp_error($quote)||($quote['status']??'')!=='illustrative_preview_only'||
-           ($quote['total_cost_minor']??null)!==$minor||
+           ($quote['total_cost_minor']??null)!==$minor||($quote['policy']??null)!==$policy||
            ($quote['checkout_authorized']??true)!==false||
            ($quote['rate_created']??true)!==false)
             return $base+['reason'=>'global_profit_preview_unavailable'];
