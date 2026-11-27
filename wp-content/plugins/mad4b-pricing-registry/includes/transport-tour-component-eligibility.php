@@ -9,11 +9,7 @@ defined('ABSPATH') || exit;
 final class MAD4B_Transport_Tour_Component_Eligibility_V1 {
     public const FIELD='trans_use_in_tour_rate_generation';
     public const CONTRACT='mad4b.transport-tour-component-eligibility.v1';
-    private const CATEGORY_BY_MODE=[
-        568=>'vehicles',
-        578=>'train',
-        594=>'air',
-    ];
+
     public static function inspection(int $post_id):array {
         $result=[
             'contract'=>self::CONTRACT,'post_id'=>$post_id,
@@ -35,7 +31,18 @@ final class MAD4B_Transport_Tour_Component_Eligibility_V1 {
         if(function_exists('service_channel_allowed') &&
             !service_channel_allowed('transportations','tour_component'))
             $result['reason_codes'][]='company_tour_component_channel_disabled';
-        $category=self::CATEGORY_BY_MODE[$result['mode']]??null;
+        // Keep presentation classification and eligibility with the native owner.
+        $category=null;
+        $owner='Shared_Product_Presentation_Transport_Context_v1';
+        if(is_callable([$owner,'categories'])&&is_callable([$owner,'mode_identity'])){
+            $matches=[];
+            foreach($owner::categories() as $key=>$definition){
+                $identity=$owner::mode_identity($post_id,$key);
+                if(!empty($identity['ok']))$matches[]=$key;
+            }
+            if(count($matches)===1)$category=$matches[0];
+            elseif(count($matches)>1)$result['reason_codes'][]='ambiguous_transport_mode';
+        }else $result['reason_codes'][]='native_transport_identity_not_loaded';
         if($category===null)$result['reason_codes'][]='unsupported_or_unclassified_transport_mode';
         if($category!==null && $result['opted_in'] &&
            $result['post_status']==='publish' && $result['availability']==='1') {

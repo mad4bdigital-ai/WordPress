@@ -13,24 +13,40 @@ final class Shared_Product_Presentation_Transport_Context_v1 {
  private const VERSION='1.0.0';
  private const CATEGORY=[
   'vehicles'=>['slot'=>'tour.transport.vehicles','source'=>'vehicles_transport_services',
-    'enabled'=>'tour_vehicles_transport_status','mode_term'=>568,
+    'enabled'=>'tour_vehicles_transport_status','mode_slug'=>'street-transport',
     'query_id'=>258,'provider_id'=>'tours_related_transportations_vehicles',
     'widget_id'=>'65f7ea2'],
   'train'=>['slot'=>'tour.transport.train','source'=>'train_transport_services',
-    'enabled'=>'tour_train_transport_status','mode_term'=>578,
+    'enabled'=>'tour_train_transport_status','mode_slug'=>'train',
     'query_id'=>259,'provider_id'=>'tours_related_transportations_train',
     'widget_id'=>'b86dac4'],
   'air'=>['slot'=>'tour.transport.air','source'=>'air_transport_services',
-    'enabled'=>'tour_air_transport_status','mode_term'=>594,
+    'enabled'=>'tour_air_transport_status','mode_slug'=>'air-transport',
     'query_id'=>260,'provider_id'=>'tours_related_transportations_air',
     'widget_id'=>'cc64ad7'],
  ];
- public static function categories():array {return self::CATEGORY;}
+ /** Resolve the native root by semantic identity on this tenant. */
+ private static function mode_term(string $category):int {
+  $slug=self::CATEGORY[$category]['mode_slug']??null;
+  if(!$slug||!function_exists('get_term_by'))return 0;
+  $term=get_term_by('slug',$slug,'transportation-types');
+  if(!($term instanceof WP_Term)||$term->taxonomy!=='transportation-types'
+    ||$term->slug!==$slug||(int)$term->parent!==0)return 0;
+  $id=(int)$term->term_id;
+  $source=(int)apply_filters('wpml_object_id',$id,'transportation-types',false,'en');
+  return $id>0&&$source===$id?$id:0;
+ }
+ public static function categories():array {
+  $out=self::CATEGORY;
+  foreach($out as $category=>&$row)$row['mode_term']=self::mode_term($category);
+  unset($row);return $out;
+ }
  public static function binding(string $category):array {
   if(!isset(self::CATEGORY[$category]))return ['ok'=>false,'code'=>'UNKNOWN_PRESENTATION_TRANSPORT_SLOT'];
   static $cache=[];
   if(isset($cache[$category]))return $cache[$category];
-  $c=self::CATEGORY[$category];
+  $c=self::categories()[$category];
+  if(!$c['mode_term'])return ['ok'=>false,'code'=>'NATIVE_TRANSPORT_MODE_UNAVAILABLE'];
   if(get_post_type(45152)!=='elementor_library' || get_post_type(40299)!=='jet-engine')
     return ['ok'=>false,'code'=>'NATIVE_TEMPLATES_UNAVAILABLE'];
   $tree=json_decode((string)get_post_meta(45152,'_elementor_data',true),true);
@@ -90,18 +106,30 @@ final class Shared_Product_Presentation_Transport_Context_v1 {
   if(!isset(self::CATEGORY[$category]))return ['ok'=>false,'code'=>'UNKNOWN_CATEGORY'];
   if($post_id<=0||get_post_type($post_id)!=='transportations')
    return ['ok'=>false,'code'=>'INVALID_TRANSPORT_RECORD'];
-  $c=self::CATEGORY[$category];
-  $canonical=(int)$c['mode_term'];
-  $savedMode=(int)get_post_meta($post_id,'trans_mode',true);
-  if($savedMode && $savedMode!==$canonical)
-   return ['ok'=>false,'code'=>'TRANSPORT_META_MODE_MISMATCH'];
+  $canonical=self::mode_term($category);
+  if(!$canonical)return ['ok'=>false,'code'=>'NATIVE_TRANSPORT_MODE_UNAVAILABLE'];
+  $raw=get_post_meta($post_id,'trans_mode',true);
+  $savedMode=0;
+  if($raw!==''&&$raw!==null&&$raw!==0&&$raw!=='0'){
+   if(!is_int($raw)&&!(is_string($raw)&&preg_match('/^[1-9][0-9]*$/D',$raw)))
+    return ['ok'=>false,'code'=>'TRANSPORT_META_MODE_MISMATCH'];
+   $savedMode=(int)$raw;
+   $term=get_term($savedMode,'transportation-types');
+   if(!($term instanceof WP_Term)||$term->taxonomy!=='transportation-types'
+     ||(int)$term->parent!==0||(int)$term->term_id!==$savedMode
+     ||(int)apply_filters('wpml_object_id',$savedMode,'transportation-types',false,'en')!==$canonical)
+    return ['ok'=>false,'code'=>'TRANSPORT_META_MODE_MISMATCH'];
+  }
   $language=(string)apply_filters('wpml_element_language_code',null,[
    'element_id'=>$post_id,'element_type'=>'post_transportations'
   ]);
   $localized=$language!==''?(int)apply_filters('wpml_object_id',
     $canonical,'transportation-types',false,$language):0;
-  $taxonomyId=$localized && has_term($localized,'transportation-types',$post_id)
-    ?$localized:$canonical;
+  $localTerm=$localized?get_term($localized,'transportation-types'):null;
+  $taxonomyId=$localTerm instanceof WP_Term && $localTerm->taxonomy==='transportation-types'
+    && (int)$localTerm->parent===0 && (int)$localTerm->term_id===$localized
+    && (int)apply_filters('wpml_object_id',$localized,'transportation-types',false,'en')===$canonical
+    && has_term($localized,'transportation-types',$post_id) ?$localized:$canonical;
   if(!has_term($taxonomyId,'transportation-types',$post_id))
    return ['ok'=>false,'code'=>'TRANSPORT_TAXONOMY_MODE_MISMATCH'];
   return ['ok'=>true,'code'=>'TRANSPORT_MODE_IDENTITY_VERIFIED',
