@@ -2,40 +2,28 @@
 /**
  * MAD4B Platform module: Company Adaptive Policy
  * Description: Tenant policy and existing administrative controls; rendering and pricing are owned by their native runtimes.
- * Version: 1.2.0
+ * Version: 1.2.1
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Company_Adaptive_Controls',false)) {
 final class MAD4B_Company_Adaptive_Controls {
     public const OWNER = 'mad4b-platform';
-    public const VERSION = '1.2.0';
+    public const VERSION = '1.2.1';
     public const OPTION = 'mad4b_company_adaptive_controls_v1';
     public const LISTING_META = '_mad4b_adaptive_listing_mode';
     public const PRICE_META = '_mad4b_company_pricing_mode';
     public const MODES = ['inherit','fixed_seasonal','dynamic_hotel_rates','hybrid'];
 
     public static function defaults(): array {
-        return [
-            'listing_mode'=>'ajax_only',
-            'mobile_prefetch_px'=>800,
-            'desktop_prefetch_px'=>1100,
-            'mobile_rows'=>2,
-            'tablet_rows'=>2,
-            'desktop_rows'=>3,
-            'pricing_default'=>'fixed_seasonal',
-            'pricing_season_source'=>'season',
-            'pricing_source_authority'=>'existing_rate_records',
-        ];
+        return MAD4B_Company_Policy_Registry_V2::company_defaults();
     }
     public static function policy(): array {
         return self::policy_from_storage(get_option(self::OPTION,null));
     }
     /** Same effective values for cached reads and exact storage CAS. */
     public static function policy_from_storage($stored): array {
-        $defaults=self::defaults();
-        if(!is_array($stored))$defaults=array_replace($defaults,['mobile_prefetch_px'=>900,'desktop_prefetch_px'=>900,'desktop_rows'=>2]);
-        return array_replace($defaults,is_array($stored)?$stored:[]);
+        return array_replace(self::defaults(),is_array($stored)?$stored:[]);
     }
     public static function sanitize($raw, ?array $current=null): array {
         $current=$current??self::policy();if(!is_array($raw))return $current;

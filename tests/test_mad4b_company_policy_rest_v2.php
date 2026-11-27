@@ -169,9 +169,9 @@ $company=MAD4B_Company_Policy_REST_V2::company_defaults_patch(new WP_REST_Reques
 check('company defaults CAS success',$company instanceof WP_REST_Response &&
     $company->get_data()['values']['pricing_default']==='hybrid');
 check('first write preserves effective inherited prefetch and desktop rows',
-    $company->get_data()['values']['mobile_prefetch_px']===900 &&
-    $company->get_data()['values']['desktop_prefetch_px']===900 &&
-    $company->get_data()['values']['desktop_rows']===2);
+    $company->get_data()['values']['mobile_prefetch_px']===800 &&
+    $company->get_data()['values']['desktop_prefetch_px']===1100 &&
+    $company->get_data()['values']['desktop_rows']===3);
 check('stale company defaults prevented',code(MAD4B_Company_Policy_REST_V2::company_defaults_patch(new WP_REST_Request([
  'expected_defaults_sha256'=>$hash,'policy'=>['pricing_default'=>'fixed_seasonal']
 ])))==='policy_defaults_conflict');

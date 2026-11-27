@@ -32,3 +32,11 @@ If the option is absent, absence alone is not semantic parity: legacy default
 800/1100px and three desktop rows differ from registry fallback 900/900px and
 two rows. Do not use company names, environment, or Commerce mode to infer
 defaults, and never copy the central tenant's defaults into another tenant.
+
+## Unified defaults decision — 2026-11-27
+The shared native registry now owns the central baseline (800px mobile,
+1100px desktop, 2 mobile/tablet rows and 3 desktop rows). Unconfigured
+companies inherit it without option seeding; explicit tenant and scoped
+overrides remain authoritative. This supersedes the previous unconfigured
+900px/two-row fallback. The Platform owner and Registry must be released
+together. No live write or owner retirement is implied by this decision.

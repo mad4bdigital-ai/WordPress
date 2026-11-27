@@ -49,13 +49,15 @@ if(($argv[2]??'')==='legacy'){
 
 ck($policy::OWNER==='mad4b-platform','one platform policy owner');
 ck(count($GLOBALS['hooks']['admin_menu'])===1,'single settings page registration');
-ck($policy::policy()['desktop_prefetch_px']===900 && $policy::policy()['desktop_rows']===2,'unconfigured tenant keeps previous V2 defaults');
+ck($policy::policy()['desktop_prefetch_px']===1100 && $policy::policy()['desktop_rows']===3,'unconfigured tenant inherits unified source defaults');
 // An owner transition carries the exact observed effective defaults as a
-// tenant-local preimage; an unconfigured new tenant retains V2 fallback.
+// tenant-local preimage; an unconfigured new tenant inherits source defaults.
 $legacyEffective=$policy::defaults();
 $carried=$policy::policy_from_storage($legacyEffective);
 ck($carried===$legacyEffective,'explicit legacy effective settings retain all values');
-ck($policy::policy_from_storage(null)['mobile_prefetch_px']===900,'unconfigured tenant remains independent');
+ck($policy::policy_from_storage(null)['mobile_prefetch_px']===800,'unconfigured tenant inherits mobile baseline');
+ck($policy::policy_from_storage(null)===MAD4B_Company_Policy_Registry_V2::company_defaults(),'one canonical default provider');
+ck($policy::policy_from_storage(['desktop_prefetch_px'=>900])['desktop_prefetch_px']===900,'explicit tenant customization preserved');
 ck($policy::policy_from_storage(['desktop_rows'=>4])['desktop_rows']===4,'partial stored overrides remain authoritative');
 
 $GLOBALS['opts'][$policy::OPTION]=['desktop_prefetch_px'=>1100,'desktop_rows'=>3,'pricing_default'=>'hybrid','listing_mode'=>'ajax_only'];

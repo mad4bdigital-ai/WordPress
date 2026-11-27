@@ -2,15 +2,29 @@
 /**
  * Plugin Name: MAD4B Company Dynamic Policy Registry v2
  * Description: Tenant-local, versioned provider policies and deterministic context decisions; native engines retain amount and rendering authority.
- * Version: 2.2.1
+ * Version: 2.2.2
  */
 defined('ABSPATH') || exit;
 
 final class MAD4B_Company_Policy_Registry_V2 {
-    public const VERSION = '2.2.1';
+    public const VERSION = '2.2.2';
     public const OPTION = 'mad4b_company_policy_registry_v2';
     private static array $providers = [];
     private static array $last = [];
+
+    public static function company_defaults(): array {
+        return [
+            'listing_mode'=>'ajax_only',
+            'mobile_prefetch_px'=>800,
+            'desktop_prefetch_px'=>1100,
+            'mobile_rows'=>2,
+            'tablet_rows'=>2,
+            'desktop_rows'=>3,
+            'pricing_default'=>'fixed_seasonal',
+            'pricing_season_source'=>'season',
+            'pricing_source_authority'=>'existing_rate_records',
+        ];
+    }
 
     public static function register_provider(string $id, array $definition): bool {
         if (!preg_match('/^[a-z0-9][a-z0-9._-]{2,79}$/D', $id)
@@ -213,8 +227,8 @@ final class MAD4B_Company_Policy_Registry_V2 {
         return '';
     }
     public static function pricing(int $tour_id=0,int $property_id=0,int $rate_id=0,int $program_term_id=0,int $season_id=0): array {
-        $p=class_exists('MAD4B_Company_Adaptive_Controls')?MAD4B_Company_Adaptive_Controls::policy():[];
-        $company=$p['pricing_default']??'fixed_seasonal';
+        $p=array_replace(self::company_defaults(),class_exists('MAD4B_Company_Adaptive_Controls')?MAD4B_Company_Adaptive_Controls::policy():[]);
+        $company=$p['pricing_default'];
         $metaKey=class_exists('MAD4B_Company_Adaptive_Controls')?MAD4B_Company_Adaptive_Controls::PRICE_META:'_mad4b_company_pricing_mode';
         $base=$company;$baseSource='company';
         if ($program_term_id) {
@@ -260,10 +274,10 @@ final class MAD4B_Company_Policy_Registry_V2 {
         ];
     }
     public static function render_policy(array $settings): array {
-        $p=class_exists('MAD4B_Company_Adaptive_Controls')?MAD4B_Company_Adaptive_Controls::policy():[];
+        $p=array_replace(self::company_defaults(),class_exists('MAD4B_Company_Adaptive_Controls')?MAD4B_Company_Adaptive_Controls::policy():[]);
         $device=self::device();$mobile=$device==='mobile';$tablet=$device==='tablet';
-        $rows=(int)($p[$mobile?'mobile_rows':($tablet?'tablet_rows':'desktop_rows')]??2);
-        $px=(int)($p[$mobile?'mobile_prefetch_px':'desktop_prefetch_px']??900);
+        $rows=(int)$p[$mobile?'mobile_rows':($tablet?'tablet_rows':'desktop_rows')];
+        $px=(int)$p[$mobile?'mobile_prefetch_px':'desktop_prefetch_px'];
         $slider=false;
         foreach(['is_slider','carousel_enabled','scroll_slider_enabled'] as $flag)
             if(!empty($settings[$flag])&&filter_var($settings[$flag],FILTER_VALIDATE_BOOLEAN))$slider=true;
