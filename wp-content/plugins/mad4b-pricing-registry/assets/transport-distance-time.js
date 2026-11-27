@@ -189,7 +189,7 @@ function drawQuote(result){
     result.line_items.tolls+result.line_items.parking+result.line_items.extras)+' EGP'],
   ['Modeled operating cost',num(result.estimated_operating_cost_egp)+' EGP'],
   ...(result.native_inheritance?[
-   ['PDF actual source cost',num(result.native_inheritance.source_actual_cost_egp)+' EGP'],
+   ['PDF actual source cost',result.native_inheritance.source_actual_cost_egp===null?'Not priced':num(result.native_inheritance.source_actual_cost_egp)+' EGP'],
    ['Native source',result.native_inheritance.source_pdf_key+' · #'+result.native_inheritance.transportation_id],
    ['Cost profile inheritance',Object.entries(result.native_inheritance.cost_field_sources).
      map(([k,v])=>k+': '+v).join(' / ')]

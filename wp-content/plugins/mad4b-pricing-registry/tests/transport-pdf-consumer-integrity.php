@@ -5,6 +5,7 @@ function is_wp_error($v){return $v instanceof WP_Error;}
 function add_action(...$a){} function absint($v){return abs((int)$v);}
 function sanitize_key($v){return strtolower($v);}
 function get_post_type($id){return $id===10?'transportations':'post';}
+function wp_get_object_terms($id,$tax,$args){return $GLOBALS['vehicle_slugs']??[];}
 function get_post_status($id){return 'publish';}
 function get_post_meta($id,$key,$single=true){$v=$GLOBALS['meta'][$key]??'';return $single?$v:($GLOBALS['duplicate']?[$v,$v]:[$v]);}
 final class MAD4B_Transport_Distance_Time_V1 {
@@ -40,6 +41,10 @@ $GLOBALS['meta'][$field]=$rows['Cairo:1'];$GLOBALS['duplicate']=true;
 ck(is_wp_error($c::verified_post_rates(10)),'duplicate metadata rejected');
 $GLOBALS['duplicate']=false;$GLOBALS['meta'][$key]='Cairo:11';$GLOBALS['meta'][$field]=$rows['Cairo:11'];$GLOBALS['meta'][$field]['luxury_7_seats']='';
 ck($c::verified_post_rates(10)['luxury_7_seats']===null,'missing value remains unavailable');
+$GLOBALS['vehicle_slugs']=['luxury-7-seats'];$policy['profiles']['luxury_7_seats']=['per_km'=>20,'per_drive_min'=>2];
+$x=$n::resolve(['transportation_id'=>10,'vehicle'=>'luxury_7_seats'],$policy);
+ck(is_array($x)&&$x['source_actual_cost_egp']===null&&$x['fixed_route_reference_status']==='not_priced','native vehicle assignment admits genuinely unpriced source');
+$GLOBALS['vehicle_slugs']=[];ck($n::identity(['transportation_id'=>10,'vehicle'=>'luxury_7_seats'])->get_error_code()==='transportation_unpriced_vehicle_not_assigned','unpriced unassigned vehicle still denied');
 $GLOBALS['meta'][$field]['luxury_7_seats']=0;ck(is_wp_error($c::verified_post_rates(10)),'zero is not missing');
 $GLOBALS['meta'][$key]='Aswan:1';$GLOBALS['meta'][$field]=$rows['Aswan:1'];ck($c::verified_post_rates(10)===$rows['Aswan:1'],'unchanged Upper Egypt source verified');
 $GLOBALS['meta'][$key]='unknown';ck(is_wp_error($c::verified_post_rates(10)),'unknown operation rejected');

@@ -39,6 +39,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
  /** Fixed route only for the exact selected source and supported route dimensions. */
  private static function fixed_route(array $input,array $identity):array|WP_Error {
   if(!class_exists('MAD4B_Transport_PDF_Route_Fallback_V1',false))return ['status'=>'pdf_fallback_provider_missing'];
+  if(($identity['source_rates'][$identity['vehicle']]??null)===null)return ['status'=>'fixed_route_vehicle_not_priced'];
   if(($input['service']??'transfer')!=='transfer')return ['status'=>'fixed_route_service_not_supported'];
   // Additional operational charges cannot be silently swallowed by a fixed reference.
   foreach(['wait_min','overnight_units','tolls','parking','extras'] as $field){
@@ -90,7 +91,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
   $lines=$request['lines']??null;
   if(!is_array($lines)||!array_is_list($lines)||!$lines||count($lines)>30)
    return new WP_Error('transport_bridge_lines_invalid');
-  $result=[];$seen=[];$totalCost=0.0;$totalScenario=0.0;$totalReferenceCost=0.0;$totalSelected=0.0;$fixedCount=0;$modeledCount=0;$pending=0;$allRatesPublished=true;
+  $result=[];$seen=[];$totalCost=0.0;$totalScenario=0.0;$totalReferenceCost=0.0;$totalSelected=0.0;$fixedCount=0;$modeledCount=0;$missingReferenceCount=0;$pending=0;$allRatesPublished=true;
   foreach($lines as $index=>$line){
    if(!is_array($line)||array_diff(array_keys($line),self::LINE_FIELDS))
     return new WP_Error('transport_bridge_line_fields_invalid');
@@ -150,11 +151,18 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
       ($quote['source_price_role']??'')!=='self_cost' ||
       !empty($quote['checkout_authorized']))
     return new WP_Error('transport_bridge_source_provenance_invalid');
-   $referenceUnit=(float)$quote['native_inheritance']['source_actual_cost_egp'];
-   if(!is_finite($referenceUnit)||$referenceUnit<=0)
-    return new WP_Error('transport_bridge_reference_cost_unverified');
-   $referenceLine=round($referenceUnit*$qty,2);
-   $totalReferenceCost=round($totalReferenceCost+$referenceLine,2);
+   $inheritance=$quote['native_inheritance'];
+   $rawReference=$inheritance['source_actual_cost_egp']??null;
+   if($rawReference===null){
+    if(($inheritance['fixed_route_reference_status']??'')!=='not_priced'||($identity['source_rates'][$vehicle]??null)!==null)
+     return new WP_Error('transport_bridge_reference_cost_unverified');
+    $referenceUnit=null;$referenceLine=null;$missingReferenceCount++;
+   }else{
+    if(!is_numeric($rawReference)||!is_finite((float)$rawReference)||(float)$rawReference<=0)
+     return new WP_Error('transport_bridge_reference_cost_unverified');
+    $referenceUnit=(float)$rawReference;$referenceLine=round($referenceUnit*$qty,2);
+    $totalReferenceCost=round($totalReferenceCost+$referenceLine,2);
+   }
    $cost=round((float)$quote['estimated_operating_cost_egp']*$qty,2);
    $scenario=round((float)$quote['indicative_selling_scenario_egp']*$qty,2);
    $totalCost=round($totalCost+$cost,2);$totalSelected=round($totalSelected+$cost,2);$modeledCount++;
@@ -168,8 +176,8 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
     'selected_price_source'=>'distance_time','selected_unit_cost_egp'=>$quote['estimated_operating_cost_egp'],'selected_line_cost_egp'=>$cost,'fixed_route_resolution_status'=>$fixed['status']??'unknown',
     'source_actual_cost_reference_egp'=>$referenceUnit,
     'pdf_reference_line_cost_egp'=>$referenceLine,
-    'pdf_reference_less_model_variance_egp'=>round($referenceLine-$cost,2),
-    'pdf_reference_cost_basis'=>'self_source_original_pdf_2026_cost_not_date_confirmed',
+    'pdf_reference_less_model_variance_egp'=>$referenceLine===null?null:round($referenceLine-$cost,2),
+    'pdf_reference_cost_basis'=>$referenceLine===null?'fixed_route_not_priced':'self_source_original_pdf_2026_cost_not_date_confirmed',
     'modeled_unit_cost_egp'=>$quote['estimated_operating_cost_egp'],
     'modeled_line_cost_egp'=>$cost,
     'indicative_line_scenario_egp'=>$scenario,
@@ -197,8 +205,9 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    'total_selected_company_cost_egp'=>$totalSelected,'fixed_route_line_count'=>$fixedCount,'distance_time_line_count'=>$modeledCount,
    'selected_cost_not_supplier_confirmed'=>true,'component_costs_nonadditive'=>true,
    'reference_cost_not_travel_date_confirmed'=>true,
-   'total_pdf_reference_company_cost_egp'=>$totalReferenceCost,
-   'total_pdf_reference_less_modeled_variance_egp'=>$fixedCount?null:round($totalReferenceCost-$totalCost,2),
+   'total_pdf_reference_company_cost_egp'=>$missingReferenceCount?null:$totalReferenceCost,
+   'known_pdf_reference_subtotal_egp'=>$totalReferenceCost,'missing_pdf_reference_line_count'=>$missingReferenceCount,
+   'total_pdf_reference_less_modeled_variance_egp'=>($fixedCount||$missingReferenceCount)?null:round($totalReferenceCost-$totalCost,2),
    'total_modeled_operating_cost_egp'=>$modeledCount?$totalCost:null,
    'total_indicative_scenario_egp'=>$fixedCount?null:$totalScenario,
    'lines'=>$result,

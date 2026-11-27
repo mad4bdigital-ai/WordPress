@@ -159,9 +159,19 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
    return new WP_Error('transportation_pdf_integrity_provider_unavailable');
   $sourceRates=MAD4B_Transport_Self_Pricing_Controls_V1::verified_post_rates($source);
   if(is_wp_error($sourceRates))return $sourceRates;
-  if(!is_array($sourceRates)||!array_key_exists($vehicle,$sourceRates)||
-      !is_numeric($sourceRates[$vehicle])||(float)$sourceRates[$vehicle]<=0)
+  if(!is_array($sourceRates)||!array_key_exists($vehicle,$sourceRates))
    return new WP_Error('transportation_vehicle_not_in_source');
+  $raw=$sourceRates[$vehicle];
+  if($raw!==null&&(!is_numeric($raw)||!is_finite((float)$raw)||(float)$raw<=0))
+   return new WP_Error('transportation_vehicle_reference_invalid');
+  // A genuinely absent PDF amount is not a price, nor proof of vehicle eligibility.
+  // Require a native vehicle assignment on the original source in that case.
+  if($raw===null){
+   $slugs=wp_get_object_terms($source,'transport-vehicle-types',['fields'=>'slugs']);
+   $slug=$vehicle==='luxury_7_seats'?'luxury-7-seats':$vehicle;
+   if(is_wp_error($slugs)||!is_array($slugs)||!in_array($slug,$slugs,true))
+    return new WP_Error('transportation_unpriced_vehicle_not_assigned');
+  }
   if($tour){
    if(get_post_type($tour)!=='tour-rates'||
       !in_array(get_post_status($tour),['draft','pending','publish'],true))
@@ -209,9 +219,9 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
    $terms['from_term_id']=absint(get_post_meta($source,'_mad4b_pdf_route_origin_term_id_v1',true));
   if(empty($terms['to_term_id']))
    $terms['to_term_id']=absint(get_post_meta($source,'_mad4b_pdf_route_destination_term_id_v1',true));
-  $known=(float)$sourceRates[$vehicle];
-  $discount=get_post_meta($source,'_mad4b_transfer_pdf_2026_city',true)==='Cairo'?0.0:5.0;
-  $anchor=round($known*(1-$discount/100),2);
+  $known=$sourceRates[$vehicle]===null?null:(float)$sourceRates[$vehicle];
+  $discount=$known===null?null:(get_post_meta($source,'_mad4b_transfer_pdf_2026_city',true)==='Cairo'?0.0:5.0);
+  $anchor=$known===null?null:round($known*(1-$discount/100),2);
   $rateCost=$rate?get_post_meta($rate,'trans_cost_amount',true):'';
   $rateCurrency=$rate?(string)get_post_meta($rate,'currency',true):'';
   $rateRole=$rate?(string)get_post_meta($rate,'trans_price_role',true):'';
@@ -230,6 +240,7 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
    'dispatch_policy_source'=>$dispatchPolicySource,
    'source_pdf_key'=>get_post_meta($source,'_mad4b_transfer_pdf_2026_source_key',true),
    'source_actual_cost_egp'=>$anchor,
+   'fixed_route_reference_status'=>$anchor===null?'not_priced':'reference_available',
    'source_raw_pdf_cost_egp'=>$known,
    'source_supplier_discount_pct'=>$discount,
    'native_rate_cost_reference_egp'=>is_numeric($rateCost)&&$rateCurrency==='EGP'&&
