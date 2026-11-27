@@ -746,6 +746,29 @@ try {
    } finally { $lockReader->query('ROLLBACK'); }
   } finally {check(MAD4B_SCP_Database_Transaction_Guard::rollback($lease)===true,'original transaction owner releases locks '.$isolation);}
  }
+ // The guard requests next-transaction isolation without changing the session default.
+ $lease=MAD4B_SCP_Database_Transaction_Guard::begin('fixture_explicit_cardinality',['outbox'],true,'REPEATABLE READ');
+ check(!is_wp_error($lease)&&$lease['requested_isolation']==='REPEATABLE READ','guard records explicit next-transaction isolation');
+ try {
+  check(strtoupper((string)$wpdb->get_var('SELECT @@session.tx_isolation'))==='READ-COMMITTED','explicit isolation preserves session default');
+  $bad=$lease;$bad['requested_isolation']=null;
+  check(is_wp_error(MAD4B_SCP_Database_Transaction_Guard::observe_owned_transaction($bad)),'altered isolation lease rejected');
+  $read=MAD4B_SCP_Resource_Registry::inspect_owned_custom_post_meta('fixture_tours:'.$tour,$lease,'fixture_custom',false,null,true);
+  check(($read['range_lock_observation']['state']??null)==='INDEXED_LOCKING_READ_COMPLETED'&&$read['range_lock_observation']['storage_row_identity_sha256']===$activityCustomIdentity['storage_row_identity_sha256']&&!$read['range_lock_observation']['authorizing'],'registry locks discovered index and binds original row identity');
+  $blocked=$lockReader->query($lockReader->prepare('UPDATE `'.$lockTable.'` SET fixture_custom=%s WHERE meta_ID=%d','fixture contender',$customMid));
+  check($blocked===false&&stripos($lockReader->last_error,'lock wait timeout')!==false,'registry locking read blocks competing row update');
+  check($lockReader->query('START TRANSACTION')!==false,'explicit isolation contender begins');
+  try {
+   $dup=$lockReader->query($lockReader->prepare('INSERT INTO `'.$lockTable.'` (object_ID,fixture_custom) VALUES (%d,%s)',$tour,'fixture duplicate'));
+   check($dup===false&&stripos($lockReader->last_error,'lock wait timeout')!==false,'registry locking read prevents duplicate insert under explicit isolation');
+  } finally {$lockReader->query('ROLLBACK');}
+ } finally {check(MAD4B_SCP_Database_Transaction_Guard::rollback($lease)===true,'explicit guard rollback releases lock');}
+ $lease=MAD4B_SCP_Database_Transaction_Guard::begin('fixture_default_cardinality',['outbox'],true);
+ check(!is_wp_error($lease),'default transaction still available');
+ try {
+  $unqualified=MAD4B_SCP_Resource_Registry::inspect_owned_custom_post_meta('fixture_tours:'.$tour,$lease,'fixture_custom',false,null,true);
+  check(!isset($unqualified['range_lock_observation']),'registry refuses lock qualification without explicit isolation');
+ } finally {check(MAD4B_SCP_Database_Transaction_Guard::rollback($lease)===true,'default guard rollback verified');}
 } finally {
  $wpdb->query('SET SESSION TRANSACTION ISOLATION LEVEL '.str_replace('-',' ',$originalIsolation));
  $lockReader->close();

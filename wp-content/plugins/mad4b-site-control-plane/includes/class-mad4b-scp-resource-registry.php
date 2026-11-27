@@ -494,11 +494,12 @@ final class MAD4B_SCP_Resource_Registry {
         }catch(Throwable $e){return $out;}
     }
 	/** Exact native custom post metadata row (not merged WP meta). */
-	public static function inspect_owned_custom_post_meta(string $id,array $lease,?string $field=null,bool $inventory=false,?array $parity=null):array {
+	public static function inspect_owned_custom_post_meta(string $id,array $lease,?string $field=null,bool $inventory=false,?array $parity=null,bool $lock=false):array {
 		global $wpdb;
 		$hold=['state'=>'EXACT_RESOURCE_READBACK_HOLD','authorizing'=>false];
 		$guard='MAD4B_SCP_Database_Transaction_Guard';
 		if($field!==null&&!preg_match('/^[A-Za-z0-9_]{1,64}$/D',$field))return $hold;
+		if($lock&&($field===null||!self::reviewable_metadata_key($field)||($lease['requested_isolation']??null)!=='REPEATABLE READ'))return $hold;
 		if(!current_user_can('manage_options')||!preg_match('/^([a-z0-9_-]{1,20}):([1-9][0-9]{0,9})$/D',$id,$m)||
 			!is_callable([$guard,'observe_owned_transaction'])||is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
 		try{
@@ -519,14 +520,18 @@ final class MAD4B_SCP_Resource_Registry {
 				$fields[$f]=true;
 			}
 			if($field!==null&&!isset($fields[$field]))return $hold;
-			$lookup=false;
+			$lookup=false;$lockIndex=null;
 			foreach($spec['indexes'] as $i)if((int)$i['Seq_in_index']===1&&$i['Column_name']==='object_ID'&&$i['Sub_part']===null&&
-				strtoupper($i['Index_type'])==='BTREE'&&strtoupper($i['Ignored']??'NO')==='NO'&&strtoupper($i['Visible']??'YES')==='YES')$lookup=true;
-			if(!$lookup)return $hold;
+				strtoupper($i['Index_type'])==='BTREE'&&strtoupper($i['Ignored']??'NO')==='NO'&&strtoupper($i['Visible']??'YES')==='YES'){
+				$lookup=true;if(is_string($i['Key_name'])&&preg_match('/^[A-Za-z0-9_]{1,64}$/D',$i['Key_name']))$lockIndex=$i['Key_name'];
+			}
+			if(!$lookup||($lock&&$lockIndex===null))return $hold;
 			$length=$spec['length'];$projection=[];
 			foreach(array_keys($c) as $name)$projection[]="CASE WHEN ({$length})<=2097152 THEN `{$name}` ELSE NULL END AS `{$name}`";
 			$select=implode(',',$projection);
-			$rows=$wpdb->get_results($wpdb->prepare("SELECT {$select} FROM `{$table}` WHERE object_ID=%d ORDER BY meta_ID LIMIT 2",(int)$m[2]),ARRAY_A);
+			$indexHint=$lock?' FORCE INDEX (`'.$lockIndex.'`)':'';
+			$lockingClause=$lock?' FOR UPDATE':'';
+			$rows=$wpdb->get_results($wpdb->prepare("SELECT {$select} FROM `{$table}`{$indexHint} WHERE object_ID=%d ORDER BY meta_ID LIMIT 2{$lockingClause}",(int)$m[2]),ARRAY_A);
 			if($wpdb->last_error||!is_array($rows)||count($rows)!==1||!isset($rows[0]['meta_ID'])||(string)$rows[0]['object_ID']!==$m[2]||
 				is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
 			foreach($rows[0] as $v)if($v!==null&&!is_string($v))return $hold;
@@ -553,6 +558,12 @@ final class MAD4B_SCP_Resource_Registry {
 				}
 				$out['field_inventory']=['fields'=>$visible,'excluded_field_count'=>$excluded,
 					'storage_identity_sha256'=>self::digest([$id,$table,$fields,$db->schema,$c,(string)$rows[0]['meta_ID']])];
+			}
+			if($lock){
+				if(self::native_custom_post_owner($m[1])!==$o||is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
+				$out['range_lock_observation']=['state'=>'INDEXED_LOCKING_READ_COMPLETED','requested_isolation'=>'REPEATABLE READ',
+					'storage_row_identity_sha256'=>self::digest([$id,$table,$fields,$db->schema,$c,(string)$rows[0]['meta_ID']]),
+					'index_sha256'=>self::digest($lockIndex),'row_count'=>1,'authorizing'=>false,'mutation_qualified'=>false];
 			}
 			if($inventory&&$parity!==null&&self::reviewable_metadata_key($parity['key']??null)&&
 				isset($fields[$parity['key']])&&is_string($parity['value']??null)){
