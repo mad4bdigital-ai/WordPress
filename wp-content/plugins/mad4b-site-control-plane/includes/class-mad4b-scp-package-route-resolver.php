@@ -69,6 +69,35 @@ final class MAD4B_SCP_Package_Route_Resolver {
                 }
             }
         }
+        // Reuse the existing request-bound Host observation, not a caller SHA.
+        // A pinned comparison remains nonauthorizing even when both hashes match.
+        $local_observation=null;
+        if($source==='local_integration') {
+            $pinned=strpos($reference,'@')!==false;
+            $requested=$pinned?substr($reference,strrpos($reference,'@')+1):'';
+            $local_observation=['selection_mode'=>$pinned?'pinned':'latest',
+                'requested_commit'=>$requested,'comparison_commit'=>'','report_commit'=>'',
+                'state'=>'AWAITING_CURRENT_SOURCE_OBSERVATION','report_matches_selection'=>false,
+                'observation_only'=>true,'authorizing'=>false];
+            if(is_callable([$selector,'can_read']) && $selector::can_read()===true
+                && is_callable([$selector,'dynamic_source_status'])) {
+                $o=$selector::dynamic_source_status();
+                if(is_array($o) && ($o['authorizing']??null)===false
+                    && $selector::request()===$request
+                    && in_array($o['state']??null,['CURRENT_SOURCE_REPORT','SOURCE_PREFLIGHT_REFRESH_REQUIRED'],true)
+                    && is_string($o['current_head']??null) && preg_match('/^[a-f0-9]{40}$/D',$o['current_head'])) {
+                    $comparison=$o['current_head'];
+                    $reported=$o['report_source_sha']??'';
+                    $local_observation['comparison_commit']=$comparison;
+                    $local_observation['report_commit']=is_string($reported)&&preg_match('/^[a-f0-9]{40}$/D',$reported)?$reported:'';
+                    $matches_pin=!$pinned||hash_equals($requested,$comparison);
+                    $local_observation['state']=$matches_pin?$o['state']:'PINNED_COMPARISON_MISMATCH';
+                    $local_observation['report_matches_selection']=$matches_pin
+                        && $o['state']==='CURRENT_SOURCE_REPORT'
+                        && hash_equals($comparison,$local_observation['report_commit']);
+                }
+            }
+        }
         $registered=static function($ability) {
             return function_exists('wp_has_ability') && wp_has_ability($ability);
         };
@@ -79,7 +108,7 @@ final class MAD4B_SCP_Package_Route_Resolver {
         return [
             'contract'=>'mad4b.release-route-dimensions.v1',
             'source'=>['kind'=>$source,'reference'=>$reference,'selection_valid'=>$selection_valid,
-                'immutable_source_verified'=>false],
+                'immutable_source_verified'=>false,'local_observation'=>$local_observation],
             'build_providers'=>[
                 ['id'=>'host_local_builder','source_compatible'=>$source==='local_integration',
                     'provider_registration_verified'=>false,'requires_exact_host_source'=>true],
