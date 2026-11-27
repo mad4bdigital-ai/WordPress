@@ -64,9 +64,10 @@ final class MAD4B_Central_Bootstrap_Request {
     const panel=document.getElementById('mad4b-central-enrollment-panel');
     const page=document.querySelector('.mad4b-host-v3');
     if(!panel||!page)return;
-    const actions=page.querySelector('.mad4b-human .human-actions');
-    if(actions)actions.insertAdjacentElement('afterend',panel);
-    else page.appendChild(panel);
+    const human=page.querySelector('.mad4b-human');
+    const intro=human&&human.querySelector('h2');
+    if(intro)intro.insertAdjacentElement('afterend',panel);
+    else page.prepend(panel);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',place);
   else place();

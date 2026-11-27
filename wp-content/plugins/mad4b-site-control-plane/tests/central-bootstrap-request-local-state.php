@@ -19,7 +19,7 @@ function render(){ob_start();($GLOBALS['footer'])();return ob_get_clean();}
 $GLOBALS['admin']=true;$GLOBALS['enrolled']=true;$GLOBALS['identity']=true;$GLOBALS['writes']=0;$_GET['page']='mad4b-host-v3-owner-review';
 ck($c::local_status()['state']==='LOCAL_REQUEST_NOT_RECORDED','missing foundational request');
 ck(str_contains(render(),'Record central enrollment request'),'action displayed independently of delegation');
-ck(str_contains(render(),'mad4b-central-enrollment-panel')&&str_contains(render(),'.mad4b-human .human-actions'),'request has actual Host Authority placement');
+ck(str_contains(render(),'mad4b-central-enrollment-panel')&&str_contains(render(),"human.querySelector('h2')")&&str_contains(render(),"insertAdjacentElement('afterend',panel)"),'request has actual Host Authority placement');
 ck($GLOBALS['writes']===0,'read and render no writes');
 ck(is_wp_error($c::submit(['site_uuid'=>'other'])),'scope override denied');
 $r=$c::submit();ck($r['state']==='REQUEST_RECORDED_LOCALLY'&&!$r['authorization_conferred'],'exact request only');

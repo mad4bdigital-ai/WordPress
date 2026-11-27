@@ -12,7 +12,7 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
         if (defined('WP_CLI') && WP_CLI) {
             WP_CLI::add_command('mad4b authority enrollment-status', array(__CLASS__, 'cli_status'));
         }
-        add_action('admin_footer',array(__CLASS__,'panel'));
+        add_action('admin_footer',array(__CLASS__,'panel'),40);
     }
     public static function cli_status($args, $assoc_args) {
         if ($args || $assoc_args) WP_CLI::error('No target or business arguments accepted.');
@@ -151,12 +151,34 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
     }
     public static function panel(){
         if(!is_admin() || ($_GET['page']??'')!=='mad4b-host-v3-owner-review' || self::permission()!==true)return;
+        echo '<div id="mad4b-authority-enrollment-diagnostics" style="min-width:0;max-width:100%;overflow-wrap:anywhere">';
         $r=self::read();if(is_wp_error($r)){
             echo '<section class="notice notice-warning" aria-label="Authority enrollment status"><p><strong>Original review status unavailable.</strong> Technical verification required. This interface cannot confirm a new owner action.</p></section>';
+            self::finish_diagnostics();
             return;
         }
         echo '<section class="notice notice-info" aria-label="Authority enrollment status"><p><strong>Authority Enrollment — Read-only</strong> · '.esc_html($r['next_step']).'</p><p>Original318: '.esc_html($r['original318_reported_state']).' · Signed Root offer: '.($r['root_offer_reported_by_original_reader']?'reported; exact review binding not verified here':'not reported').'. No authority is issued by this interface.</p><p>Central WordPress: review and status only. VPS Root: technical maintenance and authorized recovery. Foundational registration and its approval receiver are not verified by this interface. Do not treat a recorded review as Global Owner registration or active standing Write.</p></section>';
-        $draft=self::delegation_from_read($r);if(self::permission()!==true)return;self::lifecycle_panel($r,$draft);if(!is_wp_error($draft))echo '<section class="notice notice-info"><p><strong>Delegation review preview — not approval</strong></p><p>'.esc_html($draft['statement']).'</p><p>'.($draft['review_already_recorded']?'Review already recorded; do not repeat it.':'Technical operator: verify the applicable original review receiver before requesting any owner action.').' This preview is not a signed intent.</p></section>';
+        $draft=self::delegation_from_read($r);if(self::permission()!==true){self::finish_diagnostics();return;}self::lifecycle_panel($r,$draft);if(!is_wp_error($draft))echo '<section class="notice notice-info"><p><strong>Delegation review preview — not approval</strong></p><p>'.esc_html($draft['statement']).'</p><p>'.($draft['review_already_recorded']?'Review already recorded; do not repeat it.':'Technical operator: verify the applicable original review receiver before requesting any owner action.').' This preview is not a signed intent.</p></section>';
+        self::finish_diagnostics();
+    }
+    private static function finish_diagnostics(){
+        echo '</div>';
+        echo <<<'HTML'
+<script>
+(function(){
+ function place(){
+  const panel=document.getElementById('mad4b-authority-enrollment-diagnostics');
+  const page=document.querySelector('.mad4b-host-v3');
+  if(!panel||!page)return;
+  const advanced=page.querySelector('.mad4b-human .human-extra');
+  if(advanced)advanced.appendChild(panel);
+  else page.appendChild(panel);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',place);
+ else place();
+})();
+</script>
+HTML;
     }
 }
 MAD4B_Authority_Enrollment_Read_Interface::boot();
