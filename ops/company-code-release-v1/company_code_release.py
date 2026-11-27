@@ -90,30 +90,60 @@ def exact_relative(value: Any) -> str:
     return value
 
 
-# Existing first-party legacy slug: recognize its identity, not arbitrary
-# third-party plugin names. Still require explicit host target enrollment,
-# immutable component membership, source==target and the original grant.
-COMMERCE_COMPOSITION_RELEASE_FILES = frozenset({
-    "wp-content/plugins/commerce-composition/includes/CompanyManagementRest.php",
-    "wp-content/plugins/commerce-composition/includes/CompanyCommercePolicy.php",
-    "wp-content/plugins/commerce-composition/includes/CompanyCommercePolicyRest.php",
-    "wp-content/plugins/commerce-composition/mad4b-portability.json",
-})
+# Naming is structural, not an authority assertion. Nonstandard slugs
+# require the exact immutable profile file scope + catalog + host enrollment.
+def plugin_slug_shape(slug: str) -> bool:
+    return bool(re.fullmatch(r"[a-z][a-z0-9-]{2,95}", slug))
 
 
 def first_party_plugin_slug(slug: str) -> bool:
-    return slug == "commerce-composition" or bool(
-        re.fullmatch(r"mad4b-[a-z0-9-]{3,90}", slug))
+    # Historical classification only; never proof of release authorization.
+    return bool(re.fullmatch(r"mad4b-[a-z0-9-]{3,90}", slug))
+
+
+def catalog_plugin_path(relative: str) -> bool:
+    parts = PurePosixPath(relative).parts
+    return (len(parts) >= 4 and parts[:2] == ("wp-content", "plugins")
+            and plugin_slug_shape(parts[2])
+            and PurePosixPath(relative).suffix in ALLOWED_EXTENSIONS
+            and all(re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", p)
+                    and p not in ("vendor", "node_modules", "tests", "uploads")
+                    for p in parts[3:]))
+
+
+def requires_exact_plugin_catalog(relative: str) -> bool:
+    parts = PurePosixPath(relative).parts
+    return (len(parts) >= 4 and parts[:2] == ("wp-content", "plugins")
+            and not parts[2].startswith(("mad4b-", "etg-")))
 
 
 def permitted_target(relative: str) -> bool:
     parts = PurePosixPath(relative).parts
-    if len(parts) < 3 or parts[:2] != ("wp-content", "plugins") and parts[:2] != ("wp-content", "mu-plugins"):
+    if len(parts) < 3 or parts[:2] not in (
+            ("wp-content", "plugins"), ("wp-content", "mu-plugins")):
         return False
     if parts[1] == "mu-plugins":
         return len(parts) >= 3
-    return len(parts) >= 4 and (parts[2].startswith(("mad4b-", "etg-"))
-                                or relative in COMMERCE_COMPOSITION_RELEASE_FILES)
+    return len(parts) >= 4 and parts[2].startswith(("mad4b-", "etg-"))
+
+
+def eligible_release_target(relative: str, allowlist: set[str]) -> bool:
+    return relative in allowlist and (
+        permitted_target(relative) or
+        (requires_exact_plugin_catalog(relative) and catalog_plugin_path(relative)))
+
+
+def profile_exact_release_files(plugin: str, profile: dict) -> set[str]:
+    files = profile.get("release_files")
+    fail_if(not isinstance(files, list) or not 1 <= len(files) <= 250
+            or any(not isinstance(f, str) for f in files),
+            "PORTABLE_PLUGIN_EXACT_FILES_REQUIRED")
+    prefix = "wp-content/plugins/" + plugin + "/"
+    full = [exact_relative(prefix + f) for f in files]
+    fail_if(len(set(full)) != len(full) or
+            any(not catalog_plugin_path(f) for f in full),
+            "PORTABLE_PLUGIN_EXACT_FILES_INVALID")
+    return set(full)
 
 
 def safe_regular(path: Path, *, max_size: int = 4_000_000) -> bytes:
@@ -232,8 +262,8 @@ def registered_release_targets(policy: dict, entry: dict, commit: str) -> set[st
     static = set(entry["allowed_targets"])
     # A legacy non-prefixed plugin needs both catalog membership and explicit
     # per-tenant host enrollment; neither alone is sufficient.
-    commerce_enrolled = static & COMMERCE_COMPOSITION_RELEASE_FILES
-    static -= COMMERCE_COMPOSITION_RELEASE_FILES
+    exact_enrolled = {f for f in static if requires_exact_plugin_catalog(f)}
+    static -= exact_enrolled
     catalog_path = entry.get("release_catalog")
     if catalog_path is None:
         return static
@@ -276,7 +306,7 @@ def registered_release_targets(policy: dict, entry: dict, commit: str) -> set[st
         for value in files:
             fail_if(not isinstance(value, str), "RELEASE_COMPONENT_PATH_INVALID")
             target = exact_relative(value)
-            fail_if(not permitted_target(target) or target in catalog_files,
+            fail_if(not (permitted_target(target) or catalog_plugin_path(target)) or target in catalog_files,
                     "RELEASE_COMPONENT_SCOPE_OR_DUPLICATE_INVALID")
             parts = PurePosixPath(target).parts
             if parts[1] == "mu-plugins":
@@ -291,10 +321,13 @@ def registered_release_targets(policy: dict, entry: dict, commit: str) -> set[st
                         "RELEASE_COMPONENT_MU_SCOPE_INVALID")
             else:
                 plugin = parts[2]
-                fail_if(not first_party_plugin_slug(plugin) or
+                fail_if(not plugin_slug_shape(plugin) or
                         not target.endswith((".php", ".css", ".js", ".json", ".md", ".txt")) or
                         any(part in ("vendor", "node_modules", "tests", ".git", "uploads")
                             for part in parts[3:]),
+                        "RELEASE_COMPONENT_PLUGIN_SCOPE_INVALID")
+                fail_if(not first_party_plugin_slug(plugin) and
+                        not requires_exact_plugin_catalog(target),
                         "RELEASE_COMPONENT_PLUGIN_SCOPE_INVALID")
                 plugin_ids.add(plugin)
             # The catalog is a bounded eligibility declaration, not a
@@ -337,11 +370,15 @@ def registered_release_targets(policy: dict, entry: dict, commit: str) -> set[st
                 fail_if(not set(capabilities).issubset(
                         set(portable_plugins[plugin]["features"])),
                         "RELEASE_PLUGIN_CAPABILITY_NOT_REGISTERED")
+                if not first_party_plugin_slug(plugin):
+                    exact = profile_exact_release_files(plugin, portable_plugins[plugin])
+                    fail_if(any(f not in exact for f in files),
+                            "PORTABLE_PLUGIN_FILE_NOT_DECLARED")
         else:
             fail_if(set(component) != {"id", "files"},
                     "RELEASE_MU_COMPONENT_SCHEMA_INVALID")
-        static.update(f for f in files if f not in COMMERCE_COMPOSITION_RELEASE_FILES
-                      or f in commerce_enrolled)
+        static.update(f for f in files if not requires_exact_plugin_catalog(f)
+                      or f in exact_enrolled)
     return static
 
 
@@ -359,30 +396,46 @@ def capability_owner_snapshot(
     """
     plugins = root / "wp-content" / "plugins"
     profile_inputs: list[tuple[str, str, bytes]] = []
-    if plugins.is_dir():
-        no_link(plugins)
-        target_profiles = sorted(p for p in plugins.glob("*/mad4b-portability.json")
-                                 if first_party_plugin_slug(p.parent.name))
-        fail_if(len(target_profiles) > 250, "PORTABILITY_PROFILE_COUNT_EXCEEDED")
-        for profile in target_profiles:
-            no_link(profile)
-            profile_inputs.append((
-                "target", profile.parent.name,
-                safe_regular(profile, max_size=200_000)))
+    source_slugs: set[str] = set()
     if repo is not None and commit is not None:
         fail_if(not GIT_SHA.fullmatch(commit), "COMMIT_MUST_BE_FULL_SHA")
-        # The source profile is read from the exact Git tree, never from a
-        # mutable Tours.dev working tree. Git is an input for *candidate*
-        # ownership only; it is not authority to detach tenant legacy hooks.
         names = run(["git", "-C", str(repo), "ls-tree", "-r", "--name-only",
                      commit, "--", "wp-content/plugins"], timeout=35).decode().splitlines()
         source_profiles = sorted(path for path in names if re.fullmatch(
-            r"wp-content/plugins/(?:mad4b-[a-z0-9-]+|commerce-composition)/mad4b-portability\.json", path))
+            r"wp-content/plugins/[a-z][a-z0-9-]{2,95}/mad4b-portability\.json", path))
         fail_if(len(source_profiles) > 250, "SOURCE_PORTABILITY_PROFILE_COUNT_EXCEEDED")
         for path in source_profiles:
+            plugin = PurePosixPath(path).parent.name
             data = git_bytes(repo, commit, path)
             fail_if(len(data) > 200_000, "SOURCE_PORTABILITY_PROFILE_TOO_LARGE")
-            profile_inputs.append(("source", PurePosixPath(path).parent.name, data))
+            if not first_party_plugin_slug(plugin):
+                try:
+                    profile = json.loads(data)
+                except (ValueError, TypeError) as exc:
+                    raise Denied("INVALID_PORTABILITY_MANIFEST") from exc
+                if not isinstance(profile, dict) or "release_files" not in profile:
+                    continue
+                fail_if(profile.get("contract") != "mad4b.plugin-portability-profile.v1"
+                        or profile.get("plugin") != plugin
+                        or profile.get("scope") != "tenant-portable"
+                        or profile.get("sensitive_central_authority_not_included") is not True
+                        or profile.get("financial_or_customer_data_automatic_write") is not False,
+                        "PORTABLE_PLUGIN_PROFILE_NOT_ELIGIBLE")
+                profile_exact_release_files(plugin, profile)
+            source_slugs.add(plugin)
+            profile_inputs.append(("source", plugin, data))
+    if plugins.is_dir():
+        no_link(plugins)
+        selected_slugs = {PurePosixPath(f).parts[2] for f in proposed_targets
+                          if requires_exact_plugin_catalog(f)}
+        target_profiles = sorted(p for p in plugins.glob("*/mad4b-portability.json")
+                                 if first_party_plugin_slug(p.parent.name)
+                                 or p.parent.name in source_slugs | selected_slugs)
+        fail_if(len(target_profiles) > 250, "PORTABILITY_PROFILE_COUNT_EXCEEDED")
+        for profile in target_profiles:
+            no_link(profile)
+            profile_inputs.append(("target", profile.parent.name,
+                                   safe_regular(profile, max_size=200_000)))
     owners: dict[tuple[str, str], dict] = {}
     for origin, plugin, raw in profile_inputs:
         try:
@@ -547,7 +600,12 @@ def php_literal_dependency_snapshot(
             path = posixpath.normpath(posixpath.join(
                 posixpath.dirname(row["target"]), fragment.lstrip("/")))
             fail_if(not path.startswith("wp-content/") or
-                    not path.endswith(".php") or not permitted_target(path),
+                    not path.endswith(".php") or not (
+                        permitted_target(path) or
+                        (requires_exact_plugin_catalog(row["target"])
+                         and catalog_plugin_path(path)
+                         and PurePosixPath(path).parts[:3] ==
+                             PurePosixPath(row["target"]).parts[:3])),
                     "PHP_STATIC_INCLUDE_OUTSIDE_DEPLOY_SCOPE")
             if path in selected:
                 # The included file is itself SHA-pinned by this same plan.
@@ -572,7 +630,8 @@ def tenant_plugin_profile_snapshot(root: Path, rows: list[dict]) -> dict:
     plugins = sorted({parts[2] for row in rows
                       if (parts := PurePosixPath(row["target"]).parts)
                       and len(parts) >= 4 and parts[:2] == ("wp-content", "plugins")
-                      and first_party_plugin_slug(parts[2])})
+                      and (first_party_plugin_slug(parts[2]) or
+                           requires_exact_plugin_catalog(row["target"]))})
     records=[]
     for plugin in plugins:
         rel="wp-content/plugins/" + plugin + "/mad4b-portability.json"
@@ -718,10 +777,10 @@ def make_plan(spec: dict, policy: dict) -> dict:
         fail_if(not isinstance(record, dict), "INVALID_FILE_RECORD")
         source = exact_relative(record.get("source"))
         target = exact_relative(record.get("target"))
-        fail_if(not permitted_target(target) or target not in allowlist,
+        fail_if(not eligible_release_target(target, allowlist),
                 "TARGET_FILE_NOT_ALLOWED")
         fail_if((target not in set(entry["allowed_targets"]) or
-                 target in COMMERCE_COMPOSITION_RELEASE_FILES) and source != target,
+                 requires_exact_plugin_catalog(target)) and source != target,
                 "CATALOG_SOURCE_TARGET_MISMATCH")
         fail_if(target in seen, "DUPLICATE_TARGET")
         seen.add(target)
@@ -757,7 +816,7 @@ def make_plan(spec: dict, policy: dict) -> dict:
         root, repo, spec["git_commit"], rows)
     plugin_profiles = tenant_plugin_profile_snapshot(root, rows)
     dynamic_acceptance = capability_checks.snapshot(
-        rows, policy, repo, spec["git_commit"], git_bytes, permitted_target)
+        rows, policy, repo, spec["git_commit"], git_bytes, lambda f: permitted_target(f) or eligible_release_target(f, allowlist))
     payload = {
         "capability_acceptance": dynamic_acceptance,
         "tenant_plugin_profiles": plugin_profiles,
@@ -797,25 +856,25 @@ def confirm_plan(plan: dict, policy: dict, *, expect_preimage: bool) -> None:
             str(Path(entry["root"]).resolve()) != plan.get("target_root") or
             str(Path(policy["source_git_root"]).resolve()) != plan.get("git_root"),
             "PLAN_SCOPE_CHANGED")
+    catalog_at_plan = plan.get("release_catalog")
+    # Plans signed before catalog enrollment remain limited to the explicit
+    # original static paths. Never retroactively elevate a legacy plan.
+    if catalog_at_plan is None:
+        allowlist = {f for f in entry["allowed_targets"] if not requires_exact_plugin_catalog(f)}
+    else:
+        fail_if(catalog_at_plan != entry.get("release_catalog"),
+                "RELEASE_CATALOG_BINDING_DRIFT")
+        allowlist = registered_release_targets(policy, entry, plan["git_commit"])
     if "capability_acceptance" in plan:
         expected_acceptance = capability_checks.snapshot(
             plan["files"], policy, Path(plan["git_root"]),
-            plan["git_commit"], git_bytes, permitted_target)
+            plan["git_commit"], git_bytes, lambda f: permitted_target(f) or eligible_release_target(f, allowlist))
         fail_if(plan["capability_acceptance"] != expected_acceptance,
                 "CAPABILITY_ACCEPTANCE_REGISTRY_DRIFT")
     else:
         # Never allow a legacy plan to bypass newly enrolled acceptance.
         fail_if(policy.get("capability_acceptance") is not None,
                 "CAPABILITY_ACCEPTANCE_SNAPSHOT_REQUIRED")
-    catalog_at_plan = plan.get("release_catalog")
-    # Plans signed before catalog enrollment remain limited to the explicit
-    # original static paths. Never retroactively elevate a legacy plan.
-    if catalog_at_plan is None:
-        allowlist = set(entry["allowed_targets"]) - COMMERCE_COMPOSITION_RELEASE_FILES
-    else:
-        fail_if(catalog_at_plan != entry.get("release_catalog"),
-                "RELEASE_CATALOG_BINDING_DRIFT")
-        allowlist = registered_release_targets(policy, entry, plan["git_commit"])
     # Re-evaluate the current tenant/source functional ownership immediately
     # before execution, independently of the registered target allowlist.
     owners_now = capability_owner_snapshot(
@@ -843,10 +902,10 @@ def confirm_plan(plan: dict, policy: dict, *, expect_preimage: bool) -> None:
             "PLAN_ACCEPTANCE_CHECK_NOT_ALLOWED")
     for row in plan["files"]:
         target = exact_relative(row["target"])
-        fail_if(target not in allowlist or not permitted_target(target),
+        fail_if(not eligible_release_target(target, allowlist),
                 "PLAN_TARGET_NO_LONGER_ALLOWED")
         fail_if((target not in set(entry["allowed_targets"]) or
-                 target in COMMERCE_COMPOSITION_RELEASE_FILES) and row["source"] != target,
+                 requires_exact_plugin_catalog(target)) and row["source"] != target,
                 "PLAN_CATALOG_SOURCE_TARGET_MISMATCH")
         fresh = git_bytes(Path(plan["git_root"]), plan["git_commit"], row["source"])
         fail_if(digest(fresh) != row["source_sha256"], "SOURCE_COMMIT_DRIFT")

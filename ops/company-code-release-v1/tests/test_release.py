@@ -1342,13 +1342,13 @@ class CodeReleaseTests(unittest.TestCase):
                           {'source':css,'target':css,'expected_before_sha256':None}]
         return request,rel,css
 
-    def commerce_composition_catalog_fixture(self):
-        plugin='commerce-composition'
+    def commerce_composition_catalog_fixture(self, plugin='commerce-composition'):
         rel='wp-content/plugins/'+plugin+'/includes/CompanyManagementRest.php'
         profile='wp-content/plugins/'+plugin+'/mad4b-portability.json'
         for path,data in [(rel,"<?php echo 'new onboarding';"),
                           (profile,json.dumps({'contract':'mad4b.plugin-portability-profile.v1',
                            'plugin':plugin,'scope':'tenant-portable','features':['commerce-onboarding'],
+                           'release_files':['includes/CompanyManagementRest.php','mad4b-portability.json'],
                            'sensitive_central_authority_not_included':True,
                            'financial_or_customer_data_automatic_write':False,
                            'company_specific_legacy_mu_replacements':[]}))]:
@@ -1414,6 +1414,63 @@ class CodeReleaseTests(unittest.TestCase):
         obj=json.loads(p.read_text());obj['features'].append('another-feature');p.write_text(json.dumps(obj))
         with self.assertRaisesRegex(release.Denied,'TENANT_PLUGIN_PROFILE_STATE_DRIFT'):
             release.confirm_plan(plan,self.policy,expect_preimage=True)
+
+    def repin_legacy_fixture(self, request):
+        shell('git','-C',str(self.repo),'add','.')
+        shell('git','-C',str(self.repo),'-c','user.name=Test',
+              '-c','user.email=test@example.invalid','commit','-qm','review plugin metadata')
+        request['git_commit']=shell('git','-C',str(self.repo),'rev-parse','HEAD')
+
+    def test_generic_legacy_plugin_identity_without_name_special_case(self):
+        request,rel,profile=self.commerce_composition_catalog_fixture('booking-experience')
+        plan=release.make_plan(request,self.policy)
+        self.assertEqual(plan['tenant_plugin_profiles']['profiles'][0]['plugin'],'booking-experience')
+        self.assertFalse(release.permitted_target(rel))
+        release.confirm_plan(plan,self.policy,expect_preimage=True)
+        self.policy['targets']['demo:staging']['allowed_targets'].remove(rel)
+        with self.assertRaisesRegex(release.Denied,'PLAN_TARGET_NO_LONGER_ALLOWED'):
+            release.confirm_plan(plan,self.policy,expect_preimage=True)
+
+    def test_generic_legacy_profile_must_declare_exact_files(self):
+        request,rel,profile=self.commerce_composition_catalog_fixture('booking-experience')
+        p=self.repo/profile;obj=json.loads(p.read_text());del obj['release_files'];p.write_text(json.dumps(obj))
+        self.repin_legacy_fixture(request)
+        with self.assertRaisesRegex(release.Denied,'PORTABLE_PLUGIN_EXACT_FILES_REQUIRED'):
+            release.make_plan(request,self.policy)
+
+    def test_generic_legacy_profile_cannot_authorize_undeclared_file(self):
+        request,rel,profile=self.commerce_composition_catalog_fixture('booking-experience')
+        p=self.repo/profile;obj=json.loads(p.read_text());obj['release_files']=['mad4b-portability.json'];p.write_text(json.dumps(obj))
+        self.repin_legacy_fixture(request)
+        with self.assertRaisesRegex(release.Denied,'PORTABLE_PLUGIN_FILE_NOT_DECLARED'):
+            release.make_plan(request,self.policy)
+
+    def test_generic_legacy_profile_cannot_escape_owner_directory(self):
+        request,rel,profile=self.commerce_composition_catalog_fixture('booking-experience')
+        p=self.repo/profile;obj=json.loads(p.read_text());obj['release_files'].append('../other/foreign.php');p.write_text(json.dumps(obj))
+        self.repin_legacy_fixture(request)
+        with self.assertRaisesRegex(release.Denied,'UNSAFE_FILE_PATH'):
+            release.make_plan(request,self.policy)
+
+    def test_generic_legacy_identity_must_match_directory(self):
+        request,rel,profile=self.commerce_composition_catalog_fixture('booking-experience')
+        p=self.repo/profile;obj=json.loads(p.read_text());obj['plugin']='foreign-owner';p.write_text(json.dumps(obj))
+        self.repin_legacy_fixture(request)
+        with self.assertRaisesRegex(release.Denied,'PORTABLE_PLUGIN_PROFILE_NOT_ELIGIBLE'):
+            release.make_plan(request,self.policy)
+
+    def test_generic_legacy_profile_without_catalog_is_not_authority(self):
+        request,rel,profile=self.commerce_composition_catalog_fixture('booking-experience')
+        del self.policy['targets']['demo:staging']['release_catalog']
+        with self.assertRaisesRegex(release.Denied,'TARGET_FILE_NOT_ALLOWED'):
+            release.make_plan(request,self.policy)
+
+    def test_generic_legacy_profile_cannot_admit_financial_execution(self):
+        request,rel,profile=self.commerce_composition_catalog_fixture('booking-experience')
+        p=self.repo/profile;obj=json.loads(p.read_text());obj['financial_or_customer_data_automatic_write']=True;p.write_text(json.dumps(obj))
+        self.repin_legacy_fixture(request)
+        with self.assertRaisesRegex(release.Denied,'PORTABLE_PLUGIN_PROFILE_NOT_ELIGIBLE'):
+            release.make_plan(request,self.policy)
 
     def test_dynamic_catalog_registered_tenant_portable_plugin_and_assets(self):
         request,mod,css=self.native_plugin_catalog_fixture()

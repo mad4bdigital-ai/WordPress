@@ -96,13 +96,16 @@ No catalog entry on its own is write authority. A signed Broker grant,
 original execution enrollment, host policy and precise CAS are still mandatory.
 Source-only manifest review never means the tenant has already activated it.
 
-The legacy first-party slug `commerce-composition` has a deliberately
-narrow source classification for the onboarding/commerce-policy module. Its
-exact listed files require **both** immutable component membership and explicit
-per-company host target enrollment, even when the dynamic catalog is enabled.
-Source and target must be identical. This does not admit another plugin or a
-financial execution module, alter activation, or remove the original signed
-Broker grant requirement. A source change is not an installed host policy.
+A legacy plugin slug such as `commerce-composition` is no longer an engine
+constant. Non-prefixed plugins require a tenant-portable, identity-matching
+immutable source profile with explicit relative `release_files`, the exact
+file's membership in a typed component, and explicit per-company host target
+enrollment. All three are mandatory. Source and target must be identical.
+The existing prefixed-plugin rules are unchanged. This does not grant
+financial execution, change activation, or remove the original signed Broker
+grant requirement. Profiles without an exact file declaration are not
+eligible through this route. A source change is not an installed host policy;
+earlier non-prefixed plans must be replanned against the new profile contract.
 
 ### Observability and evidence
 
