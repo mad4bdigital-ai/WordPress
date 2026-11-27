@@ -143,3 +143,28 @@ class LifecycleReview(unittest.TestCase):
             self.assertNotIn('CREATE_DIRECTORY_NOT_ROOT_PRIVATE',c['blockers'])
             self.assertIn('OWNER_ROOT_NOT_ADMITTED_V1',c['blockers'])
             self.assertFalse(c['execution_authorized'])
+
+    def test_component_selection_and_exact_review_verification(self):
+        target,sha,names=self.component_fixture()
+        with patch.object(lifecycle,'PREFLIGHT_WORKER_ROOT',target),patch.object(lifecycle,'PREFLIGHT_WORKER_FILES',frozenset(names)):
+            r=components.component_catalog(self.catalog,sha,'release-source-preflight-worker')
+            self.assertEqual(len(r['components']),1)
+            self.assertEqual(components.verify_component_review(r,self.catalog)['state'],'EXACT_COMPONENT_REVIEW_REVERIFIED')
+            self.assertFalse(components.verify_component_review(r,self.catalog)['execution_authorized'])
+            (target/'host_worker.py').write_text('# changed')
+            with self.assertRaisesRegex(ValueError,'SOURCE_OR_LIVE_DRIFT'):
+                components.verify_component_review(r,self.catalog)
+    def test_existing_owner_selection_does_not_require_worker_manifest(self):
+        r=components.component_catalog(self.catalog,self.commit,'native-test')
+        self.assertEqual([x['component_id'] for x in r['components']],['native-test'])
+        self.assertEqual(components.verify_component_review(r,self.catalog)['state'],'EXACT_COMPONENT_REVIEW_REVERIFIED')
+        with self.assertRaisesRegex(ValueError,'COMPONENT_NOT_DISCOVERED'):
+            components.component_catalog(self.catalog,self.commit,'unregistered')
+    def test_tampered_review_cannot_be_verified(self):
+        r=components.component_catalog(self.catalog,self.commit,'native-test')
+        r['components'][0]['reviews'][0]['files'][0]['source_sha256']='a'*64
+        with self.assertRaisesRegex(ValueError,'DIGEST_MISMATCH'):
+            components.verify_component_review(r,self.catalog)
+        r['publication_authorized']=True
+        with self.assertRaisesRegex(ValueError,'CONTRACT_INVALID'):
+            components.verify_component_review(r,self.catalog)
