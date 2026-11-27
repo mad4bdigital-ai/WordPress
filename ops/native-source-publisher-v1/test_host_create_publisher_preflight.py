@@ -418,3 +418,23 @@ class PublisherCreatePreflight(unittest.TestCase):
             self.assertTrue((self.target/c['target']).exists())
         finally:
             os.close(fd);os.close(jfd)
+
+
+    def test_mixed_identity_matches_original_job_binding_fields(self):
+        plan=self.cli('host-plan',self.mixed_req())
+        for key in ('owner_id','scope','owner_catalog_sha256','git_commit',
+                    'git_root','target_root','original_lock_paths'):
+            self.assertEqual(plan[key],plan['replace_plan'][key])
+        create.verify_mixed_candidate_identity(plan,self.catalog)
+        self.assertFalse(plan['execution_enabled'])
+        self.assertFalse(plan['publication_authorized'])
+        with self.assertRaises(owner.HostSourceDenied):
+            owner.verify_host_plan(plan,self.catalog)
+
+    def test_mixed_rehashed_outer_owner_cannot_differ_from_nested_owner(self):
+        plan=self.cli('host-plan',self.mixed_req())
+        plan['owner_id']='different-owner'
+        plan['plan_sha256']=owner.digest(owner.canon({k:v for k,v in plan.items()
+                                                      if k!='plan_sha256'}))
+        with self.assertRaisesRegex(ValueError,'MIXED_OWNER_IDENTITY_DRIFT'):
+            create.verify_mixed_candidate_identity(plan,self.catalog)

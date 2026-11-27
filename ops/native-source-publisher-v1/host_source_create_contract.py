@@ -80,8 +80,12 @@ def mixed_candidate(request,catalog):
                 'target_root','original_lock_paths'):
         if c[key]!=r[key]:
             raise ValueError('MIXED_PLAN_BINDING_DRIFT')
+    # Original306, Master review and Original313 all bind these same
+    # top-level identity fields. Keep the mixed candidate non-executable.
+    binding={k:r[k] for k in ('owner_id','scope','owner_catalog_sha256',
+                              'git_commit','git_root','target_root','original_lock_paths')}
     plan={'contract':MIXED_CONTRACT,'create_plan':c,'replace_plan':r,
-          'execution_enabled':False,'publication_authorized':False}
+          **binding,'execution_enabled':False,'publication_authorized':False}
     plan['plan_sha256']=owner.digest(owner.canon(plan))
     return plan
 
@@ -89,7 +93,9 @@ def mixed_candidate(request,catalog):
 def verify_mixed_candidate_identity(plan,catalog):
     if (not isinstance(plan,dict) or
         set(plan)!={'contract','create_plan','replace_plan','execution_enabled',
-                    'publication_authorized','plan_sha256'} or
+                    'publication_authorized','plan_sha256','owner_id','scope',
+                    'owner_catalog_sha256','git_commit','git_root','target_root',
+                    'original_lock_paths'} or
         plan['contract']!=MIXED_CONTRACT or
         plan['execution_enabled'] is not False or
         plan['publication_authorized'] is not False or
@@ -116,7 +122,8 @@ def verify_mixed_candidate_identity(plan,catalog):
         any(r[k] is not False for k in ('publisher_registered','original_312_verified',
             'broker_grant_verified','master_approval_verified','original_313_receipt_signed',
             'publication_authorized')) or
-        any(c[k]!=v or r[k]!=v for k,v in expected.items())):
+        plan['git_root']!=catalog['git_root'] or
+        any(c[k]!=v or r[k]!=v or plan[k]!=v for k,v in expected.items())):
         raise ValueError('MIXED_OWNER_IDENTITY_DRIFT')
     if (not isinstance(c['files'],list) or not isinstance(r['files'],list) or
         not c['files'] or not r['files'] or
