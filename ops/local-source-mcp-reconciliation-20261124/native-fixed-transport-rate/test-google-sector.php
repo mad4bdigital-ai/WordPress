@@ -896,4 +896,36 @@ ck(is_array($r)&&$r['saved']&&$r['whole_itinerary_cost_coverage_certified']&&!$r
 $v=$generic::packageCoverageIntakePreview(70,90,'2026-12-12',2,'US',0,null,null,null,$signedCoverage);
 $r=$generic::packageCoverageIntakeApply(70,90,'2026-12-12',2,'US',0,null,null,null,$signedCoverage,$v['preview_sha256']);ck(is_array($r)&&$r['status']==='unchanged'&&$intakeWrites===$count+1,'coverage save idempotent');
 $meta[44]['base_amount']='1001';ck(is_wp_error($generic::verifiedPackageCoverageReadback(70,90,'2026-12-12',2,'US')),'persisted coverage invalidated by changed rate');$meta[44]['base_amount']='1000.00';
+
+// Commercial conversion uses the persisted coverage and a separately signed documented FX quote.
+$coverage=$generic::verifiedPackageCoverageReadback(70,90,'2026-12-12',2,'US');
+$fxStatement=['contract'=>'mad4b.package-fx-review.v1']+array_intersect_key($statement,array_flip(['tour_id','tier_id','departure','adults','nationality','tour_rate_id','large_bags','guide_language_id','guides','composition_sha256']));
+$fxStatement+=['coverage_sha256'=>$coverage['coverage_sha256'],'target_currency'=>'USD','rates_micros'=>['EGP'=>20000],'source_kind'=>'documented_commercial_quote','source_document_ref'=>'fixture:bank-quote','source_document_sha256'=>str_repeat('b',64),'quoted_epoch'=>time()-1,'valid_until_epoch'=>time()+3600,'approval_ref'=>'fixture:fx-review'];
+$before=$meta;$count=$intakeWrites;
+$req=$generic::packageFxReview(70,90,'2026-12-12',2,'US',0,null,null,null,$fxStatement,true);
+if(is_wp_error($req))echo 'FX ERROR '.$req->get_error_code().PHP_EOL;
+ck(is_array($req)&&$req['converted_cost_preview_minor']===7200&&!$req['commercial_fx_verified']&&$req['commercial_total_minor']===null,'documented FX signing request previews EGP and USD once without authority');
+ck(is_wp_error($generic::packageFxReview(70,90,'2026-12-12',2,'US',0,null,null,null,$fxStatement)),'unsigned exchange quote is not commercial authority');
+$env=$req['envelope'];$signedFx=$fxStatement;$signedFx['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];
+$r=$generic::packageFxReview(70,90,'2026-12-12',2,'US',0,null,null,null,$signedFx);
+ck(is_array($r)&&$r['commercial_fx_verified']&&$r['converted_cost_minor']===7200&&$r['lines'][1]['rate_micros']===1000000&&!$r['rate_generation_ready']&&$r['approved_price']===null,'signed FX converts cost once and leaves USD unchanged');
+foreach(['rates_micros'=>[],'target_currency'=>'EUR','source_kind'=>'public_reference','source_document_sha256'=>'invalid','coverage_sha256'=>str_repeat('0',64),'valid_until_epoch'=>time()-1] as $f=>$bad)ck(is_wp_error($generic::packageFxReview(70,90,'2026-12-12',2,'US',0,null,null,null,array_replace($fxStatement,[$f=>$bad]),true)),'FX rejects invalid '.$f);
+$bad=$fxStatement;$bad['rates_micros']['USD']=1000000;ck(is_wp_error($generic::packageFxReview(70,90,'2026-12-12',2,'US',0,null,null,null,$bad,true)),'same-currency entry cannot be converted twice');
+$bad=$fxStatement;$bad['rates_micros']['EGP']=100000000000;ck(is_wp_error($generic::packageFxReview(70,90,'2026-12-12',2,'US',0,null,null,null,$bad,true)),'commercial FX overflow rejected before multiplication');
+$bad=$signedFx;$bad['rates_micros']['EGP']=21000;ck(is_wp_error($generic::packageFxReview(70,90,'2026-12-12',2,'US',0,null,null,null,$bad)),'changed rate invalidates commercial signature');
+$bad=$fxStatement;$bad['rates_micros']['EGP']=20001;$req=$generic::packageFxReview(70,90,'2026-12-12',2,'US',0,null,null,null,$bad,true);ck(is_array($req)&&$req['converted_cost_preview_minor']===7201,'fractional minor unit rounded up once per currency subtotal');
+$meta[44]['base_amount']='1001';ck(is_wp_error($generic::packageFxReview(70,90,'2026-12-12',2,'US',0,null,null,null,$signedFx)),'changed acquisition cost invalidates approved FX result');$meta[44]['base_amount']='1000.00';
+ck($meta===$before&&$intakeWrites===$count,'FX review does not modify rates or sources');
+
+ck(is_wp_error($generic::verifiedPackageFxReadback(70,90,'2026-12-12',2,'US','USD')),'unpersisted signed FX cannot enter stored cost readback');
+$form=['receipt_operation'=>'prepare_request','receipt_review_nonce'=>'fixture:mad4b_receipt_review_70','receipt_tier_id'=>'90','receipt_departure'=>'2026-12-12','receipt_stage_key'=>'package-fx','receipt_json'=>wp_json_encode($fxStatement)];
+$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&!$r['commercial_fx_verified'],'existing ledger prepares commercial FX request');
+$form['receipt_operation']='preview_signed';$form['receipt_json']=wp_json_encode($signedFx);$v=$ledger::receiptReviewRequest(70,$form);ck(is_array($v)&&$v['contract']==='mad4b.package-fx-intake-preview.v1'&&!$v['saved']&&$intakeWrites===$count,'existing ledger previews exact signed FX using shared storage workflow');
+$form['receipt_operation']='apply_signed';$form['receipt_preview_sha256']=$v['preview_sha256'];$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['status']==='fx_recorded'&&$intakeWrites===$count+1,'FX persisted through shared evidence writer');
+$r=$generic::verifiedPackageFxReadback(70,90,'2026-12-12',2,'US','USD');ck(is_array($r)&&$r['saved']&&$r['converted_cost_minor']===7200,'stored FX readback revalidates coverage and exact cost');
+ck(is_wp_error($generic::verifiedPackageFxReadback(70,90,'2026-12-12',2,'US','EUR')),'target currency scope cannot inherit another FX quote');
+$form['receipt_operation']='preview_signed';$v=$ledger::receiptReviewRequest(70,$form);$form['receipt_operation']='apply_signed';$form['receipt_preview_sha256']=$v['preview_sha256'];$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['status']==='unchanged'&&$intakeWrites===$count+1,'FX replay idempotent');
+$meta[44]['base_amount']='1001';ck(is_wp_error($generic::verifiedPackageFxReadback(70,90,'2026-12-12',2,'US','USD')),'stored FX invalidated by changed underlying cost');$meta[44]['base_amount']='1000.00';
+$form=['receipt_operation'=>'preview_signed','receipt_review_nonce'=>'fixture:mad4b_receipt_review_70','receipt_tier_id'=>'90','receipt_departure'=>'2026-12-12','receipt_stage_key'=>'package-coverage','receipt_json'=>wp_json_encode($signedCoverage)];
+$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['unchanged']&&$r['whole_itinerary_cost_coverage_certified'],'existing ledger also exposes saved coverage review');
 unset($fixtureItineraryHash,$guideCostFixture);

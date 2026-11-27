@@ -375,6 +375,11 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
                     if(is_array($package)&&$package['declared_component_cost_coverage_complete']){
                         $coverage=$g::verifiedPackageCoverageReadback($tour,$tier,$ctx['date'],$ctx['adults'],$options['nationality'],(int)$rate,$bags,$ctx['guide_language_id'],$ctx['guides']);
                         $out['verified_package_coverage']=is_wp_error($coverage)?['error'=>$coverage->get_error_code()]:$coverage;
+                        if(is_array($coverage)&&$ctx['currency']){
+                            $commercialFx=$g::verifiedPackageFxReadback($tour,$tier,$ctx['date'],$ctx['adults'],$options['nationality'],$ctx['currency'],(int)$rate,$bags,$ctx['guide_language_id'],$ctx['guides']);
+                            $out['verified_package_fx']=is_wp_error($commercialFx)?['error'=>$commercialFx->get_error_code()]:$commercialFx;
+                        }
+
                     }
 
                 }

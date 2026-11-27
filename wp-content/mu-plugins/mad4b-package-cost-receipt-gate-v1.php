@@ -225,7 +225,7 @@ final class MAD4B_Package_Cost_Receipt_Gate_V1 {
     /** Separate evidence subject, same configured commercial verifier. No synthetic stock receipt. */
     public static function unsignedCoverageEnvelope(array $statement,array $context):array|WP_Error {
         $t=self::commercialTrust();if(!$t)return new WP_Error('commercial_receipt_trust_not_configured');
-        if(($statement['contract']??null)!=='mad4b.package-coverage-review.v1'||($context['kind']??null)!=='package_coverage'||array_key_exists('commercial_approval',$statement))return new WP_Error('commercial_coverage_subject_invalid');
+        if(!in_array([($statement['contract']??null),($context['kind']??null)],[['mad4b.package-coverage-review.v1','package_coverage'],['mad4b.package-fx-review.v1','package_fx']],true)||array_key_exists('commercial_approval',$statement))return new WP_Error('commercial_coverage_subject_invalid');
         $now=time();
         $proof=['contract'=>self::APPROVAL_CONTRACT,'tenant'=>$t['tenant'],'key_id'=>$t['key_id'],'issued_epoch'=>$now,'expires_epoch'=>$now+600,'receipt_sha256'=>self::digest($statement),'context_sha256'=>self::digest($context)];
         $msg=self::approvalMessage($statement,$context,$proof);if($msg===null)return new WP_Error('commercial_receipt_context_invalid');
