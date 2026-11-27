@@ -346,22 +346,24 @@ final class MAD4B_Transport_Distance_Time_V1 {
    !in_array($service,self::SERVICES,true)||
    !in_array($road,self::ROADS,true))
    return new WP_Error('transport_quote_dimension_invalid');
-  // A verified line sector is not a city-centroid estimate. Require actual
-  // operator-entered distance and duration until route measurement is integrated.
+  // Exact sectors never fall back to a city centroid. Manual pairs remain
+  // explicitly unverified; otherwise use the existing server-side provider.
   $sector=is_array($context)&&!empty($context['geographic_segment']);
-  if($sector&&(!isset($input['km'],$input['drive_min'])||$input['km']===''||$input['drive_min']===''))return new WP_Error('transport_bridge_segment_distance_time_required');
-  $geometry=$sector?null:self::route($input,$policy);
+  $manualKm=$input['km']??'';$manualMins=$input['drive_min']??'';
+  if(($manualKm==='')!==($manualMins===''))return new WP_Error('transport_quote_distance_time_pair_required');
+  $manual=$manualKm!=='';$google=false;
+  if($sector&&!$manual){
+   if(!class_exists('MAD4B_Google_Transport_Routes_V1',false))return new WP_Error('transport_bridge_segment_distance_time_required');
+   $profile=$context['profile'];if(($profile['per_km']??0)<=0||($profile['per_drive_min']??0)<=0)return new WP_Error('transport_quote_profile_not_calibrated');
+   $geometry=MAD4B_Google_Transport_Routes_V1::segment_route((int)$context['transportation_id'],$input);if(is_wp_error($geometry))return $geometry;
+   $google=true;$geometry['km']=$geometry['distance_km'];$geometry['minutes']=$geometry['drive_minutes'];
+  }else $geometry=$sector?null:self::route($input,$policy);
   if(is_wp_error($geometry))return $geometry;
-  $manualKm=$input['km']??'';
-  $manualMins=$input['drive_min']??'';
-  if(($manualKm==='')!==($manualMins===''))
-   return new WP_Error('transport_quote_distance_time_pair_required');
-  $manual=$manualKm!=='';
   if($manual){
    $km=self::num($manualKm,0.5,5000);
    $mins=self::num($manualMins,1,20000);
   }elseif($geometry){
-   $km=$geometry['km'];$mins=$geometry['minutes'];
+   $km=self::num($geometry['km'],0.5,5000);$mins=self::num($geometry['minutes'],1,20000);
   }else return new WP_Error('transport_quote_route_unresolved');
   if(is_wp_error($km))return $km;
   if(is_wp_error($mins))return $mins;
@@ -437,7 +439,7 @@ final class MAD4B_Transport_Distance_Time_V1 {
    'distance_km'=>$km,'drive_minutes'=>$mins,
    'deadhead_km'=>round($deadheadKm,2),
    'distance_provenance'=>$manual?'operator_manual_unverified':
-     'native_city_centroid_estimation_unverified',
+     ($google?'google_routes_road_network_traffic_unaware':'native_city_centroid_estimation_unverified'),
    'geometry'=>$geometry,'line_items'=>$parts,
    'dispatch_base'=>[
      'enabled'=>$dispatchEnabled,'vehicle_base_egp'=>$dispatchBase,
@@ -462,7 +464,7 @@ final class MAD4B_Transport_Distance_Time_V1 {
    'tax_included'=>false,'source_price_role'=>'self_cost',
    'owner_confirmed_pdf_cost_basis'=>true,
    'marginal_km_min_not_independently_measured'=>true,
-   'routing_provider_verified'=>false,'availability_verified'=>false,
+   'routing_provider_verified'=>$google,'availability_verified'=>false,
    'supplier_capacity_verified'=>false,'native_transport_rate_approved'=>false,
    'checkout_authorized'=>false
   ];

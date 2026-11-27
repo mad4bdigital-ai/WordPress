@@ -302,7 +302,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
     continue;
    }
    if(($fixed['status']??'')==='fixed_route_bundle_requires_explicit_review')return new WP_Error('transport_bridge_fixed_route_bundle_requires_review');
-   if($segment&&(!isset($calc['km'],$calc['drive_min'])||$calc['km']===''||$calc['drive_min']===''))return new WP_Error('transport_bridge_segment_distance_time_required');
+   if($segment&&!class_exists('MAD4B_Google_Transport_Routes_V1',false)&&(!isset($calc['km'],$calc['drive_min'])||$calc['km']===''||$calc['drive_min']===''))return new WP_Error('transport_bridge_segment_distance_time_required');
    $quote=MAD4B_Transport_Distance_Time_V1::calculate($calc);
    if(is_wp_error($quote))return new WP_Error(
     'transport_bridge_line_'.($index+1).'_'.$quote->get_error_code());
@@ -345,6 +345,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
     'markup_rule'=>$quote['markup']['base_rule'],
     'profile_field_sources'=>$quote['native_inheritance']['cost_field_sources'],
     'distance_evidence'=>$quote['distance_provenance'],
+    'routing_provider_verified'=>!empty($quote['routing_provider_verified']),
     'base_minimum_nonadditive'=>$quote['dispatch_base']['application']==='included_minimum_not_additive' &&
         (float)$quote['dispatch_base']['billed_additional_surcharge_egp']===0.0,
     'native_tour_relation_verified'=>$isAssigned,

@@ -47,10 +47,41 @@ final class MAD4B_Google_Transport_Routes_V1{
   if($from<1||$to<1||$from===$to)return new WP_Error('google_routes_distinct_endpoints_required');
   $a=self::coordinates($from);if(is_wp_error($a))return $a;
   $b=self::coordinates($to);if(is_wp_error($b))return $b;
-  $payload=['origin'=>['location'=>['latLng'=>$a]],
-      'destination'=>['location'=>['latLng'=>$b]],
+  return self::compute([$a,$b],'native_destination_term_centroids_not_door_to_door');
+ }
+ /** Re-resolve native references, never send browser-provided coordinates. */
+ public static function segment_route(int $source,array $input):array|WP_Error {
+  if(!class_exists('MAD4B_Transport_Distance_Time_V1',false)||!MAD4B_Transport_Distance_Time_V1::permitted())return new WP_Error('google_routes_segment_forbidden');
+  if(!class_exists('MAD4B_Transport_Cost_Bridge_V1',false))return new WP_Error('google_routes_segment_provider_missing');
+  $sector=MAD4B_Transport_Cost_Bridge_V1::resolve_geographic_segment($source,$input);if(is_wp_error($sector))return $sector;
+  if(!$sector||$sector['mode']!=='road')return new WP_Error('google_routes_segment_invalid');
+  if(class_exists('MAD4B_Package_Transport_Needs_V2',false)){
+   $boundary=MAD4B_Package_Transport_Needs_V2::scope((int)$input['from_term_id'],(int)$input['to_term_id']);
+   if(($boundary['scope']??'unknown')==='international')return new WP_Error('international_road_route_requires_manual_review');
+  }
+  if(count($sector['points'])>27)return new WP_Error('google_routes_segment_waypoint_limit');
+  $coords=[];$precision='native_geographic_points';
+  foreach($sector['points'] as $point){
+   $c=$point['coordinates']??null;
+   if(!is_array($c)||!is_numeric($c['latitude']??null)||!is_numeric($c['longitude']??null)||!is_finite((float)$c['latitude'])||!is_finite((float)$c['longitude'])||abs((float)$c['latitude'])>90||abs((float)$c['longitude'])>180)return new WP_Error('google_routes_segment_coordinates_missing');
+   if($point['kind']==='destination')$precision='includes_native_destination_centroids';
+   $coords[]=['latitude'=>(float)$c['latitude'],'longitude'=>(float)$c['longitude']];
+  }
+  if(!self::configured())return new WP_Error('google_routes_server_key_not_configured');
+  // Only within this PHP request: never persist Google response content.
+  static $memo=[];$key=hash('sha256',wp_json_encode([$sector['segment_identity'],$coords,$precision]));
+  if(isset($memo[$key]))return array_replace($memo[$key],['request_local_reuse'=>true]);
+  $route=self::compute($coords,$precision);if(is_wp_error($route))return $route;
+  $route+=['segment_identity'=>$sector['segment_identity'],'waypoint_count'=>count($coords),'request_local_reuse'=>false];
+  if(count($memo)<30)$memo[$key]=$route;
+  return $route;
+ }
+ private static function compute(array $coords,string $precision):array|WP_Error {
+  $payload=['origin'=>['location'=>['latLng'=>$coords[0]]],
+      'destination'=>['location'=>['latLng'=>$coords[count($coords)-1]]],
       'travelMode'=>'DRIVE','routingPreference'=>'TRAFFIC_UNAWARE',
       'computeAlternativeRoutes'=>false,'units'=>'METRIC'];
+  if(count($coords)>2)$payload['intermediates']=array_map(static fn($c)=>['location'=>['latLng'=>$c]],array_slice($coords,1,-1));
   $r=wp_safe_remote_post(self::API,[
     'timeout'=>9,'redirection'=>0,'sslverify'=>true,'blocking'=>true,
     'headers'=>['Content-Type'=>'application/json','X-Goog-Api-Key'=>self::key(),
@@ -75,7 +106,7 @@ final class MAD4B_Google_Transport_Routes_V1{
     'distance_km'=>round(((float)$metres)/1000,2),
     'drive_minutes'=>(int)ceil(((float)$m[1])/60),
     'traffic_mode'=>'TRAFFIC_UNAWARE',
-    'waypoint_precision'=>'native_destination_term_centroids_not_door_to_door',
+    'waypoint_precision'=>$precision,
     'road_network'=>true,'live_traffic'=>false,
     'google_content_persisted'=>false,'api_key_exposed'=>false,
     'provider_pricing_authorized'=>false];
