@@ -877,6 +877,14 @@ try {
   $refused=$primitive->invoke($nativeAdapter,$tour,'fixture_custom','original custom value',$candidateInput,$storagePreimage);
   check(is_wp_error($refused)&&$physicalCustom()===$beforeCustom,'transactional primitive refuses unknown native metadata interceptor');
  } finally {remove_filter('update_post_metadata',$unknownHook,20);}
+ $cacheChild=static function($mode,$expected)use($tour){
+  if(!is_file('/fixture-wp/cache-child.php'))return;
+  $proc=proc_open([PHP_BINARY,'/fixture-wp/cache-child.php',(string)$tour,$expected,$mode],[1=>['pipe','w'],2=>['pipe','w']],$pipes);
+  if(!is_resource($proc))throw new RuntimeException('fixture cache child failed to start');
+  $stdout=stream_get_contents($pipes[1]);$stderr=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);$code=proc_close($proc);
+  echo $stdout;if($code!==0)throw new RuntimeException('fixture cache child failed '.$stderr);
+ };
+ $cacheChild('warm','original custom value');
  $hookEvents=[];
  $listener=static function($mid,$pid,$key,$value)use(&$hookEvents,$tour,$wpdb){if($pid===$tour&&$key==='fixture_custom')$hookEvents[]=[$value,MAD4B_SCP_Database_Transaction_Guard::transaction_state()];};
  add_action('updated_post_meta',$listener,10,4);
@@ -887,6 +895,7 @@ try {
   $expected=$beforeCustom;$expected['fixture_custom']=$candidateInput['value'];
   check($physicalCustom()===$expected&&$physicalCore()===$beforeCore,'transactional primitive preserves all other physical columns');
   check($hookEvents===[[$candidateInput['value'],0]],'transactional primitive emits native updated hook after commit only');
+  $cacheChild('verify',$candidateInput['value']);
  } finally {remove_action('updated_post_meta',$listener,10);update_post_meta($tour,'fixture_custom','original custom value');}
  check($physicalCustom()===$beforeCustom&&$activityCustom()===$activityCustomIdentity,'transactional primitive fixture restored');
 
