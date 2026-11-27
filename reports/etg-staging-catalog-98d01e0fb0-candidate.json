@@ -1,0 +1,20 @@
+{
+  "archive_bytes": 19676871,
+  "archive_compression": "stored",
+  "archive_file_count": 1042,
+  "archive_format_contract": "mad4b.deterministic-zip.v1",
+  "archive_sha256": "469460c4e3c9bd4591a2680d02814c114b33819a5cad5b7b3e18ceaa7a81033d",
+  "build_fingerprint": "c2b3cfd94e7d9bd9f5e719f7a22f0e0d06e52c29673cd5e0cecd8726ee7a355f",
+  "contract": "mad4b.deterministic-control-plane-package.v1",
+  "control_plane_version": "0.4.130",
+  "deterministic_archive": true,
+  "manifest_excluded_files": [
+    "MAD4B-BUILD-PROVENANCE.json"
+  ],
+  "manifest_file_count": 1041,
+  "package_file_count": 1042,
+  "package_file_count_semantics": "archive_file_count_including_provenance",
+  "package_manifest_digest": "fef30c25b1abcbc13da3ad1027a038401816553180f436c298911b79f1e73a63",
+  "producer_metadata_external": true,
+  "source_commit_sha": "98d01e0fb0597956f5edee54d1d9e1342477ec73"
+}
