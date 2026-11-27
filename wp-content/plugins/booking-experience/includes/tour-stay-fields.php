@@ -186,7 +186,7 @@ function tour_stay_source_assignment(int $tour,int $tier,string $date,int $rate=
   $row=['key'=>$key,'label'=>$key,'stage_kind'=>$kind,'day_offset'=>$offset,'nights'=>$nights,'traveler_group'=>'all','destination_term_id'=>0,'properties'=>[],'transport_ids'=>[],'price_policy'=>'inquiry','service_date'=>$service];
   if(in_array($kind,['hotel','resort'],true)){
    $allowed=['stage_supplier_cost_receipt_missing','stage_supplier_rate_not_verified','stage_supplier_rate_period_uncovered','stage_property_standard_party_cost_receipt_recheck_required'];
-   if(array_diff($r['blocked']??[],$allowed))return new \WP_Error('typed_assignment_hotel_scope_unverified');
+   if(array_diff($r['blocked']??[],array_merge($allowed,$r['hotel_cost_receipt_review']['blockers']??[])))return new \WP_Error('typed_assignment_hotel_scope_unverified');
    $id=(int)($binding['selected_property_id']??0);$units=array_values(array_unique(array_map('intval',$binding['bookable_unit_ids']??[])));
    if(!$id||!current_user_can('edit_post',$id)||$id!==($r['selected_property_id']??null)||!in_array($id,$r['eligible_property_ids']??[],true)||$units!==($r['selected_unit_ids']??null)||!tour_stay_source_property_eligible($rate,$id,$tier)||!function_exists(__NAMESPACE__.'\\booking_experience_stay_context'))return new \WP_Error('typed_assignment_hotel_scope_unverified');
    foreach($units as $unit)if(!current_user_can('edit_post',$unit)||is_wp_error(booking_experience_stay_context($id,$unit)))return new \WP_Error('typed_assignment_hotel_unit_unverified');

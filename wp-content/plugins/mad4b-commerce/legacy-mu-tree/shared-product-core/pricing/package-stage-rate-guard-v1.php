@@ -276,6 +276,71 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
         return $out;
     }
     /** Read the same typed component used by Rate Generator, without recursing into review(). */
+    /** Same receipt authority as cruise/rail, for every exact adult cohort. */
+    public static function hotelReceiptReview(int $tour,array $original,array $saved,int $selected,array $units,string $from,string $to):array {
+        $out=['cohorts'=>[],'blockers'=>[],'qualified'=>false];
+        if(!is_callable(['MAD4B_Package_Supplier_Admission_V1','occupancyReceipt'])||!is_callable(['MAD4B_Package_Cost_Receipt_Gate_V1','validate'])||!is_callable(['MAD4B_Package_Company_Supplier_V1','resolve'])){$out['blockers'][]='stage_cost_receipt_provider_missing';return $out;}
+        if($from===''||$from!==$to){$out['blockers'][]='stage_departure_window_receipts_required';return $out;}
+        $begin=(int)($original['source_day_start']??0);$nights=(int)($original['nights']??0);$first=\DateTimeImmutable::createFromFormat('!Y-m-d',$from,new \DateTimeZone('UTC'));
+        if(!$first||$first->format('Y-m-d')!==$from||$begin<1||$nights<1||$nights>90){$out['blockers'][]='stage_receipt_date_invalid';return $out;}
+        $last=$first->modify('+'.($begin+$nights-2).' days')->format('Y-m-d');$first=$first->modify('+'.($begin-1).' days')->format('Y-m-d');
+        foreach(['single'=>1,'double'=>2,'triple'=>3] as $cohort=>$adults){
+            $row=['qualified'=>false,'blockers'=>[],'cost_rate_id'=>null,'cost_rate_scope'=>null];
+            $flag=static function($reason)use(&$row){$row['blockers'][]=$reason;};
+            $receipt=MAD4B_Package_Supplier_Admission_V1::occupancyReceipt($saved,$adults,0,0);
+            if(is_wp_error($receipt))$flag($receipt->get_error_code());
+            else{
+                    $rate=(int)($receipt['rate_id']??0);
+                    $scope=self::costRateScope($rate,$receipt,$units);
+                    $row['cost_rate_scope']=$scope['scope']??null;
+                    $row['cost_rate_id']=$rate?:null;
+                    $currency=(string)get_post_meta($rate,'currency',true);
+                    $basis=(string)get_post_meta($rate,'prop_price_unit',true);
+                    $board=(int)get_post_meta($rate,'prop_board_type',true);
+                    $stop=(string)get_post_meta($rate,'stop_sale',true);
+                    $qa=(string)get_post_meta($rate,'_mad4b_is_test_data',true);
+                    $amount=get_post_meta($rate,'base_amount',true);
+                    $proposal=get_post_meta($rate,'_mad4b_supplier_sheet_proposal_v1',true);
+                    $proposalUnapproved=(string)get_post_meta($rate,'_mad4b_supplier_sheet_quote_unapproved_v1',true)==='1';
+                    if(is_array($proposal) && (
+                        empty($proposal['supplier_contract_verified'])||
+                        empty($proposal['nightly_basis_verified'])||
+                        empty($proposal['cost_receipt_approved'])||
+                        empty($proposal['commercial_activation_allowed'])))
+                        $proposalUnapproved=true;
+                    $verified=$rate>0&&!$proposalUnapproved&&
+                        !get_post_meta($rate,'_shared_generation_supplier_proposal',true)&&
+                        ($scope['valid']??false)===true&&
+                        get_post_status($rate)==='publish'&&
+                        (int)get_post_meta($rate,'prop_related_property_id',true)===$selected&&
+                        !get_post_meta($rate,'_booking_experience_qa_pricing_fixture',true)&&
+                        !get_post_meta($rate,'_qa_disallow_public_checkout',true)&&
+                        !in_array(strtolower($qa),['1','true','yes','on'],true)&&
+                        !preg_match('/\\bQA\\s+ONLY\\b/i',(string)get_the_title($rate))&&
+                        (string)get_post_meta($rate,'mad4b_rate_price_kind_v1',true)==='cost'&&
+                        is_numeric($amount)&&(float)$amount>0&&
+                        preg_match('/^[A-Z]{3}$/D',$currency)&&
+                        in_array($basis,['per_person','per_room_night','per_cabin_night',
+                            'per_person_night','per_stay'],true)&&
+                        $board>0&&get_term($board,'board-type') instanceof WP_Term&&
+                        $stop==='0';
+                if(!$verified)$flag('stage_supplier_rate_not_verified');
+                $window=class_exists('MAD4B_Stay_Layered_Pricing_V1',false)?MAD4B_Stay_Layered_Pricing_V1::effectiveRateWindow($rate):['valid'=>false];
+                if(empty($window['valid'])||$window['start']>$first||$window['end']<$last)$flag('stage_supplier_rate_period_uncovered');
+                if(($receipt['basis']??null)!==$basis)$flag('stage_receipt_rate_basis_mismatch');
+                $ctx=['tour_id'=>$tour,'stage_key'=>$original['stage_key']??'','kind'=>$original['lodging_kind']??'','currency'=>$currency,'service_date'=>$first,'last_service_date'=>$last,'adults'=>$adults,'children'=>0,'infants'=>0,'property_id'=>$selected,'unit_ids'=>$units,'rate_id'=>$rate,'rate_amount'=>(string)$amount,'rate_basis'=>$basis,'rate_board_term_id'=>$board];
+                $validation=MAD4B_Package_Cost_Receipt_Gate_V1::validate($receipt,$ctx);
+                foreach($validation['blockers']??['receipt_verification_unavailable'] as $reason)$flag($reason);
+                $supplier=MAD4B_Package_Company_Supplier_V1::resolve($tour,$original,array_replace($saved,['supplier_cost_receipt'=>$receipt]));
+                if(!MAD4B_Package_Company_Supplier_V1::receiptIdentityMatches($receipt,$supplier))$flag('stage_supplier_receipt_identity_mismatch');
+                $row['qualified']=($validation['qualified']??false)===true&&!$row['blockers'];
+                $row['evidence_sha256']=hash('sha256',wp_json_encode([$receipt,$ctx,$supplier,$window]));
+            }
+            foreach($row['blockers'] as $reason)$out['blockers'][]=$cohort.':'.$reason;
+            $out['cohorts'][$cohort]=$row;
+        }
+        $out['qualified']=!$out['blockers']&&count($out['cohorts'])===3;return $out;
+    }
     public static function nonHotelAssignmentReview(int $tour,int $tier,array $original,array $saved,string $from,string $to):array {
         $out=['verified'=>false,'blocker'=>null,'evidence_sha256'=>null];
         if($from===''||$from!==$to){$out['blocker']='typed_assignment_exact_departure_required';return $out;}
@@ -535,66 +600,11 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
                 $stage['cost_source_priority']=['unit_rate','property_rate'];
                 $stage['cost_rate_scope']=null;
                 $stage['cost_reference_checkout_authorized']=false;
-                $receipt=$saved['supplier_cost_receipt']??null;
-                if(!is_array($receipt)||($receipt['status']??'')!=='approved')
-                    $flag('stage_supplier_cost_receipt_missing');
-                else{
-                    $rate=(int)($receipt['rate_id']??0);
-                    $scope=self::costRateScope($rate,$receipt,$units);
-                    $stage['cost_rate_scope']=$scope['scope']??null;
-                    $stage['cost_rate_id']=$rate?:null;
-                    $currency=(string)get_post_meta($rate,'currency',true);
-                    $basis=(string)get_post_meta($rate,'prop_price_unit',true);
-                    $board=(int)get_post_meta($rate,'prop_board_type',true);
-                    $stop=(string)get_post_meta($rate,'stop_sale',true);
-                    $qa=(string)get_post_meta($rate,'_mad4b_is_test_data',true);
-                    $amount=get_post_meta($rate,'base_amount',true);
-                    $proposal=get_post_meta($rate,'_mad4b_supplier_sheet_proposal_v1',true);
-                    $proposalUnapproved=(string)get_post_meta($rate,'_mad4b_supplier_sheet_quote_unapproved_v1',true)==='1';
-                    if(is_array($proposal) && (
-                        empty($proposal['supplier_contract_verified'])||
-                        empty($proposal['nightly_basis_verified'])||
-                        empty($proposal['cost_receipt_approved'])||
-                        empty($proposal['commercial_activation_allowed'])))
-                        $proposalUnapproved=true;
-                    $verified=$rate>0&&!$proposalUnapproved&&
-                        !get_post_meta($rate,'_shared_generation_supplier_proposal',true)&&
-                        ($scope['valid']??false)===true&&
-                        get_post_status($rate)==='publish'&&
-                        (int)get_post_meta($rate,'prop_related_property_id',true)===$selected&&
-                        !get_post_meta($rate,'_booking_experience_qa_pricing_fixture',true)&&
-                        !get_post_meta($rate,'_qa_disallow_public_checkout',true)&&
-                        !in_array(strtolower($qa),['1','true','yes','on'],true)&&
-                        !preg_match('/\\bQA\\s+ONLY\\b/i',(string)get_the_title($rate))&&
-                        (string)get_post_meta($rate,'mad4b_rate_price_kind_v1',true)==='cost'&&
-                        is_numeric($amount)&&(float)$amount>0&&
-                        preg_match('/^[A-Z]{3}$/D',$currency)&&
-                        in_array($basis,['per_person','per_room_night','per_cabin_night',
-                            'per_person_night','per_stay'],true)&&
-                        $board>0&&get_term($board,'board-type') instanceof WP_Term&&
-                        $stop==='0';
-                    if(!$verified)
-                        $flag('stage_supplier_rate_not_verified');
-                    elseif($datesOK){
-                        $offset=$begin-1;
-                        $first=gmdate('Y-m-d',strtotime($from.' +'.$offset.' days UTC'));
-                        $last=gmdate('Y-m-d',strtotime($to.' +'.($offset+$nights-1).' days UTC'));
-                        $window=class_exists('MAD4B_Stay_Layered_Pricing_V1',false)
-                          ?MAD4B_Stay_Layered_Pricing_V1::effectiveRateWindow($rate)
-                          :['valid'=>false];
-                        if(empty($window['valid'])||$window['start']>$first||
-                           $window['end']<$last)
-                            $flag('stage_supplier_rate_period_uncovered');
-                    }
-                    // Property-wide Standard needs no Unit, but also does NOT
-                    // confer occupancy, availability or independently signed cost
-                    // authority. This read-only tour/tier review lacks party size.
-                    if(($scope['scope']??null)==='property_rate' && $verified){
-                        $stage['cost_reference_status']='property_standard_preliminary_source_only';
-                        $stage['unit_selection_required']=false;
-                        $flag('stage_property_standard_party_cost_receipt_recheck_required');
-                    }
-                }
+                $cost=self::hotelReceiptReview($parent,$original,$saved,$selected,$units,$from,$to);
+                $stage['hotel_cost_receipt_review']=$cost;
+                $stage['cost_rate_id']=$cost['cohorts']['double']['cost_rate_id']??null;
+                $stage['cost_rate_scope']=$cost['cohorts']['double']['cost_rate_scope']??null;
+                foreach($cost['blockers'] as $reason)$flag($reason);
             }elseif($kind==='cruise'){
                 // A vessel IS a Property; only reusing a different hotel is invalid.
                 $vessel=(int)($saved['selected_vessel_id']??0);
@@ -649,6 +659,8 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
             ],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
         $typedProof=[];foreach($out['stages'] as $entry)if(in_array($entry['kind']??null,['cruise','sleeper_train'],true))$typedProof[$entry['key']]=$entry['native_assignment_evidence_sha256']??null;
         if($typedProof&&$out['source_digest']!==null)$out['source_digest']=hash('sha256',wp_json_encode(['base_source_digest'=>$out['source_digest'],'typed_assignment_evidence'=>$typedProof]));
+        $hotelProof=[];foreach($out['stages'] as $entry)if(isset($entry['hotel_cost_receipt_review']))$hotelProof[$entry['key']]=$entry['hotel_cost_receipt_review'];
+        if($hotelProof&&$out['source_digest']!==null)$out['source_digest']=hash('sha256',wp_json_encode(['base_source_digest'=>$out['source_digest'],'hotel_receipt_evidence'=>$hotelProof]));
         $out['supplier_default_policy']='company_self_unless_explicit_external_assigned';
         $out['ready']=!$out['blockers'];
         return $out;
