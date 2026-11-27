@@ -1,0 +1,3 @@
+# Original itinerary transport and vehicle capacity recovery
+
+Three original live-matching files restored with recorded SHA256. Existing native package workflow, guide source and package context are retained; no second cost calculator or schema migration. Seventeen isolated checks cover itinerary field projections, neutral defaults, invalid rate rejection and internal capacity/luggage/child-seat planning. PHP lint passed. Source URLs are retained historical evidence, not newly verified fleet availability. Full candidate workflow, shared query, inspector integration, browser acceptance and live deployment remain outstanding. No live rates, options or checkout changed.
