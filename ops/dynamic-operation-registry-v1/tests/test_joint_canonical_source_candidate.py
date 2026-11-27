@@ -8,7 +8,7 @@ sys.path.insert(0,str(OPS/'dynamic-operation-registry-v1'))
 import registry as r
 CORE='company-code-release-v1/company_code_release.py'
 COMPANY='dynamic-operation-registry-v1/providers/company.code.release/manifest.json'
-HOST='dynamic-operation-registry-v1/providers/host.source.release/manifest.v11.CANDIDATE.json'
+HOST='dynamic-operation-registry-v1/providers/host.source.release/manifest.v12.CANDIDATE.json'
 
 def refs(m):
  return [m[k] for k in ('handler','verifier','finalizer','evidence') if k in m]+m.get('dependencies',[])
@@ -43,7 +43,7 @@ class JointCanonicalSourceCandidate(unittest.TestCase):
  def test_shared_core_and_original_command_contracts(self):
   registry=r.Registry(self.root)
   company=registry.resolve('company.code.release');host=registry.resolve('host.source.release')
-  self.assertEqual(company['version'],9);self.assertEqual(host['version'],11)
+  self.assertEqual(company['version'],10);self.assertEqual(host['version'],12)
   pins=lambda m:{d['path']:d['sha256'] for d in m['dependencies']}
   self.assertEqual(pins(company)[CORE],pins(host)[CORE])
   self.assertEqual(company['command']['format'],'wpcli.argv.json.v1')
@@ -108,7 +108,7 @@ class JointCanonicalSourceCandidate(unittest.TestCase):
  def test_joint_migration_rejects_versioned_manifest_conflict(self):
   sys.path.insert(0,str(OPS/'company-code-release-v1'))
   import canonical_migration_review as migration
-  p=self.root/'dynamic-operation-registry-v1/providers/company.code.release/manifest.v9.json'
+  p=self.root/'dynamic-operation-registry-v1/providers/company.code.release/manifest.v10.json'
   p.write_text('{}');p.chmod(0o600)
   with self.assertRaisesRegex(ValueError,'VERSIONED_MANIFEST_CONFLICT'):
    migration.joint_registry_review(self.root,lambda p:(OPS/p).read_bytes())
