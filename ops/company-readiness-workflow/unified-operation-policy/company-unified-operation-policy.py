@@ -124,14 +124,14 @@ def operation_decision(op,site,plan):
       'independent_operation_apply_verified':False,
       'blockers':plan.get('blockers',[]) if isinstance(plan.get('blockers'),list) else ['original_plan_blockers_invalid']}
 def project(plans,grants,legacy):
-    if plans.get('target_count')!=len(plans.get('targets',[])) or grants.get('target_count')!=len(grants.get('targets',[])):
+    if plans.get('target_count')!=len(plans.get('targets',[])) or (grants is not None and grants.get('target_count')!=len(grants.get('targets',[]))):
         raise RuntimeError('TARGET_COUNT_INVALID')
     if legacy.get('contract')!='mad4b.universal-runtime-reconciler.v1':
         raise RuntimeError('LEGACY_TRANSPORT_POLICY_CONTRACT_INVALID')
     if legacy.get('authority_model')!='identity_proof_plus_capability_specific_provider_authority':
         raise RuntimeError('LEGACY_TRANSPORT_AUTHORITY_MODEL_INVALID')
     grantindex={}
-    for item in grants['targets']:
+    for item in grants['targets'] if grants is not None else []:
         key=item['company']+':'+item['environment']
         if key in grantindex:raise RuntimeError('ORIGINAL_305_DUPLICATE_SITE')
         grantindex[key]=item
@@ -143,12 +143,12 @@ def project(plans,grants,legacy):
         key=company+':'+env
         if key in seen:raise RuntimeError('ORIGINAL_OPERATION_DUPLICATE_SITE')
         seen.add(key)
-        if key not in grantindex:raise RuntimeError('ORIGINAL_305_AND_RESOLVER_TARGET_MISMATCH')
+        if grants is not None and key not in grantindex:raise RuntimeError('ORIGINAL_305_AND_RESOLVER_TARGET_MISMATCH')
         old=legacy.get('scopes',{}).get(key)
         if old is not None and (old.get('site_uuid')!=site.get('site_uuid')
           or old.get('canonical_origin')!=site.get('canonical_origin') or old.get('environment')!=env):
             raise RuntimeError('LEGACY_OBSERVER_AND_ORIGINAL_CORE_SITE_MISMATCH')
-        g=grantindex[key]
+        g=grantindex.get(key,{})
         pair_count=g.get('original_matched_active_transport_grant_pairs',0)
         if not isinstance(pair_count,int) or isinstance(pair_count,bool) or pair_count<0:
             raise RuntimeError('ORIGINAL_ACTIVE_PAIR_COUNT_INVALID')
@@ -157,21 +157,26 @@ def project(plans,grants,legacy):
             raise RuntimeError('ORIGINAL_OPERATION_SET_INVALID')
         out.append({'target':key,'site_uuid':site.get('site_uuid'),
           'canonical_origin':site.get('canonical_origin'),
-          'identity_registered_by_original_305':g.get('site_identity_registered') is True,
+          'identity_registered_by_original_305':g.get('site_identity_registered') is True if grants is not None else None,
+          'original_305_observation_state':'OBSERVED' if grants is not None else 'UNAVAILABLE',
           'legacy_transport':classify_legacy(old),
-          'original_305_native_ssh_active_pair_present':pair_count>0,
-          'original_305_native_ssh_pending_pair_count':g.get('original_matched_pending_transport_grant_pairs',0),
+          'original_305_native_ssh_active_pair_present':pair_count>0 if grants is not None else None,
+          'original_305_native_ssh_pending_pair_count':g.get('original_matched_pending_transport_grant_pairs',0) if grants is not None else None,
           'operations':{op:operation_decision(op,site,ops[op]) for op in OPERATIONS},
           'legacy_operations_are_not_native_write_grants':True,
           'grant_or_job_issued_by_projection':False,
           'original_312_job_verified_by_projection':False,
           'original_313_receipt_verified_by_projection':False,
           'production_mutated':False})
-    if seen!=set(grantindex):raise RuntimeError('ORIGINAL_305_AND_RESOLVER_CATALOG_DIFFER')
+    if grants is not None and seen!=set(grantindex):raise RuntimeError('ORIGINAL_305_AND_RESOLVER_CATALOG_DIFFER')
     return {'contract':'mad4b.unified-operation-policy-projection.v1',
       'status':'ORIGINAL_CORE_AND_LEGACY_TRANSPORT_SEMANTICS_SEPARATED',
       'original_authority':'live_mad4b_company_execution_resolver',
       'native_ssh_grant_authority':'original_core_305_transport_grant',
+      'host_authority_required_globally':False,
+      'operation_specific_admission_required':True,
+      'standing_policy_changed':False,
+      'original_305_observation_state':'OBSERVED' if grants is not None else 'UNAVAILABLE',
       'legacy_transport_authority':'transport_capabilities_only',
       'company_count':len({x['target'].split(':')[0] for x in out}),
       'target_count':len(out),'targets':sorted(out,key=lambda x:x['target']),
@@ -224,13 +229,27 @@ def selftest():
     else:raise AssertionError('READONLY_OBSERVER_WRITE_ACCEPTED')
     n+=1
     return {'state':'SELFTEST_PASS','tests':n,'original_grants_created':False}
+def observe_policy():
+    plans=original_rows()
+    # Transport availability is advisory. A failed transport observation does
+    # not erase exact independent WP plans or create any authority.
+    # Malformed/inconsistent returned evidence still fails validation.
+    try:
+        grants=original_305()
+    except (OSError,subprocess.TimeoutExpired) as exc:
+        grants=None
+    except RuntimeError as exc:
+        if not str(exc).startswith('ORIGINAL_305_READ_FAILED:'):raise
+        grants=None
+    return project(plans,grants,load_json(LEGACY))
+
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('action',choices=['selftest','once'])
     args=ap.parse_args()
     if args.action=='selftest':print(json.dumps(selftest()));return
     with open('/run/lock/mad4b-unified-operation-policy.lock','a+') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        obj=project(original_rows(),original_305(),load_json(LEGACY))
+        obj=observe_policy()
         REPORT.parent.mkdir(exist_ok=True,parents=True)
         fd,tmp=tempfile.mkstemp(prefix='.unified-operation-',dir=REPORT.parent)
         try:

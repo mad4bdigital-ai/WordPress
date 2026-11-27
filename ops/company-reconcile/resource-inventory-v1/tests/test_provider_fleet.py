@@ -58,3 +58,16 @@ class ProviderFleet(unittest.TestCase):
             self.assertEqual(proc.call_args.args[0][5],live.CENTRAL[4])
 
 if __name__=='__main__':unittest.main()
+
+class ResourceReaderPolicy(unittest.TestCase):
+    def test_pinned_inventory_admission_does_not_grant_other_operations(self):
+        identity={'company':'example','environment':'production','site_uuid':'target','origin':'https://example.test'}
+        scope={'site_uuid':'target','canonical_origin':identity['origin'],'registry_binding':'hosting-2:production'}
+        with patch.object(live,'pinned_resource_available',return_value=True) as admitted:
+            self.assertEqual(live.resource_reader_selection(identity,scope),'ORIGINAL_PINNED_RESOURCE_READ')
+            admitted.assert_called_once_with(identity,scope)
+            self.assertEqual(live.reader_selection(identity,scope),'NATIVE_ENVIRONMENT_RESOURCE_READER_NOT_QUALIFIED')
+    def test_unadmitted_production_remains_unavailable(self):
+        identity={'company':'example','environment':'production','site_uuid':'target','origin':'https://example.test'}
+        with patch.object(live,'pinned_resource_available',return_value=False):
+            self.assertEqual(live.resource_reader_selection(identity,{'registry_binding':'p'}),'NATIVE_ENVIRONMENT_RESOURCE_READER_NOT_QUALIFIED')

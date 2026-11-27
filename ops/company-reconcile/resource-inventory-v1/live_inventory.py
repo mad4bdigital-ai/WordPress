@@ -114,6 +114,14 @@ def pinned_resource_available(identity,scope):
             and result.get('canonical_origin')==identity['origin']
             and result.get('environment')==identity['environment'])
 
+def resource_reader_selection(identity,scope,local_binding=None):
+    # Operation-specific discovery, not a grant. The generic reader selector
+    # remains unchanged for provider-plan and database-session consumers.
+    state=reader_selection(identity,scope,local_binding)
+    if state=='NATIVE_ENVIRONMENT_RESOURCE_READER_NOT_QUALIFIED' and pinned_resource_available(identity,scope):
+        return 'ORIGINAL_PINNED_RESOURCE_READ'
+    return state
+
 def collect(company, previous=None, *, environment='staging', source=None, registry=None):
     m, policy=host_reader()
     if not m.CNAME.fullmatch(company):
@@ -124,13 +132,13 @@ def collect(company, previous=None, *, environment='staging', source=None, regis
         raise ValueError('EXACT_REGISTERED_ENVIRONMENT_REQUIRED')
     scope=policy['scopes'].get(company+':'+environment)
     binding=local_bindings(m).get(company+':'+environment) if isinstance(scope,dict) and not scope.get('registry_binding') else None
-    selected=reader_selection(identity,scope,binding)
+    selected=resource_reader_selection(identity,scope,binding)
     if selected=='ORIGINAL_LOCAL_WPCLI_READ':
         target=local_resource_read(identity)
     elif selected=='PINNED_STAGING_READ':
         php=(HERE/'inventory-read.php').read_text().removeprefix('<?php')
         target,_=m.remote_wordpress_read(scope,company,environment,php)
-    elif selected=='NATIVE_ENVIRONMENT_RESOURCE_READER_NOT_QUALIFIED' and pinned_resource_available(identity,scope):
+    elif selected=='ORIGINAL_PINNED_RESOURCE_READ':
         original=local_operator().original_router()
         target=original.resource_inventory(company+':'+environment)
     else:
@@ -189,9 +197,8 @@ def collect_fleet(staging_only=False):
             continue
         if state=='NATIVE_ENVIRONMENT_RESOURCE_READER_NOT_QUALIFIED' and scope.get('allow_pinned_wpcli_read') is True:
             try:
-                if pinned_resource_available(identity,scope):
-                    state='ORIGINAL_PINNED_RESOURCE_READ'
-                    coverage[key]['reader_state']=state
+                state=resource_reader_selection(identity,scope,bindings.get(key))
+                coverage[key]['reader_state']=state
             except (ValueError,RuntimeError,OSError,KeyError) as exc:
                 coverage[key]['resource_admission_error']=type(exc).__name__
         if state=='NATIVE_ENVIRONMENT_RESOURCE_READER_NOT_QUALIFIED' and scope.get('allow_pinned_wpcli_read') is True:

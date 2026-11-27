@@ -208,8 +208,14 @@ def fleet_coverage(registry):
     rows={}
     for key,identity in sorted(registry.items()):
         scope=policy['scopes'].get(key)
+        try:
+            reader_state=live.resource_reader_selection(identity,scope,bindings.get(key))
+        except ERRORS:
+            reader_state='ORIGINAL_RESOURCE_READER_OBSERVATION_UNAVAILABLE'
         rows[key]={'target':identity,
-                   'resource_reader_state':live.reader_selection(identity,scope,bindings.get(key)),
+                   'resource_reader_state':reader_state,
+                   'host_authority_required_globally':False,
+                   'operation_specific_admission_required':True,
                    'local_database_binding_observed':db.local_binding_matches(identity,scope,bindings.get(key)),
                    'authorizing':False}
     return rows

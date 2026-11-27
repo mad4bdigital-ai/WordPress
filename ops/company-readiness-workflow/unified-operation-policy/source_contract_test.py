@@ -41,3 +41,22 @@ class UnifiedPolicySourceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class IndependentProviderProjectionTests(unittest.TestCase):
+    def test_unavailable_host_authority_does_not_erase_original_wp_plan(self):
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('policy',CORE)
+        m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+        site={'company':'sample','environment':'production','site_uuid':'a'*8+'-aaaa-aaaa-aaaa-'+'a'*12,'canonical_origin':'https://example.test'}
+        site['original_operations']={op:dict(site,state='READY_FOR_EXACT_NATIVE_WRITE',selected_channel='native_company_wordpress_write',execution_allowed=True,remote_write_permitted=True,readback_required=True) for op in m.OPERATIONS}
+        plans={'target_count':1,'targets':[site]}
+        legacy={'contract':'mad4b.universal-runtime-reconciler.v1','authority_model':'identity_proof_plus_capability_specific_provider_authority','scopes':{}}
+        result=m.project(plans,None,legacy)
+        row=result['targets'][0]
+        self.assertIsNone(row['original_305_native_ssh_active_pair_present'])
+        self.assertTrue(row['operations']['plugin.install']['eligible_for_native_wordpress_operation'])
+        self.assertFalse(row['operations']['plugin.install']['independent_operation_apply_verified'])
+        self.assertFalse(result['grants_created'])
+        site['original_operations']['plugin.install']['execution_allowed']=False
+        self.assertFalse(m.project(plans,None,legacy)['targets'][0]['operations']['plugin.install']['eligible_for_native_wordpress_operation'])
+        with self.assertRaises(RuntimeError):m.project(plans,{'target_count':0,'targets':[]},legacy)
