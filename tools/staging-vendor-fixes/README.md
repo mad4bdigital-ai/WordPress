@@ -161,3 +161,10 @@ requires a separately qualified provider route, not expansion of that boundary.
 
 
 Use `verify.py --source wp-content/plugins --probe-archive /path/to/reviewed-target.zip --selective-directory /tmp/unique-review --selective-provider jet-smart-filters --select-solution jetsmartfilters.sort-type` in the isolated test environment. Verification regenerates the candidate, checks before/after hashes, reconstructs a copy, verifies unchanged bytes, replays rollback preimages and tests both the requested and preserved solution behavior. It does not execute a live transaction.
+
+The central JetSearch native hook is a registered first-party source component
+in the existing company code-release catalog. Its eligibility is restricted to
+the normal immutable source, target policy, plan, signed execution and runtime
+acceptance flow. It is not permission to mutate vendor PHP. Selective vendor
+overlays remain separate admission candidates; the existing certified full
+package route is not an automatic fallback.

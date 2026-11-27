@@ -94,7 +94,15 @@ try{
  foreach($v['solutions'] as &$item)if($item['solution_id']==='jetsmartfilters.sort-type')$item['files']['includes/utils.php']=str_repeat('f',64);
  unset($item);
  ck($project($v)['state']==='NOT_OBSERVED_FOR_EXACT_TARGET','conflicting shared file observations rejected');
- echo "SELECTIVE_SOLUTION_DECISIONS 8/8 PASS\n";
+ ck($actions['jetengine.maps-case-syntax']['release_route']['state']==='SELECTIVE_VENDOR_OVERLAY_ADMISSION_REQUIRED'
+   &&$actions['jetengine.maps-case-syntax']['release_route']['automatic_package_replacement']===false,'vendor overlay not routed to first-party or full installer');
+ $v=$i;
+ foreach($v['solutions'] as &$item)if($item['solution_id']==='jetsearch.ajax-search-context')$item['native_hook_registered']=false;
+ unset($item);
+ $native=array_column($project($v)['solutions'],'reconcile_decision','solution_id')['jetsearch.ajax-search-context'];
+ ck($native['release_route']['operation']==='company.code.release'&&$native['release_route']['component']==='mad4b-platform-managed-search-context'
+   &&$native['release_route']['execution_authorized']===false,'native hook maps to original release component without grant');
+ echo "SELECTIVE_SOLUTION_DECISIONS 10/10 PASS\n";
 
 }finally{
  $iter=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);

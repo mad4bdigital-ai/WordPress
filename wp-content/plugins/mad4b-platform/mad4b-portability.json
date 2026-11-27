@@ -5,9 +5,10 @@
   "activation_policy": "preserve_existing_company_runtime_mode",
   "environment_policy": "any_registered_wordpress_environment",
   "features": [
-    "company-adaptive-policy-owner"
+    "company-adaptive-policy-owner",
+    "managed-search-context"
   ],
-  "release_scope": "explicit_catalogued_adaptive_policy_owner_only",
+  "release_scope": "explicit_catalogued_components_only",
   "whole_plugin_portable": false,
   "sensitive_central_authority_not_included": true,
   "financial_or_customer_data_automatic_write": false,

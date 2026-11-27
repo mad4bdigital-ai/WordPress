@@ -92,6 +92,15 @@
       ]
     },
     {
+      "id": "mad4b-platform-managed-search-context",
+      "files": [
+        "wp-content/plugins/mad4b-platform/modules/compat/094-jetsearch-legacy-geo-post-suppression.php"
+      ],
+      "capabilities": [
+        "managed-search-context"
+      ]
+    },
+    {
       "id": "mad4b-company-policy-registry",
       "files": [
         "wp-content/mu-plugins/mad4b-company-policy-registry-v2.php"

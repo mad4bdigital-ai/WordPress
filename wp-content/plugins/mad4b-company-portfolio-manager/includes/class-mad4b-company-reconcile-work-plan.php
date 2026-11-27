@@ -392,7 +392,25 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
   }elseif($all_known){
    $action='EXISTING_SOLUTION_REPAIR_CANDIDATE';$rewrite=true;
   }
-  return ['action'=>$action,'preferred_delivery'=>$spec['preferred_delivery']??null,
+  // Existing delivery routes have different ownership and admission boundaries.
+  // Do not route a vendor overlay through the first-party release allowlist or
+  // a generic filesystem mutation ability.
+  $route=['state'=>'NO_EXECUTION_REQUESTED','operation'=>null,'component'=>null,
+   'exact_site_admission_required'=>true,'execution_authorized'=>false];
+  if($action==='QUALIFY_CENTRAL_NATIVE_HOOK'){
+   $route['state']='REVIEW_FIRST_PARTY_RELEASE_COMPONENT';
+   $route['operation']='company.code.release';
+   $route['component']=$spec['native_release_component']??null;
+   $route['capability']=$spec['native_release_capability']??null;
+   $route['source']=$spec['native_release_source']??null;
+   $route['catalog_registration_is_authority']=false;
+  }elseif($action==='EXISTING_SOLUTION_REPAIR_CANDIDATE'){
+   $route['state']='SELECTIVE_VENDOR_OVERLAY_ADMISSION_REQUIRED';
+   $route['first_party_release_supports_vendor_overlay']=false;
+   $route['certified_full_package_route_is_separate']=true;
+   $route['automatic_package_replacement']=false;
+  }
+  return ['action'=>$action,'preferred_delivery'=>$spec['preferred_delivery']??null,'release_route'=>$route,
    'file_evidence'=>$files,'repair_candidate'=>$rewrite===true,
    'vendor_rewrite_needed_from_known_bytes'=>$rewrite,
    'preserve_other_managed_solutions'=>true,'runtime_acceptance_required'=>true,

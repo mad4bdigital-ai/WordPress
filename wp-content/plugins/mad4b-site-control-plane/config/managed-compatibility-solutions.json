@@ -61,7 +61,10 @@
       "boundary": "public_filter_hook",
       "native_callback": "mad4b_jetsearch_preserve_filter_context",
       "native_hook": "jet-smart-filters/filters/localized-data",
-      "legacy_vendor_patch": "migration_fallback_only"
+      "legacy_vendor_patch": "migration_fallback_only",
+      "native_release_component": "mad4b-platform-managed-search-context",
+      "native_release_capability": "managed-search-context",
+      "native_release_source": "wp-content/plugins/mad4b-platform/modules/compat/094-jetsearch-legacy-geo-post-suppression.php"
     },
     "jetelements.lottie-case-syntax": {
       "owner": "mad4b",
