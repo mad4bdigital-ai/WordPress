@@ -84,6 +84,72 @@ def php74_syntax(root: Path, php74: str | None) -> dict:
     return out
 
 
+# Exact original G9 workflow matrix, not caller-supplied commands.
+G9_RUNTIME_IMAGES = {
+    "7.4": "sha256:620a6b9f4d4feef2210026172570465e9d0c1de79766418d3affd09190a7fda5",
+    "8.3": build.PHP_COMPAT_IMAGE,
+}
+G9_RUNTIME_TESTS = (
+    ("g9-resilience-gates-runtime.php",),
+    ("g9-resilience-state-runtime.php",),
+    ("g9-fleet-rollout-runtime.php",),
+    ("g9-boot-runtime.php",),
+    ("g9-ability-collision-runtime.php",),
+    ("g9-partial-ability-registration-runtime.php",),
+    ("g9-partial-ability-registration-runtime.php", "null"),
+    ("g9-partial-ability-registration-runtime.php", "pretend"),
+)
+
+
+def g9_runtime_matrix(root: Path, source: str, archive_sha: str) -> dict:
+    """Run the original runtime fixtures in pinned, disposable PHP runners."""
+    report = {"contract": "mad4b.g9-runtime-matrix-observation.v1",
+              "source_commit_sha": source, "archive_sha256": archive_sha,
+              "checks": [], "source_clean": False, "all_checks_pass": False,
+              "state": "BLOCKED", "historical_delivery_gate_changed": False,
+              "release_certified": False, "authorizing": False}
+    try:
+        build.source_identity(root, source)
+        plugin = root / build.PLUGIN
+        build.require(plugin.is_dir() and plugin.resolve() == plugin and "," not in str(plugin),
+                      "g9_runtime_source_invalid")
+        binary = shutil.which("docker")
+        for version, image in G9_RUNTIME_IMAGES.items():
+            prefix = [binary, "run", "--rm", "--pull=never", "--network=none",
+                      "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+                      "--user=65534:65534", "--pids-limit=32", "--memory=192m",
+                      "--cpus=0.75", "--tmpfs", "/tmp:rw,nosuid,nodev",
+                      "--mount", f"type=bind,source={plugin},target=/plugin,readonly",
+                      "--workdir", "/plugin", "--entrypoint", "php", image]
+            available = False
+            if binary:
+                try:
+                    probe = build.command(prefix + ["-r", "echo PHP_MAJOR_VERSION,'.',PHP_MINOR_VERSION;"], root, 30)
+                    available = probe.returncode == 0 and probe.stdout.strip() == version
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+            for args in G9_RUNTIME_TESTS:
+                fixture = plugin / "tests" / args[0]
+                row = {"php_version": version, "image": image, "test": list(args),
+                       "state": "BLOCKED", "exit_code": None}
+                if available and fixture.is_file() and fixture.resolve() == fixture:
+                    try:
+                        p = build.command(prefix + ["tests/" + args[0], *args[1:]], root, 30)
+                        row.update(exit_code=p.returncode,
+                                   state="PASS" if p.returncode == 0 else "FAIL",
+                                   stdout=p.stdout[-4000:], stderr=p.stderr[-4000:])
+                    except (OSError, subprocess.TimeoutExpired):
+                        pass
+                report["checks"].append(row)
+        build.source_identity(root, source)
+        report["source_clean"] = True
+        report["state"] = status_from_checks(report["checks"])
+        report["all_checks_pass"] = report["state"] == "PASS"
+    except (build.BuildBlocked, OSError, ValueError, subprocess.SubprocessError) as exc:
+        report["blocker"] = str(exc)
+    return report
+
+
 def build_evidence_reuse_review(root: Path, source: str, archive: Path, receipt: dict) -> dict:
     """Recognize exact local build observations, not independently trusted results.
 
@@ -237,6 +303,17 @@ def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
                                                 "authorizing": False}
 
 
+    # Run the G9 matrix on every exact-package evidence invocation, even
+    # if the independent historical source gate failed or native PHP is absent.
+    matrix = g9_runtime_matrix(root, source, notes["archive_sha256"])
+    notes["g9_runtime_matrix"] = matrix
+    if matrix["state"] == "FAIL":
+        results["g9_delivery_contract"] = "FAIL"
+    if not matrix["source_clean"]:
+        results["exact_source_verification"] = "BLOCKED"
+        notes["blocker"] = "g9_runtime_source_not_reverified"
+        return results, notes
+
     notes["php74_syntax"] = php74_syntax(root, php74)
     results["php74_tree_syntax"] = notes["php74_syntax"]["result"]
 
@@ -271,7 +348,7 @@ def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
                        "state": check_command([php_bin, str(fixture)], root, 180)
                        if fixture.is_file() else "BLOCKED"})
     notes["checks"] = checks
-    results["g9_delivery_contract"] = status_from_checks(checks)
+    results["g9_delivery_contract"] = status_from_checks(checks + [{"state": matrix["state"]}])
 
     if results["canonical_package_receipt"] == "PASS":
         try:
@@ -362,6 +439,13 @@ def main() -> int:
     notes["gate_results"] = dict(results)
     # The existing offline publisher consumes the six exact keys and a separate
     # source-bound evidence bundle. Neither file is a trusted signer signature.
+    matrix = notes.get("g9_runtime_matrix", {
+        "contract": "mad4b.g9-runtime-matrix-observation.v1",
+        "source_commit_sha": args.expected_head, "state": "BLOCKED", "checks": [],
+        "all_checks_pass": False, "historical_delivery_gate_changed": False,
+        "release_certified": False, "authorizing": False})
+    (output / "g9-runtime-matrix-observation.json").write_text(
+        json.dumps(matrix, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     (output / "GATE-RESULTS.json").write_text(
         json.dumps(results, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     (output / "NATIVE-TEST-EVIDENCE-BUNDLE.json").write_text(

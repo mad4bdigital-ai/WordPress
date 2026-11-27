@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Negative policy tests for observed, non-signing standalone native evidence."""
 import tempfile
+import subprocess
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -236,8 +237,6 @@ class RunnerReceiptTests(unittest.TestCase):
                     with self.assertRaisesRegex(signer.Refusal, "canonical_archive_identity_invalid"):
                         signer.verify_archive(archive, changed, self.report)
 
-if __name__ == "__main__":
-    unittest.main()
 
 class AutomaticTechnicalReviewTests(unittest.TestCase):
     def test_complete_exact_gate_result_does_not_authorize_release(self):
@@ -325,3 +324,43 @@ class LocalBuildReuseReviewTests(unittest.TestCase):
             r=native.cross_head_build_review(Path("."),source,target,prior)
             self.assertEqual(r["state"],"CHANGED_BUILD_SCOPE_RETEST_REQUIRED")
             self.assertEqual(r["matching_local_checks"],[])
+
+class G9RuntimeMatrixTests(unittest.TestCase):
+    def test_matrix_runs_exact_16_and_does_not_grant_authority(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            tests=root/native.build.PLUGIN/"tests";tests.mkdir(parents=True)
+            for args in native.G9_RUNTIME_TESTS:
+                (tests/args[0]).write_text("<?php")
+            def command(argv,root,timeout):
+                if "-r" in argv:
+                    version=next(k for k,v in native.G9_RUNTIME_IMAGES.items() if v in argv)
+                    return subprocess.CompletedProcess(argv,0,version,"")
+                return subprocess.CompletedProcess(argv,0,"PASS","")
+            with patch.object(native.build,"source_identity"),patch.object(native.shutil,"which",return_value="/usr/bin/docker"),patch.object(native.build,"command",side_effect=command) as run:
+                r=native.g9_runtime_matrix(root,"a"*40,"b"*64)
+            self.assertEqual(r["state"],"PASS")
+            self.assertEqual(len(r["checks"]),16)
+            self.assertEqual(run.call_count,18)
+            self.assertFalse(r["authorizing"])
+            self.assertFalse(r["release_certified"])
+            self.assertFalse(r["historical_delivery_gate_changed"])
+            for c in run.call_args_list:
+                argv=c.args[0]
+                self.assertIn("--network=none",argv)
+                self.assertIn("--read-only",argv)
+                self.assertIn("--user=65534:65534",argv)
+    def test_missing_runner_is_blocked_not_pass(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);(root/native.build.PLUGIN).mkdir(parents=True)
+            with patch.object(native.build,"source_identity"),patch.object(native.shutil,"which",return_value=None):
+                r=native.g9_runtime_matrix(root,"a"*40,"b"*64)
+            self.assertEqual(r["state"],"BLOCKED")
+            self.assertEqual(len(r["checks"]),16)
+            self.assertFalse(r["all_checks_pass"])
+
+
+
+
+if __name__ == "__main__":
+    unittest.main()
