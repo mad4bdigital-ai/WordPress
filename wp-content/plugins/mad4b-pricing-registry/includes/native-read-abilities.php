@@ -31,6 +31,7 @@ final class MAD4B_Pricing_Native_Read_Abilities_V1 {
    'package-catalog'=>['Discover canonical package tours and tiers from original records.', ['MAD4B_Package_Component_Readiness_V1','catalog'],$admin,[],[],static fn($i)=>MAD4B_Package_Component_Readiness_V1::catalog(),['MAD4B_Package_Stage_Rate_Guard_V1','canonicalTour']],
    'package-readiness'=>['Read original package stage readiness for an explicit travel window.', ['MAD4B_Package_Component_Readiness_V1','report'],$admin,['from'=>$date,'to'=>$date],[],static fn($i)=>MAD4B_Package_Component_Readiness_V1::report($i['from'],$i['to']),['MAD4B_Package_Stage_Rate_Guard_V1','review']],
    'package-seasonal-catalog'=>['Read original seasonal assignment catalog for one authorized package.', ['MAD4B_Package_Seasonal_Assignment_V1','catalog'],$admin,['tour_id'=>$id],[],static fn($i)=>MAD4B_Package_Seasonal_Assignment_V1::catalog($i['tour_id']),['MAD4B_Package_Stage_Rate_Guard_V1','canonicalTour']],
+   'package-stage-inspection'=>['Read stored Tour Rate stage references using the Booking Experience owner; no assignment, cost or availability approval.', 'BookingExperience\\tour_stay_stage_inspection',static fn()=>current_user_can('manage_woocommerce'),['rate_id'=>$id],[],static fn($i)=>\BookingExperience\tour_stay_stage_inspection($i['rate_id'])],
    'transport-package-snapshot'=>['Read original editable Tour Rate transport composition and revision evidence.', ['MAD4B_Transport_Package_Workflow_V1','snapshot'],['MAD4B_Transport_Package_Workflow_V1','permitted'],['tour_rate_id'=>$id],[],static fn($i)=>MAD4B_Transport_Package_Workflow_V1::snapshot($i['tour_rate_id'])],
   ];
  }
@@ -70,26 +71,31 @@ final class MAD4B_Pricing_Native_Read_Abilities_V1 {
    if(is_object($a)&&!is_wp_error($a))self::$registered[$name]=$a;
   }
  }
- /** Local read-only CLI for the two policy views; dispatch the registered native ability. */
+ /** Local read-only CLI for reviewed native views; dispatch the registered native ability. */
  public static function cli_read(string $op,array $args=[],array $assoc=[]){
-  if(!in_array($op,['policy-registry','rules-visibility'],true)||$args||$assoc)return new WP_Error('pricing_native_invalid_input');
+  if(!in_array($op,['policy-registry','rules-visibility','package-stage-inspection'],true)||$args)return new WP_Error('pricing_native_invalid_input');
+  $input=[];
+  if($op==='package-stage-inspection'){
+   if(array_keys($assoc)!==['rate-id']||!is_string($assoc['rate-id'])||!preg_match('/^[1-9][0-9]*$/D',$assoc['rate-id']))return new WP_Error('pricing_native_invalid_input');
+   $id=filter_var($assoc['rate-id'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if($id===false)return new WP_Error('pricing_native_invalid_input');$input=['rate_id'=>$id];
+  }elseif($assoc)return new WP_Error('pricing_native_invalid_input');
   if(!function_exists('wp_get_ability'))return new WP_Error('pricing_native_provider_unavailable');
   $name='mad4b/pricing-'.$op;
   $a=wp_get_ability($name);$d=self::definitions()[$op];
   if(!is_object($a)||!isset(self::project([])['pricing-'.$op])||!is_callable([$a,'execute']))return new WP_Error('pricing_native_provider_unavailable');
   if(!($d[2])())return new WP_Error('pricing_native_access_denied');
-  return $a->execute([]);
+  return $a->execute($input);
  }
  public static function register_cli():void {
   if(!defined('WP_CLI')||!WP_CLI||!class_exists('WP_CLI'))return;
-  foreach(['policy-registry','rules-visibility'] as $op){
+  foreach(['policy-registry','rules-visibility','package-stage-inspection'] as $op){
    WP_CLI::add_command('mad4b pricing '.$op,static function($args,$assoc)use($op){
     $result=self::cli_read($op,$args,$assoc);
     if(is_wp_error($result)){WP_CLI::error($result->get_error_code());return;}
     $json=wp_json_encode($result,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
     if(!is_string($json)){WP_CLI::error('pricing_native_output_invalid');return;}
     WP_CLI::line($json);
-   });
+   },$op==='package-stage-inspection'?['synopsis'=>[['type'=>'assoc','name'=>'rate-id','optional'=>false,'description'=>'Tour Rate ID']]]:[]);
   }
  }
  public static function project(array $rows):array {
