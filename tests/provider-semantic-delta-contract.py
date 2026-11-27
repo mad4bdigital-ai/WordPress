@@ -90,3 +90,23 @@ if os.environ.get("MAD4B_TEST_SYMBOL_TOKENIZER"):
     bad = m.declaration_token_delta(x, z, a, c, scope, os.environ["MAD4B_TEST_SYMBOL_TOKENIZER"])
     assert bad["files"]["plugin/jet-engine.php"]["state"] == "tokenization_or_file_unresolved"
     print("DECLARATION_TOKEN_DELTA: 6/6 PASS")
+
+if os.environ.get("MAD4B_TEST_SYMBOL_TOKENIZER"):
+    x = archive([("jet-engine.php", "<?php\n/*\nVersion: 1\n*/\nfunction changed(){return 1;}"),
+                 ("consumer.php", "<?php\nchanged();\n// changed()\n$x='changed';"),
+                 ("comment.php", "<?php\n// changed()"),
+                 ("declaration.php", "<?php\nfunction changed(){return 4;}")])
+    y = archive([("jet-engine.php", "<?php\n/*\nVersion: 2\n*/\nfunction changed(){return 2;}"),
+                 ("consumer.php", "<?php\nchanged();\n$x='changed';"),
+                 ("new.php", "<?php\n$o->changed();")])
+    a=m.inspect_archive(x,"jetengine",[]);b=m.inspect_archive(y,"jetengine",[])
+    delta={"files":{"plugin/jet-engine.php":{"changed_declarations":["function:changed"]}}}
+    r=m.consumer_reference_delta(x,y,a,b,delta,os.environ["MAD4B_TEST_SYMBOL_TOKENIZER"])
+    edges={e["consumer_path"]:e for e in r["edges"]}
+    assert set(edges)=={"plugin/consumer.php","plugin/new.php"}
+    assert edges["plugin/consumer.php"]["baseline_reference_counts"]=={"call_or_construction_candidate":1,"literal_reference_candidate":1}
+    assert edges["plugin/new.php"]["baseline_reference_counts"]=={}
+    assert edges["plugin/new.php"]["candidate_reference_counts"]=={"member_call_candidate":1}
+    assert r["php_files_scanned"]=={"baseline":4,"candidate":3}
+    assert not r["complete_dependency_graph"] and not r["certification_reuse_authorized"]
+    print("CONSUMER_REFERENCE_DELTA: 6/6 PASS")

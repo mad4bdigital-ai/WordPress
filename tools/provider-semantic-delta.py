@@ -394,6 +394,106 @@ def declaration_token_delta(old_raw: bytes, new_raw: bytes, old: dict, new: dict
             "authorizing": False}
 
 
+PHP_REFERENCE_TOKENS = r"""
+$input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);
+$wanted=array_fill_keys($input['names'],true);
+$out=[];
+foreach($input['files'] as $key=>$encoded){
+    try{
+        $raw=base64_decode($encoded,true);
+        if($raw===false)throw new RuntimeException('invalid_source');
+        $tokens=array_values(array_filter(token_get_all($raw,TOKEN_PARSE),
+            static fn($v)=>!is_array($v)||!in_array($v[0],[T_WHITESPACE,T_COMMENT,T_DOC_COMMENT],true)));
+        $hits=[];
+        foreach($tokens as $i=>$token){
+            if(!is_array($token))continue;
+            $kind=$token[0];$value=$token[1];
+            if(in_array($kind,[T_STRING,T_NAME_QUALIFIED,T_NAME_FULLY_QUALIFIED,T_NAME_RELATIVE],true)){
+                $name=strtolower(substr(strrchr('\\'.$value,'\\'),1));
+                if(!isset($wanted[$name]))continue;
+                $prev=$tokens[$i-1]??null;$next=$tokens[$i+1]??null;
+                $prior=is_array($prev)?$prev[0]:null;
+                $before=$tokens[$i-2]??null;
+                if(in_array($prior,[T_CLASS,T_FUNCTION,T_INTERFACE,T_TRAIT,T_ENUM],true)||
+                    ((is_array($prev)?$prev[1]:$prev)==='&'&&is_array($before)&&$before[0]===T_FUNCTION))
+                    $type='declaration';
+                elseif($next==='(')$type=in_array($prior,[T_OBJECT_OPERATOR,T_NULLSAFE_OBJECT_OPERATOR,T_DOUBLE_COLON],true)?'member_call_candidate':'call_or_construction_candidate';
+                else $type='identifier_reference_candidate';
+            }elseif($kind===T_CONSTANT_ENCAPSED_STRING){
+                $name=strtolower(substr($value,1,-1));
+                if(!isset($wanted[$name]))continue;
+                $type='literal_reference_candidate';
+            }else continue;
+            $hits[$name][$type]=($hits[$name][$type]??0)+1;
+        }
+        $out[$key]=['state'=>'tokenized','hits'=>$hits];
+    }catch(Throwable $e){$out[$key]=['state'=>'unresolved'];}
+}
+echo json_encode((object)$out,JSON_THROW_ON_ERROR);
+"""
+
+
+def consumer_reference_delta(old_raw: bytes, new_raw: bytes, old: dict, new: dict,
+                             declaration_delta: dict, tokenizer: str) -> dict:
+    """Reverse reference candidates, not proof of call targets or complete dependencies."""
+    origins = {}
+    for path, row in declaration_delta["files"].items():
+        for field in ("changed_declarations", "added_declarations", "removed_declarations"):
+            for symbol in row.get(field, []):
+                origins.setdefault(symbol.split(":", 1)[1], set()).add((path, symbol))
+    names = sorted(origins)
+    if len(names) > 200:
+        raise ValueError("consumer reference symbol limit")
+    command = ["php", "-r", PHP_REFERENCE_TOKENS] if tokenizer == "local" else [
+        "docker", "run", "--rm", "--network", "none", "--pull=never", "-i",
+        "php:8.3-cli", "php", "-r", PHP_REFERENCE_TOKENS]
+    observations = {}
+    scanned = {}; prefiltered = {}; unresolved = []
+    if names:
+        pattern = re.compile(rb"(?<![a-zA-Z0-9_])(?:" + b"|".join(re.escape(n.encode()) for n in names)
+                             + rb")(?![a-zA-Z0-9_])", re.I)
+        for side, raw, info in (("baseline", old_raw, old), ("candidate", new_raw, new)):
+            prefix = info["main_entry"].rsplit("/", 1)[0] + "/" if "/" in info["main_entry"] else ""
+            files = {}; scanned[side] = 0; prefiltered[side] = 0; size = 0
+            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                for member in archive.infolist():
+                    if not member.filename.startswith(prefix) or not member.filename.lower().endswith(".php"):
+                        continue
+                    scanned[side] += 1
+                    data = archive.read(member)
+                    if not pattern.search(data): continue
+                    prefiltered[side] += 1
+                    path = "plugin/" + member.filename[len(prefix):]
+                    encoded = base64.b64encode(data).decode("ascii")
+                    size += len(encoded)
+                    if size > 48 * 1024 * 1024:
+                        raise ValueError("consumer reference input limit")
+                    files[path] = encoded
+            result = json.loads(subprocess.check_output(command, input=json.dumps(
+                {"names": names, "files": files}).encode(), timeout=120))
+            for path in files:
+                row = result.get(path, {})
+                if row.get("state") != "tokenized":
+                    unresolved.append({"side": side, "path": path}); continue
+                for name, kinds in (row.get("hits") or {}).items():
+                    if name not in origins: continue
+                    counts = {k:v for k,v in kinds.items() if k != "declaration"}
+                    if counts:
+                        observations.setdefault((name,path), {})[side] = counts
+    edges = []
+    for (name,path), sides in sorted(observations.items()):
+        edges.append({"identifier":name,"consumer_path":path,
+                      "declaration_candidates":[{"path":p,"symbol":s} for p,s in sorted(origins[name])],
+                      "baseline_reference_counts":sides.get("baseline",{}),
+                      "candidate_reference_counts":sides.get("candidate",{}),
+                      "receiver_or_namespace_resolved":False})
+    return {"contract":"mad4b.provider-consumer-reference-delta.v1",
+            "symbol_count":len(names),"php_files_scanned":scanned,"prefiltered_files":prefiltered,
+            "edges":edges,"edge_count":len(edges),"unresolved":unresolved,
+            "direct_reference_candidates_only":True,"dynamic_callbacks_and_transitive_dependencies_verified":False,
+            "complete_dependency_graph":False,"certification_reuse_authorized":False,"authorizing":False}
+
+
 def set_delta(old: list[str], new: list[str]) -> dict:
     a, b = set(old), set(new)
     return {"added": sorted(b - a), "removed": sorted(a - b)}
@@ -500,6 +600,17 @@ def main() -> int:
             out["declaration_token_delta"] = {
                 "state": "tokenizer_unavailable_or_invalid", "authorizing": False,
                 "runtime_equivalence_verified": False, "certification_reuse_authorized": False,
+            }
+
+    if args.symbol_tokenizer and "files" in out.get("declaration_token_delta", {}):
+        try:
+            out["consumer_reference_delta"] = consumer_reference_delta(
+                baseline_raw, current_raw, old, new, out["declaration_token_delta"], args.symbol_tokenizer
+            )
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+            out["consumer_reference_delta"] = {
+                "state": "consumer_analysis_unavailable_or_invalid", "authorizing": False,
+                "complete_dependency_graph": False, "certification_reuse_authorized": False,
             }
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
