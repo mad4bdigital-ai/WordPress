@@ -87,11 +87,11 @@ final class MAD4B_Daily_Cost_Components_V1 {
    return $record;
   }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
  }
- static function inspect(int $id,array $options=[]):array|WP_Error {
+ static function inspect(int $id,array $options=[],?array $sharedFx=null):array|WP_Error {
   $s=self::source($id,(int)($options['program_id']??0));if(is_wp_error($s))return $s;
   $program=(int)($s['program_id']??0);$r=self::current($id,$program);$rows=[];$covered=[];
   $fresh=isset($r['source_hash'])&&hash_equals($r['source_hash'],$s['source_hash']);
-  $ctx=MAD4B_Generic_Cost_Composition_V1::context($options);$fx=null;$fxLoaded=false;
+  $ctx=MAD4B_Generic_Cost_Composition_V1::context($options);$fx=$sharedFx['snapshot']??null;$fxLoaded=$sharedFx!==null;
   foreach((array)($r['rows']??[]) as $row){
    $v=self::normalize($row,$s);$state='source_missing';$line=null;$entrance=null;
    if(is_wp_error($v)){$rows[]=array_merge($row,['state'=>'invalid_source_or_day','reference_line'=>null]);continue;}
@@ -107,7 +107,8 @@ final class MAD4B_Daily_Cost_Components_V1 {
      if(!empty($record['rows'])){
       $entrance['rate_editor']=MAD4B_Entrance_Source_Rates_V1::url($v['source_ref']);
       $entrance['rate_row_count']=count($record['rows']);
-      $entrance['dated_reference']=MAD4B_Entrance_Source_Rates_V1::resolve($record['rows'],$v['source_type'],$date??'', $ctx+['nationality'=>$options['nationality']??'','entrance_cohorts'=>$options['entrance_cohorts']??''],$v['source_row_key'],MAD4B_Generic_Cost_Composition_V1::fxSnapshot());
+      if(!$fxLoaded){$fx=MAD4B_Generic_Cost_Composition_V1::fxSnapshot();$fxLoaded=true;}
+      $entrance['dated_reference']=MAD4B_Entrance_Source_Rates_V1::resolve($record['rows'],$v['source_type'],$date??'', $ctx+['nationality'=>$options['nationality']??'','entrance_cohorts'=>$options['entrance_cohorts']??''],$v['source_row_key'],$fx);
       $entrance['status']=$entrance['dated_reference']['status'];
       if(!$options){
        $validReference=false;
@@ -145,7 +146,7 @@ final class MAD4B_Daily_Cost_Components_V1 {
    $covered[$v['day_key']]=true;
   }
   return ['contract'=>self::CONTRACT,'tour_id'=>$id,'program_id'=>$program,'source_hash'=>$s['source_hash'],
-   'fresh'=>$fresh,'revision'=>(int)($r['revision']??0),'days'=>$s['days'],'rows'=>$rows,
+   'fresh'=>$fresh,'inspection_context'=>array_intersect_key($ctx,array_flip(['date','currency','tier_id','adults','children','infants'])),'inspection_fx_sha256'=>hash('sha256',wp_json_encode($fx)),'revision'=>(int)($r['revision']??0),'days'=>$s['days'],'rows'=>$rows,
    'unmapped_days'=>array_values(array_diff(array_keys($s['days']),array_keys($covered))),
    'coverage_certified'=>false,'commercial_total_minor'=>null,'rate_generation_ready'=>false,
    'native_and_daily_not_summed'=>true,'edit_url'=>self::url($id,$program)];

@@ -221,15 +221,22 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             foreach(['adults','children','infants','rooms'] as $k)$options[$k]=$hotel[$k]??null;
             $options['guide_language_id']=filter_var($_POST['component_guide_language_id']??'',FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>999999999]])?:null;
             $options['guides']=filter_var($_POST['component_guide_count']??'',FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>30]])?:null;
+            $nat=$_POST['component_nationality']??'';
+            $options['nationality']=is_string($nat)&&preg_match('/^[A-Z]{2}$/D',$nat)?$nat:'';
             $ctx=$g::context($options);$fx=$g::fxSnapshot();
-            $native=$g::native($out,$ctx,$fx,false);
-            $out['unified_component_reference_preview']=['context'=>$ctx,'native'=>$native,'fx_snapshot'=>$fx?['source'=>$fx['source']??null,'fetched_at'=>$fx['fetched_at']??null,'commercially_approved'=>false]:null,'margin_deferred'=>true,'complete_package_cost'=>null,'approved_price'=>null];
-            // Daily components have their own source owner. Keep them separate
-            // until cross-provider deduplication/coverage is actually proven.
+            // Same source, occupancy, date, currency and FX snapshot as the native composition.
             if(class_exists('MAD4B_Daily_Cost_Components_V1',false)&&$options['date']!==''){
-                $daily=MAD4B_Daily_Cost_Components_V1::inspect($tour,$options);
-                $out['daily_component_cost_review']=is_wp_error($daily)?['status'=>$daily->get_error_code()]:['status'=>'separate_daily_reference_review','rows'=>$daily['rows'],'fresh'=>$daily['fresh'],'unmapped_days'=>$daily['unmapped_days'],'included_in_native_total'=>false];
+                $daily=MAD4B_Daily_Cost_Components_V1::inspect($tour,$options,['snapshot'=>$fx]);
+                $out['daily_component_cost_review']=is_wp_error($daily)?['status'=>$daily->get_error_code()]:['status'=>'daily_reference_review','rows'=>$daily['rows'],'days'=>$daily['days'],'inspection_context'=>$daily['inspection_context'],'inspection_fx_sha256'=>$daily['inspection_fx_sha256'],'fresh'=>$daily['fresh'],'unmapped_days'=>$daily['unmapped_days'],'included_in_native_total'=>false];
+                // Do not mix a selected alternate-program transport cost with the default itinerary.
+                if($rate&&get_post_meta($rate,'related_program_term_id',true)&&is_array($out['daily_component_cost_review']))$out['daily_component_cost_review']['fresh']=false;
             }
+            $native=$g::native($out,$ctx,$fx,false);
+            if(isset($out['daily_component_cost_review'])){
+                $out['daily_component_cost_review']['included_component_keys']=$native['included_daily_admission_keys']??[];
+                $out['daily_component_cost_review']['included_in_native_total']=!empty($native['included_daily_admission_keys']);
+            }
+            $out['unified_component_reference_preview']=['context'=>$ctx,'native'=>$native,'fx_snapshot'=>$fx?['source'=>$fx['source']??null,'fetched_at'=>$fx['fetched_at']??null,'commercially_approved'=>false]:null,'margin_deferred'=>true,'complete_package_cost'=>null,'approved_price'=>null];
         }
 
 

@@ -159,6 +159,49 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    ['profit_preview'=>!$blockers&&!$t['unpriced_line_count']?self::profit($t['converted_reference_subtotal_minor'],$c['currency']):null,
     'native_eligibility_verified'=>false,'commercial_total_minor'=>null];
  }
+ /** Only reviewed admission-only attraction references are disjoint from native room, vehicle and guide costs. */
+ static function dailyAdmissions(array $daily,array $c,?array $fx):array {
+  $out=['lines'=>[],'blockers'=>[],'included_component_keys'=>[]];
+  if(($daily['fresh']??false)!==true){$out['blockers'][]='daily_itinerary_review_missing_or_stale';return $out;}
+  foreach(['date','currency','tier_id','adults','children','infants'] as $k){if(!array_key_exists($k,$daily['inspection_context']??[])||($daily['inspection_context'][$k]??null)!==($c[$k]??null)){$out['blockers'][]='daily_cost_context_mismatch';return $out;}}
+  if(($daily['inspection_fx_sha256']??null)!==hash('sha256',wp_json_encode($fx))){$out['blockers'][]='daily_cost_fx_snapshot_mismatch';return $out;}
+  $groups=[];$keys=[];$invalidKeys=[];
+  foreach((array)($daily['rows']??[]) as $row){
+   if(!is_array($row)){$out['blockers'][]='daily_component_invalid';continue;}
+   if(($row['inclusion']??null)!=='included')continue;
+   $key=$row['component_key']??null;if(!is_string($key)||$key===''){$out['blockers'][]='daily_component_identity_missing';continue;}
+   if(isset($keys[$key]))$invalidKeys[$key]=true;$keys[$key]=true;
+   if(in_array($row['component_type']??null,['accommodation','guide','transportation'],true))continue;
+   if(($row['tier_id']??0)&&($row['tier_id']??0)!==($c['tier_id']??0))continue;
+   if(($row['requirement']??null)!=='required'){$out['blockers'][]=$key.':inclusion_review_required';continue;}
+   if(($row['component_type']??null)!=='tickets'||($row['source_type']??null)!=='attraction'){$out['blockers'][]=$key.':cross_provider_cost_scope_review_required';continue;}
+   $day=$row['day_key']??'';$ref=$row['source_ref']??0;
+   if(!is_string($day)||$day===''||!is_int($ref)||$ref<1){$out['blockers'][]=$key.':admission_identity_invalid';continue;}
+   $canonical=(int)apply_filters('wpml_object_id',$ref,'attractions',false,'en');
+   $groups[$day.':'.($canonical?:$ref)][]=$row;
+  }
+  foreach($groups as $identity=>$rows){
+   $row=$rows[0];$key=$row['component_key'];
+   if(count($rows)!==1||isset($invalidKeys[$key])){$out['blockers'][]=$key.':duplicate_admission_scope';continue;}
+   $resolved=$row['entrance_source']['dated_reference']??[];
+   $date=class_exists('MAD4B_Entrance_Source_Rates_V1',false)?MAD4B_Entrance_Source_Rates_V1::serviceDate($c['date'],$daily['days'][$row['day_key']]??[]):null;
+   if(!$date||($row['state']??null)!=='entrance_reference_calculated'||($resolved['status']??null)!=='entrance_reference_calculated'||($resolved['service_date']??null)!==$date||($row['quantity_source']??null)!=='basis'){$out['blockers'][]=$key.':admission_reference_missing';continue;}
+   $entries=[];$sum=0;$valid=true;$partKeys=[];
+   foreach((array)($resolved['lines']??[]) as $i=>$l){
+    $source=$l['source_total_minor']??null;$target=$l['target_total_minor']??null;$cur=$l['source_currency']??null;$fee=$l['fee_key']??null;$category=$l['visitor_category']??null;
+    if(!is_int($source)||$source<0||!is_int($target)||$target<0||!is_string($cur)||!in_array($cur,self::CUR,true)||($l['target_currency']??null)!==$c['currency']||($l['price_role']??null)!=='entrance_cost_reference'||!is_string($fee)||!is_string($category)||isset($partKeys[$fee.':'.$category])||empty($l['evidence_ref'])){$valid=false;break;}
+    $partKeys[$fee.':'.$category]=true;
+    $rate=self::conversion($cur,$c['currency'],$fx);if($rate===null||$sum>self::LIMIT-$target){$valid=false;break;}
+    $sum+=$target;$entries[]=$l+['line_key'=>'daily:admission:'.$key.':'.$i,'basis'=>'native_extended_admission_cost','day_key'=>$row['day_key'],'service_date'=>$date,'attraction_id'=>$row['source_ref']];
+    // The resolver supplies extended amounts. Keep its rounding and replace the fee-only key.
+    $entries[count($entries)-1]['line_key']='daily:admission:'.$key.':'.$i;
+   }
+   if(!$valid||!$entries||$sum!==($resolved['reference_total_minor']??null)){$out['blockers'][]=$key.':admission_total_mismatch';continue;}
+   $out['lines']=array_merge($out['lines'],$entries);$out['included_component_keys'][]=$key;
+  }
+  if(!empty($daily['unmapped_days']))$out['blockers'][]='daily_itinerary_coverage_incomplete';
+  return $out;
+ }
  static function native(array $preflight,array $c,?array $fx,bool $previewMargin=true):array {
   $lines=[];$blockers=(array)($preflight['missing_cost_groups']??$preflight['missing_groups']??[]);
   $seen=[];$target=$c['currency'];$guide=$preflight['native_guide_cost_references']??[];
@@ -201,9 +244,11 @@ final class MAD4B_Generic_Cost_Composition_V1 {
     else $lines[]=self::line('native:guide:'.$language,$g['internal_cost'],$g['currency'],$qty,$target,$fx)+['basis'=>'native_whole_program_per_guide','guide_language_id'=>$language];
    }
   }
+  $admissions=self::dailyAdmissions((array)($preflight['daily_component_cost_review']??[]),$c,$fx);
+  if(isset($preflight['daily_component_cost_review'])){$lines=array_merge($lines,$admissions['lines']);$blockers=array_merge($blockers,$admissions['blockers']);}
   $t=self::totals($lines);
   if($t['unpriced_line_count'])$blockers[]='native_line_fx_or_amount_missing';
-  return ['scope'=>'native_partial_reference_only','lines'=>$lines,'blockers'=>array_values(array_unique($blockers))]+$t+
+  return ['scope'=>'native_partial_reference_only','lines'=>$lines,'included_daily_admission_keys'=>$admissions['included_component_keys'],'blockers'=>array_values(array_unique($blockers))]+$t+
    ['profit_preview'=>$previewMargin?self::profit($t['converted_reference_subtotal_minor'],$target):null,'commercial_total_minor'=>null];
  }
  static function inspect(array $rows,array $options,array $native=[]):array {
