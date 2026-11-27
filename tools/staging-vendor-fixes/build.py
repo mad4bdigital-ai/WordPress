@@ -13,6 +13,66 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def apply_pinned_recipes(entries, patches):
+    # Validate all original entries before the first replacement in a shared file.
+    for patch in patches:
+        if sha(entries[patch['entry']]) != patch['input_entry_sha256']:
+            raise ValueError('input source drift: ' + patch['entry'])
+    for patch in patches:
+        old, new = patch['old'].encode(), patch['new'].encode()
+        if entries[patch['entry']].count(old) != 1:
+            raise ValueError('patch anchor is not unique')
+        entries[patch['entry']] = entries[patch['entry']].replace(old, new)
+    return entries
+
+
+def review_installed_files(source, recipes, plugin, observation):
+    """Compare observed exact file digests, without assuming version parity or installing."""
+    if recipes.get('contract') != 'mad4b.staging-vendor-repair-recipes.v1' or plugin not in recipes['archives']:
+        raise ValueError('unknown pinned provider recipe')
+    path = Path(source) / (plugin + '.zip')
+    raw = path.read_bytes()
+    if sha(raw) != recipes['archives'][plugin]:
+        raise ValueError('input archive drift: ' + plugin)
+    patches = [p for p in recipes['patches'] if p['plugin'] == plugin]
+    with zipfile.ZipFile(path) as archive:
+        entries = {p['entry']: archive.read(p['entry']) for p in patches}
+        if any(archive.namelist().count(name) != 1 for name in entries):
+            raise ValueError('ambiguous archive entry')
+    repaired = apply_pinned_recipes(dict(entries), patches)
+    if not isinstance(observation, dict) or observation.get('plugin') != plugin:
+        raise ValueError('installed observation provider mismatch')
+    version = observation.get('version')
+    digests = observation.get('files')
+    if not isinstance(version, str) or not re.fullmatch(r'[A-Za-z0-9.+_-]{1,80}', version) or not isinstance(digests, dict):
+        raise ValueError('invalid installed observation')
+    rows = []
+    for entry, original in sorted(entries.items()):
+        relative = entry.removeprefix(plugin + '/')
+        observed = digests.get(relative)
+        before, after = sha(original), sha(repaired[entry])
+        if not isinstance(observed, str) or not re.fullmatch(r'[a-f0-9]{64}', observed):
+            state = 'observation_missing_or_invalid'
+        elif observed == after:
+            state = 'already_matches_central_repair'
+        elif observed == before:
+            state = 'exact_recipe_input_match'
+        else:
+            state = 'different_source_review_required'
+        rows.append({'entry': relative, 'state': state,
+                     'observed_sha256': observed if isinstance(observed, str) and re.fullmatch(r'[a-f0-9]{64}', observed) else None,
+                     'pinned_input_sha256': before, 'expected_repair_sha256': after,
+                     'requires_version_specific_runtime_acceptance': state != 'already_matches_central_repair',
+                     'execution_authorized': False})
+    return {'contract': 'mad4b.vendor-installed-repair-review.v1', 'plugin': plugin,
+            'observed_version': version, 'source_archive_sha256': sha(raw),
+            'rows': rows, 'already_matches_count': sum(r['state']=='already_matches_central_repair' for r in rows),
+            'exact_input_match_count': sum(r['state']=='exact_recipe_input_match' for r in rows),
+            'unresolved_count': sum(r['state'] in ('observation_missing_or_invalid','different_source_review_required') for r in rows),
+            'observations_independently_verified': False, 'full_package_parity_verified': False,
+            'read_only': True, 'authorizing': False, 'mutation_performed': False}
+
+
 def build(source, output, recipes):
     if recipes.get('contract') != 'mad4b.staging-vendor-repair-recipes.v1':
         raise ValueError('unknown repair recipe contract')
@@ -39,15 +99,7 @@ def build(source, output, recipes):
                     raise ValueError('symlink in archive')
             entries = {i.filename: archive.read(i) for i in infos if not i.is_dir()}
         patches = [p for p in recipes['patches'] if p['plugin'] == plugin]
-        # Validate all original entries before the first replacement in a shared file.
-        for patch in patches:
-            if sha(entries[patch['entry']]) != patch['input_entry_sha256']:
-                raise ValueError('input source drift: ' + patch['entry'])
-        for patch in patches:
-            old, new = patch['old'].encode(), patch['new'].encode()
-            if entries[patch['entry']].count(old) != 1:
-                raise ValueError('patch anchor is not unique')
-            entries[patch['entry']] = entries[patch['entry']].replace(old, new)
+        entries = apply_pinned_recipes(entries, patches)
         # Both rootless vendor bundles and ordinary WP bundles are present in the repo.
         prefix = '' if plugin + '/' + plugin + '.php' in entries else plugin + '/'
         if not prefix and plugin + '/' + plugin + '.php' not in entries:
@@ -84,7 +136,16 @@ def build(source, output, recipes):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', required=True)
-    parser.add_argument('--output', required=True)
+    parser.add_argument('--output')
+    parser.add_argument('--review-installed', help='Read-only JSON observation file')
+    parser.add_argument('--plugin', help='Exact recipe provider for installed review')
     args = parser.parse_args()
     config = json.loads(Path(__file__).with_name('recipes.json').read_text())
-    print(json.dumps(build(args.source, args.output, config), indent=2))
+    if args.review_installed:
+        if not args.plugin or args.output:
+            parser.error('installed review requires --plugin and no --output')
+        print(json.dumps(review_installed_files(args.source, config, args.plugin, json.loads(Path(args.review_installed).read_text())), indent=2))
+    else:
+        if not args.output or args.plugin:
+            parser.error('build requires --output')
+        print(json.dumps(build(args.source, args.output, config), indent=2))

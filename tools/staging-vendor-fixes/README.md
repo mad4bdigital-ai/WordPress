@@ -59,3 +59,15 @@ reload, ARE home rendering, image dynamic tags, sorting, and WPML navigation.
 Restore exact previous packages if those checks fail. User-owned content fixes,
 the broken ETG link, verification text, and form encoding are separate pending
 site mutations; these packages do not claim to repair them.
+
+For installed file-level reconciliation, pass an observed JSON object containing
+`plugin`, `version` and `files` (relative installed paths mapped to SHA-256):
+
+```bash
+python3 tools/staging-vendor-fixes/build.py --source wp-content/plugins --plugin jet-engine --review-installed observed.json
+```
+
+The review compares exact pinned input and deterministic repaired file digests.
+It reports matching repairs, exact input candidates, and unresolved variants
+without building, downgrading, replacing files, or authorizing execution.
+A matching file does not prove full package or runtime parity.
