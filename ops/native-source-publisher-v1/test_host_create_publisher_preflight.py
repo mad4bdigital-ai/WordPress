@@ -324,3 +324,22 @@ class PublisherCreatePreflight(unittest.TestCase):
         txn.new_intent(txn.checked_journal(journal,plan),owner.canon(record))
         with self.assertRaisesRegex(rb.HostReadbackDenied,'CREATE_PARENT_BINDING_INVALID'):
             rb.observe_mixed_batch(plan,self.catalog,journal)
+
+
+    def test_original_v1_remains_available_without_candidate_modules(self):
+        import builtins
+        original_import=builtins.__import__
+        def selective_import(name,*args,**kwargs):
+            if name in ('host_source_create_contract','host_component_catalog_review'):
+                raise ModuleNotFoundError(name)
+            return original_import(name,*args,**kwargs)
+        req={'contract':owner.REQUEST,'git_commit':self.commit,'owner_id':'native-test',
+             'files':[{'source':'old.py','target':'old.py',
+                 'expected_before_sha256':owner.digest((self.target/'old.py').read_bytes())}]}
+        with patch('builtins.__import__',side_effect=selective_import):
+            plan=self.cli('host-plan',req)
+            self.assertEqual(self.cli('host-verify',plan)['state'],
+                             'EXACT_HOST_GIT_SOURCE_PREFLIGHT_VERIFIED')
+            with self.assertRaises(ModuleNotFoundError):
+                self.cli('host-plan',self.mixed_req())
+        self.assertFalse((self.target/'new.py').exists())

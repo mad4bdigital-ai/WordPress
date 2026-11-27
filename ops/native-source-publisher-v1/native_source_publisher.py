@@ -854,18 +854,27 @@ def executor(plan: dict, policy: dict, approval: dict,
 
 def host_preflight_plan(request,catalog):
     """Use the existing publisher read-only surface; never route to a worker."""
+    contract=request.get('contract') if isinstance(request,dict) else None
+    if contract==host_source.REQUEST:
+        return host_source.create_host_plan(request,catalog)
     import host_source_create_contract as create
     import host_component_catalog_review as components
-    if isinstance(request,dict) and request.get('contract')==components.REQUEST:
+    if contract==components.REQUEST:
         return components.plan_request(request,catalog)
-    if isinstance(request,dict) and request.get('contract')==create.MIXED_REQUEST:
+    if contract==create.MIXED_REQUEST:
         return create.mixed_candidate(request,catalog)
-    if isinstance(request,dict) and request.get('contract')==create.REQUEST:
+    if contract==create.REQUEST:
         return create.plan_request(request,catalog)
     return host_source.create_host_plan(request,catalog)
 
 
 def host_preflight_verify(plan,catalog):
+    if isinstance(plan,dict) and plan.get('contract')==host_source.PLAN:
+        host_source.verify_host_plan(plan,catalog)
+        return {'state':'EXACT_HOST_GIT_SOURCE_PREFLIGHT_VERIFIED',
+                'plan_sha256':plan['plan_sha256'],
+                'original_312_verified':False,'original_313_receipt_signed':False,
+                'publication_authorized':False}
     import host_source_create_contract as create
     import host_component_catalog_review as components
     if isinstance(plan,dict) and plan.get('contract')=='mad4b.host-component-lifecycle-catalog-review.v1':
