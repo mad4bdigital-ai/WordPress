@@ -42,7 +42,9 @@ echo wp_json_encode(["contract"=>$r["contract"]??null,"company"=>$r["company"]??
 SITE='''$p=MAD4B_SCP_Site_Profile::status();$a=get_option("active_plugins",[]);
 $reader="MAD4B_Authority_Enrollment_Read_Interface";
 $native=is_callable([$reader,"native_provider_inventory"])?$reader::native_provider_inventory():null;
-echo wp_json_encode(["native_principal_inventory"=>$native,"native_principal_observed_epoch"=>time(),"origin"=>untrailingslashit(home_url("/")),"site_uuid"=>$p["site_uuid"]??null,
+$artifact="MAD4B_SCP_Provider_Installed_Artifact";
+$solutions=is_callable([$artifact,"managed_solution_inventory"])?$artifact::managed_solution_inventory():null;
+echo wp_json_encode(["managed_solution_inventory"=>$solutions,"managed_solution_observed_epoch"=>time(),"native_principal_inventory"=>$native,"native_principal_observed_epoch"=>time(),"origin"=>untrailingslashit(home_url("/")),"site_uuid"=>$p["site_uuid"]??null,
 "environment"=>$p["environment"]??null,"configured"=>$p["configured"]??false,
 "origin_match"=>$p["origin_match"]??false,"deployment_binding_match"=>$p["deployment_binding_match"]??false,
 "environment_match"=>$p["environment_match"]??false,
@@ -127,6 +129,7 @@ def inspect(company='wayfatours',environment='production'):
       'company':company,'environment':environment,'site_uuid':plan['site_uuid'],
       'canonical_origin':plan['origin'],'plan_hash':plan['plan_hash'],
       'coolify_runtime_verified':True,'target_identity_verified':True,
+      'managed_solution_inventory':target.get('managed_solution_inventory'),'managed_solution_observed_epoch':target.get('managed_solution_observed_epoch'),
       'native_principal_inventory':target.get('native_principal_inventory'),'native_principal_observed_epoch':target.get('native_principal_observed_epoch'),
       'plugins':entries,'install_missing_count':sum(x['state']=='MISSING' for x in entries),
       'activation_needed_count':sum(x['state']=='INACTIVE' for x in entries),

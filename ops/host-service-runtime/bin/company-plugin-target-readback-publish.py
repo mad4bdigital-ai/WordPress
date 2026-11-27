@@ -146,6 +146,46 @@ foreach($input['plugins'] as $plugin) {
    ||($plugin['state']==='MISSING' && $plugin['installed']))
     WP_CLI::error('TARGET_INVENTORY_INCONSISTENT');
 }
+// Optional inventory from the same exact target readback. Older targets
+// publish null, never a fabricated acceptance or carried-over observation.
+$solutions=$input['managed_solution_inventory']??null;
+$solution_epoch=$input['managed_solution_observed_epoch']??null;
+if($solutions!==null){
+ if(!is_array($solutions)||($solutions['contract']??null)!=='mad4b.managed-solution-runtime-inventory.v1'
+   ||($solutions['read_only']??null)!==true||($solutions['authorizing']??null)!==false
+   ||($solutions['runtime_acceptance_verified']??null)!==false||($solutions['mutation_performed']??null)!==false
+   ||!in_array($solutions['state']??null,['catalog_unavailable','local_runtime_observed'],true)
+   ||!is_array($solutions['solutions']??null)||!array_is_list($solutions['solutions'])||count($solutions['solutions'])>100
+   ||!is_int($solution_epoch)||$solution_epoch>time()||time()-$solution_epoch>3600)
+   WP_CLI::error('MANAGED_SOLUTION_OBSERVATION_INVALID');
+ if($solutions['state']==='local_runtime_observed'&&(!is_string($solutions['catalog_sha256']??null)
+   ||!preg_match('/^[a-f0-9]{64}$/D',$solutions['catalog_sha256'])))
+   WP_CLI::error('MANAGED_SOLUTION_OBSERVATION_INVALID');
+ if($solutions['state']==='catalog_unavailable'&&($solutions['solutions']||($solutions['catalog_sha256']??null)!==null))
+   WP_CLI::error('MANAGED_SOLUTION_OBSERVATION_INVALID');
+ $seen=[];
+ foreach($solutions['solutions'] as $row){
+  if(!is_array($row)||!is_string($row['solution_id']??null)||strlen($row['solution_id'])>100
+   ||!preg_match('/^[a-z0-9]+[.][a-z0-9-]+$/D',$row['solution_id'])||isset($seen[$row['solution_id']])
+   ||!is_int($row['revision']??null)||$row['revision']<1
+   ||!is_string($row['provider']??null)||!preg_match('/^[a-z0-9-]{1,64}$/D',$row['provider'])
+   ||!is_bool($row['provider_active_bound']??null)||!is_string($row['installed_version']??null)
+   ||strlen($row['installed_version'])>80||!is_string($row['main_file_sha256']??null)
+   ||!is_array($row['files']??null)||count($row['files'])>200
+   ||!array_key_exists('native_hook_registered',$row)||!in_array($row['native_hook_registered'],[null,false,true],true)
+   ||($row['runtime_acceptance_verified']??null)!==false)
+   WP_CLI::error('MANAGED_SOLUTION_OBSERVATION_INVALID');
+  if($row['provider_active_bound']&&(!preg_match('/^[A-Za-z0-9.+_-]{1,80}$/D',$row['installed_version'])
+   ||!preg_match('/^[a-f0-9]{64}$/D',$row['main_file_sha256'])))
+   WP_CLI::error('MANAGED_SOLUTION_OBSERVATION_INVALID');
+  foreach($row['files'] as $file=>$hash){
+   if(!is_string($file)||strlen($file)>512||!preg_match('#^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$#D',$file)||str_contains($file,'..')
+     ||($hash!==null&&(!$row['provider_active_bound']||!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash))))
+    WP_CLI::error('MANAGED_SOLUTION_OBSERVATION_INVALID');
+  }
+  $seen[$row['solution_id']]=true;
+ }
+}
 $records=get_option('mad4b_company_plugin_target_inventory_readback_v1',[]);
 if(!is_array($records))WP_CLI::error('READBACK_STORE_INVALID');
 $external_observation=$records[$key]['external_native_principal_observation']??null;
@@ -153,6 +193,7 @@ $records[$key]=[
  'contract'=>$input['contract'],'company'=>$input['company'],
  'environment'=>$input['environment'],'site_uuid'=>$input['site_uuid'],
  'canonical_origin'=>$input['canonical_origin'],'plan_hash'=>$input['plan_hash'],
+ 'managed_solution_inventory'=>$solutions,'managed_solution_observed_epoch'=>$solutions!==null?$solution_epoch:null,
  'native_principal_inventory'=>$input['native_principal_inventory']??null,
  'native_principal_observed_epoch'=>$input['native_principal_observed_epoch']??null,
  'plugins'=>$input['plugins'],'install_missing_count'=>$input['install_missing_count'],

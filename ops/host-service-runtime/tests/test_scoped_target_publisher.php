@@ -64,3 +64,20 @@ foreach([['site_uuid'=>$b['site_uuid']],['observed_epoch'=>time()-3601],['author
  try{$run(array_replace($batch,['observations'=>[array_replace($obs,$change)]]));throw new LogicException('mismatch accepted');}
  catch(RuntimeException $e){ck($e->getMessage()==='EXTERNAL_OBSERVATION_IDENTITY_OR_CONTRACT_MISMATCH'&&$GLOBALS['fixture_options'][$store]===$before,'reject external '.array_key_first($change));}
 }
+
+$GLOBALS['fixture_targets']['second-company:staging']=['company_id'=>$b['company'],'environment'=>$b['environment'],'site_uuid'=>$b['site_uuid'],'canonical_origin'=>$b['canonical_origin']];
+$inventory=['contract'=>'mad4b.managed-solution-runtime-inventory.v1','state'=>'local_runtime_observed','catalog_sha256'=>str_repeat('c',64),
+ 'solutions'=>[['solution_id'=>'jetengine.block-identity','revision'=>1,'provider'=>'jet-engine','provider_active_bound'=>true,'installed_version'=>'3.9.0','main_file_sha256'=>str_repeat('d',64),
+ 'files'=>['includes/manager.php'=>str_repeat('e',64)],'native_hook_registered'=>null,'runtime_acceptance_verified'=>false]],
+ 'read_only'=>true,'authorizing'=>false,'runtime_acceptance_verified'=>false,'mutation_performed'=>false];
+$observed=$b+['managed_solution_inventory'=>$inventory,'managed_solution_observed_epoch'=>time()];
+$run($observed);
+$stored=$GLOBALS['fixture_options'][$store]['second-company:staging'];
+ck($stored['managed_solution_inventory']===$inventory&&$stored['managed_solution_observed_epoch']===$observed['managed_solution_observed_epoch'],'exact solution inventory preserved');
+$before=$GLOBALS['fixture_options'][$store];
+foreach([['managed_solution_observed_epoch'=>time()-3601],['managed_solution_inventory'=>array_replace($inventory,['authorizing'=>true])],['managed_solution_inventory'=>array_replace($inventory,['runtime_acceptance_verified'=>true])]] as $bad){
+ try{$run(array_replace($observed,$bad));throw new LogicException('invalid solution inventory accepted');}
+ catch(RuntimeException $e){ck($e->getMessage()==='MANAGED_SOLUTION_OBSERVATION_INVALID'&&$GLOBALS['fixture_options'][$store]===$before,'invalid solution observation rejected');}
+}
+$run($b);
+ck($GLOBALS['fixture_options'][$store]['second-company:staging']['managed_solution_inventory']===null,'old runtime clears stale solution observation');

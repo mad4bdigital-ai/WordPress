@@ -36,6 +36,21 @@ class ScopedReadbackTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'CENTRAL_PLAN_IDENTITY_NOT_VERIFIED'):
                 READ.inspect('fixture-company','staging')
 
+    def test_solution_inventory_keeps_exact_target_readback(self):
+        plan={'contract':'mad4b.company-plugin-sync-plan.v1','company':'fixture-company','environment':'staging',
+              'plan_hash':'a'*64,'origin':'https://fixture.test','site_uuid':'fixture-site','portable_plugins':[]}
+        inventory={'contract':'mad4b.managed-solution-runtime-inventory.v1','state':'catalog_unavailable','solutions':[],'authorizing':False}
+        target={'origin':plan['origin'],'site_uuid':plan['site_uuid'],'environment':'staging','configured':True,
+                'origin_match':True,'deployment_binding_match':True,'environment_match':True,
+                'active_plugins':[],'managed_solution_inventory':inventory,'managed_solution_observed_epoch':123}
+        provider=types.SimpleNamespace(discover=lambda origin,uuid:'target-fixture')
+        with patch.object(READ,'cli',side_effect=[plan,target]) as cli, patch.object(READ,'runtime_provider',return_value=provider):
+            result=READ.inspect('fixture-company','staging')
+        self.assertEqual(result['managed_solution_inventory'],inventory)
+        self.assertEqual(result['managed_solution_observed_epoch'],123)
+        self.assertIn('managed_solution_inventory',cli.call_args_list[1].args[0][-1])
+        self.assertFalse(result['production_mutated'])
+
     def test_refresh_uses_exact_scope_and_does_not_relabel_reply(self):
         pairs=[('first-company','production'),('second-company','staging')]
         replies=[

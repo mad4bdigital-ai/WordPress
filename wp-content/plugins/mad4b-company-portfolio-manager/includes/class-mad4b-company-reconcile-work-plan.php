@@ -164,6 +164,7 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    $plan['next_action']='RECONCILE_COMPANY_BINDING_BEFORE_SITE_OPERATIONS';
   }
   $plan['authority_mode_assessment']=self::authority_mode_assessment($company,$requestedEnvironment,$matchedBinding===true?$target:null);
+  $plan['managed_solution_observation']=self::managed_solution_observation($company,$requestedEnvironment,$matchedBinding===true?$target:null);
   $plan['environment_is_not_interchangeable']=true;
   $plan['full_clone_admission']='NOT_AUTHORIZED_BY_RECONCILE_PLAN';
   $plan['clone_preservation_contract']=[
@@ -219,7 +220,7 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    'activation_supported'=>false,'authorizing'=>false,'read_only'=>true];
  }
  /** Reuse the existing host-published inventory, never an execution receipt. */
- private static function remote_native_inventory(string $company,string $environment,array $target):?array {
+ private static function exact_host_readback(string $company,string $environment,array $target):?array {
   if(!function_exists('get_option')||empty($target['site_uuid'])||empty($target['canonical_origin'])
    ||($target['environment']??null)!==$environment)return null;
   $key=$company.':'.$environment;
@@ -235,6 +236,11 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    ||($row['plan_hash']??null)!==$plan['plan_hash']
    ||($row['readback_kind']??null)!=='LIVE_COOLIFY_WPCLI_OBSERVATION'
    ||($row['native_313_certified']??null)!==false||($row['production_mutated']??null)!==false)return null;
+  return $row;
+ }
+ private static function remote_native_inventory(string $company,string $environment,array $target):?array {
+  $row=self::exact_host_readback($company,$environment,$target);
+  if($row===null)return null;
   $epoch=$row['native_principal_observed_epoch']??null;
   if(!is_int($epoch)||$epoch>time()||time()-$epoch>3600)return null;
   $i=self::native_inventory_projection($row['native_principal_inventory']??null);
@@ -264,6 +270,62 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
   }
   return array_intersect_key($i,array_flip(['contract','scope','provider_loaded','registry_available','principal_mode',
    'registered_abilities','unobserved_abilities','registration_complete','execution_ready','authorization_conferred']));
+ }
+ /** Read the existing exact-site host observation. No remote call from Admin. */
+ public static function managed_solution_observation(string $company,string $environment,?array $target):array {
+  $out=['contract'=>'mad4b.company-managed-solution-observation.v1','company'=>$company,'environment'=>$environment,
+   'state'=>'NOT_OBSERVED_FOR_EXACT_TARGET','catalog_identity_matched'=>false,'solutions'=>[],
+   'read_only'=>true,'authorizing'=>false,'runtime_acceptance_verified'=>false,'retirement_allowed'=>false];
+  if($target===null)return $out;
+  $row=self::exact_host_readback($company,$environment,$target);
+  $epoch=$row['managed_solution_observed_epoch']??null;
+  $inventory=$row['managed_solution_inventory']??null;
+  if(!is_int($epoch)||$epoch>time()||time()-$epoch>3600||!is_array($inventory)
+   ||($inventory['contract']??null)!=='mad4b.managed-solution-runtime-inventory.v1'
+   ||($inventory['state']??null)!=='local_runtime_observed'||($inventory['read_only']??null)!==true
+   ||($inventory['authorizing']??null)!==false||($inventory['mutation_performed']??null)!==false
+   ||($inventory['runtime_acceptance_verified']??null)!==false)return $out;
+  $path=defined('MAD4B_SCP_DIR')?MAD4B_SCP_DIR.'config/managed-compatibility-solutions.json':null;
+  if(!$path||!is_file($path)||is_link($path)||filesize($path)>262144)return array_replace($out,['state'=>'CENTRAL_CATALOG_UNAVAILABLE']);
+  $raw=file_get_contents($path);$catalog=json_decode((string)$raw,true);
+  if(!is_string($raw)||!is_array($catalog)||($catalog['contract']??null)!=='mad4b.staging-vendor-repair-recipes.v1'
+   ||!is_array($catalog['solutions']??null)||!is_array($catalog['patches']??null)
+   ||count($catalog['solutions'])>100||count($catalog['patches'])>200)return array_replace($out,['state'=>'CENTRAL_CATALOG_UNAVAILABLE']);
+  if(($inventory['catalog_sha256']??null)!==hash('sha256',$raw))
+   return array_replace($out,['state'=>'TARGET_CATALOG_DRIFT']);
+  $observed=$inventory['solutions']??null;
+  if(!is_array($observed)||!array_is_list($observed)||count($observed)!==count($catalog['solutions']))return $out;
+  $solutions=[];$seen=[];
+  foreach($observed as $item){
+   $id=$item['solution_id']??null;$spec=is_string($id)?($catalog['solutions'][$id]??null):null;
+   if(!is_array($item)||!is_array($spec)||isset($seen[$id])||($item['revision']??null)!==($spec['revision']??null)
+    ||($item['provider']??null)!==($spec['provider']??null)||!is_bool($item['provider_active_bound']??null)
+    ||!is_string($item['installed_version']??null)||!is_string($item['main_file_sha256']??null)
+    ||($item['runtime_acceptance_verified']??null)!==false||!is_array($item['files']??null)
+    ||!array_key_exists('native_hook_registered',$item)||!in_array($item['native_hook_registered'],[null,true,false],true))return $out;
+   $paths=[];
+   foreach($catalog['patches'] as $patch)if(($patch['solution_id']??null)===$id){
+    $relative=$patch['entry'];$prefix=$item['provider'].'/';
+    if(str_starts_with($relative,$prefix))$relative=substr($relative,strlen($prefix));
+    $paths[$relative]=true;
+   }
+   $actual=array_keys($item['files']);$wanted=array_keys($paths);sort($actual);sort($wanted);
+   if($actual!==$wanted)return $out;
+   $complete=true;
+   foreach($item['files'] as $hash){
+    if($hash===null){$complete=false;continue;}
+    if(!$item['provider_active_bound']||!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash))return $out;
+   }
+   if($item['provider_active_bound']&&(!preg_match('/^[A-Za-z0-9.+_-]{1,80}$/D',$item['installed_version'])
+    ||!preg_match('/^[a-f0-9]{64}$/D',$item['main_file_sha256'])))return $out;
+   $seen[$id]=true;
+   $solutions[]=['solution_id'=>$id,'revision'=>$item['revision'],'provider'=>$item['provider'],
+    'installed_version'=>$item['installed_version'],'files'=>$item['files'],
+    'native_hook_registered'=>$item['native_hook_registered'],'state'=>!$item['provider_active_bound']?'PROVIDER_NOT_OBSERVED_ACTIVE':
+      ($complete?'TARGET_FILES_OBSERVED':'TARGET_FILE_EVIDENCE_INCOMPLETE'),'runtime_acceptance_verified'=>false];
+  }
+  return array_replace($out,['state'=>'FRESH_HOST_WPCLI_UNSIGNED','catalog_identity_matched'=>true,
+   'site_uuid'=>$target['site_uuid'],'observed_epoch'=>$epoch,'solutions'=>$solutions]);
  }
  /**
   * Advisory fleet projection of original provider plans. Supplied observations
@@ -514,6 +576,7 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    .'+" · "+String(r.depth_audit?.incident_scenarios_without_named_probe||0)+" incident probes undeclared";'
    .'box.appendChild(summary);'
    .'const ar=r.authority_mode_assessment;if(ar){const a=document.createElement("p");a.textContent="Authority Mode: "+String(ar.effective_policy||"Not verified for exact target")+" · Provider: "+String(ar.provider_readiness)+" · Delegation: "+String(ar.delegation_status);box.appendChild(a);const n=document.createElement("p");const local=ar.central_native_provider_inventory;const target=ar.target_native_provider_inventory;n.textContent="Native WordPress provider · Central: "+(local?String(local.registered_abilities?.length||0)+" registered":"Unavailable")+" · Exact target: "+(target?String(target.registered_abilities?.length||0)+" registered":"Not observed");box.appendChild(n);}'
+   .'const so=r.managed_solution_observation;if(so){const p=document.createElement("p");p.textContent="Managed solutions: "+String(so.state)+" · "+String((so.solutions||[]).length)+" observed · Runtime acceptance not verified";box.appendChild(p);}'
    .'const depth=r.depth_audit||{};'
    .'const evidence=document.createElement("p");'
    .'const lanes=depth.incident_evidence_lane_counts||{};'
