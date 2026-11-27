@@ -48,7 +48,7 @@ $meta[41]=$meta[40];$meta[41]['trans_route_line_id_v1']='';$meta[41]['trans_rout
 $r=$workflow::candidates($stage,'en','2026-12-12');ck(count($r['draft_eligible'])===2&&$r['draft_eligible'][0]['vehicle_price_sources']['h1']['native_fixed_rate']['rate_id']===40&&$r['draft_eligible'][1]['vehicle_price_sources']['h1']['native_fixed_rate']['geographic_price_scope']==='destination_scope'&&$calls===$beforeCalls,'package discovery uses same exact-first inheritance policy without network');
 $r=$run(['route_line_id'=>51]);ck($r['total_selected_company_cost_egp']===1000.0&&$r['lines'][0]['geographic_price_scope']==='destination_scope'&&$calls===$beforeCalls,'inherited fixed rate avoids actual calculator and provider request');
 
-class MAD4B_Guide_Service_Composition_V1 {static function guide(...$a){return $GLOBALS["guideCostFixture"]??new WP_Error("fixture_guide_not_available");}static function source($tour,$program){return ['source_kind'=>'post','source_id'=>$tour,'days'=>['first'=>['number'=>1],'second'=>['number'=>2]],'source_hash'=>'fixture-itinerary'];}}
+class MAD4B_Guide_Service_Composition_V1 {static function guide(...$a){return $GLOBALS["guideCostFixture"]??new WP_Error("fixture_guide_not_available");}static function source($tour,$program){return ['source_kind'=>'post','source_id'=>$tour,'days'=>['first'=>['number'=>1],'second'=>['number'=>2]],'source_hash'=>$GLOBALS['fixtureItineraryHash']??'fixture-itinerary'];}}
 function get_ancestors($id,$tax,$type){return $GLOBALS["fixtureDestinationAncestors"][$id]??[];}
 function add_filter(...$a){if($a[0]==='mad4b/package-cost-receipt/verify-authority')$GLOBALS['commercialVerifier']=$a[1];}
 require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-package-transport-needs-v2.php';
@@ -780,3 +780,41 @@ $form=['receipt_operation'=>'prepare_request','receipt_review_nonce'=>'fixture:m
 $r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&!$r['saved'],'existing ledger prepares dynamic daily service request');
 $form['receipt_operation']='preview_signed';$form['receipt_json']=wp_json_encode($signedSvc);$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['unchanged'],'existing ledger previews dynamic service receipt');
 $form['receipt_operation']='apply_signed';$form['receipt_preview_sha256']=$r['preview_sha256'];$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['status']==='unchanged'&&$intakeWrites===$count+1,'existing ledger applies dynamic service idempotently');
+
+// Unified projection reads the original component owners, not supplied totals.
+$before=$meta;$count=$intakeWrites;
+$u=$generic::verifiedPackageComposition(70,90,'2026-12-12',2,'US',20,6);
+ck(is_array($u)&&$u['contract']==='mad4b.verified-package-cost-composition.v1'&&isset($u['groups']['stay'],$u['groups']['road'],$u['groups']['entrance'],$u['groups']['daily_service'],$u['groups']['guide']),'unified package projection reads all five native groups');
+ck(in_array('entrance:declared_cost_coverage_incomplete',$u['blockers'],true)&&!$u['declared_component_cost_coverage_complete']&&$u['commercial_total_minor']===null&&!$u['rate_generation_ready'],'stale admission cannot yield complete package');
+ck($u['groups']['daily_service']['source_subtotals_minor']===['EGP'=>40000]&&$u['signed_source_subtotals_minor']['EGP']>=40000,'verified standalone service included in signed source subtotal');
+$sum=[];$keys=[];foreach($u['lines'] as $line){$sum[$line['currency']]=($sum[$line['currency']]??0)+$line['source_total_minor'];$keys[]=$line['component_identity'];}ksort($sum);
+ck($sum===$u['signed_source_subtotals_minor']&&count($keys)===count(array_unique($keys)),'unified signed totals recomputed exactly once in source currencies');
+ck($u['composition_sha256']===$generic::verifiedPackageComposition(70,90,'2026-12-12',2,'US',20,6)['composition_sha256']&&$intakeWrites===$count&&$meta===$before,'unified snapshot deterministic and read-only');
+$noBags=$generic::verifiedPackageComposition(70,90,'2026-12-12',2,'US',20);
+ck(in_array('road:explicit_luggage_required',$noBags['blockers'],true),'missing baggage does not infer a verified road quantity');
+$noRate=$generic::verifiedPackageComposition(70,90,'2026-12-12',2,'US');
+ck(in_array('road:explicit_transport_selection_required',$noRate['blockers'],true),'missing required transport selection does not mean zero cost');
+ck(is_wp_error($generic::verifiedPackageComposition(70,90,'2026-12-12',4,'US'))&&is_wp_error($generic::verifiedPackageComposition(70,90,'2026-12-12',2,'ZZZ')),'unified scope refuses unqualified occupancy and nationality');
+$fixtureDeniedCaps=['manage_woocommerce'];ck(is_wp_error($generic::verifiedPackageComposition(70,90,'2026-12-12',2,'US')),'unified package permission enforced');$fixtureDeniedCaps=[];
+$req=$admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',array_replace($entry,['cost_minor'=>1200]),true);$env=$req['envelope'];$newEntry=$env['receipt'];$newEntry['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];
+$v=$admission::entranceReceiptIntakePreview(70,90,'2026-12-12',2,'US',$newEntry);ck(is_array($v)&&$v['replacement_required'],'renew entrance after declared itinerary change');
+$r=$admission::entranceReceiptIntakeApply(70,90,'2026-12-12',2,'US',$newEntry,$v['preview_sha256']);ck(is_array($r)&&$r['status']==='receipt_replaced','new signed admission recorded');
+$u=$generic::verifiedPackageComposition(70,90,'2026-12-12',2,'US',20,6);
+ck($u['groups']['entrance']['source_subtotals_minor']===['USD'=>2400]&&$u['groups']['daily_service']['source_subtotals_minor']===['EGP'=>40000]&&isset($u['signed_source_subtotals_minor']['USD'],$u['signed_source_subtotals_minor']['EGP']),'unified projection retains mixed source currencies without FX');
+$meta[70]['_mad4b_daily_cost_components_v1']['program:0']['rows'][]=['day_key'=>'first','component_key'=>'flight-extra','component_type'=>'flight','label'=>'Required flight','requirement'=>'required','inclusion'=>'included'];
+$u=$generic::verifiedPackageComposition(70,90,'2026-12-12',2,'US',20,6);ck(in_array('daily:flight-extra:native_cost_provider_unqualified',$u['blockers'],true)&&!$u['whole_itinerary_cost_coverage_certified'],'unpriced included flight prevents whole itinerary authority');
+$meta[70]['_mad4b_daily_cost_components_v1']['program:0']['rows']=[$dailyRow,$service];
+$guideCostFixture=$guideOriginal;
+$u=$generic::verifiedPackageComposition(70,90,'2026-12-12',2,'US',20,6,10,2);
+ck(in_array('guide:itinerary_scope_mismatch',$u['blockers'],true)&&!$u['internal_source_subtotals_minor'],'guide from different itinerary cannot enter package subtotal');
+unset($guideCostFixture);
+
+$u=$generic::verifiedPackageComposition(70,91,'2026-12-12',2,'US',20,6);
+ck(is_wp_error($u)||in_array('road:transport_rate_scope_mismatch',$u['blockers'],true),'unrelated tier road source cannot enter unified composition');
+$fixtureItineraryHash=str_repeat('a',64);$guideCostFixture=$guideOriginal;
+$u=$generic::verifiedPackageComposition(70,90,'2026-12-12',2,'US',20,6,10,2);
+ck($u['internal_source_subtotals_minor']===['EGP'=>1250000]&&in_array('guide:commercial_admission_required',$u['blockers'],true)&&!$u['declared_component_cost_coverage_complete'],'native internal guide subtotal kept separate from signed costs');
+$guideCostFixture=fixtureGuideFingerprint(array_replace($guideOriginal,['tier'=>'not_required','cost'=>0,'unit_cost'=>0,'effective_guide_days'=>0,'guide_count'=>0,'language_code'=>null]));
+$u=$generic::verifiedPackageComposition(70,90,'2026-12-12',2,'US');
+ck(!$u['internal_source_subtotals_minor']&&!in_array('guide:commercial_admission_required',$u['blockers'],true)&&$u['groups']['guide']['status']==='explicitly_not_required','reviewed no-guide is explicit zero not missing cost');
+unset($guideCostFixture,$fixtureItineraryHash);

@@ -369,6 +369,11 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
                 $out['verified_entrance_cost_composition']=is_wp_error($entry)?['error'=>$entry->get_error_code()]:$entry;
                 $services=$g::verifiedDailyServiceComposition($tour,$tier,$ctx['date'],$ctx['adults'],$options['nationality']);
                 $out['verified_daily_service_cost_composition']=is_wp_error($services)?['error'=>$services->get_error_code()]:$services;
+                if($rate!==false&&$bags!==false){
+                    $package=$g::verifiedPackageComposition($tour,$tier,$ctx['date'],$ctx['adults'],$options['nationality'],(int)$rate,$bags,$ctx['guide_language_id'],$ctx['guides']);
+                    $out['verified_package_cost_composition']=is_wp_error($package)?['error'=>$package->get_error_code()]:$package;
+                }
+
             }
 
             if(is_int($rate)&&$rate>0&&is_int($bags)&&$ctx['children']===0&&$ctx['infants']===0&&in_array($ctx['adults'],[1,2,3],true)){

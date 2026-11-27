@@ -535,6 +535,82 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   }
   return ['status'=>$zero?'explicitly_not_required':'native_internal_cost_verified','currency'=>'EGP','source_total_minor'=>$minor,'guide_count'=>$receipt['guide_count'],'language_code'=>$receipt['language_code']??null,'effective_guide_days'=>$receipt['effective_guide_days'],'source_revision'=>$receipt['source_record_revision'],'source_hash'=>$receipt['source_hash'],'cost_fingerprint'=>$receipt['cost_fingerprint'],'supplier_receipt_signed'=>false,'commercially_approved'=>false,'checkout_ready'=>false];
  }
+ /** One read-only package projection from the original verified component owners.
+  * Signed supplier subtotals never absorb indicative or unsigned internal costs.
+  */
+ static function verifiedPackageComposition(int $tour,int $tier,string $departure,int $adults,string $nationality,int $tourRate=0,?int $bags=null,?int $language=null,?int $guides=null):array|WP_Error {
+  if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('package_composition_forbidden');
+  $guard=MAD4B_Package_Stage_Rate_Guard_V1::class;$daily=MAD4B_Daily_Cost_Components_V1::class;$needs=MAD4B_Package_Transport_Needs_V2::class;
+  if(!is_callable([$guard,'canonicalTier'])||!is_callable([$daily,'source'])||!is_callable([$needs,'coverage']))return new WP_Error('package_composition_provider_missing');
+  $date=DateTimeImmutable::createFromFormat('!Y-m-d',$departure,new DateTimeZone('UTC'));
+  if(!$date||$date->format('Y-m-d')!==$departure||$tier<1||!in_array($adults,[1,2,3],true)||!preg_match('/^[A-Z]{2}$/D',$nationality)||$guard::canonicalTour($tour)!==$tour||$guard::canonicalTier($tier)!==$tier||!$guard::applies($tour)||$tourRate<0||($bags!==null&&($bags<0||$bags>480)))return new WP_Error('package_composition_scope_invalid');
+  $source=$daily::source($tour,0);if(is_wp_error($source))return $source;
+  if((int)($source['program_id']??0)!==0||empty($source['source_hash']))return new WP_Error('package_composition_program_unqualified');
+  $record=$daily::current($tour,0);
+  $plan=get_post_meta($tour,$guard::SOURCE,true);$bindings=get_post_meta($tour,$guard::BINDINGS,true);
+  $out=['contract'=>'mad4b.verified-package-cost-composition.v1','tour_id'=>$tour,'tier_id'=>$tier,'departure'=>$departure,'adults'=>$adults,'nationality'=>$nationality,'tour_rate_id'=>$tourRate?:null,'large_bags'=>$bags,'guide_language_id'=>$language,'guides'=>$guides,'groups'=>[],'lines'=>[],'signed_source_subtotals_minor'=>[],'internal_source_subtotals_minor'=>[],'blockers'=>[],'declared_component_cost_coverage_complete'=>false,'whole_itinerary_cost_coverage_certified'=>false,'commercial_total_minor'=>null,'approved_price'=>null,'rate_generation_ready'=>false,'checkout_ready'=>false];
+  $stay=self::verifiedStayComposition($tour,$tier,$departure,$adults);
+  $entry=self::verifiedEntranceComposition($tour,$tier,$departure,$adults,$nationality);
+  $services=self::verifiedDailyServiceComposition($tour,$tier,$departure,$adults,$nationality);
+  $guide=self::nativeGuideEvidence($tour,$language,$guides);
+  if($tourRate>0&&(!is_callable(['MAD4B_Transport_Native_Cost_Inheritance_V1','exact_reference_id'])||!current_user_can('edit_post',$tourRate)||get_post_type($tourRate)!=='tour-rates'||MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($tourRate,'related_tour_id',true))!==$tour||MAD4B_Transport_Native_Cost_Inheritance_V1::exact_reference_id(get_post_meta($tourRate,'related_package_term_id',true))!==$tier))$road=new WP_Error('transport_rate_scope_mismatch');
+  elseif($tourRate>0&&$bags!==null)$road=self::verifiedRoadComposition($tour,$tier,$tourRate,$departure,$adults,$bags);
+  elseif(!$tourRate){
+   $demand=$needs::inspect($tour,$tier,0,$departure);$coverage=$needs::coverage($demand,[]);
+   $none=$coverage['declared_requirements_covered']&&$coverage['required_count']===0&&($demand['source_hash']??null)===$source['source_hash'];
+   $road=['contract'=>'mad4b.verified-road-cost-composition.v1','lines'=>[],'source_subtotals_minor'=>[],'road_cost_coverage_complete'=>$none,'blockers'=>$none?[]:['explicit_transport_selection_required']];
+  }else $road=new WP_Error('explicit_luggage_required');
+  $groups=['stay'=>[$stay,'stay_cost_coverage_complete'],'road'=>[$road,'road_cost_coverage_complete'],'entrance'=>[$entry,'declared_admission_cost_coverage_complete'],'daily_service'=>[$services,'declared_service_cost_coverage_complete']];
+  $seen=[];$receiptSeen=[];$invalid=false;
+  foreach($groups as $group=>[$result,$coverage]){
+   if(is_wp_error($result)){$out['groups'][$group]=['error'=>$result->get_error_code()];$out['blockers'][]=$group.':'.$result->get_error_code();continue;}
+   $out['groups'][$group]=$result;
+   if(($result[$coverage]??false)!==true)$out['blockers'][]=$group.':declared_cost_coverage_incomplete';
+   foreach($result['blockers']??[] as $blocker)$out['blockers'][]=$group.':'.$blocker;
+   $sub=[];
+   foreach($result['lines']??[] as $line){
+    $key=$line['stage_key']??null;$currency=$line['currency']??null;$qty=$line['quantity']??null;$unit=$line['unit_cost_minor']??null;$total=$line['source_total_minor']??null;$proof=$line['receipt_sha256']??null;
+    $identity=($group==='entrance'||$group==='daily_service'?'daily':$group).':'.$key;
+    if(!is_string($key)||$key===''||isset($seen[$identity])||!is_string($proof)||!preg_match('/^[a-f0-9]{64}$/D',$proof)||isset($receiptSeen[$proof])||!in_array($currency,self::CUR,true)||!is_int($qty)||$qty<1||!is_int($unit)||$unit<1||$unit>intdiv(self::LIMIT,$qty)||$total!==$unit*$qty){$invalid=true;continue;}
+    $seen[$identity]=true;$receiptSeen[$proof]=true;
+    $sum=$out['signed_source_subtotals_minor'][$currency]??0;
+    if($sum>self::LIMIT-$total){$invalid=true;continue;}
+    $sub[$currency]=($sub[$currency]??0)+$total;$out['signed_source_subtotals_minor'][$currency]=$sum+$total;
+    $out['lines'][]=['component_group'=>$group,'component_identity'=>$identity]+$line;
+   }
+   $expected=$result['source_subtotals_minor']??[];ksort($sub);ksort($expected);
+   if($sub!==$expected)$invalid=true;
+  }
+  if($invalid){$out['lines']=[];$out['signed_source_subtotals_minor']=[];$out['blockers'][]='package_signed_line_identity_or_arithmetic_conflict';}
+  if(is_wp_error($guide)){$out['groups']['guide']=['error'=>$guide->get_error_code()];$out['blockers'][]='guide:'.$guide->get_error_code();}
+  else{
+   $out['groups']['guide']=$guide;
+   if(($guide['source_hash']??null)!==$source['source_hash'])$out['blockers'][]='guide:itinerary_scope_mismatch';
+   elseif($guide['status']!=='explicitly_not_required'){
+    $out['internal_source_subtotals_minor']['EGP']=$guide['source_total_minor'];
+    $out['blockers'][]='guide:commercial_admission_required';
+   }
+  }
+  // Check unsupported included daily scopes separately; group coverage cannot hide an unpriced flight or meal.
+  if(($record['source_hash']??null)!==$source['source_hash']||!is_array($record['rows']??null))$out['blockers'][]='daily:itinerary_review_missing_or_stale';
+  else{
+   foreach($record['rows'] as $row){
+    $v=is_array($row)?$daily::normalize($row,$source):new WP_Error('daily_row_invalid');
+    if(is_wp_error($v)){$out['blockers'][]='daily:invalid_requirement';continue;}
+    if($v['tier_id']&&$v['tier_id']!==$tier)continue;
+    if($v['inclusion']!=='included')continue;
+    if($v['requirement']!=='required')$out['blockers'][]='daily:'.$v['component_key'].':inclusion_review_required';
+    if(!in_array($v['component_type'],['accommodation','guide','transportation','tickets'],true)&&!str_starts_with($v['component_type'],'registry:'))$out['blockers'][]='daily:'.$v['component_key'].':native_cost_provider_unqualified';
+   }
+  }
+  if(!is_array($plan)||(int)($plan['tour_days']??0)!==count($source['days']??[]))$out['blockers'][]='stay:itinerary_day_count_mismatch';
+  $fresh=$daily::source($tour,0);
+  if(is_wp_error($fresh)||($fresh['source_hash']??null)!==$source['source_hash']||$daily::current($tour,0)!==$record||get_post_meta($tour,$guard::SOURCE,true)!==$plan||get_post_meta($tour,$guard::BINDINGS,true)!==$bindings)return new WP_Error('package_composition_source_changed');
+  ksort($out['signed_source_subtotals_minor']);$out['blockers']=array_values(array_unique($out['blockers']));
+  $out['declared_component_cost_coverage_complete']=!$out['blockers'];
+  $out['commercial_blockers']=['whole_itinerary_inclusion_authority_required','commercial_fx_and_tax_policy_required','commercial_price_approval_required','full_rate_window_and_occupancy_approval_required'];
+  $out['composition_sha256']=hash('sha256',wp_json_encode($out));return $out;
+ }
  /** Project current service references without upgrading editorial coverage into commercial authority. */
  static function serviceCostEvidence(int $tour,array $preflight,array $c,array $native):array {
   $guide=self::nativeGuideEvidence($tour,$c['guide_language_id']??null,$c['guides']??null);
