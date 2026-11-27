@@ -808,6 +808,14 @@ final class MAD4B_SCP_Progressive_Operation_Discovery {
 		$adapter=self::adapter_declaration_rows();
 		$items=array_merge($items,$adapter['rows']);
 		$coverage['runtime_adapter_declarations']=array('state'=>$adapter['state'],'count'=>count($adapter['rows']),'invalid_count'=>$adapter['invalid_count']);
+        // Reuse the native resource registry projection on the existing
+        // federated discovery surface. Its rows are observation-only.
+        $resources=self::resource_operation_catalog();
+        $items=array_merge($items,$resources['operations']);
+        $coverage['native_resource_registry']=array_merge(
+            $resources['resource_source_coverage']??array(),
+            array('state'=>$resources['state'],'count'=>count($resources['operations']),
+                'authorizing'=>false,'discovery_only'=>true));
         // Declarations describe provider intent, not verified executable abilities.
         $coverage['dynamic_provider_manifests']=array('state'=>'UNAVAILABLE','count'=>0,'authorizing'=>false);
         if(class_exists('MAD4B_SCP_Dynamic_Provider_Contract',false)) {

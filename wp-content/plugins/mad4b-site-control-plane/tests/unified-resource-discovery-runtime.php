@@ -65,6 +65,16 @@ ck($rows['future_family']['supports']===['fixture/inventory'],'new family discov
 ck($r['resource_source_coverage']['families_with_registered_bindings']===2,'linked family count');
 ck($c::select($r,'fixture.semantic')['match_count']===1,'registered references are searchable');
 ck($c::select($r,'fixture.semantic')['auto_selection']===null,'linked read metadata cannot dispatch');
+$fed=$c::federated_catalog(['operations'=>[]]);
+$familyRows=array_values(array_filter($fed['operations'],static fn($row)=>($row['capability_family']??null)==='native_resource_registry'));
+ck(count($familyRows)===2&&$fed['source_coverage']['native_resource_registry']['families_with_registered_bindings']===2,'existing federated catalog admits discovered resource families and references');
+$page=$c::select($fed,'',null,0,['source'=>'native_resource_registry','resource_kind'=>'fixture_query']);
+ck($page['match_count']===1&&$page['auto_selection']===null&&!$page['results'][0]['available']&&!$page['results'][0]['authorizing'],'federated native resource lookup stays discovery-only');
+MAD4B_SCP_Policy::$allowed=false;
+$denied=$c::federated_catalog(['operations'=>[]]);
+ck($denied['source_coverage']['native_resource_registry']['state']==='SOURCE_PERMISSION_REQUIRED'&&$denied['source_coverage']['native_resource_registry']['count']===0,'federated resource admission preserves source permission');
+MAD4B_SCP_Policy::$allowed=true;
+
 $GLOBALS['resource_abilities']=[];
 $r=$c::resource_operation_catalog();
 ck($r['resource_source_coverage']['families_with_registered_bindings']===0,'removed registration no longer linked');
