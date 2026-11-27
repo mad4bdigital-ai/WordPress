@@ -199,10 +199,33 @@ final class CompanyCommercePolicy
            !is_string($payload['status'])||
            !is_array($payload['rules']))
             return self::problem('policy_command_invalid');
-        $old=self::registry();
-        if(is_wp_error($old))return $old;
         $intentHash=hash('sha256',$intent);
         $payloadHash=hash('sha256',wp_json_encode($payload,JSON_UNESCAPED_SLASHES));
+        $old=self::registry();
+        if(is_wp_error($old)){
+            // Initial policy is not a rebinding or activation. Only a truly
+            // absent option can be created, under the existing site authority.
+            if($old->get_error_code()!=='policy_registry_unconfigured'
+                ||$payload['expected_revision']!==0||$payload['status']!=='draft'
+                ||get_option(self::OPTION,null)!==null)return $old;
+            $new=['contract'=>self::CONTRACT,'site_uuid'=>$ctx['site_uuid'],
+                'profile_digest'=>$ctx['profile_digest'],'profile_revision'=>$ctx['profile_revision'],
+                'environment'=>$ctx['environment'],'revision'=>1,'status'=>'draft',
+                'rules'=>$payload['rules'],'intents'=>[[
+                    'intent_sha256'=>$intentHash,'payload_sha256'=>$payloadHash,
+                    'revision'=>1,'actor_id'=>get_current_user_id(),'created_utc'=>gmdate('c')]]];
+            $valid=self::validateDocument($new,$ctx);
+            if(is_wp_error($valid))return $valid;
+            $fresh=self::context();
+            if(is_wp_error($fresh)||$fresh!==$ctx||!$fresh['site_write_ready'])
+                return self::problem('policy_site_binding_changed');
+            if(!add_option(self::OPTION,$new,'',false))
+                return self::problem('policy_concurrent_update_conflict');
+            if(get_option(self::OPTION,null)!==$new)
+                return self::problem('policy_commit_readback_unconfirmed');
+            return ['state'=>'initialized_draft','revision'=>1,'status'=>'draft',
+                'policy_intent_only'=>true,'no_financial_execution'=>true];
+        }
         foreach(($old['intents']??[]) as $receipt){
             if(($receipt['intent_sha256']??null)!==$intentHash)continue;
             if(($receipt['payload_sha256']??null)===$payloadHash)

@@ -192,6 +192,47 @@ final class CompanyManagementRest
             'company_command'=>'POST /management/requests/{request_id}/commands'
         ];
     }
+    /** Read-only initial company definition from the original Rate registry.
+     * The enrolled Control Plane remains the owner of definition writes.
+     */
+    public static function onboardingPreview():array|\WP_Error {
+        if(!current_user_can('manage_options')||!current_user_can('manage_woocommerce'))
+            return new \WP_Error('management_onboarding_permission_denied');
+        $p=self::profile();if(is_wp_error($p))return $p;
+        if(get_option(self::PROFILE_OPTION,null)!==null)
+            return new \WP_Error('management_onboarding_existing_definition_requires_review');
+        if(!preg_match('/^[a-f0-9]{64}$/D',$p['digest']))
+            return new \WP_Error('management_onboarding_profile_digest_invalid');
+        $registry=RateProvenance::registry();if(is_wp_error($registry))return $registry;
+        $services=[];$rates=[];$relations=[];
+        foreach($registry['definitions'] as $row){
+            if(!is_array($row))return new \WP_Error('management_onboarding_rate_mapping_invalid');
+            $rate=$row['rate_post_type']??null;$parent=$row['parent_post_type']??null;$meta=$row['parent_meta']??null;
+            foreach([$rate,$parent] as $type){
+                if(!is_string($type)||!preg_match('/^[a-z][a-z0-9_-]{1,31}$/D',$type)
+                    ||in_array($type,['post','page','attachment','shop_order','shop_order_refund','revision','user_request'],true)
+                    ||!post_type_exists($type)||!(get_post_type_object($type)->show_ui??false))
+                    return new \WP_Error('management_onboarding_source_type_invalid');
+            }
+            if($rate===$parent||isset($relations[$rate])||!is_string($meta)||!preg_match('/^_?[a-zA-Z][a-zA-Z0-9_-]{0,119}$/D',$meta))
+                return new \WP_Error('management_onboarding_rate_mapping_invalid');
+            $rates[]=$rate;$services[]=$parent;$relations[$rate]=['parent_post_type'=>$parent,'parent_meta'=>$meta];
+        }
+        $services=array_values(array_unique($services));sort($services);sort($rates);ksort($relations);
+        if(!$rates||count($rates)>16||count($services)>16||array_intersect($rates,$services))
+            return new \WP_Error('management_onboarding_source_scope_invalid');
+        $domains=array_fill_keys(array_keys(self::DOMAINS),false);$domains['services']=$domains['rates']=true;
+        $candidate=['contract'=>self::CONTRACT,'site_uuid'=>$p['uuid'],'site_profile_revision'=>$p['revision'],
+            'site_profile_digest'=>$p['digest'],'environment'=>$p['environment'],'revision'=>1,
+            'domains'=>$domains,'form_roles'=>[],'source_types'=>['services'=>$services,'rates'=>$rates],'role_personas'=>[]];
+        $fresh=self::profile();$r2=RateProvenance::registry();
+        if(is_wp_error($fresh)||$fresh!==$p||is_wp_error($r2)||$r2!==$registry||get_option(self::PROFILE_OPTION,null)!==null)
+            return new \WP_Error('management_onboarding_source_changed');
+        return ['contract'=>'commerce.management.onboarding-preview.v1','definition_candidate'=>$candidate,
+            'native_rate_relations'=>$relations,'candidate_sha256'=>hash('sha256',wp_json_encode($candidate)),
+            'definition_owner'=>'enrolled_control_plane','requires_owner_review'=>true,
+            'mutation_performed'=>false,'financial_execution_authorized'=>false];
+    }
     public static function definitions():\WP_REST_Response|\WP_Error {
         $context=self::context();
         if(is_wp_error($context))return self::error($context);
@@ -200,7 +241,13 @@ final class CompanyManagementRest
             $domains[$id]=$v+['enabled'=>$context['definition']['domains'][$id]===true,
                 'mutation_authorized'=>false];
         }
+        $onboarding=null;
+        if(current_user_can('manage_options')&&current_user_can('manage_woocommerce')&&$context['definition']['source']==='canonical_defaults'){
+            $preview=self::onboardingPreview();
+            $onboarding=is_wp_error($preview)?['error'=>$preview->get_error_code()]:$preview;
+        }
         return self::respond(['site_uuid'=>$context['site_uuid'],
+            'onboarding_preview'=>$onboarding,
             'site_profile_revision'=>$context['site_profile_revision'],
             'environment'=>$context['environment'],
             'definition'=>$context['definition'],

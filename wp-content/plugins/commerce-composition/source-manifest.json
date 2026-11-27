@@ -4,9 +4,9 @@
   "files": [
     {
       "path": "composition.php",
-      "bytes": 8863,
-      "sha256": "8cd1f9aa5b818c8c289a41ff450bad1a4e5732dfac2cda6f37e4eebd1829f02e",
-      "git_blob_sha": "0f141eadb9f532d818833c0bd664403244ca2d29"
+      "bytes": 9630,
+      "sha256": "d0811b509406de921017449c2adedf385cc34797299b3a09c4e07149830c456d",
+      "git_blob_sha": "370748ea93e1d07d514e5cd29eec866171a37f4e"
     },
     {
       "path": "includes/Admin.php",
@@ -106,9 +106,9 @@
     },
     {
       "path": "includes/CompanyCommercePolicy.php",
-      "bytes": 23398,
-      "sha256": "3e68dfbb528a954375abbd4869814a12cc6c6ea0096e81a9e2cdce60c932142f",
-      "git_blob_sha": "d220ebc0171fba54e388964b32ab046ca9042b7b"
+      "bytes": 25228,
+      "sha256": "e13892275875faa3e46ddbb8310813dcc68a1186e009b682767964625a725749",
+      "git_blob_sha": "f59cd134be4ead6921ba4e2ab92a7e28643e4124"
     },
     {
       "path": "includes/CompanyCommercePolicyRest.php",
@@ -118,9 +118,9 @@
     },
     {
       "path": "includes/CompanyManagementRest.php",
-      "bytes": 27190,
-      "sha256": "6e5ef916483cfb80b1ff7dc0456e5d31361b805d4dec3b26be03ae3e448d1e68",
-      "git_blob_sha": "692c5863906e6cc5743d278ad3b2aaa0ecc11dd6"
+      "bytes": 30893,
+      "sha256": "e661e9d77b4be7ce474ab33783eb9c50ec6a5c7aae3edb5d8909acd48fb7469d",
+      "git_blob_sha": "ab0b9c9c24ac19b947d3eb35d719f038311822dc"
     },
     {
       "path": "includes/Composer.php",
@@ -160,9 +160,9 @@
     },
     {
       "path": "includes/FluentBoardsTaskBridge.php",
-      "bytes": 6456,
-      "sha256": "66a281bbd808a8714e55a5fefe7ec5afd2448fdcc831553ff320fe8411290fe2",
-      "git_blob_sha": "ec73d24198fb0983281177f3688a9a1e43ab4d15"
+      "bytes": 17183,
+      "sha256": "87ee3be5402c2e035f8d96ed189bd2a5ea3ad3e307a5cf9265d5a650f9ec2735",
+      "git_blob_sha": "d98bfba964a28cd0765790d7f1e98732b48cd4c6"
     },
     {
       "path": "includes/FluentCrmFeedBridge.php",
@@ -184,9 +184,9 @@
     },
     {
       "path": "includes/FormRouter.php",
-      "bytes": 4192,
-      "sha256": "420de00a1af003c772f30fd598ea799619c581ed5db3699a8761bb3a01247ef4",
-      "git_blob_sha": "b328f986440d9aa81ef3681bcfd3066fc1841948"
+      "bytes": 5841,
+      "sha256": "2e8a50f78fe2d375de858476f735e463fc468ca0312342f636dd9eb46d8c45fa",
+      "git_blob_sha": "e68497e0140c685aceaa85b0ff5e1c8963a2b813"
     },
     {
       "path": "includes/FormSchema.php",
@@ -400,9 +400,9 @@
     },
     {
       "path": "includes/WorkflowActions.php",
-      "bytes": 5132,
-      "sha256": "95b6e454044fc8cc78fa2218913408bd64f67b0f70c88d5728584aeab24186fc",
-      "git_blob_sha": "df40beb49c0aed2533435dd177135ed625ee39e7"
+      "bytes": 5855,
+      "sha256": "e6894a809cbfb5821fcca790a13e55505c51a7b2f284e0ec91ab378df4ce8061",
+      "git_blob_sha": "2f7602c201c2c05b6610807e6307fa37f1ce699d"
     },
     {
       "path": "includes/WorkflowApi.php",
@@ -412,9 +412,9 @@
     },
     {
       "path": "includes/WorkflowJobs.php",
-      "bytes": 13400,
-      "sha256": "0ea2e7c75d382e9117a65030d4b1f2003fe81e9080aeea39dbc21196d644fd58",
-      "git_blob_sha": "89897ffd9a043ef2a4da3e35ffe25fa671367bd4"
+      "bytes": 14141,
+      "sha256": "a191ee6a030963993213b803960d9621bfcf3f5b799d5fee37c3c0c85998438f",
+      "git_blob_sha": "7be9c621cc63fd2b7a6b419908081894659bf510"
     },
     {
       "path": "includes/WorkflowJobsApi.php",
@@ -430,9 +430,9 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 26681,
-      "sha256": "39034e9042634e348f18268666d04411be52e6fa001e89886fcbe8e7790b34e6",
-      "git_blob_sha": "0c2fbfd4b88cca2eb8f6c2c86f4624b72a598859"
+      "bytes": 29713,
+      "sha256": "2832dddb0b8093fa7915fda3e8f586580706aaedd8f8c1c6bafae1ec73219cf0",
+      "git_blob_sha": "55442d9b562ccc4e6bd04572d5511c5d365d80b8"
     },
     {
       "path": "bin/process-workflow-queue.php",
