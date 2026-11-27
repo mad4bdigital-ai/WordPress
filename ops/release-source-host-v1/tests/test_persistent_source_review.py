@@ -68,6 +68,26 @@ class PersistentTests(unittest.TestCase):
         self.assertEqual(result['commit'],self.next_head)
         self.assertFalse(result['authorizing'])
         self.assertTrue(result['full_preflight_required'])
+    def test_pinned_comparison_has_separate_cache_and_survives_branch_advance(self):
+        from unittest.mock import patch
+        self.observe(self.base)
+        original=cache.ReviewSession.observe
+        def advance(session,sha):
+            result=original(session,sha)
+            self.write('wp-content/plugins/mad4b-site-control-plane/a.php','new')
+            self.commit()
+            return result
+        ref=self.ref+'@'+self.base
+        with patch.object(cache.ReviewSession,'observe',advance):
+            row=cache.observe(self.config,self.policy,ref,self.base,'toursdev',101)
+        self.assertEqual(row['commit'],self.base)
+        self.assertFalse(row['authorizing'])
+        self.assertTrue(row['full_preflight_required'])
+        directory=self.reports/'incremental-review-cache'
+        self.assertEqual(json.loads((directory/'toursdev.json').read_text())['body']['commit'],self.base)
+        self.assertEqual(json.loads((directory/'toursdev-pinned.json').read_text())['body']['commit'],self.base)
+        second=cache.observe(self.config,self.policy,ref,self.base,'toursdev',102)
+        self.assertEqual((second['cache_state'],second['blobs_hashed']),('RESTORED',0))
     def test_wrong_head_rejected(self):
         with self.assertRaises(pre.Blocked):self.observe('a'*40)
     def test_symlink_cache_rebuilt(self):

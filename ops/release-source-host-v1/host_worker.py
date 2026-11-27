@@ -177,8 +177,6 @@ def publish_branch_catalog(container,data):
 def incremental_observation(site,config,request,request_sha,head):
     from persistent_source_review import observe
     policy=json.loads((Path(__file__).parent/'policy.json').read_text())
-    if '@' in request['reference']:
-        raise WorkerBlocked('historical_reference_incremental_review_not_applicable')
     result=observe(config,policy,request['reference'],head,site)
     result['request_sha']=request_sha
     return result

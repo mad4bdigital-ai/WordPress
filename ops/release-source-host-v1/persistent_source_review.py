@@ -75,16 +75,18 @@ def save(session,path,key,now):
 
 def observe(config,policy,ref,expected_head,site,now=None):
     if site not in ('toursdev','wayfa'):raise pre.Blocked('review_cache_site_invalid')
-    ref=pre.branch_name(ref); repo=Path(config['repo'])
-    resolve=lambda:pre.command(['git','-C',str(repo),'rev-parse','--verify','refs/heads/'+ref+'^{commit}']).decode()
+    branch,pinned=pre.local_reference(ref); repo=Path(config['repo'])
+    resolve=lambda:pre.resolve_local_reference(repo,ref)[0]
     if resolve()!=expected_head:raise pre.Blocked('review_head_moved')
     now=int(time.time()) if now is None else now
     directory=Path(config['reports_dir'])/'incremental-review-cache'
     private_directory(directory)
     key=identity(repo,policy)
     # One bounded slot per site; switching refs never creates unbounded files.
-    path=directory/(site+'.json')
-    lock=os.open(directory/(site+'.lock'),os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK,0o600)
+    # Keep historical comparisons separate from the canonical HEAD cache.
+    slot=site+('-pinned' if pinned else '')
+    path=directory/(slot+'.json')
+    lock=os.open(directory/(slot+'.lock'),os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK,0o600)
     try:
         info=os.fstat(lock)
         if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid() or stat.S_IMODE(info.st_mode)!=0o600:

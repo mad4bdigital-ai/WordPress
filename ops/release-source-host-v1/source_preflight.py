@@ -271,7 +271,11 @@ def source_identity(kind: str, ref: str, repo: Path, policy: dict, live_source: 
     if kind == 'local_integration':
         sha, head = resolve_local_reference(repo, ref)
         files, manifest_raw = archive_git(repo, sha, policy)
-        if resolve_local_reference(repo, ref) != (sha, head):
+        # Revalidate exact object and branch ancestry after archiving. An
+        # explicit comparison pin stays immutable as its branch advances.
+        _, pinned = local_reference(ref)
+        after_sha, after_head = resolve_local_reference(repo, ref)
+        if after_sha != sha or (pinned is None and after_head != head):
             raise Blocked('local_branch_moved_during_preflight')
         return {'type':kind,'repository':REPO,'reference':ref,'immutable_git_sha':sha,'origin_verified':'host_git_ref'}, files, manifest_raw
     if kind in ('github_master', 'github_candidate'):

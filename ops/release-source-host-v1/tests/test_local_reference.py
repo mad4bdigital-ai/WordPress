@@ -26,6 +26,13 @@ class LocalReferenceTests(unittest.TestCase):
  def test_historical_never_signs(self):
   with patch.object(pre,'source_identity',side_effect=AssertionError('must not sign')):
    self.assertIsNone(worker.attest({},'toursdev',{'type':'local_integration','reference':'main@'+'a'*40},{},{},None))
- def test_historical_head_movement_denied(self):
+ def test_pinned_comparison_survives_branch_advance(self):
   with patch.object(pre,'resolve_local_reference',side_effect=[('a'*40,'b'*40),('a'*40,'c'*40)]),patch.object(pre,'archive_git',return_value=({},None)):
-   with self.assertRaisesRegex(pre.Blocked,'moved'):pre.source_identity('local_integration','main@'+'a'*40,Path('/fixture'),{},Path('/fixture'))
+   row,_,_=pre.source_identity('local_integration','main@'+'a'*40,Path('/fixture'),{},Path('/fixture'))
+   self.assertEqual(row['immutable_git_sha'],'a'*40)
+ def test_latest_head_movement_still_denied(self):
+  with patch.object(pre,'resolve_local_reference',side_effect=[('b'*40,'b'*40),('c'*40,'c'*40)]),patch.object(pre,'archive_git',return_value=({},None)):
+   with self.assertRaisesRegex(pre.Blocked,'moved'):pre.source_identity('local_integration','main',Path('/fixture'),{},Path('/fixture'))
+ def test_pinned_membership_loss_still_denied(self):
+  with patch.object(pre,'resolve_local_reference',side_effect=[('a'*40,'b'*40),pre.Blocked('local_commit_branch_membership_unverified')]),patch.object(pre,'archive_git',return_value=({},None)):
+   with self.assertRaisesRegex(pre.Blocked,'membership_unverified'):pre.source_identity('local_integration','main@'+'a'*40,Path('/fixture'),{},Path('/fixture'))

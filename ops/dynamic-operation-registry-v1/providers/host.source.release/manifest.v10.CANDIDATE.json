@@ -65,7 +65,7 @@
     },
     {
       "path": "company-code-release-v1/company_code_release.py",
-      "sha256": "06f67270a6ced123c49b88dea748b97445ef2a45779f74e2e2667c2ea26a6dc5"
+      "sha256": "30076e9bc86bb8084e6cccb572eb2fe9c399f959cb081a26f49380f3b1bd2531"
     },
     {
       "path": "native-source-publisher-v1/original_broker_host_readiness_refresh_v3.py",
