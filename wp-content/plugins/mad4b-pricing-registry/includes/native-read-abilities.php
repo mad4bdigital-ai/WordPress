@@ -4,6 +4,8 @@ defined('ABSPATH') || exit;
 final class MAD4B_Pricing_Native_Read_Abilities_V1 {
  private const PLUGIN='mad4b-pricing-registry';
  private static array $registered=[];
+ private static $draftApply=null;
+ private const DRAFT_APPLY="mad4b/pricing-package-draft-assignment-apply";
  private static function definitions():array {
   $pricing=['MAD4B_Transport_Pricing_Readiness_V1','permitted'];
   $admin=static fn()=>current_user_can('manage_options');
@@ -31,6 +33,7 @@ final class MAD4B_Pricing_Native_Read_Abilities_V1 {
    'package-catalog'=>['Discover canonical package tours and tiers from original records.', ['MAD4B_Package_Component_Readiness_V1','catalog'],$admin,[],[],static fn($i)=>MAD4B_Package_Component_Readiness_V1::catalog(),['MAD4B_Package_Stage_Rate_Guard_V1','canonicalTour']],
    'package-readiness'=>['Read original package stage readiness for an explicit travel window.', ['MAD4B_Package_Component_Readiness_V1','report'],$admin,['from'=>$date,'to'=>$date],[],static fn($i)=>MAD4B_Package_Component_Readiness_V1::report($i['from'],$i['to']),['MAD4B_Package_Stage_Rate_Guard_V1','review']],
    'package-seasonal-catalog'=>['Read original seasonal assignment catalog for one authorized package.', ['MAD4B_Package_Seasonal_Assignment_V1','catalog'],$admin,['tour_id'=>$id],[],static fn($i)=>MAD4B_Package_Seasonal_Assignment_V1::catalog($i['tour_id']),['MAD4B_Package_Stage_Rate_Guard_V1','canonicalTour']],
+   'package-draft-assignment-preview'=>['Preview source-derived stopped Tour Rate draft assignments; no price or publication change.', 'BookingExperience\\tour_stay_draft_source_assignment',static fn()=>current_user_can('manage_woocommerce')&&current_user_can('commerce_manage_pricing'),['rate_id'=>$id],[],static fn($i)=>\BookingExperience\tour_stay_draft_source_assignment($i['rate_id'])],
    'package-stage-inspection'=>['Read stored Tour Rate stage references using the Booking Experience owner; no assignment, cost or availability approval.', 'BookingExperience\\tour_stay_stage_inspection',static fn()=>current_user_can('manage_woocommerce'),['rate_id'=>$id],[],static fn($i)=>\BookingExperience\tour_stay_stage_inspection($i['rate_id'])],
    'transport-package-snapshot'=>['Read original editable Tour Rate transport composition and revision evidence.', ['MAD4B_Transport_Package_Workflow_V1','snapshot'],['MAD4B_Transport_Package_Workflow_V1','permitted'],['tour_rate_id'=>$id],[],static fn($i)=>MAD4B_Transport_Package_Workflow_V1::snapshot($i['tour_rate_id'])],
   ];
@@ -71,11 +74,44 @@ final class MAD4B_Pricing_Native_Read_Abilities_V1 {
    if(is_object($a)&&!is_wp_error($a))self::$registered[$name]=$a;
   }
  }
+ /** Write descriptor is distinct from the read registry; discovery is not remote admission. */
+ private static function draft_apply_available():bool {
+  return is_callable('BookingExperience\\tour_stay_draft_source_assignment')&&is_callable('BookingExperience\\tour_stay_save_draft_source_assignment');
+ }
+ private static function draft_apply_schema():array {
+  return ['type'=>'object','properties'=>['rate_id'=>['type'=>'integer','minimum'=>1],'expected_plan_sha256'=>['type'=>'string','pattern'=>'^[a-f0-9]{64}$']],'required'=>['rate_id','expected_plan_sha256'],'additionalProperties'=>false];
+ }
+ public static function draft_apply_permission():bool {
+  return self::draft_apply_available()&&current_user_can('manage_woocommerce')&&current_user_can('commerce_manage_pricing');
+ }
+ public static function draft_apply($input){
+  if(!self::draft_apply_permission())return new WP_Error('pricing_native_access_denied');
+  if(!is_array($input)||count($input)!==2||!is_int($input['rate_id']??null)||$input['rate_id']<1||!is_string($input['expected_plan_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$input['expected_plan_sha256']))return new WP_Error('pricing_native_invalid_input');
+  return \BookingExperience\tour_stay_save_draft_source_assignment($input['rate_id'],$input['expected_plan_sha256']);
+ }
+ public static function register_draft_apply():void {
+  if(!function_exists('wp_register_ability')||!self::draft_apply_available()||(function_exists('wp_has_ability')&&wp_has_ability(self::DRAFT_APPLY)))return;
+  $a=wp_register_ability(self::DRAFT_APPLY,['label'=>'Pricing package draft assignment apply','description'=>'Save reviewed source-derived stage references on an existing stopped draft only. No commercial approval, price, publication or checkout change.','category'=>'mad4b-pricing','permission_callback'=>[self::class,'draft_apply_permission'],'execute_callback'=>[self::class,'draft_apply'],'input_schema'=>self::draft_apply_schema(),'output_schema'=>['type'=>'object','additionalProperties'=>true],'meta'=>['show_in_rest'=>false,'pricing_native_operation'=>'package-draft-assignment-apply','mcp'=>['public'=>false,'type'=>'tool','surface'=>'write'],'annotations'=>['readonly'=>false,'destructive'=>true,'idempotent'=>false]]]);
+  if(is_object($a)&&!is_wp_error($a))self::$draftApply=$a;
+ }
+ private static function draft_apply_registration(){
+  if(!self::draft_apply_available()||!function_exists('wp_get_ability'))return null;
+  $a=wp_get_ability(self::DRAFT_APPLY);if(!is_object($a)||$a!==self::$draftApply||!is_callable([$a,'get_meta'])||!is_callable([$a,'get_input_schema'])||!is_callable([$a,'execute']))return null;
+  $m=$a->get_meta();if(($m['pricing_native_operation']??null)!=='package-draft-assignment-apply'||($m['show_in_rest']??null)!==false||($m['mcp']['public']??null)!==false||($m['mcp']['surface']??null)!=='write'||($m['annotations']['readonly']??null)!==false||($m['annotations']['destructive']??null)!==true||($m['annotations']['idempotent']??null)!==false||$a->get_input_schema()!==self::draft_apply_schema())return null;
+  return $a;
+ }
+ public static function cli_draft_apply(array $args,array $assoc){
+  if($args||count($assoc)!==2||!is_string($assoc['rate-id']??null)||!preg_match('/^[1-9][0-9]*$/D',$assoc['rate-id'])||!is_string($assoc['expected-plan']??null)||!preg_match('/^[a-f0-9]{64}$/D',$assoc['expected-plan']))return new WP_Error('pricing_native_invalid_input');
+  $id=filter_var($assoc['rate-id'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if(!$id)return new WP_Error('pricing_native_invalid_input');
+  if(!self::draft_apply_permission())return new WP_Error('pricing_native_access_denied');
+  $a=self::draft_apply_registration();if(!$a)return new WP_Error('pricing_native_provider_unavailable');
+  return $a->execute(['rate_id'=>$id,'expected_plan_sha256'=>$assoc['expected-plan']]);
+ }
  /** Local read-only CLI for reviewed native views; dispatch the registered native ability. */
  public static function cli_read(string $op,array $args=[],array $assoc=[]){
-  if(!in_array($op,['policy-registry','rules-visibility','package-stage-inspection'],true)||$args)return new WP_Error('pricing_native_invalid_input');
+  if(!in_array($op,['policy-registry','rules-visibility','package-stage-inspection','package-draft-assignment-preview'],true)||$args)return new WP_Error('pricing_native_invalid_input');
   $input=[];
-  if($op==='package-stage-inspection'){
+  if(in_array($op,['package-stage-inspection','package-draft-assignment-preview'],true)){
    if(array_keys($assoc)!==['rate-id']||!is_string($assoc['rate-id'])||!preg_match('/^[1-9][0-9]*$/D',$assoc['rate-id']))return new WP_Error('pricing_native_invalid_input');
    $id=filter_var($assoc['rate-id'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if($id===false)return new WP_Error('pricing_native_invalid_input');$input=['rate_id'=>$id];
   }elseif($assoc)return new WP_Error('pricing_native_invalid_input');
@@ -88,15 +124,19 @@ final class MAD4B_Pricing_Native_Read_Abilities_V1 {
  }
  public static function register_cli():void {
   if(!defined('WP_CLI')||!WP_CLI||!class_exists('WP_CLI'))return;
-  foreach(['policy-registry','rules-visibility','package-stage-inspection'] as $op){
+  foreach(['policy-registry','rules-visibility','package-stage-inspection','package-draft-assignment-preview'] as $op){
    WP_CLI::add_command('mad4b pricing '.$op,static function($args,$assoc)use($op){
     $result=self::cli_read($op,$args,$assoc);
     if(is_wp_error($result)){WP_CLI::error($result->get_error_code());return;}
     $json=wp_json_encode($result,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
     if(!is_string($json)){WP_CLI::error('pricing_native_output_invalid');return;}
     WP_CLI::line($json);
-   },$op==='package-stage-inspection'?['synopsis'=>[['type'=>'assoc','name'=>'rate-id','optional'=>false,'description'=>'Tour Rate ID']]]:[]);
+   },in_array($op,['package-stage-inspection','package-draft-assignment-preview'],true)?['synopsis'=>[['type'=>'assoc','name'=>'rate-id','optional'=>false,'description'=>'Tour Rate ID']]]:[]);
   }
+  WP_CLI::add_command('mad4b pricing package-draft-assignment-apply',static function($args,$assoc){
+   $v=self::cli_draft_apply($args,$assoc);if(is_wp_error($v)){WP_CLI::error($v->get_error_code());return;}$json=wp_json_encode($v,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);if(!is_string($json)){WP_CLI::error('pricing_native_output_invalid');return;}WP_CLI::line($json);
+  },['synopsis'=>[['type'=>'assoc','name'=>'rate-id','optional'=>false,'description'=>'Tour Rate ID'],['type'=>'assoc','name'=>'expected-plan','optional'=>false,'description'=>'Reviewed plan SHA256']]]);
+
  }
  public static function project(array $rows):array {
   if(!function_exists('wp_get_ability')||!function_exists('wp_has_ability')||(function_exists('doing_action')&&doing_action('wp_abilities_api_init')))return $rows;
@@ -119,11 +159,14 @@ final class MAD4B_Pricing_Native_Read_Abilities_V1 {
     'remote_caller_role'=>'operator','production_policy'=>'deny','human_decision_required'=>false,
     'registrar_id'=>self::PLUGIN,'source_plugin'=>self::PLUGIN,'trust_class'=>$trust];
   }
+  $key='pricing-package-draft-assignment-apply';
+  if(!isset($rows[$key])&&self::draft_apply_registration())$rows[$key]=['feature_id'=>'pricing-management','capability_tags'=>['pricing','native','write','draft','assignment'],'provider'=>self::PLUGIN,'status_ability'=>'mad4b/pricing-package-draft-assignment-preview','local_surface'=>'wp-admin:Tour Rate; WP-CLI:mad4b pricing package-draft-assignment-apply','remote_ability'=>self::DRAFT_APPLY,'authority_surface'=>'mad4b-write','executor'=>'wordpress_native','remote_mode'=>'exact_stopped_draft_reviewed_assignment','remote_caller_role'=>'owner','production_policy'=>'deny','human_decision_required'=>true,'registrar_id'=>self::PLUGIN,'source_plugin'=>self::PLUGIN,'trust_class'=>'informational'];
   return $rows;
  }
 }
 add_action('wp_abilities_api_categories_init',[MAD4B_Pricing_Native_Read_Abilities_V1::class,'category']);
 add_action('wp_abilities_api_init',[MAD4B_Pricing_Native_Read_Abilities_V1::class,'register'],30);
+add_action('wp_abilities_api_init',[MAD4B_Pricing_Native_Read_Abilities_V1::class,'register_draft_apply'],31);
 add_filter('mad4b_scp_remote_operation_catalog',[MAD4B_Pricing_Native_Read_Abilities_V1::class,'project'],30);
 
 MAD4B_Pricing_Native_Read_Abilities_V1::register_cli();

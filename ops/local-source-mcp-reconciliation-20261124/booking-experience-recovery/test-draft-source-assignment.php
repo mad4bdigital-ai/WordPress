@@ -68,3 +68,21 @@ ck(BookingExperience\tour_stay_admin_draft_assignment_request($admin)['status']=
 $bad=$admin;$bad['mad4b_stay_assignment_nonce']='wrong';ck(is_wp_error(BookingExperience\tour_stay_admin_draft_assignment_request($bad))&&$writes===$count,'admin nonce required');
 $bad=$admin;$bad['rate_id']='20junk';ck(is_wp_error(BookingExperience\tour_stay_admin_draft_assignment_request($bad)),'admin rejects malformed IDs');
 $meta[64][$runClass::EXCEPTIONS]=[[['run_key'=>'asw-lux-3n','date'=>'2026-12-14','action'=>'time_change','new_time'=>'15:00','source_ref'=>'fixture:change']]];ck(is_wp_error(BookingExperience\tour_stay_admin_draft_assignment_request($admin))&&is_wp_error(($route[1]['callback'])($req))&&$writes===$count,'both channels reject stale sailing preview');unset($meta[64][$runClass::EXCEPTIONS]);
+
+// Exact native registrations and local CLI; no new remote execution authority.
+define('WP_CLI',true);class WP_CLI{static function add_command($n,$cb,$o=[]){$GLOBALS['commands'][$n]=[$cb,$o];}static function error($v){throw new RuntimeException($v);}static function line($v){$GLOBALS['cli_output']=$v;}}
+class DraftAbility{function __construct(public array $args){}function get_meta(){return $this->args['meta'];}function get_input_schema(){return $this->args['input_schema'];}function execute($i){return ($this->args['permission_callback'])()?($this->args['execute_callback'])($i):new WP_Error('denied');}}
+function wp_register_ability($n,$a){return $GLOBALS['abilities'][$n]=new DraftAbility($a);}function wp_has_ability($n){return isset($GLOBALS['abilities'][$n]);}function wp_get_ability($n){return $GLOBALS['abilities'][$n]??null;}
+require dirname(__DIR__,3).'/wp-content/plugins/mad4b-pricing-registry/includes/native-read-abilities.php';$reg=MAD4B_Pricing_Native_Read_Abilities_V1::class;$reg::register();$reg::register_draft_apply();
+$preview='mad4b/pricing-package-draft-assignment-preview';$apply='mad4b/pricing-package-draft-assignment-apply';$a=wp_get_ability($apply);$p=wp_get_ability($preview);
+ck(is_object($a)&&is_object($p)&&$a->get_meta()['mcp']['surface']==='write'&&$p->get_meta()['annotations']['readonly']===true,'distinct native preview and write descriptors');
+$v=plan(20);$input=['rate_id'=>20,'expected_plan_sha256'=>$v['plan_sha256']];$cli=['rate-id'=>'20','expected-plan'=>$v['plan_sha256']];
+ck($p->execute(['rate_id'=>20])===$v&&$reg::cli_read('package-draft-assignment-preview',[],['rate-id'=>'20'])===$v,'native preview and CLI delegate to same source');
+$rows=$reg::project([]);$desc=$rows['pricing-package-draft-assignment-apply'];ck($desc['trust_class']==='informational'&&$desc['authority_surface']==='mad4b-write'&&$desc['production_policy']==='deny'&&$desc['status_ability']===$preview,'write discovery does not confer remote authority');
+$count=$writes;ck($a->execute($input)['status']==='unchanged'&&$reg::cli_draft_apply([],$cli)['status']==='unchanged'&&$writes===$count,'native apply and CLI delegate same writer');
+$cmd=$commands['mad4b pricing package-draft-assignment-apply'];($cmd[0])([],$cli);ck(json_decode($cli_output,true)['status']==='unchanged'&&count($cmd[1]['synopsis'])===2,'registered local CLI requires rate and plan');
+ck(is_wp_error($a->execute($input+['force'=>true]))&&is_wp_error($a->execute(['rate_id'=>'20','expected_plan_sha256'=>$v['plan_sha256']]))&&is_wp_error($reg::cli_draft_apply([],$cli+['force'=>true])),'strict write inputs');
+$denied=[70];ck(is_wp_error($a->execute($input))&&is_wp_error($reg::cli_draft_apply([],$cli)),'owning tour permission preserved');$denied=[];
+$abilities[$apply]=new DraftAbility($a->args);ck(!isset($reg::project([])['pricing-package-draft-assignment-apply'])&&is_wp_error($reg::cli_draft_apply([],$cli)),'foreign registration excluded');$abilities[$apply]=$a;
+$a->args['meta']['mcp']['surface']='read';ck(!isset($reg::project([])['pricing-package-draft-assignment-apply'])&&is_wp_error($reg::cli_draft_apply([],$cli)),'misclassified write excluded');$a->args['meta']['mcp']['surface']='write';
+$meta[64][$runClass::EXCEPTIONS]=[[['run_key'=>'asw-lux-3n','date'=>'2026-12-14','action'=>'time_change','new_time'=>'15:00','source_ref'=>'fixture:change']]];ck(is_wp_error($a->execute($input))&&is_wp_error($reg::cli_draft_apply([],$cli))&&$writes===$count,'stale preview rejected through both new channels');unset($meta[64][$runClass::EXCEPTIONS]);
