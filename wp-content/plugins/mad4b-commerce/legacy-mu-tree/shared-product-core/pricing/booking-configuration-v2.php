@@ -221,7 +221,14 @@ function shared_product_booking_v2_validate($payload) {
   if($age_receipt['stay_children'] && in_array($intent,['request','instant'],true))
    return new WP_Error('booking_v2_age_pricing_not_certified');
  }
- return ['schema_version'=>2,'tour_id'=>$id,'source'=>$source,'rate_id'=>$rate,'travel_date'=>$date,'audience'=>$audience,'occupancy'=>$occupancy,'quantities'=>array_map('intval',$q),'extras'=>$clean,'selections'=>array_map('intval',$selections),'booking_mode'=>$booking_mode,'group_size'=>$group_size,'tier_id'=>$tier_id,'package_pricing_apply'=>$package_apply,'booking_taxonomy'=>$modes,'travel_season'=>$season,'traveller_nationalities'=>$passport,'traveller_genders'=>$genders,'booking_intent'=>$intent,'age_policy_receipt'=>$age_receipt,'policy_rate_selection_receipt'=>$policyRateReceipt];
+ $validated=['schema_version'=>2,'tour_id'=>$id,'source'=>$source,'rate_id'=>$rate,'travel_date'=>$date,'audience'=>$audience,'occupancy'=>$occupancy,'quantities'=>array_map('intval',$q),'extras'=>$clean,'selections'=>array_map('intval',$selections),'booking_mode'=>$booking_mode,'group_size'=>$group_size,'tier_id'=>$tier_id,'package_pricing_apply'=>$package_apply,'booking_taxonomy'=>$modes,'travel_season'=>$season,'traveller_nationalities'=>$passport,'traveller_genders'=>$genders,'booking_intent'=>$intent,'age_policy_receipt'=>$age_receipt,'policy_rate_selection_receipt'=>$policyRateReceipt];
+ if($source==='rate'&&get_post_meta($rate,'_mad4b_package_market_scope_v1',false)!==[]){
+  if(!function_exists('shared_product_package_market_scope_review')||!function_exists('shared_product_market_current_context'))return new WP_Error('booking_v2_package_market_provider_missing');
+  $scope=shared_product_package_market_scope_review($rate,$validated+['explicit_passport_list'=>array_key_exists('traveller_nationalities',$payload)],shared_product_market_current_context());
+  if(is_wp_error($scope))return $scope;
+  $validated['package_market_scope_review']=$scope;
+ }
+ return $validated;
 }
 
 
@@ -475,5 +482,14 @@ function shared_product_booking_v2_preview($payload) {
   }
  }
  $mad4b_lm_quote=['schema_version'=>2,'tour_id'=>$c['tour_id'],'currency'=>$currency,'total'=>round($sum,2),'lines'=>$lines,'availability_status'=>'not_checked_price_only','inventory_required_for_price'=>false,'checkout_ready'=>false,'status'=>'preview_only_not_cart_authority','schedule_decision'=>$eligibility??null,'age_policy_receipt'=>$c['age_policy_receipt'],'policy_rate_selection_receipt'=>$c['policy_rate_selection_receipt']??null];
-  return function_exists('shared_product_last_minute_quote_adjust_v1') ? shared_product_last_minute_quote_adjust_v1($mad4b_lm_quote,$c) : $mad4b_lm_quote;
+  $final=function_exists('shared_product_last_minute_quote_adjust_v1') ? shared_product_last_minute_quote_adjust_v1($mad4b_lm_quote,$c) : $mad4b_lm_quote;
+ if(is_wp_error($final))return $final;
+ if(isset($c['package_market_scope_review'])||get_post_meta($c['rate_id'],'_mad4b_package_market_scope_v1',false)!==[]){
+  if(!function_exists('shared_product_package_market_scope_review')||!function_exists('shared_product_package_market_quote_review'))return new WP_Error('booking_v2_package_market_provider_missing');
+  $scope=shared_product_package_market_scope_review($c['rate_id'],$c+['explicit_passport_list'=>array_key_exists('traveller_nationalities',$payload)],shared_product_market_current_context());
+  if(is_wp_error($scope))return $scope;
+  if($scope!==($c['package_market_scope_review']??null))return new WP_Error('booking_v2_package_market_scope_changed');
+  return shared_product_package_market_quote_review($scope,$final);
+ }
+ return $final;
 }

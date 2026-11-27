@@ -245,3 +245,46 @@ function shared_product_market_composed_net_review(int $tour,?int $rate,string $
  if($rules!==shared_product_market_price_rules()||$p!==MAD4B_SCP_Market_Profiles::approved($profile))return new WP_Error('market_composed_net_source_changed');
  return ['contract'=>'mad4b.package-market-net-scenario.v1','tour_id'=>$tour,'rate_id'=>$rate,'profile_id'=>$profile,'profile_revision'=>$p['revision'],'site_uuid'=>$p['site_uuid'],'market_country'=>$p['country'],'market_language'=>$p['language'],'nationality'=>$nationality,'adults'=>$adults,'currency'=>$currency,'cohort_net_minor'=>$net_minor,'market_rule_target_id'=>$receipt['target_id'],'market_rule_sha256'=>hash('sha256',wp_json_encode([$p,$receipt,$rules])),'market_policy_matches'=>true,'scenario_only'=>true,'actual_passports_verified'=>false,'rate_generation_ready'=>false,'checkout_ready'=>false];
 }
+
+
+/** Restriction-only scope for a future composed Rate; absence preserves legacy Rates.
+ * This is not a commercial approval or a writer. The caller supplies validated
+ * Booking v2 context and the actual server-side Market Profile, not client claims.
+ */
+function shared_product_package_market_scope_review(int $rate,array $booking,array $market):array|WP_Error {
+ $rows=get_post_meta($rate,'_mad4b_package_market_scope_v1',false);
+ if($rows===[])return ['restricted'=>false];
+ if(!is_array($rows)||count($rows)!==1||!is_array($rows[0]))return new WP_Error('booking_v2_package_market_scope_invalid');
+ $s=$rows[0];
+ $required=['contract','rate_id','tour_id','package_id','departure','market_profile_id','profile_revision','site_uuid','nationality','currency','net_person_minor','candidate_sha256','expires_epoch'];
+ if(array_diff(array_keys($s),$required)||array_diff($required,array_keys($s))||$s['contract']!=='mad4b.package-market-rate-scope.v1'||$s['rate_id']!==$rate||!is_int($s['tour_id'])||$s['tour_id']<1||!is_int($s['package_id'])||$s['package_id']<1||!is_string($s['departure'])||!preg_match('/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/D',$s['departure'])||!is_string($s['market_profile_id'])||!preg_match('/^[a-z0-9_-]{1,100}$/D',$s['market_profile_id'])||!is_int($s['profile_revision'])||$s['profile_revision']<1||!is_string($s['site_uuid'])||$s['site_uuid']===''||!is_string($s['nationality'])||!preg_match('/^[A-Z]{2}$/D',$s['nationality'])||!in_array($s['currency'],['USD','EGP','EUR','GBP'],true)||!is_string($s['candidate_sha256'])||!preg_match('/^[a-f0-9]{64}$/D',$s['candidate_sha256'])||!is_int($s['expires_epoch'])||$s['expires_epoch']<=time())return new WP_Error('booking_v2_package_market_scope_invalid_or_expired');
+ $prices=$s['net_person_minor'];
+ if(!is_array($prices)||count($prices)!==3||array_diff(array_keys($prices),['single','double','triple']))return new WP_Error('booking_v2_package_market_prices_invalid');
+ foreach($prices as $price)if(!is_int($price)||$price<1||$price>1000000000)return new WP_Error('booking_v2_package_market_prices_invalid');
+ if(get_post_type($rate)!=='tour-rates'||get_post_status($rate)!=='publish'||(string)get_post_meta($rate,'related_tour_id',true)!==(string)$s['tour_id']||(string)get_post_meta($rate,'related_package_term_id',true)!==(string)$s['package_id'])return new WP_Error('booking_v2_package_market_rate_scope_changed');
+ if(($booking['tour_id']??null)!==$s['tour_id']||($booking['travel_date']??null)!==$s['departure']||($booking['selections']['package_term_id']??null)!==$s['package_id'])return new WP_Error('booking_v2_package_market_departure_or_tier_mismatch');
+ if(!in_array($booking['booking_intent']??null,['quote','inquiry'],true))return new WP_Error('booking_v2_package_market_booking_not_certified');
+ $count=$booking['quantities']['persons']??null;$occupancy=$booking['occupancy']??null;
+ if(!is_int($count)||!in_array($count,[1,2,3],true)||$occupancy!==[1=>'single',2=>'double',3=>'triple'][$count]||array_diff(array_keys($booking['quantities']),['persons']))return new WP_Error('booking_v2_package_market_occupancy_mismatch');
+ $age=$booking['age_policy_receipt']??null;
+ if(!is_array($age)||($age['children']??null)!==0||($age['infants']??null)!==0||($age['stay_children']??null)!==0||($age['product_id']??null)!==$s['tour_id']||($age['rate_id']??null)!==$rate||($age['age_pricing_status']??null)!=='not_required')return new WP_Error('booking_v2_package_market_adult_scope_required');
+ $passports=$booking['traveller_nationalities']??null;
+ if(($booking['explicit_passport_list']??false)!==true||!is_array($passports)||!array_is_list($passports)||count($passports)!==$count||array_unique($passports)!==[$s['nationality']])return new WP_Error('booking_v2_package_market_nationality_mismatch');
+ if(!in_array($market['status']??null,['explicit_site_approved_market','auto_matched_site_approved_market'],true)||($market['profile_id']??null)!==$s['market_profile_id']||($market['profile_revision']??null)!==$s['profile_revision']||($market['site_uuid']??null)!==$s['site_uuid'])return new WP_Error('booking_v2_package_market_profile_mismatch');
+ if(!empty($booking['extras'])||!empty($booking['package_pricing_apply'])||!empty($booking['tier_id'])||array_diff(array_keys($booking['selections']),['package_term_id','season_term_id']))return new WP_Error('booking_v2_package_market_additional_scope_unqualified');
+ $market['nationality']=$s['nationality'];$market['nationality_source']=$count===1?'self_declared_passenger_list':'self_declared_passenger_list_all_same';
+ $net=$prices[$occupancy]*$count;
+ $native=shared_product_market_price_apply($s['tour_id'],$rate,$net/100,$s['currency'],$market,$count);
+ if(is_wp_error($native))return $native;
+ $receipt=$native['receipt']??[];
+ if(($native['applied']??false)!==true||($receipt['nationality_scope']??null)!==$s['nationality']||($receipt['market_profile_id']??null)!==$s['market_profile_id']||($receipt['market_revision']??null)!==$s['profile_revision']||(float)($receipt['percent']??0)!==100.0||(int)round((float)$native['amount']*100)!==$net)return new WP_Error('booking_v2_package_market_rule_changed');
+ return ['restricted'=>true,'scope_sha256'=>hash('sha256',wp_json_encode($s)),'candidate_sha256'=>$s['candidate_sha256'],'market_profile_id'=>$s['market_profile_id'],'nationality'=>$s['nationality'],'currency'=>$s['currency'],'net_minor'=>$net,'checkout_ready'=>false];
+}
+/** Reject price changes from native strategy, rounding, FX or later modifiers. */
+function shared_product_package_market_quote_review(array $scope,array $quote):array|WP_Error {
+ if(($scope['restricted']??false)!==true)return $quote;
+ $amount=$quote['total']??null;$lines=$quote['lines']??null;
+ if(($quote['currency']??null)!==$scope['currency']||!is_numeric($amount)||!is_finite((float)$amount)||(int)round((float)$amount*100)!==$scope['net_minor']||!is_array($lines)||count($lines)!==1||($lines[0]['kind']??null)!=='base'||!is_numeric($lines[0]['amount']??null)||(int)round((float)$lines[0]['amount']*100)!==$scope['net_minor']||($quote['checkout_ready']??null)!==false)return new WP_Error('booking_v2_package_market_composed_price_changed');
+ $quote['package_market_scope_review']=$scope;
+ return $quote;
+}
