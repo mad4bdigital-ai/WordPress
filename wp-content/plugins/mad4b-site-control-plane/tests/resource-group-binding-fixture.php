@@ -755,6 +755,15 @@ try {
   check(is_wp_error(MAD4B_SCP_Database_Transaction_Guard::observe_owned_transaction($bad)),'altered isolation lease rejected');
   $read=MAD4B_SCP_Resource_Registry::inspect_owned_custom_post_meta('fixture_tours:'.$tour,$lease,'fixture_custom',false,null,true);
   check(($read['range_lock_observation']['state']??null)==='INDEXED_LOCKING_READ_COMPLETED'&&$read['range_lock_observation']['storage_row_identity_sha256']===$activityCustomIdentity['storage_row_identity_sha256']&&!$read['range_lock_observation']['authorizing'],'registry locks discovered index and binds original row identity');
+  check($read['range_lock_observation']['core_shadow_absent_under_lock']&&$read['range_lock_observation']['post_identity_locking_read'],'custom locking read protects resource and core metadata namespace');
+  $postBlocked=$lockReader->query($lockReader->prepare("UPDATE {$wpdb->posts} SET post_type=%s WHERE ID=%d",'fixture_rates',$tour));
+  check($postBlocked===false&&stripos($lockReader->last_error,'lock wait timeout')!==false,'competing resource type change blocked');
+  check($lockReader->query('START TRANSACTION')!==false,'core shadow contender starts');
+  try {
+   $shadow=$lockReader->query($lockReader->prepare("INSERT INTO {$wpdb->postmeta} (post_id,meta_key,meta_value) VALUES (%d,%s,%s)",$tour,'FIXTURE_CUSTOM','fixture shadow'));
+   check($shadow===false&&stripos($lockReader->last_error,'lock wait timeout')!==false,'competing core shadow insert blocked during custom lock');
+  } finally {$lockReader->query('ROLLBACK');}
+
   $blocked=$lockReader->query($lockReader->prepare('UPDATE `'.$lockTable.'` SET fixture_custom=%s WHERE meta_ID=%d','fixture contender',$customMid));
   check($blocked===false&&stripos($lockReader->last_error,'lock wait timeout')!==false,'registry locking read blocks competing row update');
   check($lockReader->query('START TRANSACTION')!==false,'explicit isolation contender begins');
@@ -763,6 +772,17 @@ try {
    check($dup===false&&stripos($lockReader->last_error,'lock wait timeout')!==false,'registry locking read prevents duplicate insert under explicit isolation');
   } finally {$lockReader->query('ROLLBACK');}
  } finally {check(MAD4B_SCP_Database_Transaction_Guard::rollback($lease)===true,'explicit guard rollback releases lock');}
+ check($wpdb->insert($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom','meta_value'=>'fixture shadow'])===1,'existing core shadow fixture created');
+ $shadowMid=$wpdb->insert_id;
+ $lease=MAD4B_SCP_Database_Transaction_Guard::begin('fixture_shadow_cardinality',['outbox'],true,'REPEATABLE READ');
+ check(!is_wp_error($lease),'shadow review transaction begins');
+ try {
+  $shadowReview=MAD4B_SCP_Resource_Registry::inspect_owned_custom_post_meta('fixture_tours:'.$tour,$lease,'fixture_custom',false,null,true);
+  check(!isset($shadowReview['range_lock_observation']),'existing overlapping core storage refuses locking qualification');
+ } finally {check(MAD4B_SCP_Database_Transaction_Guard::rollback($lease)===true,'shadow review transaction rolled back');}
+ check($wpdb->delete($wpdb->postmeta,['meta_id'=>$shadowMid])===1,'synthetic shadow removed');
+ wp_cache_delete($tour,'post_meta');
+
  $lease=MAD4B_SCP_Database_Transaction_Guard::begin('fixture_default_cardinality',['outbox'],true);
  check(!is_wp_error($lease),'default transaction still available');
  try {

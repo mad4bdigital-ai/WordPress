@@ -505,7 +505,19 @@ final class MAD4B_SCP_Resource_Registry {
 		try{
 			$o=self::native_custom_post_owner($m[1]);
 			if(!$o||!post_type_exists($m[1])||!is_array($o->fields)||!$o->fields||count($o->fields)>198)return $hold;
-			$post=$wpdb->get_row($wpdb->prepare("SELECT ID,post_type FROM {$wpdb->posts} WHERE ID=%d",(int)$m[2]),ARRAY_A);
+            // Protect the resource identity and the ordinary metadata namespace
+            // before taking the custom-table range lock. No mutation is performed.
+            $coreIndex=null;
+            if($lock){
+                if(!current_user_can('read_post',(int)$m[2])||!is_callable(['MAD4B_SCP_Schema','wordpress_resource_storage_status'])||empty(MAD4B_SCP_Schema::wordpress_resource_storage_status()['ready']))return $hold;
+                $indexes=$wpdb->get_results("SHOW INDEX FROM `{$wpdb->postmeta}`",ARRAY_A);
+                if($wpdb->last_error||!is_array($indexes))return $hold;
+                foreach($indexes as $i)if((int)$i['Seq_in_index']===1&&$i['Column_name']==='post_id'&&$i['Sub_part']===null&&
+                    strtoupper($i['Index_type'])==='BTREE'&&strtoupper($i['Ignored']??'NO')==='NO'&&strtoupper($i['Visible']??'YES')==='YES'&&
+                    is_string($i['Key_name'])&&preg_match('/^[A-Za-z0-9_]{1,64}$/D',$i['Key_name'])){$coreIndex=$i['Key_name'];break;}
+                if($coreIndex===null)return $hold;
+            }
+            $post=$wpdb->get_row($wpdb->prepare("SELECT ID,post_type FROM {$wpdb->posts} WHERE ID=%d".($lock?' FOR UPDATE':''),(int)$m[2]),ARRAY_A);
 			if($wpdb->last_error||($post['post_type']??null)!==$m[1]||(string)($post['ID']??'')!==$m[2])return $hold;
 			$db=$o->db;
 			if(!is_object($db)||get_class($db)!=='Jet_Engine\\CPT\\Custom_Tables\\DB'||
@@ -520,6 +532,11 @@ final class MAD4B_SCP_Resource_Registry {
 				$fields[$f]=true;
 			}
 			if($field!==null&&!isset($fields[$field]))return $hold;
+            if($lock){
+                // Native collation is intentional: even a case alias is an overlapping store.
+                $shadow=$wpdb->get_results($wpdb->prepare("SELECT meta_id FROM `{$wpdb->postmeta}` FORCE INDEX (`{$coreIndex}`) WHERE post_id=%d AND meta_key=%s LIMIT 1 FOR UPDATE",(int)$m[2],$field),ARRAY_A);
+                if($wpdb->last_error||!is_array($shadow)||$shadow||is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
+            }
 			$lookup=false;$lockIndex=null;
 			foreach($spec['indexes'] as $i)if((int)$i['Seq_in_index']===1&&$i['Column_name']==='object_ID'&&$i['Sub_part']===null&&
 				strtoupper($i['Index_type'])==='BTREE'&&strtoupper($i['Ignored']??'NO')==='NO'&&strtoupper($i['Visible']??'YES')==='YES'){
@@ -563,7 +580,9 @@ final class MAD4B_SCP_Resource_Registry {
 				if(self::native_custom_post_owner($m[1])!==$o||is_wp_error($guard::observe_owned_transaction($lease)))return $hold;
 				$out['range_lock_observation']=['state'=>'INDEXED_LOCKING_READ_COMPLETED','requested_isolation'=>'REPEATABLE READ',
 					'storage_row_identity_sha256'=>self::digest([$id,$table,$fields,$db->schema,$c,(string)$rows[0]['meta_ID']]),
-					'index_sha256'=>self::digest($lockIndex),'row_count'=>1,'authorizing'=>false,'mutation_qualified'=>false];
+					'index_sha256'=>self::digest($lockIndex),'core_index_sha256'=>self::digest($coreIndex),
+                    'core_shadow_absent_under_lock'=>true,'post_identity_locking_read'=>true,
+                    'row_count'=>1,'authorizing'=>false,'mutation_qualified'=>false];
 			}
 			if($inventory&&$parity!==null&&self::reviewable_metadata_key($parity['key']??null)&&
 				isset($fields[$parity['key']])&&is_string($parity['value']??null)){
