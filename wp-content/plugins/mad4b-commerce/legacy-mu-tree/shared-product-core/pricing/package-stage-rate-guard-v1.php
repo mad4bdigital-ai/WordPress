@@ -264,6 +264,10 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
                 $ctx=['tour_id'=>$tour,'stage_key'=>$saved['stage_key']??'','kind'=>$kind,'currency'=>$receipt['currency']??'','service_date'=>$date,'last_service_date'=>$last,'adults'=>$adults,'children'=>0,'infants'=>0,'vessel_id'=>(int)($saved['selected_vessel_id']??0),'cabin_unit_id'=>(int)($saved['selected_cabin_unit_id']??0),'cruise_program'=>$saved['cruise_program']??null,'train_id'=>(int)($saved['selected_train_id']??0),'train_number'=>(string)($saved['selected_train_number']??''),'cabin_class'=>$saved['selected_train_cabin_class']??'','boarding_station_id'=>$ref['segment']['boarding_station_id']??0,'arrival_station_id'=>$ref['segment']['arrival_station_id']??0];
                 $selected=array_replace($saved,['supplier_cost_receipt'=>$receipt]);
                 $supplier=MAD4B_Package_Company_Supplier_V1::resolve($tour,$original,$selected);
+                if($kind==='cruise'){
+                    $assignment=self::nonHotelAssignmentReview($tour,$tier,$original,$saved,$from,$to);
+                    $ctx['assignment_evidence_sha256']=$assignment['evidence_sha256']??null;
+                }
                 $ctx['source_evidence_sha256']=hash('sha256',wp_json_encode([$ref,$supplier,$tier]));
                 $verification=MAD4B_Package_Cost_Receipt_Gate_V1::validate($receipt,$ctx);
                 $row['receipt_blockers']=$verification['blockers']??['receipt_verification_unavailable'];
@@ -271,6 +275,10 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
                 // New commercial proofs must reconcile the exact dated rail unit amount and stock quantity.
                 if($kind==='sleeper_train'&&($includeApprovalContext||isset($receipt['commercial_approval']))) {
                     foreach(self::railReceiptSourceBlockers($receipt,$ref) as $reason)$row['receipt_blockers'][]=$reason;
+                    if($includeApprovalContext)$row['approval_context']=$ctx;
+                }
+                if($kind==='cruise'){
+                    foreach(self::cruiseReceiptSourceBlockers($receipt,$ref,$ctx,$assignment) as $reason)$row['receipt_blockers'][]=$reason;
                     if($includeApprovalContext)$row['approval_context']=$ctx;
                 }
                 $row['receipt_qualified']=($verification['qualified']??false)===true&&!$row['receipt_blockers'];
@@ -281,6 +289,20 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
         }
         $out['blockers']=array_values(array_unique($out['blockers']));
         return $out;
+    }
+    private static function cruiseReceiptSourceBlockers(array $receipt,array $ref,array $ctx,array $assignment):array {
+        $errors=[];$rate=$ref['dated_rate_evidence']??[];$unit=$ref['unit_reference']??[];
+        if(($ref['status']??null)!=='cruise_dated_acquisition_reference_only'||($ref['date_coverage_verified']??false)!==true||!is_int($rate['rate_id']??null)||($receipt['rate_id']??null)!==$rate['rate_id'])$errors[]='cruise_receipt_dated_rate_mismatch';
+        if(($assignment['verified']??false)!==true||($ref['schedule_confirmed']??false)!==true)$errors[]='cruise_receipt_sailing_unverified';
+        if(($receipt['cabin_unit_id']??0)!==($ctx['cabin_unit_id']??0)||($ctx['cabin_unit_id']??0)<1||($receipt['cabin_count']??null)!==1)$errors[]='cruise_receipt_cabin_scope_mismatch';
+        if(($receipt['currency']??null)!==($ref['currency']??null)||($receipt['basis']??null)!==($unit['price_unit']??null))$errors[]='cruise_receipt_unit_basis_mismatch';
+        $amount=$rate['raw_unit_amount']??null;$minor=null;
+        if(is_string($amount)&&preg_match('/^([0-9]{1,7})(?:\.([0-9]{1,2}))?$/D',$amount,$m))$minor=(int)$m[1]*100+(int)str_pad($m[2]??'',2,'0');
+        if($minor===null||$minor!==($receipt['cost_minor']??null))$errors[]='cruise_receipt_unit_amount_mismatch';
+        if(($rate['rate_board_matched']??false)!==true||MAD4B_Package_Cost_Receipt_Gate_V1::boardCode($rate['board_type']??'')!=='FB'||($receipt['meal_plan']??null)!=='FB')$errors[]='cruise_receipt_board_mismatch';
+        $stock=$receipt['availability']??[];
+        if(($stock['quantity_unit']??null)!=='cabin'||!is_int($stock['available_quantity']??null)||$stock['available_quantity']<1)$errors[]='cruise_receipt_stock_quantity_unverified';
+        return $errors;
     }
     private static function railReceiptSourceBlockers(array $receipt,array $ref):array {
         $errors=[];$unit=$ref['unit_reference']??[];

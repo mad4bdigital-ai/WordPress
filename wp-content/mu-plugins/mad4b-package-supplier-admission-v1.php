@@ -229,7 +229,7 @@ final class MAD4B_Package_Supplier_Admission_V1 {
         $service=(new DateTimeImmutable($departure,new DateTimeZone('UTC')))->modify('+'.($saved['source_day_start']-1).' days')->format('Y-m-d');
         $candidate=self::receiptCollectionCandidate($saved,$receipt,$service);if(is_wp_error($candidate))return $candidate;
         $cohort=[1=>'single',2=>'double',3=>'triple'][$adults];$kind=$original['lodging_kind'];
-        if($approvalRequest&&!in_array($kind,['hotel','resort','sleeper_train'],true))return new WP_Error('commercial_receipt_request_kind_pending');
+        if($approvalRequest&&!in_array($kind,['hotel','resort','sleeper_train','cruise'],true))return new WP_Error('commercial_receipt_request_kind_pending');
         if(in_array($kind,['hotel','resort'],true)){
             $property=(int)($saved['selected_property_id']??0);$units=array_values(array_map('absint',(array)($saved['bookable_unit_ids']??[])));
             if(!$property||!current_user_can('edit_post',$property)||!function_exists('BookingExperience'.chr(92).'tour_stay_source_property_eligible')||!\BookingExperience\tour_stay_source_property_eligible(0,$property,$tier))return new WP_Error('stay_intake_property_scope_invalid');
@@ -246,9 +246,9 @@ final class MAD4B_Package_Supplier_Admission_V1 {
             // Only an unsigned proposed receipt passing every non-signature check is exportable.
             // This branch never returns an intake preview or candidate for persistence.
             $ctx=$row['approval_context']??null;$blockers=$row['blockers']??$row['receipt_blockers']??[];
-            if($kind==='sleeper_train')foreach($review['blockers']??[] as $reason)if(str_starts_with($reason,$cohort.':')&&substr($reason,strlen($cohort)+1)!=='receipt_signed_authority_unverified')$blockers[]=substr($reason,strlen($cohort)+1);
+            if(in_array($kind,['sleeper_train','cruise'],true))foreach($review['blockers']??[] as $reason)if(str_starts_with($reason,$cohort.':')&&substr($reason,strlen($cohort)+1)!=='receipt_signed_authority_unverified')$blockers[]=substr($reason,strlen($cohort)+1);
             if(!is_array($ctx)||$blockers!==['receipt_signed_authority_unverified'])return new WP_Error('commercial_receipt_request_source_unqualified','Native source review failed',['blockers'=>$blockers]);
-            if($kind==='sleeper_train'){
+            if(in_array($kind,['sleeper_train','cruise'],true)){
                 $rate=$receipt['rate_id']??0;if(!$rate||!current_user_can('edit_post',$rate))return new WP_Error('commercial_receipt_request_rate_forbidden');
             }else{
             $rate=$ctx['rate_id']??0;if(!$rate||!current_user_can('edit_post',$rate))return new WP_Error('commercial_receipt_request_rate_forbidden');
