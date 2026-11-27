@@ -67,6 +67,32 @@ final class MAD4B_Rate_Planner {
   $reference=$direct??($rateChoices[0]??null);if(!$reference&&is_numeric($amount)&&(float)$amount>0&&isset(get_woocommerce_currencies()[$currency])&&$basis!=='per_person')$reference=['id'=>$tour,'amount'=>(string)$amount,'currency'=>$currency];if($reference)return ['kind'=>'held_reference','id'=>$reference['id'],'amount'=>$reference['amount'],'currency'=>$reference['currency'],'factors'=>[],'source_review'=>$rateError??($basis!=='per_person'?'price_unit_model_requires_review':$decision->get_error_code()),'reference_only'=>true];
   return ['kind'=>'missing','amount'=>null,'currency'=>null,'factors'=>[],'source_review'=>$decision->get_error_code()];
  }
+ /** Consume only the original approved-price provider output; this is not an approval issuer. */
+ public static function approvedPackagePrice($approved,int $tour,int $tier,array $window,array $stageReview,array $policy):array|WP_Error {
+  if(!is_array($approved))return new WP_Error('package_approved_composition_provider_missing');
+  if(($stageReview['ready']??null)!==true||($stageReview['applies']??null)!==true||!empty($stageReview['blockers'])||!is_string($stageReview['source_digest']??null)||!preg_match('/^[a-f0-9]{64}$/D',$stageReview['source_digest']))return new WP_Error('package_stage_source_incomplete');
+  if(($approved['contract']??null)!=='mad4b.package-approved-price-composition.v1'||($approved['cost_receipts_verified']??null)!==true||($approved['profit_policy_verified']??null)!==true||($approved['complete_component_coverage']??null)!==true||($approved['commercial_fx_verified']??null)!==true||($approved['tax_policy_verified']??null)!==true||($approved['price_basis']??null)!=='net_exclusive_tax'||!is_string($approved['approval_ref']??null)||trim($approved['approval_ref'])==='')return new WP_Error('package_composition_evidence_incomplete');
+  if(($approved['origin']??null)!==home_url('/')||($approved['tour_id']??null)!==$tour||($approved['package_id']??null)!==$tier||!self::date($window['from']??null)||!self::date($window['to']??null)||$window['from']>$window['to']||($approved['valid_from']??null)!==$window['from']||($approved['valid_to']??null)!==$window['to']||($approved['season_id']??null)!==($window['season_id']??0)||($approved['source_digest']??null)!==$stageReview['source_digest']||($policy['status']??null)!=='resolved'||!is_string($policy['digest']??null)||($approved['commerce_policy_digest']??null)!==$policy['digest'])return new WP_Error('package_composition_scope_mismatch');
+  if(!class_exists('MAD4B_Company_Global_Profit_V1',false))return new WP_Error('package_company_profit_provider_missing');
+  $profit=MAD4B_Company_Global_Profit_V1::current();if(is_wp_error($profit))return $profit;
+  if(($approved['profit_policy_sha256']??null)!==hash('sha256',wp_json_encode($profit)))return new WP_Error('package_composition_profit_policy_changed');
+  $currency=$approved['currency']??null;$cohorts=$approved['occupancy_costs']??null;
+  if(!in_array($currency,['USD','EGP','EUR','GBP'],true)||!is_array($cohorts)||array_diff(array_keys($cohorts),['single','double','triple'])||count($cohorts)!==3)return new WP_Error('package_composition_occupancy_costs_missing');
+  $prices=[];$proof=[];
+  foreach(['single'=>1,'double'=>2,'triple'=>3] as $key=>$adults){
+   $row=$cohorts[$key]??null;$cost=$row['total_cost_minor']??null;
+   if(!is_array($row)||($row['adults']??null)!==$adults||($row['children']??null)!==0||($row['infants']??null)!==0||!is_int($cost)||$cost<1||$cost>1000000000||!is_string($row['composition_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$row['composition_sha256']))return new WP_Error('package_composition_occupancy_cost_invalid');
+   $q=MAD4B_Company_Global_Profit_V1::preview($cost,$currency);if(is_wp_error($q)||($q['policy']??null)!==$profit)return new WP_Error('package_composition_profit_recheck_failed');
+   // Round up per-person net once after applying profit to the entire cohort cost.
+   $prices[$key]=intdiv($q['indicative_selling_price_minor']+$adults-1,$adults);$proof[$key]=$row['composition_sha256'];
+  }
+  if(count(array_unique($proof))!==3)return new WP_Error('package_composition_occupancy_evidence_reused');
+  $base=$prices['double'];$amount=number_format($base/100,2,'.','');$factors=[];
+  foreach($prices as $key=>$minor){$factor=number_format($minor/$base,4,'.','');if((float)$factor<=0||(float)$factor>100||number_format((float)$amount*(float)$factor,2,'.','')!==number_format($minor/100,2,'.',''))return new WP_Error('package_composition_native_factor_precision_conflict');$factors[$key]=$factor;}
+  // The provider must attest the exact values actually representable by native Rate Generation.
+  if(($approved['amount']??null)!==$amount||($approved['factors']??null)!==$factors)return new WP_Error('package_composition_price_arithmetic_mismatch');
+  return ['amount'=>$amount,'currency'=>$currency,'factors'=>$factors,'net_person_minor'=>$prices,'composition_digest'=>hash('sha256',wp_json_encode($approved))];
+ }
  public static function plan(array $options):array|WP_Error {
   if(!self::allowed())return new WP_Error('rate_plan_permission_denied');$o=self::options($options);if(is_wp_error($o))return $o;
   if(!function_exists('mad4b_rate_authoring_enabled')||!mad4b_rate_authoring_enabled())return new WP_Error('rate_plan_authoring_disabled');
@@ -157,23 +183,8 @@ final class MAD4B_Rate_Planner {
        if($stageReview['ready']){
           $approved=apply_filters('mad4b/package_rate_generator/approved_price',null,
              $tour,(int)$package,$w,$stageReview,$policy);
-          $valid=is_array($approved) &&
-             ($approved['contract']??'')==='mad4b.package-approved-price-composition.v1' &&
-             !empty($approved['cost_receipts_verified']) &&
-             !empty($approved['profit_policy_verified']) &&
-             ($approved['source_digest']??'')===$stageReview['source_digest'] &&
-             is_numeric($approved['amount']??null) &&
-             (float)$approved['amount']>0 &&
-             preg_match('/^[A-Z]{3}$/D',(string)($approved['currency']??'')) &&
-             is_array($approved['factors']??null) &&
-             count(array_intersect(['single','double','triple'],array_keys($approved['factors'])))===3;
-          if($valid){
-             foreach(['single','double','triple'] as $occupancy){
-                $factor=$approved['factors'][$occupancy];
-                if(!is_numeric($factor)||(float)$factor<=0||(float)$factor>100)
-                   $valid=false;
-             }
-          }
+          $verified=self::approvedPackagePrice($approved,$tour,(int)$package,$w,$stageReview,$policy);
+          $valid=!is_wp_error($verified);
           if($valid){
              $c['input']=['kind'=>'tour','parent_id'=>$tour,
                 'amount'=>(string)$approved['amount'],
@@ -190,12 +201,14 @@ final class MAD4B_Rate_Planner {
                 'source_digest'=>$stageReview['source_digest'],
                 'cost_receipts_verified'=>true,
                 'profit_policy_verified'=>true,
-                'amount'=>$approved['amount'],'currency'=>$approved['currency']];
+                'composition_digest'=>$verified['composition_digest'],
+                'amount'=>$verified['amount'],'currency'=>$verified['currency']];
           }else{
              $c['reasons'][]='package_approved_cost_plus_profit_quote_missing';
+             $c['reasons'][]=$verified->get_error_code();
              $c['input']=null;$c['state']='proposal';
              self::issue($p,$tour,'package_cost_composition_missing',
-                'Package stage evidence may be ready, but no verified cost-plus-profit price receipt is available. Old published Rate prices cannot seed a replacement.',
+                'Package price composition: '.$verified->get_error_code().'. Old published Rate prices cannot seed a replacement.',
                 $key,'pricing','high',$key);
           }
        }
@@ -217,7 +230,7 @@ final class MAD4B_Rate_Planner {
      // Preserve the original non-Package evidence digest and Rate identities.
      $digestInput=[$c['identity'],$source,$policy,$c['assignment'],
         $c['existing_ids'],$c['overlap_ids']];
-     if(isset($c['package_stage_review']))$digestInput[]=$c['package_stage_review'];
+     if(isset($c['package_stage_review'])){$digestInput[]=$c['package_stage_review'];$digestInput[]=$c['source']['composition_digest']??null;$digestInput[]=$c['input'];$digestInput[]=$c['reasons'];}
      $c['evidence_digest']=hash('sha256',wp_json_encode($digestInput));
      $p['candidates'][]=$c;
     }
