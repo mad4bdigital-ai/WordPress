@@ -1,0 +1,14 @@
+[
+  {
+    "path": "wp-content/mu-plugins/mad4b-itinerary-transport-pricing-inspector-v1.php",
+    "live_sha256": "7ca69162c2ab311c8ee51dbf0b8b34eca72eed4f80f163fe8723f163844f2129",
+    "historical_git_object_verified": false,
+    "candidate_sha256": "4591c113330e074c53649c24191e411ec318f710505d65dcb91fb7af9fe16274"
+  },
+  {
+    "path": "wp-content/mu-plugins/mad4b-itinerary-transport-pricing-inspector-v1.js",
+    "live_sha256": "d26f5541ad2bf8494fb3c375bf95dbbc18872ddb6653e5d4b7353e02386d3835",
+    "historical_git_object_verified": false,
+    "candidate_sha256": "d26f5541ad2bf8494fb3c375bf95dbbc18872ddb6653e5d4b7353e02386d3835"
+  }
+]

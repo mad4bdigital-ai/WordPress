@@ -1,0 +1,3 @@
+# Original itinerary transport pricing inspector recovery
+
+Restore the original observed live inspector and JS dependency. Reuse the existing pricing-page context, enforce permission on the canonical itinerary owner before projecting candidate costs, distinguish unavailable model from unselected tier, and require the asset before enqueue. Fourteen isolated assertions passed with actual itinerary source and fixture candidate provider; PHP and JS syntax passed. Existing request-party authorization and vehicle capacity policy retained, not newly end-to-end certified. Historical Git lineage not verified; original and candidate hashes recorded. No live writes, deployment or browser acceptance.
