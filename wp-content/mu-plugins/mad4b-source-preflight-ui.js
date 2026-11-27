@@ -8,7 +8,13 @@
         if (rows.length > 1000 || rows.some(([name, count]) => !name || !Number.isSafeInteger(count) || count < 1) ||
             !Number.isSafeInteger(review.total) || rows.reduce((sum, [, count]) => sum + count, 0) !== review.total)
             return 'Awaiting current component review';
-        return rows.length ? rows.map(([name, count]) => name + ': ' + count).join(' | ') : 'No differences in this observation';
+        let text = rows.length ? rows.map(([name, count]) => name + ': ' + count).join(' | ') : 'No differences in this observation';
+        const p = review.progress;
+        if (p && p.review_only === true && p.authorizing === false &&
+            ['unchanged','changed','new','no_longer_different','previous_total'].every(k => Number.isSafeInteger(p[k]) && p[k]>=0 && p[k]<=12000) &&
+            p.unchanged+p.changed+p.new===review.total && p.unchanged+p.changed+p.no_longer_different===p.previous_total)
+            text += ' | Since previous observation: unchanged '+p.unchanged+', changed '+p.changed+', new '+p.new+', no longer different '+p.no_longer_different+' (not approval)';
+        return text;
     }
     function fields(view) {
         if (!view || view.contract !== 'mad4b.release-source-presentation.v1' ||

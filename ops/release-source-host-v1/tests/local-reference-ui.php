@@ -12,3 +12,10 @@ ck(is_wp_error($c::validate_selection('github_candidate',$ref)),'legacy GitHub b
 $GLOBALS['fixture']=['contract'=>'mad4b.release-source-request.v1','type'=>'local_integration','reference'=>$ref,'site_uuid'=>'fixture','profile_digest'=>'fixture-profile'];
 $r=$c::check($sha);ck(!$r['preflight_ready']&&!$r['authorizing']&&$r['blockers']===['historical_source_comparison_only'],'historical reference never passes signed preflight');
 $catalog=['contract'=>'mad4b.local-source-branch-catalog.v1','observation_only'=>true,'authorizing'=>false,'observed_at'=>time(),'branches'=>[['reference'=>$ref,'head'=>$sha]]];ck($c::validate_branch_catalog($catalog,time())['branches']===[],'branch catalog cannot contain historical selectors');
+
+function wp_json_encode($v,$f=0){return json_encode($v,$f);}
+$req=$GLOBALS['fixture'];ksort($req,SORT_STRING);$plan=str_repeat('b',64);$now=time();
+$row=['contract'=>'mad4b.source-component-review.v1','observation_only'=>true,'authorizing'=>false,'commit'=>$sha,'request_sha'=>hash('sha256',wp_json_encode($req,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)."\n"),'observed_at'=>$now,'components'=>['mu'=>3],'total'=>3,'reconciliation_plan_sha256'=>$plan,'progress'=>['unchanged'=>1,'changed'=>1,'new'=>1,'no_longer_different'=>1,'previous_total'=>3,'previous_plan_sha256'=>$plan,'review_only'=>true,'authorizing'=>false]];
+$view=$c::validate_component_observation($row,'reconciliation',$req,$sha,$now,3,$plan);ck(isset($view['progress'])&&$view['progress']['unchanged']===1,'exact progress projection accepted');
+$row['progress']['unchanged']=2;$view=$c::validate_component_observation($row,'reconciliation',$req,$sha,$now,3,$plan);ck(!isset($view['progress'])&&$view['total']===3,'inconsistent progress omitted without hiding conflicts');
+$row['progress']['unchanged']=1;$row['progress']['authorizing']=true;$view=$c::validate_component_observation($row,'reconciliation',$req,$sha,$now,3,$plan);ck(!isset($view['progress'])&&$view['total']===3,'authorizing progress omitted');

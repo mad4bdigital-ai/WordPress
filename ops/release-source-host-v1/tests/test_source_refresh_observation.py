@@ -70,3 +70,23 @@ class ComponentObservationTests(unittest.TestCase):
   with self.assertRaises(w.WorkerBlocked):w.component_observation(report,'toursdev','request','c'*40,100)
   report['targets']['toursdev']['reconciliation']['reconciliation_delta_count']=4
   with self.assertRaises(w.WorkerBlocked):w.component_observation(report,'toursdev','request',head,100)
+
+class ReconciliationProgressTests(unittest.TestCase):
+ def test_exact_pairs_and_tampered_previous(self):
+  import tempfile,json
+  with tempfile.TemporaryDirectory() as td:
+   root=Path(td);path=root/'previous.json';site='toursdev'
+   def report(commit,rows):
+    return {'contract':'mad4b.release-source-reconciliation-preflight.v1','policy_sha256':'a'*64,'source':{'type':'local_integration','repository':'fixture','reference':'main','immutable_git_sha':commit},'targets':{site:{'reconciliation':{'reconciliation_actions':rows,'reconciliation_delta_count':len(rows),'reconciliation_plan_sha256':w.pre.digest(w.pre.canonical(rows))}}}}
+   def row(p,sha):return {'path':p,'selected_sha256':sha,'target_sha256':'b'*64,'category':'shared_component','automatically_reconciled':False}
+   old=report('a'*40,[row('same','c'*64),row('changed','d'*64),row('gone','e'*64)])
+   new=report('f'*40,[row('same','c'*64),row('changed','f'*64),row('new','1'*64)])
+   path.write_bytes(w.pre.canonical(old));path.chmod(0o600)
+   marker={'site':site,'request_sha':'request','source_sha':'a'*40,'report_file':path.name,'report_sha256':w.pre.digest(path.read_bytes())}
+   result=w.reconciliation_progress(new,site,marker,root,'request')
+   self.assertEqual([result[k] for k in ('unchanged','changed','new','no_longer_different','previous_total')],[1,1,1,1,3])
+   self.assertFalse(result['authorizing']);self.assertTrue(result['review_only'])
+   self.assertIsNone(w.reconciliation_progress(new,site,marker,root,'other'))
+   self.assertIsNone(w.reconciliation_progress(dict(new,policy_sha256='b'*64),site,marker,root,'request'))
+   self.assertIsNone(w.reconciliation_progress(new,site,dict(marker,report_file='../previous.json'),root,'request'))
+   path.write_bytes(b'changed');self.assertIsNone(w.reconciliation_progress(new,site,marker,root,'request'))

@@ -386,6 +386,15 @@ final class MAD4B_Release_Source_Admission {
         if($sum!==$row[$total_key])return $empty;
         arsort($components,SORT_NUMERIC);
         $out=array('state'=>'CURRENT_COMPONENT_REVIEW','components'=>$components,'total'=>$sum,'observed_at'=>$row['observed_at']);
+        if(!$incremental && is_array($row['progress']??null)) {
+            $p=$row['progress'];$valid=($p['review_only']??null)===true&&($p['authorizing']??null)===false;
+            foreach(array('unchanged','changed','new','no_longer_different','previous_total') as $k)
+                if(!is_int($p[$k]??null)||$p[$k]<0||$p[$k]>12000)$valid=false;
+            if($valid && $p['unchanged']+$p['changed']+$p['new']===$sum
+                && $p['unchanged']+$p['changed']+$p['no_longer_different']===$p['previous_total']
+                && preg_match('/^[a-f0-9]{64}$/D',(string)($p['previous_plan_sha256']??'')))
+                $out['progress']=array_intersect_key($p,array_flip(array('unchanged','changed','new','no_longer_different','previous_total','previous_plan_sha256','review_only','authorizing')));
+        }
         if($incremental){
             foreach(array('blobs_hashed','blobs_reused','bytes_hashed') as $metric){
                 if(!is_int($row[$metric]??null)||$row[$metric]<0)return $empty;
@@ -406,7 +415,9 @@ final class MAD4B_Release_Source_Admission {
         if($review['state']!=='CURRENT_COMPONENT_REVIEW')return 'Awaiting current component review';
         $rows=array();
         foreach($review['components'] as $name=>$count)$rows[]=$name.': '.$count;
-        return $rows?implode(' | ',$rows):'No differences in this observation';
+        $text=$rows?implode(' | ',$rows):'No differences in this observation';
+        if(isset($review['progress'])) { $p=$review['progress']; $text.=' | Since previous observation: unchanged '.$p['unchanged'].', changed '.$p['changed'].', new '.$p['new'].', no longer different '.$p['no_longer_different'].' (not approval)'; }
+        return $text;
     }
     /** One display contract for server render, REST and the existing Ability. */
     public static function presentation_status() {
@@ -484,7 +495,7 @@ final class MAD4B_Release_Source_Admission {
         self::status_field('Current site differences by component','reconciliation_components',self::component_text($view['component_review']));
 
         echo '<p><button type="button" class="button button-secondary" data-source-refresh>Refresh status</button> <span role="status" aria-live="polite" data-source-feedback>Automatic status refresh enabled when this page is visible.</span></p></div>';
-        wp_enqueue_script('mad4b-source-preflight-ui',plugin_dir_url(__FILE__).'mad4b-source-preflight-ui.js',array(),'1.1.0',true);
+        wp_enqueue_script('mad4b-source-preflight-ui',plugin_dir_url(__FILE__).'mad4b-source-preflight-ui.js',array(),'1.1.1',true);
         echo '<p><em>This screen does not approve or execute a release. Original signed package, owner, grant and rollback gates remain mandatory.</em></p></section>';
     }
 }

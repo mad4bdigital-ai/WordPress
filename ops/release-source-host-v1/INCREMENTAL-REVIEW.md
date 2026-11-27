@@ -17,3 +17,5 @@ release admission or the original full preflight. Corruption and expiry rebuild 
 cache. This change has not been deployed. WordPress component display is not yet wired.
 
 The Host Worker publishes private component-review.json from the original full reconciliation action list, with request, exact commit, total and plan digest. This is a separate display-only observation, not a replacement for the original preflight or evidence signature.
+
+Full reconciliation observations now compare exact prior action rows using the existing request-bound report marker and receipt digest. Unchanged, changed, newly observed and no-longer-different counts are advisory only; unchanged is not accepted, and no-longer-different is not a deployment receipt. Missing or changed prior evidence omits the progress projection. Full inventory, action list, and signing conditions are unchanged.

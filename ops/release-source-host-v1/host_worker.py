@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import stat
 import tempfile
 import time
 
@@ -182,6 +183,45 @@ def incremental_observation(site,config,request,request_sha,head):
     result['request_sha']=request_sha
     return result
 
+def reconciliation_progress(report, site, previous, records, request_sha):
+    """Compare exact observed deltas; unchanged does not mean reviewed or approved."""
+    try:
+        if previous.get('request_sha') != request_sha or previous.get('site') != site:
+            return None
+        name=previous['report_file']
+        if not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9_-]+[.]json',name):
+            return None
+        path=records/name
+        fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        with os.fdopen(fd,'rb') as f:
+            st=os.fstat(f.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.geteuid() or st.st_mode&0o022 or st.st_size>16*1024*1024:
+                return None
+            raw=f.read(16*1024*1024+1)
+        if len(raw)>16*1024*1024 or pre.digest(raw)!=previous['report_sha256']:
+            return None
+        old=json.loads(raw)
+        if old.get('contract')!=report.get('contract') or old.get('policy_sha256')!=report.get('policy_sha256'):
+            return None
+        if any(old['source'].get(k)!=report['source'].get(k) for k in ('type','repository','reference')) or old['source'].get('immutable_git_sha')!=previous.get('source_sha'):
+            return None
+        def actions(doc):
+            r=doc['targets'][site]['reconciliation']; rows=r['reconciliation_actions']
+            if not isinstance(rows,list) or len(rows)>12000 or len(rows)!=r['reconciliation_delta_count'] or pre.digest(pre.canonical(rows))!=r['reconciliation_plan_sha256']:
+                raise ValueError('invalid reconciliation rows')
+            indexed={x['path']:x for x in rows}
+            if len(indexed)!=len(rows):raise ValueError('duplicate path')
+            return indexed
+        before,after=actions(old),actions(report)
+        common=before.keys()&after.keys(); same=sum(before[k]==after[k] for k in common)
+        return {'unchanged':same,'changed':len(common)-same,'new':len(after.keys()-before.keys()),
+                'no_longer_different':len(before.keys()-after.keys()),'previous_total':len(before),
+                'previous_plan_sha256':old['targets'][site]['reconciliation']['reconciliation_plan_sha256'],
+                'review_only':True,'authorizing':False}
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):
+        return None
+
+
 def component_observation(report,site,request_sha,head,now):
     from incremental_source_review import component
     from collections import Counter
@@ -270,6 +310,8 @@ def process(site, config, force=False):
         if head is not None:
             try:
                 data=component_observation(report,site,request_sha,head,int(time.time()))
+                progress=reconciliation_progress(report,site,previous,records,request_sha)
+                if progress is not None:data['progress']=progress
                 publish_private_observation(container,data,'component-review.json')
             except (WorkerBlocked,pre.Blocked,OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError):
                 pass  # Display-only; no impact on original signing.
@@ -279,7 +321,7 @@ def process(site, config, force=False):
               'source_sha':report['source'].get('immutable_git_sha'),
               'reconciliation_plan_sha256':report['targets'][site]['reconciliation']['reconciliation_plan_sha256'],
               'conflicts':report['targets'][site]['reconciliation']['reconciliation_delta_count'],
-              'report_sha256':pre.digest(report_path.read_bytes()),
+              'report_sha256':pre.digest(report_path.read_bytes()),'report_file':report_path.name,
               'processed_at':now,'signed':signed is not None,'authorizing':False,
               'source_identity_verified':True}
     marker.write_bytes(pre.canonical(info));marker.chmod(0o600)
