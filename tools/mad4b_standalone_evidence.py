@@ -84,6 +84,68 @@ def php74_syntax(root: Path, php74: str | None) -> dict:
     return out
 
 
+def build_evidence_reuse_review(root: Path, source: str, archive: Path, receipt: dict) -> dict:
+    """Recognize exact local build observations, not independently trusted results.
+
+    Only the adjacent original report for this archive is considered. Never
+    skip mandatory tests, infer transitive dependencies, or reuse a signature.
+    """
+    result = {"contract": "mad4b.local-build-evidence-reuse-review.v1",
+              "source_commit_sha": source, "archive_sha256": build.sha(archive),
+              "state": "PRIOR_BUILD_REPORT_UNAVAILABLE", "matching_local_checks": [],
+              "mandatory_gate_reuse_authorized": False, "external_runner_trust_verified": False,
+              "authorizing": False}
+    path = archive.parent / "STANDALONE-BUILD-REPORT.json"
+    try:
+        if not path.is_file() or path.is_symlink() or not 0 < path.stat().st_size <= 65536:
+            return result
+        raw = path.read_bytes()
+        report = json.loads(raw)
+        keys = ("source_commit_sha", "archive_sha256", "build_fingerprint", "package_manifest_digest")
+        if (not isinstance(report, dict) or report.get("contract") != build.CONTRACT
+                or report.get("profile") != "local-checks"
+                or report.get("build_state") != "BUILT_UNVERIFIED"
+                or report.get("zip_filename") != archive.name
+                or report.get("archive_bytes") != archive.stat().st_size
+                or report.get("source_commit_sha") != source
+                or report.get("archive_sha256") != result["archive_sha256"]
+                or any(report.get(k) != receipt.get(k) for k in keys)
+                or any(report.get(k) is not False for k in
+                       ("github_ci_certified", "staging_certified", "production_authorized", "publish_authorized"))):
+            result["state"] = "PRIOR_BUILD_IDENTITY_MISMATCH"
+            return result
+        tests = report.get("tests", {})
+        syntax = report.get("php83_syntax_gate", {})
+        env = syntax.get("execution_environment", {})
+        expected = {"php83_tree_syntax", *build.TESTS}
+        checks = tests.get("checks", [])
+        if (not isinstance(checks, list) or not all(isinstance(c, dict) for c in checks)
+                or len(checks) != len(expected) or {c.get("gate") for c in checks} != expected
+                or tests.get("local_tests_passed") is not True
+                or any(tests.get(k) is not False for k in
+                       ("release_certified", "staging_certified", "external_runner_trust_verified"))
+                or any(c.get("state") != "PASS" for c in checks)
+                or syntax.get("state") != "PASS" or syntax.get("complete_lint") is not True
+                or syntax.get("php_version") != "8.3"
+                or type(syntax.get("files_checked")) is not int
+                or syntax["files_checked"] != sum(1 for _ in (root / build.PLUGIN).rglob("*.php"))
+                or env.get("mode") != "isolated_readonly_source" or env.get("image") != build.PHP_COMPAT_IMAGE
+                or env.get("source_mount_readonly") is not True or env.get("network_disabled") is not True
+                or env.get("source_path") != build.PLUGIN.as_posix()
+                or next(c for c in checks if c["gate"] == "php83_tree_syntax") !=
+                   dict(syntax, gate="php83_tree_syntax")):
+            result["state"] = "PRIOR_BUILD_CHECK_COVERAGE_UNVERIFIED"
+            return result
+        result.update(state="EXACT_LOCAL_BUILD_OBSERVATIONS_MATCHED",
+                      report_sha256=hashlib.sha256(raw).hexdigest(),
+                      matching_local_checks=sorted(expected),
+                      php83_files_checked=syntax["files_checked"],
+                      runner_image=env["image"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        result["state"] = "PRIOR_BUILD_REPORT_INVALID"
+    return result
+
+
 def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
              php: str, php74: str | None = None) -> tuple[dict, dict]:
     results = {name: "BLOCKED" for name in GATES}
@@ -107,6 +169,7 @@ def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
         notes["archive_sha256"] = build.sha(zip_path)
         notes["build_fingerprint"] = receipt["build_fingerprint"]
         notes["package_manifest_digest"] = receipt["package_manifest_digest"]
+        notes["local_build_evidence_reuse_review"] = build_evidence_reuse_review(root, source, zip_path, receipt)
     except (build.BuildBlocked, ValueError, KeyError, OSError, zipfile.BadZipFile) as exc:
         notes["blocker"] = type(exc).__name__ if not isinstance(exc, build.BuildBlocked) else str(exc)
         return results, notes
@@ -115,7 +178,7 @@ def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
     # an observed contract failure even when PHP is missing or incompatible.
     g9 = root / build.PLUGIN / "tests/g9-delivery-contract.py"
     checks = [{"name": "g9-delivery-contract.py",
-               "state": check_command([sys.executable, str(g9)], root, 180)
+               "state": check_command([sys.executable, "-B", str(g9)], root, 180)
                if g9.is_file() else "BLOCKED"}]
     notes["checks"] = checks
     if checks[0]["state"] == "FAIL":

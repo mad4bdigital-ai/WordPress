@@ -274,3 +274,30 @@ class AutomaticTechnicalReviewTests(unittest.TestCase):
             self.assertEqual(gates["php83_tree_syntax"],"BLOCKED")
             self.assertEqual(notes["checks"],[{"name":"g9-delivery-contract.py","state":"FAIL"}])
             self.assertEqual(native.qualification(gates,notes)["state"],"TECHNICAL_VALIDATION_FAILED")
+
+class LocalBuildReuseReviewTests(unittest.TestCase):
+    def test_exact_report_is_observation_not_gate(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); plugin=root/native.build.PLUGIN;plugin.mkdir(parents=True)
+            (plugin/"fixture.php").write_text("<?php")
+            archive=root/"candidate.zip";archive.write_bytes(b"fixture")
+            source="a"*40
+            identity={"source_commit_sha":source,"archive_sha256":native.build.sha(archive),
+                      "build_fingerprint":"b"*64,"package_manifest_digest":"c"*64}
+            syntax={"state":"PASS","complete_lint":True,"php_version":"8.3","files_checked":1,
+                    "execution_environment":{"mode":"isolated_readonly_source","image":native.build.PHP_COMPAT_IMAGE,
+                     "source_mount_readonly":True,"network_disabled":True,"source_path":native.build.PLUGIN.as_posix()}}
+            report={**identity,"contract":native.build.CONTRACT,"profile":"local-checks","build_state":"BUILT_UNVERIFIED",
+                    "zip_filename":archive.name,"archive_bytes":archive.stat().st_size,"php83_syntax_gate":syntax,
+                    **{k:False for k in ("github_ci_certified","staging_certified","production_authorized","publish_authorized")},
+                    "tests":{"checks":[dict(syntax,gate="php83_tree_syntax")]+[{"gate":k,"state":"PASS"} for k in native.build.TESTS],
+                             "local_tests_passed":True,"release_certified":False,"staging_certified":False,"external_runner_trust_verified":False}}
+            path=root/"STANDALONE-BUILD-REPORT.json";path.write_text(json.dumps(report))
+            r=native.build_evidence_reuse_review(root,source,archive,identity)
+            self.assertEqual(r["state"],"EXACT_LOCAL_BUILD_OBSERVATIONS_MATCHED")
+            self.assertEqual(len(r["matching_local_checks"]),len(native.build.TESTS)+1)
+            self.assertFalse(r["mandatory_gate_reuse_authorized"])
+            report["source_commit_sha"]="d"*40;path.write_text(json.dumps(report))
+            self.assertEqual(native.build_evidence_reuse_review(root,source,archive,identity)["state"],"PRIOR_BUILD_IDENTITY_MISMATCH")
+            report["source_commit_sha"]=source;report["tests"]["checks"].pop();path.write_text(json.dumps(report))
+            self.assertEqual(native.build_evidence_reuse_review(root,source,archive,identity)["state"],"PRIOR_BUILD_CHECK_COVERAGE_UNVERIFIED")
