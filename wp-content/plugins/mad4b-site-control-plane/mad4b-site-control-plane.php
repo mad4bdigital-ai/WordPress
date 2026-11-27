@@ -282,6 +282,8 @@ require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-declarative-adapter-manif
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-wordpress-domain-coverage.php';
 require_once MAD4B_SCP_DIR . 'includes/domains/class-mad4b-scp-domain-native-providers.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-dynamic-recovery.php';
+// Provider readiness is an independent read surface, not a Content Job dependency.
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-mcp-provider-readiness-matrix.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-content-jobs.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-intent-registry.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-artifacts.php';

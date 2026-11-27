@@ -13,6 +13,17 @@ final class MAD4B_SCP_MCP_Provider_Readiness_Matrix {
     const MAX_PROVIDERS = 96;
     const MAX_ABILITIES = 2200;
 
+    private static $registrations=array();
+
+    /** Only the original provider's live registrations may enter the read catalog. */
+    public static function registered_read_abilities():array {
+        if(!function_exists('wp_get_ability'))return array();
+        $names=array();
+        foreach(self::$registrations as $name=>$ability)
+            if(is_object($ability)&&wp_get_ability($name)===$ability)$names[]=$name;
+        return $names;
+    }
+
     public static function boot() {
         add_action('wp_abilities_api_init', array(__CLASS__, 'register_abilities'), 39);
     }
@@ -24,7 +35,7 @@ final class MAD4B_SCP_MCP_Provider_Readiness_Matrix {
             'mad4b/mcp-provider-readiness-preflight' => 'preflight',
         ) as $name => $method) {
             if (function_exists('wp_has_ability') && wp_has_ability($name)) continue;
-            wp_register_ability($name, array(
+            self::$registrations[$name]=wp_register_ability($name, array(
                 'label' => ucwords(str_replace(array('mad4b/', '-'), ' ', $name)),
                 'description' => 'Read-only inherited native MCP discovery, handshake and shared class provenance. Never an auth grant.',
                 'category' => 'mad4b-read',
