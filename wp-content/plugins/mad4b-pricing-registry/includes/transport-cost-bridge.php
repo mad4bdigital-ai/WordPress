@@ -126,7 +126,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    return $segment;
  }
  /** Rail has no road model fallback. Reuse the exact native geographic rate scope. */
- public static function rail_cost_reference(int $source,int $boarding,int $arrival,string $class,string $date,int $adults,?int $cabins=null):array|WP_Error {
+ public static function rail_cost_reference(int $source,int $boarding,int $arrival,string $class,string $date,int $adults,?int $cabins=null,array $minors=[]):array|WP_Error {
   if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$source))return new WP_Error('rail_cost_permission_required');
   $g=MAD4B_Geographic_Route_Registry_V1::class;$n=MAD4B_Transport_Native_Cost_Inheritance_V1::class;
   if(!class_exists($g,false)||!class_exists($n,false))return new WP_Error('rail_geographic_provider_missing');
@@ -139,7 +139,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
   if(!$segments)return new WP_Error('rail_sector_not_linked');
   $ids=get_posts(['post_type'=>'transport-rates','post_status'=>'publish','fields'=>'ids','posts_per_page'=>101,'suppress_filters'=>true,'meta_query'=>[['key'=>'source_post_id','value'=>$source]]]);
   if(count($ids)>100)return new WP_Error('rail_rate_scope_requires_review');
-  $matches=[];foreach($ids as $id){$id=(int)$id;if(!self::verified_rate($id,$source)||get_post_status($id)!=='publish')continue;
+  $mixed=!empty($minors);$matches=[];foreach($ids as $id){$id=(int)$id;if(!self::verified_rate($id,$source)||get_post_status($id)!=='publish')continue;
    $m=static fn($k)=>get_post_meta($id,$k,true);$line=$n::exact_reference_id($m($g::RATE_LINE_FIELD));$canonical=$g::canonical_line_id($line);$seg=$segments[$canonical]??null;
    if(!$seg||is_wp_error($g::line($line))||!self::rate_segment_matches($id,$seg)||$m('trans_rail_cabin_class_v1')!==$class)continue;
    $from=$m('valid_from');$to=$m('valid_to');if(!is_string($from)||!is_string($to)||$from===''||$to===''||self::stage_date($from,0)!==$from||self::stage_date($to,0)!==$to||$from>$date||$to<$date)continue;
@@ -148,10 +148,15 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    if(!class_exists('MAD4B_Generic_Cost_Composition_V1',false))return new WP_Error('rail_cost_composition_missing');
    $c=MAD4B_Generic_Cost_Composition_V1::class;$cur=$m('currency');if(!in_array($cur,$c::CUR,true))continue;
    $basis=null;$allocation=null;$qty=$adults;
-   if(in_array($m('pricing_type'),['person','per_person'],true)&&in_array($m('trans_inventory_model'),['seat','ticket'],true))$basis='per_person_trip';
+   if(!$mixed&&in_array($m('pricing_type'),['person','per_person'],true)&&in_array($m('trans_inventory_model'),['seat','ticket'],true))$basis='per_person_trip';
    elseif(in_array($m('pricing_type'),['cabin','per_cabin'],true)&&$m('trans_inventory_model')==='cabin'&&$cabins!==null){
     $capacity=$c::number($m('trans_rail_cabin_max_adults_v1'),1,60);if(!$capacity)continue;
-    $allocation=$c::adultUnitAllocation($adults,$cabins,$capacity);if(is_wp_error($allocation))continue;
+    if($mixed){
+     $total=$c::number($m('trans_rail_cabin_max_occupancy_v1'),1,60);
+     if(!$total||$total<$capacity||$m('trans_rail_minor_cost_treatment_v1')!=='included_in_unit_cost'||!is_string($m('trans_source_row_key'))||trim($m('trans_source_row_key'))==='')continue;
+     $allocation=$c::mixedStayAllocation($source,0,$id,['adults'=>$adults,'children'=>$minors['children']??null,'infants'=>$minors['infants']??null],$cabins,$total,$date,(array)($minors['scenario']??[]),'transportation',$capacity);
+    }else $allocation=$c::adultUnitAllocation($adults,$cabins,$capacity);
+    if(is_wp_error($allocation))continue;
     $qty=$cabins;$basis='per_cabin_trip';
    }
    if(!$basis)continue;

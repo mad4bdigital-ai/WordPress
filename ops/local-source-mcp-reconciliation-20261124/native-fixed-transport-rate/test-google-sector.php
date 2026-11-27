@@ -254,3 +254,22 @@ $agePolicy=[];ck($cruisePreview($cruiseStage,$cb,$mixed)['status']==='stay_age_p
 $agePolicy=['bands'=>[['id'=>'infant','min_age'=>0,'max_age'=>1.99,'price_factor'=>0,'count_in_capacity'=>false],['id'=>'child','min_age'=>2,'max_age'=>11.99,'price_factor'=>0.5,'count_in_capacity'=>true]],'age_pricing_enabled'=>true];
 $wrong=$mixed;$wrong['cruise_age_allocation']['assignments'][0]['infant_ages']=[7];ck($cruisePreview($cruiseStage,$cb,$wrong)['status']==='stay_age_category_scope_review_required','older child cannot be labelled infant to obtain capacity exemption');
 $wrong=$mixed;$wrong['cruise_age_allocation']['assignments'][0]['adults']=1;ck($cruisePreview($cruiseStage,$cb,$wrong)['reference_cost']===null,'all adult assignments must reconcile');
+// Shared mixed-age validator for independent hotel/rail stage allocations.
+$meta[65]['_mad4b_direct_cost_v1']['price_unit']='per_room_night';
+$h=$generic::familyRoomReference(64,65,$mixed,1,3,'2026-12-13',$ageScenario);ck(is_array($h)&&$h['reference_cost']==210&&!$h['date_coverage_verified']&&!$h['meal_plan_verified'],'family hotel room direct cost remains undated acquisition reference');
+$hotelStage=['stage_key'=>'family-hotel','lodging_kind'=>'hotel','nights'=>3];$hotelBinding=['stage_key'=>'family-hotel','selected_property_id'=>64,'bookable_unit_ids'=>[65]];
+$hp=['currency'=>'USD','start_date'=>'2026-12-12','stages'=>[['stage_key'=>'family-hotel','kind'=>'hotel','nights'=>3,'pricing_property_id'=>64,'selected_unit_id'=>65,'family_room_reference'=>$h]]];
+$j=$pre::join([$hotelStage],$hp,[$hotelBinding]);ck($j['stages'][0]['reference_cost']==210&&$j['hotel_costed_stage_count']===0&&$j['preliminary_hotel_reference_subtotal']===null,'family direct reference joins without claiming dated hotel coverage');
+$familyCtx=$generic::context($mixed+['date'=>'2026-12-12']);$v=$generic::native($j,$familyCtx,$fx,false);ck($v['converted_reference_subtotal_minor']===1050000,'family room direct reference converted once');
+$bad=$hotelBinding;$bad['bookable_unit_ids']=[60];ck($pre::join([$hotelStage],$hp,[$bad])['stages'][0]['reference_cost']===null,'family cost must match saved unit');
+$meta[65]['_mad4b_direct_cost_v1']['minor_cost_treatment']='unconfigured';ck(is_wp_error($generic::familyRoomReference(64,65,$mixed,1,3,'2026-12-13',$ageScenario)),'hotel minor inclusion never inferred');$meta[65]['_mad4b_direct_cost_v1']['minor_cost_treatment']='included_in_unit_cost';
+$cabinRelation=0;ck(is_wp_error($generic::familyRoomReference(64,65,$mixed,1,3,'2026-12-13',$ageScenario)),'family hotel unit relationship required');$cabinRelation=1;
+$rate_ids=[42];$meta[42]=array_replace($railRate,['pricing_type'=>'cabin','trans_inventory_model'=>'cabin','trans_rail_cabin_max_adults_v1'=>'2','trans_rail_cabin_max_occupancy_v1'=>'3','trans_rail_minor_cost_treatment_v1'=>'included_in_unit_cost','trans_source_row_key'=>'fixture:family-rail','trans_cost_amount'=>'140']);
+$railMixed=array_replace($adultHotel,['children'=>1,'infants'=>1,'rail_cabins'=>1,'rail_age_allocation'=>$ageScenario]);
+$v=$pre::nonHotelReference(70,90,$trainStage,$trainBinding,$railMixed);ck($v['reference_cost']==140&&$v['quantity']===1&&$v['unit_allocation']['capacity_children']===[1],'mixed rail cabin price once using explicit total capacity and included minors');
+$meta[42]['trans_rail_cabin_max_occupancy_v1']='2';ck($pre::nonHotelReference(70,90,$trainStage,$trainBinding,$railMixed)['reference_cost']===null,'rail total capacity enforced');$meta[42]['trans_rail_cabin_max_occupancy_v1']='3';
+$meta[42]['trans_source_row_key']='';ck($pre::nonHotelReference(70,90,$trainStage,$trainBinding,$railMixed)['reference_cost']===null,'rail minor fare inclusion requires source reference');$meta[42]['trans_source_row_key']='fixture:family-rail';
+$meta[42]['trans_rail_minor_cost_treatment_v1']='unconfigured';ck($pre::nonHotelReference(70,90,$trainStage,$trainBinding,$railMixed)['reference_cost']===null,'rail inclusion policy required');$meta[42]['trans_rail_minor_cost_treatment_v1']='included_in_unit_cost';
+$meta[42]=$railRate;ck($pre::nonHotelReference(70,90,$trainStage,$trainBinding,$railMixed)['reference_cost']===null,'adult seat fare not used for mixed party');
+
+$v=$generic::native($j,array_replace($familyCtx,['adults'=>3]),$fx,false);ck(!$v['lines']&&in_array('family-hotel:family_room_context_mismatch',$v['blockers'],true),'family room references cannot be reused for another party');

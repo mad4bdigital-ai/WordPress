@@ -64,7 +64,7 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   return ['unit_count'=>$units,'adults'=>$adults,'max_adults_per_unit'=>$capacity,'assignments'=>$verified,'uniform_occupancy'=>$remainder===0,'planning_only'=>true,'inventory_verified'=>false];
  }
  /** Ages are supplied at the specific service date, never inferred from child counts. */
- static function mixedStayAllocation(int $property,int $unit,int $rate,array $party,int $units,int $capacity,string $date,array $scenario):array|WP_Error {
+ static function mixedStayAllocation(int $property,int $unit,int $rate,array $party,int $units,int $capacity,string $date,array $scenario,string $domain='accommodation',?int $maxAdults=null):array|WP_Error {
   if(!class_exists('MAD4B_Age_Aware_Stay',false)||!function_exists('abk_validate_room_occupancy'))return new WP_Error('native_age_occupancy_provider_missing');
   $a=self::number($party['adults']??null,1,60);$c=self::number($party['children']??null,0,50);$i=self::number($party['infants']??null,0,50);
   if(!$a||$c===null||$i===null||$c+$i<1||$c+$i>50||$units<1||$units>30||$capacity<1||$capacity>60||($scenario['service_date']??null)!==$date)return new WP_Error('stay_age_service_context_required');
@@ -78,7 +78,7 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   }
   if($children!==$c||$infants!==$i)return new WP_Error('stay_age_count_mismatch');
   // Do not mislabel the age bands declared as child/infant in the stay policy.
-  $policy=MAD4B_Age_Aware_Stay::resolve(['domain'=>'accommodation','product_id'=>$property,'unit_id'=>$unit,'rate_id'=>$rate]);
+  $policy=MAD4B_Age_Aware_Stay::resolve(['domain'=>$domain,'product_id'=>$property,'unit_id'=>$unit,'rate_id'=>$rate]);
   if(is_wp_error($policy))return $policy;
   $bands=$policy['policy']['bands']??[];if(!$bands)return new WP_Error('stay_age_policy_unconfigured');
   foreach($rows as $row)foreach(['child_ages'=>['child','children'],'infant_ages'=>['infant','infants']] as $field=>$ids)foreach($row[$field] as $age){
@@ -87,12 +87,26 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    if(!$matched)return new WP_Error('stay_age_category_scope_review_required');
   }
 
-  $receipt=MAD4B_Age_Aware_Stay::preview(['room_occupancy'=>$native],$property,$unit,$rate,$a,$c+$i,$units);
+  $receipt=MAD4B_Age_Aware_Stay::preview(['room_occupancy'=>$native],$property,$unit,$rate,$a,$c+$i,$units,$domain);
   if(is_wp_error($receipt))return $receipt;if(!is_array($receipt)||!isset($receipt['capacity_children']))return new WP_Error('stay_age_policy_unconfigured');
   // For direct unit references only total occupancy is known; no extra adult/child limit is invented.
-  $verified=abk_validate_room_occupancy($units,$a,$c+$i,$capacity,$capacity,$capacity,$native,$receipt['capacity_children']);
+  $verified=abk_validate_room_occupancy($units,$a,$c+$i,$maxAdults??$capacity,$capacity,$capacity,$native,$receipt['capacity_children']);
   if(is_wp_error($verified))return $verified;
   return ['unit_count'=>$units,'adults'=>$a,'children'=>$c,'infants'=>$i,'max_total_occupancy_per_unit'=>$capacity,'assignments'=>$verified,'capacity_children'=>$receipt['capacity_children'],'age_policy_sha256'=>$receipt['policy_sha256'],'age_policy_sources'=>$receipt['sources'],'service_date'=>$date,'planning_only'=>true,'inventory_verified'=>false,'supplier_age_cost_verified'=>false];
+ }
+ /** A selected unit's private cost, not the public rate or a dated meal-inclusive quote. */
+ static function familyRoomReference(int $property,int $unit,array $party,int $rooms,int $nights,string $date,array $scenario):array|WP_Error {
+  if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$property)||!current_user_can('edit_post',$unit)||get_post_type($property)!=='properties'||get_post_status($property)!=='publish'||get_post_type($unit)!=='units'||get_post_status($unit)!=='publish'||!function_exists('abk_entity_map')||!function_exists('abk_meta'))return new WP_Error('family_room_scope_unverified');
+  $map=abk_entity_map();if(is_wp_error($map))return $map;
+  global $wpdb;$table=$wpdb->prefix.$map['relation_table_suffix'];
+  if((int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE rel_id=%d AND parent_object_id=%d AND child_object_id=%d",(int)$map['relation_id'],$property,$unit))!==1)return new WP_Error('family_room_scope_unverified');
+  $capacity=self::number(abk_meta($unit,'max_occupancy'),1,60);if(!$capacity||$nights<1||$nights>40)return new WP_Error('family_room_capacity_required');
+  $allocation=self::mixedStayAllocation($property,$unit,0,$party,$rooms,$capacity,$date,$scenario);if(is_wp_error($allocation))return $allocation;
+  $cost=get_post_meta($unit,'_mad4b_direct_cost_v1',true);
+  if(!is_array($cost)||($cost['contract']??null)!=='mad4b.private-direct-acquisition-cost.v1'||($cost['price_unit']??null)!=='per_room_night'||($cost['minor_cost_treatment']??null)!=='included_in_unit_cost'||!is_string($cost['source_reference']??null)||trim($cost['source_reference'])===''||!in_array($cost['currency']??null,self::CUR,true))return new WP_Error('family_room_acquisition_cost_policy_required');
+  $currency=$cost['currency'];$line=self::line('family-room:'.$unit,$cost['amount']??null,$currency,$rooms*$nights,$currency,null);
+  if(!is_int($line['source_total_minor']))return new WP_Error('family_room_cost_invalid');
+  return ['status'=>'family_room_undated_acquisition_reference_only','property_id'=>$property,'unit_id'=>$unit,'reference_cost'=>$line['source_total_minor']/100,'currency'=>$currency,'quantity'=>$rooms*$nights,'unit_amount'=>$cost['amount'],'unit_allocation'=>$allocation,'meal_plan_verified'=>false,'date_coverage_verified'=>false,'commercially_approved'=>false];
  }
  static function fxSnapshot():?array {
   if(!function_exists('pricing_public_fx_snapshot'))return null;
@@ -268,6 +282,12 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   foreach((array)($preflight['stages']??[]) as $s){
    $key=(string)($s['stage_key']??$s['key']??'');
    if(!$key||isset($seen[$key])){$blockers[]='duplicate_or_missing_native_stage';continue;}$seen[$key]=true;
+   if(isset($s['family_room_reference'])){
+    $allocation=$s['family_room_reference']['unit_allocation']??[];$aligned=($s['family_room_trip_start_date']??null)===$c['date']&&($allocation['unit_count']??null)===($c['rooms']??null);
+    foreach(['adults','children','infants'] as $k)$aligned=$aligned&&is_int($c[$k]??null)&&($allocation[$k]??null)===$c[$k];
+    if(!$aligned){$blockers[]=$key.':family_room_context_mismatch';continue;}
+    $blockers[]=$key.':family_room_date_and_meal_scope_unverified';
+   }
    $cur=$s['currency']??$preflight['currency']??null;
    if(!is_string($cur)||!self::decimal($s['reference_cost']??null)){$blockers[]=$key.':cost_missing';continue;}
    // Native stage already includes the entire room/party/night quantity. Never multiply again.

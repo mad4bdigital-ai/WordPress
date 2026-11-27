@@ -202,7 +202,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
             $item['occupancy']=$occupancy?:null;
             $item['meal_plan']=$meal?:null;
             $item['candidate_costs']=[];
-            if($occupancy===''){
+            if($occupancy===''&&!($property>0&&$unit>0&&($ctx['children']>0||$ctx['infants']>0))){
                 $item['reason']='occupancy_requires_explicit_room_allocation';
                 $items[]=$item;continue;
             }
@@ -304,9 +304,18 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
                     $item['reason']='selected_unit_parent_or_status_unverified';$items[]=$item;continue;
                 }
                 $capacity=(int)get_post_meta($unit,'unit_max_occupancy',true);
-                if($capacity>0&&($ctx['adults']+$ctx['children'])>$capacity*$ctx['rooms']){
+                if($capacity>0&&$ctx['children']===0&&$ctx['infants']===0&&$ctx['adults']>$capacity*$ctx['rooms']){
                     $item['reason']='selected_unit_occupancy_exceeds_capacity';$items[]=$item;continue;
                 }
+            }
+            if(($ctx['children']>0||$ctx['infants']>0)&&$unit&&class_exists('MAD4B_Generic_Cost_Composition_V1',false)){
+                $raw=$_POST['hotel_age_allocations']??'';$scenarios=is_string($raw)&&strlen($raw)<=30000?json_decode(wp_unslash($raw),true,16):null;
+                $scenario=is_array($scenarios)&&is_array($scenarios[$key]??null)?$scenarios[$key]:[];
+                $ref=MAD4B_Generic_Cost_Composition_V1::familyRoomReference($property,$unit,$ctx,$ctx['rooms'],$nights,$item['from'],$scenario);
+                if(is_wp_error($ref)){$item['reason']=$ref->get_error_code();$items[]=$item;continue;}
+                $item['family_room_reference']=$ref;$item['reason']=$ref['status'];
+                // Keep undated private acquisition separate from the existing dated hotel subtotal.
+                $items[]=$item;continue;
             }
             $chosen=self::sourceRate($property,$unit,$item['from'],$item['to'],
                 $ctx['currency'],$occupancy,$meal);

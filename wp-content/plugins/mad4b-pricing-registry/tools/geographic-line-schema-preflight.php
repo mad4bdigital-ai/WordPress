@@ -62,6 +62,10 @@ final class MAD4B_Geographic_Line_Schema_Preflight_V1 {
    if($i===false){$walk($fields);$fields[]=['name'=>$capacity,'title'=>'Rail Cabin Maximum Adults','type'=>'number','object_type'=>'field','min_value'=>1,'max_value'=>60,'step_value'=>1,'width'=>'100%','id'=>max(array_merge([0],$used))+1,'description'=>'Required for cabin-priced rail cost references; use supplier-specific adult capacity.'];$state='append';}
    else{$f=$fields[$i];if(($f['type']??'')!=='number'||(string)($f['min_value']??'')!=='1'||(string)($f['max_value']??'')!=='60'||(string)($f['step_value']??'')!=='1')return new WP_Error('geographic_schema_existing_contract_conflict');}
   }
+  if(in_array('train_line',$lineTypes,true)){
+   $fieldsToAdd=['trans_rail_cabin_max_occupancy_v1'=>['title'=>'Rail Cabin Maximum Occupancy','type'=>'number','min_value'=>1,'max_value'=>60,'step_value'=>1], 'trans_rail_minor_cost_treatment_v1'=>['title'=>'Rail Cabin Minor Acquisition Cost','type'=>'select','options_source'=>'manual','is_multiple'=>false,'options'=>[['key'=>'unconfigured','value'=>'Not established'],['key'=>'included_in_unit_cost','value'=>'Minors included in documented cabin cost']]]];
+   foreach($fieldsToAdd as $name=>$contract){$index=array_search($name,$names,true);if($index===false){$walk($fields);$fields[]=['name'=>$name,'object_type'=>'field','width'=>'100%','id'=>max(array_merge([0],$used))+1]+$contract;$state='append';}else{foreach($contract as $k=>$v){if($k==='title')continue;if(($fields[$index][$k]??null)!==$v)return new WP_Error('geographic_schema_existing_contract_conflict');}}}
+  }
   return ['post_type'=>'transport-rates','state'=>$state,'old_count'=>count($names),'new_count'=>count($fields),'fields'=>$fields,'legacy_required_fields_unchanged'=>true,'write_performed'=>false];
  }
  public static function discover():array|WP_Error {

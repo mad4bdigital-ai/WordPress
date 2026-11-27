@@ -33,8 +33,8 @@ final class MAD4B_Age_Aware_Stay {
   if(!is_numeric($units)||!is_finite((float)$units)||(float)$units<0||(float)$units>$children*2)return new WP_Error('stay_age_units_invalid');
   return ($adults+(float)$units)*($basis==='per_person_night'?$nights:1);
  }
- public static function preview($input,$property,$unit,$rate,$adults,$children,$rooms){
-  $policy=self::resolve(['domain'=>'accommodation','product_id'=>$property,'unit_id'=>$unit,'rate_id'=>$rate]);
+ public static function preview($input,$property,$unit,$rate,$adults,$children,$rooms,string $domain='accommodation'){
+  $policy=self::resolve(['domain'=>$domain,'product_id'=>$property,'unit_id'=>$unit,'rate_id'=>$rate]);
   if(is_wp_error($policy))return $policy;
   $bands=$policy['policy']['bands'];
   $input_ages=array_key_exists('child_ages',$input);

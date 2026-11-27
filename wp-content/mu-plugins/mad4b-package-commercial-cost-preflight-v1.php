@@ -53,7 +53,11 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
                     $cost=$h['preliminary_cost']??null;
                     $auto=(int)($h['pricing_property_id']??0);
                     $rate=(int)($h['rate_id']??0);
-                    if($auto>0&&$rate>0&&is_numeric($cost)&&
+                    $family=$h['family_room_reference']??null;
+                    if(is_array($family)&&($family['status']??null)==='family_room_undated_acquisition_reference_only'&&($family['property_id']??null)===$auto&&$auto>0&&($family['unit_id']??null)===($h['selected_unit_id']??null)&&$family['unit_id']>0&&(int)($binding['selected_property_id']??0)===$auto&&in_array($family['unit_id'],array_map('intval',(array)($binding['bookable_unit_ids']??[])),true)&&is_numeric($family['reference_cost']??null)&&is_finite((float)$family['reference_cost'])&&$family['reference_cost']>0&&in_array($family['currency']??null,['USD','EGP','EUR','GBP'],true)&&($family['commercially_approved']??null)===false){
+                        $row['pricing_property_id']=$auto;$row['source']=$family['status'];$row['reference_cost']=$family['reference_cost'];$row['currency']=$family['currency'];$row['family_room_reference']=$family;$row['family_room_trip_start_date']=$hotelPreview['start_date']??null;
+                        $row['missing'][]='family_room_date_and_meal_scope_unverified';
+                    }elseif($auto>0&&$rate>0&&is_numeric($cost)&&
                        is_finite((float)$cost)&&(float)$cost>0&&
                        ($h['commercially_approved']??false)===false){
                         $row['pricing_property_id']=$auto;
@@ -119,9 +123,11 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
                 $out['planning_unit_reference']=['source'=>$p['planning_cost_source'],'amount'=>$p['planning_cost_amount'],'currency'=>$p['planning_cost_currency'],'unit'=>$p['planning_cost_unit']];
             }
             $party=$g::context($hotel);
-            if($party['children']!==0||$party['infants']!==0||!$party['adults'])return array_replace($out,['status'=>'rail_party_cabin_policy_required']);
+            if($party['children']===null||$party['infants']===null||!$party['adults'])return array_replace($out,['status'=>'rail_party_cabin_policy_required']);
+            $minors=($party['children']||$party['infants'])?['children'=>$party['children'],'infants'=>$party['infants'],'scenario'=>$hotel['rail_age_allocation']??[]]:[];
+            if($minors&&empty($minors['scenario']))return array_replace($out,['status'=>'rail_party_cabin_policy_required']);
             if(!in_array($out['cabin_class'],['Standard','Elite'],true))return array_replace($out,['status'=>'rail_cabin_class_required']);
-            $cost=MAD4B_Transport_Cost_Bridge_V1::rail_cost_reference($id,(int)$out['segment']['boarding_station_id'],(int)$out['segment']['arrival_station_id'],$out['cabin_class'],$date,$party['adults'],$g::number($hotel['rail_cabins']??null,1,30));
+            $cost=MAD4B_Transport_Cost_Bridge_V1::rail_cost_reference($id,(int)$out['segment']['boarding_station_id'],(int)$out['segment']['arrival_station_id'],$out['cabin_class'],$date,$party['adults'],$g::number($hotel['rail_cabins']??null,1,30),$minors);
             if(is_wp_error($cost))return array_replace($out,['status'=>$cost->get_error_code()]);
             return array_replace($out,$cost); // General unit reference remains separate.
 
@@ -229,8 +235,8 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             $report['commercial_cost_preflight']=$out;return $report;
         }
         foreach(['cruise_cabins','rail_cabins'] as $field){$raw=$_POST[$field]??'';$hotel[$field]=is_scalar($raw)&&$raw!==''?filter_var($raw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>30]]):null;}
-        $raw=$_POST['cruise_age_allocation']??'';
-        if(is_string($raw)&&strlen($raw)<=12000&&$raw!==''){$decoded=json_decode(wp_unslash($raw),true,16);if(is_array($decoded))$hotel['cruise_age_allocation']=$decoded;}
+        foreach(['cruise_age_allocation','rail_age_allocation'] as $field){$raw=$_POST[$field]??'';
+        if(is_string($raw)&&strlen($raw)<=12000&&$raw!==''){$decoded=json_decode(wp_unslash($raw),true,16);if(is_array($decoded))$hotel[$field]=$decoded;}}
         $joined=self::join($plan['stages'],$hotel,$saved['bindings']);
         $out=array_replace($out,$joined);
         $byStage=[];$byBinding=[];
