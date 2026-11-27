@@ -530,6 +530,18 @@ def consumer_reference_delta(old_raw: bytes, new_raw: bytes, old: dict, new: dic
             "complete_dependency_graph":False,"certification_reuse_authorized":False,"authorizing":False}
 
 
+def semantic_review_hint(report: dict, candidate: dict, catalog_sha256: str) -> dict:
+    main = candidate["main_entry"]
+    return {"provider_id": report["provider"],
+            "baseline_archive_sha256": report["baseline"]["archive_sha256"],
+            "candidate_archive_sha256": report["candidate"]["archive_sha256"],
+            "candidate_version": candidate["version"],
+            "candidate_main_sha256": candidate["package_manifest"][main][0],
+            "capability_catalog_sha256": catalog_sha256,
+            "capabilities": [{"capability_id": key, "state": row["state"]}
+                             for key, row in sorted(report["capability_semantic_impact"]["capabilities"].items())]}
+
+
 def set_delta(old: list[str], new: list[str]) -> dict:
     a, b = set(old), set(new)
     return {"added": sorted(b - a), "removed": sorted(a - b)}
@@ -649,6 +661,9 @@ def main() -> int:
                 "complete_dependency_graph": False, "certification_reuse_authorized": False,
             }
 
+    out["semantic_review_hint"] = semantic_review_hint(
+        out, new, sha256((CONTROL / "config/provider-capability-contracts.json").read_bytes())
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(out, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(

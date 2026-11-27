@@ -99,6 +99,19 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
 		);
 		if ( $provider_required ) $schema['required'] = array( 'provider_id' );
         if ($review_binding) $schema['properties']['expected_descriptor_sha256']=array('type'=>'string','pattern'=>'^[a-f0-9]{64}$');
+        if ($review_binding) {
+            $sha=array('type'=>'string','pattern'=>'^[a-f0-9]{64}$');
+            $properties=array('provider_id'=>$schema['properties']['provider_id'],
+                'baseline_archive_sha256'=>$sha,'candidate_archive_sha256'=>$sha,
+                'candidate_main_sha256'=>$sha,'capability_catalog_sha256'=>$sha,
+                'candidate_version'=>array('type'=>'string','minLength'=>1,'maxLength'=>96),
+                'capabilities'=>array('type'=>'array','maxItems'=>100,'items'=>array(
+                    'type'=>'object','additionalProperties'=>false,'required'=>array('capability_id','state'),
+                    'properties'=>array('capability_id'=>$schema['properties']['capability_id'],
+                        'state'=>array('type'=>'string','enum'=>array('direct_probe_candidate_changed','direct_probe_candidates_unchanged','probe_coverage_incomplete'))))));
+            $schema['properties']['semantic_review_hint']=array('type'=>'object','additionalProperties'=>false,
+                'properties'=>$properties,'required'=>array_keys($properties));
+        }
 		return $schema;
 	}
 
@@ -319,6 +332,41 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
         return is_array($row)&&($row['ability_name']??null)===$ability&&($row['execution_provider']??null)===$provider&&is_string($row['descriptor_sha256']??null)&&hash_equals($expected,$row['descriptor_sha256']);
     }
 
+    /** Caller-supplied archive analysis is advisory even when the installed
+     * main file matches. Never remove original steps or infer complete parity. */
+    public static function semantic_review_projection($hint,$provider,array $artifact,array $selected):array {
+        $out=array('state'=>'unbound_or_invalid','priorities'=>array(),'main_file_identity_matched'=>false,
+            'full_package_identity_verified'=>false,'report_authenticity_verified'=>false,
+            'original_steps_preserved'=>true,'certification_reuse_authorized'=>false,'authorizing'=>false);
+        if(!is_array($hint)||($hint['provider_id']??null)!==$provider)return $out;
+        foreach(array('baseline_archive_sha256','candidate_archive_sha256','candidate_main_sha256','capability_catalog_sha256') as $key)
+            if(!is_string($hint[$key]??null)||!preg_match('/^[a-f0-9]{64}$/D',$hint[$key]))return $out;
+        $catalog_path=MAD4B_SCP_DIR.'config/provider-capability-contracts.json';
+        $installed=$artifact['installed_artifact_observation']??array();
+        if(!is_array($installed)||($installed['bound']??false)!==true||
+            ($artifact['baseline_package_sha256']??null)!==$hint['baseline_archive_sha256']||
+            ($installed['main_file_sha256']??null)!==$hint['candidate_main_sha256']||
+            !is_string($hint['candidate_version']??null)||($installed['installed_version']??null)!==$hint['candidate_version']||
+            !is_file($catalog_path)||!hash_equals((string)hash_file('sha256',$catalog_path),$hint['capability_catalog_sha256']))return $out;
+        $rows=$hint['capabilities']??null;
+        if(!is_array($rows)||count($rows)>100)return $out;
+        $priorities=array();$seen=array();
+        foreach($rows as $row){
+            $id=is_array($row)?($row['capability_id']??null):null;
+            $state=is_array($row)?($row['state']??null):null;
+            if(!is_string($id)||isset($seen[$id])||!in_array($state,array('direct_probe_candidate_changed','direct_probe_candidates_unchanged','probe_coverage_incomplete'),true))return $out;
+            $seen[$id]=true;
+            if(!isset($selected[$id]))continue;
+            $priorities[$id]=array('observed_hint'=>$state,'review_focus'=>$state==='direct_probe_candidate_changed'
+                ?'inspect_changed_probe_candidates':'verify_remaining_dependencies',
+                'required_original_probe_unchanged'=>true);
+        }
+        foreach($selected as $id=>$row)
+            if(!isset($priorities[$id]))$priorities[$id]=array('observed_hint'=>'not_supplied','review_focus'=>'original_review','required_original_probe_unchanged'=>true);
+        return array_replace($out,array('state'=>'main_file_matched_advisory_only','main_file_identity_matched'=>true,
+            'priorities'=>$priorities,'candidate_archive_sha256'=>$hint['candidate_archive_sha256']));
+    }
+
 	public static function recertification_plan( $input = array() ) {
 		$input = is_array( $input ) ? $input : array();
 		$provider = isset( $input['provider_id'] ) ? sanitize_key( (string) $input['provider_id'] ) : '';
@@ -450,6 +498,9 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
             'reused_current_certification'=>$reused,
             'reused_count'=>count($reused),
             'technical_review_candidates'=>$review_candidates,
+            'semantic_review_projection'=>array_key_exists('semantic_review_hint',$input)
+                ?self::semantic_review_projection($input['semantic_review_hint'],$provider,$assessment['artifact']??array(),$selected)
+                :null,
 			'owner_review_required' => $owner_review,
 			'orchestration' => array(
 				'contract' => 'mad4b.provider-recertification-orchestration.v1',

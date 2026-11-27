@@ -332,3 +332,24 @@ $bad=$review;$bad['provider_id']='rank_math';expect_same('blocked',MAD4B_SCP_Pro
 MAD4B_SCP_Capability_Descriptor_Registry::$calls=0;MAD4B_SCP_Capability_Descriptor_Registry::$drift=true;
 expect_same('blocked',MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($review)['state'],'descriptor drift during assessment rejected');
 echo "PASS: MAD4B provider compatibility engine original assertions\n";
+
+$semantic_hint=array('provider_id'=>'jetengine','baseline_archive_sha256'=>str_repeat('a',64),
+    'candidate_archive_sha256'=>str_repeat('b',64),'candidate_main_sha256'=>str_repeat('c',64),
+    'candidate_version'=>'3.8.15','capability_catalog_sha256'=>hash_file('sha256',MAD4B_SCP_DIR.'config/provider-capability-contracts.json'),
+    'capabilities'=>array(array('capability_id'=>'post_meta.bounded-write','state'=>'direct_probe_candidates_unchanged')));
+$artifact_fixture=array('baseline_package_sha256'=>str_repeat('a',64),'installed_artifact_observation'=>array(
+    'bound'=>true,'main_file_sha256'=>str_repeat('c',64),'installed_version'=>'3.8.15'));
+$selected_fixture=array('post_meta.bounded-write'=>array(),'cpt.read'=>array());
+$semantic=MAD4B_SCP_Provider_Compatibility_Certification::semantic_review_projection($semantic_hint,'jetengine',$artifact_fixture,$selected_fixture);
+expect_same('main_file_matched_advisory_only',$semantic['state'],'semantic identity binding');
+expect_same('verify_remaining_dependencies',$semantic['priorities']['post_meta.bounded-write']['review_focus'],'unchanged direct candidates require dependency verification');
+expect_same('original_review',$semantic['priorities']['cpt.read']['review_focus'],'missing hints preserve original review');
+expect_same(false,$semantic['certification_reuse_authorized'],'advisory never transfers certification');
+expect_same(false,$semantic['full_package_identity_verified'],'main file identity is not entire package');
+$bad_hint=$semantic_hint;$bad_hint['candidate_main_sha256']=str_repeat('d',64);
+expect_same('unbound_or_invalid',MAD4B_SCP_Provider_Compatibility_Certification::semantic_review_projection($bad_hint,'jetengine',$artifact_fixture,$selected_fixture)['state'],'mismatched installed identity');
+$input=array('provider_id'=>'jetengine','capability_id'=>'post_meta.bounded-write');
+$before=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($input);
+$after=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($input+array('semantic_review_hint'=>$semantic_hint));
+expect_same($before['steps'],$after['steps'],'semantic hints never remove or change original plan steps');
+echo "SEMANTIC_REVIEW_PROJECTION: 7/7 PASS\n";

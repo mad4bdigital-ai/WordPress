@@ -131,3 +131,12 @@ if os.environ.get("MAD4B_TEST_SYMBOL_TOKENIZER"):
     assert not edges[("changed","plugin/other.php")]["reference_context"]["candidate"]["same_file_changed_method_candidate"]
     assert r["qualified_reference_edge_count"]==1 and r["same_file_self_hook_candidate_count"]==1
     print("CONSUMER_REFERENCE_CONTEXT: 6/6 PASS")
+
+hint_report={"provider":"jetengine","baseline":{"archive_sha256":"a"*64},"candidate":{"archive_sha256":"b"*64},
+             "capability_semantic_impact":{"capabilities":{"example":{"state":"direct_probe_candidate_changed"}}}}
+hint=m.semantic_review_hint(hint_report,new,"c"*64)
+assert hint["candidate_main_sha256"]==new["package_manifest"][new["main_entry"]][0]
+assert hint["candidate_version"]==new["version"]
+assert hint["capabilities"]==[{"capability_id":"example","state":"direct_probe_candidate_changed"}]
+assert hint["capability_catalog_sha256"]=="c"*64
+print("SEMANTIC_REVIEW_HINT: 4/4 PASS")
