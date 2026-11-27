@@ -15,3 +15,16 @@ class ReviewTests(unittest.TestCase):
         with patch.object(g,"git",return_value=b"a"*40+b"\n"),patch.object(g,"blob",return_value=(old,"b"*40)):
             self.assertEqual(g.baseline(".","c"*40,"fixture",{"sha256":g.sha(old),"bytes":len(old)},{}),("a"*40,old))
             self.assertEqual(g.baseline(".","c"*40,"fixture",{"sha256":g.sha(old),"bytes":0},{}),(None,None))
+
+    def test_family_review_shares_cache_and_never_reuses_gate_verdict(self):
+        seen=[]
+        def fixture(repo,commit,*,family,cache):
+            seen.append(cache)
+            if family=="g8":raise ValueError("fixture")
+            return {"contract":family,"authorizing":False}
+        with patch.object(g,"review",side_effect=fixture):
+            r=g.family_review(".","a"*40)
+        self.assertEqual(set(r["families"]),{"g6","g8","g9"})
+        self.assertTrue(all(x is seen[0] for x in seen))
+        self.assertEqual(r["families"]["g8"]["state"],"OBSERVATION_UNAVAILABLE")
+        self.assertFalse(r["mandatory_gate_reuse_authorized"])

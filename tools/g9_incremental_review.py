@@ -65,21 +65,31 @@ def workflow_delta(before,after,tests):
             selected.append(path)
     return ("ADDITIVE_TEST_COMMANDS_REVIEW_REQUIRED",sorted(set(selected))) if selected else ("WORKFLOW_CONTROL_REVIEW_REQUIRED",[])
 
-def review(repo,commit):
+def review(repo,commit,*,family="g9",cache=None):
     if not re.fullmatch("[a-f0-9]{40}",commit) or git(repo,"cat-file","-t",commit).strip()!=b"commit":
         raise ValueError("EXACT_G9_COMMIT_REQUIRED")
-    raw,_=blob(repo,commit,DELIVERY)
+    if family not in ("g6","g8","g9"):
+        raise ValueError("HISTORICAL_FAMILY_NOT_SUPPORTED")
+    cache={} if cache is None else cache
+    raw,_=blob(repo,commit,DELIVERY.replace("g9-delivery.json",family+"-delivery.json"),cache)
     doc=json.loads(raw)
-    if doc.get("contract")!="mad4b.feature007-g9-delivery.v1" or doc.get("authorizing") is not False:
-        raise ValueError("G9_HISTORICAL_CONTRACT_REQUIRED")
-    records=doc["evidence_integrity"]
-    declared=set(doc["code_paths"]+doc["test_paths"]+doc["spec_paths"]+[WORKFLOW,BASE+"/mad4b-site-control-plane.php"])
+    contract="mad4b.feature007-g9-delivery.v1" if family=="g9" else "mad4b.competitive-"+family+"-delivery.v1"
+    if doc.get("contract")!=contract or doc.get("authorizing") is not False:
+        raise ValueError("HISTORICAL_CONTRACT_REQUIRED")
+    if family=="g9":
+        records=doc["evidence_integrity"]
+        declared=set(doc["code_paths"]+doc["test_paths"]+doc["spec_paths"]+[WORKFLOW,BASE+"/mad4b-site-control-plane.php"])
+        test_paths=doc["test_paths"]
+    else:
+        records=[row for group in ("code_paths","test_paths","spec_paths","workflow_paths") for row in doc[group]]
+        declared={r["path"] for r in records}
+        test_paths=[r["path"] for r in doc["test_paths"]]
     paths=[x["path"] for x in records]
     if len(paths)>256 or len(set(paths))!=len(paths) or set(paths)!=declared:
         raise ValueError("G9_HISTORICAL_INVENTORY_DRIFT")
     tests=set(git(repo,"ls-tree","-r","--name-only",commit,"--",BASE+"/tests").decode().splitlines())
-    g9_tests=sorted(x for x in doc["test_paths"] if x.endswith((".php",".py")))
-    rows=[];cache={}
+    g9_tests=sorted(x for x in test_paths if x.endswith((".php",".py")))
+    rows=[]
     for record in records:
         path=record["path"]
         if (not re.fullmatch(r"[A-Za-z0-9_./-]+",path) or path.startswith("/") or ".." in Path(path).parts
@@ -102,10 +112,24 @@ def review(repo,commit):
         row.update(state=state,historical_commit=old_commit,regression_paths=regression)
         rows.append(row)
     counts=dict(collections.Counter(x["state"] for x in rows))
-    result={"contract":"mad4b.g9-incremental-source-review.v1","source_commit_sha":commit,
+    result={"contract":"mad4b."+family+"-incremental-source-review.v1","source_commit_sha":commit,
             "historical_evidence_sha256":sha(raw),"counts":counts,"rows":rows,
             "regression_paths":sorted({p for r in rows for p in r["regression_paths"]}),
             "historical_evidence_modified":False,"original_gate_result_changed":False,
             "independent_review_required":any(r["state"]!="EXACT_MATCH" for r in rows),
             "release_certified":False,"authorizing":False}
     return result
+
+def family_review(repo,commit):
+    """Share exact Git blob reads across the existing delivery inventories."""
+    cache={}
+    results={}
+    for family in ("g6","g8","g9"):
+        try:
+            results[family]=review(repo,commit,family=family,cache=cache)
+        except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError):
+            results[family]={"state":"OBSERVATION_UNAVAILABLE","authorizing":False}
+    return {"contract":"mad4b.historical-delivery-incremental-review.v1",
+            "source_commit_sha":commit,"families":results,
+            "distinct_cached_blobs":len(cache),"mandatory_gate_reuse_authorized":False,
+            "release_certified":False,"authorizing":False}

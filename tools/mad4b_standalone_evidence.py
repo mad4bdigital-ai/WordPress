@@ -120,12 +120,16 @@ def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
     notes["checks"] = checks
     if checks[0]["state"] == "FAIL":
         results["g9_delivery_contract"] = "FAIL"
-        try:
-            from g9_incremental_review import review
-            notes["g9_incremental_review"] = review(root, source)
-        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-            notes["g9_incremental_review"] = {"state": "OBSERVATION_UNAVAILABLE",
-                                               "authorizing": False}
+    # Observe all historical delivery families regardless of the G9 verdict.
+    # The observation never substitutes for a mandatory gate.
+    try:
+        from g9_incremental_review import family_review
+        history = family_review(root, source)
+        notes["historical_delivery_review"] = history
+        notes["g9_incremental_review"] = history["families"]["g9"]
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        notes["historical_delivery_review"] = {"state": "OBSERVATION_UNAVAILABLE",
+                                                "authorizing": False}
 
 
     notes["php74_syntax"] = php74_syntax(root, php74)
