@@ -320,3 +320,11 @@ The historical Host V9 manifest remains unchanged. Joint registry tests
 use temporary fixture keys only, retain both original command contracts,
 and reject stale shared core pins. No live registry index or policy is
 updated by this source candidate.
+
+The existing canonical migration review also reconstructs the complete
+enrolled operation set in a temporary directory using both source candidates.
+It verifies all shared component pins, exact original command and evidence
+contracts, and the helper policy JSON. It reports exact before/after hashes
+and generated index separately, retaining old manifest files via versioned
+candidate names. It is read-only qualification, not an installer or authority
+grant.

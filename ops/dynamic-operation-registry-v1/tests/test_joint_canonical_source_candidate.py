@@ -66,4 +66,37 @@ class JointCanonicalSourceCandidate(unittest.TestCase):
   self.assertEqual(old['finalizer'],new['finalizer'])
   with self.assertRaises(r.RegistryDenied):r.Registry(self.root).validate_manifest(old)
 
+ def test_joint_migration_projection_keeps_original_index_and_manifests(self):
+  sys.path.insert(0,str(OPS/'company-code-release-v1'))
+  import canonical_migration_review as migration
+  # The fixture already has the two new versions; a repeat must preserve
+  # all existing manifests and only project versioned names and helper JSON.
+  before=(self.root/'index.json').read_bytes()
+  originals={p:(self.root/p).read_bytes() for p in (COMPANY,HOST)}
+  report=migration.joint_registry_review(self.root,lambda p:(OPS/p).read_bytes())
+  self.assertEqual(report['operation_count'],2)
+  self.assertTrue(report['historical_manifests_preserved'])
+  self.assertFalse(report['registry_changed'])
+  self.assertFalse(report['upgrade_authorized'])
+  self.assertEqual((self.root/'index.json').read_bytes(),before)
+  for p,raw in originals.items():self.assertEqual((self.root/p).read_bytes(),raw)
+  self.assertEqual(sum(row['generated_index'] for row in report['changes']),1)
+  self.assertTrue(any(row['path'].endswith('policy.json') for row in report['changes']))
+
+ def test_joint_migration_rejects_candidate_helper_drift(self):
+  sys.path.insert(0,str(OPS/'company-code-release-v1'))
+  import canonical_migration_review as migration
+  def read(path):
+   return b'wrong' if path=='release-source-host-v1/policy.json' else (OPS/path).read_bytes()
+  with self.assertRaisesRegex(ValueError,'CANONICAL_HELPER_DRIFT'):
+   migration.joint_registry_review(self.root,read)
+
+ def test_joint_migration_rejects_versioned_manifest_conflict(self):
+  sys.path.insert(0,str(OPS/'company-code-release-v1'))
+  import canonical_migration_review as migration
+  p=self.root/'dynamic-operation-registry-v1/providers/company.code.release/manifest.v8.json'
+  p.write_text('{}');p.chmod(0o600)
+  with self.assertRaisesRegex(ValueError,'VERSIONED_MANIFEST_CONFLICT'):
+   migration.joint_registry_review(self.root,lambda p:(OPS/p).read_bytes())
+
 if __name__=='__main__':unittest.main()

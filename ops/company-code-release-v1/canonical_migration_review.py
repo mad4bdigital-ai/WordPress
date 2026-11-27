@@ -1,11 +1,11 @@
 """Read-only source migration review; never changes provider enrollment or policy."""
-import hashlib,json,sys,subprocess
+import ast,hashlib,json,sys,subprocess,tempfile
 from pathlib import Path
 OPS=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(OPS/'release-source-host-v1'))
 import canonical_source_read as source
 sys.path.insert(0,str(OPS/'dynamic-operation-registry-v1'))
-from registry import protected_file,bounded_relative
+from registry import Registry,protected_file,bounded_relative
 REGISTRY=Path('/opt/mad4b-company-transport/native-313-independent/dynamic-operation-registry-v1/enrolled')
 POLICY=Path('/etc/mad4b/company-code-release-policy.json')
 PLANS=Path('/var/lib/mad4b/company-code-release/plans')
@@ -21,6 +21,93 @@ def closure(manifest,read):
     names=[bounded_relative(r['path']) for r in rows]
     require(len(set(names))==len(names),'DUPLICATE_COMPONENT')
     return [{'path':name,'matches':sha(read(name))==r['sha256']} for name,r in zip(names,rows)]
+# Preserve prior manifest files: only the projected index refers to the
+# new version-specific manifests. This helper never writes the live registry.
+HOST_MANIFEST='dynamic-operation-registry-v1/providers/host.source.release/manifest.v10.CANDIDATE.json'
+
+def manifest_refs(manifest):
+    rows=[manifest[k] for k in ('handler','verifier','preclaim','finalizer','evidence') if k in manifest]
+    rows+=list(manifest.get('hooks',{}).values())+manifest.get('dependencies',[])
+    return rows
+
+def joint_registry_review(root,read_candidate):
+    original=Registry(root)
+    read=lambda p:protected_file(root/bounded_relative(p),root,maximum=4_000_000)
+    before=read('index.json');index=json.loads(before)
+    proposed={};new_rows=[];changes=[];operations=[]
+    candidates={OP:MANIFEST,'host.source.release':HOST_MANIFEST}
+    def add(path,raw):
+        path=bounded_relative(path)
+        require(path not in proposed or proposed[path]==raw,'SHARED_COMPONENT_CONFLICT:'+path)
+        proposed[path]=raw
+    for row in index['providers']:
+        old_raw=read(row['manifest']);require(sha(old_raw)==row['sha256'],'INDEX_MANIFEST_DRIFT')
+        old=json.loads(old_raw);op=old['operation_id']
+        if op in candidates:
+            raw=read_candidate(candidates[op]);new=json.loads(raw)
+            require(new['version']>=old['version'],'PROVIDER_VERSION_REGRESSION')
+            require({k:v for k,v in old.items() if k not in ('version','dependencies')}==
+                    {k:v for k,v in new.items() if k not in ('version','dependencies')},
+                    'ORIGINAL_PROVIDER_CONTRACT_CHANGED:'+op)
+            require(new['version']!=old['version'] or new==old,'PROVIDER_SAME_VERSION_DRIFT')
+            dest=str(Path(candidates[op]).parent/('manifest.v'+str(new['version'])+'.json'))
+            # Historical manifest bytes must not be replaced.
+            if (root/dest).exists() or (root/dest).is_symlink():
+                require(read(dest)==raw,'VERSIONED_MANIFEST_CONFLICT:'+dest)
+            get=read_candidate
+        else:
+            raw=old_raw;new=old;dest=row['manifest'];get=read
+        add(dest,raw)
+        for ref in manifest_refs(new):
+            path=bounded_relative(ref['path']);data=get(path)
+            require(sha(data)==ref['sha256'],'PROVIDER_COMPONENT_DRIFT:'+path)
+            add(path,data)
+        new_rows.append({'manifest':dest,'sha256':sha(raw)})
+        operations.append({'operation':op,'installed_version':old['version'],
+                           'candidate_version':new['version'],'preserved':op not in candidates})
+    require(set(candidates)<=set(original.manifests),'REQUIRED_PROVIDER_ABSENT')
+    # The engine validates this JSON policy in addition to Python dependencies.
+    tree=ast.parse(proposed['company-code-release-v1/company_code_release.py'])
+    nodes=[n for n in tree.body if isinstance(n,ast.Assign)
+           and any(isinstance(x,ast.Name) and x.id=='CANONICAL_HELPER_PINS' for x in n.targets)]
+    require(len(nodes)==1,'CANONICAL_HELPER_PINS_ABSENT')
+    pins=ast.literal_eval(nodes[0].value)
+    require(isinstance(pins,dict) and len(pins)<=16,'CANONICAL_HELPER_PINS_INVALID')
+    for name,digest in pins.items():
+        require(isinstance(name,str) and Path(name).name==name,'CANONICAL_HELPER_PATH_INVALID')
+        path='release-source-host-v1/'+name;raw=read_candidate(path)
+        require(sha(raw)==digest,'CANONICAL_HELPER_DRIFT:'+path);add(path,raw)
+    next_index=dict(index,providers=new_rows)
+    new_index=json.dumps(next_index,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()
+    add('index.json',new_index)
+    with tempfile.TemporaryDirectory(prefix='mad4b-joint-registry-review-') as temp:
+        dest=Path(temp)
+        for rel,data in proposed.items():
+            target=dest/rel;target.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+            target.write_bytes(data);target.chmod(0o600)
+        for directory in [dest,*[p for p in dest.rglob('*') if p.is_dir()]]:directory.chmod(0o700)
+        reviewed=Registry(dest)
+        require(set(reviewed.manifests)==set(original.manifests),'OPERATION_SET_CHANGED')
+        for op in original.manifests:
+            require(reviewed.evidence_definition(op)==original.evidence_definition(op),'EVIDENCE_CONTRACT_CHANGED')
+            for plan in ('a'*64,'b'*64):
+                require(reviewed.command_sha256(op,plan)==original.command_sha256(op,plan),'COMMAND_BINDING_CHANGED')
+            if op not in candidates:
+                require(reviewed.manifests[op]==original.manifests[op],'UNRELATED_PROVIDER_CHANGED')
+    # Report only hashes, never execution material or trust-anchor bytes.
+    for path,raw in sorted(proposed.items()):
+        target=root/path
+        old=read(path) if target.exists() or target.is_symlink() else None
+        if old!=raw:changes.append({'path':path,'before_sha256':sha(old) if old is not None else None,
+            'after_sha256':sha(raw),'action':'REPLACE' if old is not None else 'CREATE',
+            'generated_index':path=='index.json'})
+    require(read('index.json')==before,'REGISTRY_INDEX_DRIFT')
+    return {'state':'JOINT_REGISTRY_COMPATIBILITY_VERIFIED','operations':operations,
+            'operation_count':len(operations),'changes':changes,'changed_count':len(changes),
+            'index_before_sha256':sha(before),'index_candidate_sha256':sha(new_index),
+            'helper_count':len(pins),'historical_manifests_preserved':True,
+            'authorizing':False,'registry_changed':False,'upgrade_authorized':False}
+
 def plan_review(paths,read,verify):
     rows=[]
     for path in paths:
@@ -72,6 +159,7 @@ def review(identity):
     require(len(found)==1,'ENROLLED_PROVIDER_AMBIGUOUS_OR_ABSENT')
     live=found[0];candidate=json.loads(read_candidate(MANIFEST))
     l=closure(live,installed);c=closure(candidate,read_candidate)
+    joint=joint_registry_review(REGISTRY,read_candidate)
     source.controlled(POLICY,'file');policy_raw=POLICY.read_bytes();policy=json.loads(policy_raw)
     require(policy.get('contract')=='mad4b.company-code-release-policy.v1','POLICY_CONTRACT_INVALID')
     source.controlled(PLANS,'dir');paths=sorted(PLANS.glob('*.json'))
@@ -80,7 +168,7 @@ def review(identity):
     require(source.git(repo,'rev-parse','--verify',ref+'^{commit}').decode().strip()==head,'SOURCE_REF_DRIFT')
     unresolved=sum(r['state']!='SOURCE_OBJECTS_VERIFIED' for r in plans)
     binding=source_binding_projection(policy,identity,repo)
-    return {'source_binding':binding,'historical_plans_verified':len(plans)-unresolved,'historical_plans_unresolved':unresolved,'contract':'mad4b.company-code-release.canonical-migration-review.v1','source_commit':head,'integration_ref':ref,'source_git_root':policy['source_git_root'],'canonical_repository':str(repo),'installed_provider_version':live['version'],'candidate_provider_version':candidate['version'],'installed_components':l,'candidate_components':c,'historical_plans':plans,'historical_source_blobs_verified':sum(r['files_verified'] for r in plans),'blockers':['ORIGINAL_PROVIDER_UPGRADE_AND_INDEPENDENT_QUALIFICATION_REQUIRED','HISTORICAL_PLAN_LIFECYCLE_AND_ROLLBACK_REVIEW_REQUIRED']+(['SOURCE_MANIFEST_COMPONENT_DRIFT'] if not all(r['matches'] for r in c) else [])+(['ENROLLED_PROVIDER_COMPONENT_DRIFT'] if not all(r['matches'] for r in l) else [])+(['HISTORICAL_SOURCE_OBJECTS_UNVERIFIED'] if unresolved else []),'authorizing':False,'migration_ready':False,'historical_worktree_retirement_authorized':False,'release_executed':False}
+    return {'joint_registry_review':joint,'source_binding':binding,'historical_plans_verified':len(plans)-unresolved,'historical_plans_unresolved':unresolved,'contract':'mad4b.company-code-release.canonical-migration-review.v1','source_commit':head,'integration_ref':ref,'source_git_root':policy['source_git_root'],'canonical_repository':str(repo),'installed_provider_version':live['version'],'candidate_provider_version':candidate['version'],'installed_components':l,'candidate_components':c,'historical_plans':plans,'historical_source_blobs_verified':sum(r['files_verified'] for r in plans),'blockers':['ORIGINAL_PROVIDER_UPGRADE_AND_INDEPENDENT_QUALIFICATION_REQUIRED','HISTORICAL_PLAN_LIFECYCLE_AND_ROLLBACK_REVIEW_REQUIRED']+(['SOURCE_MANIFEST_COMPONENT_DRIFT'] if not all(r['matches'] for r in c) else [])+(['ENROLLED_PROVIDER_COMPONENT_DRIFT'] if not all(r['matches'] for r in l) else [])+(['HISTORICAL_SOURCE_OBJECTS_UNVERIFIED'] if unresolved else []),'authorizing':False,'migration_ready':False,'historical_worktree_retirement_authorized':False,'release_executed':False}
 
 if __name__=='__main__':
     print(json.dumps(review(json.load(sys.stdin)),sort_keys=True,indent=2))
