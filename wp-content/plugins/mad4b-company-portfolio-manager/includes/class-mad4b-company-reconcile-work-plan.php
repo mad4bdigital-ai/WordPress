@@ -149,9 +149,21 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
   $review=is_callable([$reader,'authority_mode_review'])?$reader::authority_mode_review():null;
   $valid=is_array($review)&&($review['contract']??null)==='mad4b.authority-mode-review.v1'
    &&($review['authorization_conferred']??null)===false&&($review['activation_supported']??null)===false;
+  $inventory=$valid?($review['native_provider_inventory']??null):null;
+  $local=is_array($inventory)&&($inventory['contract']??null)==='mad4b.native-wordpress-principal-inventory.v1'
+   &&($inventory['authorization_conferred']??null)===false&&($inventory['execution_ready']??null)===false;
+  $profile='MAD4B_SCP_Site_Profile';
+  $exact=$target!==null&&is_callable([$profile,'origin_enrolled'])&&is_callable([$profile,'site_uuid'])
+   &&is_callable([$profile,'current_origin'])&&is_callable([$profile,'current_environment'])
+   &&$profile::origin_enrolled()===true&&!empty($target['site_uuid'])&&!empty($target['canonical_origin'])
+   &&$profile::site_uuid()===$target['site_uuid']&&$profile::current_origin()===$target['canonical_origin']
+   &&$profile::current_environment()===$environment&&($target['environment']??null)===$environment;
   return ['contract'=>'mad4b.company-authority-mode-assessment.v1','company'=>$company,'environment'=>$environment,
    'site_uuid'=>$target['site_uuid']??null,'scope_registered'=>$target!==null,
    'central_design_review'=>$valid?array_values($review['modes']??[]):[],
+   'central_native_provider_inventory'=>$local?$inventory:null,
+   'target_native_provider_inventory'=>$local&&$exact?$inventory:null,
+   'target_native_provider_observation'=>$local&&$exact?'EXACT_LOCAL_RUNTIME':'NOT_OBSERVED_FOR_EXACT_TARGET',
    'central_principal_mode_is_not_target_policy'=>true,'effective_policy'=>null,
    'provider_readiness'=>'EXACT_TARGET_OBSERVATION_REQUIRED','delegation_status'=>'NOT_VERIFIED',
    'activation_supported'=>false,'authorizing'=>false,'read_only'=>true];
@@ -306,7 +318,7 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    .'+" · "+String(r.depth_audit?.dependency_wave_count||0)+" diagnostic waves"'
    .'+" · "+String(r.depth_audit?.incident_scenarios_without_named_probe||0)+" incident probes undeclared";'
    .'box.appendChild(summary);'
-   .'const ar=r.authority_mode_assessment;if(ar){const a=document.createElement("p");a.textContent="Authority Mode: "+String(ar.effective_policy||"Not verified for exact target")+" · Provider: "+String(ar.provider_readiness)+" · Delegation: "+String(ar.delegation_status);box.appendChild(a);}'
+   .'const ar=r.authority_mode_assessment;if(ar){const a=document.createElement("p");a.textContent="Authority Mode: "+String(ar.effective_policy||"Not verified for exact target")+" · Provider: "+String(ar.provider_readiness)+" · Delegation: "+String(ar.delegation_status);box.appendChild(a);const n=document.createElement("p");const local=ar.central_native_provider_inventory;const target=ar.target_native_provider_inventory;n.textContent="Native WordPress provider · Central: "+(local?String(local.registered_abilities?.length||0)+" registered":"Unavailable")+" · Exact target: "+(target?String(target.registered_abilities?.length||0)+" registered":"Not observed");box.appendChild(n);}'
    .'const depth=r.depth_audit||{};'
    .'const evidence=document.createElement("p");'
    .'const lanes=depth.incident_evidence_lane_counts||{};'

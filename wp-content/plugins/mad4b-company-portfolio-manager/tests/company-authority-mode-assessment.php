@@ -12,3 +12,27 @@ $b=$c::authority_mode_assessment('example','production',['site_uuid'=>'22222222-
 ck(count($a['central_design_review'])===3,'reuse source mode review');
 ck($a['environment']!==$b['environment']&&$a['site_uuid']!==$b['site_uuid'],'exact scope preserved');
 foreach([$a,$b] as $x){ck($x['scope_registered']&&$x['effective_policy']===null&&$x['provider_readiness']==='EXACT_TARGET_OBSERVATION_REQUIRED','no central policy inheritance inferred');ck($x['delegation_status']==='NOT_VERIFIED'&&$x['read_only']&&!$x['activation_supported']&&!$x['authorizing'],'no authority or delegation conferred');}
+
+class MAD4B_SCP_Site_Profile{
+ static $enrolled=true;
+ static function origin_enrolled(){return self::$enrolled;}
+ static function site_uuid(){return '11111111-1111-4111-8111-111111111111';}
+ static function current_origin(){return 'https://example.test';}
+ static function current_environment(){return 'staging';}
+}
+class MAD4B_SCP_Delegation_Mode{
+ static function selected_mode(){return 'delegated_user';}
+ static function native_write_abilities(){return ['seo/update-meta'];}
+}
+class FixtureAbility{function get_name(){return 'seo/update-meta';}}
+function wp_get_ability($name){return $name==='seo/update-meta'?new FixtureAbility():null;}
+$target=['site_uuid'=>MAD4B_SCP_Site_Profile::site_uuid(),'canonical_origin'=>'https://example.test','environment'=>'staging'];
+$x=$c::authority_mode_assessment('example','staging',$target);
+ck($x['target_native_provider_observation']==='EXACT_LOCAL_RUNTIME'&&$x['target_native_provider_inventory']['registered_abilities']===['seo/update-meta'],'exact local provider inventory');
+ck(!$x['authorizing']&&$x['effective_policy']===null,'inventory never grants authority');
+foreach([array_replace($target,['site_uuid'=>'other']),array_replace($target,['canonical_origin'=>'https://other.test']),array_replace($target,['environment'=>'production'])] as $other){
+ $x=$c::authority_mode_assessment('example','staging',$other);
+ ck($x['target_native_provider_inventory']===null&&$x['central_native_provider_inventory']['registered_abilities']===['seo/update-meta'],'central inventory not inherited across binding mismatch');
+}
+MAD4B_SCP_Site_Profile::$enrolled=false;
+ck($c::authority_mode_assessment('example','staging',$target)['target_native_provider_inventory']===null,'unverified origin rejected');
