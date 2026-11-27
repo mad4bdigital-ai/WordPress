@@ -144,7 +144,8 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
         $out['schedule_status']=$sailing['status']??'unknown';$out['schedule_confirmed']=count($matches)===1&&($matches[0]['operator_schedule_status']??'')==='operator_confirmed'&&!empty($matches[0]['operator_evidence_present'])&&empty($matches[0]['exceptions']['issues']);
         $out['vessel_id']=$id;$out['cabin_unit_id']=$unit?:null;$out['program_id']=$term;
         $party=$g::context(array_replace($hotel,['date'=>$start,'nights'=>$nights]));
-        if(!$party['adults']||$party['adults']>20||$party['children']!==0||$party['infants']!==0)return array_replace($out,['status'=>'cruise_party_cabin_policy_required']);
+        if(!$party['adults']||$party['adults']>20||$party['children']===null||$party['infants']===null)return array_replace($out,['status'=>'cruise_party_cabin_policy_required']);
+        $mixed=$party['children']>0||$party['infants']>0;
         $price=MAD4B_Cruise_Price_Source_Fallback_V1::preview($id,$date,$nights,$party['adults'],$unit);
         $cost=$price['cost_reference']??null;
         if(!is_array($cost)||($cost['price_kind']??null)!=='cost'||!in_array($cost['source']??null,['unit_direct','property_direct'],true)||!in_array($cost['currency']??null,$g::CUR,true))return array_replace($out,['status'=>'cruise_explicit_acquisition_cost_missing']);
@@ -155,10 +156,17 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             if(!$unit||$cost['source']!=='unit_direct'||!$cabins||!function_exists('abk_meta'))return array_replace($out,['status'=>'cruise_explicit_cabin_or_trip_basis_required']);
             $capacity=$g::number(abk_meta($unit,'max_occupancy'),1,60);
             if(!$capacity)return array_replace($out,['status'=>'cruise_cabin_capacity_required']);
-            $allocation=$g::adultUnitAllocation($party['adults'],$cabins,$capacity);
+            $allocation=$mixed?$g::mixedStayAllocation($id,$unit,0,$party,$cabins,$capacity,$date,(array)($hotel['cruise_age_allocation']??[])):$g::adultUnitAllocation($party['adults'],$cabins,$capacity);
             if(is_wp_error($allocation))return array_replace($out,['status'=>$allocation->get_error_code()]);
             $party['cabins']=$cabins;
-        }elseif($basis!=='per_person_night')return array_replace($out,['status'=>'cruise_explicit_cabin_or_trip_basis_required']);
+            if($mixed){
+                $out['unit_allocation']=$allocation;
+                $savedCost=get_post_meta($unit,'_mad4b_direct_cost_v1',true);
+                if(($cost['source_contract']??null)!=='mad4b.private-direct-acquisition-cost.v1'||!is_array($savedCost)||($savedCost['contract']??null)!=='mad4b.private-direct-acquisition-cost.v1'||($savedCost['minor_cost_treatment']??null)!=='included_in_unit_cost'||!is_string($savedCost['source_reference']??null)||trim($savedCost['source_reference'])==='')return array_replace($out,['status'=>'cruise_minor_acquisition_cost_policy_required']);
+                $out['minor_cost_treatment']='included_in_unit_cost';
+            }
+        }elseif($mixed)return array_replace($out,['status'=>'cruise_party_cabin_policy_required']);
+        elseif($basis!=='per_person_night')return array_replace($out,['status'=>'cruise_explicit_cabin_or_trip_basis_required']);
         $qty=$g::quantity(['quantity_source'=>'basis'],$basis,$party);
         if(!$qty)return array_replace($out,['status'=>'cruise_party_cabin_policy_required']);
         $line=$g::line('cruise:'.$key,$cost['amount'],$cost['currency'],$qty,$cost['currency'],null);
@@ -221,6 +229,8 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             $report['commercial_cost_preflight']=$out;return $report;
         }
         foreach(['cruise_cabins','rail_cabins'] as $field){$raw=$_POST[$field]??'';$hotel[$field]=is_scalar($raw)&&$raw!==''?filter_var($raw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>30]]):null;}
+        $raw=$_POST['cruise_age_allocation']??'';
+        if(is_string($raw)&&strlen($raw)<=12000&&$raw!==''){$decoded=json_decode(wp_unslash($raw),true,16);if(is_array($decoded))$hotel['cruise_age_allocation']=$decoded;}
         $joined=self::join($plan['stages'],$hotel,$saved['bindings']);
         $out=array_replace($out,$joined);
         $byStage=[];$byBinding=[];

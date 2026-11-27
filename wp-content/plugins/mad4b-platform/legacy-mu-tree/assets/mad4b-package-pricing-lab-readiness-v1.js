@@ -81,6 +81,7 @@ const children=numeric('mad4b-pcl-preview-children',0,30,0);
 const infants=numeric('mad4b-pcl-preview-infants',0,20,0);
 const cruiseCabins=numeric('mad4b-pcl-cruise-cabins',1,30,'');cruiseCabins.required=false;
 const railCabins=numeric('mad4b-pcl-rail-cabins',1,30,'');railCabins.required=false;
+const cruiseAgeAllocation=el('textarea','regular-text');cruiseAgeAllocation.rows=3;cruiseAgeAllocation.maxLength=12000;cruiseAgeAllocation.placeholder='{"service_date":"2026-12-13","assignments":[{"adults":2,"child_ages":[7],"infant_ages":[1]}]}';
 const transportRate=numeric('mad4b-pcl-transport-rate',1,2147483647,'');transportRate.required=false;
 const transportBags=numeric('mad4b-pcl-transport-bags',0,480,'');transportBags.required=false;
 const componentGuide=el('select','regular-text');componentGuide.append(new Option('Select a guide language after inspection',''));
@@ -99,6 +100,7 @@ form.append(
   row('label',[el('span','','Infants'),infants],'mad4b-pcl-label'),
   row('label',[el('span','','Cruise cabins (optional, per sailing)'),cruiseCabins],'mad4b-pcl-label'),
   row('label',[el('span','','Train cabins (optional, per journey)'),railCabins],'mad4b-pcl-label'),
+  row('label',[el('span','','Cruise age allocation at sailing date (JSON; optional)'),cruiseAgeAllocation],'mad4b-pcl-label'),
   row('label',[el('span','','Optional Tour Rate ID for saved transport choices'),transportRate],'mad4b-pcl-label'),
   row('label',[el('span','','Large bags (blank = unknown)'),transportBags],'mad4b-pcl-label'),
   row('label',[el('span','','Guide language for cost preview'),componentGuide],'mad4b-pcl-label'),
@@ -414,7 +416,7 @@ function renderReport(data){
       const cell=el('td','',cost);
       if(reference){
         cell.append(el('p','mad4b-pcl-note',String(reference.status||'').replaceAll('_',' ')));
-        if(reference.unit_allocation)cell.append(el('p','mad4b-pcl-note','Planning allocation: '+reference.unit_allocation.assignments.map(x=>String(x.adults)).join(' + ')+' adults · '+reference.unit_allocation.unit_count+' cabins · stock unverified'));
+        if(reference.unit_allocation)cell.append(el('p','mad4b-pcl-note','Planning allocation: '+reference.unit_allocation.assignments.map(x=>String(x.adults)+'A / '+String(x.children||0)+' minors').join(' + ')+' · '+reference.unit_allocation.unit_count+' cabins · stock unverified'));
         if(reference.service_date)cell.append(el('p','mad4b-pcl-note','Service date: '+String(reference.service_date)));
         const unit=reference.unit_reference||reference.planning_unit_reference;
         if(unit?.amount!=null)cell.append(el('p','mad4b-pcl-note',String(unit.amount)+' '+String(unit.currency||'')+' / '+String(unit.price_unit||unit.unit||'')+' · reference only'));
@@ -983,7 +985,7 @@ async function load(event){
     action:String(cfg.action),nonce:String(cfg.nonce),
     tour_id:p.value,tier_id:t.value,
     travel_date:date.value,rooms:rooms.value,adults:adults.value,
-    children:children.value,infants:infants.value,cruise_cabins:cruiseCabins.value,rail_cabins:railCabins.value,currency:currency.value,transport_tour_rate_id:transportRate.value,transport_large_bags:transportBags.value,component_guide_language_id:componentGuide.value,component_guide_count:componentGuideCount.value,component_nationality:componentNationality.value.trim().toUpperCase()
+    children:children.value,infants:infants.value,cruise_cabins:cruiseCabins.value,rail_cabins:railCabins.value,cruise_age_allocation:cruiseAgeAllocation.value,currency:currency.value,transport_tour_rate_id:transportRate.value,transport_large_bags:transportBags.value,component_guide_language_id:componentGuide.value,component_guide_count:componentGuideCount.value,component_nationality:componentNationality.value.trim().toUpperCase()
   });
   try{
     const response=await fetch(cfg.endpoint,{method:'POST',credentials:'same-origin',

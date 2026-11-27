@@ -63,6 +63,37 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   if(is_wp_error($verified))return $verified;
   return ['unit_count'=>$units,'adults'=>$adults,'max_adults_per_unit'=>$capacity,'assignments'=>$verified,'uniform_occupancy'=>$remainder===0,'planning_only'=>true,'inventory_verified'=>false];
  }
+ /** Ages are supplied at the specific service date, never inferred from child counts. */
+ static function mixedStayAllocation(int $property,int $unit,int $rate,array $party,int $units,int $capacity,string $date,array $scenario):array|WP_Error {
+  if(!class_exists('MAD4B_Age_Aware_Stay',false)||!function_exists('abk_validate_room_occupancy'))return new WP_Error('native_age_occupancy_provider_missing');
+  $a=self::number($party['adults']??null,1,60);$c=self::number($party['children']??null,0,50);$i=self::number($party['infants']??null,0,50);
+  if(!$a||$c===null||$i===null||$c+$i<1||$c+$i>50||$units<1||$units>30||$capacity<1||$capacity>60||($scenario['service_date']??null)!==$date)return new WP_Error('stay_age_service_context_required');
+  $rows=$scenario['assignments']??null;if(!is_array($rows)||!array_is_list($rows)||count($rows)!==$units)return new WP_Error('stay_age_assignment_invalid');
+  $native=[];$children=0;$infants=0;
+  foreach($rows as $row){
+   if(!is_array($row)||array_diff(array_keys($row),['adults','child_ages','infant_ages'])||!is_int($row['adults']??null)||$row['adults']<1||$row['adults']>60)return new WP_Error('stay_age_assignment_invalid');
+   $ca=$row['child_ages']??null;$ia=$row['infant_ages']??null;
+   if(!is_array($ca)||!array_is_list($ca)||!is_array($ia)||!array_is_list($ia)||count($ca)+count($ia)>50)return new WP_Error('stay_age_assignment_invalid');
+   $children+=count($ca);$infants+=count($ia);$native[]=['adults'=>$row['adults'],'children'=>count($ca)+count($ia),'child_ages'=>array_merge($ca,$ia)];
+  }
+  if($children!==$c||$infants!==$i)return new WP_Error('stay_age_count_mismatch');
+  // Do not mislabel the age bands declared as child/infant in the stay policy.
+  $policy=MAD4B_Age_Aware_Stay::resolve(['domain'=>'accommodation','product_id'=>$property,'unit_id'=>$unit,'rate_id'=>$rate]);
+  if(is_wp_error($policy))return $policy;
+  $bands=$policy['policy']['bands']??[];if(!$bands)return new WP_Error('stay_age_policy_unconfigured');
+  foreach($rows as $row)foreach(['child_ages'=>['child','children'],'infant_ages'=>['infant','infants']] as $field=>$ids)foreach($row[$field] as $age){
+   $normalized=MAD4B_Age_Occupancy_Registry::normalize_age($age);if(is_wp_error($normalized))return $normalized;
+   $matched=false;foreach($bands as $band)if(in_array($band['id'],$ids,true)&&$normalized>=$band['min_age']&&$normalized<=$band['max_age']){$matched=true;break;}
+   if(!$matched)return new WP_Error('stay_age_category_scope_review_required');
+  }
+
+  $receipt=MAD4B_Age_Aware_Stay::preview(['room_occupancy'=>$native],$property,$unit,$rate,$a,$c+$i,$units);
+  if(is_wp_error($receipt))return $receipt;if(!is_array($receipt)||!isset($receipt['capacity_children']))return new WP_Error('stay_age_policy_unconfigured');
+  // For direct unit references only total occupancy is known; no extra adult/child limit is invented.
+  $verified=abk_validate_room_occupancy($units,$a,$c+$i,$capacity,$capacity,$capacity,$native,$receipt['capacity_children']);
+  if(is_wp_error($verified))return $verified;
+  return ['unit_count'=>$units,'adults'=>$a,'children'=>$c,'infants'=>$i,'max_total_occupancy_per_unit'=>$capacity,'assignments'=>$verified,'capacity_children'=>$receipt['capacity_children'],'age_policy_sha256'=>$receipt['policy_sha256'],'age_policy_sources'=>$receipt['sources'],'service_date'=>$date,'planning_only'=>true,'inventory_verified'=>false,'supplier_age_cost_verified'=>false];
+ }
  static function fxSnapshot():?array {
   if(!function_exists('pricing_public_fx_snapshot'))return null;
   $s=pricing_public_fx_snapshot();return is_array($s)?$s:null;
