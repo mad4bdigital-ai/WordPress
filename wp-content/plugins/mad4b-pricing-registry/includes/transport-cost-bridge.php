@@ -25,11 +25,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
   return $n>=1&&$n<=20?$n:new WP_Error('transport_bridge_quantity_out_of_range');
  }
  private static function allowed_source(int $id):bool {
-  return get_post_type($id)==='transportations' &&
-   in_array(get_post_status($id),['publish','draft'],true) &&
-   get_post_meta($id,'_mad4b_transfer_pdf_2026_provider_id',true)==='self' &&
-   get_post_meta($id,'_mad4b_transfer_pdf_2026_sha256',true)===
-    MAD4B_Transport_Distance_Time_V1::SHA;
+  return class_exists('MAD4B_Transport_Native_Cost_Inheritance_V1',false)&&in_array(MAD4B_Transport_Native_Cost_Inheritance_V1::source_kind($id),['verified_pdf','native_road'],true);
  }
  private static function verified_rate(int $id,int $source):bool {
   return get_post_type($id)==='transport-rates' &&
@@ -172,7 +168,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    $result[]=[
     'stage_key'=>$key,'transportation_id'=>$source,'transport_rate_id'=>$rate?:null,
     'tour_rate_id'=>$isAssigned?$tour:null,'quantity_vehicles'=>$qty,
-    'vehicle'=>$vehicle,'source_key'=>$quote['native_inheritance']['source_pdf_key'],
+    'vehicle'=>$vehicle,'source_key'=>$quote['native_inheritance']['source_pdf_key']?:('native:'.$source),
     'selected_price_source'=>'distance_time','selected_unit_cost_egp'=>$quote['estimated_operating_cost_egp'],'selected_line_cost_egp'=>$cost,'fixed_route_resolution_status'=>$fixed['status']??'unknown',
     'source_actual_cost_reference_egp'=>$referenceUnit,
     'pdf_reference_line_cost_egp'=>$referenceLine,

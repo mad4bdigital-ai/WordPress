@@ -307,6 +307,30 @@ final class MAD4B_Transport_Tour_Rate_Routing_V1 {
             if($match['grade']==='city_match')$candidate[]=$record;
             else $review[]=$record;
         }
+        // Native point-to-point road services use explicit pickup/dropoff scope,
+        // never PDF title inference or a synthetic PDF key.
+        if(class_exists('MAD4B_Transport_Native_Cost_Inheritance_V1',false)&&
+           !$stage['return_to_origin']&&in_array($stage['service_kind'],['transfer','any'],true)&&$stage['destination_term_id']>0){
+            $nativeIds=get_posts(['post_type'=>'transportations','post_status'=>'publish',
+                'posts_per_page'=>650,'fields'=>'ids','suppress_filters'=>true,
+                'meta_query'=>[['key'=>'_mad4b_transfer_pdf_2026_sha256','compare'=>'NOT EXISTS'],
+                    ['key'=>'trans_use_in_tour_rate_generation','value'=>'1']]]);
+            foreach($nativeIds as $id){
+                $id=(int)$id;$language=apply_filters('wpml_post_language_details',null,$id);
+                if(($language['language_code']??null)!==$lang)continue;
+                $route=MAD4B_Transport_Native_Cost_Inheritance_V1::native_route($id,$stage['origin_term_id'],$stage['destination_term_id']);
+                if(is_wp_error($route))continue;
+                $candidate[]=['post_id'=>$id,'source_key'=>'native:'.$id,'source_kind'=>'native_road',
+                    'edit_url'=>current_user_can('edit_post',$id)?get_edit_post_link($id,'raw'):null,
+                    'title'=>get_the_title($id),'origin_city'=>'','source_ar'=>'',
+                    'origin_slug'=>self::slug_from_term($stage['origin_term_id']),
+                    'destination_slugs'=>[self::slug_from_term($stage['destination_term_id'])],
+                    'route_shape'=>'one_way_city','source_evidence'=>'native_directional_allowed_destinations',
+                    'match_grade'=>'city_match','score'=>90,'operator'=>$stage['join'],'stage_key'=>$stage['key'],
+                    'requires_editor_review'=>true,'blocking_reasons'=>['exact_pickup_dropoff_points_unverified'],
+                    'post_status'=>'publish','opted_in'=>true,'commercial_ready'=>false,'rate_approved'=>false,'checkout_authorized'=>false];
+            }
+        }
         usort($candidate,static fn($a,$b)=>$b['score']<=>$a['score'] ?:
             strcmp($a['source_key'],$b['source_key']));
         usort($review,static fn($a,$b)=>$b['score']<=>$a['score'] ?:

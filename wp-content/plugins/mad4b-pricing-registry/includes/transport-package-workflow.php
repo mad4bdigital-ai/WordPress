@@ -67,9 +67,10 @@ final class MAD4B_Transport_Package_Workflow_V1 {
            'needs_route_review'=>'needs_route_review'] as $key=>$group){
    foreach($found[$key] as $item){
     $id=(int)$item['post_id'];
-    $costs=is_callable(['MAD4B_Transport_Self_Pricing_Controls_V1','verified_post_rates'])
+    $native=($item['source_kind']??'')==='native_road';
+    $costs=$native?[]:(is_callable(['MAD4B_Transport_Self_Pricing_Controls_V1','verified_post_rates'])
       ?MAD4B_Transport_Self_Pricing_Controls_V1::verified_post_rates($id)
-      :new WP_Error('transportation_pdf_integrity_provider_unavailable');
+      :new WP_Error('transportation_pdf_integrity_provider_unavailable'));
     $usable=[];
     if(is_array($costs)){
      foreach(MAD4B_Transport_Distance_Time_V1::VEHICLES as $vehicle){
@@ -78,11 +79,12 @@ final class MAD4B_Transport_Package_Workflow_V1 {
      }
     }
     $status=$item['post_status'];
-    $identity=$status==='publish'&&
-     get_post_meta($id,'_mad4b_transfer_pdf_2026_provider_id',true)==='self'&&
+    $identity=$status==='publish'&&($native?
+     (class_exists('MAD4B_Transport_Native_Cost_Inheritance_V1',false)&&MAD4B_Transport_Native_Cost_Inheritance_V1::source_kind($id)==='native_road'):
+     (get_post_meta($id,'_mad4b_transfer_pdf_2026_provider_id',true)==='self'&&
      get_post_meta($id,'_mad4b_transfer_pdf_2026_sha256',true)===
       MAD4B_Transport_Distance_Time_V1::SHA&&
-     get_post_meta($id,'trans_use_in_tour_rate_generation',true)==='1';
+     get_post_meta($id,'trans_use_in_tour_rate_generation',true)==='1'));
     $sources=[];
     if($identity&&is_array($costs)&&class_exists('MAD4B_Transport_Native_Cost_Inheritance_V1',false)){
      $stageContext=$found['stage'];
@@ -91,6 +93,7 @@ final class MAD4B_Transport_Package_Workflow_V1 {
      $policy=is_callable(['MAD4B_Transport_Distance_Time_V1','current'])?MAD4B_Transport_Distance_Time_V1::current():[];
      foreach(MAD4B_Transport_Distance_Time_V1::VEHICLES as $vehicle){
       $input=['transportation_id'=>$id,'vehicle'=>$vehicle];
+      if($native)$input+=['from_term_id'=>$from,'to_term_id'=>$to];
       $binding=MAD4B_Transport_Native_Cost_Inheritance_V1::identity($input);
       if(is_wp_error($binding)||!is_array($binding))continue;
       $fixed=null;

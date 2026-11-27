@@ -125,6 +125,36 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
    $data[$metric]=get_post_meta($rate,'trans_cost_'.$metric.'_override',true);
   return self::apply_overrides($profile,$data,$provenance,'native_transport_rate');
  }
+ /** Classify native road services without treating partial PDF provenance as native. */
+ public static function source_kind(int $id):string {
+  if(get_post_type($id)!=='transportations'||!in_array(get_post_status($id),['publish','draft','pending'],true))return '';
+  if(get_post_meta($id,'_mad4b_transfer_pdf_2026_provider_id',true)==='self'&&get_post_meta($id,'_mad4b_transfer_pdf_2026_sha256',true)===MAD4B_Transport_Distance_Time_V1::SHA)return 'verified_pdf';
+  foreach(['_mad4b_transfer_pdf_2026_provider_id','_mad4b_transfer_pdf_2026_sha256','_mad4b_transfer_pdf_2026_source_key','_mad4b_transfer_pdf_2026_raw_vehicles'] as $key){
+   $raw=get_post_meta($id,$key,false);if(is_array($raw)?count($raw)>0:$raw!=='')return '';
+  }
+  if(get_post_status($id)!=='publish'||get_post_meta($id,'trans_use_in_tour_rate_generation',true)!=='1'||get_post_meta($id,'trans_available_status',true)!=='1')return '';
+  if(function_exists('service_channel_allowed')&&!service_channel_allowed('transportations','tour_component'))return '';
+  $mode=absint(get_post_meta($id,'trans_mode',true));$type=absint(get_post_meta($id,'trans_type',true));
+  $m=get_term($mode,'transportation-types');$t=get_term($type,'transportation-types');
+  if(!($m instanceof WP_Term)||!($t instanceof WP_Term)||(int)$m->parent!==0||(int)$t->parent!==$mode)return '';
+  $canonical=(int)apply_filters('wpml_object_id',$mode,'transportation-types',false,'en');
+  $root=$canonical?get_term($canonical,'transportation-types'):$m;
+  if(!($root instanceof WP_Term)||$root->slug!=='street-transport')return '';
+  $assigned=wp_get_object_terms($id,'transportation-types',['fields'=>'ids']);
+  if(is_wp_error($assigned)||!is_array($assigned)||!in_array($mode,array_map('intval',$assigned),true)||!in_array($type,array_map('intval',$assigned),true))return '';
+  return 'native_road';
+ }
+ public static function native_route(int $source,int $from=0,int $to=0):array|WP_Error {
+  if(self::source_kind($source)!=='native_road'||get_post_meta($source,'service_mode',true)!=='point_to_point')return new WP_Error('native_road_route_not_configured');
+  $canonical=static function(int $id):int {if(!$id||!(get_term($id,'destinations') instanceof WP_Term))return 0;$en=(int)apply_filters('wpml_object_id',$id,'destinations',false,'en');return $en&&get_term($en,'destinations') instanceof WP_Term?$en:$id;};
+  $sets=[];foreach(['trans_pickup_destinations_allowed','trans_dropoff_destinations_allowed'] as $key){
+   $raw=get_post_meta($source,$key,true);$ids=self::normalized_ids($raw);$ids=array_values(array_unique(array_filter(array_map($canonical,$ids))));
+   if(!$ids)return new WP_Error('native_road_route_endpoints_missing');$sets[]=$ids;
+  }
+  if(!$from&&!$to&&count($sets[0])===1&&count($sets[1])===1){$from=$sets[0][0];$to=$sets[1][0];}
+  if(!$from||!$to||$canonical($from)===$canonical($to)||!in_array($canonical($from),$sets[0],true)||!in_array($canonical($to),$sets[1],true))return new WP_Error('native_road_route_direction_not_matched');
+  return ['from_term_id'=>$from,'to_term_id'=>$to];
+ }
  public static function identity(array $input) {
   $source=absint($input['transportation_id']??0);
   $rate=absint($input['transport_rate_id']??0);
@@ -149,28 +179,26 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
   if(!$source||get_post_type($source)!=='transportations'||
      !in_array(get_post_status($source),['draft','pending','publish'],true))
    return new WP_Error('transportation_source_invalid');
-  if(get_post_meta($source,'_mad4b_transfer_pdf_2026_provider_id',true)!=='self'||
-     get_post_meta($source,'_mad4b_transfer_pdf_2026_sha256',true)!==
-       MAD4B_Transport_Distance_Time_V1::SHA)
-   return new WP_Error('transportation_self_source_not_verified');
-  if(!in_array($vehicle,MAD4B_Transport_Distance_Time_V1::VEHICLES,true))
-   return new WP_Error('transportation_vehicle_selection_required');
-  if(!is_callable(['MAD4B_Transport_Self_Pricing_Controls_V1','verified_post_rates']))
-   return new WP_Error('transportation_pdf_integrity_provider_unavailable');
-  $sourceRates=MAD4B_Transport_Self_Pricing_Controls_V1::verified_post_rates($source);
-  if(is_wp_error($sourceRates))return $sourceRates;
-  if(!is_array($sourceRates)||!array_key_exists($vehicle,$sourceRates))
-   return new WP_Error('transportation_vehicle_not_in_source');
-  $raw=$sourceRates[$vehicle];
-  if($raw!==null&&(!is_numeric($raw)||!is_finite((float)$raw)||(float)$raw<=0))
-   return new WP_Error('transportation_vehicle_reference_invalid');
-  // A genuinely absent PDF amount is not a price, nor proof of vehicle eligibility.
-  // Require a native vehicle assignment on the original source in that case.
+  $kind=self::source_kind($source);
+  if($kind==='')return new WP_Error('transportation_self_source_not_verified');
+  if(!in_array($vehicle,MAD4B_Transport_Distance_Time_V1::VEHICLES,true))return new WP_Error('transportation_vehicle_selection_required');
+  if($kind==='native_road'){
+   $sourceRates=[$vehicle=>null];$raw=null;
+   $route=self::native_route($source,absint($input['from_term_id']??0),absint($input['to_term_id']??0));
+   if(is_wp_error($route))return $route;
+  }else{
+   if(!is_callable(['MAD4B_Transport_Self_Pricing_Controls_V1','verified_post_rates']))return new WP_Error('transportation_pdf_integrity_provider_unavailable');
+   $sourceRates=MAD4B_Transport_Self_Pricing_Controls_V1::verified_post_rates($source);
+   if(is_wp_error($sourceRates))return $sourceRates;
+   if(!is_array($sourceRates)||!array_key_exists($vehicle,$sourceRates))return new WP_Error('transportation_vehicle_not_in_source');
+   $raw=$sourceRates[$vehicle];
+   if($raw!==null&&(!is_numeric($raw)||!is_finite((float)$raw)||(float)$raw<=0))return new WP_Error('transportation_vehicle_reference_invalid');
+   $route=null;
+  }
   if($raw===null){
    $slugs=wp_get_object_terms($source,'transport-vehicle-types',['fields'=>'slugs']);
    $slug=$vehicle==='luxury_7_seats'?'luxury-7-seats':$vehicle;
-   if(is_wp_error($slugs)||!is_array($slugs)||!in_array($slug,$slugs,true))
-    return new WP_Error('transportation_unpriced_vehicle_not_assigned');
+   if(is_wp_error($slugs)||!is_array($slugs)||!in_array($slug,$slugs,true))return new WP_Error('transportation_unpriced_vehicle_not_assigned');
   }
   if($tour){
    if(get_post_type($tour)!=='tour-rates'||
@@ -179,7 +207,7 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
    if(!self::has_tour_relation($tour,$source))
     return new WP_Error('tour_rate_transport_not_selected');
   }
-  return ['transportation_id'=>$source,'transport_rate_id'=>$rate,'tour_rate_id'=>$tour,'vehicle'=>$vehicle,'source_rates'=>$sourceRates];
+  return ['transportation_id'=>$source,'transport_rate_id'=>$rate,'tour_rate_id'=>$tour,'vehicle'=>$vehicle,'source_rates'=>$sourceRates,'source_kind'=>$kind,'native_route'=>$route];
  }
  public static function resolve(array $input,array $policy) {
   $identity=self::identity($input);
@@ -210,8 +238,8 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
     $dispatchEnabled,$dispatchPolicySource);
    if(is_wp_error($resolved))return $resolved;
   }
-  $terms=[];
-  if($rate){
+  $terms=$identity['native_route']??[];
+  if($rate&&$identity['source_kind']==='verified_pdf'){
    $terms['from_term_id']=absint(get_post_meta($rate,'trans_from_term_id',true));
    $terms['to_term_id']=absint(get_post_meta($rate,'trans_to_term_id',true));
   }
@@ -238,6 +266,7 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
    'profile'=>$profile,'cost_field_sources'=>$provenance,
    'dispatch_enabled'=>$dispatchEnabled,
    'dispatch_policy_source'=>$dispatchPolicySource,
+   'source_kind'=>$identity['source_kind'],
    'source_pdf_key'=>get_post_meta($source,'_mad4b_transfer_pdf_2026_source_key',true),
    'source_actual_cost_egp'=>$anchor,
    'fixed_route_reference_status'=>$anchor===null?'not_priced':'reference_available',
@@ -277,6 +306,10 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
    'source_key'=>(string)get_post_meta($id,
      '_mad4b_transfer_pdf_2026_source_key',true)
   ];
+  $nativeIds=get_posts(['post_type'=>'transportations','post_status'=>'publish','posts_per_page'=>80,'fields'=>'ids','suppress_filters'=>true,'meta_query'=>[['key'=>'_mad4b_transfer_pdf_2026_sha256','compare'=>'NOT EXISTS'],['key'=>'trans_use_in_tour_rate_generation','value'=>'1']]]);
+  foreach($nativeIds as $id){$id=(int)$id;if(self::source_kind($id)!=='native_road')continue;
+   $sourceOptions[]=['id'=>$id,'title'=>get_the_title($id),'source_key'=>'native:'.$id];
+  }
   $rateOptions=[];
   $rates=get_posts(['post_type'=>'transport-rates',
    'post_status'=>['publish','draft','pending'],
@@ -284,8 +317,7 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
   foreach($rates as $id){
    $bound=(int)get_post_meta($id,'source_post_id',true);
    $vehicle=(string)get_post_meta($id,'trans_vehicle_category_key',true);
-   if(get_post_meta($bound,'_mad4b_transfer_pdf_2026_sha256',true)!==
-      MAD4B_Transport_Distance_Time_V1::SHA ||
+   if(!in_array(self::source_kind($bound),['verified_pdf','native_road'],true) ||
       !in_array($vehicle,MAD4B_Transport_Distance_Time_V1::VEHICLES,true))
     continue;
    $rateOptions[]=['id'=>(int)$id,'title'=>get_the_title($id),
