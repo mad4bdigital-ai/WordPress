@@ -68,4 +68,14 @@ class AuthorityObservationTests(TestCase):
     def test_unknown_inventory_not_zero(self):
         state,data,_=m.authority_observation(self.row,dict(self.evidence,summary=dict(self.summary,native_count=None)))
         self.assertEqual(state,'COMPLETED');self.assertIsNone(data['summary']['native_count'])
+    def test_registry_counts_extension_and_old_receipts(self):
+        counts={'enabled_agents':2,'enabled_subjects':3,'grants':20,'wildcard_grants':0}
+        state,data,contract=m.authority_observation(self.row,dict(self.evidence,summary=dict(self.summary,registry_counts=counts)),True)
+        self.assertEqual(m.advisory_diagnostic(self.row,state,data,contract)['authority_summary']['registry_counts'],counts)
+        self.assertNotIn('registry_counts',m.authority_observation(self.row,self.evidence)[1]['summary'])
+    def test_registry_counts_reject_bad_shapes(self):
+        counts={'enabled_agents':2,'enabled_subjects':3,'grants':20,'wildcard_grants':0}
+        for bad in (dict(counts,enabled_agents=True),dict(counts,wildcard_grants=21),dict(counts,extra='secret'),dict(counts,grants=-1)):
+            with self.subTest(bad=bad),self.assertRaisesRegex(m.Blocked,'authority_registry_counts_invalid'):
+                m.authority_observation(self.row,dict(self.evidence,summary=dict(self.summary,registry_counts=bad)))
 if __name__=='__main__':main()

@@ -226,7 +226,14 @@ final class MAD4B_Company_Site_Operations_V1 {
         // digest and the immutable host receipt remain the authoritative source.
         $summary=$candidate['authority_summary']??null;
         if(array_key_exists('authority_summary',$candidate)){
-            if(!is_array($summary)||array_keys($summary)!==['agent','grant','gates','approval','remote_write','native_count'])return null;
+            $keys=['agent','grant','gates','approval','remote_write','native_count'];
+            if(!is_array($summary)||!in_array(array_keys($summary),[$keys,array_merge($keys,['registry_counts'])],true))return null;
+            $counts=$summary['registry_counts']??null;
+            if($counts!==null){
+                if($summary['agent']!==true||!is_array($counts)||array_keys($counts)!==['enabled_agents','enabled_subjects','grants','wildcard_grants'])return null;
+                foreach($counts as $v)if(!is_int($v)||$v<0||$v>1000000000)return null;
+                if($counts['wildcard_grants']>$counts['grants'])return null;
+            }
             foreach(['agent','grant','gates','approval','remote_write'] as $key)
                 if(!is_bool($summary[$key])&&$summary[$key]!==null)return null;
             if($summary['native_count']!==null&&(!is_int($summary['native_count'])||$summary['native_count']<0||$summary['native_count']>1000))return null;

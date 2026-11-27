@@ -227,7 +227,12 @@ final class MAD4B_Company_Site_Operations_Dashboard_V1 {
                     $v=$summary[$key]??null;
                     echo '<span>'.esc_html($label).'</span><strong>'.esc_html($v===null?'Unknown':($v?'Observed / enabled':'Not observed / disabled')).'</strong>';
                 }
-                echo '<span>Native registered abilities</span><strong>'.esc_html($summary['native_count']===null?'Unknown':(string)$summary['native_count']).'</strong></div>';
+                echo '<span>Native registered abilities</span><strong>'.esc_html($summary['native_count']===null?'Unknown':(string)$summary['native_count']).'</strong>';
+                foreach(['enabled_agents'=>'Enabled agents','enabled_subjects'=>'Enabled subjects','grants'=>'Total grant rows','wildcard_grants'=>'Wildcard grant rows'] as $key=>$label){
+                    $v=$summary['registry_counts'][$key]??null;
+                    echo '<span>'.esc_html($label).'</span><strong>'.esc_html($v===null?'Unknown':(string)$v).'</strong>';
+                }
+                echo '</div><p>Counts are reported by the original site registry, not a grant or execution decision.</p>';
             }
             echo '<div class="mad4b-so-operation-meta"><span>Last result</span><strong>'.($row?self::esc_date($row['finished_at']?:$row['requested_at']):'Not checked').'</strong>';
             echo '<span>Execution route</span><strong>'.esc_html($row['route']??'Verified when dispatched').'</strong></div>';

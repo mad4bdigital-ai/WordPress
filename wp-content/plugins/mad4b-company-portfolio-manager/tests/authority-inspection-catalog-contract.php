@@ -52,5 +52,11 @@ ck(!$c::authority_inspection($input)['summary_fresh'],'stale diagnostic not fres
 $GLOBALS['store']=[$row,array_replace($row,['requested_epoch'=>time(),'state'=>'QUEUED','expires_epoch'=>time()+100])];
 ck($c::authority_inspection($input)['summary']===null,'pending request does not masquerade as completed');
 ck($c::authority_inspection($input+['callback'=>'grant_ability']) instanceof WP_Error,'arbitrary operation parameters rejected');
+$extended=$row;$extended['diagnostic']['authority_summary']['registry_counts']=['enabled_agents'=>2,'enabled_subjects'=>3,'grants'=>20,'wildcard_grants'=>0];
+$GLOBALS['store']=[$extended];
+ck($c::authority_inspection($input)['summary']['registry_counts']['grants']===20,'original counts preserved');
+$extended['diagnostic']['authority_summary']['registry_counts']['wildcard_grants']=21;
+$GLOBALS['store']=[$extended];
+ck($c::authority_inspection($input)['summary']===null,'invalid counts rejected');
 MAD4B_Company_Portfolio_Manager_V1::$central=false;
 ck(!$c::registration_matches()&&$c::project_authority_operation([])===[],'central scope retained');
