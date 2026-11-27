@@ -512,6 +512,37 @@ final class MAD4B_SCP_Resource_Registry {
         }
         return $matches===1;
     }
+    /** Resolve an existing custom cache intent without using cached field values.
+     * The internal owner is returned only after a successful owned read and
+     * rollback; this observation grants no permission to execute a mutation. */
+    public static function observe_custom_cache_intent_target(array $intent,?object &$owner=null):array {
+        $owner=null;$out=['state'=>'CUSTOM_CACHE_TARGET_UNQUALIFIED','authorizing'=>false];
+        $id=$intent['post_id']??null;$type=$intent['post_type']??null;$field=$intent['field']??null;
+        if(!is_int($id)||$id<1||!is_string($type)||!preg_match('/^[a-z0-9_-]{1,20}$/D',$type)||
+           !is_string($field)||!self::reviewable_metadata_key($field)||!current_user_can('manage_options')||!current_user_can('read_post',$id)||!current_user_can('edit_post',$id))return $out;
+        foreach(['storage_row_identity_sha256','resource_identity_sha256','cache_key_sha256'] as $k)
+            if(!is_string($intent[$k]??null)||!preg_match('/^[a-f0-9]{64}$/D',$intent[$k]))return $out;
+        $g='MAD4B_SCP_Database_Transaction_Guard';
+        if(!is_callable([$g,'begin']))return $out;
+        $lease=$g::begin('custom_cache_intent_review',['outbox'],true,'REPEATABLE READ');
+        if(is_wp_error($lease))return $out;
+        $candidate=null;$matched=false;
+        try{
+            $read=self::inspect_owned_custom_post_meta($type.':'.$id,$lease,$field,true,null,true);
+            $lock=$read['range_lock_observation']??[];
+            $candidate=self::native_custom_post_owner($type);
+            $matched=($lock['state']??null)==='INDEXED_LOCKING_READ_COMPLETED'&&isset($read['field_inventory']['fields'][$field])&&
+                $candidate!==null&&is_callable([$candidate,'get_cache_key'])&&is_callable([$candidate->db,'reset_found_items_cache'])&&
+                ($lock['storage_row_identity_sha256']??null)===$intent['storage_row_identity_sha256']&&
+                ($lock['resource_identity_sha256']??null)===$intent['resource_identity_sha256']&&
+                ($lock['custom_cache_key_sha256']??null)===$intent['cache_key_sha256']&&
+                hash('sha256',$candidate->get_cache_key($id))===$intent['cache_key_sha256']&&!is_wp_error($g::observe_owned_transaction($lease));
+        }catch(Throwable $e){$matched=false;}
+        finally{$closed=$g::rollback($lease);}
+        if($closed!==true||!$matched||self::native_custom_post_owner($type)!==$candidate)return $out;
+        $owner=$candidate;
+        return ['state'=>'CUSTOM_CACHE_TARGET_MATCH','cache_key_sha256'=>$intent['cache_key_sha256'],'storage_row_identity_sha256'=>$intent['storage_row_identity_sha256'],'authorizing'=>false];
+    }
 	/** Exact native custom post metadata row (not merged WP meta). */
 	public static function inspect_owned_custom_post_meta(string $id,array $lease,?string $field=null,bool $inventory=false,?array $parity=null,bool $lock=false,?array &$internalTarget=null):array {
         $internalTarget=null;

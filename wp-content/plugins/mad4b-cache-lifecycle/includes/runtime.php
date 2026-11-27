@@ -644,11 +644,28 @@ final class MAD4B_Cache_Lifecycle_V1 {
   uasort($pending,static fn($a,$b)=>(int)($a['updated']??0)<=>(int)($b['updated']??0));
   foreach(array_slice($pending,0,max(0,min(3,$limit)),true) as $key=>$row){
    $id=$row['post_id']??null;$rev=$row['revision']??null;
-   if(!is_int($id)||$id<1||$key!=='object:post_meta:'.$id||
+   $custom=is_int($id)&&$key==='object:jet_engine_custom_tables:'.$id;
+   if(!is_int($id)||$id<1||(!$custom&&$key!=='object:post_meta:'.$id)||
       ($row['state']??null)!=='OBJECT_INVALIDATION_PENDING'||
       !is_string($rev)||!preg_match('/^[a-f0-9]{24}$/D',$rev)){++$out['failed'];continue;}
    if(self::ledger_connection(false)===null){++$out['failed'];break;}
    try{
+    if($custom){
+     // Resolve only a previously committed exact intent. Existing operator
+     // capabilities still apply; no identity is synthesized for a cron request.
+     $registry='MAD4B_SCP_Resource_Registry';$diag='MAD4B_SCP_Object_Cache_Diagnostics';$owner=null;
+     if(!is_callable([$registry,'observe_custom_cache_intent_target'])||
+        ($registry::observe_custom_cache_intent_target($row,$owner)['state']??null)!=='CUSTOM_CACHE_TARGET_MATCH'||!is_object($owner)){
+      ++$out['failed'];continue;
+     }
+     $customKey=$owner->get_cache_key($id);
+     $owner->db->reset_found_items_cache();
+     wp_cache_delete($customKey,'jet_engine_custom_tables');
+     $found=null;wp_cache_get($customKey,'jet_engine_custom_tables',true,$found);
+     $local=function_exists('wp_using_ext_object_cache')&&!wp_using_ext_object_cache()&&defined('WP_CONTENT_DIR')&&!file_exists(WP_CONTENT_DIR.'/object-cache.php');
+     $absence=is_callable([$diag,'observe_native_custom_post_meta_absence'])?$diag::observe_native_custom_post_meta_absence($id,$owner):[];
+     if($found!==false||(!$local&&($absence['backend_absence_observed']??null)!==true)){++$out['unconfirmed_absence'];++$out['failed'];continue;}
+    }
     $deleted=wp_cache_delete($id,'post_meta');
     $found=null;wp_cache_get($id,'post_meta',true,$found);
     if($found!==false){++$out['failed'];continue;}
@@ -665,9 +682,14 @@ final class MAD4B_Cache_Lifecycle_V1 {
      if(!$native){++$out['unconfirmed_absence'];++$out['failed'];continue;}
     }elseif($deleted!==true&&!$coreLocal){++$out['unconfirmed_absence'];++$out['failed'];continue;}
     if($native)++$out['native_absence_observed'];
+    if($custom){
+     $rechecked=null;
+     if(($registry::observe_custom_cache_intent_target($row,$rechecked)['state']??null)!=='CUSTOM_CACHE_TARGET_MATCH'||$rechecked!==$owner){++$out['failed'];continue;}
+    }
    }catch(Throwable $e){++$out['failed'];continue;}
-   $ack=self::mutate_route_ledger(static function(array $current)use($key,$rev,$id){
+   $ack=self::mutate_route_ledger(static function(array $current)use($key,$rev,$id,$row){
     $r=$current[$key]??[];
+    if($r!==$row)return null;
     if(($r['revision']??null)!==$rev||($r['post_id']??null)!==$id||
        ($r['state']??null)!=='OBJECT_INVALIDATION_PENDING')return null;
     unset($current[$key]);return $current;

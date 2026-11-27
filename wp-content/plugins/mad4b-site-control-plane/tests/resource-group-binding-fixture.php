@@ -1423,7 +1423,7 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  $cacheLifecycle='MAD4B_Cache_Lifecycle_V1';$guard='MAD4B_SCP_Database_Transaction_Guard';
  $objectKey='object:jet_engine_custom_tables:'.$tour;
  $otherKey='object:post_meta:'.$rate;
- $baselineLedger=[$otherKey=>['state'=>'OBJECT_INVALIDATION_PENDING','post_id'=>$rate,'route_keys'=>[str_repeat('a',64)],'revision'=>str_repeat('b',24),'updated'=>time()]];
+ $baselineLedger=[$otherKey=>['state'=>'OBJECT_INVALIDATION_PENDING','post_id'=>$rate,'route_keys'=>[str_repeat('a',64)],'revision'=>str_repeat('b',24),'updated'=>time()+100]];
  check(add_option($cacheLifecycle::OPTION,$baselineLedger,'','no'),'atomic custom cache fixture seeds existing ledger');
  $observer=new wpdb(DB_USER,DB_PASSWORD,DB_NAME,DB_HOST);
  $external=static fn()=> $observer->get_var($observer->prepare("SELECT fixture_custom FROM `{$db->table()}` WHERE object_ID=%d",$tour));
@@ -1457,8 +1457,25 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
    check($persisted[$otherKey]===$baselineLedger[$otherKey],'custom outbox preserves unrelated core intent');
   }
  }
- // Fixture cleanup only. Recovery and source writer integration are separate.
- check($cacheLifecycle::mutate_route_ledger(static function($rows)use($objectKey){unset($rows[$objectKey]);return $rows;}),'fixture removes committed custom intent');
+ $pending=$ledger()[$objectKey];
+ $operator=get_current_user_id();wp_set_current_user(0);
+ try{$denied=$cacheLifecycle::recover_object_intents(1);check($denied['failed']===1&&$ledger()[$objectKey]===$pending,'custom recovery retains intent without operator capability');}
+ finally{wp_set_current_user($operator);}
+ check($cacheLifecycle::mutate_route_ledger(static function($rows)use($objectKey){$rows[$objectKey]['cache_key_sha256']=str_repeat('f',64);return $rows;}),'fixture changes persisted key identity');
+ $denied=$cacheLifecycle::recover_object_intents(1);
+ check($denied['failed']===1&&isset($ledger()[$objectKey])&&$external()===$candidate,'custom recovery refuses changed key identity without source mutation');
+ check($cacheLifecycle::mutate_route_ledger(static function($rows)use($objectKey,$pending){$rows[$objectKey]=$pending;return $rows;}),'fixture restores exact pending intent');
+ if(is_file(ABSPATH.'cache-child.php')){
+  wp_cache_set($storage->get_cache_key($tour),$initial,'jet_engine_custom_tables');
+  $GLOBALS['wp_object_cache']=$faultCache;
+  try{$failed=$cacheLifecycle::recover_object_intents(1);check($failed['failed']===1&&$ledger()[$objectKey]===$pending,'custom recovery preserves intent when native cache delivery fails');}
+  finally{$GLOBALS['wp_object_cache']=$nativeCache;}
+ }
+ $restored=$cacheLifecycle::recover_object_intents(1);
+ check($restored['observed_absent']===1&&$restored['failed']===0&&!isset($ledger()[$objectKey]),'original worker acknowledges exact custom intent after native absence');
+ check($external()===$candidate&&$ledger()===$baselineLedger,'custom recovery preserves committed source and unrelated intent');
+ check(get_post_meta($tour,'fixture_custom',true)===$candidate,'native metadata read reflects committed value after recovery');
+
  $db->reset_found_items_cache();wp_cache_delete($storage->get_cache_key($tour),'jet_engine_custom_tables');
  update_post_meta($tour,'fixture_custom',$original);
  check($physicalCustom()===$initial&&$ledger()===$baselineLedger,'atomic custom cache fixture restores source and existing ledger');
