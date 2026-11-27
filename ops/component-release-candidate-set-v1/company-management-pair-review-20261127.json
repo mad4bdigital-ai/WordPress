@@ -1,0 +1,29 @@
+{
+  "contract": "mad4b.company-management-pair-build-review.v1",
+  "source_commit": "284e6a462357810e858c322a6f0aac775378373e",
+  "core_sha256": "81c7adf0edc0172a179d3f8bddf78c15a9b1987c75ea6c1c7262aeacaec7901f",
+  "addon_sha256": "aadd6dfcca41b633204b4763678fe6da10120f4e74951c95e6e87ea2e75dbb75",
+  "addon_version": "0.4.5",
+  "core_archive_verified": true,
+  "addon_archive_verified": true,
+  "same_source_verified": true,
+  "build_report_present": true,
+  "release_certified": false,
+  "installation_authorized": false,
+  "live_mutation_performed": false,
+  "original_catalog_blob": "096a8811878d0ce23d59c050268e0a54e3872603",
+  "original_registry_guard_fixture": "PASS",
+  "core_local_tests_passed": true,
+  "core_version": "0.4.130",
+  "adapter_version": "0.7.1",
+  "status": "SOURCE_AND_ARCHIVES_VERIFIED_RUNTIME_PAIR_REVIEW_REQUIRED",
+  "pending_catalog_source_observation_updated": true,
+  "exact_pair_certification_issued": false,
+  "integrated_wordpress_acceptance": "NOT_COMPLETED",
+  "required_next": [
+    "original_source_bound_release_admission",
+    "integrated_exact_pair_runtime_acceptance",
+    "original_pair_review_and_certification"
+  ],
+  "note": "The recorded artifacts are from the pinned source commit before this catalog observation refresh. Rebuild Core after catalog refresh. No certificate or live installation is inferred."
+}

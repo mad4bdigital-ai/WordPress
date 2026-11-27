@@ -20,9 +20,9 @@
       "source_main_file_observed_commit": "9a6cddef855e8b1992d6c077966da4dffc78ff0f",
       "latest_source_review": {
         "contract": "mad4b.addon-source-entry-observation.v1",
-        "source_commit": "f7a8e64e35394f1a92d696b311c7057c2e185518",
-        "main_file_sha256": "e611775797714e6caf9803890d7ac4e7789c9cba59b149b90c93bedf5b87afdc",
-        "version": "0.4.4",
+        "source_commit": "284e6a462357810e858c322a6f0aac775378373e",
+        "main_file_sha256": "fde6b004bbcbf40cb0e3925e48a6742f5c94eea92138d9afe67a24b120b3d425",
+        "version": "0.4.5",
         "authorizing": false
       }
     }
