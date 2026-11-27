@@ -219,9 +219,19 @@ final class CompanyCommercePolicy
             $fresh=self::context();
             if(is_wp_error($fresh)||$fresh!==$ctx||!$fresh['site_write_ready'])
                 return self::problem('policy_site_binding_changed');
-            if(!add_option(self::OPTION,$new,'',false))
+            // Match native option CAS: add_option uses an upsert on recent WP.
+            // A racing creator must not replace another company's draft intent.
+            $changed=$wpdb->query($wpdb->prepare(
+                "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, %s)",
+                self::OPTION,maybe_serialize($new),'no'
+            ));
+            wp_cache_delete(self::OPTION,'options');
+            wp_cache_delete('notoptions','options');
+            wp_cache_delete('alloptions','options');
+            if($changed!==1||!empty($wpdb->last_error))
                 return self::problem('policy_concurrent_update_conflict');
-            if(get_option(self::OPTION,null)!==$new)
+            $after=self::context();
+            if(is_wp_error($after)||$after!==$ctx||get_option(self::OPTION,null)!==$new)
                 return self::problem('policy_commit_readback_unconfirmed');
             return ['state'=>'initialized_draft','revision'=>1,'status'=>'draft',
                 'policy_intent_only'=>true,'no_financial_execution'=>true];

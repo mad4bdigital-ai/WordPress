@@ -4,7 +4,27 @@ function is_wp_error($v){return $v instanceof WP_Error;}
 function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
 function current_user_can($cap){return !in_array($cap,$GLOBALS['denied']??[],true);}
 function get_option($k,$default=false){return $GLOBALS['options'][$k]??$default;}
-function add_option($k,$v,$deprecated='',$autoload=false){if(isset($GLOBALS['options'][$k])||($GLOBALS['conflict']??false))return false;$GLOBALS['options'][$k]=$v;$GLOBALS['writes']++;return true;}
+function maybe_serialize($v){return serialize($v);}
+function wp_cache_delete($k,$group){$GLOBALS['cacheDeletes'][]=[$k,$group];}
+class FixtureBootstrapDb {
+ public string $options='wp_options';public string $last_error='';
+ function prepare($sql,...$args){return [$sql,$args];}
+ function query($q){
+  [$sql,$args]=$q;
+  if(!str_starts_with($sql,'INSERT IGNORE INTO wp_options'))throw new RuntimeException('unexpected query');
+  [$key,$value,$autoload]=$args;
+  if($autoload!=='no')throw new RuntimeException('unexpected autoload');
+  if($GLOBALS['conflict']??false){
+   $GLOBALS['options'][$key]=['race_winner'=>true];return 0;
+  }
+  if(isset($GLOBALS['options'][$key]))return 0;
+  $GLOBALS['options'][$key]=unserialize($value);$GLOBALS['writes']++;return 1;
+ }
+}
+$wpdb=new FixtureBootstrapDb;
+function wp_has_ability($name){return isset($GLOBALS['abilities'][$name]);}
+function wp_register_ability($name,$definition){$GLOBALS['abilities'][$name]=$definition;return (object)$definition;}
+
 function get_current_user_id(){return 7;}
 function apply_filters($tag,$v){return $v;}
 function post_type_exists($t){return in_array($t,['tour-rates','tours-and-activities','property-rates','properties','shop_order'],true);}
@@ -23,6 +43,12 @@ $profile=['contract'=>'mad4b.site-profile.v2','site_uuid'=>'fixture-site-001','r
 $profileStatus=['profile_digest'=>str_repeat('a',64),'authority_ready'=>true,'write_enabled'=>true,'origin_match'=>true,'environment_match'=>true,'deployment_binding_match'=>true,'profile_authority_quarantined'=>false];
 $options=['commerce_composition_rate_relations'=>['schema'=>1,'definitions'=>[['rate_post_type'=>'tour-rates','parent_post_type'=>'tours-and-activities','parent_meta'=>'related_tour_id']]]];$writes=0;$denied=[];
 $defKey='commerce_management_company_definitions_v1';$key=P::OPTION;
+M::registerAbilities();$ability=$abilities['mad4b/commerce-onboarding-preview'];
+ck($ability['meta']['annotations']===['readonly'=>true,'destructive'=>false,'idempotent'=>true]&&$ability['meta']['mcp']['public']===false,'native onboarding read ability registered with governed metadata');
+ck(($ability['permission_callback'])()&&is_array(($ability['execute_callback'])([]))&&$writes===0,'native registered callback previews without writes');
+ck(is_wp_error(($ability['execute_callback'])(['apply'=>true])),'native read callback rejects mutation input');
+$denied=['manage_options'];ck(!($ability['permission_callback'])()&&is_wp_error(($ability['execute_callback'])([])),'direct invocation still checks original administrator authority');$denied=[];
+M::registerAbilities();ck(count($abilities)===1,'ability registration idempotent');
 $preview=M::onboardingPreview();
 ck(is_array($preview)&&$preview['definition_candidate']['site_uuid']===$profile['site_uuid']&&$preview['definition_candidate']['site_profile_revision']===4,'initial definition uses current site profile');
 ck($preview['definition_candidate']['source_types']===['services'=>['tours-and-activities'],'rates'=>['tour-rates']]&&$preview['native_rate_relations']['tour-rates']['parent_meta']==='related_tour_id','native registry supplies source relations');
@@ -46,8 +72,9 @@ ck(is_wp_error(P::replace(array_replace($req,['expected_revision'=>1]),$intent))
 ck(is_wp_error(P::replace(array_replace($req,['site_uuid'=>'other-site']),$intent))&&$writes===0,'foreign tenant rejected');
 $bad=$req;unset($bad['rules'][0]['settings']['tax_mode']);ck(is_wp_error(P::replace($bad,$intent))&&$writes===0,'native policy validator still required');
 $options[$key]=[];ck(is_wp_error(P::replace($req,$intent))&&$writes===0,'existing empty policy not overwritten');unset($options[$key]);
-$conflict=true;ck(is_wp_error(P::replace($req,$intent))&&$writes===0,'concurrent creation refused');$conflict=false;
+$conflict=true;ck(is_wp_error(P::replace($req,$intent))&&$writes===0&&$options[$key]===['race_winner'=>true],'concurrent creator preserved by insert-only CAS');$conflict=false;unset($options[$key]);
 $v=P::replace($req,$intent);ck(is_array($v)&&$v['state']==='initialized_draft'&&$v['no_financial_execution']&&$writes===1,'original command initializes first draft only');
+ck(in_array(['notoptions','options'],$cacheDeletes,true)&&in_array([$key,'options'],$cacheDeletes,true),'native insert clears negative option cache before readback');
 $doc=P::registry();ck(is_array($doc)&&$doc['revision']===1&&$doc['status']==='draft'&&$doc['rules']===$req['rules'],'native policy readback validates exact draft');
 $v=P::replace($req,$intent);ck(is_array($v)&&$v['state']==='idempotent_replay'&&$writes===1,'first creation replay idempotent');
 $bad=$req;$bad['rules'][0]['settings']['tax_mode']='manual_review';ck(P::replace($bad,$intent)->get_error_code()==='policy_idempotency_conflict'&&$writes===1,'changed input cannot reuse intent');

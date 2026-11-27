@@ -525,7 +525,34 @@ final class CompanyManagementRest
             'methods'=>\WP_REST_Server::CREATABLE,
             'permission_callback'=>$reviewAuth,'callback'=>[self::class,'command']]);
     }
+    public static function onboardingAbilityAvailable():bool {
+        return is_callable(['MAD4B_SCP_Site_Profile','profile'])
+            &&is_callable(['MAD4B_SCP_Site_Profile','status'])
+            &&is_callable([RateProvenance::class,'registry']);
+    }
+    public static function executeOnboardingPreview($input=[]):array|\WP_Error {
+        if(!is_array($input)||$input!==[])return new \WP_Error('management_onboarding_input_invalid');
+        if(!self::onboardingAbilityAvailable())return new \WP_Error('management_onboarding_provider_unavailable');
+        return self::onboardingPreview();
+    }
+    public static function registerAbilities():void {
+        if(!function_exists('wp_register_ability')||!self::onboardingAbilityAvailable())return;
+        $name='mad4b/commerce-onboarding-preview';
+        if(function_exists('wp_has_ability')&&wp_has_ability($name))return;
+        wp_register_ability($name,[
+            'label'=>'Commerce onboarding preview',
+            'description'=>'Discover the exact tenant-bound initial Commerce definition from native Rate relations. Read only; no policy writes, authority grants or sales.',
+            'category'=>'mad4b-read',
+            'input_schema'=>['type'=>'object','additionalProperties'=>false],
+            'output_schema'=>['type'=>'object','additionalProperties'=>true],
+            'permission_callback'=>static fn()=>self::onboardingAbilityAvailable()&&current_user_can('manage_options')&&current_user_can('manage_woocommerce'),
+            'execute_callback'=>[self::class,'executeOnboardingPreview'],
+            'meta'=>['show_in_rest'=>true,'mcp'=>['public'=>false,'type'=>'tool','surface'=>'read'],
+                'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]]
+        ]);
+    }
     public static function bootstrap():void {
         add_action('rest_api_init',[self::class,'routes']);
+        add_action('wp_abilities_api_init',[self::class,'registerAbilities'],61);
     }
 }

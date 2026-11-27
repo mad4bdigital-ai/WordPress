@@ -106,9 +106,9 @@
     },
     {
       "path": "includes/CompanyCommercePolicy.php",
-      "bytes": 25228,
-      "sha256": "e13892275875faa3e46ddbb8310813dcc68a1186e009b682767964625a725749",
-      "git_blob_sha": "f59cd134be4ead6921ba4e2ab92a7e28643e4124"
+      "bytes": 25855,
+      "sha256": "58f67dbcdda460e63560536d939f96f8a3e87d1b5a2b2dbbba1f02de157f6cd6",
+      "git_blob_sha": "a9c01c1a84896c76c548e254f153a50e88b596a5"
     },
     {
       "path": "includes/CompanyCommercePolicyRest.php",
@@ -118,9 +118,9 @@
     },
     {
       "path": "includes/CompanyManagementRest.php",
-      "bytes": 30893,
-      "sha256": "e661e9d77b4be7ce474ab33783eb9c50ec6a5c7aae3edb5d8909acd48fb7469d",
-      "git_blob_sha": "ab0b9c9c24ac19b947d3eb35d719f038311822dc"
+      "bytes": 32759,
+      "sha256": "3866d8bb647c1403c9c0a3dd0d37a823c82f8778509eafdff6eaa924e892a567",
+      "git_blob_sha": "32af6ace6fbb109bc0182ff70ec35195bba89c33"
     },
     {
       "path": "includes/Composer.php",
