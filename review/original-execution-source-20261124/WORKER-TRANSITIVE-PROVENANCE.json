@@ -1,0 +1,70 @@
+{
+  "contract": "mad4b.original-worker-transitive-source-review.v1",
+  "dependencies": [
+    {
+      "live_exact_match_observed": true,
+      "path": "ops/host-anchor-v120/broker_signed_admission.py",
+      "runtime_activation": false,
+      "sha256": "949f8afce20faf6d2fba1cf713ee45e2ed3c6b967bdf2567c7144ac0d08f0793",
+      "source_commit": "a08b3a0caa2d31125ce82e66b144ccc1965ed2e7",
+      "syntax": "PASS"
+    },
+    {
+      "live_exact_match_observed": true,
+      "path": "ops/host-anchor-v119/first_anchor_runner.py",
+      "runtime_activation": false,
+      "sha256": "8ad2faf22c7ee9f72e7aa9ac8cf645d176a18a24ef4b21ab1bed6a3adb7ccff6",
+      "source_commit": "a08b3a0caa2d31125ce82e66b144ccc1965ed2e7",
+      "syntax": "PASS"
+    },
+    {
+      "live_exact_match_observed": true,
+      "path": "ops/host-anchor-v122/original313_first_owner_enrollment_issuer.py",
+      "runtime_activation": false,
+      "sha256": "a282028d152594c23c34c243ecaab45b2834298c0925e5f46e9b098156573800",
+      "source_commit": "a08b3a0caa2d31125ce82e66b144ccc1965ed2e7",
+      "syntax": "PASS"
+    },
+    {
+      "live_exact_match_observed": true,
+      "path": "ops/host-anchor-v100/original312_first_issue_bundle.py",
+      "runtime_activation": false,
+      "sha256": "1a49a50046b19a3076b63fbaf1757d2f8d19982e86bd7c990b36b65af458277d",
+      "source_commit": "a08b3a0caa2d31125ce82e66b144ccc1965ed2e7",
+      "syntax": "PASS"
+    },
+    {
+      "live_exact_match_observed": true,
+      "path": "ops/host-anchor-v99/original313_postwrite_transaction.py",
+      "runtime_activation": false,
+      "sha256": "1b42065db70e224a889c969d28d9b8119e1dceba8003d43e05dc0b0111f0c00d",
+      "source_commit": "a08b3a0caa2d31125ce82e66b144ccc1965ed2e7",
+      "syntax": "PASS"
+    },
+    {
+      "live_exact_match_observed": true,
+      "path": "ops/host-anchor-v119/prewrite_admission.py",
+      "runtime_activation": false,
+      "sha256": "197af611ba0587bdb8ad86c9e00dbb6ab2c3533d2b305c2412150b35064dcd90",
+      "source_commit": "a08b3a0caa2d31125ce82e66b144ccc1965ed2e7",
+      "syntax": "PASS"
+    },
+    {
+      "live_exact_match_observed": true,
+      "path": "ops/company-readiness-workflow/original-native-schema-313-v1/native-vps-client-principal.py",
+      "runtime_activation": false,
+      "sha256": "ebb4971efef114e5b984a9c9ea60d46b5fe7250db9991b5d94cd61708651dc26",
+      "source_commit": "d6f458d570c2af88ef665855bf99011f7298ce31",
+      "syntax": "PASS"
+    }
+  ],
+  "release_authorized": false,
+  "remaining_review": [
+    "recursive dependency resolution",
+    "registry source parity",
+    "worker adapter source parity",
+    "independent release admission"
+  ],
+  "review_only": true,
+  "runtime_activation": false
+}
