@@ -99,5 +99,13 @@ $work=MAD4B_Company_Reconcile_Work_Plan_V1::federated_catalog_observation('fixtu
 ck($work['state']==='OBSERVED'&&$work['alerts']['content']===5&&!$work['reconciliation_verified']&&!$work['alert_closure_verified'],'original reconciliation consumes exact source observation');
 $target['site_uuid']='foreign';
 ck(MAD4B_Company_Reconcile_Work_Plan_V1::federated_catalog_observation('fixture-company','production',$target)['state']==='NOT_OBSERVED','reconciliation rejects foreign target');
+$cr['diagnostic']['catalog_snapshot']['configuration_routing']=['groups'=>['future_family'=>['future_next_action'=>2]],'unclassified'=>0];
+$GLOBALS['store']=[$cr];
+ck($c::catalog_inspection($input)['configuration_routing']['groups']['future_family']['future_next_action']===2,'native future classification preserved');
+$target=['site_uuid'=>$cp['site_uuid'],'canonical_origin'=>$cp['canonical_origin']];
+$work=MAD4B_Company_Reconcile_Work_Plan_V1::federated_catalog_observation('fixture-company','production',$target);
+ck($work['configuration_routing']['groups']['future_family']['future_next_action']===2&&!$work['authorizing'],'reconciliation consumes native routing without grant');
+$GLOBALS['store'][0]['diagnostic']['catalog_snapshot']['configuration_routing']['unclassified']=1;
+ck($c::catalog_inspection($input)['registered_count']===null,'contradictory classification totals rejected');
 MAD4B_Company_Portfolio_Manager_V1::$central=false;
 ck(!$c::registration_matches()&&$c::project_authority_operation([])===[],'central scope retained');

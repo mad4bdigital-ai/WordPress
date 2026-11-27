@@ -237,6 +237,14 @@ final class MAD4B_Company_Site_Operations_Dashboard_V1 {
                     echo '<details><summary>Discovered families</summary><ul>';
                     foreach($catalog['families'] as $family=>$count)echo '<li>'.esc_html($family.' ('.$count.')').'</li>';
                     echo '</ul></details>';
+                    if(is_array($catalog['configuration_routing']??null)){
+                        $routing=$catalog['configuration_routing'];
+                        echo '<details><summary>Original configuration routing</summary><ul>';
+                        foreach($routing['groups'] as $family=>$actions)foreach($actions as $action=>$count)
+                            echo '<li>'.esc_html($family.' / '.$action.' ('.$count.')').'</li>';
+                        echo '<li>'.esc_html('Unclassified: '.$routing['unclassified']).'</li></ul>';
+                        echo '<p>Native classification only; the original provider owns the repair and readback.</p></details>';
+                    }
                     foreach(($catalog['alert_sources']??[]) as $kind=>$sources){
                         if(!is_array($sources))continue;
                         echo '<details><summary>'.esc_html(ucfirst($kind).' alert sources').'</summary><ul>';

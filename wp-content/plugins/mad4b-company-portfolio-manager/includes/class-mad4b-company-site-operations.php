@@ -32,7 +32,7 @@ final class MAD4B_Company_Site_Operations_V1 {
     }
     /** Exact-site descriptive snapshot, never an executable dispatcher. */
     private static function catalog_snapshot($s):?array {
-        if(!is_array($s)||!in_array(array_keys($s),[['families','candidates','operations','alerts'],['families','candidates','operations','alerts','alert_sources']],true))return null;
+        if(!is_array($s)||array_diff(['families','candidates','operations','alerts'],array_keys($s))||array_diff(array_keys($s),['families','candidates','operations','alerts','alert_sources','configuration_routing']))return null;
         $f=$s['families'];$c=$s['candidates'];$o=$s['operations'];$alerts=$s['alerts'];
         $token=static fn($v,$max=160)=>is_string($v)&&strlen($v)<=$max&&preg_match('/^[a-zA-Z0-9_.-]+$/D',$v);
         $ability=static fn($v)=>is_string($v)&&strlen($v)<=160&&preg_match('#^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_./-]+$#D',$v);
@@ -68,6 +68,18 @@ final class MAD4B_Company_Site_Operations_V1 {
                 $sum=0;foreach($groups as $key=>$v){if(!$token($key,100)||!is_int($v)||$v<1||$v>10000)return null;$sum+=$v;}
                 if($sum!==$alerts[$kind])return null;
             }
+        }
+        $routing=$s['configuration_routing']??null;
+        if($routing!==null){
+            if(!is_array($routing)||array_keys($routing)!==['groups','unclassified']
+                ||!is_int($routing['unclassified'])||$routing['unclassified']<0||$routing['unclassified']>10000
+                ||!is_array($routing['groups'])||count($routing['groups'])>100)return null;
+            $total=$routing['unclassified'];
+            foreach($routing['groups'] as $family=>$actions){
+                if(!$token($family,100)||!is_array($actions)||!$actions||count($actions)>100)return null;
+                foreach($actions as $action=>$n){if(!$token($action,100)||!is_int($n)||$n<1||$n>10000)return null;$total+=$n;}
+            }
+            if($total!==$alerts['configuration'])return null;
         }
         $json=json_encode($s,JSON_UNESCAPED_SLASHES);
         if(!is_string($json)||strlen($json)>80000)return null;
@@ -131,7 +143,7 @@ final class MAD4B_Company_Site_Operations_V1 {
             'summary_fresh'=>$fresh,'observed_at'=>$latest['finished_at']??null,'evidence_sha256'=>$evidence,
             'registered_count'=>$s===null?null:count($registered),'candidate_count'=>$s===null||$s['candidates']===null?null:count($candidateSet),
             'operation_count'=>$s===null||$s['operations']===null?null:count($s['operations']),
-            'families'=>$families,'alerts'=>$s['alerts']??null,'alert_sources'=>$s['alert_sources']??null,'view'=>$view,'total_matches'=>count($rows),
+            'families'=>$families,'alerts'=>$s['alerts']??null,'alert_sources'=>$s['alert_sources']??null,'configuration_routing'=>$s['configuration_routing']??null,'view'=>$view,'total_matches'=>count($rows),
             'rows'=>array_slice($rows,$offset,$limit),'next_offset'=>$offset+$limit<count($rows)?$offset+$limit:null,
             'coverage_complete'=>false,'read_only'=>true,'authorization_conferred'=>false,'mutation_performed'=>false];
     }

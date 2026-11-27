@@ -120,4 +120,14 @@ class FederatedCatalogTests(TestCase):
         self.assertEqual(m.catalog_observation(self.row,evidence)[1]['snapshot']['alert_sources'],sources)
         sources['content']['provider-a']=4
         with self.assertRaisesRegex(m.Blocked,'catalog_alert_source_counts_invalid'):m.catalog_observation(self.row,evidence)
+    def test_native_configuration_routing(self):
+        routing={'groups':{'investigation':{'investigate_root_cause':1},'configuration':{'configuration_job_manual_promotion':1}},'unclassified':0}
+        e=dict(self.evidence,snapshot=dict(self.snapshot,configuration_routing=routing))
+        self.assertEqual(m.catalog_observation(self.row,e)[1]['snapshot']['configuration_routing'],routing)
+        routing['unclassified']=1
+        with self.assertRaisesRegex(m.Blocked,'catalog_alert_routing_invalid'):m.catalog_observation(self.row,e)
+    def test_unknown_future_route_preserved_without_execution(self):
+        routing={'groups':{'future_family':{'future_next_action':2}},'unclassified':0}
+        state,data,_=m.catalog_observation(self.row,dict(self.evidence,snapshot=dict(self.snapshot,configuration_routing=routing)))
+        self.assertEqual(state,'COMPLETED');self.assertFalse(data['authorization_conferred'])
 if __name__=='__main__':main()
