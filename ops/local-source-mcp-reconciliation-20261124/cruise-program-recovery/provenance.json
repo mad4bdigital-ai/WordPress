@@ -1,0 +1,17 @@
+[
+  {
+    "path": "wp-content/mu-plugins/mad4b-rate-program-policy-v1.php",
+    "blob": "68702f14d191e9b546c3136cd7c05eb6a180e8d0",
+    "sha256": "8069dacd1220e1295e0ef33d7b627885d7b9f998724bed71bc51da6519e89914"
+  },
+  {
+    "path": "wp-content/mu-plugins/mad4b-cruise-program-resolver-v1.php",
+    "blob": "54a54430ae442b7d8ae3a218c16d82783e1cf06f",
+    "sha256": "03151ee3b962fd715975ac7485c8abbe51ac105fd0b70303794b6e918ae7c9b0"
+  },
+  {
+    "path": "wp-content/mu-plugins/mad4b-cruise-program-composer-v1.php",
+    "blob": "4b22ca70d6d333fb0559f01e2a76df466b078f0b",
+    "sha256": "1350aab80d7d48404b9d0118f26e89cbfde38bcb52b03a13c4916a4280062f40"
+  }
+]
