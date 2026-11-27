@@ -15,17 +15,46 @@ function shared_product_jet_policy_raw($field){
  return $value;
 }
 function shared_product_jet_policy_raw_uncached($field){
+ if(!is_string($field)||!preg_match('/^shared_[a-z0-9_]+$/D',$field))return new WP_Error('policy_field_missing');
  if(!function_exists('jet_engine')||!isset(jet_engine()->options_pages->data))return new WP_Error('policy_options_provider_missing');
- foreach(jet_engine()->options_pages->data->get_items() as $page){
+ $matches=[];$pages=jet_engine()->options_pages->data->get_items();
+ if(!is_array($pages))return new WP_Error('policy_options_provider_missing');
+ foreach($pages as $page){
   $fields=maybe_unserialize($page['meta_fields']??[]);if(!is_array($fields))continue;
   $names=array_column($fields,'name');
   if(!in_array('shared_financial_rules_json',$names,true)||!in_array($field,$names,true))continue;
-  $args=maybe_unserialize($page['args']??[]);
-  if(($args['storage_type']??'')!=='separate'||empty($args['option_prefix']))return new WP_Error('policy_options_storage_unsupported');
-  $value=get_option($page['slug'].'_'.$field,null);
-  return $value===null||$value===''?new WP_Error('policy_not_configured'):$value;
+  if(count(array_keys($names,$field,true))!==1||count(array_keys($names,'shared_financial_rules_json',true))!==1)return new WP_Error('policy_options_source_ambiguous');
+  $matches[]=$page;
  }
- return new WP_Error('policy_field_missing');
+ if(count($matches)>1)return new WP_Error('policy_options_source_ambiguous');
+ if(!$matches)return new WP_Error('policy_field_missing');
+ $page=$matches[0];$slug=$page['slug']??null;$args=maybe_unserialize($page['args']??[]);
+ if(!is_string($slug)||!preg_match('/^[a-zA-Z0-9_-]+$/D',$slug)||!is_array($args))return new WP_Error('policy_options_storage_unsupported');
+ $storage=$args['storage_type']??'default';
+ if(!in_array($storage,['default','single','separate'],true))return new WP_Error('policy_options_storage_unsupported');
+ $storage=$storage==='separate'?'separate':'default';$prefix=!empty($args['option_prefix']);
+ $registered=jet_engine()->options_pages->registered_pages??[];
+ if(!is_array($registered))return new WP_Error('policy_options_source_conflict');
+ if(array_key_exists($slug,$registered)){
+  $factory=$registered[$slug];
+  if(!($factory instanceof Jet_Engine_Options_Page_Factory)||$factory->slug!==$slug||($factory->page['slug']??null)!==$slug||$factory->storage_type!==$storage||!empty($factory->page['option_prefix'])!==$prefix||!is_array($factory->meta_box??null))return new WP_Error('policy_options_source_conflict');
+  $names=array_column($factory->meta_box,'name');
+  if(count(array_keys($names,$field,true))!==1||count(array_keys($names,'shared_financial_rules_json',true))!==1)return new WP_Error('policy_options_source_conflict');
+ }
+ // Unprefixed fields share a physical option across all Options Pages.
+ if($storage==='separate'&&!$prefix){
+  $owners=0;
+  foreach($pages as $other){
+   $fields=maybe_unserialize($other['meta_fields']??[]);$a=maybe_unserialize($other['args']??[]);
+   if(is_array($fields)&&is_array($a)&&($a['storage_type']??'')==='separate'&&empty($a['option_prefix'])&&in_array($field,array_column($fields,'name'),true))$owners++;
+  }
+  if($owners!==1)return new WP_Error('policy_options_source_ambiguous');
+ }
+ $physical=$storage==='separate'?($prefix?$slug.'_':'').$field:$slug;
+ $stored=get_option($physical,null);
+ if($storage!=='separate'&&$stored!==null&&!is_array($stored))return new WP_Error('policy_options_storage_unsupported');
+ $value=$storage==='separate'?$stored:($stored[$field]??null);
+ return $value===null||$value===''?new WP_Error('policy_not_configured'):$value;
 }
 function shared_product_jet_policy_json($field){
  $raw=shared_product_jet_policy_raw($field);if(is_wp_error($raw))return $raw;
@@ -113,6 +142,9 @@ function shared_product_structured_mode_policies(){
 }
 function shared_product_structured_financial_policies(){
  $fees=shared_product_structured_policy_rows('shared_payment_fee_rows');$offers=shared_product_structured_policy_rows('shared_promotion_rows');
+ foreach([$fees,$offers] as $source){
+  if(is_wp_error($source)&&!in_array($source->get_error_code(),['policy_field_missing','policy_not_configured'],true))return $source;
+ }
  if(is_wp_error($fees)||is_wp_error($offers))return new WP_Error('structured_financial_policies_incomplete');
  $rules=['schema'=>1,'payment_fees'=>[],'offers'=>[]];
  foreach($fees as $row){
