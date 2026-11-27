@@ -54,7 +54,8 @@ $cost=MAD4B_Transport_Cost_Bridge_V1::evaluate([
 $assert(!is_wp_error($cost),'cost_bridge_valid');
 if(!is_wp_error($cost)){
  $assert(($cost['total_pdf_reference_company_cost_egp']??0)>0 &&
-   ($cost['total_modeled_operating_cost_egp']??0)>0,'pdf_and_model_separate');
+   ($cost['total_selected_company_cost_egp']??0)>0 &&
+   in_array($cost['lines'][0]['selected_price_source'],['fixed_route','distance_time'],true),'selected_cost_source_explicit');
  $assert(($cost['checkout_authorized']??true)===false &&
    ($cost['write_performed']??true)===false,'read_only_cost_preview');
 }

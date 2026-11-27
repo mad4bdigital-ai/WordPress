@@ -206,24 +206,22 @@ function ready(){
           throw Error(parsed?.data?.code||'cost_bridge_failed');
         const value=parsed.data;
         costResults.replaceChildren(h('h4',
-          'Original PDF SELF cost reference: '+Number(value.total_pdf_reference_company_cost_egp).toFixed(2)+' EGP'));
-        const warning=h('p','Indicative scenario: '+Number(value.total_indicative_scenario_egp).toFixed(2)+
-          ' EGP · Modeled distance/time cost: '+Number(value.total_modeled_operating_cost_egp).toFixed(2)+
-          ' EGP · Not a travel-date-confirmed supplier cost, approved selling price or reservation.');
+          'Selected company cost: '+Number(value.total_selected_company_cost_egp).toFixed(2)+' EGP · fixed route first'));
+        const warning=h('p','Fixed route lines: '+value.fixed_route_line_count+' · Distance/time lines: '+value.distance_time_line_count+' · Not a travel-date-confirmed supplier cost, approved selling price or reservation.');
         warning.className='mad4b-tr-warning';costResults.append(warning);
         costResults.append(h('p',value.package_relation_verified?
           'Saved Tour Rate linkage verified. Native cost and markup inheritance applied.':
           'Planning only. Save native Transportation assignments before using verified mode.'));
         const table=document.createElement('table');table.className='widefat striped';
         const head=document.createElement('tr');
-        for(const title of ['Stage','PDF SELF cost EGP','Modeled EGP','Indicative EGP','Markup / source'])
+        for(const title of ['Stage','Selected cost EGP','Price source','Modeled EGP','Markup / source'])
           head.append(h('th',title));
         table.append(head);
         for(const line of value.lines){
           const tr=document.createElement('tr');
-          for(const cell of [line.stage_key,line.pdf_reference_line_cost_egp,
-            line.modeled_line_cost_egp,line.indicative_line_scenario_egp,
-            line.markup_pct+'% · '+line.markup_rule])tr.append(h('td',cell));
+          for(const cell of [line.stage_key,line.selected_line_cost_egp,line.selected_price_source,
+            line.modeled_line_cost_egp===null?'—':line.modeled_line_cost_egp,
+            line.markup_pct===null?line.markup_rule:line.markup_pct+'% · '+line.markup_rule])tr.append(h('td',cell));
           table.append(tr);
         }
         costResults.append(table);

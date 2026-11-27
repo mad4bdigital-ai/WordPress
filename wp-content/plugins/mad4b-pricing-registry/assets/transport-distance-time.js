@@ -382,13 +382,10 @@ function renderPackageLines(){
 function drawPackageResult(value){
  const host=q('package-result');host.replaceChildren();
  const headline=document.createElement('h4');
- headline.textContent='PDF 2026 SELF company-cost reference: '+num(value.total_pdf_reference_company_cost_egp)+' EGP';
+ headline.textContent='Selected company cost: '+num(value.total_selected_company_cost_egp)+' EGP · fixed route first';
  host.append(headline);
  const note=document.createElement('p');note.className='mad4b-kinetic-warning';
- note.textContent='Indicative scenario: '+num(value.total_indicative_scenario_egp)+
-  ' EGP · Modeled distance/time estimate '+num(value.total_modeled_operating_cost_egp)+
-  ' EGP · Variance '+num(value.total_pdf_reference_less_modeled_variance_egp)+
-  ' EGP · Reference not date/supplier availability confirmed · NOT a published selling price.';
+ note.textContent='Fixed route lines: '+value.fixed_route_line_count+' · Distance/time lines: '+value.distance_time_line_count+' · Reference not date/supplier availability confirmed · NOT a published selling price.';
  host.append(note);
  const meta=document.createElement('p');meta.className='mad4b-kinetic-muted';
  meta.textContent=value.package_relation_verified?
@@ -398,15 +395,15 @@ function drawPackageResult(value){
  host.append(meta);
  const table=document.createElement('table');table.className='widefat striped';
  const head=document.createElement('tr');
- for(const name of ['Stage','Source / vehicle','PDF SELF cost EGP','Modeled EGP','Proposed EGP','Markup source']){
+ for(const name of ['Stage','Source / vehicle','Selected cost EGP','Price source','Modeled EGP','Markup source']){
   const th=document.createElement('th');th.textContent=name;head.append(th);
  }
  table.append(head);
  for(const line of value.lines){
   const tr=document.createElement('tr');
   for(const cell of [line.stage_key,line.source_key+' · '+display(line.vehicle)+' · '+line.quantity_vehicles+' vehicle(s)',
-    num(line.pdf_reference_line_cost_egp),num(line.modeled_line_cost_egp),num(line.indicative_line_scenario_egp),
-    line.markup_pct+'% · '+line.markup_rule]){
+    num(line.selected_line_cost_egp),line.selected_price_source,line.modeled_line_cost_egp===null?'—':num(line.modeled_line_cost_egp),
+    line.markup_pct===null?line.markup_rule:line.markup_pct+'% · '+line.markup_rule]){
     const td=document.createElement('td');td.textContent=String(cell);tr.append(td);
   }
   table.append(tr);

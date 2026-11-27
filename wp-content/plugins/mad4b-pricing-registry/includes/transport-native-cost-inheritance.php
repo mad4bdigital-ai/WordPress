@@ -125,7 +125,7 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
    $data[$metric]=get_post_meta($rate,'trans_cost_'.$metric.'_override',true);
   return self::apply_overrides($profile,$data,$provenance,'native_transport_rate');
  }
- public static function resolve(array $input,array $policy) {
+ public static function identity(array $input) {
   $source=absint($input['transportation_id']??0);
   $rate=absint($input['transport_rate_id']??0);
   $tour=absint($input['tour_rate_id']??0);
@@ -169,6 +169,13 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
    if(!self::has_tour_relation($tour,$source))
     return new WP_Error('tour_rate_transport_not_selected');
   }
+  return ['transportation_id'=>$source,'transport_rate_id'=>$rate,'tour_rate_id'=>$tour,'vehicle'=>$vehicle,'source_rates'=>$sourceRates];
+ }
+ public static function resolve(array $input,array $policy) {
+  $identity=self::identity($input);
+  if(is_wp_error($identity)||$identity===null)return $identity;
+  $source=$identity['transportation_id'];$rate=$identity['transport_rate_id'];
+  $tour=$identity['tour_rate_id'];$vehicle=$identity['vehicle'];$sourceRates=$identity['source_rates'];
   $profile=$policy['profiles'][$vehicle]??null;
   if(!is_array($profile))return new WP_Error('transportation_cost_profile_not_found');
   $profileOrigin=($policy['vehicle_profile_owner']??'')==='jetengine_taxonomy_term_meta'?
