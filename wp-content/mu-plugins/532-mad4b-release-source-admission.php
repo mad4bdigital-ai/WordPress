@@ -16,6 +16,8 @@ final class MAD4B_Release_Source_Admission {
     public static function boot() {
         add_action('admin_post_'.self::ACTION,array(__CLASS__,'handle_request'));
         add_action('wp_abilities_api_init',array(__CLASS__,'register_ability'),69);
+        if(defined('WP_CLI') && WP_CLI && class_exists('WP_CLI'))
+            WP_CLI::add_command('mad4b release-source-status',array(__CLASS__,'cli_status'));
         add_action('rest_api_init',array(__CLASS__,'register_read_route'));
     }
     private static function dir() {return WP_CONTENT_DIR.'/mu-plugins/'.self::EVIDENCE_SUBDIR.'/';}
@@ -308,6 +310,15 @@ final class MAD4B_Release_Source_Admission {
                 'mcp'=>array('public'=>false,'type'=>'tool','surface'=>'read','production_mutation_allowed'=>false),
                 'annotations'=>array('readonly'=>true,'destructive'=>false,'idempotent'=>true)),
         ));
+    }
+    /** Local and SSH WP-CLI use the same existing read-only Ability and principal. */
+    public static function cli_status($args,$assoc_args) {
+        if($args || $assoc_args){WP_CLI::error('No source, scope or mutation arguments are accepted.');return;}
+        if(!self::can_read()){WP_CLI::error('Admin permission required.');return;}
+        if(!function_exists('wp_get_ability') || !wp_has_ability(self::ABILITY)){WP_CLI::error('Original source status Ability unavailable.');return;}
+        $result=wp_get_ability(self::ABILITY)->execute(array());
+        if(is_wp_error($result)){WP_CLI::error($result->get_error_message());return;}
+        WP_CLI::line(wp_json_encode($result,JSON_UNESCAPED_SLASHES));
     }
     public static function ability_status($input=array()) {
         if(!self::can_read())return new WP_Error('mad4b_source_preflight_admin_required','Admin permission required');

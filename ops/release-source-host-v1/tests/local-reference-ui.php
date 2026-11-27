@@ -30,3 +30,15 @@ foreach(['reference'=>'fix/other','profile_digest'=>'changed','site_uuid'=>'othe
 }
 $bad=$selection;$bad['authorizing']=true;ck($c::selection_request($bad,$next)===$next,'invalid request not reused');
 $bad=$selection;$bad['requested_at']=300;ck($c::selection_request($bad,$next)===$next,'future request not reused');
+
+class WP_CLI {static $lines=[];static function error($s){throw new RuntimeException($s);}static function line($s){self::$lines[]=$s;}}
+function current_user_can($cap){return $GLOBALS['source_read_allowed']??false;}
+function wp_has_ability($name){return $GLOBALS['source_ability_available']??false;}
+function wp_get_ability($name){return new class {function execute($args){return ['authorizing'=>false,'fixture_status'=>true];}};}
+$GLOBALS['source_read_allowed']=false;
+try{$c::cli_status([],[]);throw new Exception('anonymous read unexpectedly accepted');}catch(RuntimeException $e){ck($e->getMessage()==='Admin permission required.','CLI preserves original read permission');}
+$GLOBALS['source_read_allowed']=true;$GLOBALS['source_ability_available']=true;
+$c::cli_status([],[]);ck(json_decode(WP_CLI::$lines[0],true)===['authorizing'=>false,'fixture_status'=>true],'CLI dispatches original registered Ability');
+try{$c::cli_status(['other'],[]);throw new Exception('scope argument accepted');}catch(RuntimeException $e){ck(str_contains($e->getMessage(),'No source'),'CLI refuses caller-selected scope');}
+$GLOBALS['source_ability_available']=false;
+try{$c::cli_status([],[]);throw new Exception('missing ability accepted');}catch(RuntimeException $e){ck(str_contains($e->getMessage(),'unavailable'),'missing original Ability refused');}
