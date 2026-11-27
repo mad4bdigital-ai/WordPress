@@ -426,6 +426,53 @@ def exact_candidate(commit, artifact):
             'allowed_target':row.get('allowed_target'), 'allowed_site_uuid':row.get('allowed_site_uuid')}
 
 
+LOCAL_BUILD_SCOPES=(canonical.PLUGIN.as_posix(),
+                    'tools/mad4b_standalone_build.py',
+                    'wp-content/plugins/mcp-adapter.zip')
+COMPANY_MANAGER_SCOPE='wp-content/plugins/mad4b-company-portfolio-manager'
+
+def compare_release_source_scope(repo,previous,target,*,scopes=LOCAL_BUILD_SCOPES,read_git=None):
+    """Compare immutable Git scopes; do not infer a verified build or a grant."""
+    reader=git if read_git is None else read_git
+    ensure(all(isinstance(c,str) and re.fullmatch(r'[a-f0-9]{40}',c)
+               for c in (previous,target)), 'exact_comparison_commits_required')
+    kind=reader(repo,'cat-file','-t',target).strip()
+    ensure(kind in ('commit',b'commit'),'comparison_target_commit_required')
+    reader(repo,'merge-base','--is-ancestor',previous,target)
+    rows=[]
+    for path in scopes:
+        old=reader(repo,'ls-tree','-z',previous,'--',path)
+        new=reader(repo,'ls-tree','-z',target,'--',path)
+        ensure(bool(old) and bool(new),'comparison_source_scope_unavailable')
+        old=old.encode() if isinstance(old,str) else old
+        new=new.encode() if isinstance(new,str) else new
+        rows.append({'path':path,'unchanged':old==new,
+            'previous_tree_entry_sha256':hashlib.sha256(old).hexdigest(),
+            'target_tree_entry_sha256':hashlib.sha256(new).hexdigest()})
+    return rows
+
+def historical_reference_comparison(repo,commit,references):
+    # References are observed from the original private index only.
+    # No historical artifact is considered a current candidate.
+    rows=[]
+    refs=sorted(set(references)-{commit})
+    for previous in refs[:8]:
+        try:
+            scopes=compare_release_source_scope(repo,previous,commit,
+                scopes=LOCAL_BUILD_SCOPES+(COMPANY_MANAGER_SCOPE,))
+            rows.append({'source_commit':previous,'state':'SOURCE_SCOPE_COMPARED',
+                         'scopes':scopes,
+                         'local_build_scope_unchanged':all(r['unchanged'] for r in scopes[:len(LOCAL_BUILD_SCOPES)]),
+                         'authorizing':False})
+        except (RouteBlocked,OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError):
+            rows.append({'source_commit':previous,'state':'SOURCE_COMPARISON_UNAVAILABLE',
+                         'authorizing':False})
+    return {'contract':'mad4b.selected-source-reference-comparison.v1',
+            'selected_commit':commit,'references':rows,'reference_count':len(refs),
+            'comparison_budget_exceeded':len(refs)>8,'source_comparison_only':True,
+            'prior_test_results_verified':False,'mandatory_gate_reuse_authorized':False,
+            'release_certified':False,'authorizing':False}
+
 def artifact_review(commit):
     """One advisory reader of the original exact artifact records.
 
@@ -441,10 +488,14 @@ def artifact_review(commit):
             'observation_only':True,'release_certified':False,'write_authorized':False,
             'eligible_to_install_on_site':False,'authorizing':False}
     candidates={}
+    references=set()
     try:
         private_root_file(DEFAULT_INDEX)
         historical=read_json(DEFAULT_INDEX)
         result['historical_snapshot_state']='HISTORICAL_REFERENCE_ONLY'
+        previous=historical.get('exact_local_commit_sha')
+        if historical.get('contract')=='mad4b.local-control-plane-release-index.v1' and isinstance(previous,str) and re.fullmatch(r'[a-f0-9]{40}',previous):
+            references.add(previous)
         if historical.get('exact_local_commit_sha')==commit:
             try:
                 old=verified_snapshot_review(DEFAULT_INDEX)
@@ -465,8 +516,14 @@ def artifact_review(commit):
             try:
                 private_root_file(path)
                 row=read_json(path)
-                if row.get('source_commit_sha')!=commit:continue
+                previous=row.get('source_commit_sha')
                 digest=row.get('archive_sha256')
+                if (row.get('contract')=='mad4b.registered-exact-release-candidate.v1'
+                        and isinstance(previous,str) and re.fullmatch(r'[a-f0-9]{40}',previous)
+                        and isinstance(digest,str) and re.fullmatch(r'[a-f0-9]{64}',digest)
+                        and path.name==digest+'.json'):
+                    references.add(previous)
+                if previous!=commit:continue
                 ensure(isinstance(digest,str) and path.name==digest+'.json','exact_registry_filename_mismatch')
                 source=exact_candidate(commit,digest)
                 with zipfile.ZipFile(source['archive']) as z:
@@ -478,6 +535,7 @@ def artifact_review(commit):
                 continue
     except (RouteBlocked,OSError):
         result['registry_state']='EXACT_REGISTRY_UNAVAILABLE'
+    result['source_reference_comparison']=historical_reference_comparison(repo,commit,references)
     result['artifacts']=list(candidates.values())
     if len(candidates)==1:
         result.update(state='VERIFIED_UNSIGNED_BUILD',artifact_sha256=next(iter(candidates)))

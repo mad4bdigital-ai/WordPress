@@ -448,3 +448,27 @@ class UnifiedArtifactObservationTests(unittest.TestCase):
             self.assertEqual(result['historical_snapshot_state'],'HISTORICAL_SNAPSHOT_UNAVAILABLE')
             self.assertIsNone(result['artifact_sha256'])
             self.assertFalse(result['write_authorized'])
+
+class HistoricalReferenceComparisonTests(unittest.TestCase):
+    def test_prior_references_are_not_current_artifacts(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);index=root/'index.json'
+            index.write_text(json.dumps({'contract':'mad4b.local-control-plane-release-index.v1','exact_local_commit_sha':'b'*40}));index.chmod(0o600)
+            registry=root/'registered';registry.mkdir(mode=0o700)
+            digest='c'*64
+            p=registry/(digest+'.json')
+            p.write_text(json.dumps({'contract':'mad4b.registered-exact-release-candidate.v1','source_commit_sha':'d'*40,'archive_sha256':digest}));p.chmod(0o600)
+            def fixture(repo,*args):
+                if args[0]=='cat-file':return 'commit'
+                if args[0]=='merge-base':return ''
+                return 'same tree' if args[-1]!=router.COMPANY_MANAGER_SCOPE or args[2]!='a'*40 else 'changed tree'
+            with mock.patch.object(router,'DEFAULT_INDEX',index),mock.patch.object(router,'EXACT_INDEX',registry),mock.patch.object(router,'canonical_repo',return_value=root),mock.patch.object(router,'committed_version',return_value='0.4.130'),mock.patch.object(router,'git',side_effect=fixture),mock.patch.object(router,'exact_candidate') as verify:
+                r=router.artifact_review('a'*40)
+            verify.assert_not_called()
+            self.assertEqual(r['state'],'EXACT_RELEASE_ARTIFACT_REQUIRED')
+            c=r['source_reference_comparison']
+            self.assertEqual(c['reference_count'],2)
+            self.assertTrue(all(x['local_build_scope_unchanged'] for x in c['references']))
+            self.assertTrue(all(not x['scopes'][-1]['unchanged'] for x in c['references']))
+            self.assertFalse(c['mandatory_gate_reuse_authorized'])
+            self.assertFalse(c['prior_test_results_verified'])

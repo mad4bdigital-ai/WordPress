@@ -169,22 +169,11 @@ def cross_head_build_review(root: Path, source: str, target: str, prior: dict) -
         if not all(isinstance(x, str) and build.SHA40.fullmatch(x) for x in (source, target)):
             raise ValueError("EXACT_HEAD_REQUIRED")
         build.source_identity(root, source)
-        if git(root, "cat-file", "-t", target).strip() != b"commit":
-            raise ValueError("TARGET_COMMIT_REQUIRED")
-        git(root, "merge-base", "--is-ancestor", source, target)
-        # The original isolated PHP runner mounts the entire plugin, including
-        # fixtures and shared dependencies. Do not infer a smaller test closure.
-        scopes = [build.PLUGIN.as_posix(), "tools/mad4b_standalone_build.py",
-                  "wp-content/plugins/mcp-adapter.zip"]
-        rows = []
-        for path in scopes:
-            old = git(root, "ls-tree", "-z", source, "--", path)
-            new = git(root, "ls-tree", "-z", target, "--", path)
-            if not old or not new:
-                raise ValueError("DEPENDENCY_SCOPE_UNAVAILABLE")
-            rows.append({"path": path, "unchanged": old == new,
-                         "previous_tree_entry_sha256": hashlib.sha256(old).hexdigest(),
-                         "target_tree_entry_sha256": hashlib.sha256(new).hexdigest()})
+        from mad4b_local_release_router import compare_release_source_scope, RouteBlocked
+        try:
+            rows = compare_release_source_scope(root, source, target, read_git=git)
+        except RouteBlocked as exc:
+            raise ValueError("SOURCE_SCOPE_COMPARISON_UNAVAILABLE") from exc
         build.source_identity(root, source)
         result["scopes"] = rows
         result["prior_report_sha256"] = prior["report_sha256"]
