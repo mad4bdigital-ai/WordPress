@@ -1,0 +1,13 @@
+[
+  {
+    "path": "wp-content/mu-plugins/001-mad4b-service-tenant-boundary-v1.php",
+    "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+    "original_sha256": "96cfaeb8f90447ad7c56cd76d1db01c8f728f778b281c7405ff0371187f75d90"
+  },
+  {
+    "path": "wp-content/mu-plugins/mad4b-tenant-pricing-options-parity-v1.php",
+    "commit": "52aa2a0e4bdc9525338e44b757a1edc110a6ba99",
+    "original_sha256": "6ce9a9753417b3a22f96570ba101783f3ff02e427088cec4033ac71dd19d5d19",
+    "candidate_sha256": "27cbe4454baa3dd87d98ae2ff8f50285726782babd1cae7b0f597eb70fe67b4d"
+  }
+]
