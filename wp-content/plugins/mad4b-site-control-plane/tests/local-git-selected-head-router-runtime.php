@@ -24,6 +24,29 @@ check( $plan['github_fallback_automatic'] === false && !$plan['remote_git_requir
 check( $plan['eligible'] === false && $plan['authorizing'] === false, 'read route wrongly elevated' );
 check( isset( $plan['plan_sha256'] ) && strlen( $plan['plan_sha256'] ) === 64, 'plan digest missing' );
 check( in_array( 'independent_host_signed_release_required', $plan['blockers'], true ), 'independent signer not required' );
+check( $plan['host_release_evidence']['provider_readiness']==='PROVIDER_READBACK_UNAVAILABLE', 'missing provider must remain unknown' );
+check( $plan['blockers_are_external_requirements']===true, 'requirements not distinguished from observation' );
+if (true) { class MAD4B_Original_Native_Operation_Providers_V1 {
+    public static $ready=false;
+    public static function legacy_admitted($op,$scope,$format) {
+        if ($op!=='host.source.release'||$scope!=='host'||$format!=='host.source.ref.v1') throw new Exception('wrong operation');
+        return self::$ready;
+    }
+}
+class MAD4B_SCP_Original305_Incident_Review {
+    public static function operational_health(){return ['code'=>'ORIGINAL305_HISTORICAL_HOLD'];}
+}
+}
+$unready=MAD4B_SCP_Selected_Head_Update::plan(['reason'=>'fixture']);
+check($unready['host_release_evidence']['provider_readiness']==='SIGNED_PROVIDER_NOT_ADMITTED','negative provider readback missing');
+check($unready['host_release_evidence']['incident_observation']==='ORIGINAL305_HISTORICAL_HOLD','incident observation missing');
+MAD4B_Original_Native_Operation_Providers_V1::$ready=true;
+$ready=MAD4B_SCP_Selected_Head_Update::plan(['reason'=>'fixture']);
+check($ready['host_release_evidence']['provider_readiness']==='SIGNED_PROVIDER_READY','positive provider readback missing');
+foreach (['exact_site_owner_authorization','independent_host_signed_release','original312_313_host_handoff'] as $key)
+    check($ready['host_release_evidence'][$key]==='NOT_EVALUATED_EXTERNAL_PLAN_REQUIRED','provider readiness promoted to exact evidence');
+check(!$ready['eligible']&&!$ready['current_host_release_certified']&&!$ready['authorizing'],'provider readiness granted release authority');
+check($ready['blockers']===$unready['blockers'],'original requirements changed');
 $denied = MAD4B_SCP_Selected_Head_Update::can_apply();
 check( $denied instanceof WP_Error && 'mad4b_selected_head_local_host_original_authority_required' === $denied->get_error_code(), 'direct apply was not denied' );
 $denied_apply = MAD4B_SCP_Selected_Head_Update::apply( array() );

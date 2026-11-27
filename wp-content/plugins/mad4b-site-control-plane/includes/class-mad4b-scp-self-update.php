@@ -1319,6 +1319,8 @@ final class MAD4B_SCP_Self_Update {
             'caller_path_allowed' => false,
             'caller_package_bytes_allowed' => false,
             'host_signed_handoff_required' => true,
+            'host_release_evidence' => MAD4B_SCP_Package_Route_Resolver::host_release_evidence(),
+            'blockers_are_external_requirements' => true,
             'release_certified' => false,
             'backup_required' => true,
             'embedded_provenance_required' => true,

@@ -18,6 +18,40 @@ final class MAD4B_SCP_Package_Route_Resolver {
         return false;
     }
 
+    /** Observe the existing signed provider readiness, never a release approval.
+     * WordPress has no exact external Job/plan here: do not infer its owner
+     * authorization, certificate or 312/313 handoff from provider readiness.
+     */
+    public static function host_release_evidence():array {
+        $provider='MAD4B_Original_Native_Operation_Providers_V1';
+        $state='PROVIDER_READBACK_UNAVAILABLE';
+        if (class_exists($provider,false) && is_callable(array($provider,'legacy_admitted'))) {
+            try {
+                $state=$provider::legacy_admitted('host.source.release','host','host.source.ref.v1')===true
+                    ? 'SIGNED_PROVIDER_READY' : 'SIGNED_PROVIDER_NOT_ADMITTED';
+            } catch (Throwable $e) {}
+        }
+        $incident='UNAVAILABLE';
+        $review='MAD4B_SCP_Original305_Incident_Review';
+        if (class_exists($review,false) && is_callable(array($review,'operational_health'))) {
+            try {
+                $row=$review::operational_health();
+                $code=is_array($row)?($row['code']??null):null;
+                if (is_string($code) && preg_match('/^ORIGINAL305_[A-Z0-9_]{1,100}$/D',$code))
+                    $incident=$code;
+            } catch (Throwable $e) {}
+        }
+        return array(
+            'provider_readiness'=>$state,
+            'incident_observation'=>$incident,
+            'exact_site_owner_authorization'=>'NOT_EVALUATED_EXTERNAL_PLAN_REQUIRED',
+            'independent_host_signed_release'=>'NOT_EVALUATED_EXTERNAL_PLAN_REQUIRED',
+            'original312_313_host_handoff'=>'NOT_EVALUATED_EXTERNAL_PLAN_REQUIRED',
+            'exact_external_plan_bound'=>false,
+            'authorizing'=>false,
+        );
+    }
+
     /** Inventory of routing declarations, not package certification or admission.
      * Provider identities come from the existing certified-provider registry.
      */

@@ -89,6 +89,8 @@ final class MAD4B_SCP_Selected_Head_Update {
             'local_host_signed_handoff_required' => true,
             'original_host_execution_required' => true,
             'current_host_release_certified' => false,
+            'host_release_evidence' => MAD4B_SCP_Package_Route_Resolver::host_release_evidence(),
+            'blockers_are_external_requirements' => true,
             'source_commit_sha' => '', // Never trust a request-supplied Host source SHA.
             'eligible' => false,
             'blockers' => $blockers,
