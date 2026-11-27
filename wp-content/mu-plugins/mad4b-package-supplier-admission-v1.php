@@ -258,7 +258,7 @@ final class MAD4B_Package_Supplier_Admission_V1 {
             // The original nightly rate is a unit amount in its declared basis, not a party subtotal.
             if($minor!==($receipt['cost_minor']??null))return new WP_Error('commercial_receipt_request_amount_mismatch');
             $board=get_term((int)($ctx['rate_board_term_id']??0),'board-type');
-            if(!$board instanceof WP_Term||strtoupper((string)$board->slug)!==($receipt['meal_plan']??null))return new WP_Error('commercial_receipt_request_board_mapping_required');
+            if(!$board instanceof WP_Term||MAD4B_Package_Cost_Receipt_Gate_V1::boardCode($board->slug)!==($receipt['meal_plan']??null))return new WP_Error('commercial_receipt_request_board_mapping_required');
             }
             if(get_post_meta($tour,$guard::SOURCE,false)!==[$plan]||get_post_meta($tour,self::LINK_META,false)!==[$links])return new WP_Error('stay_intake_source_changed');
             $envelope=MAD4B_Package_Cost_Receipt_Gate_V1::unsignedApprovalEnvelope($receipt,$ctx);if(is_wp_error($envelope))return $envelope;

@@ -515,3 +515,12 @@ $v=$admission::receiptIntakePreview(70,90,'2026-12-12','rail',$signedRail);ck(is
 $meta[42]['trans_cost_amount']='91';ck(is_wp_error($admission::receiptIntakeApply(70,90,'2026-12-12','rail',$signedRail,$v['preview_sha256']))&&$intakeWrites===$count,'rail cost change invalidates signed intake');$meta[42]['trans_cost_amount']='90';
 $r=$admission::receiptIntakeApply(70,90,'2026-12-12','rail',$signedRail,$v['preview_sha256']);ck(is_array($r)&&$r['status']==='receipt_recorded'&&$intakeWrites===$count+1&&!$r['checkout_ready'],'rail signed receipt persists without retail activation');
 ck($meta[70][$guard::BINDINGS]['bindings'][0]===$railLinks['bindings'][0]&&$admission::occupancyReceipt($meta[70][$guard::BINDINGS]['bindings'][1],2,0,0,'2026-12-13')===$signedRail,'rail intake preserves other stage and exact signed receipt');
+// Canonical native board slugs are not the same strings as receipt codes.
+foreach(['room-only'=>'RO','bed-breakfast'=>'BB','half-board'=>'HB','full-board'=>'FB','all-inclusive'=>'AI','bb'=>'BB'] as $slug=>$code)ck($gate::boardCode($slug)===$code,'exact native board mapping '.$slug);
+ck($gate::boardCode('unknown-board')===null,'unmapped board must not infer meal coverage');
+$meta[70][$guard::SOURCE]=$intakePlan;$meta[70][$guard::BINDINGS]=$intakeLinks;$terms['board-type'][96]=new WP_Term(96,'bed-breakfast');
+$req=$admission::receiptApprovalRequest(70,90,'2026-12-14','hotel-1',$d2);ck(is_array($req)&&!$req['saved'],'native bed-breakfast taxonomy supports unsigned BB request');
+$env=$req['envelope'];$boardSigned=$env['receipt'];$boardSigned['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];
+ck($gate::validate($boardSigned,$env['context'])['qualified'],'original gate accepts signed native board match');
+$terms['board-type'][96]=new WP_Term(96,'half-board');$result=$gate::validate($boardSigned,$env['context']);ck(!$result['qualified']&&in_array('receipt_native_board_mismatch',$result['blockers'],true),'changing taxonomy meaning at same ID invalidates signed receipt eligibility');
+$terms['board-type'][96]=new WP_Term(96,'bed-breakfast');$wrong=$d2;$wrong['meal_plan']='FB';$wrong=fixtureSignedReceipt($wrong,$env['context'],$sk);$result=$gate::validate($wrong,$env['context']);ck(!$result['qualified']&&in_array('receipt_native_board_mismatch',$result['blockers'],true),'even valid signature cannot approve different meal coverage');

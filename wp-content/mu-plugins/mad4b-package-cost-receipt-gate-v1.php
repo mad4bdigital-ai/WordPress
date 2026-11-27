@@ -17,6 +17,13 @@ final class MAD4B_Package_Cost_Receipt_Gate_V1 {
         'cruise'=>['per_cabin_night','per_person_night'],
         'sleeper_train'=>['per_cabin_trip','per_person_trip'],
     ];
+    /** Native board taxonomy uses descriptive slugs; receipt contract uses commercial codes. */
+    public static function boardCode($slug):?string {
+        if(!is_string($slug))return null;
+        $codes=['room-only'=>'RO','bed-breakfast'=>'BB','half-board'=>'HB','full-board'=>'FB','all-inclusive'=>'AI',
+            'ro'=>'RO','bb'=>'BB','hb'=>'HB','fb'=>'FB','ai'=>'AI','sai'=>'SAI'];
+        return $codes[$slug]??null;
+    }
     public static function validate($receipt, array $context):array {
         $errors=[];
         $fail=static function(string $code)use(&$errors):void { $errors[$code]=$code; };
@@ -74,6 +81,12 @@ final class MAD4B_Package_Cost_Receipt_Gate_V1 {
                 $fail('receipt_room_property_unit_mismatch');
             if (!in_array($receipt['meal_plan']??null,['BB','HB','FB','AI','SAI','RO'],true))
                 $fail('receipt_meal_plan_missing');
+            // A valid signature is not permission to reinterpret the original rate's meal plan.
+            if(isset($receipt['commercial_approval'])&&array_key_exists('rate_board_term_id',$context)){
+                $board=get_term((int)$context['rate_board_term_id'],'board-type');
+                $code=$board instanceof WP_Term?self::boardCode($board->slug):null;
+                if($code===null||$code!==($receipt['meal_plan']??null))$fail('receipt_native_board_mismatch');
+            }
         } elseif ($kind==='cruise') {
             if ((int)($receipt['vessel_id']??0)<1 ||
                 (int)($receipt['vessel_id']??0)!==(int)($context['vessel_id']??0) ||
