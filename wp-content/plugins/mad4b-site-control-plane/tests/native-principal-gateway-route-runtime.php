@@ -3,6 +3,8 @@ define('ABSPATH',__DIR__);
 function add_action(...$args){}
 class MAD4B_SCP_Servers {
  static $mounted=true;
+ static $blocked=[];
+ static function blocked_write_tools(){return self::$blocked;}
  static function ability_is_mounted($server,$name){return self::$mounted;}
 }
 class MAD4B_SCP_Site_Profile {
@@ -40,3 +42,12 @@ foreach([['ability_name'=>'mad4b/plugin-activate'],['readonly_declared'=>false],
  ck(!isset($gateway::describe_execution(array_replace($row,$change))['native_principal_route']),'reject unrelated or unverified lane '.array_key_first($change));
 MAD4B_SCP_Site_Profile::$enrolled=false;
 ck(!isset($gateway::describe_execution($row)['native_principal_route']),'unenrolled site not a candidate');
+
+MAD4B_SCP_Site_Profile::$enrolled=true;
+$unmounted=array_replace($row,['execution_lane'=>'none','execution_eligible'=>false,'execution_blocker'=>'original_lane_not_mounted']);
+$x=$gateway::describe_execution($unmounted);
+ck($x['state']==='blocked'&&$x['native_principal_route']['blocker']==='original_lane_not_mounted'&&$x['native_principal_route']['dispatch_tool']===null,'registered native ability without mounted lane remains visible and blocked');
+MAD4B_SCP_Servers::$mounted=false;
+MAD4B_SCP_Servers::$blocked=[['ability'=>'seo/update-meta','reason'=>'provider_capability_not_write_eligible']];
+$x=$gateway::describe_execution($row);
+ck($x['native_principal_route']['blocker']==='provider_capability_not_write_eligible'&&!$x['native_principal_route']['execution_authorized'],'original provider certification denial is preserved');

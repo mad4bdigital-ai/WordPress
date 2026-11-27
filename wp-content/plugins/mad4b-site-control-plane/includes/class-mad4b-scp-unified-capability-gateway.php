@@ -594,12 +594,21 @@ final class MAD4B_SCP_Unified_Capability_Gateway {
 			|| ! in_array( $row['classification'] ?? '', array( 'write', 'content', 'admin' ), true )
 			|| ( $row['readonly_declared'] ?? null ) !== true
 			|| ( $row['readonly'] ?? null ) !== false
-			|| ! in_array( $row['execution_lane'] ?? '', array( 'write', 'content', 'admin' ), true ) ) return $execution;
+			|| ! in_array( $row['execution_lane'] ?? '', array( 'write', 'content', 'admin', 'none' ), true ) ) return $execution;
 		$site = MAD4B_SCP_Ability_Contract_Inspector::site_binding();
 		if ( empty( $site['site_uuid'] ) || empty( $site['origin'] ) || empty( $site['environment'] ) ) return $execution;
 		$candidate = ( $native['principal_mode'] ?? '' ) === 'delegated_user'
 			&& ( $execution['state'] ?? '' ) === 'governed_dispatch'
 			&& ( $execution['dispatch_tool'] ?? '' ) === 'mad4b/write-execute';
+		$blocker = $candidate ? '' : (string) ( $execution['blocker'] ?? 'native_principal_mode_not_active' );
+		if ( ! $candidate && is_callable( array( 'MAD4B_SCP_Servers', 'blocked_write_tools' ) ) ) {
+			foreach ( MAD4B_SCP_Servers::blocked_write_tools() as $blocked ) {
+				if ( ( $blocked['ability'] ?? null ) === $name && is_string( $blocked['reason'] ?? null ) ) {
+					$blocker = $blocked['reason'];
+					break;
+				}
+			}
+		}
 		$execution['native_principal_route'] = array(
 			'provider' => 'wordpress_native_principal',
 			'ability_name' => $name,
@@ -607,6 +616,7 @@ final class MAD4B_SCP_Unified_Capability_Gateway {
 			'principal_mode' => $native['principal_mode'] ?? null,
 			'state' => $candidate ? 'TARGET_NATIVE_PROVIDER_CANDIDATE' : 'TARGET_NATIVE_PROVIDER_NOT_ELIGIBLE',
 			'dispatch_tool' => $candidate ? $execution['dispatch_tool'] : null,
+			'blocker' => $blocker,
 			'target_actor_and_operation_revalidation_required' => true,
 			'original_dispatch_and_preparation_required' => true,
 			'execution_authorized' => false,
