@@ -343,3 +343,78 @@ class PublisherCreatePreflight(unittest.TestCase):
             with self.assertRaises(ModuleNotFoundError):
                 self.cli('host-plan',self.mixed_req())
         self.assertFalse((self.target/'new.py').exists())
+
+    @unittest.skipUnless(__import__('os').geteuid()==0,'root-owned isolated journal fixture')
+    def test_mixed_batch_failure_after_replace_restores_all_original_preimages(self):
+        import os,base64
+        from contextlib import ExitStack
+        from pathlib import Path
+        import native_host_source_transaction as txn
+        import native_host_source_readback as rb
+        import host_source_create_filesystem as fs
+        self.target.chmod(0o700)
+        journal=self.base/'journal';journal.mkdir(mode=0o700)
+        plan=self.cli('host-plan',self.mixed_req())
+        # Private fixture only: a local lock protects all participating test writers.
+        with ExitStack() as stack:
+            import fcntl
+            lock=stack.enter_context((self.base/'fixture.lock').open('wb'))
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            record=txn.mixed_recovery_record_candidate(plan,self.catalog)
+            txn.new_intent(txn.checked_journal(journal,plan),owner.canon(record))
+            fd=os.open(self.target,os.O_RDONLY|os.O_DIRECTORY)
+            jfd=os.open(journal,os.O_RDONLY|os.O_DIRECTORY)
+            stack.callback(os.close,fd);stack.callback(os.close,jfd)
+            c=plan['create_plan']['files'][0];r=plan['replace_plan']['files'][0]
+            backup=record['replace_backups'][r['target']]
+            proof=fs._atomic_create(fd,c['target'],(self.repo/c['source']).read_bytes(),
+                    c['source_sha256'],journal_fd=jfd,plan_sha256=plan['plan_sha256'])
+            txn.atomic(self.target,Path(r['target']),(self.repo/r['source']).read_bytes(),
+                       backup['mode'])
+            # Simulate a failed final validation before any completion receipt.
+            observed=rb.observe_mixed_batch(plan,self.catalog,journal)
+            self.assertEqual(observed['files'][r['target']]['state'],
+                             'EXPECTED_REPLACEMENT_OBSERVED')
+            self.assertEqual(observed['files'][c['target']]['state'],
+                             'EXPECTED_TARGET_OBSERVED')
+            # Reverse only the exact known fixture effects; no live rollback entrypoint.
+            txn.atomic(self.target,Path(r['target']),base64.b64decode(backup['data_b64']),
+                       backup['mode'])
+            self.assertTrue(fs._rollback_created(fd,c['target'],proof))
+            observed=rb.observe_mixed_batch(plan,self.catalog,journal)
+            self.assertEqual(observed['files'][r['target']]['state'],'ORIGINAL_BYTES_OBSERVED')
+            self.assertEqual(observed['files'][c['target']]['state'],'BOTH_NAMES_ABSENT_OBSERVED')
+            self.assertFalse(observed['automatic_retry_allowed'])
+            with self.assertRaisesRegex(txn.HostTransactionDenied,'RECOVERY_REQUIRED_EXISTING_INTENT'):
+                txn.checked_journal(journal,plan)
+            self.assertFalse(list(journal.glob('*.host-result.json')))
+
+    @unittest.skipUnless(__import__('os').geteuid()==0,'root-owned isolated journal fixture')
+    def test_mixed_batch_created_inode_replaced_by_other_writer_not_removed(self):
+        import os
+        import native_host_source_transaction as txn
+        import native_host_source_readback as rb
+        import host_source_create_filesystem as fs
+        self.target.chmod(0o700)
+        journal=self.base/'journal';journal.mkdir(mode=0o700)
+        plan=self.cli('host-plan',self.mixed_req())
+        record=txn.mixed_recovery_record_candidate(plan,self.catalog)
+        txn.new_intent(txn.checked_journal(journal,plan),owner.canon(record))
+        c=plan['create_plan']['files'][0]
+        fd=os.open(self.target,os.O_RDONLY|os.O_DIRECTORY)
+        jfd=os.open(journal,os.O_RDONLY|os.O_DIRECTORY)
+        try:
+            proof=fs._atomic_create(fd,c['target'],(self.repo/c['source']).read_bytes(),
+                    c['source_sha256'],journal_fd=jfd,plan_sha256=plan['plan_sha256'])
+            # A different inode with the same bytes must not be deleted.
+            temporary=self.target/'other-fixture'
+            temporary.write_bytes((self.target/c['target']).read_bytes())
+            temporary.chmod(0o600)
+            os.replace(temporary,self.target/c['target'])
+            observed=rb.observe_mixed_batch(plan,self.catalog,journal)
+            self.assertEqual(observed['files'][c['target']]['state'],'RECOVERY_REQUIRED')
+            with self.assertRaisesRegex(ValueError,'CREATE_READBACK_DRIFT'):
+                fs._rollback_created(fd,c['target'],proof)
+            self.assertTrue((self.target/c['target']).exists())
+        finally:
+            os.close(fd);os.close(jfd)
