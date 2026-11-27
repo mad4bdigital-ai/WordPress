@@ -36,3 +36,11 @@ const stale=fields({...base,source_state:'AWAITING_CURRENT_SOURCE_OBSERVATION',c
 assert.match(stale.last_report,/587 differences.*not current verification/); console.log('PASS historical count clearly separate');
 assert.equal(stale.conflicts,'Awaiting current report'); console.log('PASS history never replaces current count');
 assert.equal(fields({...base,last_report:{...historical,authorizing:true}}).last_report,'No request-matched report recorded'); console.log('PASS authorizing history ignored');
+
+const pinnedView={...base,source_reference:'fix/fixture@'+sha,current_head:sha,branch_catalog:{state:'CURRENT_BRANCH_CATALOG',branches:[{reference:'fix/fixture',head:'b'.repeat(40)}]}};
+const pinnedFields=fields(pinnedView);
+assert.equal(pinnedFields.commit_mode,'PINNED_COMPARISON');
+assert.equal(pinnedFields.selected_commit,sha);
+assert.equal(pinnedFields.development_head,'b'.repeat(40));
+assert.equal(fields({...pinnedView,current_head:'',branch_catalog:null}).selected_commit,sha);
+console.log('PASS pinned selection stays fixed when development head changes or discovery expires');

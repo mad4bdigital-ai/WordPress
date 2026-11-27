@@ -25,6 +25,16 @@
         const date = new Date(row.processed_at*1000).toISOString().slice(0,19).replace('T',' ');
         return row.source_sha.slice(0,12)+' · '+row.conflicts+' differences · '+date+' UTC (last report, not current verification)';
     }
+    function commitSelection(view) {
+        if (view.source_type !== 'local_integration') return {commit_mode:'Not applicable',selected_commit:'Not applicable',development_head:'Not applicable'};
+        const ref = typeof view.source_reference === 'string' ? view.source_reference : '';
+        const parts = ref.split('@');
+        const pinned = parts.length === 2 && /^[a-f0-9]{40}$/.test(parts[1]);
+        const match = branchChoices(view.branch_catalog).find(row => row.reference === parts[0]);
+        return {commit_mode:pinned?'PINNED_COMPARISON':'FOLLOW_HEAD',
+            selected_commit:pinned?parts[1]:(view.current_head||'Unavailable'),
+            development_head:match?match.head:'Unavailable'};
+    }
     function fields(view) {
         if (!view || view.contract !== 'mad4b.release-source-presentation.v1' ||
             view.authorizing !== false || view.observation_only !== true ||
@@ -36,6 +46,7 @@
         const current = !local || (view.source_state === 'CURRENT_SOURCE_REPORT' &&
             /^[a-f0-9]{40}$/.test(view.current_head) && view.current_head === view.report_source_sha);
         return {
+            ...commitSelection(view),
             selection: (view.source_type || 'UNSELECTED') + (view.source_reference ? ' / ' + view.source_reference : ''),
             current_head: view.current_head || 'Unavailable',
             report_source_sha: view.report_source_sha || 'Unavailable',
@@ -76,27 +87,43 @@
         const input = section && section.querySelector('[name="source_ref"]');
         const list = section && section.querySelector('#mad4b-source-local-branches');
         const branchFeedback = section && section.querySelector('[data-source-branch-feedback]');
-        let lastBranches = null;
+        let lastBranches = null, discovered = [];
+        const controls = section && section.querySelector('[data-source-commit-controls]');
+        const mode = section && section.querySelector('[name="source_commit_mode"]');
+        const commit = section && section.querySelector('[name="source_commit"]');
+        const pin = section && section.querySelector('[data-source-pin-head]');
         function syncInput() {
             if (!kind || !input) return;
             if (kind.value === 'local_integration') input.setAttribute('list', 'mad4b-source-local-branches');
             else input.removeAttribute('list');
+            if (controls) controls.hidden = kind.value !== 'local_integration';
+            if (commit && mode) commit.disabled = kind.value !== 'local_integration' || mode.value !== 'pinned';
+            if (pin) pin.disabled = kind.value !== 'local_integration' || !discovered.some(row=>row.reference===input.value);
         }
         function updateBranches(catalog) {
             if (!list || !branchFeedback) return;
             const rows = branchChoices(catalog), key = JSON.stringify(rows);
+            discovered = rows;
             if (lastBranches !== key) {
                 const frag = document.createDocumentFragment();
                 for (const row of rows) {
                     const opt = document.createElement('option');
-                    opt.value = row.reference; opt.label = row.head.slice(0,10); frag.appendChild(opt);
+                    opt.value = row.reference; opt.dataset.head = row.head; opt.label = row.head.slice(0,10); frag.appendChild(opt);
                 }
                 list.replaceChildren(frag); lastBranches = key;
             }
             branchFeedback.textContent = rows.length ? rows.length+' local branches discovered.' :
                 'Branch discovery unavailable; enter an exact branch manually.';
+            syncInput();
         }
         if (kind) kind.addEventListener('change', syncInput);
+        if (input) input.addEventListener('input', syncInput);
+        if (mode) mode.addEventListener('change', syncInput);
+        if (pin && mode && commit && input) pin.addEventListener('click', () => {
+            const row = discovered.find(r => r.reference === input.value);
+            if (row) {mode.value = 'pinned'; commit.value = row.head; syncInput();}
+        });
+        if (list) discovered = Array.from(list.options || []).map(o=>({reference:o.value,head:o.dataset.head||''})).filter(r=>/^[a-f0-9]{40}$/.test(r.head));
         syncInput();
 
         function write(values) {
@@ -135,7 +162,7 @@
             } catch (_) {
                 lastFields = null;
                 updateBranches(null);
-                write({current_head: unavailable, report_source_sha: unavailable, last_report: unavailable, source_state: unavailable,
+                write({development_head: unavailable, current_head: unavailable, report_source_sha: unavailable, last_report: unavailable, source_state: unavailable,
                     host_reconciliation: unavailable, conflicts: unavailable,
                     signed_current_preflight: 'NOT VERIFIED', blockers: unavailable, incremental_components: unavailable, reconciliation_components: unavailable});
                 message(paused ? 'Access expired. Reload the page to restore access.' : 'Status unavailable. Refresh or wait for the next check.');

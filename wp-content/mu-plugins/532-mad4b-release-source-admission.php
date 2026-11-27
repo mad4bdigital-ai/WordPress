@@ -59,6 +59,15 @@ final class MAD4B_Release_Source_Admission {
         }
         return $next;
     }
+    public static function selection_from_form($kind,$ref,$mode=null,$commit='') {
+        if($kind!=='local_integration'||$mode===null)return self::validate_selection($kind,$ref);
+        if($mode==='latest' && is_string($ref) && strpos($ref,'@')===false)
+            return self::validate_selection($kind,$ref);
+        if($mode==='pinned' && is_string($ref) && strpos($ref,'@')===false
+           && is_string($commit) && preg_match('/^[a-f0-9]{40}$/D',$commit))
+            return self::validate_selection($kind,$ref.'@'.$commit);
+        return new WP_Error('mad4b_release_source_mode_invalid','Choose a branch and an exact 40-character commit for pinned comparison.');
+    }
     public static function handle_request() {
         if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||!self::can_read() || !current_user_can('update_plugins')
            || !class_exists('MAD4B_SCP_Site_Profile')
@@ -71,7 +80,9 @@ final class MAD4B_Release_Source_Admission {
         $ref=isset($_POST['source_ref'])&&is_string($_POST['source_ref'])
             ?trim((string)wp_unslash($_POST['source_ref'])):'';
         if(!in_array($type,array('local_integration','github_candidate'),true))$ref='';
-        $v=self::validate_selection($type,$ref);
+        $mode=isset($_POST['source_commit_mode'])&&is_string($_POST['source_commit_mode'])?wp_unslash($_POST['source_commit_mode']):null;
+        $commit=isset($_POST['source_commit'])&&is_string($_POST['source_commit'])?trim(wp_unslash($_POST['source_commit'])):'';
+        $v=self::selection_from_form($type,$ref,$mode,$commit);
         if(is_wp_error($v))wp_die(esc_html($v->get_error_message()),'',array('response'=>422));
         $v['site_uuid']=MAD4B_SCP_Site_Profile::site_uuid();
         $v['profile_digest']=MAD4B_SCP_Site_Profile::profile_digest();
@@ -529,17 +540,26 @@ final class MAD4B_Release_Source_Admission {
         echo '<p><label>Release source <select name="source_kind">';
         $types=array('local_integration'=>'Local Git branch / master','live_toursdev'=>'Live Tours.dev code','github_master'=>'GitHub master','github_candidate'=>'GitHub candidate branch');
         foreach($types as $key=>$title)echo '<option value="'.esc_attr($key).'" '.selected($type,$key,false).'>'.esc_html($title).'</option>';
-        echo '</select></label></p><p><label>Branch or local branch@commit (comparison only) <input class="regular-text" name="source_ref" '.($type==='local_integration'?'list="mad4b-source-local-branches" ':'').'maxlength="161" value="'.esc_attr($ref).'" placeholder="Search or enter a branch"></label></p>';
+        $parts=explode('@',$ref,2);$pinned=$type==='local_integration'&&count($parts)===2;
+        $selected_branch=$pinned?$parts[0]:$ref;$commit=$pinned?$parts[1]:'';
+        echo '</select></label></p><p><label>Branch <input class="regular-text" name="source_ref" '.($type==='local_integration'?'list="mad4b-source-local-branches" ':'').'maxlength="120" value="'.esc_attr($selected_branch).'" placeholder="Search or enter a branch"></label></p>';
+        echo '<div data-source-commit-controls'.($type==='local_integration'?'':' hidden').'><p><label>Commit selection <select name="source_commit_mode"><option value="latest" '.selected(!$pinned,true,false).'>Follow latest HEAD</option><option value="pinned" '.selected($pinned,true,false).'>Pin specific commit (comparison only)</option></select></label></p>';
+        echo '<p><label>Target commit <input class="regular-text code" name="source_commit" maxlength="40" value="'.esc_attr($commit).'" placeholder="40-character Git SHA"></label> <button type="button" class="button" data-source-pin-head>Use discovered branch HEAD</button></p><p class="description">Pinned selection is for exact comparison. It does not admit an installation.</p></div>';
         $catalog=self::local_branch_catalog();
         echo '<datalist id="mad4b-source-local-branches">';
-        foreach($catalog['branches'] as $branch)echo '<option value="'.esc_attr($branch['reference']).'" label="'.esc_attr(substr($branch['head'],0,10)).'"></option>';
+        foreach($catalog['branches'] as $branch)echo '<option value="'.esc_attr($branch['reference']).'" data-head="'.esc_attr($branch['head']).'" label="'.esc_attr(substr($branch['head'],0,10)).'"></option>';
         echo '</datalist><p class="description" data-source-branch-feedback>'.esc_html($catalog['state']==='CURRENT_BRANCH_CATALOG'?count($catalog['branches']).' local branches discovered.':'Branch discovery unavailable; enter an exact branch manually.').'</p>';
         if(current_user_can('update_plugins'))echo '<button type="submit" class="button button-primary">Select source</button> <button type="submit" name="refresh_preflight" value="1" class="button button-secondary">Request fresh reconciliation</button>';
         echo '</form>';
         $view=self::presentation_status();
         echo '<div data-mad4b-source-status data-url="'.esc_url(rest_url('mad4b-source-preflight/v1/status')).'" data-nonce="'.esc_attr(wp_create_nonce('wp_rest')).'">';
         self::status_field('Source status','selection',($view['source_type']?:'UNSELECTED').($view['source_reference']?' / '.$view['source_reference']:''));
-        self::status_field('Resolved Git commit','current_head',$view['current_head']?:'Unavailable');
+        $branch_head='Unavailable';
+        foreach($catalog['branches'] as $item)if($item['reference']===$selected_branch){$branch_head=$item['head'];break;}
+        self::status_field('Selection mode','commit_mode',$pinned?'PINNED_COMPARISON':($type==='local_integration'?'FOLLOW_HEAD':'Not applicable'));
+        self::status_field('Selected target commit','selected_commit',$pinned?$commit:($view['current_head']?:'Unavailable'));
+        self::status_field('Development branch HEAD','development_head',$type==='local_integration'?$branch_head:'Not applicable');
+        self::status_field('Resolved comparison commit','current_head',$view['current_head']?:'Unavailable');
         self::status_field('Report commit','report_source_sha',$view['report_source_sha']?:'Unavailable');
         self::status_field('Last recorded report','last_report',self::last_report_text($view['last_report']));
         self::status_field('Source synchronization','source_state',$view['source_state']);
@@ -551,7 +571,7 @@ final class MAD4B_Release_Source_Admission {
         self::status_field('Current site differences by component','reconciliation_components',self::component_text($view['component_review']));
 
         echo '<p><button type="button" class="button button-secondary" data-source-refresh>Refresh status</button> <span role="status" aria-live="polite" data-source-feedback>Status display refreshes while this page is visible; Host evidence is refreshed separately.</span></p></div>';
-        wp_enqueue_script('mad4b-source-preflight-ui',plugin_dir_url(__FILE__).'mad4b-source-preflight-ui.js',array(),'1.1.2',true);
+        wp_enqueue_script('mad4b-source-preflight-ui',plugin_dir_url(__FILE__).'mad4b-source-preflight-ui.js',array(),'1.1.3',true);
         echo '<p><em>This screen does not approve or execute a release. Original signed package, owner, grant and rollback gates remain mandatory.</em></p></section>';
     }
 }

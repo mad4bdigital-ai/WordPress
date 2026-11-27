@@ -42,3 +42,10 @@ $c::cli_status([],[]);ck(json_decode(WP_CLI::$lines[0],true)===['authorizing'=>f
 try{$c::cli_status(['other'],[]);throw new Exception('scope argument accepted');}catch(RuntimeException $e){ck(str_contains($e->getMessage(),'No source'),'CLI refuses caller-selected scope');}
 $GLOBALS['source_ability_available']=false;
 try{$c::cli_status([],[]);throw new Exception('missing ability accepted');}catch(RuntimeException $e){ck(str_contains($e->getMessage(),'unavailable'),'missing original Ability refused');}
+
+ck($c::selection_from_form('local_integration','fix/fixture','pinned',$sha)['reference']===$ref,'separate pinned inputs normalize exact reference');
+ck($c::selection_from_form('local_integration','fix/fixture','latest',$sha)['reference']==='fix/fixture','latest mode ignores inactive commit');
+ck(is_wp_error($c::selection_from_form('local_integration','fix/fixture','pinned','HEAD')),'pin rejects symbolic revision');
+ck(is_wp_error($c::selection_from_form('local_integration',$ref,'latest')),'mode cannot ambiguously combine reference');
+ck($c::selection_from_form('local_integration',$ref)['reference']===$ref,'legacy exact reference preserved');
+ck($c::selection_from_form('github_candidate','fix/fixture','pinned',$sha)['reference']==='fix/fixture','nonlocal semantics unchanged');
