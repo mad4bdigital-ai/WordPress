@@ -150,8 +150,21 @@
     "passed": 138,
     "total": 138
   },
-  "disposable_wordpress_boot_and_rollback": "NOT_RUN",
+  "disposable_wordpress_boot_and_rollback": "PARTIAL_BOOT_AND_STORAGE_PASS_RELEASE_ROLLBACK_NOT_RUN",
   "deployment_authorized": false,
   "live_mutation_performed": false,
-  "review_note": "Literal includes and one explicit CLI runtime dependency are verified. Other dynamically loaded classes, provider contracts, bootstrap order and release admission require independent runtime acceptance. Do not deploy these files individually or declare tax alert resolved on absence from an incomplete shared feed."
+  "review_note": "Literal includes and one explicit CLI runtime dependency are verified. Other dynamically loaded classes, provider contracts, bootstrap order and release admission require independent runtime acceptance. Do not deploy these files individually or declare tax alert resolved on absence from an incomplete shared feed.",
+  "disposable_wordpress_storage_test": {
+    "state": "PASS",
+    "checks": 11,
+    "fixture": "native WordPress and MariaDB, empty isolated database, no tenant data or credentials",
+    "verified": [
+      "canonical traits load",
+      "partial discovery",
+      "native ledger write and independent cache-cleared readback",
+      "failed source exact preimage preserved",
+      "cadence suppression",
+      "site opt-out"
+    ]
+  }
 }
