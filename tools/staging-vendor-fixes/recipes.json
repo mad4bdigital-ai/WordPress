@@ -10,6 +10,13 @@
       "new": "\tpublic function get_block( $block_name ) {\n\t\t// Invalid block identities must not reach an array offset (PHP 8.5).\n\t\tif ( ! is_string( $block_name ) && ! is_int( $block_name ) ) {\n\t\t\treturn false;\n\t\t}\n\t\treturn"
     },
     {
+      "plugin": "jet-engine",
+      "entry": "includes/modules/maps-listings/inc/blocks-types/maps-listings.php",
+      "input_entry_sha256": "ede58741d969c6e9800f19758ff1c53b1b349b27ded4bdf7244b94fce18bbf82",
+      "old": "\t\t\tcase 'leaflet';",
+      "new": "\t\t\tcase 'leaflet':"
+    },
+    {
       "plugin": "elementor",
       "entry": "elementor/core/dynamic-tags/manager.php",
       "input_entry_sha256": "b18bd1ba9e4a400f4f6f74812d84ad097dba3a772d4e49494233f6c0f97891b1",

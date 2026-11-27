@@ -13,7 +13,7 @@ installable plugin ZIPs and a SHA-256 manifest without executing WordPress.
 
 Changes:
 
-- JetEngine rejects invalid block identities before array access.
+- JetEngine rejects invalid block identities before array access. It also normalizes the Leaflet case separator in the Maps Listings block without changing provider fall-through. Both repairs are bound to exact reviewed input bytes.
 - JetElements uses colon case separators in the real Lottie render switch,
   removing PHP 8.5 deprecations without changing its local/external/default routing.
 - Elementor text replacements reject arrays and non-stringable objects; the

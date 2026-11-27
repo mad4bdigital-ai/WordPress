@@ -22,6 +22,12 @@ foreach ([null, [], new stdClass, true, 1.25] as $key) check(false === $blocks->
 $block = new class { function block_name() { return 'core/paragraph'; } };
 $blocks->register_block($block);
 check($blocks->get_block('core/paragraph') === $block, 'registered block preserved');
+// The vendor uses PHP switch fall-through for Leaflet and Google. Keep the
+// branch order and body unchanged while removing the deprecated separator.
+$maps = file_get_contents($root . '/jet-engine/includes/modules/maps-listings/inc/blocks-types/maps-listings.php');
+check(1 === preg_match("/case 'leaflet':\\s*case 'google':/", $maps), 'map provider fall-through preserved with colon separator');
+check(false === strpos($maps, "case 'leaflet';"), 'deprecated Leaflet case separator removed');
+
 require $root . '/elementor/core/dynamic-tags/manager.php';
 $tags = (new ReflectionClass('Elementor\\Core\\DynamicTags\\Manager'))->newInstanceWithoutConstructor();
 $tag = '[elementor-tag id="one" name="test" settings="%7B%7D"]';
