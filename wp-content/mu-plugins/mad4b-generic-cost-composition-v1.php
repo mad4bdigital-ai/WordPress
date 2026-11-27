@@ -764,6 +764,46 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   if(get_post_meta($tour,$slot,false)!==$rows)return new WP_Error('package_fx_readback_changed');
   return $read+['saved'=>true];
  }
+ /** Calculate a dated adult-cohort price from saved FX and current original company policy.
+  * Net per person is the Rate Generator basis. Tax is a separate base-location scenario,
+  * not a checkout tax decision or authority for a different customer location.
+  */
+ static function packageFinancialComposition(int $tour,int $tier,string $departure,int $adults,string $nationality,string $target,int $tourRate=0,?int $bags=null,?int $language=null,?int $guides=null,string $taxScope='base_standard'):array|WP_Error {
+  $fx=self::verifiedPackageFxReadback($tour,$tier,$departure,$adults,$nationality,$target,$tourRate,$bags,$language,$guides);
+  if(is_wp_error($fx))return $fx;
+  if($taxScope!=='base_standard')return new WP_Error('package_financial_tax_scope_unqualified');
+  $profit=MAD4B_Company_Global_Profit_V1::class;
+  if(!is_callable([$profit,'current'])||!is_callable([$profit,'preview']))return new WP_Error('package_financial_profit_provider_missing');
+  $policy=$profit::current();if(is_wp_error($policy))return $policy;
+  $cost=$fx['converted_cost_minor'];
+  $q=$profit::preview($cost,$target);
+  if(is_wp_error($q)||($q['policy']??null)!==$policy||($q['total_cost_minor']??null)!==$cost||($q['currency']??null)!==$target)return new WP_Error('package_financial_profit_policy_changed');
+  $net=$q['indicative_selling_price_minor']??null;
+  if(!is_int($net)||$net<$cost||$net>self::LIMIT||($q['profit_minor']??null)!==$net-$cost)return new WP_Error('package_financial_net_invalid');
+  $person=intdiv($net+$adults-1,$adults);$cohortNet=$person*$adults;
+  if($cohortNet>self::LIMIT)return new WP_Error('package_financial_net_overflow');
+  // The original generator stores a net-exclusive price. Never feed it a gross price.
+  if(!function_exists('wc_tax_enabled')||!class_exists('WC_Tax')||!function_exists('wc_get_price_decimals')||!wc_tax_enabled()||wc_get_price_decimals()!==2)return new WP_Error('package_financial_woo_tax_provider_unqualified');
+  $settings=['prices_include_tax'=>get_option('woocommerce_prices_include_tax'),'tax_based_on'=>get_option('woocommerce_tax_based_on'),'round_at_subtotal'=>get_option('woocommerce_tax_round_at_subtotal'),'shop_base'=>get_option('woocommerce_default_country')];
+  if($settings['prices_include_tax']!=='no'||$settings['tax_based_on']!=='base'||!in_array($settings['round_at_subtotal'],['yes','no'],true)||!is_string($settings['shop_base'])||!preg_match('/^[A-Z]{2}(?::[A-Z0-9_-]+)?$/D',$settings['shop_base']))return new WP_Error('package_financial_woo_tax_scope_or_basis_unqualified');
+  $rates=WC_Tax::get_base_tax_rates('');
+  if(!is_array($rates)||!$rates)return new WP_Error('package_financial_woo_tax_rates_missing');
+  foreach($rates as $id=>$rate)if(!is_array($rate)||!is_numeric($rate['rate']??null)||!is_finite((float)$rate['rate'])||(float)$rate['rate']<0||!in_array($rate['compound']??null,['yes','no'],true))return new WP_Error('package_financial_woo_tax_rate_invalid');
+  $taxes=WC_Tax::calc_tax($cohortNet/100,$rates,false);
+  if(!is_array($taxes)||!$taxes||array_diff_key($taxes,$rates)||array_diff_key($rates,$taxes))return new WP_Error('package_financial_woo_tax_calculation_unqualified');
+  $raw=0.0;$rounded=0;
+  foreach($taxes as $tax){
+   if(!is_numeric($tax)||!is_finite((float)$tax)||$tax<0||$tax>self::LIMIT/100)return new WP_Error('package_financial_tax_amount_invalid');
+   $raw+=(float)$tax;$rounded+=(int)round((float)$tax*100,0,PHP_ROUND_HALF_UP);
+  }
+  $minor=$settings['round_at_subtotal']==='yes'?(int)round($raw*100,0,PHP_ROUND_HALF_UP):$rounded;
+  if($minor<0||$minor>self::LIMIT-$cohortNet)return new WP_Error('package_financial_gross_overflow');
+  $fresh=self::verifiedPackageFxReadback($tour,$tier,$departure,$adults,$nationality,$target,$tourRate,$bags,$language,$guides);
+  $current=$profit::current();
+  if(is_wp_error($fresh)||$fresh['fx_sha256']!==$fx['fx_sha256']||is_wp_error($current)||$current!==$policy||WC_Tax::get_base_tax_rates('')!==$rates||$settings!==['prices_include_tax'=>get_option('woocommerce_prices_include_tax'),'tax_based_on'=>get_option('woocommerce_tax_based_on'),'round_at_subtotal'=>get_option('woocommerce_tax_round_at_subtotal'),'shop_base'=>get_option('woocommerce_default_country')]||!wc_tax_enabled()||wc_get_price_decimals()!==2)return new WP_Error('package_financial_native_policy_or_cost_changed');
+  $out=['contract'=>'mad4b.package-financial-composition.v1','tour_id'=>$tour,'tier_id'=>$tier,'departure'=>$departure,'adults'=>$adults,'nationality'=>$nationality,'tour_rate_id'=>$tourRate?:null,'large_bags'=>$bags,'guide_language_id'=>$language,'guides'=>$guides,'currency'=>$target,'composition_sha256'=>$fx['composition_sha256'],'coverage_sha256'=>$fx['coverage_sha256'],'fx_sha256'=>$fx['fx_sha256'],'cost_receipts_verified'=>true,'complete_component_coverage'=>true,'commercial_fx_verified'=>true,'profit_policy_verified'=>true,'profit_policy'=>$policy,'profit_policy_sha256'=>hash('sha256',wp_json_encode($policy)),'total_cost_minor'=>$cost,'policy_profit_minor'=>$net-$cost,'policy_net_minor'=>$net,'net_person_minor'=>$person,'cohort_net_minor'=>$cohortNet,'per_person_rounding_delta_minor'=>$cohortNet-$net,'price_basis'=>'net_exclusive_tax','tax_scope'=>$taxScope,'tax_configuration'=>$settings,'tax_configuration_sha256'=>hash('sha256',wp_json_encode([$settings,$rates])),'tax_rate_ids'=>array_keys($rates),'cohort_tax_preview_minor'=>$minor,'cohort_gross_preview_minor'=>$cohortNet+$minor,'tax_configuration_verified'=>true,'tax_policy_verified'=>false,'approved_price'=>null,'rate_generation_ready'=>false,'checkout_ready'=>false];
+  $out['financial_sha256']=hash('sha256',wp_json_encode($out));return $out;
+ }
  /** Project current service references without upgrading editorial coverage into commercial authority. */
  static function serviceCostEvidence(int $tour,array $preflight,array $c,array $native):array {
   $guide=self::nativeGuideEvidence($tour,$c['guide_language_id']??null,$c['guides']??null);

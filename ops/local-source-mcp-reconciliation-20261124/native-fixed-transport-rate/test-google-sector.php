@@ -3,7 +3,7 @@ define('ABSPATH',__DIR__);class WP_Error{function __construct(public $code,publi
 require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-geographic-route-registry-v1.php';
 $base=dirname(__DIR__,3).'/wp-content/plugins/mad4b-pricing-registry/includes/';
 class MAD4B_Transport_Self_Pricing_Controls_V1{static function current(){return [];}static function source(){return [];}static function permitted(){return $GLOBALS['allowed'];}}
-function get_option($key,$default=null){if($key==='mad4b_age_occupancy_policy_global_v1')return $GLOBALS['agePolicy']??[];return $key===MAD4B_Transport_Distance_Time_V1::OPTION?$GLOBALS['policy']:$default;}
+function get_option($key,$default=null){if(array_key_exists($key,$GLOBALS['fixtureWooSettings']??[]))return $GLOBALS['fixtureWooSettings'][$key];if($key==='mad4b_age_occupancy_policy_global_v1')return $GLOBALS['agePolicy']??[];return $key===MAD4B_Transport_Distance_Time_V1::OPTION?$GLOBALS['policy']:$default;}
 function sanitize_text_field($v){return $v;}
 function wp_safe_remote_post($url,$args){$GLOBALS['calls']++;$GLOBALS['payload']=json_decode($args['body'],true);return ['code'=>$GLOBALS['http'],'body'=>json_encode(['routes'=>[['distanceMeters'=>12300,'duration'=>'1800s']]])];}
 function wp_remote_retrieve_response_code($r){return $r['code'];}function wp_remote_retrieve_body($r){return $r['body'];}
@@ -303,7 +303,7 @@ class MAD4B_Company_Policy_Registry_V2 {static function state(){return ['revisio
 require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-company-global-profit-v1.php';
 $profitRules=[['policy_id'=>'pricing.company.profit','scope'=>'company','scope_id'=>0,'state'=>'active','id'=>'fixture','revision'=>1,'values'=>['method'=>'target_margin_percent','percent'=>25]]];
 function wc_tax_enabled(){return $GLOBALS['taxEnabled'];}function wc_get_price_decimals(){return 2;}
-class WC_Tax {static function get_base_tax_rates($class){return $GLOBALS['taxRates'];}static function calc_tax($net,$rates,$inclusive){if($inclusive)throw new RuntimeException('tax basis wrong');return [1=>$net*0.14];}}
+class WC_Tax {static function get_base_tax_rates($class){return $GLOBALS['taxRates'];}static function calc_tax($net,$rates,$inclusive){if($inclusive)throw new RuntimeException('tax basis wrong');$out=[];foreach($rates as $id=>$rate)$out[$id]=$net*(float)$rate['rate']/100;return $out;}}
 $taxEnabled=true;$taxRates=[1=>['rate'=>'14.0000','compound'=>'no']];
 $preview=['converted_reference_subtotal_minor'=>1200000,'unpriced_line_count'=>2];
 $v=$generic::financialIllustration($preview,$ctx,true);ck($v['net_minor']===1600000&&$v['profit_minor']===400000&&$v['tax_minor']===224000&&$v['gross_minor']===1824000&&!$v['rate_generation_ready'],'company target margin applied once then explicit Woo base tax preview');
@@ -928,4 +928,31 @@ $form['receipt_operation']='preview_signed';$v=$ledger::receiptReviewRequest(70,
 $meta[44]['base_amount']='1001';ck(is_wp_error($generic::verifiedPackageFxReadback(70,90,'2026-12-12',2,'US','USD')),'stored FX invalidated by changed underlying cost');$meta[44]['base_amount']='1000.00';
 $form=['receipt_operation'=>'preview_signed','receipt_review_nonce'=>'fixture:mad4b_receipt_review_70','receipt_tier_id'=>'90','receipt_departure'=>'2026-12-12','receipt_stage_key'=>'package-coverage','receipt_json'=>wp_json_encode($signedCoverage)];
 $r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['unchanged']&&$r['whole_itinerary_cost_coverage_certified'],'existing ledger also exposes saved coverage review');
-unset($fixtureItineraryHash,$guideCostFixture);
+
+// Original commercial profit and actual Woo settings applied after saved FX.
+$fixtureWooSettings=['woocommerce_prices_include_tax'=>'no','woocommerce_tax_based_on'=>'base','woocommerce_tax_round_at_subtotal'=>'yes','woocommerce_default_country'=>'EG'];
+$taxEnabled=true;$taxRates=[1=>['rate'=>'14.0000','compound'=>'no']];
+$profitRules[0]['values']=['method'=>'target_margin_percent','percent'=>25];
+$before=$meta;$count=$intakeWrites;
+$f=$generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','USD');
+if(is_wp_error($f))echo 'FINANCIAL ERROR '.$f->get_error_code().PHP_EOL;
+ck(is_array($f)&&$f['total_cost_minor']===7200&&$f['policy_profit_minor']===2400&&$f['policy_net_minor']===9600&&$f['net_person_minor']===4800&&$f['cohort_net_minor']===9600,'native global margin applied once to verified FX total then split per person');
+ck($f['cohort_tax_preview_minor']===1344&&$f['cohort_gross_preview_minor']===10944&&$f['price_basis']==='net_exclusive_tax'&&$f['tax_configuration_verified']&&!$f['tax_policy_verified']&&!$f['rate_generation_ready']&&!$f['checkout_ready'],'Woo tax calculated separately without upgrading base scenario to checkout approval');
+ck($f===$generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','USD')&&$meta===$before&&$intakeWrites===$count,'financial composition stable and read-only');
+$profitRules[0]['values']['method']='markup_percent';$m=$generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','USD');
+ck($m['policy_net_minor']===9000&&$m['policy_profit_minor']===1800&&$m['cohort_tax_preview_minor']===1260&&$m['financial_sha256']!==$f['financial_sha256'],'markup remains distinct from margin and changes evidence');
+$profitRules[0]['values']=['method'=>'target_margin_percent','percent'=>23];$m=$generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','USD');
+ck($m['policy_net_minor']===9351&&$m['net_person_minor']===4676&&$m['cohort_net_minor']===9352&&$m['per_person_rounding_delta_minor']===1,'native person-price rounding applied only after company profit');
+$profitRules[0]['values']=['method'=>'target_margin_percent','percent'=>25];
+$taxRates=[1=>['rate'=>'10.0000','compound'=>'no']];$m=$generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','USD');
+ck($m['cohort_tax_preview_minor']===960&&$m['net_person_minor']===$f['net_person_minor']&&$m['tax_configuration_sha256']!==$f['tax_configuration_sha256'],'native tax change changes gross and evidence not net');
+$taxRates=[];ck(is_wp_error($generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','USD')),'missing native tax rates not silently treated as zero');$taxRates=[1=>['rate'=>'14.0000','compound'=>'no']];
+$taxEnabled=false;ck(is_wp_error($generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','USD')),'disabled Woo tax requires distinct policy');$taxEnabled=true;
+$fixtureWooSettings['woocommerce_prices_include_tax']='yes';ck(is_wp_error($generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','USD')),'inclusive tax configuration cannot enter exclusive-tax Rate basis');$fixtureWooSettings['woocommerce_prices_include_tax']='no';
+$fixtureWooSettings['woocommerce_tax_based_on']='shipping';ck(is_wp_error($generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','USD')),'customer-location tax cannot be silently replaced by shop-base tax');$fixtureWooSettings['woocommerce_tax_based_on']='base';
+ck(is_wp_error($generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','USD',0,null,null,null,'unknown')),'unqualified tax scenario rejected');
+$profitRules[]=$profitRules[0];ck(is_wp_error($generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','USD')),'ambiguous native profit policy blocks financial composition');array_pop($profitRules);
+ck(is_wp_error($generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','EUR')),'missing exact target FX cannot become commercial financial composition');
+$meta[44]['base_amount']='1001';ck(is_wp_error($generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','USD')),'acquisition cost drift invalidates downstream financial composition');$meta[44]['base_amount']='1000.00';
+ck($meta===$before&&$intakeWrites===$count,'financial preview never writes or publishes rates');
+unset($fixtureItineraryHash,$guideCostFixture,$fixtureWooSettings);
