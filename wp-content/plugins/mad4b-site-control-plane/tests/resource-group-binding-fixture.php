@@ -1643,9 +1643,34 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  $recovery=$cacheLifecycle::recover_object_intents(1,$boundIntent);
  check($recovery['failed']===1&&$ledger()[$objectKey]===$boundIntent&&$ledger()[$obsKey]===['state'=>'fixture_conflict'],'delivery conflict retains pending intent and prior observation');
  check($cacheLifecycle::mutate_route_ledger(static function($rows)use($obsKey){unset($rows[$obsKey]);return $rows;}),'fixture clears conflicting observation');
- $recovery=$cacheLifecycle::recover_object_intents(1,$boundIntent);
+ if(is_file(ABSPATH.'cache-child.php')){
+  $interrupt=static function($mode,$inspect)use($tour,$mid){
+   $proc=proc_open([PHP_BINARY,'/fixture-wp/cache-child.php',(string)$tour,$mid,$mode],[1=>['pipe','w'],2=>['pipe','w']],$pipes);
+   if(!is_resource($proc))throw new RuntimeException('crash fixture child start failed');
+   stream_set_timeout($pipes[1],15);$reached=false;
+   try{
+    while(($line=fgets($pipes[1]))!==false){echo $line;if(trim($line)==='FIXTURE_CRASH_BARRIER'){$reached=true;break;}}
+    check($reached,'independent PHP process reaches '.$mode.' barrier');
+    $inspect();
+   }finally{
+    proc_terminate($proc,9);fclose($pipes[1]);$stderr=stream_get_contents($pipes[2]);fclose($pipes[2]);$exit=proc_close($proc);if(!$reached)echo $stderr.PHP_EOL;
+   }
+   check($exit===137||$exit===9||$exit===-1,'isolated PHP process terminated at '.$mode);
+  };
+  $interrupt('interrupt-before-ack',static function()use($ledger,$objectKey,$boundIntent,$obsKey,$external,$candidateInput){
+   $rows=$ledger();check($rows[$objectKey]===$boundIntent&&!isset($rows[$obsKey])&&$external()===$candidateInput['value'],'uncommitted acknowledgement invisible to independent connection');
+  });
+  check($ledger()[$objectKey]===$boundIntent&&!isset($ledger()[$obsKey])&&$external()===$candidateInput['value'],'process death rolls back only acknowledgement while retaining committed source');
+  $interrupt('interrupt-after-ack',static function()use($ledger,$objectKey,$obsKey,$external,$candidateInput){
+   $rows=$ledger();check(!isset($rows[$objectKey])&&is_array($rows[$obsKey]??null)&&$external()===$candidateInput['value'],'committed acknowledgement visible before process death');
+  });
+  check(!isset($ledger()[$objectKey])&&isset($ledger()[$obsKey]),'process death after acknowledgement retains durable evidence');
+ }else {
+  $recovery=$cacheLifecycle::recover_object_intents(1,$boundIntent);
+  check($recovery['observed_absent']===1&&$recovery['failed']===0,'in-process original worker acknowledges exact intent');
+ }
  $durable=$ledger();$observation=$durable[$obsKey]??null;
- check($recovery['observed_absent']===1&&$recovery['failed']===0&&!isset($durable[$objectKey])&&is_array($observation),'worker atomically replaces pending intent with durable local observation');
+ check(!isset($durable[$objectKey])&&is_array($observation),'worker atomically replaces pending intent with durable local observation');
  check($observation['journal_binding']===$binding&&$observation['intent_sha256']===hash('sha256',serialize($boundIntent))&&$observation['intent_revision']===$boundIntent['revision']&&!$observation['provider_receipt_verified'],'independent connection observes exact original intent binding without provider receipt');
  $joined=$reviewEffect();
  check($joined['cache_intent']['local_delivery_observation']==='LOCAL_ABSENCE_OBSERVED'&&$joined['cache_intent']['observation_sha256']===$observation['observation_sha256']&&!$joined['cache_intent']['delivery_confirmed']&&!$joined['execution_ready'],'dynamic recovery observes durable local delivery without authorizing execution');
