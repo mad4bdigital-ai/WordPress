@@ -105,6 +105,19 @@
       "files": [
         "wp-content/mu-plugins/mad4b-company-policy-registry-v2.php"
       ]
+    },
+    {
+      "id": "mad4b-commerce-composition-onboarding",
+      "files": [
+        "wp-content/plugins/commerce-composition/mad4b-portability.json",
+        "wp-content/plugins/commerce-composition/includes/CompanyManagementRest.php",
+        "wp-content/plugins/commerce-composition/includes/CompanyCommercePolicy.php",
+        "wp-content/plugins/commerce-composition/includes/CompanyCommercePolicyRest.php"
+      ],
+      "capabilities": [
+        "commerce-onboarding",
+        "company-commerce-policy"
+      ]
     }
   ]
 }

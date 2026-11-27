@@ -96,6 +96,14 @@ No catalog entry on its own is write authority. A signed Broker grant,
 original execution enrollment, host policy and precise CAS are still mandatory.
 Source-only manifest review never means the tenant has already activated it.
 
+The legacy first-party slug `commerce-composition` has a deliberately
+narrow source classification for the onboarding/commerce-policy module. Its
+exact listed files require **both** immutable component membership and explicit
+per-company host target enrollment, even when the dynamic catalog is enabled.
+Source and target must be identical. This does not admit another plugin or a
+financial execution module, alter activation, or remove the original signed
+Broker grant requirement. A source change is not an installed host policy.
+
 ### Observability and evidence
 
 The read-only WordPress observer reports plugin and legacy file SHA,

@@ -1342,6 +1342,79 @@ class CodeReleaseTests(unittest.TestCase):
                           {'source':css,'target':css,'expected_before_sha256':None}]
         return request,rel,css
 
+    def commerce_composition_catalog_fixture(self):
+        plugin='commerce-composition'
+        rel='wp-content/plugins/'+plugin+'/includes/CompanyManagementRest.php'
+        profile='wp-content/plugins/'+plugin+'/mad4b-portability.json'
+        for path,data in [(rel,"<?php echo 'new onboarding';"),
+                          (profile,json.dumps({'contract':'mad4b.plugin-portability-profile.v1',
+                           'plugin':plugin,'scope':'tenant-portable','features':['commerce-onboarding'],
+                           'sensitive_central_authority_not_included':True,
+                           'financial_or_customer_data_automatic_write':False,
+                           'company_specific_legacy_mu_replacements':[]}))]:
+            p=self.repo/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(data)
+        old=self.site/rel;old.parent.mkdir(parents=True,exist_ok=True);old.write_text("<?php echo 'old onboarding';")
+        catalog=self.repo/'ops/company-code-release-v1/catalog/mad4b-release-components.json'
+        catalog.parent.mkdir(parents=True,exist_ok=True)
+        catalog.write_text(json.dumps({'contract':'mad4b.company-release-components.v1','components':[
+            {'id':'mad4b-commerce-composition-onboarding','files':[rel,profile],
+             'capabilities':['commerce-onboarding']}]}))
+        shell('git','-C',str(self.repo),'add','.')
+        shell('git','-C',str(self.repo),'-c','user.name=Test','-c','user.email=test@example.invalid','commit','-qm','native commerce owner')
+        entry=self.policy['targets']['demo:staging']
+        entry['release_catalog']='ops/company-code-release-v1/catalog/mad4b-release-components.json'
+        entry['allowed_targets'].extend([rel,profile])
+        request=json.loads(json.dumps(self.request))
+        request['git_commit']=shell('git','-C',str(self.repo),'rev-parse','HEAD')
+        request['files']=[{'source':rel,'target':rel,'expected_before_sha256':release.digest(old.read_bytes())}]
+        return request,rel,profile
+
+    def test_commerce_legacy_slug_exact_owner_catalog_and_host_enrollment(self):
+        request,rel,profile=self.commerce_composition_catalog_fixture()
+        plan=release.make_plan(request,self.policy)
+        self.assertEqual(plan['tenant_plugin_profiles']['profiles'][0]['plugin'],'commerce-composition')
+        release.confirm_plan(plan,self.policy,expect_preimage=True)
+        self.policy['targets']['demo:staging']['allowed_targets'].remove(rel)
+        with self.assertRaisesRegex(release.Denied,'PLAN_TARGET_NO_LONGER_ALLOWED'):
+            release.confirm_plan(plan,self.policy,expect_preimage=True)
+
+    def test_commerce_catalog_alone_never_enrolls_host_target(self):
+        request,rel,_=self.commerce_composition_catalog_fixture()
+        self.policy['targets']['demo:staging']['allowed_targets'].remove(rel)
+        with self.assertRaisesRegex(release.Denied,'TARGET_FILE_NOT_ALLOWED'):
+            release.make_plan(request,self.policy)
+
+    def test_commerce_host_allowlist_alone_never_replaces_catalog(self):
+        request,rel,_=self.commerce_composition_catalog_fixture()
+        del self.policy['targets']['demo:staging']['release_catalog']
+        with self.assertRaisesRegex(release.Denied,'TARGET_FILE_NOT_ALLOWED'):
+            release.make_plan(request,self.policy)
+
+    def test_commerce_legacy_slug_cannot_redirect_static_source(self):
+        request,rel,_=self.commerce_composition_catalog_fixture()
+        request['files'][0]['source']='ops/artifacts/approved.php'
+        with self.assertRaisesRegex(release.Denied,'CATALOG_SOURCE_TARGET_MISMATCH'):
+            release.make_plan(request,self.policy)
+
+    def test_commerce_legacy_slug_not_general_plugin_permission(self):
+        request,rel,_=self.commerce_composition_catalog_fixture()
+        for path in ['wp-content/plugins/commerce-composition/includes/RequestCheckout.php',
+                     'wp-content/plugins/other-commerce/includes/CompanyManagementRest.php']:
+            self.assertFalse(release.permitted_target(path))
+            self.policy['targets']['demo:staging']['allowed_targets'].append(path)
+            request['files']=[{'source':path,'target':path,'expected_before_sha256':None}]
+            with self.assertRaisesRegex(release.Denied,'TARGET_FILE_NOT_ALLOWED'):
+                release.make_plan(request,self.policy)
+
+    def test_commerce_existing_tenant_profile_is_frozen(self):
+        request,rel,profile=self.commerce_composition_catalog_fixture()
+        p=self.site/profile;p.write_bytes((self.repo/profile).read_bytes())
+        plan=release.make_plan(request,self.policy)
+        self.assertTrue(plan['tenant_plugin_profiles']['profiles'][0]['profile_present_preimage'])
+        obj=json.loads(p.read_text());obj['features'].append('another-feature');p.write_text(json.dumps(obj))
+        with self.assertRaisesRegex(release.Denied,'TENANT_PLUGIN_PROFILE_STATE_DRIFT'):
+            release.confirm_plan(plan,self.policy,expect_preimage=True)
+
     def test_dynamic_catalog_registered_tenant_portable_plugin_and_assets(self):
         request,mod,css=self.native_plugin_catalog_fixture()
         plan=release.make_plan(request,self.policy)
