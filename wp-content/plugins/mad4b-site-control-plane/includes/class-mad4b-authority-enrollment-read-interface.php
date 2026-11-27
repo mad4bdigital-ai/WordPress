@@ -26,9 +26,25 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
         $p=MAD4B_Host_V3_Owner_Console::view_permission();
         return $p===true || is_wp_error($p) ? $p : new WP_Error('original_enrollment_permission_denied','Original review permission denied.',array('status'=>403));
     }
+    /** Inventory of the original native principal path, never a permission decision. */
+    public static function native_provider_inventory():array{
+        $provider='MAD4B_SCP_Delegation_Mode';
+        $loaded=class_exists($provider,false)&&is_callable([$provider,'native_write_abilities'])&&is_callable([$provider,'selected_mode']);
+        $registry=function_exists('wp_get_ability');
+        $declared=$loaded?$provider::native_write_abilities():array();
+        $registered=array();$missing=array();
+        foreach($declared as $name){
+            if(!is_string($name))continue;
+            $ability=$registry?wp_get_ability($name):null;
+            if(is_object($ability)&&is_callable([$ability,'get_name'])&&$ability->get_name()===$name)$registered[]=$name;else $missing[]=$name;
+        }
+        return array('contract'=>'mad4b.native-wordpress-principal-inventory.v1','provider_loaded'=>$loaded,'registry_available'=>$registry,
+            'principal_mode'=>$loaded?$provider::selected_mode():null,'registered_abilities'=>$registered,'unobserved_abilities'=>$missing,
+            'registration_complete'=>$loaded&&$registry&&count($declared)>0&&!$missing,'execution_ready'=>false,'authorization_conferred'=>false);
+    }
     public static function authority_mode_review(){
         $principal = class_exists('MAD4B_SCP_Delegation_Mode',false) ? MAD4B_SCP_Delegation_Mode::selected_mode() : null;
-        return array('contract'=>'mad4b.authority-mode-review.v1','observed_mcp_principal_mode'=>$principal,
+        return array('contract'=>'mad4b.authority-mode-review.v1','observed_mcp_principal_mode'=>$principal,'native_provider_inventory'=>self::native_provider_inventory(),
             'current_host_policy_unchanged'=>true,'modes'=>array(
                 array('id'=>'independent','state'=>'EXISTING_HOST_AUTHORITY'),
                 array('id'=>'wordpress_native','state'=>'DESIGN_REVIEW_ONLY'),
@@ -196,7 +212,8 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
     private static function mode_review_panel(array $review){
         echo '<section class="notice notice-info inline" aria-label="Authority mode review"><h2>Authority Mode — policy review</h2><p>Host authorization remains unchanged. WordPress principal selection is not host authority.</p><table class="widefat striped"><thead><tr><th>Mode</th><th>Readiness</th></tr></thead><tbody>';
         foreach($review['modes'] as $mode)echo '<tr><th scope="row">'.esc_html($mode['id']).'</th><td>'.esc_html($mode['state']).'</td></tr>';
-        echo '</tbody></table><p>Observed MCP principal mode: '.esc_html($review['observed_mcp_principal_mode']??'Unavailable').'. No mode activation or automatic fallback is available here.</p></section>';
+        $inventory=$review['native_provider_inventory'];
+        echo '</tbody></table><p>Native WordPress provider: '.esc_html((string)count($inventory['registered_abilities'])).' registered / '.esc_html((string)(count($inventory['registered_abilities'])+count($inventory['unobserved_abilities']))).' declared. Registration is not execution permission.</p><p>Observed MCP principal mode: '.esc_html($review['observed_mcp_principal_mode']??'Unavailable').'. No mode activation or automatic fallback is available here.</p></section>';
     }
     private static function mode_draft_panel(array $r){
         if(!current_user_can('manage_options')||self::permission()!==true)return;
