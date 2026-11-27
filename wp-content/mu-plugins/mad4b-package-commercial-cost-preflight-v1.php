@@ -348,6 +348,7 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             $options['guides']=filter_var($_POST['component_guide_count']??'',FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>30]])?:null;
             $nat=$_POST['component_nationality']??'';
             $options['nationality']=is_string($nat)&&preg_match('/^[A-Z]{2}$/D',$nat)?$nat:'';
+            $options['entrance_cohorts']=is_string($_POST['component_entrance_cohorts']??null)?$_POST['component_entrance_cohorts']:'';
             $ctx=$g::context($options);$fx=$g::fxSnapshot();
             // Same source, occupancy, date, currency and FX snapshot as the native composition.
             if(class_exists('MAD4B_Daily_Cost_Components_V1',false)&&$options['date']!==''){
@@ -363,6 +364,11 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             }
             $out['reference_coverage_summary']=$g::coverageSummary($out+['tier_id'=>$tier],$native);
             $out['native_service_cost_evidence']=$g::serviceCostEvidence($tour,$out+['tier_id'=>$tier],$ctx,$native);
+            if($options['nationality']!==''&&$ctx['children']===0&&$ctx['infants']===0&&in_array($ctx['adults'],[1,2,3],true)&&empty($options['entrance_cohorts'])){
+                $entry=$g::verifiedEntranceComposition($tour,$tier,$ctx['date'],$ctx['adults'],$options['nationality']);
+                $out['verified_entrance_cost_composition']=is_wp_error($entry)?['error'=>$entry->get_error_code()]:$entry;
+            }
+
             if(is_int($rate)&&$rate>0&&is_int($bags)&&$ctx['children']===0&&$ctx['infants']===0&&in_array($ctx['adults'],[1,2,3],true)){
                 $road=$g::verifiedRoadComposition($tour,$tier,$rate,$ctx['date'],$ctx['adults'],$bags);
                 $out['verified_road_cost_composition']=is_wp_error($road)?['error'=>$road->get_error_code()]:$road;

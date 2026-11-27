@@ -445,6 +445,38 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   $out['composition_sha256']=hash('sha256',wp_json_encode($out));
   return $out;
  }
+ /** Native daily admissions, preserving source currencies and independent from the indicative total. */
+ static function verifiedEntranceComposition(int $tour,int $tier,string $departure,int $adults,string $nationality):array|WP_Error {
+  if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('entrance_composition_forbidden');
+  $daily=MAD4B_Daily_Cost_Components_V1::class;$a=MAD4B_Package_Supplier_Admission_V1::class;$guard=MAD4B_Package_Stage_Rate_Guard_V1::class;
+  if(!is_callable([$daily,'source'])||!is_callable([$a,'verifiedEntranceReceiptReadback'])||!is_callable([$guard,'canonicalTier']))return new WP_Error('entrance_composition_provider_missing');
+  $date=DateTimeImmutable::createFromFormat('!Y-m-d',$departure,new DateTimeZone('UTC'));
+  if(!$date||$date->format('Y-m-d')!==$departure||$tier<1||!in_array($adults,[1,2,3],true)||!preg_match('/^[A-Z]{2}$/D',$nationality)||$guard::canonicalTour($tour)!==$tour||$guard::canonicalTier($tier)!==$tier||!$guard::applies($tour))return new WP_Error('entrance_composition_scope_invalid');
+  $source=$daily::source($tour,0);if(is_wp_error($source))return $source;
+  $record=$daily::current($tour,0);
+  if((int)($source['program_id']??0)!==0||!isset($source['source_hash'])||($record['source_hash']??null)!==$source['source_hash']||!is_array($record['rows']??null))return new WP_Error('entrance_composition_itinerary_stale');
+  $out=['contract'=>'mad4b.verified-entrance-cost-composition.v1','tour_id'=>$tour,'tier_id'=>$tier,'departure'=>$departure,'adults'=>$adults,'nationality'=>$nationality,'expected_admissions'=>0,'lines'=>[],'source_subtotals_minor'=>[],'blockers'=>[],'declared_admission_cost_coverage_complete'=>false,'whole_daily_itinerary_covered'=>false,'commercial_total_minor'=>null,'rate_generation_ready'=>false,'checkout_ready'=>false];
+  $seen=[];$covered=[];
+  foreach($record['rows'] as $row){
+   if(!is_array($row))return new WP_Error('entrance_composition_daily_row_invalid');
+   $v=$daily::normalize($row,$source);if(is_wp_error($v))return $v;
+   $key=$v['component_key'];if(isset($seen[$key]))return new WP_Error('entrance_composition_duplicate_component');$seen[$key]=true;
+   if($v['tier_id']&&$v['tier_id']!==$tier)continue;
+   $covered[$v['day_key']]=true;
+   if($v['inclusion']!=='included'||$v['component_type']!=='tickets')continue;
+   $out['expected_admissions']++;
+   if(!in_array($v['source_type'],['attraction','activity'],true)||$v['requirement']!=='required'){$out['blockers'][]=$key.':entrance_scope_review_required';continue;}
+   $r=$a::verifiedEntranceReceiptReadback($tour,$tier,$departure,$adults,$nationality,$key);
+   if(is_wp_error($r)){$out['blockers'][]=$key.':'.$r->get_error_code();continue;}
+   $total=$r['source_total_minor'];$currency=$r['currency'];$sum=$out['source_subtotals_minor'][$currency]??0;
+   if(!in_array($currency,self::CUR,true)||!is_int($total)||$total<1||$sum>self::LIMIT-$total){$out['blockers'][]=$key.':entrance_cost_subtotal_invalid';continue;}
+   $out['source_subtotals_minor'][$currency]=$sum+$total;$out['lines'][]=array_intersect_key($r,array_flip(['stage_key','service_date','source_id','currency','basis','unit_cost_minor','quantity','source_total_minor','receipt_sha256','source_evidence_sha256']));
+  }
+  if($daily::current($tour,0)!==$record)return new WP_Error('entrance_composition_source_changed');
+  $out['unmapped_days']=array_values(array_diff(array_keys($source['days']??[]),array_keys($covered)));
+  $out['declared_admission_cost_coverage_complete']=count($out['lines'])===$out['expected_admissions']&&!$out['blockers']&&!$out['unmapped_days']&&!empty($source['days']);
+  $out['composition_sha256']=hash('sha256',wp_json_encode($out));return $out;
+ }
  /** Compose only stored signed road receipts for the exact original itinerary and party. */
  static function verifiedRoadComposition(int $tour,int $tier,int $tourRate,string $departure,int $adults,int $bags):array|WP_Error {
   if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||!current_user_can('edit_post',$tourRate)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('road_composition_forbidden');

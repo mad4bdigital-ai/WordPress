@@ -334,6 +334,52 @@ final class MAD4B_Package_Supplier_Admission_V1 {
         if(!$validation['qualified'])return new WP_Error('entrance_receipt_source_unqualified','Original entrance receipt validation failed',['blockers'=>$validation['blockers']]);
         return ['contract'=>'mad4b.entrance-receipt-review.v1','stage_key'=>$key,'service_date'=>$date,'source_id'=>$id,'currency'=>$currency,'basis'=>$basis,'unit_cost_minor'=>intdiv($total,$qty),'quantity'=>$qty,'source_total_minor'=>$total,'receipt_verified'=>true,'receipt_sha256'=>hash('sha256',wp_json_encode($receipt)),'source_evidence_sha256'=>$ctx['source_evidence_sha256'],'saved'=>false,'commercially_approved'=>false,'checkout_ready'=>false];
     }
+    private static function entranceReceiptSlot(int $tour,int $tier,string $departure,int $adults,string $nationality,string $stage):string {
+        return MAD4B_Daily_Cost_Components_V1::RECEIPT_META_PREFIX.hash('sha256',wp_json_encode(['entrance_admission',$tour,$tier,$departure,$adults,$nationality,$stage]));
+    }
+    private static function entranceIntakePlan(int $tour,int $tier,string $departure,int $adults,string $nationality,array $receipt):array|WP_Error {
+        $review=self::entranceReceiptReview($tour,$tier,$departure,$adults,$nationality,$receipt);
+        if(is_wp_error($review))return $review;
+        if(!isset($receipt['commercial_approval'])||!MAD4B_Package_Cost_Receipt_Gate_V1::commercialTrustStatus()['configured'])return new WP_Error('entrance_receipt_signed_authority_required');
+        $slot=self::entranceReceiptSlot($tour,$tier,$departure,$adults,$nationality,$review['stage_key']);
+        $previous=get_post_meta($tour,$slot,false);
+        if(!is_array($previous)||count($previous)>1||($previous&&!is_array($previous[0])))return new WP_Error('entrance_receipt_slot_conflict_requires_review');
+        $unchanged=$previous===[$receipt];
+        // A replacement is permitted only when the existing evidence is no longer valid.
+        if($previous&&!$unchanged&&!is_wp_error(self::entranceReceiptReview($tour,$tier,$departure,$adults,$nationality,$previous[0])))return new WP_Error('entrance_receipt_active_conflict');
+        $preview=array_replace($review,['contract'=>'mad4b.entrance-receipt-intake-preview.v1','tour_id'=>$tour,'tier_id'=>$tier,'departure'=>$departure,'adults'=>$adults,'nationality'=>$nationality,'unchanged'=>$unchanged,'replacement_required'=>(bool)$previous&&!$unchanged,'slot_sha256'=>hash('sha256',wp_json_encode([$slot,$previous]))]);
+        $preview['preview_sha256']=hash('sha256',wp_json_encode($preview));
+        return ['preview'=>$preview,'slot'=>$slot,'previous'=>$previous];
+    }
+    public static function entranceReceiptIntakePreview(int $tour,int $tier,string $departure,int $adults,string $nationality,array $receipt):array|WP_Error {
+        $plan=self::entranceIntakePlan($tour,$tier,$departure,$adults,$nationality,$receipt);return is_wp_error($plan)?$plan:$plan['preview'];
+    }
+    public static function entranceReceiptIntakeApply(int $tour,int $tier,string $departure,int $adults,string $nationality,array $receipt,string $expected):array|WP_Error {
+        if(!preg_match('/^[a-f0-9]{64}$/D',$expected)||!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities')return new WP_Error('entrance_receipt_intake_forbidden');
+        global $wpdb;$lock='mad4b_daily_cost_'.get_current_blog_id().'_'.$tour;
+        if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$lock))!==1)return new WP_Error('entrance_receipt_intake_busy');
+        try{
+            $plan=self::entranceIntakePlan($tour,$tier,$departure,$adults,$nationality,$receipt);if(is_wp_error($plan))return $plan;
+            $preview=$plan['preview'];$slot=$plan['slot'];
+            if(!hash_equals($expected,$preview['preview_sha256'])||get_post_meta($tour,$slot,false)!==$plan['previous'])return new WP_Error('entrance_receipt_intake_preview_changed');
+            if(!$preview['unchanged']){
+                $written=$plan['previous']?update_post_meta($tour,$slot,wp_slash($receipt),$plan['previous'][0]):add_post_meta($tour,$slot,wp_slash($receipt),true);
+                if(!$written||get_post_meta($tour,$slot,false)!==[$receipt])return new WP_Error('entrance_receipt_intake_readback_failed');
+            }
+            $read=self::entranceReceiptIntakePreview($tour,$tier,$departure,$adults,$nationality,$receipt);
+            if(is_wp_error($read)||!$read['unchanged'])return new WP_Error('entrance_receipt_postwrite_revalidation_failed');
+            return array_replace($preview,['status'=>$preview['unchanged']?'unchanged':($preview['replacement_required']?'receipt_replaced':'receipt_recorded'),'saved'=>true,'commercially_approved'=>false,'checkout_ready'=>false]);
+        }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
+    }
+    public static function verifiedEntranceReceiptReadback(int $tour,int $tier,string $departure,int $adults,string $nationality,string $stage):array|WP_Error {
+        if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||!class_exists('MAD4B_Daily_Cost_Components_V1',false))return new WP_Error('entrance_receipt_readback_forbidden');
+        $slot=self::entranceReceiptSlot($tour,$tier,$departure,$adults,$nationality,$stage);
+        $rows=get_post_meta($tour,$slot,false);
+        if(count($rows)!==1||!is_array($rows[0])||($rows[0]['stage_key']??null)!==$stage)return new WP_Error('entrance_receipt_missing_or_ambiguous');
+        $review=self::entranceReceiptIntakePreview($tour,$tier,$departure,$adults,$nationality,$rows[0]);if(is_wp_error($review))return $review;
+        if(!$review['unchanged']||get_post_meta($tour,$slot,false)!==$rows)return new WP_Error('entrance_receipt_readback_changed');
+        return array_replace($review,['saved'=>true]);
+    }
     /** Exact native road transfer approval request/read-only verification; never writes a Tour Rate. */
     public static function roadReceiptReview(int $tour,int $tier,int $tourRate,string $departure,int $adults,int $bags,array $receipt,bool $request=false):array|WP_Error {
         if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||!current_user_can('edit_post',$tourRate)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('road_receipt_forbidden');

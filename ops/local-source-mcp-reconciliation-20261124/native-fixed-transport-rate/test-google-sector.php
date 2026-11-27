@@ -115,7 +115,7 @@ $v=$generic::native($ledger,array_replace($ctx,['date'=>'2026-12-13']),$fx,false
 $bad=$ledger;$bad['selected_transport_cost_reference']['lines'][]=$bad['selected_transport_cost_reference']['lines'][0];$v=$generic::native($bad,$ctx,$fx,false);ck(count($v['lines'])===2&&in_array('selected_transport_line_total_mismatch',$v['blockers'],true),'duplicate transport component not added');
 $v=$generic::native($ledger,array_replace($ctx,['guide_language_id'=>null]),$fx,false);ck(count($v['lines'])===2&&in_array('guide_language_selection_required',$v['blockers'],true),'guide language alternatives not aggregated');
 
-function get_current_user_id(){return 1;}function get_user_meta(...$a){return '';}function admin_url($v){return '/wp-admin/'.$v;}function term_exists($id,$tax){return $id;}
+function get_current_user_id(){return 1;}function get_current_blog_id(){return 1;}function get_user_meta(...$a){return '';}function admin_url($v){return '/wp-admin/'.$v;}function term_exists($id,$tax){return $id;}
 class MAD4B_Package_Components_Editor_Context_V1{static function canonical($id){return $id;}}
 class MAD4B_Cost_Source_Registry_V1{static function types(array $native):array{return $native;}static function mappings(){return $GLOBALS['registryMappings']??[];}static function rows(...$a){return $GLOBALS['registryRows']??[];}}
 require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-entrance-source-rates-v1.php';
@@ -217,7 +217,7 @@ $meta[11]['trans_train_line_id']=53;$meta[53]['route_points_v1']=array_reverse($
 
 require dirname(__DIR__,3).'/wp-content/plugins/accommodation-booking-core/includes/099-entity-map.php';
 require dirname(__DIR__,3).'/wp-content/plugins/accommodation-booking-core/includes/104-accommodation-shadow-quote.php';
-class CabinFixtureDb {public $prefix='wp_';function prepare($query,...$args){return $query;}function get_var($query){return $GLOBALS['cabinRelation']??1;}}
+class CabinFixtureDb {public $prefix='wp_';function prepare($query,...$args){return $query;}function get_var($query){if(str_contains($query,'GET_LOCK'))return $GLOBALS['fixtureDailyLockBusy']??false?0:1;if(str_contains($query,'RELEASE_LOCK'))return 1;return $GLOBALS['cabinRelation']??1;}}
 $wpdb=new CabinFixtureDb();
 $a=$generic::adultUnitAllocation(5,2,3);ck($a['assignments']===[['adults'=>3,'children'=>0],['adults'=>2,'children'=>0]]&&!$a['uniform_occupancy']&&!$a['inventory_verified'],'native occupancy validator balances five adults over two units');
 ck(is_wp_error($generic::adultUnitAllocation(5,2,2)),'native per-unit capacity enforced');
@@ -720,3 +720,31 @@ ck(is_array($admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$activit
 $meta[71]['_mad4b_entrance_source_rates_v1']['rows'][0]['coverage']='activity_bundle';
 ck(is_wp_error($admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$activityEntry,true)),'activity bundle is held against cross-provider duplication');
 $meta=$before;
+
+// Persist signed entrance evidence independently of the daily source hash.
+$count=$intakeWrites;$before=$meta;
+$v=$admission::entranceReceiptIntakePreview(70,90,'2026-12-12',2,'US',$signedEntry);
+ck(is_array($v)&&!$v['saved']&&!$v['unchanged']&&$meta===$before,'entrance intake preview is read-only');
+ck(is_wp_error($admission::entranceReceiptIntakePreview(70,90,'2026-12-12',2,'US',$entry)),'unsigned entrance cannot enter storage');
+ck(!$generic::verifiedEntranceComposition(70,90,'2026-12-12',2,'US')['lines'],'no stored entrance receipt means no verified cost');
+$fixtureDailyLockBusy=true;ck($admission::entranceReceiptIntakeApply(70,90,'2026-12-12',2,'US',$signedEntry,$v['preview_sha256'])->get_error_code()==='entrance_receipt_intake_busy','entrance intake respects daily writer lock');$fixtureDailyLockBusy=false;
+ck(is_wp_error($admission::entranceReceiptIntakeApply(70,90,'2026-12-12',2,'US',$signedEntry,str_repeat('a',64)))&&$intakeWrites===$count,'stale entrance preview rejected');
+$r=$admission::entranceReceiptIntakeApply(70,90,'2026-12-12',2,'US',$signedEntry,$v['preview_sha256']);
+ck(is_array($r)&&$r['status']==='receipt_recorded'&&$intakeWrites===$count+1&&!$r['checkout_ready'],'signed entrance receipt persisted');
+$slot=array_key_first(array_diff_key($meta[70],$before[70]));$copy=$meta;unset($copy[70][$slot]);ck($copy===$before&&$meta[70][$slot]===$signedEntry,'entrance evidence separate from daily itinerary and prices');
+$r=$admission::verifiedEntranceReceiptReadback(70,90,'2026-12-12',2,'US','museum');ck(is_array($r)&&$r['saved']&&$r['receipt_verified'],'entrance readback verifies original signed native source');
+$again=$admission::entranceReceiptIntakeApply(70,90,'2026-12-12',2,'US',$signedEntry,$r['preview_sha256']);ck($again['status']==='unchanged'&&$intakeWrites===$count+1,'fresh entrance receipt apply is idempotent');
+$r=$generic::verifiedEntranceComposition(70,90,'2026-12-12',2,'US');ck($r['source_subtotals_minor']===['USD'=>2000]&&$r['unmapped_days']===['first']&&!$r['declared_admission_cost_coverage_complete']&&!$r['rate_generation_ready'],'verified entrance subtotal preserves source currency and missing itinerary day');
+ck(!$generic::verifiedEntranceComposition(70,90,'2026-12-12',2,'EG')['lines'],'nationality scope cannot inherit another receipt');
+$other=array_replace($entry,['approval_ref'=>'fixture:another-review']);$req=$admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$other,true);$env=$req['envelope'];$other['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];
+ck($admission::entranceReceiptIntakePreview(70,90,'2026-12-12',2,'US',$other)->get_error_code()==='entrance_receipt_active_conflict','different valid receipt cannot replace active proof');
+$meta[80]['_mad4b_entrance_source_rates_v1']['rows'][0]['amount']='12';
+ck(!$generic::verifiedEntranceComposition(70,90,'2026-12-12',2,'US')['lines'],'changed entrance source removes verified subtotal');
+$renew=array_replace($entry,['cost_minor'=>1200]);$req=$admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$renew,true);$env=$req['envelope'];$renew['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];
+$v=$admission::entranceReceiptIntakePreview(70,90,'2026-12-12',2,'US',$renew);ck(is_array($v)&&$v['replacement_required'],'invalid prior receipt can be explicitly reconciled to new source');
+$r=$admission::entranceReceiptIntakeApply(70,90,'2026-12-12',2,'US',$renew,$v['preview_sha256']);ck(is_array($r)&&$r['status']==='receipt_replaced'&&$intakeWrites===$count+2,'replacement uses exact previous receipt CAS');
+ck($generic::verifiedEntranceComposition(70,90,'2026-12-12',2,'US')['source_subtotals_minor']===['USD'=>2400],'renewed entrance cost reflected once');
+$form=['receipt_operation'=>'prepare_request','receipt_review_nonce'=>'fixture:mad4b_receipt_review_70','receipt_tier_id'=>'90','receipt_departure'=>'2026-12-12','receipt_stage_key'=>'museum','receipt_json'=>wp_json_encode(array_replace($entry,['cost_minor'=>1200]))];
+$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&!$r['saved'],'existing ledger supports unsigned admission request');
+$form['receipt_operation']='preview_signed';$form['receipt_json']=wp_json_encode($renew);$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['unchanged'],'existing ledger previews saved signed admission');
+$form['receipt_operation']='apply_signed';$form['receipt_preview_sha256']=$r['preview_sha256'];$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['status']==='unchanged'&&$intakeWrites===$count+2,'existing ledger applies admission idempotently');

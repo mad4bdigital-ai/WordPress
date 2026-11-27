@@ -5,6 +5,7 @@
 defined('ABSPATH')||exit;
 final class MAD4B_Daily_Cost_Components_V1 {
  const META='_mad4b_daily_cost_components_v1';
+ const RECEIPT_META_PREFIX='_mad4b_daily_supplier_receipt_v1_';
  const PAGE='mad4b-daily-cost-components';
  const CONTRACT='mad4b.daily-cost-components.v1';
  const NATIVE=['accommodation','guide','transportation','flight','tickets','meals','operations','other'];
