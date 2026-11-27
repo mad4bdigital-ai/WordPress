@@ -1726,6 +1726,36 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
   $db->reset_found_items_cache();wp_cache_delete($storage->get_cache_key($tour),'jet_engine_custom_tables');
   update_post_meta($tour,'fixture_custom',$original);
   check($physicalCustom()===$initial&&$ledger()===$baselineLedger,'source crash fixture restored');
+  // Reproduce the remaining native race with an actual JetEngine reader,
+  // then qualify the existing request-local group policy without changing production.
+  foreach(['late-fill','late-fill-local'] as $mode){
+   $proc=proc_open([PHP_BINARY,'/fixture-wp/cache-child.php',(string)$tour,$original,$mode],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+   if(!is_resource($proc))throw new RuntimeException('late fill fixture child start failed');
+   stream_set_timeout($pipes[1],15);$ready=false;$completed=false;
+   try{
+    while(($line=fgets($pipes[1]))!==false){echo $line;if(trim($line)==='FIXTURE_READER_READY'){$ready=true;break;}}
+    check($ready,'old JetEngine reader reaches snapshot barrier '.$mode);
+    add_filter('mad4b_scp_jetengine_field_write_allowed',$allowFixture,10,3);
+    try{$written=$primitive->invoke($nativeAdapter,$tour,'fixture_custom',$original,$candidateInput,$storagePreimage);explain($written);check($written===true&&$external()===$candidateInput['value']&&$ledger()===$baselineLedger,'native writer commits and acknowledges before delayed fill '.$mode);}
+    finally{remove_filter('mad4b_scp_jetengine_field_write_allowed',$allowFixture,10);}
+    // The writer's final readback may warm current data. Remove only that
+    // disposable key so the old reader exercises the native cache-miss path.
+    wp_cache_delete($storage->get_cache_key($tour),'jet_engine_custom_tables');
+    fwrite($pipes[0],"continue\n");fclose($pipes[0]);unset($pipes[0]);
+    $stdout=stream_get_contents($pipes[1]);echo $stdout;$completed=true;
+   }finally{
+    if(!$completed)proc_terminate($proc,9);
+    foreach([0,1] as $index)if(isset($pipes[$index]))fclose($pipes[$index]);
+    $stderr=stream_get_contents($pipes[2]);fclose($pipes[2]);$exit=proc_close($proc);
+   }
+   check($exit===0,'delayed native reader exits '.$mode.' '.$stderr);
+   if($mode==='late-fill')$cacheChild('stale',$original);
+   else $cacheChild('verify',$candidateInput['value']);
+   $db->reset_found_items_cache();wp_cache_delete($storage->get_cache_key($tour),'jet_engine_custom_tables');
+   update_post_meta($tour,'fixture_custom',$original);
+   check($physicalCustom()===$initial&&$ledger()===$baselineLedger,'late fill experiment restores source and ledger '.$mode);
+  }
+
  }
  $observer->close();
 }

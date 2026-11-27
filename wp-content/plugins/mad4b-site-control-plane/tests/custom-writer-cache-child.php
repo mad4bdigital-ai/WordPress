@@ -27,7 +27,7 @@ function check($ok,$name){if(!$ok)throw new RuntimeException($name);echo 'PASS '
 function explain($x){if(is_wp_error($x))throw new RuntimeException($x->get_error_code().':'.$x->get_error_message());}
 check($wpdb->get_var('SELECT DATABASE()')==='resource_fixture','isolated database identity');
 $id=(int)($argv[1]??0);$expected=$argv[2]??'';$mode=$argv[3]??'';
-check($id>0&&in_array($mode,['warm','verify','stale','interrupt-before-ack','interrupt-after-ack','interrupt-before-source-commit','interrupt-after-source-commit'],true),'cache child fixture arguments');
+check($id>0&&in_array($mode,['warm','verify','stale','interrupt-before-ack','interrupt-after-ack','interrupt-before-source-commit','interrupt-after-source-commit','late-fill','late-fill-local'],true),'cache child fixture arguments');
 check(wp_using_ext_object_cache()&&class_exists('LiteSpeed\\Object_Cache')&&\LiteSpeed\Object_Cache::cls()->usable(),'cache child native backend usable');
 $sourceCrash=in_array($mode,['interrupt-before-source-commit','interrupt-after-source-commit'],true);
 if($sourceCrash){
@@ -94,6 +94,20 @@ if(in_array($mode,['interrupt-before-ack','interrupt-after-ack'],true)){
  check($result['observed_absent']===1&&$result['failed']===0,'crash child completes original recovery worker');
  if($mode==='interrupt-after-ack')$barrier();
  throw new RuntimeException('expected crash barrier not reached');
+}
+if(in_array($mode,['late-fill','late-fill-local'],true)){
+ check($expected==='original custom value'&&get_post_type($id)==='fixture_tours','late fill exact synthetic target');
+ if($mode==='late-fill-local')wp_cache_add_non_persistent_groups(['jet_engine_custom_tables']);
+ check($wpdb->query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')!==false&&$wpdb->query('START TRANSACTION')!==false,'late fill reader transaction begins');
+ try{
+  $physical=$wpdb->get_var($wpdb->prepare('SELECT fixture_custom FROM `'.$db->table().'` WHERE object_ID=%d',$id));
+  check($physical===$expected,'late fill reader establishes old physical snapshot');
+  echo 'FIXTURE_READER_READY'.PHP_EOL;fflush(STDOUT);
+  stream_set_timeout(STDIN,15);
+  check(trim((string)fgets(STDIN))==='continue','late fill reader resumes after independent commit');
+  check(get_post_meta($id,'fixture_custom',true)===$expected,'native JetEngine reader fills from old snapshot');
+ }finally{$wpdb->query('ROLLBACK');}
+ return;
 }
 $key=$storage->get_cache_key($id);$found=false;$cached=wp_cache_get($key,'jet_engine_custom_tables',false,$found);
 if(in_array($mode,['warm','stale'],true))check($found&&($cached['fixture_custom']??null)===$expected,'independent child observes preexisting warm custom cache');
