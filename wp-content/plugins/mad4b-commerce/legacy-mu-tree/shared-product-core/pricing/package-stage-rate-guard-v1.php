@@ -262,9 +262,10 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
             if(is_wp_error($receipt)){$row['receipt_blockers'][]=$receipt->get_error_code();}
             else{
                 $ctx=['tour_id'=>$tour,'stage_key'=>$saved['stage_key']??'','kind'=>$kind,'currency'=>$receipt['currency']??'','service_date'=>$date,'last_service_date'=>$last,'adults'=>$adults,'children'=>0,'infants'=>0,'vessel_id'=>(int)($saved['selected_vessel_id']??0),'cabin_unit_id'=>(int)($saved['selected_cabin_unit_id']??0),'cruise_program'=>$saved['cruise_program']??null,'train_id'=>(int)($saved['selected_train_id']??0),'train_number'=>(string)($saved['selected_train_number']??''),'cabin_class'=>$saved['selected_train_cabin_class']??'','boarding_station_id'=>$ref['segment']['boarding_station_id']??0,'arrival_station_id'=>$ref['segment']['arrival_station_id']??0];
-                $verification=MAD4B_Package_Cost_Receipt_Gate_V1::validate($receipt,$ctx);
                 $selected=array_replace($saved,['supplier_cost_receipt'=>$receipt]);
                 $supplier=MAD4B_Package_Company_Supplier_V1::resolve($tour,$original,$selected);
+                $ctx['source_evidence_sha256']=hash('sha256',wp_json_encode([$ref,$supplier,$tier]));
+                $verification=MAD4B_Package_Cost_Receipt_Gate_V1::validate($receipt,$ctx);
                 $row['receipt_blockers']=$verification['blockers']??['receipt_verification_unavailable'];
                 if(!MAD4B_Package_Company_Supplier_V1::receiptIdentityMatches($receipt,$supplier))$row['receipt_blockers'][]='stage_supplier_receipt_identity_mismatch';
                 $row['receipt_qualified']=($verification['qualified']??false)===true&&!$row['receipt_blockers'];
@@ -329,9 +330,10 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
                 if(empty($window['valid'])||$window['start']>$first||$window['end']<$last)$flag('stage_supplier_rate_period_uncovered');
                 if(($receipt['basis']??null)!==$basis)$flag('stage_receipt_rate_basis_mismatch');
                 $ctx=['tour_id'=>$tour,'stage_key'=>$original['stage_key']??'','kind'=>$original['lodging_kind']??'','currency'=>$currency,'service_date'=>$first,'last_service_date'=>$last,'adults'=>$adults,'children'=>0,'infants'=>0,'property_id'=>$selected,'unit_ids'=>$units,'rate_id'=>$rate,'rate_amount'=>(string)$amount,'rate_basis'=>$basis,'rate_board_term_id'=>$board];
+                $supplier=MAD4B_Package_Company_Supplier_V1::resolve($tour,$original,array_replace($saved,['supplier_cost_receipt'=>$receipt]));
+                $ctx['source_evidence_sha256']=hash('sha256',wp_json_encode([$scope,$window,$supplier,$selected,$units,$board,(string)$amount,$basis]));
                 $validation=MAD4B_Package_Cost_Receipt_Gate_V1::validate($receipt,$ctx);
                 foreach($validation['blockers']??['receipt_verification_unavailable'] as $reason)$flag($reason);
-                $supplier=MAD4B_Package_Company_Supplier_V1::resolve($tour,$original,array_replace($saved,['supplier_cost_receipt'=>$receipt]));
                 if(!MAD4B_Package_Company_Supplier_V1::receiptIdentityMatches($receipt,$supplier))$flag('stage_supplier_receipt_identity_mismatch');
                 $row['qualified']=($validation['qualified']??false)===true&&!$row['blockers'];
                 $row['evidence_sha256']=hash('sha256',wp_json_encode([$receipt,$ctx,$supplier,$window]));

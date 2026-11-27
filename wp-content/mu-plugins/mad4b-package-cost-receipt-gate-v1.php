@@ -146,10 +146,51 @@ final class MAD4B_Package_Cost_Receipt_Gate_V1 {
         if ($trusted!==true) $fail('receipt_signed_authority_unverified');
         return ['qualified'=>!$errors,'blockers'=>array_values($errors),'contract'=>self::CONTRACT];
     }
+    public const APPROVAL_CONTRACT='mad4b.commercial-supplier-receipt-approval.v1';
+    /** Only explicit, site-local commercial trust configuration; never use Host/Broker keys. */
+    private static function commercialTrust():?array {
+        if(!defined('MAD4B_COMMERCIAL_RECEIPT_TRUST_V1')||!function_exists('sodium_crypto_sign_verify_detached'))return null;
+        $t=constant('MAD4B_COMMERCIAL_RECEIPT_TRUST_V1');
+        if(!is_array($t)||($t['contract']??null)!=='mad4b.commercial-receipt-trust.v1'||($t['tenant']??null)!==home_url('/')||!is_string($t['key_id']??null)||!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$t['key_id'])||!is_string($t['public_key_b64']??null))return null;
+        $key=base64_decode($t['public_key_b64'],true);if(!is_string($key)||strlen($key)!==SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES)return null;
+        return ['tenant'=>$t['tenant'],'key_id'=>$t['key_id'],'key'=>$key];
+    }
+    public static function commercialTrustStatus():array {
+        $t=self::commercialTrust();return ['contract'=>self::APPROVAL_CONTRACT,'configured'=>$t!==null,'key_id'=>$t['key_id']??null,'signing_supported'=>false];
+    }
+    private static function canonical($value) {
+        if(is_array($value)){if(!array_is_list($value))ksort($value,SORT_STRING);foreach($value as &$v)$v=self::canonical($v);unset($v);return $value;}
+        if(is_string($value)||is_int($value)||is_bool($value)||$value===null)return $value;
+        throw new InvalidArgumentException('commercial_receipt_noncanonical_value');
+    }
+    private static function digest($value):?string {
+        try{$raw=wp_json_encode(self::canonical($value),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);return is_string($raw)?hash('sha256',$raw):null;}catch(InvalidArgumentException $e){return null;}
+    }
+    /** Exact signed receipt + live native source context. No private key in WordPress. */
+    public static function approvalMessage(array $receipt,array $context,array $proof):?string {
+        $keys=array_keys($proof);sort($keys,SORT_STRING);$required=['contract','context_sha256','expires_epoch','issued_epoch','key_id','receipt_sha256','tenant'];sort($required,SORT_STRING);
+        if($keys!==$required||($proof['contract']??null)!==self::APPROVAL_CONTRACT||!is_string($proof['tenant']??null)||!is_string($proof['key_id']??null)||!is_int($proof['issued_epoch']??null)||!is_int($proof['expires_epoch']??null)||!is_string($proof['receipt_sha256']??null)||!is_string($proof['context_sha256']??null))return null;
+        if(!is_string($context['source_evidence_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$context['source_evidence_sha256']))return null;
+        unset($receipt['commercial_approval']);$rd=self::digest($receipt);$cd=self::digest($context);
+        if($rd===null||$cd===null||!hash_equals($rd,$proof['receipt_sha256'])||!hash_equals($cd,$proof['context_sha256']))return null;
+        $raw=wp_json_encode(self::canonical($proof),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);return is_string($raw)?self::APPROVAL_CONTRACT."\n".$raw:null;
+    }
+    public static function verifyCommercialApproval($trusted,$receipt,array $context):bool {
+        $t=self::commercialTrust();if(!$t||!is_array($receipt)||!is_array($receipt['commercial_approval']??null))return false;
+        $p=$receipt['commercial_approval'];$sig=$p['signature_b64']??null;unset($p['signature_b64']);
+        if(!is_string($sig)||($p['tenant']??null)!==$t['tenant']||($p['key_id']??null)!==$t['key_id']||!is_int($p['issued_epoch']??null)||!is_int($p['expires_epoch']??null))return false;
+        $now=time();if($p['issued_epoch']>$now+60||$p['expires_epoch']<=$now||$p['expires_epoch']<=$p['issued_epoch']||$p['expires_epoch']>$p['issued_epoch']+172800)return false;
+        $signature=base64_decode($sig,true);if(!is_string($signature)||strlen($signature)!==SODIUM_CRYPTO_SIGN_BYTES)return false;
+        $msg=self::approvalMessage($receipt,$context,$p);return is_string($msg)&&sodium_crypto_sign_verify_detached($signature,$msg,$t['key']);
+    }
+    public static function registerCommercialVerifier():void {
+        if(self::commercialTrust()!==null)add_filter('mad4b/package-cost-receipt/verify-authority',[self::class,'verifyCommercialApproval'],100,3);
+    }
     private static function date(string $date):?string {
         if(!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date))return null;
         $parsed=DateTimeImmutable::createFromFormat('!Y-m-d',$date,new DateTimeZone('UTC'));
         return $parsed && $parsed->format('Y-m-d')===$date?$date:null;
     }
 }
+add_action('init',[MAD4B_Package_Cost_Receipt_Gate_V1::class,'registerCommercialVerifier'],1);
 }
