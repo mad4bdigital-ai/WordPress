@@ -125,6 +125,33 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    }
    return $segment;
  }
+ /** Rail has no road model fallback. Reuse the exact native geographic rate scope. */
+ public static function rail_cost_reference(int $source,int $boarding,int $arrival,string $class,string $date,int $adults):array|WP_Error {
+  if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$source))return new WP_Error('rail_cost_permission_required');
+  $g=MAD4B_Geographic_Route_Registry_V1::class;$n=MAD4B_Transport_Native_Cost_Inheritance_V1::class;
+  if(!class_exists($g,false)||!class_exists($n,false))return new WP_Error('rail_geographic_provider_missing');
+  if(!in_array($class,['Standard','Elite'],true)||$adults<1||$adults>60||!$boarding||!$arrival||$boarding===$arrival)return new WP_Error('rail_cost_context_invalid');
+  if(self::stage_date($date,0)!==$date||$date==='')return new WP_Error('rail_cost_date_invalid');
+  if(get_post_type($source)!=='transportations'||get_post_status($source)!=='publish'||!in_array((string)get_post_meta($source,'trans_use_in_tour_rate_generation',true),['1','true','yes','on'],true))return new WP_Error('rail_cost_source_not_eligible');
+  $tax=wp_get_object_terms($source,'transportation-types',['fields'=>'slugs']);if(!is_array($tax)||!in_array('train',$tax,true)||!in_array('sleeping',$tax,true))return new WP_Error('rail_sleeper_type_unverified');
+  $lines=$g::transportation_lines($source);if(is_wp_error($lines))return $lines;
+  $segments=[];foreach($lines as $line){if($line['mode']!=='rail')continue;$seg=$g::transportation_segment($source,$line['line_id'],['kind'=>'station','id'=>$boarding],['kind'=>'station','id'=>$arrival]);if(!is_wp_error($seg))$segments[$seg['canonical_line_id']]=$seg;}
+  if(!$segments)return new WP_Error('rail_sector_not_linked');
+  $ids=get_posts(['post_type'=>'transport-rates','post_status'=>'publish','fields'=>'ids','posts_per_page'=>101,'suppress_filters'=>true,'meta_query'=>[['key'=>'source_post_id','value'=>$source]]]);
+  if(count($ids)>100)return new WP_Error('rail_rate_scope_requires_review');
+  $matches=[];foreach($ids as $id){$id=(int)$id;if(!self::verified_rate($id,$source)||get_post_status($id)!=='publish')continue;
+   $m=static fn($k)=>get_post_meta($id,$k,true);$line=$n::exact_reference_id($m($g::RATE_LINE_FIELD));$canonical=$g::canonical_line_id($line);$seg=$segments[$canonical]??null;
+   if(!$seg||is_wp_error($g::line($line))||!self::rate_segment_matches($id,$seg)||$m('trans_rail_cabin_class_v1')!==$class)continue;
+   $from=$m('valid_from');$to=$m('valid_to');if(!is_string($from)||!is_string($to)||$from===''||$to===''||self::stage_date($from,0)!==$from||self::stage_date($to,0)!==$to||$from>$date||$to<$date)continue;
+   if(!in_array($m('stop_sale'),['0',0,false],true))return new WP_Error('rail_rate_stop_sale');
+   if($m('trans_review_status')!=='validated'||!in_array($m('trans_price_role'),['cost','self_cost','actual_company_cost'],true)||!in_array($m('pricing_type'),['person','per_person'],true)||!in_array($m('trans_inventory_model'),['seat','ticket'],true)||!in_array($m('trans_route_pattern'),['point_to_point','fixed_route'],true)||!in_array($m('trans_service_kind'),['intercity_transfer','point_to_point'],true))continue;
+   if(!class_exists('MAD4B_Generic_Cost_Composition_V1',false))return new WP_Error('rail_cost_composition_missing');
+   $c=MAD4B_Generic_Cost_Composition_V1::class;$cur=$m('currency');if(!in_array($cur,$c::CUR,true))continue;
+   $amount=$m('trans_cost_amount');$value=$c::line('rail:'.$id,$amount,$cur,$adults,$cur,null);if(!is_int($value['source_total_minor']))continue;
+   $matches[]=['status'=>'rail_dated_sector_cost_reference_only','rate_id'=>$id,'line_id'=>$canonical,'segment_identity'=>$seg['segment_identity'],'cabin_class'=>$class,'currency'=>$cur,'reference_cost'=>$value['source_total_minor']/100,'quantity'=>$adults,'price_unit'=>'per_person_trip','unit_reference'=>['amount'=>$amount,'currency'=>$cur,'price_unit'=>'per_person_trip'],'valid_from'=>$from,'valid_to'=>$to,'commercially_approved'=>false];
+  }
+  if(count($matches)>1)return new WP_Error('rail_rate_choice_required');return $matches[0]??['status'=>'sleeper_train_dated_segment_cost_required'];
+ }
  /** Read the exact native cost rate; no sale-price or currency conversion fallback. */
  public static function native_fixed_rate(array $input,array $identity,string $date,?array $segment=null):array|WP_Error {
   if($date==='')return ['status'=>'native_rate_date_required'];

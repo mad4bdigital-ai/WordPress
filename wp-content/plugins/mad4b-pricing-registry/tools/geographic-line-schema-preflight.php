@@ -52,6 +52,11 @@ final class MAD4B_Geographic_Line_Schema_Preflight_V1 {
   $options=[['key'=>'exact','value'=>'Exact scope only (default)'],['key'=>'destination_scope','value'=>'Allow exact destination pair to cover linked geographic sectors']];
   if($policyIndex===false){$walk($fields);$fields[]=['name'=>$policy,'title'=>'Geographic Price Scope','type'=>'select','object_type'=>'field','options_source'=>'manual','is_multiple'=>false,'options'=>$options,'default_val'=>'exact','width'=>'100%','id'=>max(array_merge([0],$used))+1,'description'=>'Opt in only when this supplier cost covers any verified point within the exact directional From/To destination pair. Exact point prices take priority.'];$state='append';}
   else{$f=$fields[$policyIndex];if(($f['type']??'')!=='select'||!empty($f['is_multiple'])||($f['options_source']??'')!=='manual'||array_column($f['options']??[],'key')!==array_column($options,'key'))return new WP_Error('geographic_schema_existing_contract_conflict');}
+  if(in_array('train_line',$lineTypes,true)){
+   $rail='trans_rail_cabin_class_v1';$railIndex=array_search($rail,$names,true);$classes=[['key'=>'Standard','value'=>'Standard'],['key'=>'Elite','value'=>'Elite']];
+   if($railIndex===false){$walk($fields);$fields[]=['name'=>$rail,'title'=>'Sleeper Train Cabin Class','type'=>'select','object_type'=>'field','options_source'=>'manual','is_multiple'=>false,'options'=>$classes,'width'=>'100%','id'=>max(array_merge([0],$used))+1,'description'=>'Required for exact rail sector cost references. Leave empty for non-rail rates.'];$state='append';}
+   else{$f=$fields[$railIndex];if(($f['type']??'')!=='select'||!empty($f['is_multiple'])||($f['options_source']??'')!=='manual'||array_column($f['options']??[],'key')!==array_column($classes,'key'))return new WP_Error('geographic_schema_existing_contract_conflict');}
+  }
   return ['post_type'=>'transport-rates','state'=>$state,'old_count'=>count($names),'new_count'=>count($fields),'fields'=>$fields,'legacy_required_fields_unchanged'=>true,'write_performed'=>false];
  }
  public static function discover():array|WP_Error {

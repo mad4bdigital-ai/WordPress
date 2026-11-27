@@ -118,7 +118,13 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
                 $p=MAD4B_Transport_Start_Price_Roles_V1::inspect($id);
                 $out['planning_unit_reference']=['source'=>$p['planning_cost_source'],'amount'=>$p['planning_cost_amount'],'currency'=>$p['planning_cost_currency'],'unit'=>$p['planning_cost_unit']];
             }
-            return $out; // A general train unit price does not prove a particular segment or cabin fare.
+            $party=$g::context($hotel);
+            if($party['children']!==0||$party['infants']!==0||!$party['adults'])return array_replace($out,['status'=>'rail_party_cabin_policy_required']);
+            if(!in_array($out['cabin_class'],['Standard','Elite'],true))return array_replace($out,['status'=>'rail_cabin_class_required']);
+            $cost=MAD4B_Transport_Cost_Bridge_V1::rail_cost_reference($id,(int)$out['segment']['boarding_station_id'],(int)$out['segment']['arrival_station_id'],$out['cabin_class'],$date,$party['adults']);
+            if(is_wp_error($cost))return array_replace($out,['status'=>$cost->get_error_code()]);
+            return array_replace($out,$cost); // General unit reference remains separate.
+
         }
         if($kind!=='cruise')return $out;
         $id=$g::number($binding['selected_vessel_id']??null,1,999999999);$unit=$g::number($binding['selected_cabin_unit_id']??0,0,999999999);
@@ -215,7 +221,7 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             if(!in_array($row['kind'],['cruise','sleeper_train'],true))continue;
             $key=$row['stage_key'];$ref=self::nonHotelReference($tour,$tier,$byStage[$key]??[],$byBinding[$key]??[],$hotel);
             $row['nonhotel_reference']=$ref;
-            if($ref['reference_cost']!==null){$row['reference_cost']=$ref['reference_cost'];$row['currency']=$ref['currency'];$row['source']=$ref['status'];$row['pricing_property_id']=$ref['vessel_id']??null;}
+            if($ref['reference_cost']!==null){$row['reference_cost']=$ref['reference_cost'];$row['currency']=$ref['currency'];$row['source']=$ref['status'];$row['pricing_property_id']=$ref['vessel_id']??null;$row['cost_rate_id']=$ref['rate_id']??null;}
         }unset($row);
 
         $out['currency']=$hotel['currency']??null;

@@ -411,10 +411,10 @@ function renderReport(data){
       if(reference){
         cell.append(el('p','mad4b-pcl-note',String(reference.status||'').replaceAll('_',' ')));
         if(reference.service_date)cell.append(el('p','mad4b-pcl-note','Service date: '+String(reference.service_date)));
-        const unit=reference.planning_unit_reference||reference.unit_reference;
+        const unit=reference.unit_reference||reference.planning_unit_reference;
         if(unit?.amount!=null)cell.append(el('p','mad4b-pcl-note',String(unit.amount)+' '+String(unit.currency||'')+' / '+String(unit.price_unit||unit.unit||'')+' · reference only'));
         if(reference.kind==='cruise')cell.append(el('p','mad4b-pcl-note','Vessel #'+String(reference.vessel_id||'not selected')+' · '+String(reference.schedule_status||'schedule unverified')+' · cabin inventory unverified'));
-        if(reference.kind==='sleeper_train'&&reference.segment)cell.append(el('p','mad4b-pcl-note','Train #'+String(reference.train_id)+' · Station #'+String(reference.segment.boarding_station_id)+' → #'+String(reference.segment.arrival_station_id)+' · fare scope unverified'));
+        if(reference.kind==='sleeper_train'&&reference.segment)cell.append(el('p','mad4b-pcl-note','Train #'+String(reference.train_id)+' · Station #'+String(reference.segment.boarding_station_id)+' → #'+String(reference.segment.arrival_station_id)+' · '+(reference.rate_id?'Rate #'+reference.rate_id+' · '+String(reference.cabin_class||'')+' · dated cost reference':'fare scope unverified')));
       }
       body.append(row('tr',[
         el('td','',String(entry.stage_key||'')+' · '+String(entry.kind||'')),
