@@ -924,6 +924,22 @@ try {
    check($physicalCustom()['fixture_custom']===$candidateInput['value']&&$hookEvents===[],'cache failure preserves committed value and defers hooks');
   }finally{$GLOBALS['wp_object_cache']=$nativeCache;remove_action('updated_post_meta',$listener,10);}
   $cacheChild('stale','original custom value');
+  // Finalize only a synthetic journal row through the original failure handler.
+  $faultMutation=wp_generate_uuid4();$faultBefore=hash('sha256',$encode($saved['state']));
+  $faultPayload=$encode(['contract'=>'mad4b.rollback.adapter.v1','adapter_id'=>$nativeAdapter->id(),'ability'=>$nativeAbility,'restore_contract'=>$nativeAdapter->reversible_contract_for($nativeAbility),'target'=>$saved['target'],'state'=>$saved['state'],'storage_preimage'=>$storagePreimage]);
+  $faultJournal=['mutation_id'=>$faultMutation,'request_id'=>'fixture-cache-fault','server_id'=>'fixture','ability_name'=>$nativeAbility,'provider'=>$nativeAdapter->provider_key(),'target_type'=>$saved['target_type'],'target_id'=>$saved['target_id'],'impact'=>'high','status'=>'executing','reversible'=>1,'before_sha256'=>$faultBefore,'after_sha256'=>'','rollback_payload'=>$faultPayload,'rollback_payload_sha256'=>hash('sha256',$faultPayload),'verification_code'=>'','error_code'=>'','created_at'=>$now,'updated_at'=>$now];
+  check($wpdb->insert($mutations,$faultJournal)===1,'cache fault journal fixture persisted');
+  check($nativeAdapter->read_reversible_state($nativeAbility,$saved['target'])===$saved['state'],'native journal readback is demonstrably stale after commit');
+  $finalizer=new ReflectionMethod('MAD4B_SCP_Reversible_Adapter_Mutations','finalize_provider_failure');
+  $classified=$finalizer->invoke(null,$nativeAdapter,$nativeAbility,$nativeAdapter->provider_key(),$faultMutation,$saved,$faultBefore,$faultResult,$faultResult->get_error_code());
+  $faultRecord=MAD4B_SCP_Mutation_Manager::get($faultMutation);
+  check(is_wp_error($classified)&&$classified->get_error_code()===$faultResult->get_error_code()&&$faultRecord['status']==='verification_failed'&&$faultRecord['verification_code']==='native_cache_delivery_unconfirmed','cache fault retained as durable uncertain journal outcome');
+  check($faultRecord['after_sha256']===''&&!MAD4B_SCP_Reversible_Adapter_Mutations::can_undo_record($faultRecord),'cache fault does not promote stale readback to undo evidence');
+  $faultEvidence=$classified->get_error_data()['mad4b_mutation_evidence'];
+  check(!$faultEvidence['restore_available']&&!$faultEvidence['blind_retry_allowed']&&!$faultEvidence['postcondition_recovery']['retry_reclaim_eligible']&&$faultEvidence['postcondition_recovery']['reconciliation_required'],'cache fault journal requires reconciliation without retry or restore');
+  check($physicalCustom()['fixture_custom']===$candidateInput['value'],'failure journal classification does not replay committed write');
+  check($wpdb->delete($mutations,['mutation_id'=>$faultMutation])===1,'synthetic fault journal removed after qualification');
+
   $db->reset_found_items_cache();
   check(wp_cache_delete($cacheKey,'jet_engine_custom_tables')===true,'fixture repairs exact stale cache key without replaying write');
   wp_cache_delete($tour,'post_meta');
