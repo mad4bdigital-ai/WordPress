@@ -376,5 +376,39 @@ class OriginalRegistrarObservation(unittest.TestCase):
             self.assertFalse(result['authorizing'])
             run.assert_not_called()
 
+class SelectedSourceRouterTests(unittest.TestCase):
+    def test_version_is_read_from_exact_commit(self):
+        for version in ('0.4.0-rc.128','0.4.130','0.5.12'):
+            with mock.patch.object(router,'git',return_value='/**\n * Version: '+version+'\n */') as g:
+                self.assertEqual(router.committed_version(Path('/fixture'),'a'*40),version)
+                self.assertEqual(g.call_args.args[-1],'a'*40+':'+router.CONTROL_PLANE_ENTRY)
+        with self.assertRaises(router.RouteBlocked):
+            router.header_version(' * Version: 1.0\n * Version: 2.0')
+        with self.assertRaises(router.RouteBlocked):
+            router.committed_version(Path('/fixture'),'HEAD')
+
+    def test_selected_source_status_uses_dashboard_identity_not_historical_index(self):
+        row={'contract':'mad4b.canonical-source-identity.v1','source_kind':'local_integration','repository_id':'mad4bdigital-ai/WordPress',
+             'request_option':'mad4b_release_source_request_v1','repository_path':'/fixture','integration_ref':'refs/heads/fix/current',
+             'resolved_commit':'a'*40,'source_generation':'b'*64,'authorizing':False,'release_authorized':False,'production_deployment_allowed':False}
+        with mock.patch.object(router.Path,'lstat',return_value=mock.Mock(st_uid=0,st_mode=0o100640)),mock.patch.object(router.Path,'resolve',lambda p:p),mock.patch.object(router.subprocess,'run') as run,mock.patch.object(router,'canonical_repo',return_value=Path('/fixture')),mock.patch.object(router,'git',return_value='a'*40),mock.patch.object(router,'committed_version',return_value='0.4.130'),mock.patch.object(router,'verified_source') as pinned:
+            run.return_value.returncode=0
+            run.return_value.stdout=json.dumps(row)
+            result=router.selected_source_status()
+            self.assertEqual(result['selected_ref'],row['integration_ref'])
+            self.assertEqual(result['selected_source_version'],'0.4.130')
+            self.assertFalse(result['write_authorized'])
+            pinned.assert_not_called()
+            row['authorizing']=True;run.return_value.stdout=json.dumps(row)
+            with self.assertRaises(router.RouteBlocked):router.selected_source_status()
+            row['authorizing']=False;run.return_value.stdout=json.dumps(row)
+            with mock.patch.object(router,'git',side_effect=['a'*40,'c'*40]):
+                with self.assertRaisesRegex(router.RouteBlocked,'selected_source_head_changed'):router.selected_source_status()
+
+    def test_selected_status_rejects_caller_scope(self):
+        with mock.patch.object(sys,'argv',['router','selected-source-status','--commit','a'*40]),mock.patch.object(router,'selected_source_status') as observe:
+            with self.assertRaises(router.RouteBlocked):router.main()
+            observe.assert_not_called()
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

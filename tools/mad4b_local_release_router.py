@@ -122,6 +122,55 @@ def verified_source(index_path: Path) -> dict:
     raise RouteBlocked('legacy_development_checkout_requires_locked_snapshot_migration')
 
 
+CONTROL_PLANE_ENTRY = 'wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php'
+CENTRAL_SOURCE_READER = Path('/opt/mad4b-company-provisioning/bin/release-source-preflight-v1/central_source_identity.py')
+
+
+def header_version(header):
+    versions = re.findall(r'(?mi)^\s*\*?\s*Version:\s*([^\r\n]+)', header[:8192])
+    ensure(len(versions)==1 and re.fullmatch(r'[0-9A-Za-z._+-]{1,80}',versions[0].strip()) is not None,
+           'source_plugin_version_invalid')
+    return versions[0].strip()
+
+
+def committed_version(repo, commit):
+    ensure(re.fullmatch(r'[a-f0-9]{40}',commit or '') is not None,'exact_source_commit_required')
+    return header_version(git(repo,'show',commit+':'+CONTROL_PLANE_ENTRY))
+
+
+def selected_source_status():
+    # Current dashboard selection is advisory. It cannot register a package,
+    # replace an immutable snapshot, or confer install authority.
+    path=CENTRAL_SOURCE_READER
+    st=path.lstat()
+    ensure(path.resolve()==path and stat.S_ISREG(st.st_mode) and st.st_uid==0
+           and not st.st_mode&0o022,'central_source_reader_untrusted')
+    run=subprocess.run([sys.executable,'-B',str(path)],capture_output=True,text=True,timeout=55,check=False)
+    ensure(len(run.stdout)<=65536,'central_source_observation_oversize')
+    row=json.loads(run.stdout)
+    ensure(run.returncode==0 and row.get('contract')=='mad4b.canonical-source-identity.v1'
+           and row.get('source_kind')=='local_integration'
+           and row.get('repository_id')=='mad4bdigital-ai/WordPress'
+           and row.get('request_option')=='mad4b_release_source_request_v1'
+           and all(row.get(k) is False for k in ('authorizing','release_authorized','production_deployment_allowed')),
+           'central_source_observation_unavailable')
+    repo=canonical_repo(Path(row['repository_path']))
+    ref=row['integration_ref'];commit=row['resolved_commit']
+    ensure(isinstance(ref,str) and ref.startswith('refs/heads/') and
+           re.fullmatch(r'refs/heads/[A-Za-z0-9_][A-Za-z0-9._/-]{0,119}',ref)
+           and '..' not in ref and '//' not in ref,'selected_source_ref_invalid')
+    ensure(re.fullmatch(r'[a-f0-9]{40}',commit or '') is not None
+           and re.fullmatch(r'[a-f0-9]{64}',row.get('source_generation','')) is not None,
+           'selected_source_identity_invalid')
+    ensure(git(repo,'rev-parse','--verify',ref+'^{commit}')==commit,'selected_source_head_changed')
+    version=committed_version(repo,commit)
+    ensure(git(repo,'rev-parse','--verify',ref+'^{commit}')==commit,'selected_source_head_changed')
+    return {'contract':'mad4b.selected-control-plane-source-status.v1','state':'SOURCE_OBSERVED',
+            'selected_ref':ref,'source_commit_sha':commit,'selected_source_version':version,
+            'source_generation':row['source_generation'],'observation_only':True,
+            'release_certified':False,'write_authorized':False,'authorizing':False}
+
+
 def verify_candidate_package(root: Path, commit: str, data: dict) -> dict:
     # Shared artifact checks: both original routing and snapshot review use these.
     bundle = Path(data.get('canonical_build_dir', ''))
@@ -149,7 +198,10 @@ def verify_candidate_package(root: Path, commit: str, data: dict) -> dict:
         ensure(z.testzip() is None, 'candidate_archive_crc_invalid')
         provenance = json.loads(z.read('mad4b-site-control-plane/MAD4B-BUILD-PROVENANCE.json'))
         ensure(provenance.get('source_commit_sha') == commit, 'embedded_provenance_head_mismatch')
-        ensure(provenance.get('control_plane_version') == '0.4.0-rc.128', 'live_source_version_unexpected')
+        expected_version=committed_version(root,commit)
+        ensure(provenance.get('control_plane_version')==receipt.get('control_plane_version')==expected_version
+               and header_version(z.read('mad4b-site-control-plane/mad4b-site-control-plane.php').decode('utf-8'))==expected_version,
+               'artifact_version_not_exact_committed_source')
     return {'repo': root, 'commit': commit, 'bundle': bundle, 'archive': archive,
             'report': report, 'receipt': receipt, 'index': data}
 
@@ -616,7 +668,7 @@ def broker_plan_candidate(plan, source, rehearsal_id):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('status', 'plan', 'stage', 'snapshot-review', 'verify-existing-handoff', 'resolve-install-target', 'broker-plan', 'plugin-source-review', 'plugin-build-preview', 'plugin-contract-review', 'runtime-component-review'))
+    parser.add_argument('action', choices=('status', 'plan', 'stage', 'snapshot-review', 'verify-existing-handoff', 'resolve-install-target', 'broker-plan', 'plugin-source-review', 'plugin-build-preview', 'plugin-contract-review', 'runtime-component-review', 'selected-source-status'))
     parser.add_argument('--site', choices=tuple(SITES))
     parser.add_argument('--source', default='local-git', help='Local Git only; no implicit GitHub fallback')
     parser.add_argument('--target', help='Registered company:environment')
@@ -628,6 +680,11 @@ def main() -> int:
     parser.add_argument('--review-version', help='Inspect an existing Git review snapshot, not an admitted release')
     parser.add_argument('--baseline-commit', help='Exact ancestor for non-authorizing component version review')
     args = parser.parse_args()
+    if args.action == 'selected-source-status':
+        ensure(args.source=='local-git' and not any((args.site,args.target,args.site_uuid,args.commit,args.artifact_sha256,args.preimage_receipt_id,args.plugin,args.review_version,args.baseline_commit)),
+               'selected_source_status_has_no_caller_scope')
+        print(json.dumps(selected_source_status(),sort_keys=True,indent=2))
+        return 0
     if args.action == 'runtime-component-review':
         ensure(args.commit and args.baseline_commit and args.source == 'local-git'
                and not any((args.plugin,args.review_version,args.site,args.target,args.site_uuid,args.artifact_sha256,args.preimage_receipt_id)),
@@ -715,6 +772,6 @@ def main() -> int:
 if __name__ == '__main__':
     try:
         raise SystemExit(main())
-    except (RouteBlocked, ValueError, KeyError, OSError, json.JSONDecodeError, zipfile.BadZipFile) as exc:
+    except (RouteBlocked, ValueError, KeyError, OSError, json.JSONDecodeError, zipfile.BadZipFile, subprocess.SubprocessError) as exc:
         print('BLOCKED: ' + str(exc), file=sys.stderr)
         raise SystemExit(3)
