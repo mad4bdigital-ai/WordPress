@@ -28,6 +28,7 @@ done
 cp "$p/tests/resource-group-binding-fixture.php" "$t/wp/test.php"
 if [ -f "$p/../mad4b-cache-lifecycle/includes/runtime.php" ]; then
   cp "$p/../mad4b-cache-lifecycle/includes/runtime.php" "$t/wp/cache-lifecycle-runtime.php"
+  cp "$p/../mad4b-cache-lifecycle/includes/control.php" "$t/wp/cache-lifecycle-control.php"
 fi
 if [ "$backend" != none ]; then
   cp -r "$s/wp-content/plugins/litespeed-cache" "$t/wp/wp-content/plugins/"

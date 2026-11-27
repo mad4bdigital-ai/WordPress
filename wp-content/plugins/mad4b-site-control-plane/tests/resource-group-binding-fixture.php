@@ -1458,9 +1458,22 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
   }
  }
  $pending=$ledger()[$objectKey];
+ require ABSPATH.'cache-lifecycle-control.php';
+ $control='MAD4B_Cache_Lifecycle_Control_V1';
+ $status=$cacheLifecycle::object_recovery_status();
+ check($status['state']==='LEDGER_OBSERVED'&&$status['core_pending']===1&&$status['custom_pending']===1&&!$status['automatic_custom_recovery_qualified'],'physical ledger status distinguishes core and custom recovery');
+ check($control::status()['object_recovery']===$status,'existing lifecycle status exposes exact recovery backlog');
+ wp_cache_set($rate,['fixture_probe'=>['cached']],'post_meta');
  $operator=get_current_user_id();wp_set_current_user(0);
- try{$denied=$cacheLifecycle::recover_object_intents(1);check($denied['failed']===1&&$ledger()[$objectKey]===$pending,'custom recovery retains intent without operator capability');}
- finally{wp_set_current_user($operator);}
+ try{
+  $denied=$control::recover_objects_for_operator();
+  check($denied['state']==='OPERATOR_CONTEXT_REQUIRED'&&$ledger()[$objectKey]===$pending,'operator recovery endpoint requires existing capability');
+  $timer=$cacheLifecycle::recover_object_intents(1);
+  check($timer['deferred_operator']===1&&$timer['failed']===0&&$ledger()[$objectKey]===$pending,'timer defers custom intent without granting capability');
+  check($timer['observed_absent']===1&&!isset($ledger()[$otherKey])&&$external()===$candidate,'deferred custom intent does not consume core recovery budget');
+  check(get_current_user_id()===0,'timer does not impersonate an operator');
+ }finally{wp_set_current_user($operator);}
+ check($cacheLifecycle::mutate_route_ledger(static function($rows)use($otherKey,$baselineLedger){$rows[$otherKey]=$baselineLedger[$otherKey];return $rows;}),'fixture restores unrelated core intent for operator recovery');
  check($cacheLifecycle::mutate_route_ledger(static function($rows)use($objectKey){$rows[$objectKey]['cache_key_sha256']=str_repeat('f',64);return $rows;}),'fixture changes persisted key identity');
  $denied=$cacheLifecycle::recover_object_intents(1);
  check($denied['failed']===1&&isset($ledger()[$objectKey])&&$external()===$candidate,'custom recovery refuses changed key identity without source mutation');
@@ -1473,6 +1486,7 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  }
  $restored=$cacheLifecycle::recover_object_intents(1);
  check($restored['observed_absent']===1&&$restored['failed']===0&&!isset($ledger()[$objectKey]),'original worker acknowledges exact custom intent after native absence');
+ check($cacheLifecycle::object_recovery_status()['custom_pending']===0,'physical recovery status reflects acknowledged custom intent');
  check($external()===$candidate&&$ledger()===$baselineLedger,'custom recovery preserves committed source and unrelated intent');
  check(get_post_meta($tour,'fixture_custom',true)===$candidate,'native metadata read reflects committed value after recovery');
 

@@ -637,10 +637,18 @@ final class MAD4B_Cache_Lifecycle_V1 {
   * Exact revision removal protects newer pending resource changes.
   */
  public static function recover_object_intents(int $limit=3):array {
-  $out=['observed_absent'=>0,'pending'=>0,'failed'=>0,'unconfirmed_absence'=>0,'native_absence_observed'=>0];
+  $out=['observed_absent'=>0,'pending'=>0,'failed'=>0,'unconfirmed_absence'=>0,'native_absence_observed'=>0,'deferred_operator'=>0];
   $rows=self::read_route_ledger();
   if($rows===null)return $out+['state'=>'LEDGER_UNAVAILABLE'];
   $pending=array_filter($rows,static fn($r,$k)=>is_string($k)&&str_starts_with($k,'object:'),ARRAY_FILTER_USE_BOTH);
+  // An unauthenticated timer must not exhaust the existing core recovery
+  // budget on custom intents requiring an operator. Leave those rows intact.
+  if(!current_user_can('manage_options'))foreach($pending as $key=>$row){
+   if(is_array($row)&&is_int($row['post_id']??null)&&$row['post_id']>0&&
+      $key==='object:jet_engine_custom_tables:'.$row['post_id']&&($row['state']??null)==='OBJECT_INVALIDATION_PENDING'){
+    unset($pending[$key]);++$out['deferred_operator'];
+   }
+  }
   uasort($pending,static fn($a,$b)=>(int)($a['updated']??0)<=>(int)($b['updated']??0));
   foreach(array_slice($pending,0,max(0,min(3,$limit)),true) as $key=>$row){
    $id=$row['post_id']??null;$rev=$row['revision']??null;
@@ -744,6 +752,23 @@ final class MAD4B_Cache_Lifecycle_V1 {
     return $current;
    });
    if($saved&&$state==='HOOK_RETURNED')++$out['returned'];else ++$out['uncertain'];
+  }
+  return $out;
+ }
+ /** Report authoritative pending object intents, without exposing key material. */
+ public static function object_recovery_status():array {
+  $rows=self::read_route_ledger();
+  $out=['state'=>'LEDGER_UNAVAILABLE','core_pending'=>null,'custom_pending'=>null,'unclassified_pending'=>null,
+   'custom_requires_operator_context'=>true,'automatic_custom_recovery_qualified'=>false,'authorizing'=>false];
+  if($rows===null)return $out;
+  $out['state']='LEDGER_OBSERVED';$out['core_pending']=$out['custom_pending']=$out['unclassified_pending']=0;
+  foreach($rows as $key=>$row){
+   if(!is_string($key)||!str_starts_with($key,'object:'))continue;
+   $id=is_array($row)?($row['post_id']??null):null;
+   if(!is_int($id)||$id<1||($row['state']??null)!=='OBJECT_INVALIDATION_PENDING')++$out['unclassified_pending'];
+   elseif($key==='object:post_meta:'.$id)++$out['core_pending'];
+   elseif($key==='object:jet_engine_custom_tables:'.$id)++$out['custom_pending'];
+   else ++$out['unclassified_pending'];
   }
   return $out;
  }
