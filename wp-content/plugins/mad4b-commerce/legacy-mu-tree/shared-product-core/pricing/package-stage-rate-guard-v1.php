@@ -278,7 +278,7 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
     }
     /** Read the same typed component used by Rate Generator, without recursing into review(). */
     /** Same receipt authority as cruise/rail, for every exact adult cohort. */
-    public static function hotelReceiptReview(int $tour,array $original,array $saved,int $selected,array $units,string $from,string $to):array {
+    public static function hotelReceiptReview(int $tour,array $original,array $saved,int $selected,array $units,string $from,string $to,bool $includeApprovalContext=false):array {
         $out=['cohorts'=>[],'blockers'=>[],'qualified'=>false];
         if(!is_callable(['MAD4B_Package_Supplier_Admission_V1','occupancyReceipt'])||!is_callable(['MAD4B_Package_Cost_Receipt_Gate_V1','validate'])||!is_callable(['MAD4B_Package_Company_Supplier_V1','resolve'])){$out['blockers'][]='stage_cost_receipt_provider_missing';return $out;}
         if($from===''||$from!==$to){$out['blockers'][]='stage_departure_window_receipts_required';return $out;}
@@ -337,6 +337,7 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
                 if(!MAD4B_Package_Company_Supplier_V1::receiptIdentityMatches($receipt,$supplier))$flag('stage_supplier_receipt_identity_mismatch');
                 $row['qualified']=($validation['qualified']??false)===true&&!$row['blockers'];
                 $row['evidence_sha256']=hash('sha256',wp_json_encode([$receipt,$ctx,$supplier,$window]));
+                if($includeApprovalContext)$row['approval_context']=$ctx;
             }
             foreach($row['blockers'] as $reason)$out['blockers'][]=$cohort.':'.$reason;
             $out['cohorts'][$cohort]=$row;

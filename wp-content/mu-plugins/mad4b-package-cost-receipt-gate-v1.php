@@ -175,6 +175,16 @@ final class MAD4B_Package_Cost_Receipt_Gate_V1 {
         if($rd===null||$cd===null||!hash_equals($rd,$proof['receipt_sha256'])||!hash_equals($cd,$proof['context_sha256']))return null;
         $raw=wp_json_encode(self::canonical($proof),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);return is_string($raw)?self::APPROVAL_CONTRACT."\n".$raw:null;
     }
+    /** Unsigned material for a configured commercial signer. This never grants authority. */
+    public static function unsignedApprovalEnvelope(array $receipt,array $context):array|WP_Error {
+        $t=self::commercialTrust();if(!$t)return new WP_Error('commercial_receipt_trust_not_configured');
+        if(array_key_exists('commercial_approval',$receipt))return new WP_Error('commercial_receipt_already_has_approval');
+        $now=time();$stockExpiry=strtotime((string)($receipt['availability']['expires_at']??''));
+        if(!$stockExpiry||$stockExpiry<=$now)return new WP_Error('commercial_receipt_stock_expired');
+        $proof=['contract'=>self::APPROVAL_CONTRACT,'tenant'=>$t['tenant'],'key_id'=>$t['key_id'],'issued_epoch'=>$now,'expires_epoch'=>min($now+600,$stockExpiry),'receipt_sha256'=>self::digest($receipt),'context_sha256'=>self::digest($context)];
+        $msg=self::approvalMessage($receipt,$context,$proof);if($msg===null)return new WP_Error('commercial_receipt_context_invalid');
+        return ['proof'=>$proof,'message'=>$msg,'message_sha256'=>hash('sha256',$msg),'receipt'=>$receipt,'context'=>$context,'signed'=>false,'commercially_approved'=>false];
+    }
     public static function verifyCommercialApproval($trusted,$receipt,array $context):bool {
         $t=self::commercialTrust();if(!$t||!is_array($receipt)||!is_array($receipt['commercial_approval']??null))return false;
         $p=$receipt['commercial_approval'];$sig=$p['signature_b64']??null;unset($p['signature_b64']);
