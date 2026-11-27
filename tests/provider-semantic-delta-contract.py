@@ -36,3 +36,36 @@ except SystemExit:
 else:
     raise AssertionError("ambiguous path accepted")
 print("PACKAGE_DELTA_FIXTURE: 6/6 PASS")
+
+def archive(rows):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, content in rows:
+            zf.writestr(name, content)
+    return buf.getvalue()
+
+base = archive([("plugin/jet-engine.php", "<?php\n/*\nVersion: 1\n*/\nclass Jet_Engine {}"),
+                ("plugin/query.php", "<?php\nnamespace Jet_Engine\\Query_Builder;\nclass Manager {}"),
+                ("plugin/dependency.php", "<?php\n// old")])
+candidate = archive([("jet-engine.php", "<?php\n/*\nVersion: 2\n*/\nclass Jet_Engine {}"),
+                     ("query.php", "<?php\nnamespace Jet_Engine\\Query_Builder;\nclass Manager {}"),
+                     ("dependency.php", "<?php\n// new")])
+old = m.inspect_archive(base, "jetengine", [])
+new = m.inspect_archive(candidate, "jetengine", [])
+delta = m.compare_package_manifests(m.plugin_content_manifest(old["package_manifest"], old["main_entry"]),
+                                   m.plugin_content_manifest(new["package_manifest"], new["main_entry"]))
+catalog = {"providers": {"jetengine": {"capabilities": {
+    "bootstrap": {"risk": "read", "probes": [{"type": "class_any", "values": ["Jet_Engine"]}]},
+    "query": {"risk": "read", "probes": [{"type": "class_any", "values": ["Jet_Engine\\Query_Builder\\Manager"]}]},
+    "unknown": {"risk": "read", "probes": [{"type": "class_any", "values": ["Missing"]}]},
+    "empty": {"risk": "read", "probes": [{"type": "adapter_available"}]},
+}}}}
+impact = m.capability_delta("jetengine", base, candidate, old, new, delta, catalog)
+rows = impact["capabilities"]
+assert rows["bootstrap"]["state"] == "direct_probe_candidate_changed"
+assert rows["query"]["state"] == "direct_probe_candidates_unchanged"
+assert rows["query"]["declaration_candidate_paths"] == ["plugin/query.php"]
+assert rows["unknown"]["state"] == "probe_coverage_incomplete"
+assert rows["empty"]["state"] == "probe_coverage_incomplete"
+assert not impact["dependency_coverage_verified"] and all(not r["certification_reuse_authorized"] for r in rows.values())
+print("CAPABILITY_SEMANTIC_IMPACT: 6/6 PASS")

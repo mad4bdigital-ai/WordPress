@@ -219,6 +219,72 @@ def symbols(raw: bytes) -> dict:
     }
 
 
+def probe_declarations(raw: bytes, main_entry: str, wanted: set[tuple[str, str]]) -> dict:
+    """Lexical candidates only, not a PHP parser or transitive dependency graph."""
+    found = {symbol: set() for symbol in wanted}
+    prefix = main_entry.rsplit("/", 1)[0] + "/" if "/" in main_entry else ""
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        for entry in archive.infolist():
+            name = entry.filename
+            if not name.startswith(prefix) or not name.lower().endswith(".php"):
+                continue
+            source = archive.read(entry).decode("utf-8", errors="replace")
+            namespaces = re.findall(r"^\s*namespace\s+([A-Za-z_][A-Za-z0-9_\\]*)\s*[;{]", source, re.M)
+            if len(namespaces) > 1:
+                continue
+            namespace = namespaces[0] + "\\" if namespaces else ""
+            for kind in ("class", "function"):
+                for symbol in re.findall(r"^\s*(?:(?:final|abstract|readonly)\s+)*"+kind+r"\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?=[({\s])", source, re.M):
+                    identity = (kind, (namespace + symbol).lower())
+                    if identity in found:
+                        found[identity].add("plugin/" + name[len(prefix):])
+    return found
+
+
+def capability_delta(provider: str, old_raw: bytes, new_raw: bytes,
+                     old: dict, new: dict, content_delta: dict, catalog: dict) -> dict:
+    capabilities = catalog.get("providers", {}).get(provider, {}).get("capabilities", {})
+    by_capability = {}
+    for cid, capability in sorted(capabilities.items()):
+        wanted = set()
+        for probe in capability.get("probes", []):
+            kind = probe.get("type")
+            for field, symbol_kind in (("classes", "class"), ("functions", "function")):
+                wanted.update((symbol_kind, value.lstrip("\\").lower())
+                              for value in probe.get(field, []) if isinstance(value, str))
+            if kind in ("class_any", "function_any"):
+                wanted.update((kind.split("_")[0], value.lstrip("\\").lower())
+                              for value in probe.get("values", []) if isinstance(value, str))
+        by_capability[cid] = wanted
+    wanted = set().union(*by_capability.values())
+    before = probe_declarations(old_raw, old["main_entry"], wanted)
+    after = probe_declarations(new_raw, new["main_entry"], wanted)
+    changed = set(content_delta["changed_entries"] + content_delta["added_entries"] + content_delta["removed_entries"])
+    rows = {}
+    for cid, wanted in by_capability.items():
+        paths = set().union(*(before[s] | after[s] for s in wanted))
+        missing = sorted(kind + ":" + name for kind, name in wanted if not before[(kind, name)] or not after[(kind, name)])
+        direct = sorted(paths & changed)
+        state = ("direct_probe_candidate_changed" if direct else
+                 "probe_coverage_incomplete" if not wanted or missing else
+                 "direct_probe_candidates_unchanged")
+        rows[cid] = {
+            "state": state,
+            "risk": capabilities[cid].get("risk"),
+            "abilities": capabilities[cid].get("abilities", []),
+            "declaration_candidate_paths": sorted(paths),
+            "changed_declaration_candidate_paths": direct,
+            "unresolved_probe_symbols": missing,
+            "dependency_coverage_verified": False,
+            "certification_reuse_authorized": False,
+        }
+    return {"contract": "mad4b.provider-capability-semantic-impact.v1",
+            "provider": provider, "capabilities": rows,
+            "capability_count": len(rows), "lexical_probe_candidates_only": True,
+            "dependency_coverage_verified": False, "certification_reuse_authorized": False,
+            "authorizing": False}
+
+
 def set_delta(old: list[str], new: list[str]) -> dict:
     a, b = set(old), set(new)
     return {"added": sorted(b - a), "removed": sorted(a - b)}
@@ -281,6 +347,11 @@ def main() -> int:
             },
         })
 
+    content_delta = compare_package_manifests(
+        plugin_content_manifest(old["package_manifest"], old["main_entry"]),
+        plugin_content_manifest(new["package_manifest"], new["main_entry"]),
+    )
+    catalog = json.loads((CONTROL / "config/provider-capability-contracts.json").read_text(encoding="utf-8"))
     out = {
         "contract": "mad4b.premium-provider-semantic-delta.v1",
         "non_authorizing": True,
@@ -296,9 +367,9 @@ def main() -> int:
             "source_commit": run("git", "rev-parse", "HEAD").decode().strip(),
         },
         "package_delta": compare_package_manifests(old["package_manifest"], new["package_manifest"]),
-        "plugin_content_delta": compare_package_manifests(
-            plugin_content_manifest(old["package_manifest"], old["main_entry"]),
-            plugin_content_manifest(new["package_manifest"], new["main_entry"]),
+        "plugin_content_delta": content_delta,
+        "capability_semantic_impact": capability_delta(
+            args.provider, baseline_raw, current_raw, old, new, content_delta, catalog
         ),
         "critical_file_count": len(governed_paths),
         "changed_critical_file_count": len(changed),
