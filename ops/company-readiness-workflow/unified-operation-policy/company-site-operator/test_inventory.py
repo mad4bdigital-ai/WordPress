@@ -114,4 +114,10 @@ class FederatedCatalogTests(TestCase):
         with patch.object(m,'exact_container',return_value=('fixture',{})),patch.object(m,'wp',return_value=self.evidence) as wp:
             self.assertEqual(m.perform(self.row)[0],'COMPLETED')
             wp.assert_called_once_with('fixture',['eval',m.CATALOG_PHP],120)
+    def test_alert_sources_reconcile_to_original_totals(self):
+        sources={'content':{'provider-a':3,'provider-b':2},'configuration':{'probe':2}}
+        evidence=dict(self.evidence,snapshot=dict(self.snapshot,alert_sources=sources))
+        self.assertEqual(m.catalog_observation(self.row,evidence)[1]['snapshot']['alert_sources'],sources)
+        sources['content']['provider-a']=4
+        with self.assertRaisesRegex(m.Blocked,'catalog_alert_source_counts_invalid'):m.catalog_observation(self.row,evidence)
 if __name__=='__main__':main()

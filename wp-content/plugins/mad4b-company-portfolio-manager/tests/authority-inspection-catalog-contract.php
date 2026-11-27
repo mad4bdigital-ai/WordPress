@@ -87,5 +87,17 @@ $GLOBALS['store']=[array_replace($cr,['canonical_origin'=>'https://foreign.test'
 ck($c::catalog_inspection($input)['registered_count']===null,'foreign catalog identity ignored');
 $GLOBALS['store']=[$cr];$GLOBALS['store'][0]['diagnostic']['catalog_snapshot']['operations']['new_op'][2]=false;$GLOBALS['store'][0]['diagnostic']['catalog_snapshot']['operations']['new_op'][3]=true;
 ck($c::catalog_inspection($input)['registered_count']===null,'contradictory original operation observation rejected');
+$cr['diagnostic']['catalog_snapshot']['alert_sources']=['content'=>['provider-a'=>3,'provider-b'=>2],'configuration'=>['probe'=>2]];
+$GLOBALS['store']=[$cr];
+ck($c::catalog_inspection($input)['alert_sources']['content']['provider-a']===3,'original source breakdown preserved');
+$GLOBALS['store'][0]['diagnostic']['catalog_snapshot']['alert_sources']['content']['provider-a']=4;
+ck($c::catalog_inspection($input)['registered_count']===null,'inconsistent original counts rejected');
+require dirname(__DIR__).'/includes/class-mad4b-company-reconcile-work-plan.php';
+$GLOBALS['store']=[$cr];
+$target=['site_uuid'=>$cp['site_uuid'],'canonical_origin'=>$cp['canonical_origin']];
+$work=MAD4B_Company_Reconcile_Work_Plan_V1::federated_catalog_observation('fixture-company','production',$target);
+ck($work['state']==='OBSERVED'&&$work['alerts']['content']===5&&!$work['reconciliation_verified']&&!$work['alert_closure_verified'],'original reconciliation consumes exact source observation');
+$target['site_uuid']='foreign';
+ck(MAD4B_Company_Reconcile_Work_Plan_V1::federated_catalog_observation('fixture-company','production',$target)['state']==='NOT_OBSERVED','reconciliation rejects foreign target');
 MAD4B_Company_Portfolio_Manager_V1::$central=false;
 ck(!$c::registration_matches()&&$c::project_authority_operation([])===[],'central scope retained');

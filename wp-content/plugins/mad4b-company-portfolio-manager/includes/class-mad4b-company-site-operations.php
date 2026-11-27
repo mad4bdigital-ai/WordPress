@@ -32,7 +32,7 @@ final class MAD4B_Company_Site_Operations_V1 {
     }
     /** Exact-site descriptive snapshot, never an executable dispatcher. */
     private static function catalog_snapshot($s):?array {
-        if(!is_array($s)||array_keys($s)!==['families','candidates','operations','alerts'])return null;
+        if(!is_array($s)||!in_array(array_keys($s),[['families','candidates','operations','alerts'],['families','candidates','operations','alerts','alert_sources']],true))return null;
         $f=$s['families'];$c=$s['candidates'];$o=$s['operations'];$alerts=$s['alerts'];
         $token=static fn($v,$max=160)=>is_string($v)&&strlen($v)<=$max&&preg_match('/^[a-zA-Z0-9_.-]+$/D',$v);
         $ability=static fn($v)=>is_string($v)&&strlen($v)<=160&&preg_match('#^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_./-]+$#D',$v);
@@ -59,6 +59,16 @@ final class MAD4B_Company_Site_Operations_V1 {
         }
         if(!is_array($alerts)||array_keys($alerts)!==['content','configuration','css','readiness_event_held'])return null;
         foreach($alerts as $v)if($v!==null&&(!is_int($v)||$v<0||$v>1000000000))return null;
+        if(array_key_exists('alert_sources',$s)){
+            $sources=$s['alert_sources'];
+            if(!is_array($sources)||array_keys($sources)!==['content','configuration'])return null;
+            foreach($sources as $kind=>$groups){
+                if($groups===null)continue;
+                if(!is_array($groups)||count($groups)>100)return null;
+                $sum=0;foreach($groups as $key=>$v){if(!$token($key,100)||!is_int($v)||$v<1||$v>10000)return null;$sum+=$v;}
+                if($sum!==$alerts[$kind])return null;
+            }
+        }
         $json=json_encode($s,JSON_UNESCAPED_SLASHES);
         if(!is_string($json)||strlen($json)>80000)return null;
         return $s;
@@ -121,7 +131,7 @@ final class MAD4B_Company_Site_Operations_V1 {
             'summary_fresh'=>$fresh,'observed_at'=>$latest['finished_at']??null,'evidence_sha256'=>$evidence,
             'registered_count'=>$s===null?null:count($registered),'candidate_count'=>$s===null||$s['candidates']===null?null:count($candidateSet),
             'operation_count'=>$s===null||$s['operations']===null?null:count($s['operations']),
-            'families'=>$families,'alerts'=>$s['alerts']??null,'view'=>$view,'total_matches'=>count($rows),
+            'families'=>$families,'alerts'=>$s['alerts']??null,'alert_sources'=>$s['alert_sources']??null,'view'=>$view,'total_matches'=>count($rows),
             'rows'=>array_slice($rows,$offset,$limit),'next_offset'=>$offset+$limit<count($rows)?$offset+$limit:null,
             'coverage_complete'=>false,'read_only'=>true,'authorization_conferred'=>false,'mutation_performed'=>false];
     }

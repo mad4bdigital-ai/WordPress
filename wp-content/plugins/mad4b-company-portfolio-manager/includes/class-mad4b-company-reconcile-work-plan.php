@@ -165,6 +165,7 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
   }
   $plan['authority_mode_assessment']=self::authority_mode_assessment($company,$requestedEnvironment,$matchedBinding===true?$target:null);
   $plan['managed_solution_observation']=self::managed_solution_observation($company,$requestedEnvironment,$matchedBinding===true?$target:null);
+  $plan['federated_catalog_observation']=self::federated_catalog_observation($company,$requestedEnvironment,$matchedBinding===true?$target:null);
   $plan['environment_is_not_interchangeable']=true;
   $plan['full_clone_admission']='NOT_AUTHORIZED_BY_RECONCILE_PLAN';
   $plan['clone_preservation_contract']=[
@@ -190,6 +191,22 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
   $plan['no_new_grants_created']=true;
   $plan['native_313_receipts_required_before_publication']=true;
   return $plan;
+ }
+ /** Existing reconciliation consumes the exact-site catalog; never uses a
+  * registration or alert count as a successful repair or execution receipt. */
+ public static function federated_catalog_observation(string $company,string $environment,?array $target):array {
+  $base=['state'=>'NOT_OBSERVED','read_only'=>true,'authorizing'=>false,'reconciliation_verified'=>false,'alert_closure_verified'=>false];
+  if(!$target||!is_callable(['MAD4B_Company_Site_Operations_V1','catalog_inspection']))return $base;
+  $r=MAD4B_Company_Site_Operations_V1::catalog_inspection(['company'=>$company,'environment'=>$environment,'limit'=>1]);
+  if(!is_array($r)||($r['plan']['site_uuid']??null)!==($target['site_uuid']??null)
+    ||($r['plan']['canonical_origin']??null)!==($target['canonical_origin']??null)
+    ||($r['plan']['environment']??null)!==$environment||($r['authorization_conferred']??null)!==false
+    ||($r['registered_count']??null)===null)return $base;
+  $base['state']=($r['summary_fresh']??false)===true?'OBSERVED':'STALE';
+  return $base+['evidence_sha256'=>$r['evidence_sha256'],'registered_count'=>$r['registered_count'],
+   'candidate_count'=>$r['candidate_count'],'operation_count'=>$r['operation_count'],
+   'alerts'=>$r['alerts'],'alert_sources'=>$r['alert_sources']??null,
+   'next_action'=>'review_original_provider_and_reconcile_exact_issue','catalog_ability'=>'mad4b/company-remote-catalog'];
  }
  /** Read-only target assessment; central design inventory is not target evidence. */
  public static function authority_mode_assessment(string $company,string $environment,?array $target):array {

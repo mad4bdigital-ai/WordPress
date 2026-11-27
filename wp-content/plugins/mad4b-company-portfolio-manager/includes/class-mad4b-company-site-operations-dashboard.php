@@ -237,6 +237,13 @@ final class MAD4B_Company_Site_Operations_Dashboard_V1 {
                     echo '<details><summary>Discovered families</summary><ul>';
                     foreach($catalog['families'] as $family=>$count)echo '<li>'.esc_html($family.' ('.$count.')').'</li>';
                     echo '</ul></details>';
+                    foreach(($catalog['alert_sources']??[]) as $kind=>$sources){
+                        if(!is_array($sources))continue;
+                        echo '<details><summary>'.esc_html(ucfirst($kind).' alert sources').'</summary><ul>';
+                        arsort($sources);foreach($sources as $source=>$count)echo '<li>'.esc_html($source.' ('.$count.')').'</li>';
+                        echo '</ul></details>';
+                    }
+
                 }
                 echo '<p>Filter the full catalog via the authenticated REST or MCP read interface. Existing native reconciliation and readiness actions remain available.</p>';
             }
