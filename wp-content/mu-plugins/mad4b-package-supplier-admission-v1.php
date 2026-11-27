@@ -229,7 +229,7 @@ final class MAD4B_Package_Supplier_Admission_V1 {
         $service=(new DateTimeImmutable($departure,new DateTimeZone('UTC')))->modify('+'.($saved['source_day_start']-1).' days')->format('Y-m-d');
         $candidate=self::receiptCollectionCandidate($saved,$receipt,$service);if(is_wp_error($candidate))return $candidate;
         $cohort=[1=>'single',2=>'double',3=>'triple'][$adults];$kind=$original['lodging_kind'];
-        if($approvalRequest&&!in_array($kind,['hotel','resort'],true))return new WP_Error('commercial_receipt_request_kind_pending');
+        if($approvalRequest&&!in_array($kind,['hotel','resort','sleeper_train'],true))return new WP_Error('commercial_receipt_request_kind_pending');
         if(in_array($kind,['hotel','resort'],true)){
             $property=(int)($saved['selected_property_id']??0);$units=array_values(array_map('absint',(array)($saved['bookable_unit_ids']??[])));
             if(!$property||!current_user_can('edit_post',$property)||!function_exists('BookingExperience'.chr(92).'tour_stay_source_property_eligible')||!\BookingExperience\tour_stay_source_property_eligible(0,$property,$tier))return new WP_Error('stay_intake_property_scope_invalid');
@@ -238,15 +238,19 @@ final class MAD4B_Package_Supplier_Admission_V1 {
         }else{
             $assignment=$guard::nonHotelAssignmentReview($tour,$tier,$original,$saved,$departure,$departure);
             if(!$assignment['verified'])return new WP_Error($assignment['blocker']??'stay_intake_assignment_unverified');
-            $review=$guard::nonHotelStageReview($tour,$tier,$original,$candidate,$departure,$departure);$row=$review['cohorts'][$cohort]??[];
+            $review=$guard::nonHotelStageReview($tour,$tier,$original,$candidate,$departure,$departure,$approvalRequest);$row=$review['cohorts'][$cohort]??[];
             $verified=($row['receipt_qualified']??false)===true&&($row['reference_cost_available']??false)===true;
             foreach($review['blockers']??[] as $blocker)if(str_starts_with($blocker,$cohort.':'))$verified=false;
         }
         if($approvalRequest){
             // Only an unsigned proposed receipt passing every non-signature check is exportable.
             // This branch never returns an intake preview or candidate for persistence.
-            $ctx=$row['approval_context']??null;$blockers=$row['blockers']??[];
+            $ctx=$row['approval_context']??null;$blockers=$row['blockers']??$row['receipt_blockers']??[];
+            if($kind==='sleeper_train')foreach($review['blockers']??[] as $reason)if(str_starts_with($reason,$cohort.':')&&substr($reason,strlen($cohort)+1)!=='receipt_signed_authority_unverified')$blockers[]=substr($reason,strlen($cohort)+1);
             if(!is_array($ctx)||$blockers!==['receipt_signed_authority_unverified'])return new WP_Error('commercial_receipt_request_source_unqualified','Native source review failed',['blockers'=>$blockers]);
+            if($kind==='sleeper_train'){
+                $rate=$receipt['rate_id']??0;if(!$rate||!current_user_can('edit_post',$rate))return new WP_Error('commercial_receipt_request_rate_forbidden');
+            }else{
             $rate=$ctx['rate_id']??0;if(!$rate||!current_user_can('edit_post',$rate))return new WP_Error('commercial_receipt_request_rate_forbidden');
             $amount=$ctx['rate_amount']??'';
             if(!is_string($amount)||!preg_match('/^([0-9]{1,7})(?:\.([0-9]{1,2}))?$/D',$amount,$m))return new WP_Error('commercial_receipt_request_rate_precision_invalid');
@@ -255,6 +259,7 @@ final class MAD4B_Package_Supplier_Admission_V1 {
             if($minor!==($receipt['cost_minor']??null))return new WP_Error('commercial_receipt_request_amount_mismatch');
             $board=get_term((int)($ctx['rate_board_term_id']??0),'board-type');
             if(!$board instanceof WP_Term||strtoupper((string)$board->slug)!==($receipt['meal_plan']??null))return new WP_Error('commercial_receipt_request_board_mapping_required');
+            }
             if(get_post_meta($tour,$guard::SOURCE,false)!==[$plan]||get_post_meta($tour,self::LINK_META,false)!==[$links])return new WP_Error('stay_intake_source_changed');
             $envelope=MAD4B_Package_Cost_Receipt_Gate_V1::unsignedApprovalEnvelope($receipt,$ctx);if(is_wp_error($envelope))return $envelope;
             return ['contract'=>'mad4b.commercial-receipt-signing-request.v1','tour_id'=>$tour,'tier_id'=>$tier,'departure'=>$departure,'stage_key'=>$stageKey,'cohort'=>$cohort,'requested_by'=>get_current_user_id(),'source_sha256'=>hash('sha256',wp_json_encode([$plan,$links])),'envelope'=>$envelope,'requires_signer_review'=>true,'saved'=>false,'receipt_verified'=>false,'commercially_approved'=>false,'checkout_ready'=>false];

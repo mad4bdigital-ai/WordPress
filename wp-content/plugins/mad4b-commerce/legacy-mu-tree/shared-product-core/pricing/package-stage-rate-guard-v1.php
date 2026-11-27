@@ -230,7 +230,7 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
     }
     /** Pure readback. No caller-supplied candidate IDs or approval switches. */
     /** Discover the original component providers. Readiness of a cost reference is not a Rate assignment. */
-    public static function nonHotelStageReview(int $tour,int $tier,array $original,array $saved,string $from,string $to):array {
+    public static function nonHotelStageReview(int $tour,int $tier,array $original,array $saved,string $from,string $to,bool $includeApprovalContext=false):array {
         $kind=$original['lodging_kind']??'';
         $out=['kind'=>$kind,'provider_available'=>false,'cohorts'=>[],'blockers'=>[],'commercially_approved'=>false,'native_assignment_verified'=>false];
         $block=static function(string $code)use(&$out){$out['blockers'][]=$code;};
@@ -268,13 +268,30 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
                 $verification=MAD4B_Package_Cost_Receipt_Gate_V1::validate($receipt,$ctx);
                 $row['receipt_blockers']=$verification['blockers']??['receipt_verification_unavailable'];
                 if(!MAD4B_Package_Company_Supplier_V1::receiptIdentityMatches($receipt,$supplier))$row['receipt_blockers'][]='stage_supplier_receipt_identity_mismatch';
+                // New commercial proofs must reconcile the exact dated rail unit amount and stock quantity.
+                if($kind==='sleeper_train'&&($includeApprovalContext||isset($receipt['commercial_approval']))) {
+                    foreach(self::railReceiptSourceBlockers($receipt,$ref) as $reason)$row['receipt_blockers'][]=$reason;
+                    if($includeApprovalContext)$row['approval_context']=$ctx;
+                }
                 $row['receipt_qualified']=($verification['qualified']??false)===true&&!$row['receipt_blockers'];
+                $row['evidence_sha256']=hash('sha256',wp_json_encode([$receipt,$ctx,$row['receipt_blockers']]));
             }
             foreach($row['receipt_blockers'] as $reason)$block($cohort.':'.$reason);
             $out['cohorts'][$cohort]=$row;
         }
         $out['blockers']=array_values(array_unique($out['blockers']));
         return $out;
+    }
+    private static function railReceiptSourceBlockers(array $receipt,array $ref):array {
+        $errors=[];$unit=$ref['unit_reference']??[];
+        if(($ref['status']??null)!=='rail_dated_sector_cost_reference_only'||!is_int($ref['rate_id']??null)||($receipt['rate_id']??null)!==$ref['rate_id']||($receipt['route_line_id']??null)!==($ref['line_id']??null))$errors[]='rail_receipt_source_rate_or_line_mismatch';
+        if(($receipt['currency']??null)!==($ref['currency']??null)||($receipt['basis']??null)!==($unit['price_unit']??null))$errors[]='rail_receipt_unit_basis_mismatch';
+        $amount=$unit['amount']??null;$minor=null;
+        if((is_string($amount)||is_int($amount))&&preg_match('/^([0-9]{1,7})(?:\.([0-9]{1,2}))?$/D',(string)$amount,$m))$minor=(int)$m[1]*100+(int)str_pad($m[2]??'',2,'0');
+        if($minor===null||$minor!==($receipt['cost_minor']??null))$errors[]='rail_receipt_unit_amount_mismatch';
+        $qty=$ref['quantity']??null;
+        if(!is_int($qty)||$qty<1||!is_int($receipt['availability']['available_quantity']??null)||$receipt['availability']['available_quantity']<$qty)$errors[]='rail_receipt_stock_quantity_unverified';
+        return $errors;
     }
     /** Read the same typed component used by Rate Generator, without recursing into review(). */
     /** Same receipt authority as cruise/rail, for every exact adult cohort. */
@@ -660,7 +677,7 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
                 'base_source_digest'=>$out['source_digest'],
                 'component_supplier_identity'=>$supplierProof
             ],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));
-        $typedProof=[];foreach($out['stages'] as $entry)if(in_array($entry['kind']??null,['cruise','sleeper_train'],true))$typedProof[$entry['key']]=$entry['native_assignment_evidence_sha256']??null;
+        $typedProof=[];foreach($out['stages'] as $entry)if(in_array($entry['kind']??null,['cruise','sleeper_train'],true))$typedProof[$entry['key']]=['assignment'=>$entry['native_assignment_evidence_sha256']??null,'cost_review'=>$entry['native_component_review']??null];
         if($typedProof&&$out['source_digest']!==null)$out['source_digest']=hash('sha256',wp_json_encode(['base_source_digest'=>$out['source_digest'],'typed_assignment_evidence'=>$typedProof]));
         $hotelProof=[];foreach($out['stages'] as $entry)if(isset($entry['hotel_cost_receipt_review']))$hotelProof[$entry['key']]=$entry['hotel_cost_receipt_review'];
         if($hotelProof&&$out['source_digest']!==null)$out['source_digest']=hash('sha256',wp_json_encode(['base_source_digest'=>$out['source_digest'],'hotel_receipt_evidence'=>$hotelProof]));

@@ -67,7 +67,7 @@ final class MAD4B_Package_Company_Supplier_V1 {
             'selected_cost_rate'=>$rate] as $name=>$id){
       $valid=['selected_unit'=>'units','selected_property'=>'properties',
          'selected_vessel'=>'properties','selected_train'=>'transportations',
-         'selected_cost_rate'=>'property-rates'][$name];
+         'selected_cost_rate'=>$kind==='sleeper_train'?'transport-rates':'property-rates'][$name];
       if($id<1||get_post_type($id)!==$valid)continue;
       $sources[$name.'_meta']=[
        'supplier_id'=>get_post_meta($id,'supplier_id',true),
