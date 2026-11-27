@@ -108,17 +108,23 @@ final class MAD4B_PDF_Vehicle_Capacity_Policy_V1 {
         ];
     }
     public static function plan(string $vehicle,array $party,?int $largeBags=null):array|WP_Error {
-        $p=self::sourceCatalog();
-        $profile=$p[$vehicle]??null;
-        if(!is_array($profile))return new WP_Error('vehicle_category_unrecognized');
         $counts=$party['counts']??null;
         if(!is_array($counts)||!in_array($party['status']??'',
             ['verified_original_form6_request','verified_woocommerce_order_backed_by_form6'],true))
             return new WP_Error('vehicle_party_original_request_unverified');
+        return self::size($vehicle,$counts,$largeBags,true);
+    }
+    /** Explicit generation scenario, never a verified customer request. */
+    public static function scenario(string $vehicle,array $counts,?int $largeBags=null):array|WP_Error {
+        return self::size($vehicle,$counts,$largeBags,false);
+    }
+    private static function size(string $vehicle,array $counts,?int $largeBags,bool $verified):array|WP_Error {
+        $profile=self::sourceCatalog()[$vehicle]??null;
+        if(!is_array($profile))return new WP_Error('vehicle_category_unrecognized');
         foreach(['adults','children','infants','total'] as $k) {
             if(!is_int($counts[$k]??null))return new WP_Error('vehicle_party_counts_invalid');
         }
-        $n=$counts['adults']+$counts['children']+$counts['infants'];
+        $n=0;foreach(['adults','children','infants'] as $k){if($counts[$k]<0||$counts[$k]>PHP_INT_MAX-$n)return new WP_Error('vehicle_party_counts_invalid');$n+=$counts[$k];}
         if($n!==$counts['total']||$n<1||$counts['adults']<1||
           $counts['children']<0||$counts['infants']<0)
           return new WP_Error('vehicle_party_counts_invalid');
@@ -131,7 +137,7 @@ final class MAD4B_PDF_Vehicle_Capacity_Policy_V1 {
         return [
             'contract'=>self::CONTRACT,
             'vehicle_key'=>$vehicle,'vehicle_label'=>$profile['label'],
-            'verified_party_total'=>$n,
+            'verified_party_total'=>$verified?$n:null,'party_total'=>$n,'party_basis'=>$verified?'verified_original_request':'explicit_planning_scenario',
             'passenger_capacity_planning_limit'=>$profile['max_passengers'],
             'large_bags_planning_limit'=>$profile['max_large_bags'],
             'large_bags_requested'=>$largeBags,

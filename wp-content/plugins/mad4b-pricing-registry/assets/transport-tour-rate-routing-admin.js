@@ -57,6 +57,19 @@ function ready(){
     costMinutes.min='1';costMinutes.max='20000';costMinutes.step='1';
     const [quantityLabel,costQty]=control('Number of vehicles','number',1);
     costQty.min='1';costQty.max='20';costQty.step='1';
+    const [sizingLabel,sizingMode]=select('Vehicle sizing preview',[['manual','Explicit vehicle quantity'],['party','Calculate from planning party']],'manual');
+    const [adultsLabel,adults]=control('Planning adults','number','');
+    const [childrenLabel,children]=control('Planning children','number',0);
+    const [infantsLabel,infants]=control('Planning infants','number',0);
+    const [bagsLabel,bags]=control('Large bags (blank = unknown)','number','');
+    for(const x of [adults,children,infants,bags]){x.min='0';x.max='600';x.step='1';}adults.min='1';bags.max='480';
+    const scenario=()=>{
+      if(sizingMode.value!=='party')return null;
+      const values=[adults,children,infants].map(x=>x.value===''?NaN:Number(x.value));
+      const b=bags.value===''?null:Number(bags.value);
+      if(values.some(n=>!Number.isInteger(n)||n<0||n>600)||values[0]<1||(b!==null&&(!Number.isInteger(b)||b<0||b>480)))throw Error('Enter explicit adult, child and infant counts; bags may be unknown.');
+      return {adults:values[0],children:values[1],infants:values[2],large_bags:b};
+    };
     const [costModeLabel,costMode]=select('Link verification',[
       ['planning','Planning · not yet saved'],
       ['package','Verify existing saved Tour Rate link']],'planning');
@@ -66,10 +79,11 @@ function ready(){
     const [tollsLabel,costTolls]=control('Tolls / parking (EGP)','number',0);
     costTolls.min='0';costTolls.max='200000';
     [costSourceLabel,costVehicleLabel,costRoadLabel,costServiceLabel,kmLabel,
-      minutesLabel,quantityLabel,costModeLabel,dateLabel,waitLabel,tollsLabel]
+      minutesLabel,quantityLabel,sizingLabel,adultsLabel,childrenLabel,infantsLabel,bagsLabel,costModeLabel,dateLabel,waitLabel,tollsLabel]
       .forEach(x=>costGrid.append(x));
     costForm.append(costGrid);
     let dateRevision=0;
+    for(const field of [sizingMode,adults,children,infants,bags])field.addEventListener('change',()=>{dateRevision++;costResults.replaceChildren(h('p','Vehicle sizing changed. Recalculate preview.'));});
     costDate.addEventListener('change',()=>{
       dateRevision++;
       costAvailable=[];refreshCostSource();
@@ -170,6 +184,7 @@ function ready(){
       costSave.disabled=true;
       costResults.replaceChildren(h('p','Validating selected components and saving native JetEngine Draft…'));
       try{
+        if(sizingMode.value==='party')throw Error('Party sizing is preview-only. Review the quantities and set explicit quantities before saving a reusable draft.');
         if(!costLines.length)throw Error('Choose and cost at least one route first');
         if(cfg.savedSelection?.writable!==true)
           throw Error('Published Rates are read-only; use an unpublished Draft Tour Rate');
@@ -203,8 +218,9 @@ function ready(){
         if(!costLines.length)throw Error('No selected Transportations');
         if(!cfg.costAjax||!cfg.costNonce||!cfg.costAction)
           throw Error('Cost bridge is unavailable');
+        const party=scenario();
         const payload={
-          context:costMode.value,tour_rate_id:cfg.postId,
+          ...(party?{party_scenario:party}:{}),context:costMode.value,tour_rate_id:cfg.postId,
           travel_date:costDate.value,lines:costLines
         };
         const data=new URLSearchParams({action:cfg.costAction,mode:'bridge',
@@ -226,17 +242,18 @@ function ready(){
           'Planning only. Save native Transportation assignments before using verified mode.'));
         const table=document.createElement('table');table.className='widefat striped';
         const head=document.createElement('tr');
-        for(const title of ['Stage','Service date','Selected cost EGP','Price source','Modeled EGP','Markup / source'])
+        for(const title of ['Stage','Service date','Vehicles','Selected cost EGP','Price source','Modeled EGP','Markup / source'])
           head.append(h('th',title));
         table.append(head);
         for(const line of value.lines){
           const tr=document.createElement('tr');
-          for(const cell of [line.stage_key,line.service_date||'Not selected',line.selected_line_cost_egp,line.fixed_route_provider||line.selected_price_source,
+          for(const cell of [line.stage_key,line.service_date||'Not selected',line.quantity_vehicles,line.selected_line_cost_egp,line.fixed_route_provider||line.selected_price_source,
             line.modeled_line_cost_egp===null?'—':line.modeled_line_cost_egp,
             line.markup_pct===null?line.markup_rule:line.markup_pct+'% · '+line.markup_rule])tr.append(h('td',cell));
           table.append(tr);
         }
         costResults.append(table);
+        if(value.capacity_sizing_preview_only)costResults.append(h('p','Planning quantities only; not saved. '+(party?.large_bags===null?'Luggage unknown. ':'')+'Supplier fleet, luggage and child restraints require verification.'));
         costResults.append(h('small','Read-only receipt '+value.receipt_sha256+
           ' · Currency EGP · no Transport Rate automatically created · no checkout.'));
       }catch(e){if(requestedRevision===dateRevision)costResults.replaceChildren(h('p','Cost calculation blocked: '+e.message));}
