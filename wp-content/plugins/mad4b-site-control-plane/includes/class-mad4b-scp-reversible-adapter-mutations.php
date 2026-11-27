@@ -102,6 +102,19 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 			'updated_at' => $now,
 		) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		if ( false === $inserted ) return new WP_Error( 'mad4b_mutation_record_failed', 'Unable to persist reversible adapter mutation evidence before provider execution.', array( 'db_error' => $wpdb->last_error ) );
+        // Revalidate the exact field preimage already persisted by the original
+        // journal. A changed target before dispatch is not an undoable effect.
+        $envelope = json_decode( $rollback_json, true );
+        $storage_preimage = $envelope['storage_preimage'] ?? null;
+        if ( $storage_preimage !== null && ! self::scalar_preimage_continuity( $ability_name, $before, $storage_preimage ) ) {
+            $code = 'mad4b_mutation_prewrite_storage_changed';
+            if ( 1 !== self::update_record( $mutation_id, array( 'status' => 'failed', 'verification_code' => 'prewrite_storage_preimage_changed', 'error_code' => $code ) ) ) {
+                $journal_scope_uncertain = true;
+                return self::journal_recovery_error( $mutation_id, 'Pre-dispatch conflict could not be recorded.' );
+            }
+            $error = new WP_Error( $code, 'Recorded native field preimage changed before provider dispatch; review required.', array( 'mutation_id' => $mutation_id, 'reconciliation_required' => true, 'blind_retry_allowed' => false ) );
+            return self::attach_failure_evidence( $error, self::failure_evidence( $mutation_id, $ability_name, $provider, $before, $before_hash, '', 'failed', false ) );
+        }
 		if ( 1 !== self::update_record( $mutation_id, array( 'status' => 'executing' ) ) ) {
 			return new WP_Error( 'mad4b_mutation_execution_journal_failed', 'Journal failed before provider execution; do not retry before reconciliation.', array( 'mutation_id' => $mutation_id, 'recovery_required' => true, 'blind_retry_allowed' => false ) );
 		}
@@ -116,7 +129,7 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 			'target_id' => (string) $before['target_id'],
 			'before_sha256' => $before_hash,
 			'undo_expires_at' => gmdate( 'c', time() + $ttl ),
-		);
+		) + ( $storage_preimage !== null ? array( 'storage_preimage' => $storage_preimage ) : array() );
 		try {
 			$result = call_user_func( $callable, $input );
 		} catch ( Throwable $e ) {
@@ -257,6 +270,23 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 			'authorizing'=>false,'snapshot_certified'=>false];
 		$out['evidence_sha256']=hash('sha256',serialize($out));return $out;
 	}
+
+    /** Compare recorded exact field identity and state, not unrelated inventory.
+     * Evidence only; successful comparison cannot authorize a mutation. */
+    public static function scalar_preimage_continuity( string $ability, array $snapshot, $recorded ): bool {
+        if ( ! is_array( $recorded ) || ( $recorded['contract'] ?? null ) !== 'mad4b.scalar-storage-preimage.v1' ||
+            ( $recorded['ability'] ?? null ) !== $ability || ( $recorded['authorizing'] ?? null ) !== false || ( $recorded['snapshot_certified'] ?? null ) !== false ) return false;
+        $digest = $recorded['evidence_sha256'] ?? null;
+        $material = $recorded; unset( $material['evidence_sha256'] );
+        if ( ! is_string( $digest ) || ! hash_equals( hash( 'sha256', serialize( $material ) ), $digest ) ) return false;
+        try { $current = self::observe_scalar_storage_preimage( $ability, $snapshot ); }
+        catch ( Throwable $e ) { return false; }
+        if ( ! is_array( $current ) ) return false;
+        foreach ( array( 'contract', 'ability', 'registration_sha256', 'post_id', 'field', 'storage', 'resource_identity_sha256', 'storage_row_identity_sha256', 'field_state_sha256', 'native_state_sha256' ) as $key ) {
+            if ( ! isset( $recorded[$key], $current[$key] ) || $recorded[$key] !== $current[$key] ) return false;
+        }
+        return true;
+    }
 
 	/** Observe a bounded existing scalar preimage from the original mutation
 	 * record, without returning its value or treating its digest as authority. */

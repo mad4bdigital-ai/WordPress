@@ -839,6 +839,26 @@ try {
  check(is_array($storagePreimage)&&$storagePreimage['storage']==='jetengine_custom_post_meta'&&$storagePreimage['storage_row_identity_sha256']===$customPrior['custom_storage_identity_sha256']&&$storagePreimage['inventory_observation_sha256']===$customPrior['observation_sha256'],'prospective preimage binds current custom row and inventory');
  check($storagePreimage['native_state_sha256']===hash('sha256',$encode($saved['state']))&&!$storagePreimage['snapshot_certified']&&!str_contains(serialize($storagePreimage),'original custom value'),'prospective storage receipt binds original native state without raw value');
  check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage($nativeAbility,$saved)===$storagePreimage,'prospective storage receipt stable');
+ $continuity=static fn($e)=>MAD4B_SCP_Reversible_Adapter_Mutations::scalar_preimage_continuity($nativeAbility,$saved,$e);
+ check($continuity($storagePreimage),'journal scalar preimage matches exact native target before dispatch');
+ $altered=$storagePreimage;$altered['storage_row_identity_sha256']=str_repeat('f',64);
+ check(!$continuity($altered),'journal preimage rejects altered row evidence');
+ add_post_meta($tour,'fixture_unrelated_preimage','unrelated',true);
+ check($continuity($storagePreimage),'journal preimage ignores unrelated inventory drift');
+ delete_post_meta($tour,'fixture_unrelated_preimage');
+ update_post_meta($tour,'fixture_custom','changed before dispatch');
+ check(!$continuity($storagePreimage),'journal preimage refuses native value drift');
+ update_post_meta($tour,'fixture_custom','original custom value');
+ check($continuity($storagePreimage),'journal preimage matches restored value on original row');
+ $coreKey='fixture_preimage_recreated';
+ $mid=add_post_meta($tour,$coreKey,'same scalar',true);
+ $coreSnapshot=['target'=>['post_id'=>$tour,'field'=>$coreKey],'state'=>['exists'=>true,'value'=>'same scalar']];
+ $corePre=MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage($nativeAbility,$coreSnapshot);
+ check(is_array($corePre)&&MAD4B_SCP_Reversible_Adapter_Mutations::scalar_preimage_continuity($nativeAbility,$coreSnapshot,$corePre),'journal preimage binds core row through registered selector');
+ delete_metadata_by_mid('post',$mid);$newMid=add_post_meta($tour,$coreKey,'same scalar',true);
+ check($newMid!==$mid&&!MAD4B_SCP_Reversible_Adapter_Mutations::scalar_preimage_continuity($nativeAbility,$coreSnapshot,$corePre),'journal preimage rejects same-value replacement before dispatch');
+ delete_metadata_by_mid('post',$newMid);
+
 
  $envelope=MAD4B_SCP_Reversible_Adapter_Mutations::encode_rollback_envelope($nativeAdapter,$nativeAbility,$saved);explain($envelope);
  $envelopeDecoded=json_decode($envelope,true);
@@ -856,6 +876,7 @@ try {
  $wpdb->insert($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom','meta_value'=>'shadow']);
  check($activityCustom()['state']!=='ACTIVITY_NATIVE_STORAGE_MATCH','activity review refuses overlapping core and custom storage');
  check($writerReview()['state']==='STORAGE_UNQUALIFIED','writer requirements refuse overlapping native stores');
+ check(!$continuity($storagePreimage),'journal preimage refuses overlapping native stores');
  check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage($nativeAbility,$saved)===null,'prospective receipt refuses overlapping stores');
  $wpdb->delete($wpdb->postmeta,['post_id'=>$tour,'meta_key'=>'fixture_custom']);
 
