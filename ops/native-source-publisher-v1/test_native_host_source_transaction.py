@@ -272,6 +272,32 @@ class IsolatedHostTransactionTests(unittest.TestCase):
         with self.assertRaisesRegex(h.HostSourceDenied,'NONCE_REPLAY_DENIED|RECOVERY_REQUIRED_EXISTING_INTENT'):
             self.execute()
 
+    def test_atomic_failure_after_rename_requires_recovery(self):
+        original_atomic=t.atomic
+        def fail_after_write(root,relative,data,mode=0o600):
+            original_atomic(root,relative,data,mode)
+            if root==self.targetroot and relative.name=='second.py':
+                raise OSError('fixture parent sync failed after rename')
+        with mock.patch.object(t,'atomic',side_effect=fail_after_write):
+            result=self.execute()
+        self.assertEqual(result['state'],'RECOVERY_REQUIRED_UNSAFE_TO_RETRY')
+        self.assertEqual((self.targetroot/'first.py').read_bytes(),self.old_first)
+        self.assertNotEqual((self.targetroot/'second.py').read_bytes(),self.old_second)
+        self.assertTrue(t.journal_path(self.receipts,self.plan).is_file())
+        self.assertFalse(result['blind_retry_allowed'])
+
+    def test_atomic_failure_before_rename_preserves_original_batch(self):
+        original_atomic=t.atomic
+        def fail_before_write(root,relative,data,mode=0o600):
+            if root==self.targetroot and relative.name=='second.py':
+                raise OSError('fixture write failed before rename')
+            original_atomic(root,relative,data,mode)
+        with mock.patch.object(t,'atomic',side_effect=fail_before_write):
+            result=self.execute()
+        self.assertEqual(result['state'],'ROLLED_BACK_RECONCILIATION_REQUIRED')
+        self.assertEqual((self.targetroot/'first.py').read_bytes(),self.old_first)
+        self.assertEqual((self.targetroot/'second.py').read_bytes(),self.old_second)
+
     def test_nonce_replay_blocks_duplicate_result(self):
         self.execute()
         with self.assertRaisesRegex(h.HostSourceDenied,'PREIMAGE_CHANGED|NONCE_REPLAY_DENIED'):

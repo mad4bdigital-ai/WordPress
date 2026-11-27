@@ -267,6 +267,22 @@ def _apply_verified_job_files(plan:dict,catalog:dict,receipt_root:Path,nonce:str
                 except Exception:
                     rollback_ok=False
                     break
+            # A writer can rename successfully and then fail before returning
+            # (for example on directory fsync). Such a file is not necessarily
+            # in changed. Never report complete rollback without verifying
+            # every original preimage and its metadata. Do not overwrite an
+            # uncertain file: preserve the durable intent for reconciliation.
+            for name,prior in backup.items():
+                try:
+                    target=target_root/name
+                    owner.root_owned(target,file=True)
+                    meta=target.stat()
+                    if (owner.digest(target.read_bytes())!=prior['sha256'] or
+                        stat.S_IMODE(meta.st_mode)!=prior['mode'] or
+                        meta.st_uid!=prior['uid'] or meta.st_gid!=prior['gid']):
+                        rollback_ok=False
+                except Exception:
+                    rollback_ok=False
         state=('APPLIED_PENDING_INDEPENDENT_313' if failure is None else
                ('ROLLED_BACK_RECONCILIATION_REQUIRED' if rollback_ok else
                 'RECOVERY_REQUIRED_UNSAFE_TO_RETRY'))
