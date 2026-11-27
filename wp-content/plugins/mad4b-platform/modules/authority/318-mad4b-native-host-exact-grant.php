@@ -498,6 +498,9 @@ final class MAD4B_Native_Host_Exact_Grant_V1 {
     $out['state']='REVOKED';$out['revision']=$revoked['anchor_revision'];
     $out['anchor_nonce']=$revoked['anchor_nonce'];
     $out['readback_verified']=true;
+    // A verified revoked Anchor excludes grants dependent on that Anchor.
+    // This is readback only, not an independent high-water or final receipt.
+    $out['prior_grants_ineligible']=true;
     $out['signed_anchor_message_sha256']=$revoked['signed_anchor_message_sha256'];
   }
   return $out;
