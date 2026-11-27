@@ -95,6 +95,62 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             'all_stage_keys_covered'=>!$invalid&&count($rows)>0&&count($rows)===count($planStages),
             'all_supplier_receipts_qualified'=>false];
     }
+    /** Selected non-hotel sources, with no inferred cabin allocation or commercial admission. */
+    public static function nonHotelReference(int $tour,int $tier,array $stage,array $binding,array $hotel):array {
+        $kind=$stage['lodging_kind']??'';$key=$stage['stage_key']??'';
+        $out=['status'=>'nonhotel_source_selection_required','kind'=>$kind,'reference_cost'=>null,'currency'=>null,'commercially_approved'=>false,'schedule_confirmed'=>false,'inventory_confirmed'=>false];
+        if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$tour)||($binding['stage_key']??null)!==$key||($binding['lodging_kind']??null)!==$kind)return $out;
+        $g='MAD4B_Generic_Cost_Composition_V1';if(!class_exists($g,false))return array_replace($out,['status'=>'composition_provider_missing']);
+        $nights=$g::number($stage['nights']??null,1,30);$day=$g::number($stage['source_day_start']??null,1,366);
+        $start=$hotel['start_date']??null;
+        if(!$nights||!$day||!is_string($start)||!class_exists('MAD4B_Transport_Cost_Bridge_V1',false))return array_replace($out,['status'=>'nonhotel_service_date_required']);
+        $date=MAD4B_Transport_Cost_Bridge_V1::stage_date($start,$day-1);if(is_wp_error($date)||$date==='')return array_replace($out,['status'=>'nonhotel_service_date_required']);
+        $out['service_date']=$date;$out['nights']=$nights;
+        if($kind==='sleeper_train'){
+            $id=$g::number($binding['selected_train_id']??null,1,999999999);
+            if(!$id||$nights!==1||get_post_type($id)!=='transportations'||get_post_status($id)!=='publish'||!current_user_can('edit_post',$id)||!class_exists('MAD4B_Package_Stage_Sourcing_V1',false))return $out;
+            $discovery=MAD4B_Package_Stage_Sourcing_V1::inspect($tour,$stage,$tier);
+            $matches=array_values(array_filter((array)($discovery['train_candidates']??[]),static fn($c)=>($c['id']??null)===$id&&!empty($c['proposed_travel_segment'])&&empty($c['proposed_segment_ambiguous'])&&empty($c['native_terminal_needs_schedule_revalidation'])));
+            if(count($matches)!==1)return array_replace($out,['status'=>'sleeper_train_segment_review_required']);
+            $out['train_id']=$id;$out['segment']=$matches[0]['proposed_travel_segment'];$out['cabin_class']=$binding['selected_train_cabin_class']??null;
+            $out['status']='sleeper_train_dated_segment_cost_required';
+            if(class_exists('MAD4B_Transport_Start_Price_Roles_V1',false)&&MAD4B_Transport_Start_Price_Roles_V1::canEdit($id)){
+                $p=MAD4B_Transport_Start_Price_Roles_V1::inspect($id);
+                $out['planning_unit_reference']=['source'=>$p['planning_cost_source'],'amount'=>$p['planning_cost_amount'],'currency'=>$p['planning_cost_currency'],'unit'=>$p['planning_cost_unit']];
+            }
+            return $out; // A general train unit price does not prove a particular segment or cabin fare.
+        }
+        if($kind!=='cruise')return $out;
+        $id=$g::number($binding['selected_vessel_id']??null,1,999999999);$unit=$g::number($binding['selected_cabin_unit_id']??0,0,999999999);
+        $program=$binding['cruise_program']??[];$term=$g::number($program['program_term_id_en']??null,1,999999999);
+        $from=$program['route_from']??null;$to=$program['route_to']??null;
+        if(!$id||$unit===null||!$term||!is_string($from)||!is_string($to)||$from===''||$to===''||empty($program['source_first_and_last_days_direction_checked'])||!current_user_can('edit_post',$id)||($unit&&!current_user_can('edit_post',$unit))||!class_exists('MAD4B_Property_Cruise_Runs_V1',false)||!class_exists('MAD4B_Cruise_Price_Source_Fallback_V1',false))return $out;
+        if(!MAD4B_Property_Cruise_Runs_V1::isCruise($id)||get_post_status($id)!=='publish')return array_replace($out,['status'=>'cruise_vessel_unavailable']);
+        if(($program['vessel_id']??0)&& (int)$program['vessel_id']!==$id)return array_replace($out,['status'=>'cruise_program_vessel_mismatch']);
+        if(($program['cabin_unit_id']??0)&& (int)$program['cabin_unit_id']!==$unit)return array_replace($out,['status'=>'cruise_program_cabin_mismatch']);
+        $levels=wp_get_object_terms($id,'package_levels',['fields'=>'ids']);
+        if(!$tier||is_wp_error($levels)||!in_array($tier,array_map('intval',(array)$levels),true))return array_replace($out,['status'=>'cruise_tier_assignment_required']);
+        $raw=get_term_meta($term,'program_itinerary',true);$expected=is_array($raw)?count($raw)-1:0;
+        if(class_exists('MAD4B_Cruise_Program_Composer_V1',false)){$definition=MAD4B_Cruise_Program_Composer_V1::definition($term);if(is_array($definition)&&!empty($definition['expected_nights']))$expected=(int)$definition['expected_nights'];}
+        if($expected!==$nights||!get_term($term,'programs') instanceof WP_Term)return array_replace($out,['status'=>'cruise_program_duration_mismatch']);
+        $sailing=MAD4B_Property_Cruise_Runs_V1::sailings($id,$term,$date,['from'=>$from,'to'=>$to,'variant'=>$program['route_variant']??'']);
+        $matches=(array)($sailing['matches']??[]);
+        $out['schedule_status']=$sailing['status']??'unknown';$out['schedule_confirmed']=count($matches)===1&&($matches[0]['operator_schedule_status']??'')==='operator_confirmed'&&!empty($matches[0]['operator_evidence_present'])&&empty($matches[0]['exceptions']['issues']);
+        $out['vessel_id']=$id;$out['cabin_unit_id']=$unit?:null;$out['program_id']=$term;
+        $party=$g::context(array_replace($hotel,['date'=>$start,'nights'=>$nights]));
+        if(!$party['adults']||$party['adults']>20||$party['children']!==0||$party['infants']!==0)return array_replace($out,['status'=>'cruise_party_cabin_policy_required']);
+        $price=MAD4B_Cruise_Price_Source_Fallback_V1::preview($id,$date,$nights,$party['adults'],$unit);
+        $cost=$price['cost_reference']??null;
+        if(!is_array($cost)||($cost['price_kind']??null)!=='cost'||!in_array($cost['source']??null,['unit_direct','property_direct'],true)||!in_array($cost['currency']??null,$g::CUR,true))return array_replace($out,['status'=>'cruise_explicit_acquisition_cost_missing']);
+        $out['unit_reference']=array_intersect_key($cost,array_flip(['source','id','amount','currency','price_unit','source_contract']));
+        // Do not use hotel rooms as cabin count or assume a per-person amount covers a whole voyage.
+        if(($cost['price_unit']??null)!=='per_person_night')return array_replace($out,['status'=>'cruise_explicit_cabin_or_trip_basis_required']);
+        $qty=$g::quantity(['quantity_source'=>'basis'],'per_person_night',$party);
+        if(!$qty)return array_replace($out,['status'=>'cruise_party_cabin_policy_required']);
+        $line=$g::line('cruise:'.$key,$cost['amount'],$cost['currency'],$qty,$cost['currency'],null);
+        if(!is_int($line['source_total_minor']))return array_replace($out,['status'=>'cruise_cost_arithmetic_invalid']);
+        return array_replace($out,['status'=>'cruise_undated_acquisition_reference_only','reference_cost'=>$line['source_total_minor']/100,'currency'=>$cost['currency'],'quantity'=>$qty,'price_unit'=>'per_person_night','meal_plan_verified'=>false,'date_coverage_verified'=>false]);
+    }
     /** Same occupancy as the hotel preview; only the selected rate's saved transport inputs. */
     public static function transportReference(int $tour,int $tier,int $rate,array $hotel,?int $bags=null):array {
         $out=['status'=>'transport_rate_selection_required','selected_tour_rate_id'=>$rate?:null,'cost_egp'=>null,'lines'=>[],'commercial_cost_approved'=>false,'whole_itinerary_covered'=>false];
@@ -152,6 +208,16 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
         }
         $joined=self::join($plan['stages'],$hotel,$saved['bindings']);
         $out=array_replace($out,$joined);
+        $byStage=[];$byBinding=[];
+        foreach($plan['stages'] as $p)if(is_array($p))$byStage[$p['stage_key']??'']=$p;
+        foreach($saved['bindings'] as $b)if(is_array($b))$byBinding[$b['stage_key']??'']=$b;
+        if(!$joined['source_errors'])foreach($out['stages'] as &$row){
+            if(!in_array($row['kind'],['cruise','sleeper_train'],true))continue;
+            $key=$row['stage_key'];$ref=self::nonHotelReference($tour,$tier,$byStage[$key]??[],$byBinding[$key]??[],$hotel);
+            $row['nonhotel_reference']=$ref;
+            if($ref['reference_cost']!==null){$row['reference_cost']=$ref['reference_cost'];$row['currency']=$ref['currency'];$row['source']=$ref['status'];$row['pricing_property_id']=$ref['vessel_id']??null;}
+        }unset($row);
+
         $out['currency']=$hotel['currency']??null;
         $out['start_date']=$hotel['start_date']??null;
         $out['company_profit_policy']=$hotel['company_profit_policy']??null;
