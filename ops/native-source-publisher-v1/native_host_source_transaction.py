@@ -198,6 +198,40 @@ def inspect_mixed_recovery_preimages(plan,catalog):
     return result
 
 
+def mixed_recovery_record_candidate(plan,catalog):
+    """Build a non-authorizing journal candidate from original preimages.
+
+    No journal is written here. An enrolled executor would need to capture
+    the same evidence under the original owner lock before any effect.
+    """
+    before=inspect_mixed_recovery_preimages(plan,catalog)
+    backup,_=capture_replace_preimages(plan['replace_plan'])
+    for name,record in backup.items():
+        metadata={k:v for k,v in record.items() if k!='data_b64'}
+        if before['files'][name]['expected_before']!={'state':'PRESENT',**metadata}:
+            deny('HOST_MIXED_RECOVERY_BACKUP_DRIFT')
+    after=inspect_mixed_recovery_preimages(plan,catalog)
+    if before!=after:
+        deny('HOST_MIXED_RECOVERY_OBSERVATION_DRIFT')
+    result={'contract':'mad4b.host-mixed-recovery-record-candidate.v1',
+            'plan_sha256':plan['plan_sha256'],
+            'owner_catalog_sha256':plan['replace_plan']['owner_catalog_sha256'],
+            'git_commit':plan['replace_plan']['git_commit'],
+            'observation':before,'replace_backups':backup,
+            'automatic_retry_allowed':False,'execution_authorized':False,
+            'publication_authorized':False}
+    result['record_sha256']=owner.digest(owner.canon(result))
+    if len(owner.canon(result))>12_000_000:
+        deny('HOST_MIXED_RECOVERY_RECORD_TOO_LARGE')
+    return result
+
+
+def verify_mixed_recovery_record_candidate(record,plan,catalog):
+    """Pre-effect comparison only, not a post-effect recovery decision."""
+    if record!=mixed_recovery_record_candidate(plan,catalog):
+        deny('HOST_MIXED_RECOVERY_RECORD_DRIFT')
+
+
 def _apply_verified_job_files(plan:dict,catalog:dict,receipt_root:Path,nonce:str,*,
                               original_306_job:dict,
                               original_306_pending:dict,

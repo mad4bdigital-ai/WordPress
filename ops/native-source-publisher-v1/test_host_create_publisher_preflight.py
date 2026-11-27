@@ -168,3 +168,49 @@ class PublisherCreatePreflight(unittest.TestCase):
         (self.target/'old.py').write_text('changed')
         with self.assertRaises(owner.HostSourceDenied):
             txn.inspect_mixed_recovery_preimages(plan,self.catalog)
+
+    @unittest.skipUnless(__import__('os').geteuid()==0,'root-owned isolated journal fixture')
+    def test_mixed_record_durable_original_journal_and_replay_denial(self):
+        import base64
+        import native_host_source_transaction as txn
+        import native_host_source_readback as readback
+        self.target.chmod(0o700)
+        journal=self.base/'journal';journal.mkdir(mode=0o700)
+        plan=self.cli('host-plan',self.mixed_req())
+        record=txn.mixed_recovery_record_candidate(plan,self.catalog)
+        self.assertEqual(base64.b64decode(record['replace_backups']['old.py']['data_b64']),
+                         (self.target/'old.py').read_bytes())
+        self.assertEqual(record['observation']['files']['new.py']['expected_before']['state'],'ABSENT')
+        self.assertFalse(record['execution_authorized'])
+        self.assertFalse(record['publication_authorized'])
+        path=txn.checked_journal(journal,plan)
+        txn.new_intent(path,owner.canon(record))
+        stored=readback.read_private_json(path,journal)
+        txn.verify_mixed_recovery_record_candidate(stored,plan,self.catalog)
+        with self.assertRaisesRegex(txn.HostTransactionDenied,'RECOVERY_REQUIRED_EXISTING_INTENT'):
+            txn.checked_journal(journal,plan)
+        with self.assertRaisesRegex(txn.HostTransactionDenied,'INTENT_ALREADY_EXISTS'):
+            txn.new_intent(path,owner.canon(record))
+        self.assertFalse((self.target/'new.py').exists())
+
+    @unittest.skipUnless(__import__('os').geteuid()==0,'root-owned isolated journal fixture')
+    def test_mixed_record_backup_tamper_denied(self):
+        import native_host_source_transaction as txn
+        self.target.chmod(0o700)
+        plan=self.cli('host-plan',self.mixed_req())
+        record=txn.mixed_recovery_record_candidate(plan,self.catalog)
+        record['replace_backups']['old.py']['data_b64']='AAAA'
+        record['record_sha256']=owner.digest(owner.canon({k:v for k,v in record.items()
+                                                         if k!='record_sha256'}))
+        with self.assertRaisesRegex(txn.HostTransactionDenied,'RECORD_DRIFT'):
+            txn.verify_mixed_recovery_record_candidate(record,plan,self.catalog)
+
+    @unittest.skipUnless(__import__('os').geteuid()==0,'root-owned isolated journal fixture')
+    def test_mixed_record_rejects_postcapture_create_drift(self):
+        import native_host_source_transaction as txn
+        self.target.chmod(0o700)
+        plan=self.cli('host-plan',self.mixed_req())
+        record=txn.mixed_recovery_record_candidate(plan,self.catalog)
+        (self.target/'new.py').write_text('unexpected')
+        with self.assertRaises(ValueError):
+            txn.verify_mixed_recovery_record_candidate(record,plan,self.catalog)
