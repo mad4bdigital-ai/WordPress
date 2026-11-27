@@ -131,17 +131,46 @@ final class MAD4B_Package_Supplier_Admission_V1 {
         if($byKey||$next!==(int)($plan['tour_days']??0)||$next-1!==(int)($plan['tour_nights']??0))return new WP_Error('stay_source_stage_coverage_invalid');
         return $out;
     }
-    /** Optional receipt collection in the existing stage binding. Never infer another occupancy's cost. */
-    public static function occupancyReceipt(array $stage,int $adults,int $children,int $infants):array|WP_Error {
+    private static function receiptDate($value):bool {
+        return is_string($value)&&preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D',$value,$m)&&checkdate((int)$m[2],(int)$m[3],(int)$m[1]);
+    }
+    private static function receiptRowsValid($rows,?string $serviceDate=null):bool {
+        if(!is_array($rows)||count($rows)>100)return false;
+        foreach($rows as $id=>$receipt){
+            if(!is_string($id)||!preg_match('/^[1-9][0-9]*:[0-9]+:[0-9]+$/D',$id)||!is_array($receipt)||!is_array($receipt['occupancy']??null))return false;
+            $o=$receipt['occupancy'];foreach(['adults','children','infants'] as $f)if(!is_int($o[$f]??null)||$o[$f]<0)return false;
+            if($id!==$o['adults'].':'.$o['children'].':'.$o['infants'])return false;
+            if($serviceDate!==null&&($receipt['availability']['service_date']??null)!==$serviceDate)return false;
+        }
+        return true;
+    }
+    private static function legacyReceiptDate(array $receipt,?string $serviceDate):array|WP_Error {
+        // Older incomplete records can still be inspected; the original gate checks stock and authority.
+        $recorded=$receipt['availability']['service_date']??null;
+        if($serviceDate!==null&&$recorded!==null&&$recorded!==$serviceDate)return new WP_Error('stay_dated_occupancy_receipt_missing');
+        return $receipt;
+    }
+    /** Existing stage binding owns all receipts. A dated collection never falls back to a different date or legacy record. */
+    public static function occupancyReceipt(array $stage,int $adults,int $children,int $infants,?string $serviceDate=null):array|WP_Error {
         $key=$adults.':'.$children.':'.$infants;
+        if($serviceDate!==null&&!self::receiptDate($serviceDate))return new WP_Error('stay_receipt_service_date_invalid');
+        if(array_key_exists('supplier_cost_receipts_by_service_date',$stage)){
+            if($serviceDate===null)return new WP_Error('stay_receipt_service_date_required');
+            $dates=$stage['supplier_cost_receipts_by_service_date'];
+            if(!is_array($dates)||count($dates)>366)return new WP_Error('stay_dated_receipt_collection_invalid');
+            $total=0;foreach($dates as $date=>$rows){
+                if(!self::receiptDate($date)||!self::receiptRowsValid($rows,$date))return new WP_Error('stay_dated_receipt_collection_invalid');
+                $total+=count($rows);if($total>2000)return new WP_Error('stay_dated_receipt_collection_invalid');
+            }
+            return $dates[$serviceDate][$key]??new WP_Error('stay_dated_occupancy_receipt_missing');
+        }
         if(array_key_exists('supplier_cost_receipts_by_occupancy',$stage)){
             $rows=$stage['supplier_cost_receipts_by_occupancy'];
-            if(!is_array($rows)||count($rows)>100)return new WP_Error('stay_occupancy_receipt_collection_invalid');
-            foreach($rows as $id=>$receipt){if(!is_string($id)||!preg_match('/^[1-9][0-9]*:[0-9]+:[0-9]+$/D',$id)||!is_array($receipt)||!is_array($receipt['occupancy']??null))return new WP_Error('stay_occupancy_receipt_collection_invalid');$o=$receipt['occupancy'];foreach(['adults','children','infants'] as $f)if(!is_int($o[$f]??null)||$o[$f]<0)return new WP_Error('stay_occupancy_receipt_collection_invalid');if($id!==$o['adults'].':'.$o['children'].':'.$o['infants'])return new WP_Error('stay_occupancy_receipt_collection_invalid');}
-            if(isset($rows[$key]))return $rows[$key];
+            if(!self::receiptRowsValid($rows))return new WP_Error('stay_occupancy_receipt_collection_invalid');
+            if(isset($rows[$key]))return self::legacyReceiptDate($rows[$key],$serviceDate);
         }
         $receipt=$stage['supplier_cost_receipt']??null;
-        if(is_array($receipt)&&($receipt['occupancy']['adults']??null)===$adults&&($receipt['occupancy']['children']??null)===$children&&($receipt['occupancy']['infants']??null)===$infants)return $receipt;
+        if(is_array($receipt)&&($receipt['occupancy']['adults']??null)===$adults&&($receipt['occupancy']['children']??null)===$children&&($receipt['occupancy']['infants']??null)===$infants)return self::legacyReceiptDate($receipt,$serviceDate);
         return new WP_Error('stay_occupancy_receipt_missing');
     }
     public static function inspect(int $tour,string $date,string $currency='EGP',
@@ -185,8 +214,8 @@ final class MAD4B_Package_Supplier_Admission_V1 {
             $dateObj=DateTimeImmutable::createFromFormat('!Y-m-d',$date,new DateTimeZone('UTC'));
             $stageDate=$dateObj&&$startDay>0?$dateObj->modify('+'.($startDay-1).' days'):null;
             $lastDate=$stageDate&&$nights>0?$stageDate->modify('+'.($nights-1).' days'):null;
-            foreach(['single'=>1,'double'=>2,'triple'=>3] as $cohort=>$count)if(!is_wp_error(self::occupancyReceipt($stage,$count,0,0)))$cohortCounts[$cohort]++;
-            $receipt=self::occupancyReceipt($stage,$adults,$children,$infants);
+            foreach(['single'=>1,'double'=>2,'triple'=>3] as $cohort=>$count)if(!is_wp_error(self::occupancyReceipt($stage,$count,0,0,$stageDate?$stageDate->format('Y-m-d'):'')))$cohortCounts[$cohort]++;
+            $receipt=self::occupancyReceipt($stage,$adults,$children,$infants,$stageDate?$stageDate->format('Y-m-d'):'');
             if(is_wp_error($receipt)){$add($receipt->get_error_code());$receipt=null;}
             // The original supplier resolver must see the exact selected receipt's rate, not another cohort's rate.
             $stage['supplier_cost_receipt']=$receipt;

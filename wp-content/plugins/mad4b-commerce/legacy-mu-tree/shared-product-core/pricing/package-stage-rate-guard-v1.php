@@ -251,7 +251,7 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
         if(is_wp_error($date)||is_wp_error($last)||$date===''||$last===''){$block('nonhotel_stage_date_invalid');return $out;}
         $out['service_date']=$date;
         foreach(['single'=>1,'double'=>2,'triple'=>3] as $cohort=>$adults){
-            $receipt=MAD4B_Package_Supplier_Admission_V1::occupancyReceipt($saved,$adults,0,0);
+            $receipt=MAD4B_Package_Supplier_Admission_V1::occupancyReceipt($saved,$adults,0,0,$date);
             $party=['start_date'=>$from,'adults'=>$adults,'children'=>0,'infants'=>0,'currency'=>is_array($receipt)?($receipt['currency']??'EGP'):'EGP'];
             // Cabin quantities may only be taken from an explicit occupancy receipt, never hotel rooms.
             if(is_array($receipt)&&is_int($receipt['cabin_count']??null)&&$receipt['cabin_count']>0&&$receipt['cabin_count']<=30)$party[$kind==='cruise'?'cruise_cabins':'rail_cabins']=$receipt['cabin_count'];
@@ -287,7 +287,7 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
         foreach(['single'=>1,'double'=>2,'triple'=>3] as $cohort=>$adults){
             $row=['qualified'=>false,'blockers'=>[],'cost_rate_id'=>null,'cost_rate_scope'=>null];
             $flag=static function($reason)use(&$row){$row['blockers'][]=$reason;};
-            $receipt=MAD4B_Package_Supplier_Admission_V1::occupancyReceipt($saved,$adults,0,0);
+            $receipt=MAD4B_Package_Supplier_Admission_V1::occupancyReceipt($saved,$adults,0,0,$first);
             if(is_wp_error($receipt))$flag($receipt->get_error_code());
             else{
                     $rate=(int)($receipt['rate_id']??0);
