@@ -22,6 +22,8 @@ MU filename inventory. The snapshot is hashed into the immutable release plan;
 `confirm_plan` rechecks it before an independently signed Apply and after write.
 It neither changes the approved path catalog nor creates a grant.
 
+The Commerce native adapter layout `legacy-mu-tree/shared-product-core/adapters/` is recognized for owner observation under the same transition fence as `src/` and `modules/`. An optional exact `owner_class` records its declaration file separately from hook evidence; it confers neither semantic parity nor transition authority.
+
 The ownership graph is discovered dynamically from `mad4b-portability.json`
 profiles (contract `mad4b.plugin-portability-profile.v1`) in **both**:
 

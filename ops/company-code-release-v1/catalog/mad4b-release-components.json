@@ -129,6 +129,16 @@
       "capabilities": [
         "transport-readiness-observation"
       ]
+    },
+    {
+      "id": "mad4b-pricing-transport-source-review-data",
+      "files": [
+        "wp-content/plugins/mad4b-pricing-registry/data/transport-2026-classification-proposals.php",
+        "wp-content/plugins/mad4b-pricing-registry/data/transportation-2026-source-candidates.php"
+      ],
+      "capabilities": [
+        "transport-source-review-data"
+      ]
     }
   ]
 }

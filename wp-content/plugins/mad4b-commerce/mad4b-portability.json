@@ -21,6 +21,13 @@
   "financial_or_customer_data_automatic_write": false,
   "sensitive_central_authority_not_included": true,
   "tenant_installation_requires_original_authorized_site_write": true,
-  "company_specific_legacy_mu_replacements": [],
+  "company_specific_legacy_mu_replacements": [
+    {
+      "legacy_file": "128-presentation-transport-context.php",
+      "replacement": "legacy-mu-tree/shared-product-core/adapters/presentation-transport-context-v1.php",
+      "reconcile_contract": "mad4b.transport-presentation-owner-transition.v1",
+      "owner_class": "Shared_Product_Presentation_Transport_Context_v1"
+    }
+  ],
   "reconciliation": "source_file_sha256_and_exact_tenant_site_uuid_readback"
 }

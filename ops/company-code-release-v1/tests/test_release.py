@@ -913,12 +913,32 @@ class CodeReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(release.Denied, "OWNER_TRANSITION_RUNTIME_PROOF_REQUIRED"):
             release.confirm_plan(plan, self.policy, expect_preimage=True)
 
+    def test_commerce_adapter_layout_keeps_original_owner_transition_fence(self):
+        _, new_file, target = self.capability_portability_fixture(
+            "legacy-mu-tree/shared-product-core/adapters/presentation-transport-context-v1.php")
+        request = json.loads(json.dumps(self.request))
+        request["files"][0]["target"] = target
+        request["files"][0]["expected_before_sha256"] = release.digest(new_file.read_bytes())
+        with self.assertRaisesRegex(release.Denied, "OWNER_TRANSITION_RUNTIME_PROOF_REQUIRED"):
+            release.make_plan(request, self.policy)
+        self.target.unlink()
+        plan = release.make_plan(request, self.policy)
+        relation = plan["owner_reconciliation"]["relations"][0]
+        self.assertEqual(relation["selected_role"], "canonical")
+        self.assertFalse(relation["retirement_authorized"])
+        release.confirm_plan(plan, self.policy, expect_preimage=True)
+        self.target.write_text("<?php // returned owner")
+        with self.assertRaisesRegex(release.Denied, "OWNER_TRANSITION_RUNTIME_PROOF_REQUIRED"):
+            release.confirm_plan(plan, self.policy, expect_preimage=True)
+
     def test_native_owner_layout_rejects_non_runtime_subtrees(self):
         manifest, _, _ = self.capability_portability_fixture()
         data = json.loads(manifest.read_text())
         for relative in ["modules/tests/fake.php", "modules/vendor/fake.php",
                          "modules/.hidden/fake.php", "modules//fake.php",
-                         "modules/../fake.php", "unrelated/fake.php"]:
+                         "modules/../fake.php", "unrelated/fake.php",
+                         "legacy-mu-tree/shared-product-core/pricing/fake.php",
+                         "legacy-mu-tree/shared-product-core/adapters/tests/fake.php"]:
             with self.subTest(relative=relative):
                 data["company_specific_legacy_mu_replacements"][0]["replacement"] = relative
                 manifest.write_text(json.dumps(data))

@@ -4,14 +4,17 @@
   "scope": "tenant-portable",
   "activation_policy": "preserve_existing_company_runtime_mode",
   "features": [
-    "transport-readiness-observation"
+    "transport-readiness-observation",
+    "transport-source-review-data"
   ],
   "release_files": [
     "mad4b-portability.json",
     "includes/transport-cpt-readiness.php",
-    "includes/transport-source-operations-readiness.php"
+    "includes/transport-source-operations-readiness.php",
+    "data/transport-2026-classification-proposals.php",
+    "data/transportation-2026-source-candidates.php"
   ],
-  "release_scope": "transport_readiness_observation_modules_only",
+  "release_scope": "transport_readiness_observation_and_unapproved_source_review_data_only",
   "sensitive_central_authority_not_included": true,
   "financial_or_customer_data_automatic_write": false,
   "tenant_installation_requires_original_authorized_site_write": true,

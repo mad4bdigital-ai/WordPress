@@ -5,7 +5,7 @@ error_reporting(E_ALL);
 $root=sys_get_temp_dir().'/mad4b-owner-test-'.bin2hex(random_bytes(5));
 $pluginDir=$root.'/wp-content/plugins';$muDir=$root.'/wp-content/mu-plugins';
 $layout=$argv[1]??'src';
-if(!in_array($layout,['src','modules/operations'],true))throw new RuntimeException('fixture layout');
+if(!in_array($layout,['src','modules/operations','legacy-mu-tree/shared-product-core/adapters'],true))throw new RuntimeException('fixture layout');
 if(!mkdir($pluginDir.'/mad4b-example/'.$layout,0700,true) || !mkdir($muDir,0700,true))throw new RuntimeException('fixture dirs');
 define('ABSPATH',$root.'/');define('WP_CLI',true);
 define('WP_PLUGIN_DIR',$pluginDir);define('WPMU_PLUGIN_DIR',$muDir);
@@ -18,7 +18,7 @@ file_put_contents($pluginDir.'/mad4b-example/mad4b-portability.json',json_encode
   'contract'=>'mad4b.plugin-portability-profile.v1','plugin'=>'mad4b-example',
   'company_specific_legacy_mu_replacements'=>[[
     'legacy_file'=>'357-example.php','replacement'=>$layout.'/bridge.php',
-    'reconcile_contract'=>'mad4b.test-owner-v1']],
+    'reconcile_contract'=>'mad4b.test-owner-v1','owner_class'=>'TestLegacyModule']],
 ],JSON_THROW_ON_ERROR));
 require $old;require $new;
 $observer=getenv('MAD4B_OBSERVER_SOURCE_FILE')?:dirname(__DIR__).'/runtime_owner_observer.php';
@@ -26,6 +26,8 @@ if(!is_file($observer))throw new RuntimeException('missing observer');
 $GLOBALS['wp_filter']=[];
 ob_start();require $observer;$first=json_decode(ob_get_clean(),true,512,JSON_THROW_ON_ERROR);
 if($first['relations'][0]['state']!=='OWNER_UNPROVEN')throw new RuntimeException('no hook evidence must not infer owner');
+if(($first['relations'][0]['owner_class_observation']['declared_by']??null)!=='legacy'||$first['relations'][0]['owner_class_observation']['authorizing']!==false)throw new RuntimeException('class-only observation missing or authorizing');
+echo 'PASS class owner observed without hook or authority inference'.PHP_EOL;
 $set=function(bool $legacy,bool $canonical):void {
   $hooks=[];
   if($legacy)$hooks[]=['function'=>['TestLegacyModule','handler']];

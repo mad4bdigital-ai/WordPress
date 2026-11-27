@@ -58,7 +58,7 @@ if (!function_exists('mad4b_company_owner_observe_v1')) {
                 $old=$move['legacy_file']??null;$new=$move['replacement']??null;
                 if (!is_string($old)||!is_string($new)||strlen($new)>240 ||
                     !preg_match('/^[A-Za-z0-9_-]{1,150}\.php$/D',$old) ||
-                    !preg_match('~^(?:src|modules)/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.php$~D',$new) ||
+                    !preg_match('~^(?:src|modules|legacy-mu-tree/shared-product-core/adapters)/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.php$~D',$new) ||
                     array_intersect(['vendor','node_modules','tests','uploads'],explode('/',$new)))
                     throw new RuntimeException('MIGRATION_PATH_INVALID');
                 $oldFile=WPMU_PLUGIN_DIR.'/'.$old;
@@ -95,7 +95,23 @@ if (!function_exists('mad4b_company_owner_observe_v1')) {
                 $state=$legacyHooks && $nativeHooks?'DUAL_HOOK_OWNERS_CONFLICT':
                     ($legacyHooks?'LEGACY_HOOK_OWNER_OBSERVED':
                      ($nativeHooks?'PLUGIN_HOOK_OWNER_OBSERVED':'OWNER_UNPROVEN'));
+                $symbol=$move['owner_class']??null;
+                $symbolObservation=null;
+                if($symbol!==null){
+                    if(!is_string($symbol)||!preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,150}$/D',$symbol))
+                        throw new RuntimeException('OWNER_CLASS_INVALID');
+                    $role='not_loaded';
+                    if(class_exists($symbol,false)){
+                        $f=(new ReflectionClass($symbol))->getFileName();
+                        $actual=is_string($f)?realpath($f):false;
+                        $role=$actual!==false&&$actual===$oldReal?'legacy':
+                            ($actual!==false&&$actual===$newReal?'canonical':'other');
+                    }
+                    $symbolObservation=['class'=>$symbol,'declared_by'=>$role,
+                        'authorizing'=>false,'functional_parity_certified'=>false];
+                }
                 $relations[]=[
+                    'owner_class_observation'=>$symbolObservation,
                     'plugin'=>$plugin,'reconcile_contract'=>(string)($move['reconcile_contract']??''),
                     'legacy_file'=>$old,'replacement'=>$new,
                     'state'=>$state,'legacy'=>$observed['legacy'],'canonical'=>$observed['plugin'],
