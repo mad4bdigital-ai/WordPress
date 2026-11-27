@@ -1,0 +1,20 @@
+{
+  "authorizing": false,
+  "condition_path": "30-hold-no-auto-retry.conf",
+  "condition_result": false,
+  "condition_sha256": "b16ba4276c40bf321b389ba37a19871513e6dce7d0b47af87f3e90ae860c1fd3",
+  "contract": "mad4b.database-router.hold-observation.v1",
+  "historical_index_acceptance": "UNRESOLVED",
+  "hold_present": true,
+  "journal_skipped_attempts_observed": 15,
+  "last_condition_utc": "2026-11-27T20:43:07Z",
+  "last_execution_start_utc": "2026-11-21T12:01:23Z",
+  "mutation_performed": false,
+  "observed_source_head": "ba07c5b0cd",
+  "previous_audit_commit": "273c11a490",
+  "router_fleet_readiness": "READ_TIMEOUT",
+  "router_owner_claim": "MISSING",
+  "runtime_disposition": "HOLD_ENFORCED_BY_EXISTING_SYSTEMD_CONDITION",
+  "service_active": false,
+  "timer_enabled": true
+}
