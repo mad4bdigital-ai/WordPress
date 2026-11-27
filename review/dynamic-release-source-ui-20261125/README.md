@@ -6,3 +6,19 @@ REST/UI candidate: the private GET status route uses the existing administrator 
 Local branch discovery candidate: read actual refs/heads of the original configured repository, bounded to 1000 commits. The worker publishes an unsigned catalog outside the document root under /run, root-owned and group-readable only by www-data. PHP validates freshness, schema and names; the existing private status route carries choices to a native datalist. Refresh never replaces the user's typed branch and never performs selection. Other source kinds retain manual input. A valid existing source request is required for the worker to publish; initial selection remains manual if discovery is unavailable. No live publication or browser acceptance is implied.
 
 Component review candidate: the original full reconciliation actions produce a separate private, nonauthorizing component summary. Its total and plan digest must match the current Host report, and its request and commit must match the current selection and HEAD. Incremental Git changes are separately displayed and never imply that site differences are resolved. The same projection feeds the admin page, GET REST status, and existing Ability. Component grouping uses existing source path families, not a new dependency registry. This is source-only until qualified deployment and authenticated browser acceptance.
+
+## 2026-11-27 — live maintenance notice source alignment
+
+Implementation commit `d989488819` on `fix/local-source-mcp-prepare-reconcile-20261124`. The existing Runtime Components maintenance screen now projects its selected source from `MAD4B_Release_Source_Admission`. Use the current presentation projection where available; otherwise label the legacy Host report as an observed report, not current branch HEAD. Keep the certified Stable update channel distinct. Do not restore the unconditional master-only notice in the selected-source panel or use its Stable pointer as evidence of local branch reconciliation. No install handler, grant, selection permission or signature gate was changed.
+
+Live scope: Tours.dev Staging, Control Plane 0.4.0-rc.128. File: `wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-components-admin-ui.php`.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Live before | `5a41a8732dde0501d0ed99b28e10c08d68a0a1934793124cc810afe87d840af7` |
+| Live after | `cb2e9e57f8fb4b78ea6db73586b9b02c3bb15049d81f9e129e7db39ad22503d9` |
+| Canonical implementation commit file | `9109c31373f33183be6a6c7548b255815557d6078744ecfe548c3b8050496669` |
+
+The remaining file difference is the pre-existing stronger class/callable guard in Git; preserve it when releasing the canonical version. Both contain the same source-notice correction. Live rollback preimage: `/tmp/mad4b-runtime-source-notice-20261127/before/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-components-admin-ui.php` (root-private temporary copy, not a durable backup). Restore only after checking current file identity and later changes.
+
+Acceptance: PHP syntax passed; live PHP invocation of the actual notice renderer displayed Local Git / selected integration branch, NEEDS_RECONCILIATION, 576 differences, report commit `37b845459b37`, and explicit nonauthorizing Stable-channel separation. The original Host worker had returned NEEDS_RECONCILIATION for that report, unsigned; branch HEAD continued to advance afterward. Public HTTP 200. Authenticated browser rendering and automated regression suite were not verified in this cycle. The advanced dynamic MU/worker candidate remains separate from this live notice correction. Do not mark the source report signed or the full release admitted on the basis of this evidence.
