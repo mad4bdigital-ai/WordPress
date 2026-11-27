@@ -91,3 +91,19 @@ vendor patch, select `--native-solution jetsearch.ajax-search-context`.
 The resulting manifest explicitly requires target acceptance of the central
 hook before that package may replace an older patched package.
 Compile-boundary fixes retain their pinned managed-patch mechanism.
+
+### Independent behavior probes
+
+For a reviewed JetEngine candidate archive, run the existing fixture by solution:
+
+```bash
+python3 tools/staging-vendor-fixes/verify.py --probe-archive /path/to/jet-engine.zip --solution jetengine.block-identity
+python3 tools/staging-vendor-fixes/verify.py --probe-archive /path/to/jet-engine.zip --solution jetengine.maps-case-syntax
+```
+
+Use an isolated, network-disabled, unprivileged PHP test environment for candidate
+vendor code. A passing result demonstrates the selected behavior on the tested
+archive, not vendor provenance, full runtime acceptance, or permission to retire
+a managed solution. A missing target or unrelated fixture error remains unresolved.
+The full verification workflow also exercises both probes against the original
+and repaired archives.

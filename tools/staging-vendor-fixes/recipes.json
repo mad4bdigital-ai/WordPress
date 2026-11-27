@@ -9,7 +9,8 @@
       "preferred_delivery": "managed_patch",
       "behavior_contract": "Reject invalid dynamic block identities without breaking valid keys",
       "boundary": "runtime_boundary",
-      "native_extension_path_verified": false
+      "native_extension_path_verified": false,
+      "probe": "jetengine-independent-regression.v1"
     },
     "jetengine.maps-case-syntax": {
       "owner": "mad4b",
@@ -18,7 +19,8 @@
       "preferred_delivery": "managed_patch",
       "behavior_contract": "Preserve Leaflet and Google fall-through without deprecated PHP case syntax",
       "boundary": "compile_boundary",
-      "native_extension_path_verified": false
+      "native_extension_path_verified": false,
+      "probe": "jetengine-independent-regression.v1"
     },
     "elementor.text-dynamic-tag": {
       "owner": "mad4b",

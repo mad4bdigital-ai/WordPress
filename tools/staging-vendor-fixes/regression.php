@@ -16,18 +16,32 @@ function jet_smart_filters() { return $GLOBALS['jsf']; }
 function jet_search_ajax_handlers() { return new class {
     function get_custom_search_query_param() { return 'custom_query'; }
 }; }
+$selected = $argv[2] ?? 'all';
+if (!in_array($selected, ['all','jetengine.block-identity','jetengine.maps-case-syntax'], true)) {
+    throw new InvalidArgumentException('Unknown solution probe');
+}
+if ('all' === $selected || 'jetengine.block-identity' === $selected) {
 require $root . '/jet-engine/includes/components/blocks-views/dynamic-content/manager.php';
 $blocks = (new ReflectionClass('Jet_Engine\\Blocks_Views\\Dynamic_Content\\Manager'))->newInstanceWithoutConstructor();
 foreach ([null, [], new stdClass, true, 1.25] as $key) check(false === $blocks->get_block($key), 'invalid block identity rejected: ' . gettype($key));
 $block = new class { function block_name() { return 'core/paragraph'; } };
 $blocks->register_block($block);
 check($blocks->get_block('core/paragraph') === $block, 'registered block preserved');
+    // Numeric registered keys are valid under the original PHP array contract.
+    $numeric = new class { function block_name() { return 7; } };
+    $blocks->register_block($numeric);
+    check($blocks->get_block(7) === $numeric, 'registered numeric key preserved');
+    if ('all' !== $selected) exit(0);
+}
+if ('all' === $selected || 'jetengine.maps-case-syntax' === $selected) {
 // The vendor uses PHP switch fall-through for Leaflet and Google. Keep the
 // branch order and body unchanged while removing the deprecated separator.
 $maps = file_get_contents($root . '/jet-engine/includes/modules/maps-listings/inc/blocks-types/maps-listings.php');
 check(1 === preg_match("/case 'leaflet':\\s*case 'google':/", $maps), 'map provider fall-through preserved with colon separator');
 check(false === strpos($maps, "case 'leaflet';"), 'deprecated Leaflet case separator removed');
 
+    if ('all' !== $selected) exit(0);
+}
 require $root . '/elementor/core/dynamic-tags/manager.php';
 $tags = (new ReflectionClass('Elementor\\Core\\DynamicTags\\Manager'))->newInstanceWithoutConstructor();
 $tag = '[elementor-tag id="one" name="test" settings="%7B%7D"]';
