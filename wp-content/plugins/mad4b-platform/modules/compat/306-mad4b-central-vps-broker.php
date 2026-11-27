@@ -37,6 +37,12 @@ final class MAD4B_Central_VPS_Broker_V1 {
             || ($grant['operation']??'')!==($request['operation']??'')
             || (isset($grant['expires_epoch']) && (int)$grant['expires_epoch']<=time()))
             return self::deny('grant_not_active',409);
+        // Preserve the typed operation/format boundary for dispatch and claim.
+        $hostAnchorOperation=in_array(($request['operation']??null),[
+            'company.host-authority.anchor.issue',
+            'company.host-authority.anchor.revoke'],true);
+        if ($hostAnchorOperation!== (($request['command_format']??null)==='host.anchor.ref.v2'))
+            return self::deny('host_anchor_v2_operation_format_mismatch',403);
         if (($request['grant_mode']??'one_time')==='persistent') {
             $transport=get_option(MAD4B_Central_SSH_Command_Intake_V1::TRANSPORT_PREFIX.
                 (string)($request['transport_id']??''),false);

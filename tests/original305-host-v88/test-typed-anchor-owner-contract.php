@@ -9,7 +9,11 @@ define('WPMU_PLUGIN_DIR','/source/wp-content/mu-plugins');
 define('MAD4B_MU_MODULAR_LOADER_BOOTED',true);
 function add_action(...$args){return true;}
 function do_action(...$args){return true;}
-function get_option($key,$default=false){return $default;}
+$GLOBALS['fixture_options']=[];
+function get_option($key,$default=false){return $GLOBALS['fixture_options'][$key]??$default;}
+final class WP_Error {
+    public function __construct(public string $code,public string $message,public array $data){}
+}
 function wp_json_encode($value,$flags=0){return json_encode($value,$flags);}
 require_once '/source/wp-content/plugins/mad4b-platform/modules/integrations/344-mad4b-original-native-operation-providers.php';
 require_once '/source/wp-content/plugins/mad4b-platform/modules/compat/305-mad4b-central-ssh-command-intake.php';
@@ -120,6 +124,37 @@ $revokeFields=$broker::original_host_v2_job_projection($revokeSource);
 eq(is_array($revokeFields),true,'Original306 revoke job projection');
 eq($revokeFields['operation_id'],$names[1],'Revoke operation drift');
 
+// The shared Broker reader is also used during claim revalidation.
+ // All options below are isolated in-memory records, never live grants.
+$read=new ReflectionMethod($broker,'fields');
+$id=str_repeat('1',32);
+$gid=str_repeat('2',32);
+$company='fixture-company';
+$reqKey=$method::REQUEST_PREFIX.$id;
+$grantKey=$method::PREFIX.$gid;
+$baseRequest=['company'=>$company,'status'=>'ADMITTED_PENDING_INDEPENDENT_HOST_AUTHORITY',
+ 'execution_performed'=>false,'expires_epoch'=>time()+120,'grant_id'=>$gid,
+ 'central_principal_id'=>1,'grant_mode'=>'one_time'];
+$baseGrant=['state'=>'CENTRAL_OPERATION_SCOPE_GRANTED','company'=>$company,
+ 'central_principal_id'=>1];
+foreach ([
+ [$names[0],'wpcli.argv.json.v1'],
+ [$names[1],'maintenance.shell.text.v1'],
+ ['company.remote.wpcli.full','host.anchor.ref.v2'],
+ ['maintenance.shell','host.anchor.ref.v2'],
+] as [$operation,$format]) {
+    $GLOBALS['fixture_options'][$reqKey]=$baseRequest+['operation'=>$operation,'command_format'=>$format];
+    $GLOBALS['fixture_options'][$grantKey]=$baseGrant+['operation'=>$operation];
+    $error=$read->invoke(null,$company,$id);
+    eq($error->code,'mad4b_broker_host_anchor_v2_operation_format_mismatch',
+       'Crossed operation/format must fail before other admission checks');
+}
+$GLOBALS['fixture_options'][$reqKey]=$baseRequest+['operation'=>'company.remote.wpcli.full',
+    'command_format'=>'wpcli.argv.json.v1'];
+$GLOBALS['fixture_options'][$grantKey]=$baseGrant+['operation'=>'company.remote.wpcli.full'];
+eq($read->invoke(null,$company,$id)->code,'mad4b_broker_company_policy_missing',
+   'Normal WordPress operation continues to existing policy');
+$GLOBALS['fixture_options']=[];
 echo json_encode([
  'state'=>'PASS',
  'checks'=>$checks,
