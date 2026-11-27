@@ -18,3 +18,17 @@ MU owner only as part of the same qualified release, confirm one owner per
 symbol/hook on both sites. Re-certify native AJAX parity and browser viewports;
 verify pricing decision receipts and that no amounts or bookings changed.
 Do not treat isolated fixture acceptance as live release authorization.
+
+## Scoped code admission and tenant defaults
+
+The Platform profile declares only the Adaptive Policy owner module; its
+activation policy explicitly excludes whole-plugin source cloning. The native
+registry is a separate MU catalog component. Neither declaration is a grant.
+The existing owner fence blocks source migration while its old MU owner exists.
+A tenant without the legacy file is a restoration candidate, not an observed
+active owner. Preserve exact effective legacy settings through the existing
+authorized tenant settings writer and verify readback before owner retirement.
+If the option is absent, absence alone is not semantic parity: legacy default
+800/1100px and three desktop rows differ from registry fallback 900/900px and
+two rows. Do not use company names, environment, or Commerce mode to infer
+defaults, and never copy the central tenant's defaults into another tenant.

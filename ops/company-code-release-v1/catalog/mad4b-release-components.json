@@ -80,6 +80,22 @@
         "readonly-price-presentation",
         "adaptive-policy-projection"
       ]
+    },
+    {
+      "id": "mad4b-platform-adaptive-policy-owner",
+      "files": [
+        "wp-content/plugins/mad4b-platform/mad4b-portability.json",
+        "wp-content/plugins/mad4b-platform/modules/operations/company-adaptive-policy-v1.php"
+      ],
+      "capabilities": [
+        "company-adaptive-policy-owner"
+      ]
+    },
+    {
+      "id": "mad4b-company-policy-registry",
+      "files": [
+        "wp-content/mu-plugins/mad4b-company-policy-registry-v2.php"
+      ]
     }
   ]
 }
