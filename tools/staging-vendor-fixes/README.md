@@ -145,3 +145,19 @@ subsets in each file. Regenerate the reviewed evidence with
 review reject stale profiles. Shared files retain other managed solutions.
 The Company Manager uses the same profiles to recommend only affected solution
 work; an unknown digest requests a behavioral review, not a blind rewrite.
+
+### Selective candidate and exact rollback
+
+`build.py --source wp-content/plugins --plugin jet-smart-filters --selective-archive /path/to/reviewed-target.zip --select-solution jetsmartfilters.sort-type --output /tmp/unique-review`
+
+The overlay contains only changed files; the rollback ZIP contains their exact
+preimages. Other managed solutions in shared files remain intact. A repeated
+selection produces an empty overlay when the requested solution is already
+present. The provider version is not changed, and unreviewed target bytes
+are rejected. This is a source-side candidate, not an installation command.
+The existing company code-release executor currently limits its permitted
+plugin targets to registered first-party components; vendor overlay admission
+requires a separately qualified provider route, not expansion of that boundary.
+
+
+Use `verify.py --source wp-content/plugins --probe-archive /path/to/reviewed-target.zip --selective-directory /tmp/unique-review --selective-provider jet-smart-filters --select-solution jetsmartfilters.sort-type` in the isolated test environment. Verification regenerates the candidate, checks before/after hashes, reconstructs a copy, verifies unchanged bytes, replays rollback preimages and tests both the requested and preserved solution behavior. It does not execute a live transaction.

@@ -90,6 +90,59 @@ def probe_solution_archive(archive_path, solution_id, php):
         return dict(report,state='behavior_contract_passed',reason='isolated_candidate_probe_passed',assertions=assertions)
 
 
+def verify_selective_candidate(source, target_archive, candidate_dir, provider, requested, php):
+    """Replay the original deterministic planner and test a reconstructed copy.
+
+    No live writes. Rollback verification is against exact observed file bytes,
+    not an assertion that a production transaction or browser test succeeded.
+    """
+    import copy
+    recipes=json.loads(builder.CATALOG_PATH.read_text())
+    candidate_dir=Path(candidate_dir)
+    with tempfile.TemporaryDirectory(prefix='mad4b-selective-verification-') as scratch:
+        base=Path(scratch); snapshot=base/'target.zip'
+        if Path(target_archive).stat().st_size>512*1024*1024:
+            raise ValueError('target archive budget exceeded')
+        snapshot.write_bytes(Path(target_archive).read_bytes())
+        expected=builder.selective_candidate(source,snapshot,base/'expected',recipes,provider,requested)
+        manifest=json.loads((candidate_dir/'manifest.json').read_text())
+        if manifest!=expected:raise ValueError('selective manifest mismatch')
+        for name,key in [('overlay.zip','overlay_sha256'),('rollback.zip','rollback_sha256')]:
+            if (candidate_dir/name).stat().st_size!=(base/'expected'/name).stat().st_size or builder.sha((candidate_dir/name).read_bytes())!=expected[key]:
+                raise ValueError('selective bundle digest mismatch')
+        with zipfile.ZipFile(snapshot) as z, zipfile.ZipFile(base/'expected'/'overlay.zip') as overlay, zipfile.ZipFile(base/'expected'/'rollback.zip') as rollback:
+            rows={r['path']:r for r in expected['files']}
+            targets={}
+            for rel,row in rows.items():
+                matches=[n for n in z.namelist() if n in (rel,provider+'/'+rel)]
+                if len(matches)!=1:raise ValueError('selective target mismatch')
+                name=matches[0];old=z.read(name);new=overlay.read(provider+'/'+rel)
+                if builder.sha(old)!=row['before_sha256'] or builder.sha(new)!=row['after_sha256'] or rollback.read(provider+'/'+rel)!=old:
+                    raise ValueError('selective before/after/rollback mismatch')
+                targets[name]=new
+            reconstructed=base/'reconstructed.zip'
+            with zipfile.ZipFile(reconstructed,'w',compression=zipfile.ZIP_DEFLATED) as out:
+                for item in z.infolist():
+                    out.writestr(copy.copy(item),targets[item.filename] if item.filename in targets else z.read(item))
+            with zipfile.ZipFile(reconstructed) as after:
+                for item in z.infolist():
+                    name=item.filename
+                    if after.read(name)!=(targets[name] if name in targets else z.read(name)):
+                        raise ValueError('unselected file changed')
+                    restored=rollback.read(provider+'/'+name.removeprefix(provider+'/')) if name in targets else after.read(name)
+                    if restored!=z.read(name):raise ValueError('rollback replay mismatch')
+        ids=set(requested)
+        for row in expected['files']:ids.update(row['preserved_solution_ids'])
+        probes=[probe_solution_archive(reconstructed,sid,php) for sid in sorted(ids)]
+        passed=all(p['state']=='behavior_contract_passed' for p in probes)
+        return {'contract':'mad4b.managed-solution-selective-verification.v1',
+                'manifest_sha256':builder.sha((candidate_dir/'manifest.json').read_bytes()),
+                'observed_archive_sha256':expected['observed_archive_sha256'],'changed_count':expected['changed_count'],
+                'untouched_file_contents_verified':True,'rollback_replay_verified':True,'probes':probes,
+                'state':'ISOLATED_ACCEPTANCE_PASSED' if passed else 'ISOLATED_ACCEPTANCE_FAILED',
+                'site_identity_verified':False,'runtime_acceptance_verified':False,'execution_authorized':False,'installed':False}
+
+
 def plan_solution_lifecycle(source, provider, archive_path, php):
     """Plan from observed candidate behavior, not version numbers or caller verdicts."""
     recipes=json.loads(builder.CATALOG_PATH.read_text())
@@ -251,9 +304,19 @@ if __name__ == '__main__':
     parser.add_argument('--php', default='php')
     parser.add_argument('--probe-archive')
     parser.add_argument('--solution')
+    parser.add_argument('--selective-directory', help='Verify a selective candidate from a reviewed target snapshot')
+    parser.add_argument('--selective-provider')
+    parser.add_argument('--select-solution', action='append', default=[])
     parser.add_argument('--lifecycle-provider', help='Project all managed solutions for a reviewed provider archive')
     args = parser.parse_args()
-    if args.lifecycle_provider:
+    if args.selective_directory or args.selective_provider or args.select_solution:
+        if not args.selective_directory or not args.selective_provider or not args.select_solution or not args.probe_archive or args.lifecycle_provider or args.solution:
+            parser.error('selective verification requires directory, provider, solution and probe archive')
+        result=verify_selective_candidate(args.source,args.probe_archive,args.selective_directory,args.selective_provider,args.select_solution,args.php)
+        print(json.dumps(result,indent=2))
+        if result['state']!='ISOLATED_ACCEPTANCE_PASSED':
+            raise SystemExit(2)
+    elif args.lifecycle_provider:
         if not args.probe_archive or args.solution:
             parser.error('lifecycle requires --probe-archive and no --solution')
         print(json.dumps(plan_solution_lifecycle(args.source,args.lifecycle_provider,args.probe_archive,args.php),indent=2))

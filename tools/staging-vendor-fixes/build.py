@@ -172,6 +172,86 @@ def review_installed_files(source, recipes, plugin, observation):
             'read_only': True, 'authorizing': False, 'mutation_performed': False}
 
 
+def selective_candidate(source, target_archive, output, recipes, plugin, requested):
+    """Build a review-only overlay and rollback from an exact observed archive.
+
+    Existing solutions are preserved, unknown bytes fail closed. No live paths,
+    target credentials, release grants or plugin installation are accepted.
+    """
+    catalog=solution_catalog(recipes)
+    requested=set(requested)
+    if not requested or any(sid not in catalog or catalog[sid]['provider']!=plugin
+                            or catalog[sid]['preferred_delivery']!='managed_patch' for sid in requested):
+        raise ValueError('only declared managed patch solutions may be selected')
+    profiles=verify_implementation_profiles(source,recipes,plugin)
+    patches=[p for p in recipes['patches'] if p['plugin']==plugin]
+    archive_path=Path(target_archive)
+    if archive_path.stat().st_size>512*1024*1024:
+        raise ValueError('target archive budget exceeded')
+    snapshot=archive_path.read_bytes()
+    import io
+    with zipfile.ZipFile(io.BytesIO(snapshot)) as z:
+        infos=z.infolist();names=[i.filename for i in infos]
+        if len(names)!=len(set(names)) or len(names)>25000 or sum(i.file_size for i in infos)>512*1024*1024:
+            raise ValueError('target archive invalid or oversized')
+        for item in infos:
+            path=PurePosixPath(item.filename)
+            if path.is_absolute() or '..' in path.parts or '\\' in item.filename or stat.S_ISLNK(item.external_attr>>16):
+                raise ValueError('unsafe target archive entry')
+        headers=[n for n in names if n in (plugin+'.php',plugin+'/'+plugin+'.php')]
+        if len(headers)!=1:raise ValueError('exact target provider header required')
+        header=z.getinfo(headers[0])
+        if header.file_size>4194304 or (header.external_attr>>16)&0o170000 not in (0,0o100000):
+            raise ValueError('invalid provider header')
+        versions=re.findall(rb'^\s*\*?\s*Version:\s*([^\s]+)',z.read(header)[:8192],re.M|re.I)
+        if len(versions)!=1 or not re.fullmatch(rb'[A-Za-z0-9.+_-]{1,80}',versions[0]):
+            raise ValueError('exact target version required')
+        changes=[];payload={};rollback={}
+        source_snapshot=(Path(source)/(plugin+'.zip')).read_bytes()
+        if sha(source_snapshot)!=recipes['archives'][plugin]:
+            raise ValueError('input archive drift: '+plugin)
+        with zipfile.ZipFile(io.BytesIO(source_snapshot)) as original:
+            for entry in sorted({p['entry'] for p in patches if p['solution_id'] in requested}):
+                relative=entry.removeprefix(plugin+'/')
+                matches=[n for n in names if n in (relative,plugin+'/'+relative)]
+                if len(matches)!=1:raise ValueError('target file missing or ambiguous: '+relative)
+                info=z.getinfo(matches[0])
+                if info.file_size>4194304 or (info.external_attr>>16)&0o170000 not in (0,0o100000):
+                    raise ValueError('target not bounded regular file')
+                before=z.read(info);digest=sha(before)
+                variants=profiles[relative]
+                if digest not in variants:raise ValueError('unreviewed target implementation: '+relative)
+                present=set(variants[digest])
+                local=[p for p in patches if p['entry']==entry]
+                desired=present|{p['solution_id'] for p in local if p['solution_id'] in requested}
+                rebuilt=apply_pinned_recipes({entry:original.read(entry)},[p for p in local if p['solution_id'] in desired])[entry]
+                if variants.get(sha(rebuilt))!=sorted(desired):raise ValueError('output implementation mismatch')
+                if before==rebuilt:continue
+                payload[relative]=rebuilt;rollback[relative]=before
+                changes.append({'path':relative,'before_sha256':digest,'after_sha256':sha(rebuilt),
+                                'preserved_solution_ids':sorted(present),'added_solution_ids':sorted(desired-present)})
+    # Only reviewed relative paths from the central catalog enter these bundles.
+    output=Path(output)
+    if output.exists():raise ValueError('selective output must be a new directory')
+    output.mkdir(parents=True)
+    def emit(name,files):
+        path=output/name
+        with zipfile.ZipFile(path,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+            for rel,data in sorted(files.items()):
+                info=zipfile.ZipInfo(plugin+'/'+rel,date_time=(2026,10,19,0,0,0))
+                info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o100644<<16
+                z.writestr(info,data)
+        return sha(path.read_bytes())
+    manifest={'contract':'mad4b.managed-solution-selective-candidate.v1','provider':plugin,
+              'observed_archive_sha256':sha(snapshot),'observed_version':versions[0].decode('ascii'),
+              'requested_solution_ids':sorted(requested),'files':changes,'changed_count':len(changes),
+              'overlay_sha256':emit('overlay.zip',payload),'rollback_sha256':emit('rollback.zip',rollback),
+              'catalog_sha256':sha(CATALOG_PATH.read_bytes()),'site_identity_verified':False,
+              'runtime_acceptance_verified':False,'execution_authorized':False,'installed':False}
+    (output/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+    return manifest
+
+
 def build(source, output, recipes, *, native_solution_ids=()):
     if recipes.get('contract') != 'mad4b.staging-vendor-repair-recipes.v1':
         raise ValueError('unknown repair recipe contract')
@@ -248,13 +328,19 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', required=True)
     parser.add_argument('--output')
+    parser.add_argument('--selective-archive', help='Reviewed target snapshot archive, never a live directory')
+    parser.add_argument('--select-solution', action='append', default=[])
     parser.add_argument('--implementation-profiles', action='store_true', help='Emit derived implementation profiles for review')
     parser.add_argument('--review-installed', help='Read-only JSON observation file')
     parser.add_argument('--plugin', help='Exact recipe provider for installed review')
     parser.add_argument('--native-solution', action='append', default=[], help='Review-only package build selecting a centrally delivered hook; requires target acceptance')
     args = parser.parse_args()
     config = json.loads(CATALOG_PATH.read_text())
-    if args.implementation_profiles:
+    if args.selective_archive or args.select_solution:
+        if not args.selective_archive or not args.select_solution or not args.plugin or not args.output or args.review_installed or args.implementation_profiles or args.native_solution:
+            parser.error('selective build requires archive, solution, plugin and output only')
+        print(json.dumps(selective_candidate(args.source,args.selective_archive,args.output,config,args.plugin,args.select_solution),indent=2))
+    elif args.implementation_profiles:
         if args.output or args.review_installed or args.plugin or args.native_solution:
             parser.error('implementation profile generation takes only --source')
         print(json.dumps({plugin:implementation_profiles(args.source,config,plugin) for plugin in sorted(config['archives'])},indent=2))
