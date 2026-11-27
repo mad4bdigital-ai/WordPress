@@ -1,0 +1,3 @@
+# Shared itinerary transport discovery and direction recovery
+
+Restore the two original live PHP providers and their exact observed JS dependency. Replace tenant-local transport mode term IDs with canonical transportation-types root slug resolution, add boat filtering, align Program editor authorization with edit_term, and enqueue only when the original asset exists. Seven isolated PHP and six JS assertions passed; PHP lint passed. No actual browser, transport cost calculation, availability or live deployment certification. Existing shared scope selection is bounded and retains prior choices for review. Historical Git object lineage not verified; original and candidate hashes recorded.
