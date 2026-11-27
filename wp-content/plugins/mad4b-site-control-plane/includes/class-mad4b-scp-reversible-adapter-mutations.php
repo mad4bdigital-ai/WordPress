@@ -205,6 +205,16 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 				'target_sha256'=>hash('sha256',(string)$before['target_id']),
 			) )
 			: $readback_call();
+        $nativeCustom=$adapter instanceof MAD4B_SCP_JetEngine_Adapter&&$ability_name==='jetengine/update-post-meta'&&is_array($storage_preimage)&&($storage_preimage['storage']??null)==='jetengine_custom_post_meta';
+        if($nativeCustom){
+            $code=self::native_completion_error($mutation_id,$before,$before_hash,$rollback_json,$storage_preimage,$input,$after_state);
+            if($code!==null){
+                $error=new WP_Error($code,'Native scalar completion requires reconciliation.',['reconciliation_required'=>true,'blind_retry_allowed'=>false]);
+                $failure=self::finalize_provider_failure($adapter,$ability_name,$provider,$mutation_id,$before,$before_hash,$error,$code);
+                if(is_wp_error($failure)&&$failure->get_error_code()==='mad4b_mutation_journal_recovery_required')$journal_scope_uncertain=true;
+                return $failure;
+            }
+        }
 		if ( is_wp_error( $after_state ) ) {
 			if ( 1 !== self::update_record( $mutation_id, array( 'status' => 'verification_failed', 'error_code' => $after_state->get_error_code(), 'verification_code' => 'readback_failed' ) ) ) { $journal_scope_uncertain = true; return self::journal_recovery_error( $mutation_id, 'Provider readback could not be finalized.' ); }
 			$error = new WP_Error( 'mad4b_reversible_readback_failed', 'Provider write completed but reversible readback failed.', array( 'provider_error' => $after_state->get_error_code() ) );
@@ -216,7 +226,13 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 			return self::attach_failure_evidence( $error, self::failure_evidence( $mutation_id, $ability_name, $provider, $before, $before_hash, '', 'verification_failed', false ) );
 		}
 		$after_hash = self::state_hash( $after_state );
-		if ( 1 !== self::update_record( $mutation_id, array( 'status' => 'verified', 'after_sha256' => $after_hash, 'verification_code' => 'provider_readback_recorded', 'error_code' => '' ) ) ) {
+        $finalChanges=['status'=>'verified','after_sha256'=>$after_hash,'verification_code'=>'provider_readback_recorded','error_code'=>''];
+        if($nativeCustom){
+            $finalChanges['updated_at']=gmdate('Y-m-d H:i:s');
+            $stage=$before['state']['value']===$input['value']?'native_hooks_not_required':'native_hooks_returned';
+            $finalized=$wpdb->update($t['mutations'],$finalChanges,['mutation_id'=>$mutation_id,'status'=>'executing','verification_code'=>$stage,'before_sha256'=>$before_hash,'after_sha256'=>'','rollback_payload_sha256'=>hash('sha256',$rollback_json),'error_code'=>'']);
+        }else $finalized=self::update_record($mutation_id,$finalChanges);
+        if(1!==$finalized){
 			$journal_scope_uncertain = true;
 			MAD4B_SCP_Audit::record( 'mad4b/reversible-adapter-journal-recovery', array( 'mutation_id' => $mutation_id, 'ability' => $ability_name, 'adapter' => $adapter->id(), 'after_sha256' => $after_hash ), 'failure' );
 			return new WP_Error( 'mad4b_mutation_journal_recovery_required', 'Provider write was observed, but its verification journal could not be persisted. Manual reconciliation required; blind retry denied.', array( 'mutation_id' => $mutation_id, 'observed_after_sha256' => $after_hash, 'recovery_required' => true, 'blind_retry_allowed' => false ) );
@@ -242,6 +258,26 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 			if ( null !== $scope ) $adapter->release_reversible_scope( $scope );
 		}
 	}
+
+    /** Validation within the original executing path only; never resumes or closes a historical journal. */
+    private static function native_completion_error(string $mutation,array $before,string $beforeHash,string $rollback,array $preimage,array $input,$after):?string {
+        $value=$input['value']??null;$id=$before['target']['post_id']??null;$field=$before['target']['field']??null;
+        $row=MAD4B_SCP_Mutation_Manager::get($mutation);
+        $stage=($before['state']['value']??null)===$value?'native_hooks_not_required':'native_hooks_returned';
+        if(!is_string($value)||!is_int($id)||!is_string($field)||!is_array($row)||($row['status']??null)!=='executing'||
+            ($row['verification_code']??null)!==$stage||($row['after_sha256']??null)!==''||($row['error_code']??null)!==''||
+            ($row['before_sha256']??null)!==$beforeHash||($row['rollback_payload_sha256']??null)!==hash('sha256',$rollback)||
+            ($row['target_id']??null)!==($before['target_id']??null)||($row['ability_name']??null)!=='jetengine/update-post-meta')
+            return 'mad4b_jetengine_native_effect_checkpoint_uncertain';
+        if(!is_array($after))return 'mad4b_jetengine_native_postcommit_uncertain';
+        if($after!==['exists'=>true,'value'=>$value])return 'mad4b_jetengine_native_postcommit_changed';
+        $read=MAD4B_SCP_Resource_Registry::observe_native_field_parity($id,$field);
+        if(($read['state']??null)!=='SCALAR_VALUE_MATCH'||($read['storage']??null)!=='jetengine_custom_post_meta'||
+            ($read['resource_identity_sha256']??null)!==($preimage['resource_identity_sha256']??null)||
+            ($read['storage_row_identity_sha256']??null)!==($preimage['storage_row_identity_sha256']??null)||
+            ($read['native_state_sha256']??null)!==self::state_hash($after))return 'mad4b_jetengine_native_postcommit_uncertain';
+        return null;
+    }
 
 	/** Compare a recorded verified result against the original native reader.
 	 * This never invokes restore, grants or changes mutation state. */

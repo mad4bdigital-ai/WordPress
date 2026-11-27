@@ -1605,6 +1605,20 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  check(!$step('native_hooks_not_required')&&$step('native_hooks_returned')&&$outside()['verification_code']==='native_hooks_returned','effect checkpoint refuses inconsistent branch and records return');
  $record=MAD4B_SCP_Mutation_Manager::get($mid);
  check($record['status']==='executing'&&$record['after_sha256']===''&&!MAD4B_SCP_Reversible_Adapter_Mutations::can_undo_record($record),'effect checkpoints never mint verified status or undo evidence');
+ // The final reader must agree with the exact requested native value and
+ // terminal effect checkpoint, not merely return an arbitrary state object.
+ $db->reset_found_items_cache();wp_cache_delete($storage->get_cache_key($tour),'jet_engine_custom_tables');
+ $after=$nativeAdapter->read_reversible_state($nativeAbility,$saved['target']);
+ $completion=new ReflectionMethod('MAD4B_SCP_Reversible_Adapter_Mutations','native_completion_error');
+ $validateCompletion=static fn($state,$preimage=null)=>$completion->invoke(null,$mid,$saved,$beforeHash,$payload,$preimage??$storagePreimage,$candidateInput,$state);
+ check($validateCompletion($after)===null,'native completion accepts exact physical logical readback and terminal checkpoint');
+ check($validateCompletion(['exists'=>true,'value'=>'different fixture value'])==='mad4b_jetengine_native_postcommit_changed','native completion rejects different final provider value');
+ check($validateCompletion(new WP_Error('fixture_readback_failed'))==='mad4b_jetengine_native_postcommit_uncertain','native completion rejects unavailable final readback');
+ $wrongPreimage=$storagePreimage;$wrongPreimage['storage_row_identity_sha256']=str_repeat('f',64);
+ check($validateCompletion($after,$wrongPreimage)==='mad4b_jetengine_native_postcommit_uncertain','native completion rejects mismatched storage row');
+ check($wpdb->update($mutations,['verification_code'=>'native_hooks_entered'],['mutation_id'=>$mid])===1,'fixture simulates incomplete effect checkpoint');
+ check($validateCompletion($after)==='mad4b_jetengine_native_effect_checkpoint_uncertain','native completion rejects incomplete hook checkpoint');
+ check($wpdb->update($mutations,['verification_code'=>'native_hooks_returned'],['mutation_id'=>$mid])===1,'fixture restores terminal effect checkpoint');
  $reviewEffect=static fn()=>MAD4B_SCP_Dynamic_Recovery::review_native_effect_checkpoint($mid);
  $observed=$reviewEffect();
  check($observed['state']==='LOCAL_CHECKPOINT_OBSERVED'&&$observed['checkpoint']==='native_hooks_returned'&&$observed['review_next']==='review_readback_and_effects','dynamic recovery observes original local checkpoint');
