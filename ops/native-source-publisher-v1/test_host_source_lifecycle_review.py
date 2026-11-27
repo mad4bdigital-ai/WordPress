@@ -126,3 +126,20 @@ class LifecycleReview(unittest.TestCase):
         self.assertEqual(a['reviews'],[])
         self.assertTrue(b['manifest_scope_complete'])
         self.assertFalse(b['publication_authorized'])
+
+    def test_worker_create_directory_contract_is_visible_without_mutation(self):
+        target,sha,names=self.component_fixture()
+        target.chmod(0o750)
+        with patch.object(lifecycle,'PREFLIGHT_WORKER_ROOT',target),patch.object(lifecycle,'PREFLIGHT_WORKER_FILES',frozenset(names)):
+            b=components.component_catalog(self.catalog,sha)['components'][-1]
+            c=b['execution_preconditions']
+            self.assertEqual(c['target_directory_mode'],0o750)
+            self.assertIn('CREATE_DIRECTORY_NOT_ROOT_PRIVATE',c['blockers'])
+            self.assertIn('CREATE_FORMAT_NOT_QUALIFIED',c['blockers'])
+            self.assertFalse(c['execution_authorized'])
+            self.assertEqual(target.stat().st_mode&0o777,0o750)
+            target.chmod(0o700)
+            c=components.component_catalog(self.catalog,sha)['components'][-1]['execution_preconditions']
+            self.assertNotIn('CREATE_DIRECTORY_NOT_ROOT_PRIVATE',c['blockers'])
+            self.assertIn('OWNER_ROOT_NOT_ADMITTED_V1',c['blockers'])
+            self.assertFalse(c['execution_authorized'])

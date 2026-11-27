@@ -1,5 +1,5 @@
 """Read-only component inventory adapter for the original lifecycle review."""
-import ast,json,re,subprocess
+import ast,json,re,stat,subprocess
 from pathlib import Path
 import native_host_source_ownership as original
 import host_source_lifecycle_review as lifecycle
@@ -11,6 +11,28 @@ def git_review_bytes(repo,commit,source):
     if len(data)>original.MAX_BYTES or original.digest(data)!=digest:
         raise ValueError('COMPONENT_SOURCE_BYTES_DRIFT')
     return data
+
+def worker_execution_preconditions(candidate):
+    """Explain compatibility with existing primitives, never admit execution."""
+    root=Path(candidate['target_root'])
+    original.root_owned(root,file=False)
+    mode=stat.S_IMODE(root.stat().st_mode)
+    blockers=set()
+    rows=[]
+    for item in candidate['files']:
+        if item['action']=='UNCHANGED':continue
+        name=item['target']; reasons=set(item['blockers'])
+        if item['action']=='CREATE':
+            if mode&0o077:reasons.add('CREATE_DIRECTORY_NOT_ROOT_PRIVATE')
+            if not name.endswith('.py'):reasons.add('CREATE_FORMAT_NOT_QUALIFIED')
+        elif not name.endswith(('.py','.sh')):
+            reasons.add('ORIGINAL_REPLACE_VALIDATOR_NOT_QUALIFIED')
+        blockers.update(reasons)
+        rows.append({'target':name,'action':item['action'],'blockers':sorted(reasons)})
+    return {'contract':'mad4b.host-worker-execution-preconditions-review.v1',
+            'target_directory_mode':mode,'files':rows,'blockers':sorted(blockers),
+            'original_authority_verified':False,'execution_authorized':False,
+            'read_only':True}
 
 def component_catalog(catalog,commit):
     """Derive review groups from original owner claims and the existing worker manifest.
@@ -80,7 +102,8 @@ def component_catalog(catalog,commit):
                    'local_python_imports':dependencies,
                    'missing_local_dependencies':sorted({d for ds in dependencies.values() for d in ds if d not in files}),
                    'manifest_scope_complete':not unknown and not omitted,
-                   'reviews':[candidate],'publication_authorized':False})
+                   'reviews':[candidate],'execution_preconditions':worker_execution_preconditions(candidate),
+                   'publication_authorized':False})
     result={'contract':'mad4b.host-component-lifecycle-catalog-review.v1','git_commit':commit,
             'owner_catalog_sha256':original.digest(original.canon(catalog)),
             'components':groups,'read_only':True,'publication_authorized':False,
