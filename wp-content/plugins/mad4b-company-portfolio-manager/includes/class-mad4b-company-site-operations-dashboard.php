@@ -7,6 +7,7 @@ final class MAD4B_Company_Site_Operations_Dashboard_V1 {
     private const LABELS=[
         'site.binding.inspect'=>['Site binding','Verify the site UUID, hostname, environment and deployment binding.','Verify binding'],
         'site.runtime.inspect'=>['Runtime capabilities','Inspect site binding, Control Plane and Readiness capability without scanning images or content.','Inspect runtime'],
+        'site.catalog.inspect'=>['Federated Control Plane Manager','Discover the exact site catalog and native alert counts. Existing reconciliation tools remain separate.','Refresh remote catalog'],
         'site.authority.inspect'=>['Authority Management','Read registered Agent, Grant, Runtime Gates and Approval providers on this exact site. No permissions are changed.','Inspect authority'],
         'site.content.inspect'=>['Content & Brand Core','Check source-loop integrity, neutral demo policy, Brand Core approvals and publication readiness for this exact company/site.','Inspect content'],
         'site.readiness.run'=>['Content Readiness','Run the site-owned readiness workflow when due and authorized.','Request readiness'],
@@ -22,6 +23,7 @@ final class MAD4B_Company_Site_Operations_Dashboard_V1 {
         'PRESENTATION_VERIFIED'=>'Fresh presentation evidence available',
         'RUNTIME_INSPECTED'=>'Site operational capabilities verified without content scanning',
         'AUTHORITY_INSPECTED'=>'Original authority providers inspected; availability is not authorization',
+        'CATALOG_INSPECTED'=>'Exact-site catalog observed; registration is not execution authority',
         'PRESENTATION_EVIDENCE_NOT_VERIFIED'=>'Remote Presentation Integrity evidence is unavailable or stale',
         'READINESS_COMPLETED'=>'Readiness scan completed',
         'READINESS_NOT_DUE'=>'Readiness has already run within its scheduling window',
@@ -85,7 +87,8 @@ final class MAD4B_Company_Site_Operations_Dashboard_V1 {
         $filtered=[];$latest=[];$counts=['queued'=>0,'completed'=>0,'attention'=>0];
         foreach($stored as $request_id=>$item){
             if(!is_array($item)||($item['company_code']??'')!==$company
-                ||($item['environment']??'')!==$environment||($item['site_uuid']??'')!==$plan['site_uuid'])continue;
+                ||($item['environment']??'')!==$environment||($item['site_uuid']??'')!==$plan['site_uuid']
+                ||($item['canonical_origin']??'')!==$plan['canonical_origin'])continue;
             $state=self::state($item);
             $record=[
                 'request_id'=>$request_id,'operation'=>(string)($item['operation']??''),'state'=>$state,
@@ -220,6 +223,23 @@ final class MAD4B_Company_Site_Operations_Dashboard_V1 {
             echo '<header><h3>'.esc_html($labels[0]).'</h3><span class="mad4b-so-current-state">'.($row?self::pill($status):'<span class="mad4b-so-pill mad4b-so-pill--unknown">Not checked</span>').'</span></header>';
             echo '<p class="mad4b-so-operation-desc">'.esc_html($labels[1]).'</p>';
             echo '<p class="mad4b-so-guide">'.esc_html($row?$row['guidance']:'Choose this operation to request its first exact-target readback.').'</p>';
+            if($operation==='site.catalog.inspect'){
+                $catalog=MAD4B_Company_Site_Operations_V1::catalog_inspection(['company'=>$company,'environment'=>$environment,'limit'=>1]);
+                if(is_array($catalog)&&$catalog['registered_count']!==null){
+                    echo '<div class="mad4b-so-operation-meta">';
+                    foreach(['registered_count'=>'Registered abilities','candidate_count'=>'Control Plane candidates','operation_count'=>'Remote operation definitions'] as $key=>$label){
+                        $v=$catalog[$key];echo '<span>'.esc_html($label).'</span><strong>'.esc_html($v===null?'Unknown':(string)$v).'</strong>';
+                    }
+                    foreach(['content'=>'Open content alerts','configuration'=>'Open configuration alerts','css'=>'CSS issues (fresh probe)','readiness_event_held'=>'Held readiness events'] as $key=>$label){
+                        $v=$catalog['alerts'][$key]??null;echo '<span>'.esc_html($label).'</span><strong>'.esc_html($v===null?'Unknown':(string)$v).'</strong>';
+                    }
+                    echo '</div><p>'.esc_html($catalog['summary_fresh']?'Recent observation; not execution authority.':'Historical observation; refresh before use.').'</p>';
+                    echo '<details><summary>Discovered families</summary><ul>';
+                    foreach($catalog['families'] as $family=>$count)echo '<li>'.esc_html($family.' ('.$count.')').'</li>';
+                    echo '</ul></details>';
+                }
+                echo '<p>Filter the full catalog via the authenticated REST or MCP read interface. Existing native reconciliation and readiness actions remain available.</p>';
+            }
             if($operation==='site.authority.inspect'&&isset($row['diagnostic']['authority_summary'])){
                 $summary=$row['diagnostic']['authority_summary'];
                 echo '<div class="mad4b-so-operation-meta">';

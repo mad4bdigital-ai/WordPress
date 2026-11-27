@@ -13,6 +13,7 @@ final class MAD4B_Company_Site_Operations_V1 {
         'site.binding.inspect' => 'Inspect exact Site Profile and deployment binding',
         'site.readiness.run' => 'Run existing authorized Content Readiness scan',
         'site.runtime.inspect' => 'Inspect Control Plane and Readiness operational capabilities',
+        'site.catalog.inspect' => 'Observe the exact site native capability and operation catalogs',
         'site.authority.inspect' => 'Inspect registered Agent, Grant, Runtime Gates and Approval providers',
         'site.content.inspect' => 'Inspect exact-site Source Loop, Brand Core, and governed publication blockers',
         'site.presentation.inspect' => 'Inspect Presentation Integrity browser evidence'
@@ -21,6 +22,110 @@ final class MAD4B_Company_Site_Operations_V1 {
     const AGE = 7200;
     const ABILITY='mad4b/company-authority-inspection';
     private static $authority_registration=null;
+    const CATALOG_ABILITY='mad4b/company-remote-catalog';
+    private static $catalog_registration=null;
+    public static function registered_read_abilities():array {
+        $names=self::registration_matches()?[self::ABILITY]:[];
+        if(self::central()&&is_object(self::$catalog_registration)&&function_exists('wp_get_ability')
+            &&wp_get_ability(self::CATALOG_ABILITY)===self::$catalog_registration)$names[]=self::CATALOG_ABILITY;
+        return $names;
+    }
+    /** Exact-site descriptive snapshot, never an executable dispatcher. */
+    private static function catalog_snapshot($s):?array {
+        if(!is_array($s)||array_keys($s)!==['families','candidates','operations','alerts'])return null;
+        $f=$s['families'];$c=$s['candidates'];$o=$s['operations'];$alerts=$s['alerts'];
+        $token=static fn($v,$max=160)=>is_string($v)&&strlen($v)<=$max&&preg_match('/^[a-zA-Z0-9_.-]+$/D',$v);
+        $ability=static fn($v)=>is_string($v)&&strlen($v)<=160&&preg_match('#^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_./-]+$#D',$v);
+        if(!is_array($f)||count($f)>250)return null;
+        $seen=[];
+        foreach($f as $family=>$members){
+            if(!$token($family,100)||!is_array($members)||!$members)return null;
+            foreach($members as $name=>$readonly){
+                if(!$ability($name)||isset($seen[$name])||($readonly!==null&&!is_bool($readonly)))return null;
+                $seen[$name]=true;
+            }
+        }
+        if(count($seen)>2500)return null;
+        if($c!==null){
+            if(!is_array($c)||!array_is_list($c)||count($c)>2500)return null;
+            $unique=[];foreach($c as $name){if(!$ability($name)||isset($unique[$name]))return null;$unique[$name]=true;}
+        }
+        if($o!==null){
+            if(!is_array($o)||count($o)>500)return null;
+            foreach($o as $id=>$r){
+                if(!$token($id)||!is_array($r)||array_keys($r)!==[0,1,2,3]
+                    ||($r[0]!==''&&!$ability($r[0]))||!$token($r[1])||!is_bool($r[2])||!is_bool($r[3])||($r[3]&&!$r[2]))return null;
+            }
+        }
+        if(!is_array($alerts)||array_keys($alerts)!==['content','configuration','css','readiness_event_held'])return null;
+        foreach($alerts as $v)if($v!==null&&(!is_int($v)||$v<0||$v>1000000000))return null;
+        $json=json_encode($s,JSON_UNESCAPED_SLASHES);
+        if(!is_string($json)||strlen($json)>80000)return null;
+        return $s;
+    }
+    public static function catalog_inspection($input=[]){
+        if(!self::authority_read_permission())return self::deny('catalog_read_denied');
+        if(!is_array($input)||array_diff(array_keys($input),['company','environment','family','query','view','offset','limit','expected_evidence_sha256'])
+            ||!is_string($input['company']??null)||!is_string($input['environment']??null))return self::deny('catalog_input_invalid');
+        $family=$input['family']??'';$query=$input['query']??'';$view=$input['view']??'abilities';
+        $offset=$input['offset']??0;$limit=$input['limit']??50;$expected=$input['expected_evidence_sha256']??'';
+        if(!is_string($family)||strlen($family)>100||!is_string($query)||strlen($query)>160
+            ||!in_array($view,['abilities','operations'],true)||!is_int($offset)||$offset<0||$offset>2500
+            ||!is_int($limit)||$limit<1||$limit>100||!is_string($expected)
+            ||($expected!==''&&!preg_match('/^[a-f0-9]{64}$/D',$expected))||($offset>0&&$expected===''))
+            return self::deny('catalog_input_invalid');
+        $plan=self::plan($input['company'],$input['environment'],'site.catalog.inspect');
+        $latest=null;
+        if(isset($plan['plan_sha256']))foreach(self::rows() as $r){
+            if(!is_array($r)||($r['operation']??null)!=='site.catalog.inspect')continue;
+            foreach(['company_code','environment','site_uuid','canonical_origin','plan_sha256'] as $key)
+                if(($r[$key]??null)!==$plan[$key])continue 2;
+            if($latest===null||($r['requested_epoch']??0)>($latest['requested_epoch']??0)
+                ||(($r['requested_epoch']??0)===($latest['requested_epoch']??0)&&strcmp((string)($r['request_id']??''),(string)($latest['request_id']??''))>0))$latest=$r;
+        }
+        $state=$latest['state']??'NOT_CHECKED';
+        if($state==='QUEUED'&&($latest['expires_epoch']??0)<time())$state='EXPIRED';
+        $evidence=$latest['evidence_sha256']??null;
+        $s=null;$fresh=false;
+        if($state==='COMPLETED'&&is_string($evidence)&&preg_match('/^[a-f0-9]{64}$/D',$evidence)
+            &&in_array($latest['result_contract']??null,['mad4b.company-site.catalog-readback.v1','mad4b.company-site.remote-catalog-readback.v1'],true)){
+            $diag=self::receipt_diagnostic((array)($latest['diagnostic']??[]));$s=$diag['catalog_snapshot']??null;
+            $at=strtotime((string)($latest['finished_at']??''));$fresh=$s!==null&&$at!==false&&$at<=time()&&$at>=time()-self::AGE;
+        }
+        if($expected!==''&&($s===null||$expected!==$evidence))return self::deny('catalog_snapshot_changed');
+        $families=[];$rows=[];$registered=[];$candidateSet=[];
+        if($s!==null){
+            $candidateSet=array_fill_keys($s['candidates']??[],true);
+            foreach($s['families'] as $category=>$members){
+                $families[$category]=count($members);
+                foreach($members as $name=>$readonly)$registered[$name]=[$category,$readonly];
+            }
+            if($view==='abilities'){
+                foreach($registered as $name=>$r){
+                    if(($family!==''&&$family!==$r[0])||($query!==''&&stripos($name.' '.$r[0],$query)===false))continue;
+                    $rows[]=['ability'=>$name,'family'=>$r[0],'readonly'=>$r[1],
+                        'registered'=>true,'control_plane_candidate'=>$s['candidates']===null?null:isset($candidateSet[$name])];
+                }
+                foreach($candidateSet as $name=>$_){
+                    if(isset($registered[$name])||$family!==''||($query!==''&&stripos($name,$query)===false))continue;
+                    $rows[]=['ability'=>$name,'family'=>null,'readonly'=>null,'registered'=>false,'control_plane_candidate'=>true];
+                }
+            }else foreach($s['operations']??[] as $id=>$r){
+                if($family!==''&&$family!==$r[1])continue;
+                if($query!==''&&stripos($id.' '.$r[0].' '.$r[1],$query)===false)continue;
+                $rows[]=['operation'=>$id,'ability'=>$r[0],'provider'=>$r[1],
+                    'registered'=>$r[2],'source_remote_parity_ready'=>$r[3],'central_execution_authorized'=>false];
+            }
+        }
+        return ['contract'=>'mad4b.company.remote-catalog.v1','plan'=>$plan,'latest_state'=>$state,
+            'summary_fresh'=>$fresh,'observed_at'=>$latest['finished_at']??null,'evidence_sha256'=>$evidence,
+            'registered_count'=>$s===null?null:count($registered),'candidate_count'=>$s===null||$s['candidates']===null?null:count($candidateSet),
+            'operation_count'=>$s===null||$s['operations']===null?null:count($s['operations']),
+            'families'=>$families,'alerts'=>$s['alerts']??null,'view'=>$view,'total_matches'=>count($rows),
+            'rows'=>array_slice($rows,$offset,$limit),'next_offset'=>$offset+$limit<count($rows)?$offset+$limit:null,
+            'coverage_complete'=>false,'read_only'=>true,'authorization_conferred'=>false,'mutation_performed'=>false];
+    }
+
     public static function registration_matches():bool {
         return self::central()&&is_object(self::$authority_registration)
             &&function_exists('wp_get_ability')&&wp_get_ability(self::ABILITY)===self::$authority_registration;
@@ -81,6 +186,21 @@ final class MAD4B_Company_Site_Operations_V1 {
             'authority_surface'=>'mad4b-read','executor'=>'wordpress_native',
             'remote_mode'=>'existing_exact_site_plan_and_receipt_read_only',
             'remote_caller_role'=>'owner','production_policy'=>'deny','human_decision_required'=>false];
+        return $rows;
+    }
+    public static function project_remote_catalog($rows){
+        if(!is_array($rows))return $rows;
+        if(in_array(self::CATALOG_ABILITY,self::registered_read_abilities(),true)&&!isset($rows['company_remote_catalog'])){
+            $rows['company_remote_catalog']=['feature_id'=>'company-remote-control-plane',
+                'capability_tags'=>['company','federated','catalog','alerts','provider','reconciliation'],
+                'provider'=>'mad4b-company-portfolio-manager','registrar_id'=>'mad4b-company-portfolio-manager',
+                'source_plugin'=>'mad4b-company-portfolio-manager','trust_class'=>'informational',
+                'remote_ability'=>self::CATALOG_ABILITY,'status_ability'=>self::CATALOG_ABILITY,
+                'local_surface'=>'wp-admin:Company Manager/Site Operations',
+                'authority_surface'=>'mad4b-read','executor'=>'wordpress_native',
+                'remote_mode'=>'exact_site_catalog_receipt_read_only','remote_caller_role'=>'owner',
+                'production_policy'=>'deny','human_decision_required'=>false];
+        }
         return $rows;
     }
 
@@ -224,6 +344,12 @@ final class MAD4B_Company_Site_Operations_V1 {
     private static function receipt_diagnostic(array $candidate):?array {
         // Advisory-only status label, not a signed privilege or proof. Evidence
         // digest and the immutable host receipt remain the authoritative source.
+        $catalog=null;
+        if(array_key_exists('catalog_snapshot',$candidate)){
+            $catalog=self::catalog_snapshot($candidate['catalog_snapshot']);
+            if($catalog===null||($candidate['finding']??null)!=='CATALOG_INSPECTED')return null;
+            unset($candidate['catalog_snapshot']);
+        }
         $summary=$candidate['authority_summary']??null;
         if(array_key_exists('authority_summary',$candidate)){
             $keys=['agent','grant','gates','approval','remote_write','native_count'];
@@ -255,7 +381,7 @@ final class MAD4B_Company_Site_Operations_V1 {
         if(array_keys($candidate)!==['route','finding','site_binding_verified','presentation_fresh','policy_blockers_count'])return null;
         if(!in_array($candidate['route'],['local_wpcli','vps_client_mcp_cross_ssh','unavailable'],true))return null;
         if(!in_array($candidate['finding'],[
-            'BINDING_VERIFIED','BINDING_UNVERIFIED','PRESENTATION_VERIFIED','RUNTIME_INSPECTED','AUTHORITY_INSPECTED',
+            'BINDING_VERIFIED','BINDING_UNVERIFIED','PRESENTATION_VERIFIED','RUNTIME_INSPECTED','AUTHORITY_INSPECTED','CATALOG_INSPECTED',
             'PRESENTATION_EVIDENCE_NOT_VERIFIED','READINESS_COMPLETED',
             'READINESS_NOT_DUE','ORIGINAL_SIGNED_REMOTE_WRITE_REQUIRED',
             'REMOTE_SITE_POLICY_BLOCKED','REMOTE_SITE_PROFILE_UNREADY',
@@ -266,6 +392,7 @@ final class MAD4B_Company_Site_Operations_V1 {
         if(!is_int($candidate['policy_blockers_count'])||$candidate['policy_blockers_count']<0
             ||$candidate['policy_blockers_count']>100)return null;
         if($summary!==null)$candidate['authority_summary']=$summary;
+        if($catalog!==null)$candidate['catalog_snapshot']=$catalog;
         return $candidate;
     }
     public static function receipt(string $request_id,string $expected_sha,string $state,
@@ -281,6 +408,8 @@ final class MAD4B_Company_Site_Operations_V1 {
                 'mad4b.company-site.remote-readiness-run.v1',
                 'mad4b.company-site.runtime-readback.v1',
                 'mad4b.company-site.authority-readback.v1',
+                'mad4b.company-site.catalog-readback.v1',
+                'mad4b.company-site.remote-catalog-readback.v1',
                 'mad4b.company-site.remote-authority-readback.v1',
                 'mad4b.company-site.content-readback.v1',
                 'mad4b.company-site.remote-content-readback.v1',
@@ -303,6 +432,9 @@ final class MAD4B_Company_Site_Operations_V1 {
                     'mad4b.company-site.remote-readiness-plan.v1'=>['NOT_DUE','BLOCKED'],
                     'mad4b.company-site.remote-readiness-run.v1'=>['COMPLETED']],
                 'site.runtime.inspect'=>['mad4b.company-site.runtime-readback.v1'=>['COMPLETED']],
+                'site.catalog.inspect'=>[
+                    'mad4b.company-site.catalog-readback.v1'=>['COMPLETED'],
+                    'mad4b.company-site.remote-catalog-readback.v1'=>['COMPLETED']],
                 'site.authority.inspect'=>[
                     'mad4b.company-site.authority-readback.v1'=>['COMPLETED'],
                     'mad4b.company-site.remote-authority-readback.v1'=>['COMPLETED']],
@@ -325,11 +457,13 @@ final class MAD4B_Company_Site_Operations_V1 {
             $r['evidence_sha256']=$result_hash;$r['result_contract']=$result_contract;
             $r['host_local_only']=!str_starts_with($result_contract,'mad4b.company-site.remote-');
             $r['original_313_certified']=false;
+            if($r['operation']==='site.catalog.inspect'&&$state==='COMPLETED'&&!isset($diagnostic['catalog_snapshot']))return ['state'=>'RECEIPT_DIAGNOSTIC_INVALID'];
             if($r['operation']==='site.authority.inspect'&&$state==='COMPLETED'
                 &&!isset($diagnostic['authority_summary']))return ['state'=>'RECEIPT_DIAGNOSTIC_INVALID'];
             if($diagnostic){
                 $safe=self::receipt_diagnostic($diagnostic);
                 if($safe===null)return ['state'=>'RECEIPT_DIAGNOSTIC_INVALID'];
+                if(isset($safe['catalog_snapshot'])&&($r['operation']!=='site.catalog.inspect'||$state!=='COMPLETED'))return ['state'=>'RECEIPT_DIAGNOSTIC_INVALID'];
                 if(isset($safe['authority_summary'])&&($r['operation']!=='site.authority.inspect'||$state!=='COMPLETED'))return ['state'=>'RECEIPT_DIAGNOSTIC_INVALID'];
                 $r['diagnostic']=$safe;
                 if($safe['route']==='vps_client_mcp_cross_ssh')$r['host_local_only']=false;
@@ -355,11 +489,11 @@ final class MAD4B_Company_Site_Operations_V1 {
             $row['state']='EXPIRED';
         return $row;
     }
-    private static function cli_diagnostic(string $encoded):array {
+    private static function cli_diagnostic(string $encoded,bool $catalog=false):array {
         if($encoded==='')return [];
-        if(strlen($encoded)>700||!preg_match('/^[A-Za-z0-9+\/=]+$/D',$encoded))return ['invalid'=>true];
+        if(strlen($encoded)>($catalog?110000:700)||!preg_match('/^[A-Za-z0-9+\/=]+$/D',$encoded))return ['invalid'=>true];
         $decoded=base64_decode($encoded,true);
-        if(!is_string($decoded)||strlen($decoded)>600)return ['invalid'=>true];
+        if(!is_string($decoded)||strlen($decoded)>($catalog?81000:600))return ['invalid'=>true];
         $value=json_decode($decoded,true);
         return is_array($value)?$value:['invalid'=>true];
     }
@@ -374,7 +508,7 @@ final class MAD4B_Company_Site_Operations_V1 {
             'pending'=>self::pending(),
             'status'=>self::status((string)($opts['request-id']??'')),
             'receipt'=>self::receipt((string)($opts['request-id']??''),(string)($opts['expected-plan']??''),(string)($opts['state']??''),(string)($opts['evidence-sha']??''),(string)($opts['result-contract']??''),
-                self::cli_diagnostic((string)($opts['diagnostic-b64']??''))),
+                self::cli_diagnostic((string)($opts['diagnostic-b64']??''),in_array($opts['result-contract']??'',['mad4b.company-site.catalog-readback.v1','mad4b.company-site.remote-catalog-readback.v1'],true))),
             default=>['state'=>'OPERATION_UNSUPPORTED']
         };
         WP_CLI::line(wp_json_encode($v,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
@@ -383,8 +517,8 @@ final class MAD4B_Company_Site_Operations_V1 {
     }
     public static function menu():void {
         if(!self::central()||!current_user_can('manage_options'))return;
-        add_submenu_page('mad4b-company-brand-readiness','Company Site Operations',
-          'Site Operations','manage_options','mad4b-company-site-operations',[__CLASS__,'page']);
+        add_submenu_page('mad4b-company-brand-readiness','Federated Control Plane Manager',
+          'Control Plane Manager','manage_options','mad4b-company-site-operations',[__CLASS__,'page']);
     }
     public static function page():void {
         MAD4B_Company_Site_Operations_Dashboard_V1::render();
@@ -407,6 +541,15 @@ final class MAD4B_Company_Site_Operations_V1 {
         // not parsed for ordinary visitor requests.
         require_once __DIR__.'/class-mad4b-company-site-operations-dashboard.php';
         $ns='mad4b-company-management/v1';
+        register_rest_route($ns,'/remote-catalog',[
+            'methods'=>'GET','permission_callback'=>[__CLASS__,'authority_read_permission'],
+            'callback'=>static function($r){
+                $input=[];foreach(['company','environment','family','query','view','offset','limit','expected_evidence_sha256'] as $key){
+                    $v=$r->get_param($key);if($v===null)continue;
+                    if(in_array($key,['offset','limit'],true)&&is_string($v)&&preg_match('/^[0-9]{1,4}$/D',$v))$v=(int)$v;
+                    $input[$key]=$v;
+                }return rest_ensure_response(self::catalog_inspection($input));
+            }]);
         register_rest_route($ns,'/site-operations/plan',[
             'methods'=>'GET','permission_callback'=>[__CLASS__,'owner'],
             'callback'=>static fn($r)=>rest_ensure_response(self::plan(
@@ -450,6 +593,24 @@ final class MAD4B_Company_Site_Operations_V1 {
                     'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]]
             ]);
         }
+        if(function_exists('wp_has_ability')&&!wp_has_ability(self::CATALOG_ABILITY)){
+            self::$catalog_registration=wp_register_ability(self::CATALOG_ABILITY,[
+                'label'=>'Company Remote Control Plane Catalog',
+                'description'=>'Read paginated exact-site capability and operation snapshot, alert counters and source registration status. Does not dispatch operations.',
+                'category'=>'mad4b-read','permission_callback'=>[__CLASS__,'authority_read_permission'],
+                'execute_callback'=>[__CLASS__,'catalog_inspection'],
+                'input_schema'=>['type'=>'object','properties'=>[
+                    'company'=>['type'=>'string','maxLength'=>48],'environment'=>['type'=>'string','enum'=>['staging','production']],
+                    'family'=>['type'=>'string','maxLength'=>100],'query'=>['type'=>'string','maxLength'=>160],
+                    'view'=>['type'=>'string','enum'=>['abilities','operations']],
+                    'offset'=>['type'=>'integer','minimum'=>0,'maximum'=>2500],'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>100],
+                    'expected_evidence_sha256'=>['type'=>'string','pattern'=>'^[a-f0-9]{64}$']],
+                    'required'=>['company','environment'],'additionalProperties'=>false],
+                'output_schema'=>['type'=>'object','additionalProperties'=>true],
+                'meta'=>['public'=>false,'show_in_rest'=>false,'mcp'=>['public'=>false,'type'=>'tool','surface'=>'read'],
+                    'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]]
+            ]);
+        }
         $defs=[
             'mad4b/company-site-operation-plan'=>[
                 'required'=>['company','environment','operation'],
@@ -485,6 +646,7 @@ final class MAD4B_Company_Site_Operations_V1 {
         add_action('rest_api_init',[__CLASS__,'rest']);
         add_action('wp_abilities_api_init',[__CLASS__,'abilities'],39);
         add_filter('mad4b_scp_remote_operation_catalog',[__CLASS__,'project_authority_operation'],30);
+        add_filter('mad4b_scp_remote_operation_catalog',[__CLASS__,'project_remote_catalog'],30);
         if(is_admin()){
             require_once __DIR__.'/class-mad4b-company-site-operations-dashboard.php';
             add_action('admin_menu',[__CLASS__,'menu'],50);

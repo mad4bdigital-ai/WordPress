@@ -64,5 +64,28 @@ $GLOBALS['store']=[$scoped];
 ck($c::authority_inspection($input)['summary']['native_scope']['site']===[5,5],'native scope retained');
 $scoped['diagnostic']['authority_summary']['native_scope']['site']=[5,4];$GLOBALS['store']=[$scoped];
 ck($c::authority_inspection($input)['summary']===null,'contradictory scope rejected');
+$catalogName=$c::CATALOG_ABILITY;
+ck(in_array($catalogName,FixtureCatalog::names('mad4b-read'),true)&&!in_array($catalogName,FixtureCatalog::names('mad4b-write'),true),'remote catalog private read mount');
+ck($c::project_remote_catalog([])['company_remote_catalog']['trust_class']==='informational','catalog metadata does not grant dispatch');
+$cp=$c::plan('fixture-company','production','site.catalog.inspect');
+$cs=['families'=>['mad4b-read'=>['mad4b/new-reader'=>true],'vendor'=>['vendor/new-write'=>false]],
+ 'candidates'=>['mad4b/new-reader','vendor/unregistered'],'operations'=>['new_op'=>['vendor/new-write','vendor',true,false]],
+ 'alerts'=>['content'=>5,'configuration'=>2,'css'=>null,'readiness_event_held'=>null]];
+$cr=array_replace($row,['operation'=>'site.catalog.inspect','plan_sha256'=>$cp['plan_sha256'],'result_contract'=>'mad4b.company-site.catalog-readback.v1',
+ 'diagnostic'=>['route'=>'local_wpcli','finding'=>'CATALOG_INSPECTED','site_binding_verified'=>null,'presentation_fresh'=>null,'policy_blockers_count'=>0,'catalog_snapshot'=>$cs]]);
+$GLOBALS['store']=[$cr];
+$r=$c::catalog_inspection($input+['limit'=>1]);
+ck($r['registered_count']===2&&$r['candidate_count']===2&&$r['operation_count']===1&&$r['total_matches']===3&&$r['next_offset']===1,'all native inventories joined without conflation');
+ck($r['alerts']['css']===null&&!$r['coverage_complete']&&!$r['authorization_conferred'],'unknown coverage not zero or execution');
+ck($c::catalog_inspection($input+['offset'=>1]) instanceof WP_Error,'pagination requires exact receipt');
+ck($c::catalog_inspection($input+['offset'=>1,'expected_evidence_sha256'=>str_repeat('b',64)]) instanceof WP_Error,'stale receipt cursor rejected');
+$r=$c::catalog_inspection($input+['view'=>'operations','query'=>'new_op']);
+ck($r['rows'][0]['provider']==='vendor'&&!$r['rows'][0]['central_execution_authorized'],'operation projection preserves provider without granting execution');
+$r=$c::catalog_inspection($input+['query'=>'unregistered']);
+ck($r['rows'][0]['registered']===false,'unregistered candidate not silently omitted');
+$GLOBALS['store']=[array_replace($cr,['canonical_origin'=>'https://foreign.test'])];
+ck($c::catalog_inspection($input)['registered_count']===null,'foreign catalog identity ignored');
+$GLOBALS['store']=[$cr];$GLOBALS['store'][0]['diagnostic']['catalog_snapshot']['operations']['new_op'][2]=false;$GLOBALS['store'][0]['diagnostic']['catalog_snapshot']['operations']['new_op'][3]=true;
+ck($c::catalog_inspection($input)['registered_count']===null,'contradictory original operation observation rejected');
 MAD4B_Company_Portfolio_Manager_V1::$central=false;
 ck(!$c::registration_matches()&&$c::project_authority_operation([])===[],'central scope retained');

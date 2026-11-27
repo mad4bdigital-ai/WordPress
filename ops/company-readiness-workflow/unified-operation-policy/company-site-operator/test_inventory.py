@@ -91,4 +91,27 @@ class AuthorityObservationTests(TestCase):
         scope={'central':[10,0],'site':[5,4],'unknown':[0,0],'featured_drift':True}
         with self.assertRaisesRegex(m.Blocked,'authority_native_scope_invalid'):
             m.authority_observation(self.row,dict(self.evidence,summary=dict(self.summary,native_count=5,native_scope=scope)))
+class FederatedCatalogTests(TestCase):
+    def setUp(self):
+        self.row={'site_uuid':'target','canonical_origin':'https://example.test','environment':'production','operation':'site.catalog.inspect'}
+        self.snapshot={'families':{'mad4b-read':{'mad4b/new-reader':True},'mad4b-other':{'vendor/new-write':False}},
+            'candidates':['mad4b/new-reader','vendor/unregistered'],
+            'operations':{'new_op':['vendor/new-write','vendor',True,False]},
+            'alerts':{'content':5,'configuration':2,'css':None,'readiness_event_held':None}}
+        self.evidence={'contract':'mad4b.company-site.catalog-readback.v1',**{k:self.row[k] for k in ('site_uuid','canonical_origin','environment')},
+            'snapshot':self.snapshot,'read_only':True,'authorization_conferred':False,'mutation_performed':False}
+    def test_discovered_families_preserved_and_no_execution(self):
+        for remote in (False,True):
+            state,data,contract=m.catalog_observation(self.row,self.evidence,remote)
+            self.assertEqual(state,'COMPLETED')
+            self.assertEqual(m.advisory_diagnostic(self.row,state,data,contract)['catalog_snapshot'],self.snapshot)
+            self.assertFalse(data['authorization_conferred'])
+    def test_identity_and_bad_snapshot(self):
+        for change in ({'site_uuid':'foreign'},{'authorization_conferred':True},{'snapshot':dict(self.snapshot,operations={'bad':['vendor/new-write','vendor',False,True]})},{'snapshot':dict(self.snapshot,families={'x':{'vendor/new-write':'false'}})}):
+            with self.subTest(change=change),self.assertRaises(m.Blocked):
+                m.catalog_observation(self.row,dict(self.evidence,**change))
+    def test_fixed_local_read_route(self):
+        with patch.object(m,'exact_container',return_value=('fixture',{})),patch.object(m,'wp',return_value=self.evidence) as wp:
+            self.assertEqual(m.perform(self.row)[0],'COMPLETED')
+            wp.assert_called_once_with('fixture',['eval',m.CATALOG_PHP],120)
 if __name__=='__main__':main()
