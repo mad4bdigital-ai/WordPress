@@ -226,7 +226,15 @@ foreach ( array(
 	$check( false !== strpos( $source, $marker ), 'bootstrap contract marker missing: ' . $marker );
 }
 $check( false !== strpos( $main, 'class-mad4b-scp-site-bootstrap.php' ), 'bootstrap runtime is not loaded' );
-$check( false !== strpos( $servers, "'mad4b/site-bootstrap-snapshot'" ), 'bootstrap snapshot is not mounted on read plane' );
+$check( false !== strpos( $servers, 'use MAD4B_SCP_Server_Core_Catalog;' ), 'original server catalog trait is not composed' );
+require_once dirname( __DIR__ ) . '/includes/class-mad4b-scp-server-core-catalog.php';
+class MAD4B_Site_Bootstrap_Catalog_Fixture {
+    use MAD4B_SCP_Server_Core_Catalog;
+    public static function catalog( $id ) { return self::declared_core_tools( $id ); }
+    private static function write_tools() { return array(); }
+}
+class MAD4B_SCP_Admin_Remote_Parity { const ABILITY = 'fixture/parity'; }
+$check( in_array( 'mad4b/site-bootstrap-snapshot', MAD4B_Site_Bootstrap_Catalog_Fixture::catalog( 'mad4b-read' ), true ), 'bootstrap snapshot is not declared on read plane' );
 foreach ( array(
 	'$wpdb->insert',
 	'$wpdb->update',
