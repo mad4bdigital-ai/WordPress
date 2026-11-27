@@ -80,3 +80,25 @@ class WorkerAdapterTests(unittest.TestCase):
         self.assertEqual(table[old_digest],"read")
         self.assertEqual(table[self.fx.job["command_sha256"]],
                          "company.code.release")
+
+    def test_preclaim_uses_single_pinned_hook_resolution(self):
+        from unittest import mock
+        fixture=self.fx.fx
+        path=fixture.root/'code'/'preclaim.py'
+        path.write_text("def verify_claimable(index,plan,job,digest): return {}\n")
+        fixture.manifest['preclaim']={'path':'code/preclaim.py',
+                                      'sha256':r.sha(path.read_bytes())}
+        fixture.write_manifest()
+        idx=r.Registry(fixture.root)
+        with mock.patch.object(idx,'resolve',wraps=idx.resolve) as resolve, \
+             mock.patch.object(w,'indexed_plans',return_value={
+                 self.fx.job['command_sha256']:{
+                     'operation':'company.code.release','plan':self.fx.plan}}):
+            self.assertFalse(w.provider_preclaim(
+                idx,self.store,self.fx.job['job_id'],self.fx.job['command_sha256']))
+            resolve.assert_called_once_with('company.code.release')
+            path.write_text("def verify_claimable(index,plan,job,digest): raise AssertionError('drift')\n")
+            with mock.patch.object(r.importlib.util,'spec_from_file_location') as loader:
+                self.assertFalse(w.provider_preclaim(
+                    idx,self.store,self.fx.job['job_id'],self.fx.job['command_sha256']))
+                loader.assert_not_called()

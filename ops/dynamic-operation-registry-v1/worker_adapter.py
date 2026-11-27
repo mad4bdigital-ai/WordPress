@@ -170,8 +170,7 @@ def provider_preclaim(index: registry.Registry, plan_store: Path,
         # is released, do not claim or reserve this operation.
         if operation=="company.code.release.receipt.reconcile":
             return False
-        manifest=index.resolve(operation)
-        # The Registry owns source verification/import for ALL provider
+        # The Registry owns operation resolution and source verification/import for ALL provider
         # hooks, including legacy Preclaim and new optional capabilities.
         # No second dynamic-import policy is maintained in the Worker.
         preclaim=registry.load_provider_hook(index,operation,"preclaim",
