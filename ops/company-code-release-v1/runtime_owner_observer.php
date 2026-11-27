@@ -144,7 +144,24 @@ if (!function_exists('mad4b_company_owner_observe_v1')) {
                 'functional_parity_certified'=>false,'signed_transition_authority'=>false];
         }
         usort($relations,static fn(array $a,array $b):int=>strcmp($a['plugin'].$a['legacy_file'],$b['plugin'].$b['legacy_file']));
+        // Observe the existing local provider only; never infer remote rights from central state.
+        $authority=null;
+        $profile='MAD4B_SCP_Site_Profile';
+        $reader='MAD4B_Authority_Enrollment_Read_Interface';
+        if(is_callable([$profile,'origin_enrolled'])&&is_callable([$profile,'site_uuid'])
+            &&is_callable([$profile,'current_origin'])&&is_callable([$profile,'current_environment'])
+            &&is_callable([$reader,'native_provider_inventory'])&&$profile::origin_enrolled()===true){
+            $inventory=$reader::native_provider_inventory();
+            if(($inventory['contract']??null)==='mad4b.native-wordpress-principal-inventory.v1'
+                &&($inventory['authorization_conferred']??null)===false&&($inventory['execution_ready']??null)===false){
+                $authority=['contract'=>'mad4b.native-principal-runtime-observation.v1',
+                    'site_uuid'=>$profile::site_uuid(),'canonical_origin'=>$profile::current_origin(),
+                    'environment'=>$profile::current_environment(),'observed_epoch'=>time(),
+                    'inventory'=>$inventory,'read_only'=>true,'authorizing'=>false];
+            }
+        }
         return [
+            'native_principal_observation'=>$authority,
             'contract'=>$contract,'site_url'=>home_url('/'),'observation_lane'=>'read_only_wp_cli',
             'relations'=>$relations,'portable_relations'=>$portable,'mutation_performed'=>false,
             'authorization_issued'=>false,'independent_313_receipt_issued'=>false,

@@ -47,6 +47,29 @@ foreach([
     if(!$entry['legacy']['file_present'] || !$entry['canonical']['file_present'])throw new RuntimeException('files lost');
     echo 'PASS '.$case.' '.$entry['state'].PHP_EOL;
 }
+if($first['native_principal_observation']!==null)throw new RuntimeException('missing provider inferred');
+if(true){
+class MAD4B_SCP_Site_Profile {
+  static $enrolled=true;
+  static function origin_enrolled(){return self::$enrolled;}
+  static function site_uuid(){return '11111111-1111-4111-8111-111111111111';}
+  static function current_origin(){return 'https://example.invalid';}
+  static function current_environment(){return 'staging';}
+}
+class MAD4B_Authority_Enrollment_Read_Interface {
+  static $authorizing=false;
+  static function native_provider_inventory(){return ['contract'=>'mad4b.native-wordpress-principal-inventory.v1','authorization_conferred'=>self::$authorizing,'execution_ready'=>false,'registered_abilities'=>['seo/update-meta']];}
+}
+}
+$a=mad4b_company_owner_observe_v1()['native_principal_observation'];
+if($a['site_uuid']!==MAD4B_SCP_Site_Profile::site_uuid()||$a['environment']!=='staging'||$a['canonical_origin']!=='https://example.invalid'||$a['authorizing']!==false)throw new RuntimeException('exact observation invalid');
+echo 'PASS exact local authority inventory'.PHP_EOL;
+MAD4B_SCP_Site_Profile::$enrolled=false;
+if(mad4b_company_owner_observe_v1()['native_principal_observation']!==null)throw new RuntimeException('unenrolled origin inferred');
+echo 'PASS unenrolled origin rejected'.PHP_EOL;
+MAD4B_SCP_Site_Profile::$enrolled=true;MAD4B_Authority_Enrollment_Read_Interface::$authorizing=true;
+if(mad4b_company_owner_observe_v1()['native_principal_observation']!==null)throw new RuntimeException('authorizing metadata accepted');
+echo 'PASS authorizing metadata rejected'.PHP_EOL;
 $files=glob($root.'/wp-content/plugins/mad4b-example/*');
 if(!is_file($old)||!is_file($new))throw new RuntimeException('read-only probe modified files');
 $paths=[$pluginDir.'/mad4b-example/mad4b-portability.json',$old,$new];
