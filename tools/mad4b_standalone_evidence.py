@@ -120,6 +120,13 @@ def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
     notes["checks"] = checks
     if checks[0]["state"] == "FAIL":
         results["g9_delivery_contract"] = "FAIL"
+        try:
+            from g9_incremental_review import review
+            notes["g9_incremental_review"] = review(root, source)
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            notes["g9_incremental_review"] = {"state": "OBSERVATION_UNAVAILABLE",
+                                               "authorizing": False}
+
 
     notes["php74_syntax"] = php74_syntax(root, php74)
     results["php74_tree_syntax"] = notes["php74_syntax"]["result"]
