@@ -140,3 +140,12 @@ assert hint["candidate_version"]==new["version"]
 assert hint["capabilities"]==[{"capability_id":"example","state":"direct_probe_candidate_changed"}]
 assert hint["capability_catalog_sha256"]=="c"*64
 print("SEMANTIC_REVIEW_HINT: 4/4 PASS")
+
+identity=m.installed_content_identity(m.inspect_archive(archive([("jet-engine.php","<?php\n/*\nVersion: 1\n*/"),("a.txt","abc")]),"jetengine",[]))
+assert identity["candidate_file_count"]==2
+import hashlib
+expected="a.txt\t"+hashlib.sha256(b"abc").hexdigest()+"\t3\n"
+main=b"<?php\n/*\nVersion: 1\n*/"
+expected+="jet-engine.php\t"+hashlib.sha256(main).hexdigest()+"\t"+str(len(main))+"\n"
+assert identity["candidate_content_sha256"]==hashlib.sha256(expected.encode()).hexdigest()
+print("INSTALLED_CONTENT_HINT: 2/2 PASS")

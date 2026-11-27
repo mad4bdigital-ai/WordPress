@@ -530,6 +530,24 @@ def consumer_reference_delta(old_raw: bytes, new_raw: bytes, old: dict, new: dic
             "complete_dependency_graph":False,"certification_reuse_authorized":False,"authorizing":False}
 
 
+def installed_content_identity(candidate: dict) -> dict:
+    """Canonical regular-file contents; excludes archive metadata and empty directories."""
+    main = candidate["main_entry"]
+    prefix = main.rsplit("/", 1)[0] + "/" if "/" in main else ""
+    rows = {}
+    for name, evidence in candidate["package_manifest"].items():
+        if name.endswith("/"): continue
+        if not name.startswith(prefix): return {}
+        relative = name[len(prefix):]
+        mode = (evidence[3] >> 16) & 0o170000
+        if (evidence[2] == 3 and mode not in (0, 0o100000)) or any(c in relative for c in "\t\r\n"):
+            return {}
+        rows[relative] = evidence[:2]
+    encoded = "".join(f"{path}\t{value[0]}\t{value[1]}\n"
+                      for path, value in sorted(rows.items(), key=lambda item: item[0].encode("utf-8"))).encode("utf-8")
+    return {"candidate_content_sha256": sha256(encoded), "candidate_file_count": len(rows)}
+
+
 def semantic_review_hint(report: dict, candidate: dict, catalog_sha256: str) -> dict:
     main = candidate["main_entry"]
     return {"provider_id": report["provider"],
@@ -539,7 +557,8 @@ def semantic_review_hint(report: dict, candidate: dict, catalog_sha256: str) -> 
             "candidate_main_sha256": candidate["package_manifest"][main][0],
             "capability_catalog_sha256": catalog_sha256,
             "capabilities": [{"capability_id": key, "state": row["state"]}
-                             for key, row in sorted(report["capability_semantic_impact"]["capabilities"].items())]}
+                             for key, row in sorted(report["capability_semantic_impact"]["capabilities"].items())],
+            **installed_content_identity(candidate)}
 
 
 def set_delta(old: list[str], new: list[str]) -> dict:

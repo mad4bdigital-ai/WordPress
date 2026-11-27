@@ -8,6 +8,43 @@ defined('ABSPATH') || exit;
 final class MAD4B_SCP_Provider_Installed_Artifact {
     const CONTRACT = 'mad4b.provider-installed-artifact.v1';
     const MAX_CANDIDATES = 8;
+    /** Explicit demand-time regular-file observation; not an atomic snapshot or a grant. */
+    public static function content_identity(array $observation):array {
+        $out=['state'=>'unresolved','content_sha256'=>'','file_count'=>0,'authorizing'=>false];
+        $file=$observation['plugin_file']??'';
+        if(($observation['bound']??false)!==true||!defined('WP_PLUGIN_DIR')||
+            !is_string($file)||!preg_match('#^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+\.php$#D',$file)||
+            str_contains($file,'..'))return $out;
+        $root=realpath(WP_PLUGIN_DIR);$dir=WP_PLUGIN_DIR.'/'.dirname($file);
+        if(!$root||is_link($dir)||realpath($dir)!==$root.DIRECTORY_SEPARATOR.dirname($file))return $out;
+        $main=$dir.'/'.basename($file);
+        if(is_link($main)||!is_file($main)||!hash_equals((string)($observation['main_file_sha256']??''),(string)hash_file('sha256',$main)))return $out;
+        try{
+            $rows=[];$bytes=0;$entries=0;
+            $iter=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir,FilesystemIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::SELF_FIRST);
+            foreach($iter as $entry){
+                if(++$entries>20000||$entry->isLink())return $out;
+                if($entry->isDir())continue;
+                if(!$entry->isFile()||!$entry->isReadable())return $out;
+                $path=$entry->getPathname();$relative=substr($path,strlen($dir)+1);
+                if(strpbrk($relative,"\t\r\n\\")!==false||isset($rows[$relative]))return $out;
+                clearstatcache(true,$path);$before=lstat($path);
+                if(!$before||($before['mode']&0170000)!==0100000||($bytes+=$before['size'])>536870912)return $out;
+                $sha=hash_file('sha256',$path);clearstatcache(true,$path);$after=lstat($path);
+                if(!$sha||!$after)return $out;
+                foreach(['dev','ino','mode','size','mtime','ctime'] as $key)
+                    if($before[$key]!==$after[$key])return $out;
+                $rows[$relative]=$sha."\t".$before['size'];
+            }
+            if(($rows[basename($file)]??'')!==$observation['main_file_sha256']."\t".filesize($main))return $out;
+            ksort($rows,SORT_STRING);$context=hash_init('sha256');
+            foreach($rows as $name=>$row)hash_update($context,$name."\t".$row."\n");
+            return array_replace($out,['state'=>'regular_file_contents_observed','content_sha256'=>hash_final($context),
+                'file_count'=>count($rows)]);
+        }catch(Throwable $e){return $out;}
+    }
+
     public static function observe($provider, array $declaration, $adapter = null, array $contract = array()) {
         $provider = sanitize_key((string)$provider);
         $candidates = array();

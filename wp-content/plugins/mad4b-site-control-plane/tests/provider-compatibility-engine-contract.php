@@ -353,3 +353,35 @@ $before=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($in
 $after=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan($input+array('semantic_review_hint'=>$semantic_hint));
 expect_same($before['steps'],$after['steps'],'semantic hints never remove or change original plan steps');
 echo "SEMANTIC_REVIEW_PROJECTION: 7/7 PASS\n";
+
+$fixture_root=sys_get_temp_dir().'/mad4b-provider-content-'.bin2hex(random_bytes(8));
+mkdir($fixture_root);mkdir($fixture_root.'/jet-engine');
+define('WP_PLUGIN_DIR',$fixture_root);
+require_once dirname(__DIR__).'/includes/class-mad4b-scp-provider-installed-artifact.php';
+$main="<?php\n/*\nVersion: 1\n*/";
+file_put_contents($fixture_root.'/jet-engine/jet-engine.php',$main);
+file_put_contents($fixture_root.'/jet-engine/a.txt','abc');
+$obs=['bound'=>true,'plugin_file'=>'jet-engine/jet-engine.php','main_file_sha256'=>hash('sha256',$main)];
+$expected=hash('sha256',"a.txt\t".hash('sha256','abc')."\t3\njet-engine.php\t".hash('sha256',$main)."\t".strlen($main)."\n");
+try{
+    $content=MAD4B_SCP_Provider_Installed_Artifact::content_identity($obs);
+    expect_same('regular_file_contents_observed',$content['state'],'installed regular content');
+    expect_same($expected,$content['content_sha256'],'cross language digest format');
+    expect_same(2,$content['file_count'],'exact file count');
+    $artifact_fixture['installed_artifact_observation']=array_merge($obs,['installed_version'=>'3.8.15']);
+    $semantic_hint['candidate_main_sha256']=$obs['main_file_sha256'];
+    $semantic_hint['candidate_content_sha256']=$expected;
+    $semantic_hint['candidate_file_count']=2;
+    $p=MAD4B_SCP_Provider_Compatibility_Certification::semantic_review_projection($semantic_hint,'jetengine',$artifact_fixture,$selected_fixture);
+    expect_same('installed_file_contents_match_advisory_only',$p['state'],'matching content remains advisory');
+    expect_same(false,$p['certification_reuse_authorized'],'no transfer of certification');
+    file_put_contents($fixture_root.'/jet-engine/a.txt','abd');
+    $p=MAD4B_SCP_Provider_Compatibility_Certification::semantic_review_projection($semantic_hint,'jetengine',$artifact_fixture,$selected_fixture);
+    expect_same(false,$p['installed_content_comparison']['matches_supplied_content_digest'],'changed nested file rejected');
+    symlink($fixture_root.'/jet-engine/a.txt',$fixture_root.'/jet-engine/link.txt');
+    expect_same('unresolved',MAD4B_SCP_Provider_Installed_Artifact::content_identity($obs)['state'],'symlink rejected');
+}finally{
+    foreach(['link.txt','a.txt','jet-engine.php'] as $name)if(file_exists($fixture_root.'/jet-engine/'.$name)||is_link($fixture_root.'/jet-engine/'.$name))unlink($fixture_root.'/jet-engine/'.$name);
+    rmdir($fixture_root.'/jet-engine');rmdir($fixture_root);
+}
+echo "INSTALLED_CONTENT_IDENTITY: 7/7 PASS\n";

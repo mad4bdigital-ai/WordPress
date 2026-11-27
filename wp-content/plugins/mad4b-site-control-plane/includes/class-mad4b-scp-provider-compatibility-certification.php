@@ -109,8 +109,11 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
                     'type'=>'object','additionalProperties'=>false,'required'=>array('capability_id','state'),
                     'properties'=>array('capability_id'=>$schema['properties']['capability_id'],
                         'state'=>array('type'=>'string','enum'=>array('direct_probe_candidate_changed','direct_probe_candidates_unchanged','probe_coverage_incomplete'))))));
+            $required=array_keys($properties);
+            $properties['candidate_content_sha256']=$sha;
+            $properties['candidate_file_count']=array('type'=>'integer','minimum'=>1,'maximum'=>20000);
             $schema['properties']['semantic_review_hint']=array('type'=>'object','additionalProperties'=>false,
-                'properties'=>$properties,'required'=>array_keys($properties));
+                'properties'=>$properties,'required'=>$required);
         }
 		return $schema;
 	}
@@ -363,8 +366,20 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
         }
         foreach($selected as $id=>$row)
             if(!isset($priorities[$id]))$priorities[$id]=array('observed_hint'=>'not_supplied','review_focus'=>'original_review','required_original_probe_unchanged'=>true);
-        return array_replace($out,array('state'=>'main_file_matched_advisory_only','main_file_identity_matched'=>true,
-            'priorities'=>$priorities,'candidate_archive_sha256'=>$hint['candidate_archive_sha256']));
+        $content=array('state'=>'not_requested','matches_supplied_content_digest'=>false,'authorizing'=>false);
+        if(array_key_exists('candidate_content_sha256',$hint)||array_key_exists('candidate_file_count',$hint)){
+            $content['state']='unresolved';
+            if(is_string($hint['candidate_content_sha256']??null)&&preg_match('/^[a-f0-9]{64}$/D',$hint['candidate_content_sha256'])&&
+                is_int($hint['candidate_file_count']??null)&&$hint['candidate_file_count']>0&&$hint['candidate_file_count']<=20000&&
+                class_exists('MAD4B_SCP_Provider_Installed_Artifact')){
+                $content=MAD4B_SCP_Provider_Installed_Artifact::content_identity($installed);
+                $content['matches_supplied_content_digest']=($content['state']??null)==='regular_file_contents_observed'&&
+                    $content['file_count']===$hint['candidate_file_count']&&hash_equals($content['content_sha256'],$hint['candidate_content_sha256']);
+            }
+        }
+        return array_replace($out,array('state'=>!empty($content['matches_supplied_content_digest'])
+                ?'installed_file_contents_match_advisory_only':'main_file_matched_advisory_only','main_file_identity_matched'=>true,
+            'installed_content_comparison'=>$content,'priorities'=>$priorities,'candidate_archive_sha256'=>$hint['candidate_archive_sha256']));
     }
 
 	public static function recertification_plan( $input = array() ) {
