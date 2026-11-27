@@ -682,3 +682,41 @@ $roadForm=['receipt_operation'=>'prepare_request','receipt_review_nonce'=>'fixtu
 $r=$ledger::receiptReviewRequest(70,$roadForm);ck(is_array($r)&&!$r['saved'],'original ledger prepares road approval request');
 $roadForm['receipt_operation']='preview_signed';$roadForm['receipt_json']=wp_json_encode($signedRoad);$r=$ledger::receiptReviewRequest(70,$roadForm);ck(is_array($r)&&$r['receipt_verified']&&$r['unchanged'],'original ledger previews signed road receipt');
 $roadForm['receipt_operation']='apply_signed';$roadForm['receipt_preview_sha256']=$r['preview_sha256'];$r=$ledger::receiptReviewRequest(70,$roadForm);ck(is_array($r)&&$r['status']==='unchanged'&&$intakeWrites===$count+1,'original ledger applies exact road receipt idempotently');
+
+// Admission-only receipt: exact required daily component, market, fee, service date and native currency.
+$meta[70]['_mad4b_daily_cost_components_v1']=['program:0'=>['source_hash'=>'fixture-itinerary','revision'=>2,'rows'=>[$dailyRow]]];
+$meta[80]['_mad4b_entrance_source_rates_v1']=['source_id'=>80,'kind'=>'attraction','revision'=>1,'rows'=>[$baseFee]];
+$entry=array_replace($receipt,['kind'=>'entrance_admission','stage_key'=>'museum','currency'=>'USD','basis'=>'per_person','cost_minor'=>1000,'source_id'=>80,'source_kind'=>'attraction','day_key'=>'second','fee_key'=>'adult','nationality'=>'US','visitor_category'=>'adult','market_scope'=>'foreign','quantity'=>2,'service_date'=>'2026-12-13','availability'=>array_replace($receipt['availability'],['service_date'=>'2026-12-13','quantity_unit'=>'person','available_quantity'=>2])]);
+unset($entry['property_id'],$entry['rate_id'],$entry['meal_plan']);
+$count=$intakeWrites;$before=$meta;
+$req=$admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$entry,true);
+if(is_wp_error($req))echo 'ENTRANCE ERROR '.$req->get_error_code().' '.json_encode($req->get_error_data()).PHP_EOL;
+ck(is_array($req)&&!$req['saved']&&$meta===$before,'dated admission prepares original commercial signing request without write');
+$env=$req['envelope'];$signedEntry=$entry;$signedEntry['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];
+$r=$admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$signedEntry);ck(is_array($r)&&$r['receipt_verified']&&$r['source_total_minor']===2000&&$r['currency']==='USD'&&!$r['saved']&&!$r['checkout_ready'],'signed admission verifies native cost per person and extends once');
+foreach(['cost_minor'=>2000,'source_id'=>83,'fee_key'=>'child','nationality'=>'EG','visitor_category'=>'student','quantity'=>3,'service_date'=>'2026-12-12','currency'=>'EGP'] as $f=>$v)ck(is_wp_error($admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',array_replace($entry,[$f=>$v]),true)),'entrance rejects mismatched '.$f);
+$bad=$entry;$bad['availability']['available_quantity']=1;ck(is_wp_error($admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$bad,true)),'insufficient ticket availability rejected');
+$meta[80]['supplier_id']='external-fixture';ck(is_wp_error($admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$entry,true)),'entrance supplier identity comes from native entity');unset($meta[80]['supplier_id']);
+$meta[80]['_mad4b_entrance_source_rates_v1']['rows'][0]['amount']='11';ck(is_wp_error($admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$signedEntry)),'changed native fee invalidates signature');$meta[80]['_mad4b_entrance_source_rates_v1']['rows'][0]=$baseFee;
+$meta[70]['_mad4b_daily_cost_components_v1']['program:0']['rows'][]=array_replace($dailyRow,['component_key'=>'duplicate_museum']);
+ck($admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$entry,true)->get_error_code()==='entrance_receipt_duplicate_daily_scope','duplicate admission same day blocked before signing');
+$meta[70]['_mad4b_daily_cost_components_v1']['program:0']['rows']=[array_replace($dailyRow,['inclusion'=>'extra'])];
+ck(is_wp_error($admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$entry,true)),'optional extra cannot be counted in included admissions');
+$meta=$before;
+ck(is_wp_error($admission::entranceReceiptReview(70,90,'2026-12-12',1,'US',$signedEntry)),'another occupancy cannot use signed admission');
+ck($meta===$before&&$intakeWrites===$count,'entrance review remains read-only');
+
+// Group fee is charged once; activity bundles cannot be silently counted as admission.
+$groupFee=array_replace($baseFee,['fee_key'=>'group','basis'=>'per_group','visitor_category'=>'all','amount'=>'25']);
+$meta[80]['_mad4b_entrance_source_rates_v1']['rows']=[$groupFee];
+$groupEntry=array_replace($entry,['basis'=>'per_group','fee_key'=>'group','visitor_category'=>'group','quantity'=>1,'cost_minor'=>2500,'availability'=>array_replace($entry['availability'],['quantity_unit'=>'group','available_quantity'=>1])]);
+$r=$admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$groupEntry,true);ck(is_array($r),'group admission supports one exact group charge');
+$env=$r['envelope'];$signedGroup=$groupEntry;$signedGroup['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];
+$r=$admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$signedGroup);ck(is_array($r)&&$r['quantity']===1&&$r['source_total_minor']===2500,'group admission never multiplied by travelers');
+$meta[71]['tour_mode']='activity';$meta[71]['_mad4b_entrance_source_rates_v1']=['source_id'=>71,'kind'=>'activity','revision'=>1,'rows'=>[$baseFee]];
+$meta[70]['_mad4b_daily_cost_components_v1']['program:0']['rows']=[array_replace($dailyRow,['source_type'=>'activity','source_ref'=>71])];
+$activityEntry=array_replace($entry,['source_kind'=>'activity','source_id'=>71]);
+ck(is_array($admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$activityEntry,true)),'standalone activity admission can use the same native receipt gate');
+$meta[71]['_mad4b_entrance_source_rates_v1']['rows'][0]['coverage']='activity_bundle';
+ck(is_wp_error($admission::entranceReceiptReview(70,90,'2026-12-12',2,'US',$activityEntry,true)),'activity bundle is held against cross-provider duplication');
+$meta=$before;

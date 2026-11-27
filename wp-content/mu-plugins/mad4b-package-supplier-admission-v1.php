@@ -288,6 +288,52 @@ final class MAD4B_Package_Supplier_Admission_V1 {
             return ['status'=>$preview['unchanged']?'unchanged':'receipt_recorded','tour_id'=>$tour,'stage_key'=>$stageKey,'service_date'=>$preview['service_date'],'cohort'=>$preview['cohort'],'receipt_sha256'=>$preview['receipt_sha256'],'receipt_verified'=>true,'commercially_approved'=>false,'checkout_ready'=>false];
         }finally{delete_option($lock);}
     }
+    /** Positive admission-only cost for one exact adult nationality cohort; no FX or retail fallback. */
+    public static function entranceReceiptReview(int $tour,int $tier,string $departure,int $adults,string $nationality,array $receipt,bool $request=false):array|WP_Error {
+        if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('entrance_receipt_forbidden');
+        $guard=MAD4B_Package_Stage_Rate_Guard_V1::class;$daily=MAD4B_Daily_Cost_Components_V1::class;$entrance=MAD4B_Entrance_Source_Rates_V1::class;
+        if(!is_callable([$guard,'canonicalTier'])||!is_callable([$daily,'source'])||!is_callable([$entrance,'resolve']))return new WP_Error('entrance_receipt_provider_missing');
+        if($guard::canonicalTour($tour)!==$tour||$guard::canonicalTier($tier)!==$tier||!$guard::applies($tour)||$tier<1||!self::receiptDate($departure)||!in_array($adults,[1,2,3],true)||$entrance::nationality($nationality)===''||($request&&array_key_exists('commercial_approval',$receipt)))return new WP_Error('entrance_receipt_scope_invalid');
+        $source=$daily::source($tour,0);if(is_wp_error($source))return $source;
+        $program=(int)($source['program_id']??0);$record=$daily::current($tour,$program);
+        if($program!==0||!is_string($record['source_hash']??null)||$record['source_hash']!==($source['source_hash']??null)||!is_array($record['rows']??null))return new WP_Error('entrance_receipt_itinerary_stale_or_program_unqualified');
+        $key=$receipt['stage_key']??null;$rows=[];$seen=[];
+        foreach($record['rows'] as $row){
+            if(!is_array($row))return new WP_Error('entrance_receipt_daily_row_invalid');
+            $v=$daily::normalize($row,$source);if(is_wp_error($v))return $v;
+            if(isset($seen[$v['component_key']]))return new WP_Error('entrance_receipt_duplicate_component');
+            $seen[$v['component_key']]=true;
+            if($v['tier_id']&&$v['tier_id']!==$tier)continue;
+            if($v['inclusion']==='included'&&$v['component_type']==='tickets'&&in_array($v['source_type'],['attraction','activity'],true))$rows[]=$v;
+        }
+        $selected=array_values(array_filter($rows,static fn($r)=>$r['component_key']===$key));
+        if(count($selected)!==1)return new WP_Error('entrance_receipt_included_component_required');
+        $row=$selected[0];$id=$row['source_ref'];$kind=$row['source_type'];$day=$row['day_key'];
+        if($row['requirement']!=='required'||$row['quantity_source']!=='basis'||!$entrance::allowed($id)||$entrance::kind($id)!==$kind)return new WP_Error('entrance_receipt_source_unqualified');
+        $canonical=static fn($ref,$type)=>(int)apply_filters('wpml_object_id',$ref,$type==='attraction'?'attractions':'tours-and-activities',false,'en')?:$ref;
+        $identity=$canonical($id,$kind);
+        foreach($rows as $r)if($r['component_key']!==$key&&$r['day_key']===$day&&$r['source_type']===$kind&&$canonical($r['source_ref'],$kind)===$identity)return new WP_Error('entrance_receipt_duplicate_daily_scope');
+        $date=$entrance::serviceDate($departure,$source['days'][$day]??[]);$rate=$entrance::current($id);
+        if(!$date||($rate['source_id']??null)!==$id||($rate['kind']??null)!==$kind||!is_array($rate['rows']??null))return new WP_Error('entrance_receipt_dated_source_missing');
+        $currency=$receipt['currency']??null;
+        $resolved=$entrance::resolve($rate['rows'],$kind,$date,['adults'=>$adults,'children'=>0,'infants'=>0,'nationality'=>$nationality,'currency'=>$currency],$row['source_row_key'],null);
+        if(($resolved['status']??null)!=='entrance_reference_calculated'||count($resolved['lines']??[])!==1)return new WP_Error('entrance_receipt_exact_cost_required');
+        $line=$resolved['lines'][0];$qty=$line['quantity']??null;$total=$line['source_total_minor']??null;
+        if(!is_int($qty)||$qty<1||!is_int($total)||$total<1||$total%$qty!==0||($line['source_currency']??null)!==$currency||($line['target_total_minor']??null)!==$total)return new WP_Error('entrance_receipt_source_currency_or_cost_invalid');
+        $basis=$line['visitor_category']==='group'?'per_group':'per_person';
+        $supplier=MAD4B_Package_Company_Supplier_V1::resolve($tour,['lodging_kind'=>'entrance_admission','stage_key'=>$key],['selected_entrance_id'=>$id,'selected_entrance_kind'=>$kind]);
+        if(!MAD4B_Package_Company_Supplier_V1::receiptIdentityMatches($receipt,$supplier))return new WP_Error('entrance_receipt_supplier_mismatch');
+        $ctx=['tour_id'=>$tour,'stage_key'=>$key,'kind'=>'entrance_admission','currency'=>$currency,'service_date'=>$date,'last_service_date'=>$date,'adults'=>$adults,'children'=>0,'infants'=>0,'source_id'=>$id,'source_kind'=>$kind,'day_key'=>$day,'fee_key'=>$line['fee_key'],'nationality'=>$nationality,'visitor_category'=>$line['visitor_category'],'market_scope'=>$line['market_scope'],'basis'=>$basis,'quantity'=>$qty,'unit_cost_minor'=>intdiv($total,$qty)];
+        $ctx['source_evidence_sha256']=hash('sha256',wp_json_encode([$tier,$departure,$source['source_hash'],$record,$row,$rate,$line,$supplier]));
+        $gate=MAD4B_Package_Cost_Receipt_Gate_V1::class;$validation=$gate::validate($receipt,$ctx);
+        if($request){
+            if($validation['blockers']!==['receipt_signed_authority_unverified'])return new WP_Error('entrance_receipt_source_unqualified','Original entrance receipt validation failed',['blockers'=>$validation['blockers']]);
+            $envelope=$gate::unsignedApprovalEnvelope($receipt,$ctx);if(is_wp_error($envelope))return $envelope;
+            return ['contract'=>'mad4b.commercial-receipt-signing-request.v1','envelope'=>$envelope,'saved'=>false,'receipt_verified'=>false,'commercially_approved'=>false,'checkout_ready'=>false];
+        }
+        if(!$validation['qualified'])return new WP_Error('entrance_receipt_source_unqualified','Original entrance receipt validation failed',['blockers'=>$validation['blockers']]);
+        return ['contract'=>'mad4b.entrance-receipt-review.v1','stage_key'=>$key,'service_date'=>$date,'source_id'=>$id,'currency'=>$currency,'basis'=>$basis,'unit_cost_minor'=>intdiv($total,$qty),'quantity'=>$qty,'source_total_minor'=>$total,'receipt_verified'=>true,'receipt_sha256'=>hash('sha256',wp_json_encode($receipt)),'source_evidence_sha256'=>$ctx['source_evidence_sha256'],'saved'=>false,'commercially_approved'=>false,'checkout_ready'=>false];
+    }
     /** Exact native road transfer approval request/read-only verification; never writes a Tour Rate. */
     public static function roadReceiptReview(int $tour,int $tier,int $tourRate,string $departure,int $adults,int $bags,array $receipt,bool $request=false):array|WP_Error {
         if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||!current_user_can('edit_post',$tourRate)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('road_receipt_forbidden');

@@ -17,6 +17,7 @@ final class MAD4B_Package_Cost_Receipt_Gate_V1 {
         'cruise'=>['per_cabin_night','per_person_night'],
         'sleeper_train'=>['per_cabin_trip','per_person_trip'],
         'road_transport'=>['per_vehicle'],
+        'entrance_admission'=>['per_person','per_group'],
     ];
     /** Native board taxonomy uses descriptive slugs; receipt contract uses commercial codes. */
     public static function boardCode($slug):?string {
@@ -99,6 +100,11 @@ final class MAD4B_Package_Cost_Receipt_Gate_V1 {
                 ($receipt['cruise_program']??null)!==$context['cruise_program'] ||
                 ($receipt['sailing_date']??null)!==$context['service_date'])
                 $fail('receipt_cruise_program_cabin_or_departure_missing');
+        } elseif ($kind==='entrance_admission') {
+            foreach(['source_id','source_kind','day_key','fee_key','nationality','visitor_category','market_scope','basis','service_date','quantity'] as $field)
+                if(!isset($context[$field])||($receipt[$field]??null)!==$context[$field])$fail('receipt_entrance_scope_mismatch');
+            if(($receipt['cost_minor']??null)!==($context['unit_cost_minor']??null)||get_post_status((int)($context['source_id']??0))!=='publish')$fail('receipt_entrance_dated_cost_mismatch');
+            if(($receipt['availability']['quantity_unit']??null)!==($context['basis']==='per_group'?'group':'person')||!is_int($receipt['availability']['available_quantity']??null)||$receipt['availability']['available_quantity']<($context['quantity']??PHP_INT_MAX))$fail('receipt_entrance_availability_unverified');
         } elseif ($kind==='road_transport') {
             foreach(['transportation_id','rate_id','tour_rate_id','route_line_id','vehicle','from_term_id','to_term_id','route_from_point','route_to_point','vehicle_count','large_bags'] as $field)
                 if(!isset($context[$field])||($receipt[$field]??null)!==$context[$field])$fail('receipt_road_route_or_party_mismatch');
