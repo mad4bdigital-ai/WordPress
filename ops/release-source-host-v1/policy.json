@@ -11,6 +11,11 @@
   ],
   "protected_components": [
     "plugin/includes/class-mad4b-scp-authorization.php",
+    "plugin/includes/class-mad4b-scp-host-agent-bridge.php",
+    "plugin/includes/class-mad4b-scp-native-host-source-release-review.php",
+    "plugin/includes/class-mad4b-scp-native-source-release-review.php",
+    "plugin/config/central-release-issuer-public.pem",
+    "plugin/config/central-release-issuer-public.pub",
     "plugin/includes/class-mad4b-scp-agent-grant-lifecycle.php",
     "plugin/includes/class-mad4b-scp-impact-policy.php",
     "plugin/includes/class-mad4b-scp-context-preflight.php",

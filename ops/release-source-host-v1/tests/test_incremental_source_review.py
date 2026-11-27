@@ -55,3 +55,24 @@ class IncrementalReviewTests(unittest.TestCase):
     def test_bounds(self):
         policy=dict(self.policy,max_files=1)
         with self.assertRaises(pre.Blocked):ReviewSession(self.repo,policy).observe(self.base)
+
+    def test_host_bridge_and_release_trust_material_preserved(self):
+        paths=['plugin/includes/class-mad4b-scp-host-agent-bridge.php',
+               'plugin/includes/class-mad4b-scp-native-host-source-release-review.php',
+               'plugin/includes/class-mad4b-scp-native-source-release-review.php',
+               'plugin/config/central-release-issuer-public.pem',
+               'plugin/config/central-release-issuer-public.pub']
+        target={p:'a'*64 for p in paths}
+        result=pre.reconcile({},target,self.policy)
+        self.assertEqual(result['protected_conflicts'],len(paths))
+        self.assertFalse(result['preflight_conflict_free'])
+        self.assertFalse(result['target_in_place_overwrite_allowed'])
+        for row in result['reconciliation_actions']:
+            self.assertEqual(row['category'],'security_or_governance')
+            self.assertEqual(row['default_action'],'PRESERVE_TARGET_AND_REVIEW')
+            self.assertFalse(row['automatically_reconciled'])
+        result=pre.reconcile({p:'b'*64 for p in paths},target,self.policy)
+        self.assertEqual(result['protected_conflicts'],len(paths))
+        same=pre.reconcile(target,target,self.policy)
+        self.assertEqual(same['protected_conflicts'],0)
+        self.assertTrue(same['preflight_conflict_free'])
