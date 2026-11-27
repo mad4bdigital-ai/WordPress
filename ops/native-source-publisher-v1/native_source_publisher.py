@@ -858,6 +858,8 @@ def host_preflight_plan(request,catalog):
     import host_component_catalog_review as components
     if isinstance(request,dict) and request.get('contract')==components.REQUEST:
         return components.plan_request(request,catalog)
+    if isinstance(request,dict) and request.get('contract')==create.MIXED_REQUEST:
+        return create.mixed_candidate(request,catalog)
     if isinstance(request,dict) and request.get('contract')==create.REQUEST:
         return create.plan_request(request,catalog)
     return host_source.create_host_plan(request,catalog)
@@ -868,6 +870,12 @@ def host_preflight_verify(plan,catalog):
     import host_component_catalog_review as components
     if isinstance(plan,dict) and plan.get('contract')=='mad4b.host-component-lifecycle-catalog-review.v1':
         return components.verify_component_review(plan,catalog)
+    if isinstance(plan,dict) and plan.get('contract')==create.MIXED_CONTRACT:
+        create.verify_mixed_candidate(plan,catalog)
+        return {'state':'EXACT_HOST_MIXED_CANDIDATE_PREFLIGHT_VERIFIED',
+                'plan_sha256':plan['plan_sha256'],
+                'original_312_verified':False,'original_313_receipt_signed':False,
+                'execution_enabled':False,'publication_authorized':False}
     if isinstance(plan,dict) and plan.get('contract')==create.CONTRACT:
         create.verify_candidate(plan,catalog)
         return {'state':'EXACT_HOST_CREATE_CANDIDATE_PREFLIGHT_VERIFIED',

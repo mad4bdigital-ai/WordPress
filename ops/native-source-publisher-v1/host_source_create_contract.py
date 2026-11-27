@@ -52,3 +52,58 @@ def plan_request(request,catalog):
         request['contract']!=REQUEST or not isinstance(request['owner_id'],str)):
         raise ValueError('CREATE_REVIEW_REQUEST_INVALID')
     return create_candidate(catalog,request['git_commit'],request['owner_id'],request['files'])
+
+
+MIXED_REQUEST='mad4b.native-host-source-mixed-review-request.v2'
+MIXED_CONTRACT='mad4b.native-host-source-mixed-candidate.v2'
+
+
+def mixed_candidate(request,catalog):
+    # Compose the original independently verified plans, not an executable
+    # transaction. A new registered execution contract is still required.
+    if (not isinstance(request,dict) or
+        set(request)!={'contract','git_commit','owner_id','create_files','replace_files'} or
+        request['contract']!=MIXED_REQUEST):
+        raise ValueError('MIXED_REVIEW_REQUEST_INVALID')
+    creates=request['create_files']
+    replaces=request['replace_files']
+    if (not isinstance(creates,list) or not isinstance(replaces,list)
+        or not creates or not replaces or len(creates)+len(replaces)>owner.MAX_FILES):
+        raise ValueError('MIXED_FILE_COUNT_INVALID')
+    c=create_candidate(catalog,request['git_commit'],request['owner_id'],creates)
+    r=owner.create_host_plan({'contract':owner.REQUEST,
+        'owner_id':request['owner_id'],'git_commit':request['git_commit'],
+        'files':replaces},catalog)
+    if {v['target'] for v in c['files']} & {v['target'] for v in r['files']}:
+        raise ValueError('MIXED_TARGET_COLLISION')
+    for key in ('owner_id','scope','git_commit','owner_catalog_sha256',
+                'target_root','original_lock_paths'):
+        if c[key]!=r[key]:
+            raise ValueError('MIXED_PLAN_BINDING_DRIFT')
+    plan={'contract':MIXED_CONTRACT,'create_plan':c,'replace_plan':r,
+          'execution_enabled':False,'publication_authorized':False}
+    plan['plan_sha256']=owner.digest(owner.canon(plan))
+    return plan
+
+
+def verify_mixed_candidate(plan,catalog):
+    if (not isinstance(plan,dict) or
+        set(plan)!={'contract','create_plan','replace_plan','execution_enabled',
+                    'publication_authorized','plan_sha256'} or
+        plan['contract']!=MIXED_CONTRACT or
+        plan['execution_enabled'] is not False or
+        plan['publication_authorized'] is not False or
+        plan['plan_sha256']!=owner.digest(owner.canon({k:v for k,v in plan.items()
+                                                      if k!='plan_sha256'}))):
+        raise ValueError('MIXED_PLAN_INVALID')
+    c,r=plan['create_plan'],plan['replace_plan']
+    verify_candidate(c,catalog)
+    owner.verify_host_plan(r,catalog)
+    request={'contract':MIXED_REQUEST,'owner_id':c['owner_id'],
+             'git_commit':c['git_commit'],
+             'create_files':[{'source':v['source'],'target':v['target'],
+                              'sha256':v['source_sha256']} for v in c['files']],
+             'replace_files':[{k:v[k] for k in ('source','target',
+                                  'expected_before_sha256')} for v in r['files']]}
+    if mixed_candidate(request,catalog)!=plan:
+        raise ValueError('MIXED_PLAN_DRIFT')

@@ -75,3 +75,55 @@ class PublisherCreatePreflight(unittest.TestCase):
         (self.target/'old.py').write_text('# changed')
         with self.assertRaisesRegex(ValueError,'SOURCE_OR_LIVE_DRIFT'):
             self.cli('host-verify',report)
+
+
+    def mixed_req(self):
+        return {'contract':create.MIXED_REQUEST,'git_commit':self.commit,
+                'owner_id':'native-test','create_files':[self.row('new.py')],
+                'replace_files':[{'source':'old.py','target':'old.py',
+                    'expected_before_sha256':owner.digest((self.target/'old.py').read_bytes())}]}
+
+    def test_mixed_plan_original_cli_and_legacy_rejection(self):
+        old=(self.target/'old.py').read_bytes()
+        plan=self.cli('host-plan',self.mixed_req())
+        result=self.cli('host-verify',plan)
+        self.assertEqual(result['state'],'EXACT_HOST_MIXED_CANDIDATE_PREFLIGHT_VERIFIED')
+        self.assertFalse(result['execution_enabled'])
+        self.assertFalse(result['publication_authorized'])
+        self.assertEqual(result['plan_sha256'],plan['plan_sha256'])
+        self.assertEqual((self.target/'old.py').read_bytes(),old)
+        self.assertFalse((self.target/'new.py').exists())
+        with self.assertRaises(owner.HostSourceDenied):
+            owner.verify_host_plan(plan,self.catalog)
+
+    def test_mixed_plan_create_drift(self):
+        plan=self.cli('host-plan',self.mixed_req())
+        (self.target/'new.py').write_text('unexpected')
+        with self.assertRaises(ValueError):
+            self.cli('host-verify',plan)
+
+    def test_mixed_plan_replace_drift(self):
+        plan=self.cli('host-plan',self.mixed_req())
+        (self.target/'old.py').write_text('unexpected')
+        with self.assertRaises(owner.HostSourceDenied):
+            self.cli('host-verify',plan)
+
+    def test_mixed_plan_authority_tamper_rejected(self):
+        plan=self.cli('host-plan',self.mixed_req())
+        plan['execution_enabled']=True
+        plan['plan_sha256']=owner.digest(owner.canon({k:v for k,v in plan.items()
+                                                     if k!='plan_sha256'}))
+        with self.assertRaisesRegex(ValueError,'MIXED_PLAN_INVALID'):
+            self.cli('host-verify',plan)
+
+    def test_mixed_plan_requires_both_actions(self):
+        req=self.mixed_req()
+        req['replace_files']=[]
+        with self.assertRaisesRegex(ValueError,'MIXED_FILE_COUNT_INVALID'):
+            self.cli('host-plan',req)
+
+    def test_mixed_plan_catalog_drift(self):
+        plan=self.cli('host-plan',self.mixed_req())
+        self.catalog['owners']['native-test']['locks'].append('/run/lock/mad4b-mixed-fixture2.lock')
+        with self.assertRaises(ValueError):
+            self.cli('host-verify',plan)
