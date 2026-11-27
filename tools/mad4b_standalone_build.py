@@ -360,6 +360,48 @@ def resume_unsigned_build(root, output, source, adapter):
     return report
 
 
+def retained_qualification_observation(root, output, report):
+    """Read an existing exact evidence bundle without reissuing any verdict."""
+    from mad4b_standalone_evidence import CONTRACT as EVIDENCE_CONTRACT, GATES, qualification
+    source = report["source_commit_sha"]
+    source_identity(root, source)
+    archive = output / ("mad4b-site-control-plane-" + source + ".zip")
+    receipt_path = output / "CANONICAL-PACKAGE-RECEIPT.json"
+    dest = output / "technical-evidence"
+    path = dest / "NATIVE-TEST-EVIDENCE-BUNDLE.json"
+    gates_path = dest / "GATE-RESULTS.json"
+    require(dest.is_dir() and not dest.is_symlink(), "retained_evidence_directory_invalid")
+    for f,limit in ((path,2*1024*1024),(gates_path,65536),(receipt_path,65536),(archive,MAX_STAGING_PACKAGE_BYTES)):
+        require(f.is_file() and not f.is_symlink() and 0 < f.stat().st_size <= limit,
+                "retained_evidence_artifact_invalid")
+    receipt = json.loads(receipt_path.read_text())
+    verify_zip(archive, receipt, source)
+    raw = path.read_bytes()
+    notes = json.loads(raw)
+    gates = json.loads(gates_path.read_text())
+    review = qualification(gates, notes)
+    require(notes.get("contract") == EVIDENCE_CONTRACT and
+            notes.get("evidence_state") == "OBSERVED_NOT_SIGNED" and
+            notes.get("source_commit_sha") == source and
+            notes.get("archive_sha256") == report["archive_sha256"] == sha(archive) and
+            all(notes.get(k) == receipt.get(k) == report.get(k)
+                for k in ("build_fingerprint", "package_manifest_digest")) and
+            all(notes.get(k) is False for k in ("trusted_signer_verified", "github_ci_certified",
+                "staging_certified", "production_authorized", "authorizing")) and
+            set(gates) == set(GATES) and notes.get("gate_results") == gates and
+            review["exact_gate_contract_verified"] is True and
+            notes.get("technical_release_review") == review,
+            "retained_evidence_identity_mismatch")
+    source_identity(root, source)
+    return {"state": "RETAINED_TECHNICAL_OBSERVATION",
+            "previous_state": review["state"], "source_commit_sha": source,
+            "archive_sha256": report["archive_sha256"], "gate_results": gates,
+            "evidence_bundle_sha256": hashlib.sha256(raw).hexdigest(),
+            "fresh_qualification_performed": False,
+            "mandatory_gate_reuse_authorized": False, "release_registered": False,
+            "release_certified": False, "authorizing": False}
+
+
 def qualify_unsigned_build(root, output, report, *, php74=None):
     """Execute the original technical evidence CLI; never register or publish."""
     source = report["source_commit_sha"]
@@ -430,7 +472,13 @@ def selected_build(root: Path, output: Path, adapter: Path, *,
         report = resume_unsigned_build(root, output, source, adapter)
     else:
         report = build(root, output, source, adapter, run_tests=run_tests, php=php)
-    local_review = qualify_unsigned_build(root, output, report, php74=php74) if qualify_local else None
+    local_review = None
+    if qualify_local:
+        dest = output / "technical-evidence"
+        if resume and (dest.exists() or dest.is_symlink()):
+            local_review = retained_qualification_observation(root, output, report)
+        else:
+            local_review = qualify_unsigned_build(root, output, report, php74=php74)
     try:
         current = reader()
     except RouteBlocked as exc:

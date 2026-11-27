@@ -256,36 +256,35 @@ class LocalQualificationCycleTests(unittest.TestCase):
                 run.assert_called_once()
 
 
-class LocalQualificationCycleTests(unittest.TestCase):
-    def test_original_evidence_failure_retained_and_source_bound(self):
+class RetainedQualificationTests(unittest.TestCase):
+    def test_resume_reuses_observation_without_new_qualification_or_authority(self):
         import mad4b_standalone_evidence as native
         with tempfile.TemporaryDirectory() as d:
-            root=Path(d);output=root/"dist";output.mkdir()
-            source="a"*40
-            archive=output/("mad4b-site-control-plane-"+source+".zip")
-            archive.write_bytes(b"fixture")
-            receipt=output/"CANONICAL-PACKAGE-RECEIPT.json";receipt.write_text("{}")
-            report={"source_commit_sha":source,"archive_sha256":builder.sha(archive)}
-            gates={k:"PASS" for k in native.GATES};gates["g9_delivery_contract"]="FAIL"
-            notes={"contract":native.CONTRACT,"source_commit_sha":source,
-                   "archive_sha256":report["archive_sha256"],"build_fingerprint":"b"*64,
-                   "package_manifest_digest":"c"*64,"gate_results":gates,
+            root=Path(d);out=root/"dist";out.mkdir();dest=out/"technical-evidence";dest.mkdir()
+            head="a"*40;archive=out/("mad4b-site-control-plane-"+head+".zip");archive.write_bytes(b"zip")
+            report={"source_commit_sha":head,"archive_sha256":builder.sha(archive),"build_fingerprint":"b"*64,"package_manifest_digest":"c"*64}
+            (out/"CANONICAL-PACKAGE-RECEIPT.json").write_text(json.dumps(report))
+            (out/"STANDALONE-BUILD-REPORT.json").write_text(json.dumps(report))
+            gates={k:"PASS" for k in native.GATES}
+            notes={**report,"contract":native.CONTRACT,"evidence_state":"OBSERVED_NOT_SIGNED","gate_results":gates,
                    **{k:False for k in ("trusted_signer_verified","github_ci_certified","staging_certified","production_authorized","authorizing")}}
             notes["technical_release_review"]=native.qualification(gates,notes)
-            def command(argv,root,timeout):
-                dest=Path(argv[argv.index("--output-dir")+1]);dest.mkdir()
-                (dest/"NATIVE-TEST-EVIDENCE-BUNDLE.json").write_text(json.dumps(notes))
-                return subprocess.CompletedProcess(argv,2,"","")
-            with mock.patch.object(builder,"source_identity"),mock.patch.object(builder,"verify_zip"),mock.patch.object(builder,"command",side_effect=command) as run:
-                r=builder.qualify_unsigned_build(root,output,report)
-                self.assertEqual(r["state"],"TECHNICAL_VALIDATION_FAILED")
-                self.assertEqual(r["gate_results"]["g9_delivery_contract"],"FAIL")
-                self.assertFalse(r["release_certified"])
-                self.assertFalse(r["release_registered"])
-                run.assert_called_once()
-                with self.assertRaisesRegex(builder.BuildBlocked,"qualification_output_must_be_empty"):
-                    builder.qualify_unsigned_build(root,output,report)
-                run.assert_called_once()
+            path=dest/"NATIVE-TEST-EVIDENCE-BUNDLE.json";path.write_text(json.dumps(notes))
+            (dest/"GATE-RESULTS.json").write_text(json.dumps(gates))
+            selection={"contract":"mad4b.selected-control-plane-source-status.v1","source_commit_sha":head,
+                       "source_generation":"d"*64,"selected_ref":"refs/heads/main","observation_only":True,
+                       "authorizing":False,"write_authorized":False,"release_certified":False}
+            with mock.patch.object(builder,"source_identity"),mock.patch.object(builder,"verify_zip"),mock.patch.object(builder,"resume_unsigned_build",return_value=report),mock.patch.object(builder,"qualify_unsigned_build") as qualify:
+                r=builder.selected_build(root,out,root/"adapter",run_tests=True,resume=True,qualify_local=True,read_selection=lambda:selection)
+                qualify.assert_not_called()
+                retained=r["local_technical_qualification"]
+                self.assertEqual(retained["state"],"RETAINED_TECHNICAL_OBSERVATION")
+                self.assertEqual(retained["previous_state"],"TECHNICALLY_VALIDATED")
+                self.assertFalse(retained["mandatory_gate_reuse_authorized"])
+                self.assertFalse(retained["release_certified"])
+                (dest/"GATE-RESULTS.json").write_text(json.dumps(dict(gates,g9_delivery_contract="FAIL")))
+                with self.assertRaisesRegex(builder.BuildBlocked,"retained_evidence_identity_mismatch"):
+                    builder.retained_qualification_observation(root,out,report)
 
 
 if __name__ == "__main__":
