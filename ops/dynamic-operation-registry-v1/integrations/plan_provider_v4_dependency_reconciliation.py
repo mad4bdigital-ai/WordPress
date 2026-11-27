@@ -6,6 +6,7 @@ existing sibling dependencies, validates every registered Provider and preserves
 all trust keys. Cannot sign Jobs/Grants or change the installed Registry.
 """
 import argparse
+import ast
 import hashlib
 import importlib.util
 import json
@@ -36,7 +37,7 @@ def components(manifest):
     for x in manifest.get('dependencies',[]):result.append(('dependency',x))
     return result
 
-def generate(installed,source_ops,candidate):
+def generate(installed,source_ops,candidate,*,from_version=3,to_version=4):
     installed=installed.resolve(strict=True);source_ops=source_ops.resolve(strict=True)
     demand(installed!=candidate and source_ops!=candidate,'CANDIDATE_MUST_BE_SEPARATE')
     root_reg=installed/'registry.py'
@@ -48,7 +49,7 @@ def generate(installed,source_ops,candidate):
     original=live.resolve(OPERATION)
     mpath='dynamic-operation-registry-v1/providers/company.code.release/manifest.json'
     desired_bytes=regular(safe_path(source_ops,mpath));desired=json.loads(desired_bytes)
-    demand(original['version']==3 and desired['version']==4,'EXACT_V3_TO_V4_ONLY')
+    demand((from_version,to_version) in ((3,4),(4,7)) and original['version']==from_version and desired['version']==to_version,'EXACT_REVIEWED_VERSION_TRANSITION_REQUIRED')
     for key in ('operation_id','provider','source_family','plan_contract','target_scope','resource_kind','job_type','evidence_schema','command'):
         demand(original.get(key)==desired.get(key),'PROVIDER_IDENTITY_CHANGED:'+key)
     indexed={row['manifest']:dict(row) for row in index['providers']}
@@ -63,14 +64,37 @@ def generate(installed,source_ops,candidate):
             blobs[path]=new
             before_blobs[path]=sha(prev) if prev else None
             source_changes.append({'path':path,'sha_before':sha(prev) if prev else None,'sha_after':d,'kind':kind})
+    if to_version==7:
+        # Canonical helper configuration is a runtime-pinned JSON input, not
+        # executable code or a new authority source. Verify the complete
+        # literal helper pin set without importing the release module.
+        core=regular(source_ops/'company-code-release-v1/company_code_release.py')
+        tree=ast.parse(core)
+        pins=[ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign)
+              and any(isinstance(t,ast.Name) and t.id=='CANONICAL_HELPER_PINS' for t in n.targets)]
+        demand(len(pins)==1 and isinstance(pins[0],dict),'HELPER_PINS_MISSING')
+        declared={row['path']:row['sha256'] for row in desired['dependencies']}
+        for name,digest in pins[0].items():
+            path='release-source-host-v1/'+name
+            raw=regular(safe_path(source_ops,path))
+            demand(sha(raw)==digest,'RUNTIME_HELPER_PIN_DRIFT:'+path)
+            if name.endswith('.py'):
+                demand(declared.get(path)==digest,'RUNTIME_HELPER_NOT_DECLARED:'+path)
+            else:
+                demand(name=='policy.json','UNREVIEWED_HELPER_ARTIFACT')
+                prior=regular(installed/path) if (installed/path).is_file() else None
+                if prior!=raw:
+                    blobs[path]=raw;before_blobs[path]=sha(prior) if prior is not None else None
+                    source_changes.append({'path':path,'sha_before':before_blobs[path],'sha_after':digest,'kind':'runtime_pinned_config'})
     blobs[mpath]=desired_bytes;before_blobs[mpath]=sha(regular(installed/mpath))
     changes={r['path']:r['sha_after'] for r in source_changes}
     touched={OPERATION}
     sibling_changes=[]
     for op,manifest in sorted(live.manifests.items()):
         if op==OPERATION:continue
-        otherpath=next((p for p in indexed if p.endswith('/'+op+'/manifest.json')),None)
-        demand(otherpath is not None,'SIBLING_MANIFEST_NOT_INDEXED:'+op)
+        matches=[p for p in indexed if json.loads(regular(installed/p)).get('operation_id')==op]
+        demand(len(matches)==1,'SIBLING_MANIFEST_NOT_INDEXED:'+op)
+        otherpath=matches[0]
         revised=json.loads(json.dumps(manifest))
         for kind,entry in components(revised):
             path=entry['path']
@@ -96,9 +120,10 @@ def generate(installed,source_ops,candidate):
         (candidate/'index.json').chmod(0o600)
         staged=module.Registry(candidate)
         demand(set(staged.manifests)==set(live.manifests),'PROVIDER_SET_DRIFT')
-        demand(staged.resolve(OPERATION)['version']==4,'V4_NOT_ENROLLED_IN_CANDIDATE')
+        demand(staged.resolve(OPERATION)['version']==to_version,'CANDIDATE_VERSION_MISMATCH')
         demand(staged.independent_verifier_public_key==live.independent_verifier_public_key,'ORIGINAL313_KEY_CHANGED')
         demand(staged.host_resource_312_public_key==live.host_resource_312_public_key,'HOST312_KEY_CHANGED')
+        demand(getattr(staged,'host_anchor_312_public_key',None)==getattr(live,'host_anchor_312_public_key',None),'ANCHOR312_KEY_CHANGED')
         for op in live.manifests:
             if op==OPERATION:continue
             original_m=live.manifests[op];new_m=staged.manifests[op]
@@ -130,9 +155,11 @@ if __name__=='__main__':
     p.add_argument('--source-ops',type=Path,required=True)
     p.add_argument('--candidate',type=Path,required=True)
     p.add_argument('--report',type=Path,required=True)
+    p.add_argument('--from-version',type=int,default=3)
+    p.add_argument('--to-version',type=int,default=4)
     a=p.parse_args()
     try:
-        result=generate(a.installed,a.source_ops,a.candidate)
+        result=generate(a.installed,a.source_ops,a.candidate,from_version=a.from_version,to_version=a.to_version)
         a.report.write_bytes(json.dumps(result,indent=2,ensure_ascii=False).encode())
         os.chmod(a.report,0o600)
         print(json.dumps({'state':result['state'],'operations_changed':result['operations_changed'],
