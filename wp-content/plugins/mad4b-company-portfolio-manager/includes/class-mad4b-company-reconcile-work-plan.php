@@ -207,6 +207,7 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    'candidate_count'=>$r['candidate_count'],'operation_count'=>$r['operation_count'],
    'alerts'=>$r['alerts'],'alert_sources'=>$r['alert_sources']??null,
    'configuration_routing'=>$r['configuration_routing']??null,
+   'provider_observations'=>$r['provider_observations']??null,'alert_routes'=>$r['alert_routes']??[],
    'next_action'=>'review_original_provider_and_reconcile_exact_issue','catalog_ability'=>'mad4b/company-remote-catalog'];
  }
  /** Read-only target assessment; central design inventory is not target evidence. */

@@ -237,6 +237,20 @@ final class MAD4B_Company_Site_Operations_Dashboard_V1 {
                     echo '<details><summary>Discovered families</summary><ul>';
                     foreach($catalog['families'] as $family=>$count)echo '<li>'.esc_html($family.' ('.$count.')').'</li>';
                     echo '</ul></details>';
+                    if(!empty($catalog['alert_routes'])){
+                        echo '<details><summary>Original remediation entrypoints</summary><ul>';
+                        foreach($catalog['alert_routes'] as $route)
+                            echo '<li>'.esc_html($route['family'].' / '.$route['native_action'].' — '.($route['ability']??'Original provider review').' — '.$route['state']).'</li>';
+                        echo '</ul><p>Registration is not authorization or issue closure.</p></details>';
+                    }
+                    if(is_array($catalog['provider_observations']??null)){
+                        $obs=$catalog['provider_observations'];
+                        echo '<details><summary>Provider evidence status</summary><ul>';
+                        foreach($obs['adapter_states']??[] as $state=>$count)echo '<li>'.esc_html('Adapter '.$state.': '.$count).'</li>';
+                        if(is_array($obs['css_probe']??null))echo '<li>'.esc_html('CSS probe: '.($obs['css_probe']['fresh']&&$obs['css_probe']['complete']?'fresh and complete':'stale or incomplete').' · observed issues '.$obs['css_probe']['observed_issues']).'</li>';
+                        foreach($obs['event_checks']??[] as $key=>$ok)echo '<li>'.esc_html('Event '.$key.': '.($ok?'observed true':'not ready')).'</li>';
+                        echo '</ul></details>';
+                    }
                     if(is_array($catalog['configuration_routing']??null)){
                         $routing=$catalog['configuration_routing'];
                         echo '<details><summary>Original configuration routing</summary><ul>';

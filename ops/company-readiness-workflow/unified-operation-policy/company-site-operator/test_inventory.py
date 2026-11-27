@@ -130,4 +130,14 @@ class FederatedCatalogTests(TestCase):
         routing={'groups':{'future_family':{'future_next_action':2}},'unclassified':0}
         state,data,_=m.catalog_observation(self.row,dict(self.evidence,snapshot=dict(self.snapshot,configuration_routing=routing)))
         self.assertEqual(state,'COMPLETED');self.assertFalse(data['authorization_conferred'])
+    def test_provider_observations_preserve_unknown_and_stale(self):
+        obs={'adapter_states':{'LOCAL_ABILITIES_ONLY_NO_HANDSHAKE':4},'css_probe':{'fresh':False,'complete':True,'observed_issues':7},'event_checks':{'activation_ready':False}}
+        evidence=dict(self.evidence,snapshot=dict(self.snapshot,provider_observations=obs))
+        self.assertEqual(m.catalog_observation(self.row,evidence)[1]['snapshot']['provider_observations'],obs)
+        obs['css_probe']['fresh']=True
+        with self.assertRaisesRegex(m.Blocked,'catalog_provider_observations_invalid'):m.catalog_observation(self.row,evidence)
+    def test_provider_observations_reject_forged_types(self):
+        obs={'adapter_states':{'SITE_DISABLED':97},'css_probe':None,'event_checks':None}
+        with self.assertRaisesRegex(m.Blocked,'catalog_provider_observations_invalid'):
+            m.catalog_observation(self.row,dict(self.evidence,snapshot=dict(self.snapshot,provider_observations=obs)))
 if __name__=='__main__':main()

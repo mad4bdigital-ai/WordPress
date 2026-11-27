@@ -32,7 +32,7 @@ final class MAD4B_Company_Site_Operations_V1 {
     }
     /** Exact-site descriptive snapshot, never an executable dispatcher. */
     private static function catalog_snapshot($s):?array {
-        if(!is_array($s)||array_diff(['families','candidates','operations','alerts'],array_keys($s))||array_diff(array_keys($s),['families','candidates','operations','alerts','alert_sources','configuration_routing']))return null;
+        if(!is_array($s)||array_diff(['families','candidates','operations','alerts'],array_keys($s))||array_diff(array_keys($s),['families','candidates','operations','alerts','alert_sources','configuration_routing','provider_observations']))return null;
         $f=$s['families'];$c=$s['candidates'];$o=$s['operations'];$alerts=$s['alerts'];
         $token=static fn($v,$max=160)=>is_string($v)&&strlen($v)<=$max&&preg_match('/^[a-zA-Z0-9_.-]+$/D',$v);
         $ability=static fn($v)=>is_string($v)&&strlen($v)<=160&&preg_match('#^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_./-]+$#D',$v);
@@ -81,9 +81,52 @@ final class MAD4B_Company_Site_Operations_V1 {
             }
             if($total!==$alerts['configuration'])return null;
         }
+        if(array_key_exists('provider_observations',$s)){
+            $v=$s['provider_observations'];
+            if(!is_array($v)||array_keys($v)!==['adapter_states','css_probe','event_checks'])return null;
+            $states=$v['adapter_states'];$css=$v['css_probe'];$checks=$v['event_checks'];
+            if($states!==null){
+                if(!is_array($states)||count($states)>96)return null;
+                $n=0;foreach($states as $k=>$count){if(!$token($k,80)||!is_int($count)||$count<1||$count>96)return null;$n+=$count;}
+                if($n>96)return null;
+            }
+            if($css!==null&&(!is_array($css)||array_keys($css)!==['fresh','complete','observed_issues']||!is_bool($css['fresh'])||!is_bool($css['complete'])||!is_int($css['observed_issues'])||$css['observed_issues']<0||$css['observed_issues']>80||($css['fresh']&&$css['complete']&&$css['observed_issues']!==$alerts['css'])))return null;
+            if($checks!==null){
+                if(!is_array($checks)||count($checks)>40)return null;
+                foreach($checks as $key=>$value)if(!$token($key,80)||!is_bool($value))return null;
+            }
+        }
         $json=json_encode($s,JSON_UNESCAPED_SLASHES);
         if(!is_string($json)||strlen($json)>80000)return null;
         return $s;
+    }
+    /** Exact original ability names are review entrypoints, not inferred
+     * write equivalence. Unknown native classifications remain unbound. */
+    private static function alert_routes(array $s,bool $fresh):array {
+        $registered=[];foreach($s['families'] as $members)foreach($members as $name=>$flag)$registered[$name]=$flag;
+        $routes=[];
+        $add=static function($family,$action,$count,$name,$effect)use(&$routes,$registered,$fresh){
+            $present=$name!==null&&array_key_exists($name,$registered);
+            $matches=$present&&$registered[$name]===($effect==='read_plan');
+            $routes[]=['family'=>$family,'native_action'=>$action,'count'=>$count,
+                'ability'=>$name,'registered'=>$name===null?null:$present,
+                'state'=>!$fresh?'STALE_CATALOG':($matches?'ORIGINAL_PROVIDER_REVIEW_ENTRYPOINT':($present?'EFFECT_UNVERIFIED':'NO_REGISTERED_ENTRYPOINT')),
+                'effect'=>$effect,'exact_issue_revalidation_required'=>true,
+                'execution_authorized'=>false,'alert_closure_verified'=>false];
+        };
+        foreach($s['configuration_routing']['groups']??[] as $family=>$actions)foreach($actions as $action=>$count){
+            $name=null;$effect='unknown';
+            if($family==='configuration'&&$action==='configuration_job_manual_promotion'){$name='mad4b/configuration-job-promote';$effect='job_creation_only';}
+            if($family==='investigation'&&$action==='investigate_root_cause'){$name='mad4b/root-cause-remediation-plan';$effect='read_plan';}
+            $add($family,$action,$count,$name,$effect);
+        }
+        // These are diagnostic entrypoints, not generic repair or automatic
+        // closure. Original issue-specific planning remains in Reconcile.
+        $add('content','review_original_issue_provider',$s['alerts']['content'],'mad4b/operational-remediation-status','read_plan');
+        $add('adapter','inspect_provider_readiness',null,'mad4b/mcp-provider-readiness-matrix','read_plan');
+        $add('css','inspect_live_css_evidence',$s['alerts']['css'],'mad4b/live-css-regressions','read_plan');
+        $add('readiness_event','review_held_event_prerequisites',$s['alerts']['readiness_event_held'],null,'original_provider_rest_review');
+        return $routes;
     }
     public static function catalog_inspection($input=[]){
         if(!self::authority_read_permission())return self::deny('catalog_read_denied');
@@ -143,7 +186,7 @@ final class MAD4B_Company_Site_Operations_V1 {
             'summary_fresh'=>$fresh,'observed_at'=>$latest['finished_at']??null,'evidence_sha256'=>$evidence,
             'registered_count'=>$s===null?null:count($registered),'candidate_count'=>$s===null||$s['candidates']===null?null:count($candidateSet),
             'operation_count'=>$s===null||$s['operations']===null?null:count($s['operations']),
-            'families'=>$families,'alerts'=>$s['alerts']??null,'alert_sources'=>$s['alert_sources']??null,'configuration_routing'=>$s['configuration_routing']??null,'view'=>$view,'total_matches'=>count($rows),
+            'families'=>$families,'alerts'=>$s['alerts']??null,'alert_sources'=>$s['alert_sources']??null,'configuration_routing'=>$s['configuration_routing']??null,'provider_observations'=>$s['provider_observations']??null,'alert_routes'=>$s===null?[]:self::alert_routes($s,$fresh),'view'=>$view,'total_matches'=>count($rows),
             'rows'=>array_slice($rows,$offset,$limit),'next_offset'=>$offset+$limit<count($rows)?$offset+$limit:null,
             'coverage_complete'=>false,'read_only'=>true,'authorization_conferred'=>false,'mutation_performed'=>false];
     }
