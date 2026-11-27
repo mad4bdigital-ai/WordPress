@@ -422,6 +422,7 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
         require_once dirname(__DIR__).'/class-mad4b-scp-database-transaction-guard.php';
         require_once dirname(__DIR__).'/class-mad4b-scp-resource-registry.php';
         $guard='MAD4B_SCP_Database_Transaction_Guard';$registry='MAD4B_SCP_Resource_Registry';
+        $externalCacheBefore=wp_using_ext_object_cache();
         $lease=$guard::begin('jetengine_native_scalar',['outbox'],true,'REPEATABLE READ');
         if(is_wp_error($lease))return $lease;
         $closed=false;$target=null;
@@ -449,8 +450,21 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
         // Never publish cache or hook effects before the database commit.
         try {
             $target['db']->reset_found_items_cache();
-            wp_cache_delete($target['owner']->get_cache_key($id),'jet_engine_custom_tables');
-            wp_cache_delete($id,'post_meta');
+            $customDeleted=wp_cache_delete($target['owner']->get_cache_key($id),'jet_engine_custom_tables');
+            $coreDeleted=wp_cache_delete($id,'post_meta');
+            $externalCacheAfter=wp_using_ext_object_cache();
+            // A local fallback read must never turn an unacknowledged persistent
+            // invalidation into a successful mutation. For core cache absence,
+            // reuse the reviewed native provider observation (false is ambiguous).
+            $coreConfirmed=$coreDeleted===true;
+            if($externalCacheAfter&&!$coreConfirmed){
+                require_once dirname(__DIR__).'/class-mad4b-scp-object-cache-diagnostics.php';
+                $absence=MAD4B_SCP_Object_Cache_Diagnostics::observe_native_post_meta_absence($id);
+                $coreConfirmed=($absence['backend_absence_observed']??null)===true;
+            }
+            if($externalCacheBefore!==$externalCacheAfter||($externalCacheAfter&&($customDeleted!==true||!$coreConfirmed)))
+                return new WP_Error('mad4b_jetengine_native_cache_delivery_uncertain','Database commit succeeded but persistent cache invalidation was not confirmed. Reconcile cache delivery before retry.',[
+                    'database_commit_confirmed'=>true,'cache_delivery_confirmed'=>false,'native_hooks_delivered'=>false,'reconciliation_required'=>true,'blind_retry_allowed'=>false]);
             if($current!==$value){
                 do_action('updated_post_meta',0,$id,$field,$value);
                 do_action('updated_postmeta',0,$id,$field,$value);

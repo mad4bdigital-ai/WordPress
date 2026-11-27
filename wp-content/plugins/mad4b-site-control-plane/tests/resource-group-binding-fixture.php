@@ -898,6 +898,40 @@ try {
   $cacheChild('verify',$candidateInput['value']);
  } finally {remove_action('updated_post_meta',$listener,10);update_post_meta($tour,'fixture_custom','original custom value');}
  check($physicalCustom()===$beforeCustom&&$activityCustom()===$activityCustomIdentity,'transactional primitive fixture restored');
+ if(is_file('/fixture-wp/cache-child.php')){
+  // Inject only the exact custom cache deletion failure. The real shared cache
+  // and database remain available for independent verification.
+  $nativeCache=$GLOBALS['wp_object_cache'];$cacheKey=$storage->get_cache_key($tour);
+  $faultCache=new class($nativeCache,$cacheKey){
+   public $failures=0;
+   public function __construct(private $native,private $key){}
+   public function get($key,$group='default',$force=false,&$found=null){return $this->native->get($key,$group,$force,$found);}
+   public function delete($key,$group='default'){
+    if($key===$this->key&&$group==='jet_engine_custom_tables'){++$this->failures;return false;}
+    return $this->native->delete($key,$group);
+   }
+   public function __call($method,$args){return $this->native->$method(...$args);}
+   public function __get($key){return $this->native->$key;}
+   public function __isset($key){return isset($this->native->$key);}
+  };
+  $hookEvents=[];add_action('updated_post_meta',$listener,10,4);
+  $GLOBALS['wp_object_cache']=$faultCache;
+  try{
+   $faultResult=$primitive->invoke($nativeAdapter,$tour,'fixture_custom','original custom value',$candidateInput,$storagePreimage);
+   check(is_wp_error($faultResult)&&$faultResult->get_error_code()==='mad4b_jetengine_native_cache_delivery_uncertain'&&$faultCache->failures===1,'cache delete failure is explicitly uncertain after commit');
+   $faultData=$faultResult->get_error_data();
+   check($faultData['database_commit_confirmed']===true&&!$faultData['cache_delivery_confirmed']&&!$faultData['native_hooks_delivered']&&$faultData['reconciliation_required']&&!$faultData['blind_retry_allowed'],'cache delivery uncertainty is distinct from database commit');
+   check($physicalCustom()['fixture_custom']===$candidateInput['value']&&$hookEvents===[],'cache failure preserves committed value and defers hooks');
+  }finally{$GLOBALS['wp_object_cache']=$nativeCache;remove_action('updated_post_meta',$listener,10);}
+  $cacheChild('stale','original custom value');
+  $db->reset_found_items_cache();
+  check(wp_cache_delete($cacheKey,'jet_engine_custom_tables')===true,'fixture repairs exact stale cache key without replaying write');
+  wp_cache_delete($tour,'post_meta');
+  $cacheChild('verify',$candidateInput['value']);
+  update_post_meta($tour,'fixture_custom','original custom value');
+  check($physicalCustom()===$beforeCustom&&$activityCustom()===$activityCustomIdentity,'cache delivery fault fixture restored');
+ }
+
 
 
  $altered=$storagePreimage;$altered['storage_row_identity_sha256']=str_repeat('f',64);
