@@ -75,13 +75,13 @@ function ready(){
     costSource.addEventListener('change',()=>{
       const chosen=costAvailable.find(x=>String(x.id)===costSource.value);
       if(!chosen)return;
-      const vehicles=Object.keys(chosen.vehicleCosts||{});
+      const vehicles=Object.keys(chosen.vehicleSources||{});
       const previous=costVehicle.value;
       costVehicle.replaceChildren();
       const names={limousine:'Limousine',luxury_7_seats:'Luxury 7 Seats',
         h1:'H1',hiace:'Hiace',coaster:'Coaster',bus:'Bus'};
       vehicles.forEach(v=>costVehicle.add(new Option(
-        (names[v]||v)+' · PDF cost '+Number(chosen.vehicleCosts[v]).toLocaleString('en-US')+' EGP',v)));
+        (names[v]||v)+' · '+chosen.vehicleSources[v].preferred_source,v)));
       if(vehicles.includes(previous))costVehicle.value=previous;
     });
     async function workflowApi(body){
@@ -131,8 +131,10 @@ function ready(){
         if(!found)throw Error('Choose a candidate from the current route match');
         const kms=Number(costKm.value),mins=Number(costMinutes.value);
         const qty=Number(costQty.value);
-        if(!Number.isFinite(kms)||kms<.5||kms>5000||
-          !Number.isFinite(mins)||mins<1||mins>20000||
+        const evidence=found.vehicleSources?.[costVehicle.value];
+        if(!evidence)throw Error('Choose a qualified vehicle');
+        const needsModel=evidence.preferred_source!=='fixed_route'||costService.value!=='transfer'||Number(costWait.value)!==0||Number(costTolls.value)!==0;
+        if((needsModel&&(!Number.isFinite(kms)||kms<.5||kms>5000||!Number.isFinite(mins)||mins<1||mins>20000))||
           !Number.isInteger(qty)||qty<1||qty>20)
           throw Error('Enter valid km, driving minutes and whole vehicle count');
         const key=found.join==='AND'?
@@ -145,7 +147,7 @@ function ready(){
         costLines.push({
           stage_key:key,transportation_id:found.sourceId,
           vehicle:costVehicle.value,service:costService.value,
-          road:costRoad.value,km:kms,drive_min:mins,
+          road:costRoad.value,...(needsModel?{km:kms,drive_min:mins}:{}),
           from_term_id:found.originId,to_term_id:found.destinationId,
           wait_min:wait,tolls:tolls,quantity:qty,night:false,peak:false
         });
@@ -361,13 +363,13 @@ function ready(){
               stageLabel:row.stage.label,join:row.join_operator,
               originId:Number(row.stage.origin_term_id||0),
               destinationId:Number(row.stage.destination_term_id||0),
-              vehicleCosts:candidate.available_vehicle_pdf_costs_egp||{}
+              vehicleSources:candidate.vehicle_price_sources||{}
             });
           }
         }
         refreshCostSource();renderCostSelected();costResults.replaceChildren(
           h('p',costAvailable.length?
-            'Choose one matched source per OR stage, then enter distance and duration.':
+            'Choose one matched source per OR stage. Enter distance and duration only for distance/time costing.':
             'No city-matched sources found for costing.'));
         result.replaceChildren(h('h4',
           data.mode==='simple'?'Simple OR alternatives preview':

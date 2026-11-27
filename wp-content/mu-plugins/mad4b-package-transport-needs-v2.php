@@ -164,15 +164,15 @@ final class MAD4B_Package_Transport_Needs_V2 {
             $eligible[$level]=array_values(array_intersect($preferences,array_keys($vehicles)));
         return $eligible;
     }
-    public static function tierMatch(int $post,int $tier):array {
+    public static function tierMatch(int $post,int $tier,?array $vehicleSources=null):array {
         $slug=self::tierSlug($tier);
         if(!isset(self::TIERS[$slug]))return ['eligible'=>false,'status'=>'package_tier_not_known'];
         $native=wp_get_object_terms($post,'package_levels',['fields'=>'ids']);
         if(is_wp_error($native))return ['eligible'=>false,'status'=>'package_level_taxonomy_unavailable'];
         $attached=[];
         foreach((array)$native as $id){$t=self::tierSlug((int)$id);if($t)$attached[$t]=true;}
-        $evidence=self::sourceTierKeys($post);
-        $hasSource=array_key_exists($slug,$evidence);
+        $evidence=$vehicleSources===null?self::sourceTierKeys($post):[$slug=>array_values(array_intersect(self::TIERS[$slug],array_keys($vehicleSources)))];
+        $hasSource=!empty($evidence[$slug]);
         if(!$hasSource)return ['eligible'=>false,'status'=>'no_tier_compatible_calibrated_vehicle'];
         if(!isset($attached[$slug]))return ['eligible'=>false,'status'=>'transport_package_level_not_assigned'];
         return ['eligible'=>true,'status'=>'tier_candidate_only',
@@ -255,49 +255,44 @@ final class MAD4B_Package_Transport_Needs_V2 {
                 else {
                     foreach((array)($candidates['draft_eligible']??[]) as $candidate){
                         $id=(int)($candidate['post_id']??0);
-                        $matched=self::tierMatch($id,$tier);
+                        $sources=(array)($candidate['vehicle_price_sources']??[]);
+                        $matched=self::tierMatch($id,$tier,$sources);
                         if(!$matched['eligible']) {
                             $item['reviews'][]=['transportation_id'=>$id,
                                 'reason'=>$matched['status']];
                             continue;
                         }
-                        $prices=self::priceVehicles($id);
+                        $prices=$sources;
                         $preferred=$vehicle!=='auto'?$vehicle:null;
                         $options=$preferred?[$preferred]:self::TIERS[$slug];
                         $available=array_values(array_filter($options,static fn($v)=>isset($prices[$v])));
                         if(!$available){
                             $item['reviews'][]=['transportation_id'=>$id,
-                                'reason'=>'preferred_vehicle_km_min_profile_missing'];
+                                'reason'=>'preferred_vehicle_price_source_missing'];
                             continue;
                         }
-                        $pdfReference=null;
-                        if(class_exists('MAD4B_Transport_PDF_Route_Fallback_V1',false)){
-                            $candidateKey=(string)($candidate['source_key']??'');
-                            $pdfCheck=MAD4B_Transport_PDF_Route_Fallback_V1::resolve(
-                                $from,$to,$available[0],'transfer',$candidateKey,false);
-                            if(($pdfCheck['status']??'')==='pdf_route_cost_reference_ready')
-                                $pdfReference=[
-                                    'source_key'=>$candidateKey,
-                                    'company_cost_egp'=>(float)$pdfCheck['cost_after_discount_egp'],
-                                    'company_selling_preview'=>(array)($pdfCheck['company_selling_preview']??[]),
-                                    'raw_cost_egp'=>(float)$pdfCheck['raw_pdf_cost_egp'],
-                                    'company_discount_pct'=>(float)$pdfCheck['company_discount_pct'],
-                                    'supplier_rebate_pct'=>(float)($pdfCheck['supplier_rebate_pct']??0),
-                                    'supplier_rebate_beneficiary'=>'company_only',
-                                    'traveler_discount_pct'=>0,
-                                    'customer_promotion_applied'=>false,
-                                    'source'=>'original_2026_pdf_after_company_policy',
-                                    'commercial_ready'=>false,'selected_for_rate'=>false,
-                                ];
-                        }
+                        $selected=$prices[$available[0]];
+                        $pdfReference=null;$pdfCheck=$selected['fixed_route']??null;
+                        if(is_array($pdfCheck))$pdfReference=[
+                            'source_key'=>$pdfCheck['selected_source_key'],
+                            'company_cost_egp'=>(float)$pdfCheck['cost_after_discount_egp'],
+                            'company_selling_preview'=>(array)($pdfCheck['company_selling_preview']??[]),
+                            'raw_cost_egp'=>(float)$pdfCheck['raw_pdf_cost_egp'],
+                            'company_discount_pct'=>(float)$pdfCheck['company_discount_pct'],
+                            'supplier_rebate_pct'=>(float)($pdfCheck['supplier_rebate_pct']??0),
+                            'supplier_rebate_beneficiary'=>'company_only','traveler_discount_pct'=>0,
+                            'customer_promotion_applied'=>false,'source'=>'original_2026_pdf_after_company_policy',
+                            'commercial_ready'=>false,'selected_for_rate'=>false,
+                        ];
                         $item['eligible'][]=['transportation_id'=>$id,
                             'source_key'=>(string)($candidate['source_key']??''),
                             'pdf_fallback_cost_reference'=>$pdfReference,
                             'vehicle_key'=>$available[0],
-                            'vehicle_profile_per_km_egp'=>$prices[$available[0]]['per_km'],
-                            'vehicle_profile_per_min_egp'=>$prices[$available[0]]['per_drive_min'],
+                            'selected_price_source'=>$selected['preferred_source'],
+                            'vehicle_profile_per_km_egp'=>$selected['distance_time']['per_km']??null,
+                            'vehicle_profile_per_min_egp'=>$selected['distance_time']['per_drive_min']??null,
                             'distance_and_time_source'=>'google_routes_when_available_else_low_confidence_estimate',
-                            'route_cost_estimate_egp'=>null,
+                            'route_cost_estimate_egp'=>$pdfReference['company_cost_egp']??null,
                             'price_role'=>'native_vehicle_cost_profile',
                             'requires_occupancy_and_date_recheck'=>true,
                             'rate_assigned'=>false,'source_price_approved'=>false];

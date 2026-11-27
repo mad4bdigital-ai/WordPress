@@ -296,7 +296,8 @@ function showEligibilityResult(result){
        ([key,value])=>display(key)+' '+num(value)).join(' · ');
    const reasons=document.createElement('p');reasons.className='mad4b-kinetic-muted';
    reasons.textContent='Open checks: '+item.blocking_reasons.join(', ');
-   body.append(strong,sub,reasons);card.append(body);
+   const priceSources=document.createElement('p');priceSources.textContent=Object.entries(item.vehicle_price_sources||{}).map(([v,x])=>display(v)+' · '+x.preferred_source).join(' / ');
+   body.append(strong,sub,priceSources,reasons);card.append(body);
    if(selectable){
     const use=document.createElement('button');use.className='button';
     use.type='button';use.textContent='Use in route calculator';
@@ -307,10 +308,10 @@ function showEligibilityResult(result){
      }
      q('native-source').value=String(item.post_id);
      q('native-rate').value='';
-     const vehicles=Object.keys(item.available_vehicle_pdf_costs_egp||{});
-     const calibrated=vehicles.find(v=>Number(policy?.profiles?.[v]?.per_km)>0||
-       Number(policy?.profiles?.[v]?.per_drive_min)>0);
+     const vehicles=Object.keys(item.vehicle_price_sources||{});
+     const calibrated=vehicles.find(v=>item.vehicle_price_sources[v].distance_time);
      if(calibrated)q('quote-vehicle').value=calibrated;
+     else if(vehicles.length)q('quote-vehicle').value=vehicles[0];
      q('from').value=String(q('eligible-from').value);
      q('to').value=String(q('eligible-to').value);
      updateNativeSelection();

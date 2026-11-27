@@ -11,10 +11,11 @@ function get_post_meta($id,$key,$single=true){$v=$GLOBALS['meta'][$key]??'';retu
 final class MAD4B_Transport_Distance_Time_V1 {
  const SHA='c3bde2be4ac89f1b7b9671720b552d39646c93ea9fa5a786fe2a9bde8f1644cd';
  const VEHICLES=['hiace','luxury_7_seats','limousine','bus','coaster','h1'];
+ static function current(){return $GLOBALS['policy']??[];}
 }
 final class MAD4B_Transport_Tour_Rate_Routing_V1 {
  static function permitted(){return true;}
- static function candidates($stage,$lang){return ['qualified_for_draft_composition'=>[['post_id'=>10,'post_status'=>'publish','blocking_reasons'=>[]]],'needs_route_review'=>[],'stage'=>$stage,'excluded_count'=>0];}
+ static function candidates($stage,$lang){return ['qualified_for_draft_composition'=>[['post_id'=>10,'source_key'=>$GLOBALS['meta']['_mad4b_transfer_pdf_2026_source_key'],'post_status'=>'publish','blocking_reasons'=>[]]],'needs_route_review'=>[],'stage'=>$stage,'excluded_count'=>0];}
 }
 final class MAD4B_Transport_Cost_Bridge_V1 {}
 require dirname(__DIR__).'/includes/transport-self-pricing-controls.php';
@@ -26,7 +27,7 @@ $rows=array_column($c::source()['rows'],'vehicle_rates_unverified','source_key')
 $field='_mad4b_transfer_pdf_2026_raw_vehicles';$key='_mad4b_transfer_pdf_2026_source_key';
 $GLOBALS['duplicate']=false;
 $GLOBALS['meta']=['_mad4b_transfer_pdf_2026_provider_id'=>'self','_mad4b_transfer_pdf_2026_sha256'=>$c::SHA,$key=>'Cairo:1',$field=>$rows['Cairo:1'],'_mad4b_transfer_pdf_2026_city'=>'Cairo','trans_use_in_tour_rate_generation'=>'1'];
-$policy=['profiles'=>['hiace'=>['per_km'=>20]],'dispatch_policy'=>['enabled'=>false]];
+$policy=['profiles'=>['hiace'=>['per_km'=>20,'per_drive_min'=>2]],'dispatch_policy'=>['enabled'=>false]];
 ck($c::verified_post_rates(10)===$rows['Cairo:1'],'matching original PDF reference');
 $x=$n::resolve(['transportation_id'=>10,'vehicle'=>'hiace'],$policy);
 ck(is_array($x)&&$x['source_actual_cost_egp']===1600.0&&$x['not_a_commercial_quote'],'native cost uses verified reference');
@@ -48,3 +49,11 @@ $GLOBALS['vehicle_slugs']=[];ck($n::identity(['transportation_id'=>10,'vehicle'=
 $GLOBALS['meta'][$field]['luxury_7_seats']=0;ck(is_wp_error($c::verified_post_rates(10)),'zero is not missing');
 $GLOBALS['meta'][$key]='Aswan:1';$GLOBALS['meta'][$field]=$rows['Aswan:1'];ck($c::verified_post_rates(10)===$rows['Aswan:1'],'unchanged Upper Egypt source verified');
 $GLOBALS['meta'][$key]='unknown';ck(is_wp_error($c::verified_post_rates(10)),'unknown operation rejected');
+
+$GLOBALS['meta'][$key]='Cairo:11';$GLOBALS['meta'][$field]=$rows['Cairo:11'];$GLOBALS['vehicle_slugs']=['luxury-7-seats'];$policy=['profiles'=>['luxury_7_seats'=>['per_km'=>20,'per_drive_min'=>2]]];
+$x=$p::candidates([], 'en');ck(count($x['draft_eligible'])===1&&$x['draft_eligible'][0]['vehicle_price_sources']['luxury_7_seats']['preferred_source']==='distance_time','unpriced vehicle candidate via calibrated model');
+$GLOBALS['vehicle_slugs']=[];$x=$p::candidates([], 'en');ck(!$x['draft_eligible'],'unassigned unpriced candidate excluded');
+class MAD4B_Transport_PDF_Route_Fallback_V1{static function resolve($a,$b,$v,$k,$key,$round){return $v==='hiace'&&$a===1&&$b===2?['status'=>'pdf_route_cost_reference_ready','selected_source_key'=>$key,'currency'=>'EGP','price_role'=>'self_cost','cost_after_discount_egp'=>1600]:['status'=>'no_verified_pdf_route_cost'];}}
+$GLOBALS['meta'][$key]='Cairo:1';$GLOBALS['meta'][$field]=$rows['Cairo:1'];$policy=['vehicle_profile_owner'=>'invalid_term_meta_no_fallback'];$x=$p::candidates(['origin_term_id'=>1,'destination_term_id'=>2], 'en');ck(count($x['draft_eligible'])===1&&$x['draft_eligible'][0]['vehicle_price_sources']['hiace']['preferred_source']==='fixed_route','fixed candidate survives invalid distance model');
+$policy=['profiles'=>['hiace'=>['per_km'=>20,'per_drive_min'=>2]]];$x=$p::candidates(['origin_term_id'=>1,'destination_term_id'=>2], 'en');ck($x['draft_eligible'][0]['vehicle_price_sources']['hiace']['preferred_source']==='fixed_route'&&is_array($x['draft_eligible'][0]['vehicle_price_sources']['hiace']['distance_time']),'both sources discovered with fixed priority');
+$x=$p::candidates(['origin_term_id'=>2,'destination_term_id'=>1], 'en');ck($x['draft_eligible'][0]['vehicle_price_sources']['hiace']['preferred_source']==='distance_time','no reverse route fixed price');

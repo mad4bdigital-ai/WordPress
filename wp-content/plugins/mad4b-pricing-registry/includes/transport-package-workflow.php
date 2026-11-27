@@ -83,9 +83,39 @@ final class MAD4B_Transport_Package_Workflow_V1 {
      get_post_meta($id,'_mad4b_transfer_pdf_2026_sha256',true)===
       MAD4B_Transport_Distance_Time_V1::SHA&&
      get_post_meta($id,'trans_use_in_tour_rate_generation',true)==='1';
-    $ready=$group==='draft_eligible'&&$identity&&count($usable)>0;
+    $sources=[];
+    if($identity&&is_array($costs)&&class_exists('MAD4B_Transport_Native_Cost_Inheritance_V1',false)){
+     $stageContext=$found['stage'];
+     $from=(int)($stageContext['origin_term_id']??0);$to=(int)($stageContext['destination_term_id']??0);
+     $kind=(string)($stageContext['service_kind']??'transfer');$round=(bool)($stageContext['return_to_origin']??false);
+     $policy=is_callable(['MAD4B_Transport_Distance_Time_V1','current'])?MAD4B_Transport_Distance_Time_V1::current():[];
+     foreach(MAD4B_Transport_Distance_Time_V1::VEHICLES as $vehicle){
+      $input=['transportation_id'=>$id,'vehicle'=>$vehicle];
+      $binding=MAD4B_Transport_Native_Cost_Inheritance_V1::identity($input);
+      if(is_wp_error($binding)||!is_array($binding))continue;
+      $fixed=null;
+      if(isset($usable[$vehicle])&&$from>0&&$to>0&&$from!==$to&&!$round&&in_array($kind,['transfer','any'],true)&&class_exists('MAD4B_Transport_PDF_Route_Fallback_V1',false)){
+       $key=(string)($item['source_key']??'');
+       if($key!==''){
+        $ref=MAD4B_Transport_PDF_Route_Fallback_V1::resolve($from,$to,$vehicle,'transfer',$key,false);
+        if(($ref['status']??'')==='pdf_route_cost_reference_ready'&&($ref['selected_source_key']??null)===$key&&empty($ref['includes_visits'])&&($ref['currency']??'')==='EGP'&&($ref['price_role']??'')==='self_cost'&&is_numeric($ref['cost_after_discount_egp']??null)&&is_finite((float)$ref['cost_after_discount_egp'])&&(float)$ref['cost_after_discount_egp']>0)$fixed=$ref;
+       }
+      }
+      $model=null;
+      if(($policy['vehicle_profile_owner']??'')!=='invalid_term_meta_no_fallback'&&$policy){
+       $resolved=MAD4B_Transport_Native_Cost_Inheritance_V1::resolve($input,$policy);
+       if(is_array($resolved)){
+        $profile=$resolved['profile']??[];
+        if(is_numeric($profile['per_km']??null)&&is_numeric($profile['per_drive_min']??null)&&is_finite((float)$profile['per_km'])&&is_finite((float)$profile['per_drive_min'])&&(float)$profile['per_km']>0&&(float)$profile['per_drive_min']>0)$model=['per_km'=>(float)$profile['per_km'],'per_drive_min'=>(float)$profile['per_drive_min']];
+       }
+      }
+      if($fixed!==null||$model!==null)$sources[$vehicle]=['preferred_source'=>$fixed!==null?'fixed_route':'distance_time','fixed_route'=>$fixed,'distance_time'=>$model,'commercial_ready'=>false];
+     }
+    }
+    $ready=$group==='draft_eligible'&&$identity&&count($sources)>0;
     $item['draft_eligible']=$ready;
     $item['available_vehicle_pdf_costs_egp']=$usable;
+    $item['vehicle_price_sources']=$sources;
     $item['availability_confirmed']=
       get_post_meta($id,'trans_available_status',true)==='1';
     $item['draft_state']=$ready?'candidate_for_unpublished_rate':'requires_review';
@@ -96,7 +126,7 @@ final class MAD4B_Transport_Package_Workflow_V1 {
     $item['commercial_ready']=false;
     $item['blocking_reasons']=array_values(array_unique(array_merge(
      $item['blocking_reasons'],
-     $usable?[]:['no_positive_vehicle_reference_cost'],
+     $sources?[]:['no_qualified_vehicle_price_source'],
      is_wp_error($costs)?[$costs->get_error_code()]:[],
      $identity?[]:['source_identity_or_publication_invalid'],
      ['supplier_date_availability_not_confirmed']
