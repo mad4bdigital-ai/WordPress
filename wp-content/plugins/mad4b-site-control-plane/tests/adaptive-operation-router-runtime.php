@@ -96,6 +96,11 @@ class MAD4B_SCP_Unified_Capability_Gateway {
                     'expected_input_schema_sha256' => str_repeat( 'a', 64 ),
                     'expected_classification_sha256' => str_repeat( 'b', 64 ) ),
             );
+            if ( $name === 'seo/update-meta' ) {
+                $items[count($items)-1]['execution']['native_principal_route'] = array(
+                    'state'=>'TARGET_NATIVE_PROVIDER_CANDIDATE','ability_name'=>$name,
+                    'execution_authorized'=>false,'automatic_fallback_after_denial'=>false );
+            }
         }
         return array( 'abilities' => $items );
     }
@@ -272,3 +277,12 @@ foreach ( array( 'platform_safety_blocked', 'host_safety_blocked', 'platform_pol
         'platform safety report suggested a retry or alternate remote execution: ' . $code );
 }
 echo "mad4b.site-control-plane.adaptive-operation-router.runtime.v1: PASS\n";
+
+$native=$router::plan(array('ability_name'=>'seo/update-meta','intent'=>'write'));
+require_route($native['selected']['native_principal_route']['ability_name']==='seo/update-meta'
+    && $native['candidates'][0]['native_principal_route']===$native['selected']['native_principal_route']
+    && !$native['selected']['native_principal_route']['execution_authorized']
+    && $native['selected']['dispatch_tool']==='mad4b/write-execute','native principal route travels with original dispatcher');
+$failed=$router::plan(array('ability_name'=>'seo/update-meta','intent'=>'write','failed_transport'=>'write-execute','failure_code'=>'permission_denied'));
+require_route($failed['selected']===null&&!$failed['failure_resolution']['automatic_retry_allowed'],'native candidate cannot authorize fallback');
+echo "native principal adaptive route: PASS\n";

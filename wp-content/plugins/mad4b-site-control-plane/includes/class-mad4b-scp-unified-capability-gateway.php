@@ -580,6 +580,42 @@ final class MAD4B_SCP_Unified_Capability_Gateway {
 	}
 
 	private static function execution_descriptor( array $row ) {
+		$execution = self::canonical_execution_descriptor( $row );
+		$name = (string) ( $row['ability_name'] ?? '' );
+		$registry = 'MAD4B_SCP_Capability_Descriptor_Registry';
+		$profile = 'MAD4B_SCP_Site_Profile';
+		if ( ! is_callable( array( $registry, 'native_principal_observation' ) )
+			|| ! is_callable( array( $profile, 'origin_enrolled' ) )
+			|| true !== $profile::origin_enrolled()
+			|| ! function_exists( 'wp_get_ability' ) || ! is_object( wp_get_ability( $name ) ) ) return $execution;
+		$native = $registry::native_principal_observation( $name );
+		if ( ! is_array( $native ) || ( $native['authorizing'] ?? null ) !== false
+			|| ( $native['scope'] ?? null ) !== 'local_wordpress_only'
+			|| ! in_array( $row['classification'] ?? '', array( 'write', 'content', 'admin' ), true )
+			|| ( $row['readonly_declared'] ?? null ) !== true
+			|| ( $row['readonly'] ?? null ) !== false
+			|| ! in_array( $row['execution_lane'] ?? '', array( 'write', 'content', 'admin' ), true ) ) return $execution;
+		$site = MAD4B_SCP_Ability_Contract_Inspector::site_binding();
+		if ( empty( $site['site_uuid'] ) || empty( $site['origin'] ) || empty( $site['environment'] ) ) return $execution;
+		$candidate = ( $native['principal_mode'] ?? '' ) === 'delegated_user'
+			&& ( $execution['state'] ?? '' ) === 'governed_dispatch'
+			&& ( $execution['dispatch_tool'] ?? '' ) === 'mad4b/write-execute';
+		$execution['native_principal_route'] = array(
+			'provider' => 'wordpress_native_principal',
+			'ability_name' => $name,
+			'site_binding' => $site,
+			'principal_mode' => $native['principal_mode'] ?? null,
+			'state' => $candidate ? 'TARGET_NATIVE_PROVIDER_CANDIDATE' : 'TARGET_NATIVE_PROVIDER_NOT_ELIGIBLE',
+			'dispatch_tool' => $candidate ? $execution['dispatch_tool'] : null,
+			'target_actor_and_operation_revalidation_required' => true,
+			'original_dispatch_and_preparation_required' => true,
+			'execution_authorized' => false,
+			'automatic_fallback_after_denial' => false,
+		);
+		return $execution;
+	}
+
+	private static function canonical_execution_descriptor( array $row ) {
 		$lane = isset( $row['execution_lane'] ) ? (string) $row['execution_lane'] : '';
 		$ability_name = isset( $row['ability_name'] ) ? (string) $row['ability_name'] : '';
 		$input_schema_sha256 = isset( $row['input_schema_sha256'] ) ? (string) $row['input_schema_sha256'] : '';

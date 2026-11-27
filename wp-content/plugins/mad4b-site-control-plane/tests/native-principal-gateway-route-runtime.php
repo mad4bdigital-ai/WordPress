@@ -1,0 +1,42 @@
+<?php
+define('ABSPATH',__DIR__);
+function add_action(...$args){}
+class MAD4B_SCP_Servers {
+ static $mounted=true;
+ static function ability_is_mounted($server,$name){return self::$mounted;}
+}
+class MAD4B_SCP_Site_Profile {
+ static $enrolled=true;
+ static function origin_enrolled(){return self::$enrolled;}
+}
+class MAD4B_SCP_Ability_Contract_Inspector{
+ static function site_binding(){return ['site_uuid'=>'11111111-1111-4111-8111-111111111111','origin'=>'https://fixture.test','environment'=>'staging','profile_revision'=>1];}
+}
+class MAD4B_SCP_Capability_Descriptor_Registry{
+ static $mode='delegated_user';
+ static function native_principal_observation($name){return in_array($name,MAD4B_SCP_Delegation_Mode::native_write_abilities(),true)?
+ ['scope'=>'local_wordpress_only','principal_mode'=>self::$mode,'authorizing'=>false]:null;}
+}
+function wp_get_ability($name){return $name==='missing/ability'?null:(object)['name'=>$name];}
+require dirname(__DIR__).'/includes/class-mad4b-scp-delegation-mode.php';
+require dirname(__DIR__).'/includes/class-mad4b-scp-unified-capability-gateway.php';
+function ck($v,$m){if(!$v)throw new RuntimeException($m);echo "PASS $m\n";}
+$gateway=MAD4B_SCP_Unified_Capability_Gateway::class;
+$row=['ability_name'=>'seo/update-meta','classification'=>'write','readonly'=>false,'readonly_declared'=>true,'execution_lane'=>'write',
+ 'execution_eligible'=>true,'input_schema_sha256'=>str_repeat('a',64),'classification_sha256'=>str_repeat('b',64)];
+$x=$gateway::describe_execution($row);
+ck($x['native_principal_route']['state']==='TARGET_NATIVE_PROVIDER_CANDIDATE'&&$x['dispatch_tool']==='mad4b/write-execute','reviewed native route uses canonical dispatcher');
+ck($x['native_principal_route']['site_binding']===MAD4B_SCP_Ability_Contract_Inspector::site_binding()&&!$x['native_principal_route']['execution_authorized'],'exact site binding; no grant');
+ck($x['expected_input_schema_sha256']===$row['input_schema_sha256']&&$x['expected_classification_sha256']===$row['classification_sha256'],'schema pins unchanged');
+MAD4B_SCP_Capability_Descriptor_Registry::$mode='independent_nhi';
+$x=$gateway::describe_execution($row);
+ck($x['native_principal_route']['state']==='TARGET_NATIVE_PROVIDER_NOT_ELIGIBLE'&&$x['native_principal_route']['dispatch_tool']===null,'independent mode not native route');
+MAD4B_SCP_Capability_Descriptor_Registry::$mode='delegated_user';
+MAD4B_SCP_Servers::$mounted=false;
+$x=$gateway::describe_execution($row);
+ck($x['state']==='blocked'&&$x['native_principal_route']['dispatch_tool']===null,'unmounted dispatcher remains blocked');
+MAD4B_SCP_Servers::$mounted=true;
+foreach([['ability_name'=>'mad4b/plugin-activate'],['readonly_declared'=>false],['execution_lane'=>'developer'],['readonly'=>true]] as $change)
+ ck(!isset($gateway::describe_execution(array_replace($row,$change))['native_principal_route']),'reject unrelated or unverified lane '.array_key_first($change));
+MAD4B_SCP_Site_Profile::$enrolled=false;
+ck(!isset($gateway::describe_execution($row)['native_principal_route']),'unenrolled site not a candidate');
