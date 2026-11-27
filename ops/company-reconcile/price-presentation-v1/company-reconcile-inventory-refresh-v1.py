@@ -618,6 +618,17 @@ def main():
         plugin_results.extend({'company':r['company'],'environment':r['environment'],
             'state':'HOST_BINDING_NOT_OBSERVED','signed_313_produced':False,'target_mutated':False}
             for r in scoped if r['state']=='HOST_BINDING_NOT_OBSERVED')
+    external_publication={'state':'EXTERNAL_OBSERVATIONS_DEFERRED','authorizing':False}
+    if not (args.company or args.environment) and TARGET_READBACK.is_file():
+        try:
+            proc=subprocess.run([sys.executable,str(TARGET_READBACK),'--publish-external-observations'],
+                capture_output=True,text=True,timeout=60,check=False)
+            data=json.loads(proc.stdout.strip().splitlines()[-1]) if proc.returncode==0 else {}
+            if (data.get('state')=='EXTERNAL_OBSERVATIONS_PUBLISHED'
+                and data.get('tenant_mutated') is False and data.get('authorizing') is False):
+                external_publication=data
+        except (subprocess.TimeoutExpired,ValueError,IndexError,OSError,AttributeError):
+            pass
     package_results=[]
     if ('wayfatours','production') in pairs and PACKAGE_PREFLIGHT.is_file():
         try:
@@ -680,6 +691,7 @@ def main():
        'source':'company-fx-distribution enrolled bindings','results':results,
        'plugin_target_readbacks':plugin_results,
        'plugin_observation_scope_discovery':plugin_scopes,
+       'external_native_principal_publication':external_publication,
        'plugin_package_preflight':package_results,
        'live_semantic_discovery':semantic,
        'writes_to_tenant':False,'creates_jobs':False,'grants_permissions':False}

@@ -206,12 +206,14 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    &&$profile::site_uuid()===$target['site_uuid']&&$profile::current_origin()===$target['canonical_origin']
    &&$profile::current_environment()===$environment&&($target['environment']??null)===$environment;
   $remote=$target!==null&&!$exact?self::remote_native_inventory($company,$environment,$target):null;
+  $external=$target!==null&&!$exact?self::external_native_inventory($company,$environment,$target):null;
+  if($external!==null&&($remote===null||$external['observed_epoch']>$remote['observed_epoch']))$remote=$external;
   return ['contract'=>'mad4b.company-authority-mode-assessment.v1','company'=>$company,'environment'=>$environment,
    'site_uuid'=>$target['site_uuid']??null,'scope_registered'=>$target!==null,
    'central_design_review'=>$valid?array_values($review['modes']??[]):[],
    'central_native_provider_inventory'=>$local?$inventory:null,
-   'target_native_provider_inventory'=>$local&&$exact?$inventory:$remote,
-   'target_native_provider_observation'=>$local&&$exact?'EXACT_LOCAL_RUNTIME':($remote!==null?'FRESH_HOST_WPCLI_UNSIGNED':'NOT_OBSERVED_FOR_EXACT_TARGET'),
+   'target_native_provider_inventory'=>$local&&$exact?$inventory:($remote['inventory']??null),
+   'target_native_provider_observation'=>$local&&$exact?'EXACT_LOCAL_RUNTIME':($remote['state']??'NOT_OBSERVED_FOR_EXACT_TARGET'),
    'central_principal_mode_is_not_target_policy'=>true,'effective_policy'=>null,
    'provider_readiness'=>'EXACT_TARGET_OBSERVATION_REQUIRED','delegation_status'=>'NOT_VERIFIED',
    'activation_supported'=>false,'authorizing'=>false,'read_only'=>true];
@@ -235,7 +237,24 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    ||($row['native_313_certified']??null)!==false||($row['production_mutated']??null)!==false)return null;
   $epoch=$row['native_principal_observed_epoch']??null;
   if(!is_int($epoch)||$epoch>time()||time()-$epoch>3600)return null;
-  $i=$row['native_principal_inventory']??null;
+  $i=self::native_inventory_projection($row['native_principal_inventory']??null);
+  return $i===null?null:['inventory'=>$i,'observed_epoch'=>$epoch,'state'=>'FRESH_HOST_WPCLI_UNSIGNED'];
+ }
+ private static function external_native_inventory(string $company,string $environment,array $target):?array {
+  if(!function_exists('get_option')||empty($target['site_uuid'])||empty($target['canonical_origin'])
+   ||($target['environment']??null)!==$environment)return null;
+  $store=get_option('mad4b_company_plugin_target_inventory_readback_v1',[]);
+  $row=is_array($store)?($store[$company.':'.$environment]['external_native_principal_observation']??null):null;
+  if(!is_array($row)||($row['contract']??null)!=='mad4b.native-principal-runtime-observation.v1'
+   ||($row['company']??null)!==$company||($row['environment']??null)!==$environment
+   ||($row['site_uuid']??null)!==$target['site_uuid']||($row['canonical_origin']??null)!==$target['canonical_origin']
+   ||($row['transport']??null)!=='pinned_ssh_wpcli'||($row['read_only']??null)!==true||($row['authorizing']??null)!==false)return null;
+  $epoch=$row['observed_epoch']??null;
+  if(!is_int($epoch)||$epoch>time()||time()-$epoch>3600)return null;
+  $i=self::native_inventory_projection($row['inventory']??null);
+  return $i===null?null:['inventory'=>$i,'observed_epoch'=>$epoch,'state'=>'FRESH_PINNED_SSH_WPCLI_UNSIGNED'];
+ }
+ private static function native_inventory_projection($i):?array {
   if(!is_array($i)||($i['contract']??null)!=='mad4b.native-wordpress-principal-inventory.v1'
    ||($i['authorization_conferred']??null)!==false||($i['execution_ready']??null)!==false
    ||($i['scope']??null)!=='local_wordpress_only')return null;

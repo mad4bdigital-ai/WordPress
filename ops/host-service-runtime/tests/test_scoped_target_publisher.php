@@ -48,3 +48,19 @@ foreach([['site_uuid'=>$a['site_uuid']],['canonical_origin'=>$a['canonical_origi
 unset($GLOBALS['fixture_targets']['second-company:staging']);
 try{$run($b);throw new LogicException('missing registry accepted');}
 catch(RuntimeException $e){ck($e->getMessage()==='EXACT_READBACK_OR_PLAN_MISMATCH'&&$GLOBALS['fixture_options'][$store]===$before,'missing registry rejected');}
+$obs=['contract'=>'mad4b.native-principal-runtime-observation.v1','company'=>$a['company'],'environment'=>$a['environment'],
+ 'site_uuid'=>$a['site_uuid'],'canonical_origin'=>$a['canonical_origin'],'transport'=>'pinned_ssh_wpcli','observed_epoch'=>time(),
+ 'read_only'=>true,'authorizing'=>false,'inventory'=>['contract'=>'mad4b.native-wordpress-principal-inventory.v1','scope'=>'local_wordpress_only',
+ 'registered_abilities'=>['seo/update-meta'],'unobserved_abilities'=>[],'execution_ready'=>false,'authorization_conferred'=>false]];
+$batch=['contract'=>'mad4b.external-native-principal-observations.v1','observations'=>[$obs]];
+$reply=$run($batch);
+ck($reply['accepted']===1&&!$reply['authorizing'],'external observation published');
+ck($GLOBALS['fixture_options'][$store]['first-company:production']['plugins']===$before['first-company:production']['plugins'],'preserve plugin evidence');
+ck($run($batch)['accepted']===0,'idempotent external publication');
+$run($a);
+ck($GLOBALS['fixture_options'][$store]['first-company:production']['external_native_principal_observation']===$obs,'local publication preserves external observation');
+$before=$GLOBALS['fixture_options'][$store];
+foreach([['site_uuid'=>$b['site_uuid']],['observed_epoch'=>time()-3601],['authorizing'=>true]] as $change){
+ try{$run(array_replace($batch,['observations'=>[array_replace($obs,$change)]]));throw new LogicException('mismatch accepted');}
+ catch(RuntimeException $e){ck($e->getMessage()==='EXTERNAL_OBSERVATION_IDENTITY_OR_CONTRACT_MISMATCH'&&$GLOBALS['fixture_options'][$store]===$before,'reject external '.array_key_first($change));}
+}

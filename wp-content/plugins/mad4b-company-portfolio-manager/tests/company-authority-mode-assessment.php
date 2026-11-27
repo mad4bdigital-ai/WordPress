@@ -51,3 +51,15 @@ foreach([['native_principal_observed_epoch'=>time()-3601],['native_principal_obs
  $GLOBALS['authority_fixture_options'][$store]=['example:production'=>array_replace($row,$bad)];
  ck($c::authority_mode_assessment('example','production',$remote)['target_native_provider_inventory']===null,'reject stale or mismatched remote observation');
 }
+$ext=$remote+['contract'=>'mad4b.native-principal-runtime-observation.v1','company'=>'example','transport'=>'pinned_ssh_wpcli','observed_epoch'=>time(),'read_only'=>true,'authorizing'=>false,'inventory'=>array_replace($inventory,['registered_abilities'=>['seo/update-meta']])];
+$GLOBALS['authority_fixture_options'][$store]=['example:production'=>['external_native_principal_observation'=>$ext]];
+$x=$c::authority_mode_assessment('example','production',$remote);
+ck($x['target_native_provider_observation']==='FRESH_PINNED_SSH_WPCLI_UNSIGNED'&&$x['target_native_provider_inventory']['registered_abilities']===['seo/update-meta']&&!$x['authorizing'],'external observation without plugin evidence');
+$GLOBALS['authority_fixture_options'][$store]=['example:production'=>array_replace($row,['native_principal_observed_epoch'=>time()-10,'external_native_principal_observation'=>$ext])];
+ck($c::authority_mode_assessment('example','production',$remote)['target_native_provider_observation']==='FRESH_PINNED_SSH_WPCLI_UNSIGNED','newest external observation preferred');
+$GLOBALS['authority_fixture_options'][$store]=['example:production'=>array_replace($row,['native_principal_observed_epoch'=>time(),'external_native_principal_observation'=>array_replace($ext,['observed_epoch'=>time()-10])])];
+ck($c::authority_mode_assessment('example','production',$remote)['target_native_provider_observation']==='FRESH_HOST_WPCLI_UNSIGNED','newest local observation preferred');
+foreach([['site_uuid'=>'other'],['observed_epoch'=>time()-3601],['authorizing'=>true],['environment'=>'staging']] as $bad){
+ $GLOBALS['authority_fixture_options'][$store]=['example:production'=>['external_native_principal_observation'=>array_replace($ext,$bad)]];
+ ck($c::authority_mode_assessment('example','production',$remote)['target_native_provider_inventory']===null,'reject external mismatch '.array_key_first($bad));
+}

@@ -4,6 +4,8 @@ import importlib.util
 import json
 import subprocess
 import sys
+import stat
+import time
 from pathlib import Path
 from central_staging_container import resolve_container
 
@@ -14,17 +16,93 @@ spec.loader.exec_module(module)
 if sys.argv[1:]==['--list-scopes']:
     print(json.dumps(module.observation_scopes(),sort_keys=True))
     raise SystemExit(0)
-company,environment=module.scope_args()
-record=module.inspect(company,environment)
-if record.get('production_mutated') is not False or record.get('original_305_issued') is not False:
+def external_observations(path=Path('/opt/mad4b-company-provisioning/reports/company-native-external-enrollment-diagnostics-current.json')):
+    st=path.lstat()
+    if path.is_symlink() or not stat.S_ISREG(st.st_mode) or st.st_uid!=0 or st.st_mode&0o022 or not 128<=st.st_size<=90000:
+        raise RuntimeError('UNTRUSTED_EXTERNAL_OBSERVATION_REPORT')
+    doc=json.loads(path.read_bytes())
+    if (doc.get('contract')!='mad4b.company-native-external-enrollment-doctor.v1'
+        or doc.get('central_origin')!='https://tours.dev.mad4b.com'
+        or doc.get('read_only') is not True or doc.get('tenant_write_executed') is not False
+        or doc.get('new_grants_issued')!=0 or doc.get('transports_activated')!=0):
+        raise RuntimeError('EXTERNAL_OBSERVATION_CONTRACT_MISMATCH')
+    rows=doc.get('remote_sites')
+    if not isinstance(rows,list) or len(rows)>30 or len(rows)!=doc.get('remote_site_count'):
+        raise RuntimeError('EXTERNAL_OBSERVATION_COUNT_MISMATCH')
+    observations=[];seen=set()
+    for row in rows:
+        obs=row.get('native_principal_observation')
+        if obs is None:continue
+        key=(row.get('company_code'),row.get('environment'))
+        epoch=obs.get('observed_epoch')
+        if (key in seen or obs.get('company')!=key[0] or obs.get('environment')!=key[1]
+            or obs.get('site_uuid')!=row.get('central_site_uuid') or obs.get('site_uuid')!=row.get('remote_site_uuid')
+            or obs.get('canonical_origin')!=row.get('canonical_origin')
+            or row.get('authenticated_pinned_ssh_read') is not True
+            or row.get('wordpress_origin_environment_verified') is not True or row.get('mutated') is not False):
+            raise RuntimeError('EXTERNAL_OBSERVATION_SCOPE_MISMATCH')
+        seen.add(key)
+        if type(epoch) is int and 0<=time.time()-epoch<=3600:
+            observations.append(obs)
+    return {'contract':'mad4b.external-native-principal-observations.v1','observations':observations}
+
+external=sys.argv[1:]==['--publish-external-observations']
+if external:
+    record=external_observations()
+else:
+    company,environment=module.scope_args()
+    record=module.inspect(company,environment)
+if not external and (record.get('production_mutated') is not False or record.get('original_305_issued') is not False):
     raise SystemExit('READ_ONLY_INVENTORY_REQUIRED')
-if record.get('target_identity_verified') is not True or record.get('coolify_runtime_verified') is not True:
+if not external and (record.get('target_identity_verified') is not True or record.get('coolify_runtime_verified') is not True):
     raise SystemExit('EXACT_TARGET_IDENTITY_NOT_VERIFIED')
 data=json.dumps(record,sort_keys=True,separators=(',',':'))
 code=r'''
 if (untrailingslashit(home_url('/'))!=='https://tours.dev.mad4b.com')
     WP_CLI::error('CENTRAL_ORIGIN_MISMATCH');
 $input=json_decode((string)getenv('MAD4B_PLUGIN_TARGET_READBACK'),true);
+if(($input['contract']??null)==='mad4b.external-native-principal-observations.v1'){
+ $list=$input['observations']??null;
+ $store='mad4b_company_plugin_target_inventory_readback_v1';
+ $records=get_option($store,[]);
+ if(!is_array($list)||!array_is_list($list)||count($list)>30||!is_array($records))
+  WP_CLI::error('INVALID_EXTERNAL_OBSERVATION_BATCH');
+ $seen=[];$accepted=0;
+ foreach($list as $o){
+  $c=$o['company']??null;$e=$o['environment']??null;$i=$o['inventory']??null;
+  if(!is_string($c)||!preg_match('/^[a-z][a-z0-9-]{2,47}$/D',$c)||!in_array($e,['staging','production'],true))
+   WP_CLI::error('INVALID_EXTERNAL_OBSERVATION_SCOPE');
+  $key=$c.':'.$e;
+  $t=class_exists('MAD4B_Company_Environment_Registry_V2',false)?MAD4B_Company_Environment_Registry_V2::target($c,$e):null;
+  if(isset($seen[$key])||!is_array($t)||($t['company_id']??null)!==$c||($t['environment']??null)!==$e
+   ||!wp_is_uuid((string)($o['site_uuid']??''))||($t['site_uuid']??null)!==$o['site_uuid']
+   ||empty($o['canonical_origin'])||($t['canonical_origin']??null)!==$o['canonical_origin']
+   ||($o['contract']??null)!=='mad4b.native-principal-runtime-observation.v1'
+   ||($o['transport']??null)!=='pinned_ssh_wpcli'||($o['read_only']??null)!==true||($o['authorizing']??null)!==false
+   ||!is_int($o['observed_epoch']??null)||$o['observed_epoch']>time()||time()-$o['observed_epoch']>3600
+   ||!is_array($i)||($i['contract']??null)!=='mad4b.native-wordpress-principal-inventory.v1'
+   ||($i['scope']??null)!=='local_wordpress_only'||($i['execution_ready']??null)!==false||($i['authorization_conferred']??null)!==false)
+   WP_CLI::error('EXTERNAL_OBSERVATION_IDENTITY_OR_CONTRACT_MISMATCH');
+  foreach(['registered_abilities','unobserved_abilities'] as $k){
+   if(!is_array($i[$k]??null)||!array_is_list($i[$k])||count($i[$k])>1000)WP_CLI::error('INVALID_EXTERNAL_INVENTORY');
+   foreach($i[$k] as $name)if(!is_string($name)||!preg_match('~^[a-z0-9_-]+/[a-z0-9_-]+$~D',$name))WP_CLI::error('INVALID_EXTERNAL_INVENTORY');
+  }
+  $seen[$key]=true;
+  $previous=$records[$key]['external_native_principal_observation']??null;
+  if(is_array($previous)&&($previous['site_uuid']??null)===$o['site_uuid']
+    &&($previous['canonical_origin']??null)===$o['canonical_origin']
+    &&($previous['observed_epoch']??0)>=$o['observed_epoch'])continue;
+  if(!isset($records[$key]))$records[$key]=[];
+  if(!is_array($records[$key]))WP_CLI::error('INVALID_SCOPE_RECORD');
+  $records[$key]['external_native_principal_observation']=$o;$accepted++;
+ }
+ if($accepted){
+  update_option($store,$records,false);
+  if(get_option($store,[])!==$records)WP_CLI::error('EXTERNAL_OBSERVATION_READBACK_FAILED');
+ }
+ echo wp_json_encode(['state'=>'EXTERNAL_OBSERVATIONS_PUBLISHED','accepted'=>$accepted,'tenant_mutated'=>false,'authorizing'=>false]);
+ return;
+}
 $plans=get_option('mad4b_company_plugin_sync_plan_v1',[]);
 $company=$input['company']??null;$environment=$input['environment']??null;
 if(!is_string($company)||!preg_match('/^[a-z][a-z0-9-]{2,47}$/D',$company)
@@ -70,6 +148,7 @@ foreach($input['plugins'] as $plugin) {
 }
 $records=get_option('mad4b_company_plugin_target_inventory_readback_v1',[]);
 if(!is_array($records))WP_CLI::error('READBACK_STORE_INVALID');
+$external_observation=$records[$key]['external_native_principal_observation']??null;
 $records[$key]=[
  'contract'=>$input['contract'],'company'=>$input['company'],
  'environment'=>$input['environment'],'site_uuid'=>$input['site_uuid'],
@@ -81,6 +160,7 @@ $records[$key]=[
  'observed_at'=>gmdate('c'),'readback_kind'=>'LIVE_COOLIFY_WPCLI_OBSERVATION',
  'native_313_certified'=>false,'production_mutated'=>false
 ];
+if(is_array($external_observation))$records[$key]['external_native_principal_observation']=$external_observation;
 update_option('mad4b_company_plugin_target_inventory_readback_v1',$records,false);
 $check=get_option('mad4b_company_plugin_target_inventory_readback_v1',[]);
 if(($check[$key]['plan_hash']??null)!==$input['plan_hash']
@@ -98,6 +178,6 @@ completed=subprocess.run(args,capture_output=True,text=True,timeout=55)
 if completed.returncode:
     raise SystemExit('CENTRAL_WPCLI_READBACK_PUBLISH_FAILED:'+completed.stderr[-180:])
 response=json.loads(completed.stdout.strip().splitlines()[-1])
-if response.get('state')!='SCOPED_TARGET_READBACK_PUBLISHED':
+if response.get('state')!=('EXTERNAL_OBSERVATIONS_PUBLISHED' if external else 'SCOPED_TARGET_READBACK_PUBLISHED'):
     raise SystemExit('CENTRAL_READBACK_UNEXPECTED')
 print(json.dumps(response,ensure_ascii=False,sort_keys=True))
