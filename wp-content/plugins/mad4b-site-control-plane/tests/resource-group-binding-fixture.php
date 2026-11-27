@@ -769,6 +769,33 @@ try {
   $unqualified=MAD4B_SCP_Resource_Registry::inspect_owned_custom_post_meta('fixture_tours:'.$tour,$lease,'fixture_custom',false,null,true);
   check(!isset($unqualified['range_lock_observation']),'registry refuses lock qualification without explicit isolation');
  } finally {check(MAD4B_SCP_Database_Transaction_Guard::rollback($lease)===true,'default guard rollback verified');}
+ // Synthetic end-to-end transaction qualification. No production writer registration.
+ $lockedRead=static function($lease,$value)use($tour){return MAD4B_SCP_Resource_Registry::inspect_owned_custom_post_meta('fixture_tours:'.$tour,$lease,'fixture_custom',true,['key'=>'fixture_custom','value'=>$value],true);};
+ $independentValue=static fn()=> $lockReader->get_var($lockReader->prepare('SELECT fixture_custom FROM `'.$lockTable.'` WHERE meta_ID=%d',$customMid));
+ foreach(['rollback','commit'] as $finish){
+  $lease=MAD4B_SCP_Database_Transaction_Guard::begin('fixture_custom_cas_'.$finish,['outbox'],true,'REPEATABLE READ');
+  check(!is_wp_error($lease),'transactional custom CAS begins '.$finish);
+  $closed=false;
+  try {
+   $pre=$lockedRead($lease,'original custom value');
+   check(($pre['scalar_parity']??false)===true&&($pre['range_lock_observation']['storage_row_identity_sha256']??null)===$activityCustomIdentity['storage_row_identity_sha256'],'transactional custom CAS binds approved value and row '.$finish);
+   check($fixtureCustomCas($customMid,$tour,'stale value','candidate')===0,'transactional custom CAS rejects stale value '.$finish);
+   check($fixtureCustomCas($customMid,$tour,'original custom value','candidate')===1,'transactional custom CAS writes exactly one row '.$finish);
+   $post=$lockedRead($lease,'candidate');
+   check(($post['scalar_parity']??false)===true&&($post['range_lock_observation']['storage_row_identity_sha256']??null)===$pre['range_lock_observation']['storage_row_identity_sha256'],'transactional custom CAS verifies locked readback '.$finish);
+   check($independentValue()==='original custom value','uncommitted custom CAS invisible to independent reader '.$finish);
+   $result=$finish==='commit'?MAD4B_SCP_Database_Transaction_Guard::commit($lease):MAD4B_SCP_Database_Transaction_Guard::rollback($lease);
+   $closed=true;check($result===true,'transactional custom CAS closes '.$finish);
+  } finally {if(!$closed)MAD4B_SCP_Database_Transaction_Guard::rollback($lease);}
+  check($independentValue()===($finish==='commit'?'candidate':'original custom value'),'independent read verifies transaction outcome '.$finish);
+ }
+ check(get_post_meta($tour,'fixture_custom',true)==='original custom value','committed custom CAS requires native cache refresh');
+ $db->reset_found_items_cache();wp_cache_delete($storage->get_cache_key($tour),'jet_engine_custom_tables');
+ check(get_post_meta($tour,'fixture_custom',true)==='candidate'&&$activityCustom()['native_target_fingerprint']===$customTargetBefore,'postcommit native read matches independent committed value and identity');
+ $expectedCustom=$beforeCustom;$expectedCustom['fixture_custom']='candidate';
+ check($physicalCustom()===$expectedCustom&&$physicalCore()===$beforeCore,'transactional custom CAS preserves other columns and core store');
+ update_post_meta($tour,'fixture_custom','original custom value');
+ check($physicalCustom()===$beforeCustom&&$activityCustom()===$activityCustomIdentity,'transactional custom CAS fixture restored');
 } finally {
  $wpdb->query('SET SESSION TRANSACTION ISOLATION LEVEL '.str_replace('-',' ',$originalIsolation));
  $lockReader->close();
