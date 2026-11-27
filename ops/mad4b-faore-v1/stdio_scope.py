@@ -136,16 +136,22 @@ def central_target(environment: str = 'staging', *, runner: Callable = run,
     # Retry only transient WP-CLI concurrency denial from the EXACT enrolled
     # Central runtime. Never treat a cache or a Docker label as an identity proof.
     row = None
+    # One bounded WP bootstrap budget, not 45 seconds for each retry.
+    deadline = time.monotonic() + 45
     for attempt in range(3):
+        remaining = deadline - time.monotonic()
+        if remaining < 1:
+            raise RuntimeError('CENTRAL_WORDPRESS_BUSY')
         try:
-            row = _json_last_line(runner(argv + ['eval', PROFILE_CODE], timeout=45))
+            row = _json_last_line(runner(argv + ['eval', PROFILE_CODE], timeout=remaining))
             break
         except RuntimeError as exc:
             if str(exc) != 'CENTRAL_WORDPRESS_BUSY':
                 raise RuntimeError('ENROLLED_CENTRAL_WORDPRESS_IDENTITY_UNAVAILABLE') from exc
-            if attempt == 2:
+            delay = attempt + 1
+            if attempt == 2 or deadline - time.monotonic() < delay + 1:
                 raise RuntimeError('CENTRAL_WORDPRESS_BUSY') from exc
-            time.sleep(attempt + 1)
+            time.sleep(delay)
         except (subprocess.TimeoutExpired, ValueError, TypeError) as exc:
             raise RuntimeError('ENROLLED_CENTRAL_WORDPRESS_IDENTITY_UNAVAILABLE') from exc
     if (not _valid_site_row(row, environment)

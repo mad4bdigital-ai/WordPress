@@ -149,6 +149,41 @@ class ScopeTests(unittest.TestCase):
                  binding_reader=binding('php-live'))['container'],'php-live')
         self.assertEqual(attempts,['php-live','php-live'])
 
+    def test_busy_retries_share_one_wordpress_budget(self):
+        ticks=[0]
+        budgets=[]
+        def runner(args, **kwargs):
+            if args[:2] == ['docker','ps']:
+                return 'php-live'
+            if args[:2] == ['/usr/bin/docker','inspect']:
+                return 'live php running'
+            budgets.append(kwargs['timeout'])
+            ticks[0]+=40
+            raise RuntimeError('CENTRAL_WORDPRESS_BUSY')
+        with patch.object(stdio_scope.time,'monotonic',side_effect=lambda:ticks[0]), \
+             patch.object(stdio_scope.time,'sleep',side_effect=lambda n:ticks.__setitem__(0,ticks[0]+n)):
+            with self.assertRaisesRegex(RuntimeError,'CENTRAL_WORDPRESS_BUSY'):
+                stdio_scope.central_target(runner=runner,binding_reader=binding('php-live'))
+        self.assertEqual(budgets,[45,4])
+
+    def test_exhausted_budget_does_not_launch_second_bootstrap(self):
+        ticks=[0]
+        calls=[]
+        def runner(args, **kwargs):
+            if args[:2] == ['docker','ps']:
+                return 'php-live'
+            if args[:2] == ['/usr/bin/docker','inspect']:
+                return 'live php running'
+            calls.append(kwargs['timeout'])
+            ticks[0]+=44
+            raise RuntimeError('CENTRAL_WORDPRESS_BUSY')
+        with patch.object(stdio_scope.time,'monotonic',side_effect=lambda:ticks[0]), \
+             patch.object(stdio_scope.time,'sleep') as sleep:
+            with self.assertRaisesRegex(RuntimeError,'CENTRAL_WORDPRESS_BUSY'):
+                stdio_scope.central_target(runner=runner,binding_reader=binding('php-live'))
+        self.assertEqual(calls,[45])
+        sleep.assert_not_called()
+
     def test_probe_retries_one_recognized_read_slot_busy(self):
         attempts=[]
         def discover(environment):
