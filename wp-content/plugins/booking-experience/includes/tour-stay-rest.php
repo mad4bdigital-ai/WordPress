@@ -26,7 +26,27 @@ function tour_stay_public_rate($id){
  }
  return $p;
 }
+function tour_stay_draft_rest_permission(\WP_REST_Request $r):bool {
+ $id=$r->get_param('rate_id');
+ if(is_string($id)&&preg_match('/^[1-9][0-9]*$/D',$id))$id=filter_var($id,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+ return is_int($id)&&$id>0&&get_post_type($id)==='tour-rates'&&current_user_can('commerce_manage_pricing')&&current_user_can('edit_post',$id);
+}
+function tour_stay_draft_rest_preview(\WP_REST_Request $r){
+ if(!tour_stay_draft_rest_permission($r))return new \WP_Error('typed_assignment_rest_forbidden','Forbidden',['status'=>403]);
+ $v=tour_stay_draft_source_assignment((int)$r->get_param('rate_id'));return is_wp_error($v)?new \WP_Error($v->get_error_code(),'Draft assignment unavailable',['status'=>422]):rest_ensure_response($v);
+}
+function tour_stay_draft_rest_save(\WP_REST_Request $r){
+ $input=$r->get_json_params();
+ if(!is_array($input)||count($input)!==2||!is_int($input['rate_id']??null)||$input['rate_id']<1||!is_string($input['expected_plan_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$input['expected_plan_sha256'])||$r->get_param('rate_id')!==$input['rate_id'])return new \WP_Error('typed_assignment_rest_input_invalid','Exact rate_id and expected_plan_sha256 JSON required',['status'=>400]);
+ if(!tour_stay_draft_rest_permission($r))return new \WP_Error('typed_assignment_rest_forbidden','Forbidden',['status'=>403]);
+ $v=tour_stay_save_draft_source_assignment($input['rate_id'],$input['expected_plan_sha256']);
+ return is_wp_error($v)?new \WP_Error($v->get_error_code(),'Draft assignment not saved',['status'=>in_array($v->get_error_code(),['typed_assignment_plan_changed','typed_assignment_busy','typed_assignment_draft_changed','typed_assignment_source_changed'],true)?409:422]):rest_ensure_response($v);
+}
 add_action('rest_api_init',static function(){
+ register_rest_route('booking-experience/v1','/tour-stay-draft-assignment',[
+  ['methods'=>'GET','permission_callback'=>__NAMESPACE__.'\\tour_stay_draft_rest_permission','callback'=>__NAMESPACE__.'\\tour_stay_draft_rest_preview'],
+  ['methods'=>'POST','permission_callback'=>__NAMESPACE__.'\\tour_stay_draft_rest_permission','callback'=>__NAMESPACE__.'\\tour_stay_draft_rest_save']
+ ]);
  register_rest_route('booking-experience/v1','/tour-stay-stage-inspection',[
   'methods'=>'GET','permission_callback'=>static function(\WP_REST_Request $r){$id=absint($r->get_param('rate_id'));return get_post_type($id)==='tour-rates'&&current_user_can('edit_post',$id);},
   'callback'=>static function(\WP_REST_Request $r){$result=tour_stay_stage_inspection(absint($r->get_param('rate_id')));return is_wp_error($result)?$result:rest_ensure_response($result);}

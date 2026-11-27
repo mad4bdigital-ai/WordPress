@@ -28,6 +28,37 @@ add_action('add_meta_boxes_tour-rates',static function(){
   echo '<textarea name="tour_stay_transport_policies_json" rows="4" style="width:100%" placeholder="{}">'.esc_textarea(is_array($p)?wp_json_encode($p,JSON_PRETTY_PRINT):'').'</textarea>';
 },'tour-rates','normal','default');
 });
+/** Separate native assignment form: never combine assignment with unrelated post edits. */
+function tour_stay_render_draft_assignment($post):void {
+ $id=(int)$post->ID;
+ if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$id)||get_post_status($id)!=='draft')return;
+ $plan=tour_stay_draft_source_assignment($id);
+ if(is_wp_error($plan)){echo '<p>'.esc_html($plan->get_error_code()).'</p>';return;}
+ echo '<p>Source-derived draft references only. This action does not save other editor changes, confirm availability, set prices, or enable checkout.</p>';
+ echo '<table class="widefat striped"><thead><tr><th>Stage</th><th>Service date</th><th>References</th></tr></thead><tbody>';
+ foreach($plan['rows'] as $row){$refs=[];foreach(['properties','unit_ids','transport_ids'] as $field)foreach($row[$field]??[] as $value)$refs[]=$field.' #'.$value;foreach(['cruise_program_id','sailing_run_key','route_line_id','boarding_station_id','arrival_station_id','cabin_class'] as $field)if(isset($row[$field]))$refs[]=$field.': '.$row[$field];echo '<tr><td>'.esc_html($row['key'].' / '.$row['stage_kind']).'</td><td>'.esc_html($row['service_date']).'</td><td>'.esc_html(implode(' · ',$refs)).'</td></tr>';}
+ echo '</tbody></table><p><button type="submit" class="button button-secondary" form="mad4b-stay-draft-'.esc_attr((string)$id).'">Save reviewed draft assignments</button></p>';
+ // The edit screen already contains a form. Render an independent form outside it.
+ add_action('admin_footer',static function()use($id,$plan){
+  echo '<form id="mad4b-stay-draft-'.esc_attr((string)$id).'" method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
+  echo '<input type="hidden" name="action" value="mad4b_stay_save_draft_assignment"><input type="hidden" name="rate_id" value="'.esc_attr((string)$id).'"><input type="hidden" name="expected_plan_sha256" value="'.esc_attr($plan['plan_sha256']).'">';
+  wp_nonce_field('mad4b_stay_draft_assignment_'.$id,'mad4b_stay_assignment_nonce',false);echo '</form>';
+ });
+}
+add_action('add_meta_boxes_tour-rates',static function(){add_meta_box('tour-stay-source-assignment','Source-derived draft assignment',__NAMESPACE__.'\\tour_stay_render_draft_assignment','tour-rates','normal','default');});
+function tour_stay_admin_draft_assignment_request(array $post):array|\WP_Error {
+ $raw=$post['rate_id']??null;$digest=$post['expected_plan_sha256']??null;$nonce=$post['mad4b_stay_assignment_nonce']??null;
+ if(!is_string($raw)||!preg_match('/^[1-9][0-9]*$/D',$raw)||!is_string($digest)||!preg_match('/^[a-f0-9]{64}$/D',$digest)||!is_string($nonce))return new \WP_Error('typed_assignment_admin_input_invalid');
+ $id=filter_var($raw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+ if(!$id||!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$id)||!wp_verify_nonce($nonce,'mad4b_stay_draft_assignment_'.$id))return new \WP_Error('typed_assignment_admin_forbidden');
+ return tour_stay_save_draft_source_assignment($id,$digest);
+}
+add_action('admin_post_mad4b_stay_save_draft_assignment',static function(){
+ if(($_SERVER['REQUEST_METHOD']??'')!=='POST')wp_die('POST required','',['response'=>405]);
+ $result=tour_stay_admin_draft_assignment_request(wp_unslash($_POST));
+ if(is_wp_error($result))wp_die(esc_html($result->get_error_code()),'Draft assignment not saved',['response'=>422,'back_link'=>true]);
+ wp_safe_redirect(get_edit_post_link($result['rate_id'],'raw'));exit;
+});
 add_action('save_post_tour-rates',static function($id,$post){
  if(!isset($_POST['tour_stay_stages_nonce'])||!is_string($_POST['tour_stay_stages_nonce']))return;
  if(!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['tour_stay_stages_nonce'])),'tour_stay_stages_'.$id))return;
