@@ -325,6 +325,48 @@ final class MAD4B_Package_Supplier_Admission_V1 {
         if(!$validation['qualified'])return new WP_Error('road_receipt_source_unqualified','Original road receipt validation failed',['blockers'=>$validation['blockers']]);
         return ['contract'=>'mad4b.road-receipt-review.v1','stage_key'=>$stageKey,'service_date'=>$ctx['service_date'],'currency'=>'EGP','unit_cost_minor'=>$minor,'quantity'=>$qty,'source_total_minor'=>$minor*$qty,'receipt_verified'=>true,'receipt_sha256'=>hash('sha256',wp_json_encode($receipt)),'source_evidence_sha256'=>$ctx['source_evidence_sha256'],'saved'=>false,'commercially_approved'=>false,'checkout_ready'=>false];
     }
+    private static function roadReceiptSlot(int $tour,int $tier,int $tourRate,string $departure,int $adults,int $bags,string $stage):string {
+        return MAD4B_Transport_Package_Workflow_V1::RECEIPT_META_PREFIX.hash('sha256',wp_json_encode([$tour,$tier,$tourRate,$departure,$adults,$bags,$stage]));
+    }
+    private static function roadIntakePlan(int $tour,int $tier,int $tourRate,string $departure,int $adults,int $bags,array $receipt):array|WP_Error {
+        $review=self::roadReceiptReview($tour,$tier,$tourRate,$departure,$adults,$bags,$receipt);
+        if(is_wp_error($review))return $review;
+        if(!isset($receipt['commercial_approval'])||!MAD4B_Package_Cost_Receipt_Gate_V1::commercialTrustStatus()['configured'])return new WP_Error('road_receipt_signed_authority_required');
+        $slot=self::roadReceiptSlot($tour,$tier,$tourRate,$departure,$adults,$bags,$review['stage_key']);
+        $previous=get_post_meta($tourRate,$slot,false);
+        if(!is_array($previous)||count($previous)>1||($previous&&$previous!==[$receipt]))return new WP_Error('road_receipt_slot_conflict_requires_review');
+        $preview=array_replace($review,['contract'=>'mad4b.road-receipt-intake-preview.v1','tour_id'=>$tour,'tier_id'=>$tier,'tour_rate_id'=>$tourRate,'departure'=>$departure,'adults'=>$adults,'large_bags'=>$bags,'unchanged'=>$previous===[$receipt],'slot_sha256'=>hash('sha256',wp_json_encode([$slot,$previous]))]);
+        $preview['preview_sha256']=hash('sha256',wp_json_encode($preview));
+        return ['preview'=>$preview,'slot'=>$slot,'previous'=>$previous];
+    }
+    public static function roadReceiptIntakePreview(int $tour,int $tier,int $tourRate,string $departure,int $adults,int $bags,array $receipt):array|WP_Error {
+        $plan=self::roadIntakePlan($tour,$tier,$tourRate,$departure,$adults,$bags,$receipt);return is_wp_error($plan)?$plan:$plan['preview'];
+    }
+    public static function roadReceiptIntakeApply(int $tour,int $tier,int $tourRate,string $departure,int $adults,int $bags,array $receipt,string $expected):array|WP_Error {
+        if(!preg_match('/^[a-f0-9]{64}$/D',$expected)||!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||!current_user_can('edit_post',$tourRate)||get_post_type($tourRate)!=='tour-rates')return new WP_Error('road_receipt_intake_forbidden');
+        // Coordinate with the original transportation assignment writer.
+        $lock='mad4b_transport_package_lock_'.$tourRate;
+        if(!add_option($lock,'receipt_intake','',false))return new WP_Error('road_receipt_intake_busy');
+        try{
+            $plan=self::roadIntakePlan($tour,$tier,$tourRate,$departure,$adults,$bags,$receipt);if(is_wp_error($plan))return $plan;
+            $preview=$plan['preview'];$slot=$plan['slot'];
+            if(!hash_equals($expected,$preview['preview_sha256'])||get_post_meta($tourRate,$slot,false)!==$plan['previous'])return new WP_Error('road_receipt_intake_preview_changed');
+            if(!$preview['unchanged']){
+                if(!add_post_meta($tourRate,$slot,wp_slash($receipt),true)||get_post_meta($tourRate,$slot,false)!==[$receipt])return new WP_Error('road_receipt_intake_readback_failed');
+            }
+            return array_replace($preview,['status'=>$preview['unchanged']?'unchanged':'receipt_recorded','saved'=>true,'commercially_approved'=>false,'checkout_ready'=>false]);
+        }finally{delete_option($lock);}
+    }
+    public static function verifiedRoadReceiptReadback(int $tour,int $tier,int $tourRate,string $departure,int $adults,int $bags,string $stage):array|WP_Error {
+        if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||!current_user_can('edit_post',$tourRate)||get_post_type($tourRate)!=='tour-rates'||!class_exists('MAD4B_Transport_Package_Workflow_V1',false))return new WP_Error('road_receipt_readback_forbidden');
+        $slot=self::roadReceiptSlot($tour,$tier,$tourRate,$departure,$adults,$bags,$stage);
+        $rows=get_post_meta($tourRate,$slot,false);
+        if(count($rows)!==1||!is_array($rows[0])||($rows[0]['stage_key']??null)!==$stage)return new WP_Error('road_receipt_missing_or_ambiguous');
+        $review=self::roadReceiptIntakePreview($tour,$tier,$tourRate,$departure,$adults,$bags,$rows[0]);
+        if(is_wp_error($review))return $review;
+        if(!$review['unchanged']||get_post_meta($tourRate,$slot,false)!==$rows)return new WP_Error('road_receipt_readback_changed');
+        return array_replace($review,['saved'=>true]);
+    }
     /** Reuse native intake verification for an already persisted receipt, without issuing or writing. */
     public static function verifiedReceiptReadback(int $tour,int $tier,string $departure,string $stageKey,array $receipt):array|WP_Error {
         if($tier<1)return new WP_Error('stay_receipt_tier_required');

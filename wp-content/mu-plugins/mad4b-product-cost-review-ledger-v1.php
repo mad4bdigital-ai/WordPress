@@ -263,7 +263,7 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
                     $id,$date,$currency,$adults,$children,$infants,$tier);
                 if(!is_wp_error($review)){
                     $nativeRows=[];
-                    foreach((array)($review['accommodation']['stages']??[]) as $r){
+                    foreach((array)($review['components']['accommodation']['stages']??[]) as $r){
                         $nativeRows[]=['stage_key'=>$r['stage_key']??null,
                             'supplier_cost_receipt_qualified'=>$r['supplier_cost_receipt_qualified']??false,
                             'receipt_blockers'=>array_slice((array)($r['receipt_blockers']??[]),0,12),
@@ -292,6 +292,8 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
                         'adults'=>(string)$adults,'children'=>(string)$children,
                         'component_guide_language_id'=>(string)($options['guide_language_id']??''),
                         'component_guide_count'=>(string)($options['guides']??''),
+                        'transport_tour_rate_id'=>(string)($options['transport_tour_rate_id']??''),
+                        'transport_large_bags'=>(string)($options['transport_large_bags']??''),
                         'infants'=>(string)$infants,'currency'=>$currency]);
                     $lab=MAD4B_Package_Pricing_Lab_Readiness_V1::inspect($id,$tier);
                 } finally {$_POST=$before;}
@@ -309,6 +311,7 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
                         'native_guide_cost_references'=>$cost['native_guide_cost_references']??null,
                         'native_transport_cost_readiness'=>$cost['native_transport_cost_readiness']??null,
                         'native_service_cost_evidence'=>$cost['native_service_cost_evidence']??null,
+                        'verified_road_cost_composition'=>$cost['verified_road_cost_composition']??null,
                         'stages'=>array_map(static fn($r)=>[
                             'key'=>$r['stage_key']??null,'kind'=>$r['kind']??null,
                             'property_id'=>$r['pricing_property_id']??null,
@@ -445,6 +448,8 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
             'guides'=>min(30,absint($_GET['guides']??0)),
             'cabins'=>min(60,absint($_GET['cabins']??0)),
             'guide_language_id'=>absint($_GET['guide_language_id']??0),
+            'transport_tour_rate_id'=>absint($_GET['transport_tour_rate_id']??0)?:null,
+            'transport_large_bags'=>isset($_GET['transport_large_bags'])&&$_GET['transport_large_bags']!==''?filter_var($_GET['transport_large_bags'],FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>480]]):null,
             'nationality'=>is_string($_GET['nationality']??null)?strtoupper(sanitize_text_field(wp_unslash($_GET['nationality']))):'',
             'entrance_cohorts'=>is_string($_GET['entrance_cohorts']??null)?sanitize_textarea_field(wp_unslash($_GET['entrance_cohorts'])):'',
         ];
@@ -482,6 +487,7 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
             echo '<label>'.esc_html($name).' <input type="number" min="0" max="'.(in_array($key,['nights','days'],true)?365:60).'" name="'.esc_attr($key).'" style="width:65px" value="'.esc_attr((string)($options[$key]?:'')).'"></label> ';
         echo '</p>';
         if($tour){
+            echo '<p><label>Original transport Tour Rate ID <input type="number" min="1" name="transport_tour_rate_id" value="'.esc_attr((string)($options['transport_tour_rate_id']??'')).'"></label> <label>Large bags <input type="number" min="0" max="480" name="transport_large_bags" value="'.esc_attr((string)($options['transport_large_bags']??'')).'"></label></p>';
             $langs=wp_get_object_terms($id,'guide-languages');
             echo '<p><label>Guide language <select name="guide_language_id"><option value="0">Choose explicitly</option>';
             foreach(is_wp_error($langs)?[]:(array)$langs as $lang)
@@ -538,6 +544,16 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
         if(!in_array($action,['prepare_request','preview_signed','apply_signed'],true)||!is_string($raw)||strlen($raw)>65536||!is_string($tier)||!preg_match('/^[1-9][0-9]*$/D',$tier)||!is_string($date)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)||!is_string($stage)||!preg_match('/^[a-z0-9_-]{1,80}$/D',$stage))return new WP_Error('cost_receipt_review_input_invalid');
         $tid=filter_var($tier,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$receipt=json_decode($raw,true,32);
         if(!$tid||json_last_error()!==JSON_ERROR_NONE||!is_array($receipt)||array_is_list($receipt)||($receipt['tour_id']??null)!==$id||($receipt['stage_key']??null)!==$stage)return new WP_Error('cost_receipt_review_input_invalid');
+        if(($receipt['kind']??null)==='road_transport'){
+            foreach(['roadReceiptReview','roadReceiptIntakePreview','roadReceiptIntakeApply'] as $method)if(!is_callable([$owner,$method]))return new WP_Error('cost_road_receipt_provider_missing');
+            $rate=$receipt['tour_rate_id']??null;$adults=$receipt['occupancy']['adults']??null;$bags=$receipt['large_bags']??null;
+            if(!is_int($rate)||$rate<1||!is_int($adults)||!is_int($bags))return new WP_Error('cost_road_receipt_input_invalid');
+            if($action==='prepare_request')return $owner::roadReceiptReview($id,$tid,$rate,$date,$adults,$bags,$receipt,true);
+            if($action==='preview_signed')return $owner::roadReceiptIntakePreview($id,$tid,$rate,$date,$adults,$bags,$receipt);
+            $expected=$input['receipt_preview_sha256']??null;
+            if(!is_string($expected)||!preg_match('/^[a-f0-9]{64}$/D',$expected))return new WP_Error('cost_receipt_review_preview_required');
+            return $owner::roadReceiptIntakeApply($id,$tid,$rate,$date,$adults,$bags,$receipt,$expected);
+        }
         if($action==='prepare_request')return $owner::receiptApprovalRequest($id,$tid,$date,$stage,$receipt);
         if($action==='preview_signed')return $owner::receiptIntakePreview($id,$tid,$date,$stage,$receipt);
         $expected=$input['receipt_preview_sha256']??null;
@@ -554,14 +570,14 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
         $stages=$owner::sourceStages($id,get_post_meta($id,$guard::SOURCE,true),get_post_meta($id,$owner::LINK_META,true));
         if(is_wp_error($stages)){echo '<p>'.esc_html($stages->get_error_code()).'</p>';return;}
         $result=null;if($submitted){$result=self::receiptReviewRequest($id,$submitted);if(is_wp_error($result))echo '<div class="notice notice-error"><p>'.esc_html($result->get_error_code()).'</p></div>';else echo '<h3>Original provider result</h3><textarea readonly rows="12" style="width:100%;max-width:1000px">'.esc_textarea(wp_json_encode($result,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)).'</textarea>';}
-        $preview=is_array($result)&&($result['contract']??null)==='mad4b.supplier-receipt-intake-preview.v1'&&($submitted['receipt_operation']??null)==='preview_signed'&&($result['receipt_verified']??false)===true;
+        $preview=is_array($result)&&in_array($result['contract']??null,['mad4b.supplier-receipt-intake-preview.v1','mad4b.road-receipt-intake-preview.v1'],true)&&($submitted['receipt_operation']??null)==='preview_signed'&&($result['receipt_verified']??false)===true;
         $str=static fn($k,$default='')=>is_string($submitted[$k]??null)?$submitted[$k]:$default;
         echo '<form method="post" action="'.esc_url(self::link($id)).'">';wp_nonce_field('mad4b_receipt_review_'.$id,'receipt_review_nonce');
         echo '<p><label>Departure <input type="date" required name="receipt_departure" value="'.esc_attr($str('receipt_departure',(string)($options['date']??''))).'"></label> ';
         echo '<label>Package tier ID <input type="number" min="1" required name="receipt_tier_id" value="'.esc_attr($str('receipt_tier_id',(string)($options['tier_id']??''))).'"></label> ';
-        echo '<label>Stage <select required name="receipt_stage_key"><option value="">Choose original stage</option>';
-        foreach($stages as $stage){$key=$stage['stage_key'];echo '<option value="'.esc_attr($key).'"'.selected($key,$str('receipt_stage_key'),false).'>'.esc_html($key.' — '.$stage['lodging_kind']).'</option>';}
-        echo '</select></label></p><p><label>Supplier receipt JSON (unsigned proposal or externally signed receipt)<br><textarea required name="receipt_json" rows="10" maxlength="65536" style="width:100%;max-width:1000px">'.esc_textarea($str('receipt_json')).'</textarea></label></p>';
+        echo '<label>Stage <input required name="receipt_stage_key" list="mad4b_receipt_stage_keys" value="'.esc_attr($str('receipt_stage_key')).'"><datalist id="mad4b_receipt_stage_keys">';
+        foreach($stages as $stage){$key=$stage['stage_key'];echo '<option value="'.esc_attr($key).'">'.esc_html($key.' — '.$stage['lodging_kind']).'</option>';}
+        echo '</datalist></label> <span class="description">For road transport, use the original saved route stage key from the receipt.</span></p><p><label>Supplier receipt JSON (unsigned proposal or externally signed receipt)<br><textarea required name="receipt_json" rows="10" maxlength="65536" style="width:100%;max-width:1000px">'.esc_textarea($str('receipt_json')).'</textarea></label></p>';
         echo '<button class="button" name="receipt_operation" value="prepare_request">Prepare unsigned signing request</button> <button class="button" name="receipt_operation" value="preview_signed">Preview signed receipt</button>';
         if($preview){echo '<input type="hidden" name="receipt_preview_sha256" value="'.esc_attr($result['preview_sha256']).'"><p>Record only the exact reviewed receipt. Any source or input change requires a new preview.</p><button class="button button-primary" name="receipt_operation" value="apply_signed">Record reviewed signed receipt</button>';}
         echo '</form>';
@@ -647,7 +663,7 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
         echo '<input type="hidden" name="action" value="mad4b_product_cost_review_record_v1">';
         echo '<input type="hidden" name="product_id" value="'.esc_attr((string)$id).'">';
         echo '<input type="hidden" name="expected_fingerprint" value="'.esc_attr($data['source_fingerprint']).'">';
-        foreach(['date','tier_id','currency','rooms','adults','children','infants','nights','days','vehicles','guides','cabins','guide_language_id','nationality','entrance_cohorts'] as $key)
+        foreach(['date','tier_id','currency','rooms','adults','children','infants','nights','days','vehicles','guides','cabins','guide_language_id','transport_tour_rate_id','transport_large_bags','nationality','entrance_cohorts'] as $key)
             echo '<input type="hidden" name="context_'.$key.'" value="'.esc_attr((string)$options[$key]).'">';
         wp_nonce_field('mad4b_product_cost_review_'.$id,'review_nonce');
         echo '<label for="mad4b-cost-review-note">Reviewer note (max 500 characters)</label><p>';
@@ -688,7 +704,7 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
         if(!$id||!self::allowed($id))wp_die('Cost review write is not authorized.','Access denied',['response'=>403]);
         check_admin_referer('mad4b_product_cost_review_'.$id,'review_nonce');
         $o=[];
-        foreach(['date','tier_id','currency','rooms','adults','children','infants','nights','days','vehicles','guides','cabins','guide_language_id','nationality','entrance_cohorts'] as $key)
+        foreach(['date','tier_id','currency','rooms','adults','children','infants','nights','days','vehicles','guides','cabins','guide_language_id','transport_tour_rate_id','transport_large_bags','nationality','entrance_cohorts'] as $key)
             $o[$key]=$key==='entrance_cohorts'?sanitize_textarea_field((string)wp_unslash($_POST['context_'.$key]??'')):sanitize_text_field((string)wp_unslash($_POST['context_'.$key]??''));
         $expected=sanitize_text_field((string)wp_unslash($_POST['expected_fingerprint']??''));
         if(!preg_match('/^[a-f0-9]{64}$/D',$expected))wp_die('Invalid review source digest.','Invalid request',['response'=>400]);

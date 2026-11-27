@@ -363,6 +363,11 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
             }
             $out['reference_coverage_summary']=$g::coverageSummary($out+['tier_id'=>$tier],$native);
             $out['native_service_cost_evidence']=$g::serviceCostEvidence($tour,$out+['tier_id'=>$tier],$ctx,$native);
+            if(is_int($rate)&&$rate>0&&is_int($bags)&&$ctx['children']===0&&$ctx['infants']===0&&in_array($ctx['adults'],[1,2,3],true)){
+                $road=$g::verifiedRoadComposition($tour,$tier,$rate,$ctx['date'],$ctx['adults'],$bags);
+                $out['verified_road_cost_composition']=is_wp_error($road)?['error'=>$road->get_error_code()]:$road;
+            }
+
             $out['financial_reference_illustration']=$g::financialIllustration($native,$ctx,($_POST['component_tax_scenario']??null)==='base_standard');
             $out['unified_component_reference_preview']=['context'=>$ctx,'native'=>$native,'fx_snapshot'=>$fx?['source'=>$fx['source']??null,'fetched_at'=>$fx['fetched_at']??null,'commercially_approved'=>false]:null,'margin_deferred'=>true,'complete_package_cost'=>null,'approved_price'=>null];
         }

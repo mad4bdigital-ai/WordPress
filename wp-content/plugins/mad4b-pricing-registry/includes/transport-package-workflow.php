@@ -9,6 +9,8 @@ defined('ABSPATH') || exit;
 final class MAD4B_Transport_Package_Workflow_V1 {
  const CONTRACT='mad4b.transport-package-workflow.v1';
  const INPUTS_META='_mad4b_transport_component_cost_inputs_v1';
+ // Receipt evidence is separate from assignment inputs to avoid self-invalidating the signed source hash.
+ const RECEIPT_META_PREFIX='_mad4b_transport_supplier_receipt_v1_';
  const FIELDS=['transport_selection_mode','related_transportations_id',
   '_mad4b_transport_stages_v1','transport_price_policy',self::INPUTS_META];
  const STAGE_FIELDS=['key','label','day_offset','origin_term_id',

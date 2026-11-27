@@ -651,3 +651,34 @@ $bad=$road;$bad['availability']['available_quantity']=0;ck(is_wp_error($admissio
 $meta[40]['trans_cost_amount']='860';ck(is_wp_error($admission::roadReceiptReview(70,90,20,'2026-12-12',2,6,$signedRoad)),'changed native route cost invalidates road signature');$meta[40]['trans_cost_amount']='850';
 ck(is_wp_error($admission::roadReceiptReview(70,91,20,'2026-12-12',2,6,$road,true)),'unrelated package tier rejected');
 ck($meta===$before&&$intakeWrites===$count,'road review is read-only');
+
+// Store exact signed road evidence without modifying original assignment input or retail metadata.
+function add_post_meta($id,$key,$value,$unique=false){if($unique&&array_key_exists($key,$GLOBALS['meta'][$id]??[]))return false;$GLOBALS['meta'][$id][$key]=fixture_unslash($value);$GLOBALS['intakeWrites']++;return 1;}
+$before=$meta;$count=$intakeWrites;
+$vp=$admission::roadReceiptIntakePreview(70,90,20,'2026-12-12',2,6,$signedRoad);
+ck(is_array($vp)&&!$vp['saved']&&!$vp['unchanged']&&$meta===$before,'road signed intake preview does not mutate original source');
+ck(is_wp_error($admission::roadReceiptIntakePreview(70,90,20,'2026-12-12',2,6,$road)),'road unsigned receipt cannot enter storage');
+ck(is_wp_error($admission::verifiedRoadReceiptReadback(70,90,20,'2026-12-12',2,6,'pickup')),'signed but unsaved road receipt cannot be composed');
+$rcost=$generic::verifiedRoadComposition(70,90,20,'2026-12-12',2,6);
+ck(!$rcost['road_cost_coverage_complete']&&!$rcost['lines']&&$rcost['commercial_total_minor']===null,'matched route without stored receipt is not verified cost');
+ck(is_wp_error($admission::roadReceiptIntakeApply(70,90,20,'2026-12-12',2,6,$signedRoad,str_repeat('a',64)))&&$intakeWrites===$count,'road stale preview rejected');
+$intakeLocks['mad4b_transport_package_lock_20']='fixture';ck($admission::roadReceiptIntakeApply(70,90,20,'2026-12-12',2,6,$signedRoad,$vp['preview_sha256'])->get_error_code()==='road_receipt_intake_busy','road intake respects original transport assignment lock');unset($intakeLocks['mad4b_transport_package_lock_20']);
+$meta[40]['trans_cost_amount']='860';ck(is_wp_error($admission::roadReceiptIntakeApply(70,90,20,'2026-12-12',2,6,$signedRoad,$vp['preview_sha256']))&&$intakeWrites===$count,'source cost drift blocks road persistence');$meta[40]['trans_cost_amount']='850';
+$fixtureDeniedCaps=['manage_woocommerce'];ck(is_wp_error($admission::roadReceiptIntakeApply(70,90,20,'2026-12-12',2,6,$signedRoad,$vp['preview_sha256']))&&$intakeWrites===$count,'road intake enforces commerce permission');$fixtureDeniedCaps=[];
+$ap=$admission::roadReceiptIntakeApply(70,90,20,'2026-12-12',2,6,$signedRoad,$vp['preview_sha256']);
+ck(is_array($ap)&&$ap['status']==='receipt_recorded'&&$ap['saved']&&$intakeWrites===$count+1&&!$ap['checkout_ready'],'native road receipt persisted once');
+$slot=array_key_first(array_diff_key($meta[20],$before[20]));$copy=$meta;unset($copy[20][$slot]);ck($copy===$before&&$meta[20][$slot]===$signedRoad,'road evidence stored separately from original rate assignment and price fields');
+$read=$admission::verifiedRoadReceiptReadback(70,90,20,'2026-12-12',2,6,'pickup');
+ck(is_array($read)&&$read['saved']&&$read['receipt_verified']&&$read['unchanged'],'native readback revalidates exact persisted road receipt');
+ck(is_wp_error($admission::roadReceiptIntakeApply(70,90,20,'2026-12-12',2,6,$signedRoad,$vp['preview_sha256'])),'road original preview cannot replay after persistence');
+$again=$admission::roadReceiptIntakeApply(70,90,20,'2026-12-12',2,6,$signedRoad,$read['preview_sha256']);ck($again['status']==='unchanged'&&$intakeWrites===$count+1,'fresh road receipt replay idempotent');
+$rcost=$generic::verifiedRoadComposition(70,90,20,'2026-12-12',2,6);
+ck($rcost['road_cost_coverage_complete']&&$rcost['source_subtotals_minor']===['EGP'=>85000*$roadLine['quantity_vehicles']]&&count($rcost['lines'])===1&&!$rcost['rate_generation_ready'],'verified road composition multiplies vehicle quantity only once');
+ck(!$generic::verifiedRoadComposition(70,90,20,'2026-12-12',2,5)['road_cost_coverage_complete'],'different luggage scenario cannot inherit signed road slot');
+$meta[40]['trans_cost_amount']='860';ck(!$generic::verifiedRoadComposition(70,90,20,'2026-12-12',2,6)['lines'],'changed road rate removes verified road cost');$meta[40]['trans_cost_amount']='850';
+ck($intakeWrites===$count+1&&!$intakeLocks,'road readback and composition are read-only');
+
+$roadForm=['receipt_operation'=>'prepare_request','receipt_review_nonce'=>'fixture:mad4b_receipt_review_70','receipt_tier_id'=>'90','receipt_departure'=>'2026-12-12','receipt_stage_key'=>'pickup','receipt_json'=>wp_json_encode($road)];
+$r=$ledger::receiptReviewRequest(70,$roadForm);ck(is_array($r)&&!$r['saved'],'original ledger prepares road approval request');
+$roadForm['receipt_operation']='preview_signed';$roadForm['receipt_json']=wp_json_encode($signedRoad);$r=$ledger::receiptReviewRequest(70,$roadForm);ck(is_array($r)&&$r['receipt_verified']&&$r['unchanged'],'original ledger previews signed road receipt');
+$roadForm['receipt_operation']='apply_signed';$roadForm['receipt_preview_sha256']=$r['preview_sha256'];$r=$ledger::receiptReviewRequest(70,$roadForm);ck(is_array($r)&&$r['status']==='unchanged'&&$intakeWrites===$count+1,'original ledger applies exact road receipt idempotently');

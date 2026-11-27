@@ -445,6 +445,31 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   $out['composition_sha256']=hash('sha256',wp_json_encode($out));
   return $out;
  }
+ /** Compose only stored signed road receipts for the exact original itinerary and party. */
+ static function verifiedRoadComposition(int $tour,int $tier,int $tourRate,string $departure,int $adults,int $bags):array|WP_Error {
+  if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||!current_user_can('edit_post',$tourRate)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('road_composition_forbidden');
+  $date=DateTimeImmutable::createFromFormat('!Y-m-d',$departure,new DateTimeZone('UTC'));
+  if(!$date||$date->format('Y-m-d')!==$departure||$tier<1||!in_array($adults,[1,2,3],true)||$bags<0||$bags>480)return new WP_Error('road_composition_scope_invalid');
+  $pre=MAD4B_Package_Commercial_Cost_Preflight_V1::class;$needs=MAD4B_Package_Transport_Needs_V2::class;$a=MAD4B_Package_Supplier_Admission_V1::class;
+  if(!is_callable([$pre,'transportReference'])||!is_callable([$needs,'coverage'])||!is_callable([$a,'verifiedRoadReceiptReadback'])||get_post_meta($tourRate,'related_program_term_id',true))return new WP_Error('road_composition_provider_or_program_unqualified');
+  $reference=$pre::transportReference($tour,$tier,$tourRate,['start_date'=>$departure,'adults'=>$adults,'children'=>0,'infants'=>0],$bags);
+  $demand=$needs::inspect($tour,$tier,0,$departure);$coverage=$needs::coverage($demand,$reference);
+  $out=['contract'=>'mad4b.verified-road-cost-composition.v1','tour_id'=>$tour,'tier_id'=>$tier,'tour_rate_id'=>$tourRate,'departure'=>$departure,'adults'=>$adults,'large_bags'=>$bags,'expected_transfers'=>$coverage['required_count'],'lines'=>[],'source_subtotals_minor'=>[],'blockers'=>$coverage['blockers'],'road_cost_coverage_complete'=>false,'commercial_total_minor'=>null,'rate_generation_ready'=>false,'checkout_ready'=>false];
+  if(!$coverage['declared_requirements_covered'])$out['blockers'][]='road_itinerary_coverage_unverified';
+  $seen=[];$sum=0;
+  foreach($coverage['matches'] as $match){
+   $key=$match['stage_key'];
+   if(isset($seen[$key])){$out['blockers'][]='road_duplicate_stage';continue;}$seen[$key]=true;
+   $r=$a::verifiedRoadReceiptReadback($tour,$tier,$tourRate,$departure,$adults,$bags,$key);
+   if(is_wp_error($r)){$out['blockers'][]=$key.':'.$r->get_error_code();continue;}
+   $total=$r['source_total_minor'];
+   if(!is_int($total)||$total<1||$sum>self::LIMIT-$total){$out['blockers'][]=$key.':road_cost_subtotal_invalid';continue;}
+   $sum+=$total;$out['lines'][]=array_intersect_key($r,array_flip(['stage_key','service_date','currency','unit_cost_minor','quantity','source_total_minor','receipt_sha256','source_evidence_sha256']));
+  }
+  if($out['lines'])$out['source_subtotals_minor']['EGP']=$sum;
+  $out['road_cost_coverage_complete']=$coverage['declared_requirements_covered']&&count($out['lines'])===$out['expected_transfers']&&!$out['blockers'];
+  $out['composition_sha256']=hash('sha256',wp_json_encode($out));return $out;
+ }
  /** Read original internal guide cost, not a signed supplier or retail approval. */
  static function nativeGuideEvidence(int $tour,?int $language,?int $guides):array|WP_Error {
   if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('guide_cost_scope_forbidden');
