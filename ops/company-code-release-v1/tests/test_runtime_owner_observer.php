@@ -4,18 +4,20 @@ declare(strict_types=1);
 error_reporting(E_ALL);
 $root=sys_get_temp_dir().'/mad4b-owner-test-'.bin2hex(random_bytes(5));
 $pluginDir=$root.'/wp-content/plugins';$muDir=$root.'/wp-content/mu-plugins';
-if(!mkdir($pluginDir.'/mad4b-example/src',0700,true) || !mkdir($muDir,0700,true))throw new RuntimeException('fixture dirs');
+$layout=$argv[1]??'src';
+if(!in_array($layout,['src','modules/operations'],true))throw new RuntimeException('fixture layout');
+if(!mkdir($pluginDir.'/mad4b-example/'.$layout,0700,true) || !mkdir($muDir,0700,true))throw new RuntimeException('fixture dirs');
 define('ABSPATH',$root.'/');define('WP_CLI',true);
 define('WP_PLUGIN_DIR',$pluginDir);define('WPMU_PLUGIN_DIR',$muDir);
 function home_url(string $path='/'):string{return 'https://example.invalid'.$path;}
 function wp_json_encode($data,int $flags=0):string{return json_encode($data,$flags|JSON_THROW_ON_ERROR);}
-$old=$muDir.'/357-example.php';$new=$pluginDir.'/mad4b-example/src/bridge.php';
+$old=$muDir.'/357-example.php';$new=$pluginDir.'/mad4b-example/'.$layout.'/bridge.php';
 file_put_contents($old,'<?php class TestLegacyModule { public static function handler():void {} }');
 file_put_contents($new,'<?php class TestPluginModule { public static function handler():void {} }');
 file_put_contents($pluginDir.'/mad4b-example/mad4b-portability.json',json_encode([
   'contract'=>'mad4b.plugin-portability-profile.v1','plugin'=>'mad4b-example',
   'company_specific_legacy_mu_replacements'=>[[
-    'legacy_file'=>'357-example.php','replacement'=>'src/bridge.php',
+    'legacy_file'=>'357-example.php','replacement'=>$layout.'/bridge.php',
     'reconcile_contract'=>'mad4b.test-owner-v1']],
 ],JSON_THROW_ON_ERROR));
 require $old;require $new;
@@ -49,5 +51,5 @@ $files=glob($root.'/wp-content/plugins/mad4b-example/*');
 if(!is_file($old)||!is_file($new))throw new RuntimeException('read-only probe modified files');
 $paths=[$pluginDir.'/mad4b-example/mad4b-portability.json',$old,$new];
 foreach($paths as $p)unlink($p);
-rmdir(dirname($new));rmdir(dirname(dirname($new)));rmdir($pluginDir);rmdir($muDir);rmdir($root.'/wp-content');rmdir($root);
+$dir=dirname($new);while($dir!==$pluginDir){rmdir($dir);$dir=dirname($dir);}rmdir($pluginDir);rmdir($muDir);rmdir($root.'/wp-content');rmdir($root);
 echo 'PASS runtime-owner-observer 4/4 observational states'.PHP_EOL;

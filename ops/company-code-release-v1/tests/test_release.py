@@ -834,10 +834,9 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertEqual(plan["changed_count"], 1)
         self.assertFalse((self.site / "wp-content/mu-plugins/mad4b-new.php").exists())
 
-    def capability_portability_fixture(self):
+    def capability_portability_fixture(self, relative="src/presentation/modules/374-mad4b-owner-bridge.php"):
         """The example class moved to a plugin; a MU path isn't a permanent owner."""
         plugin = self.site / "wp-content/plugins/mad4b-experience"
-        relative = "src/presentation/modules/374-mad4b-owner-bridge.php"
         replacement = plugin / relative
         replacement.parent.mkdir(parents=True)
         replacement.write_text("<?php echo 'PLUGIN';\n")
@@ -898,6 +897,33 @@ class CodeReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(release.Denied,
                                     "OWNER_TRANSITION_RUNTIME_PROOF_REQUIRED"):
             release.confirm_plan(plan, self.policy, expect_preimage=True)
+
+    def test_native_modules_layout_preserves_owner_fence(self):
+        _, new_file, target = self.capability_portability_fixture("modules/operations/native-owner.php")
+        request = json.loads(json.dumps(self.request))
+        request["files"][0]["target"] = target
+        request["files"][0]["expected_before_sha256"] = release.digest(new_file.read_bytes())
+        with self.assertRaisesRegex(release.Denied, "OWNER_TRANSITION_RUNTIME_PROOF_REQUIRED"):
+            release.make_plan(request, self.policy)
+        self.target.unlink()  # Fixture only: represent prior retirement.
+        plan = release.make_plan(request, self.policy)
+        self.assertEqual(plan["owner_reconciliation"]["relations"][0]["selected_role"], "canonical")
+        self.assertFalse(plan["owner_reconciliation"]["relations"][0]["retirement_authorized"])
+        self.target.write_text("<?php // owner returned")
+        with self.assertRaisesRegex(release.Denied, "OWNER_TRANSITION_RUNTIME_PROOF_REQUIRED"):
+            release.confirm_plan(plan, self.policy, expect_preimage=True)
+
+    def test_native_owner_layout_rejects_non_runtime_subtrees(self):
+        manifest, _, _ = self.capability_portability_fixture()
+        data = json.loads(manifest.read_text())
+        for relative in ["modules/tests/fake.php", "modules/vendor/fake.php",
+                         "modules/.hidden/fake.php", "modules//fake.php",
+                         "modules/../fake.php", "unrelated/fake.php"]:
+            with self.subTest(relative=relative):
+                data["company_specific_legacy_mu_replacements"][0]["replacement"] = relative
+                manifest.write_text(json.dumps(data))
+                with self.assertRaisesRegex(release.Denied, "PATH"):
+                    release.make_plan(self.request, self.policy)
 
     def test_cannot_transfer_both_owners_via_unsigned_file_pair(self):
         _, new_file, target = self.capability_portability_fixture()

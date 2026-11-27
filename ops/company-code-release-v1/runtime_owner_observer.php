@@ -55,16 +55,24 @@ if (!function_exists('mad4b_company_owner_observe_v1')) {
             if (!is_array($moves) || count($moves)>100) throw new RuntimeException('MIGRATION_CONTRACT_INVALID');
             foreach ($moves as $move) {
                 if (!is_array($move)) throw new RuntimeException('MIGRATION_ITEM_INVALID');
-                $old=(string)($move['legacy_file']??'');$new=(string)($move['replacement']??'');
-                if (!preg_match('/^[A-Za-z0-9_-]{1,150}\.php$/D',$old) ||
-                    !preg_match('~^src/[A-Za-z0-9_./-]{1,220}\.php$~D',$new) ||
-                    in_array('..',explode('/',$new),true)) throw new RuntimeException('MIGRATION_PATH_INVALID');
+                $old=$move['legacy_file']??null;$new=$move['replacement']??null;
+                if (!is_string($old)||!is_string($new)||strlen($new)>240 ||
+                    !preg_match('/^[A-Za-z0-9_-]{1,150}\.php$/D',$old) ||
+                    !preg_match('~^(?:src|modules)/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.php$~D',$new) ||
+                    array_intersect(['vendor','node_modules','tests','uploads'],explode('/',$new)))
+                    throw new RuntimeException('MIGRATION_PATH_INVALID');
                 $oldFile=WPMU_PLUGIN_DIR.'/'.$old;
                 $newFile=WP_PLUGIN_DIR.'/'.$plugin.'/'.$new;
                 $oldReal=is_file($oldFile)?realpath($oldFile):false;
                 $newReal=is_file($newFile)?realpath($newFile):false;
-                if (is_link($oldFile)||is_link($newFile)||is_link(dirname($newFile)))
+                if (is_link($oldFile)||is_link(WPMU_PLUGIN_DIR)||is_link(WP_PLUGIN_DIR)||
+                    (file_exists($oldFile)&&!is_file($oldFile))||(file_exists($newFile)&&!is_file($newFile)))
                     throw new RuntimeException('SYMLINK_OWNER_REJECTED');
+                $walk=WP_PLUGIN_DIR.'/'.$plugin;
+                foreach(explode('/',$new) as $part){
+                    $walk.='/'.$part;
+                    if(is_link($walk))throw new RuntimeException('SYMLINK_OWNER_REJECTED');
+                }
                 $muRoot=realpath(WPMU_PLUGIN_DIR);$pluginRoot=realpath(WP_PLUGIN_DIR.'/'.$plugin);
                 if (($oldReal!==false && !str_starts_with($oldReal,$muRoot.'/'))||
                     ($newReal!==false && !str_starts_with($newReal,$pluginRoot.'/')))

@@ -382,8 +382,10 @@ def capability_owner_snapshot(
                     not re.fullmatch(r"[a-zA-Z0-9_-]{1,150}\.php", legacy),
                     "PORTABILITY_LEGACY_PATH_INVALID")
             replace_path = exact_relative(replacement)
-            fail_if(not replace_path.startswith("src/") or
-                    not replace_path.endswith(".php"),
+            # Both native plugin layouts use the same manifest-bound owner fence.
+            # A valid path is descriptive; no target admission or transition grant.
+            fail_if(not re.fullmatch(r"(?:src|modules)/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.php", replace_path) or
+                    any(part in ("vendor", "node_modules", "tests", "uploads") for part in PurePosixPath(replace_path).parts),
                     "PORTABILITY_REPLACEMENT_PATH_INVALID")
             legacy_target = "wp-content/mu-plugins/" + legacy
             replacement_target = "wp-content/plugins/" + plugin + "/" + replace_path
