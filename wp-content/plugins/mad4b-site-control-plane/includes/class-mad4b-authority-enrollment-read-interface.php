@@ -13,6 +13,7 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
             WP_CLI::add_command('mad4b authority enrollment-status', array(__CLASS__, 'cli_status'));
         }
         add_action('admin_footer',array(__CLASS__,'panel'),40);
+        add_action('admin_post_mad4b_save_authority_mode_draft',array(__CLASS__,'handle_mode_draft'));
     }
     public static function cli_status($args, $assoc_args) {
         if ($args || $assoc_args) WP_CLI::error('No target or business arguments accepted.');
@@ -53,6 +54,33 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
         return array('contract'=>'mad4b.authority-mode-migration-preview.v1','company'=>$company,'environment'=>$environment,
             'proposed_mode'=>$mode,'proposed_source'=>$level,'effective_policy_changed'=>false,'activation_supported'=>false,
             'original_checks_preserved'=>true,'authorization_conferred'=>false,'automatic_fallback'=>false);
+    }
+    const MODE_DRAFT_OPTION='mad4b_authority_mode_review_draft_v1';
+    /** Store an administrative design draft only; no runtime reader consumes it. */
+    public static function save_mode_draft($mode){
+        $permission=self::permission();if($permission!==true)return $permission;
+        if(!current_user_can('manage_options'))return new WP_Error('mode_draft_denied','Administrative permission required.');
+        $identity=MAD4B_Host_V3_Owner_Console::status_data();
+        if(!is_array($identity)||($identity['site_identity_verified']??null)!==true||($identity['site_uuid']??null)!==MAD4B_Host_V3_Owner_Console::SITE||($identity['company']??null)!=='mad4b-central'||($identity['environment']??null)!=='staging')return new WP_Error('mode_draft_scope_invalid','Exact central review scope required.');
+        $preview=self::proposed_mode(array('central'=>$mode),'mad4b-central','staging');if(is_wp_error($preview))return $preview;
+        $draft=array('contract'=>'mad4b.authority-mode-review-draft.v1','site_uuid'=>$identity['site_uuid'],'proposed_central_mode'=>$mode,'state'=>'DRAFT_ONLY','authorization_conferred'=>false);
+        $draft['draft_sha256']=hash('sha256',wp_json_encode($draft,JSON_UNESCAPED_SLASHES));
+        update_option(self::MODE_DRAFT_OPTION,$draft,false);
+        if(get_option(self::MODE_DRAFT_OPTION)!==$draft)return new WP_Error('mode_draft_readback_failed','Draft readback failed.');
+        return $draft;
+    }
+    private static function saved_mode_draft(string $uuid):?array{
+        $draft=get_option(self::MODE_DRAFT_OPTION,false);
+        if(!is_array($draft)||array_keys($draft)!==array('contract','site_uuid','proposed_central_mode','state','authorization_conferred','draft_sha256')||($draft['contract']??null)!=='mad4b.authority-mode-review-draft.v1'||$draft['site_uuid']!==$uuid||$draft['state']!=='DRAFT_ONLY'||$draft['authorization_conferred']!==false||!in_array($draft['proposed_central_mode'],array_column(self::authority_mode_review()['modes'],'id'),true)||!is_string($draft['draft_sha256']))return null;
+        $digest=$draft['draft_sha256'];unset($draft['draft_sha256']);
+        if(!hash_equals(hash('sha256',wp_json_encode($draft,JSON_UNESCAPED_SLASHES)),$digest))return null;
+        return $draft+array('draft_sha256'=>$digest);
+    }
+    public static function handle_mode_draft(){
+        check_admin_referer('mad4b_save_authority_mode_draft');
+        $mode=is_string($_POST['proposed_mode']??null)?wp_unslash($_POST['proposed_mode']):null;
+        $result=self::save_mode_draft($mode);if(is_wp_error($result))wp_die(esc_html($result->get_error_message()));
+        wp_safe_redirect(admin_url('admin.php?page=mad4b-host-v3-owner-review'),303);exit;
     }
     public static function read($input=array()){
         $p=self::permission();if($p!==true)return $p;
@@ -170,6 +198,15 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
         foreach($review['modes'] as $mode)echo '<tr><th scope="row">'.esc_html($mode['id']).'</th><td>'.esc_html($mode['state']).'</td></tr>';
         echo '</tbody></table><p>Observed MCP principal mode: '.esc_html($review['observed_mcp_principal_mode']??'Unavailable').'. No mode activation or automatic fallback is available here.</p></section>';
     }
+    private static function mode_draft_panel(array $r){
+        if(!current_user_can('manage_options')||self::permission()!==true)return;
+        $saved=self::saved_mode_draft($r['site_uuid']);
+        echo '<section class="notice notice-info inline"><h2>Central Authority Policy — draft only</h2><p>Save a proposed default mode for review. This does not activate a mode, grant access or change any site policy.</p>';
+        if($saved)echo '<p>Saved draft: '.esc_html($saved['proposed_central_mode']).'</p>';
+        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="mad4b_save_authority_mode_draft"><label for="mad4b-mode-draft">Proposed central mode</label> <select id="mad4b-mode-draft" name="proposed_mode">';
+        foreach($r['authority_mode_review']['modes'] as $mode)echo '<option value="'.esc_attr($mode['id']).'"'.selected($saved['proposed_central_mode']??'independent',$mode['id'],false).'>'.esc_html($mode['id']).'</option>';
+        echo '</select>';wp_nonce_field('mad4b_save_authority_mode_draft');submit_button('Save draft only','secondary');echo '</form></section>';
+    }
     private static function lifecycle_panel(array $r,$draft){
         echo '<section class="notice notice-info" aria-labelledby="mad4b-lifecycle-title"><h2 id="mad4b-lifecycle-title">Authority lifecycle — readiness and responsibilities</h2>';
         echo '<p><strong>Owner action:</strong> no new approval request is verified by this interface. The technical operator must establish the applicable receiver. The table is read-only and does not replace original approval controls.</p>';
@@ -192,7 +229,7 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
             return;
         }
         echo '<section class="notice notice-info" aria-label="Authority enrollment status"><p><strong>Authority Enrollment — Read-only</strong> · '.esc_html($r['next_step']).'</p><p>Original318: '.esc_html($r['original318_reported_state']).' · Signed Root offer: '.($r['root_offer_reported_by_original_reader']?'reported; exact review binding not verified here':'not reported').'. No authority is issued by this interface.</p><p>Central WordPress: review and status only. VPS Root: technical maintenance and authorized recovery. Foundational registration and its approval receiver are not verified by this interface. Do not treat a recorded review as Global Owner registration or active standing Write.</p></section>';
-        $draft=self::delegation_from_read($r);if(self::permission()!==true){self::finish_diagnostics();return;}self::mode_review_panel($r['authority_mode_review']);self::lifecycle_panel($r,$draft);if(!is_wp_error($draft))echo '<section class="notice notice-info"><p><strong>Delegation review preview — not approval</strong></p><p>'.esc_html($draft['statement']).'</p><p>'.($draft['review_already_recorded']?'Review already recorded; do not repeat it.':'Technical operator: verify the applicable original review receiver before requesting any owner action.').' This preview is not a signed intent.</p></section>';
+        $draft=self::delegation_from_read($r);if(self::permission()!==true){self::finish_diagnostics();return;}self::mode_review_panel($r['authority_mode_review']);self::mode_draft_panel($r);self::lifecycle_panel($r,$draft);if(!is_wp_error($draft))echo '<section class="notice notice-info"><p><strong>Delegation review preview — not approval</strong></p><p>'.esc_html($draft['statement']).'</p><p>'.($draft['review_already_recorded']?'Review already recorded; do not repeat it.':'Technical operator: verify the applicable original review receiver before requesting any owner action.').' This preview is not a signed intent.</p></section>';
         self::finish_diagnostics();
     }
     private static function finish_diagnostics(){

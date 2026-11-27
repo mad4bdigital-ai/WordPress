@@ -30,3 +30,20 @@ ck($c::proposed_mode(['central'=>'unknown'],'exampleco','staging') instanceof WP
 ck($c::proposed_mode($proposal,'exampleco','unknown') instanceof WP_Error,'reject unknown environment');
 ck($c::proposed_mode(['central'=>'independent','environments'=>['*:staging'=>'hybrid']],'exampleco','staging') instanceof WP_Error,'reject wildcard');
 ck($c::proposed_mode(['central'=>'independent','activate'=>true],'exampleco','staging') instanceof WP_Error,'reject activation input');
+
+function is_wp_error($v){return $v instanceof WP_Error;}
+function current_user_can($c){return $GLOBALS['draft_admin'];}
+function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
+function get_option($k,$d=false){return $GLOBALS['draft_options'][$k]??$d;}
+function update_option($k,$v,$autoload){$GLOBALS['draft_options'][$k]=$v;}
+class MAD4B_Host_V3_Remote_Handoff{}
+class MAD4B_Host_V3_Owner_Console{const SITE='fixture';static function view_permission(){return $GLOBALS['draft_view'];}static function status_data(){return ['site_identity_verified'=>$GLOBALS['draft_identity'],'site_uuid'=>self::SITE,'company'=>'mad4b-central','environment'=>'staging'];}}
+$GLOBALS['draft_options']=[];$GLOBALS['draft_admin']=false;$GLOBALS['draft_view']=true;$GLOBALS['draft_identity']=true;
+ck(is_wp_error($c::save_mode_draft('wordpress_native'))&&!$GLOBALS['draft_options'],'draft nonadministrator refused');
+$GLOBALS['draft_admin']=true;$GLOBALS['draft_view']=false;ck(is_wp_error($c::save_mode_draft('wordpress_native'))&&!$GLOBALS['draft_options'],'draft original permission preserved');
+$GLOBALS['draft_view']=true;$GLOBALS['draft_identity']=false;ck(is_wp_error($c::save_mode_draft('wordpress_native'))&&!$GLOBALS['draft_options'],'draft exact identity required');
+$GLOBALS['draft_identity']=true;ck(is_wp_error($c::save_mode_draft('unknown'))&&!$GLOBALS['draft_options'],'draft invalid mode refused');
+$d=$c::save_mode_draft('wordpress_native');ck($d['state']==='DRAFT_ONLY'&&!$d['authorization_conferred']&&array_keys($GLOBALS['draft_options'])===[$c::MODE_DRAFT_OPTION],'only separate draft option written');
+ck($c::save_mode_draft('wordpress_native')===$d,'deterministic draft idempotence');
+$m=new ReflectionMethod($c,'saved_mode_draft');$m->setAccessible(true);ck($m->invoke(null,'fixture')===$d&&$m->invoke(null,'other')===null,'exact draft scope readback');
+$GLOBALS['draft_options'][$c::MODE_DRAFT_OPTION]['proposed_central_mode']='hybrid';ck($m->invoke(null,'fixture')===null,'tampered draft rejected');
