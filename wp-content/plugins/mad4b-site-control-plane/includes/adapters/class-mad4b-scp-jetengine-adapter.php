@@ -456,13 +456,19 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
             // A local fallback read must never turn an unacknowledged persistent
             // invalidation into a successful mutation. For core cache absence,
             // reuse the reviewed native provider observation (false is ambiguous).
+            $customConfirmed=$customDeleted===true;
+            if($externalCacheAfter&&!$customConfirmed){
+                require_once dirname(__DIR__).'/class-mad4b-scp-object-cache-diagnostics.php';
+                $absence=MAD4B_SCP_Object_Cache_Diagnostics::observe_native_custom_post_meta_absence($id,$target['owner']);
+                $customConfirmed=($absence['backend_absence_observed']??null)===true;
+            }
             $coreConfirmed=$coreDeleted===true;
             if($externalCacheAfter&&!$coreConfirmed){
                 require_once dirname(__DIR__).'/class-mad4b-scp-object-cache-diagnostics.php';
                 $absence=MAD4B_SCP_Object_Cache_Diagnostics::observe_native_post_meta_absence($id);
                 $coreConfirmed=($absence['backend_absence_observed']??null)===true;
             }
-            if($externalCacheBefore!==$externalCacheAfter||($externalCacheAfter&&($customDeleted!==true||!$coreConfirmed)))
+            if($externalCacheBefore!==$externalCacheAfter||($externalCacheAfter&&(!$customConfirmed||!$coreConfirmed)))
                 return new WP_Error('mad4b_jetengine_native_cache_delivery_uncertain','Database commit succeeded but persistent cache invalidation was not confirmed. Reconcile cache delivery before retry.',[
                     'database_commit_confirmed'=>true,'cache_delivery_confirmed'=>false,'native_hooks_delivered'=>false,'reconciliation_required'=>true,'blind_retry_allowed'=>false]);
             if($current!==$value){

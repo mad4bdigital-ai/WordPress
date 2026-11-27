@@ -924,6 +924,13 @@ try {
    check($physicalCustom()['fixture_custom']===$candidateInput['value']&&$hookEvents===[],'cache failure preserves committed value and defers hooks');
   }finally{$GLOBALS['wp_object_cache']=$nativeCache;remove_action('updated_post_meta',$listener,10);}
   $cacheChild('stale','original custom value');
+  require_once '/package/includes/class-mad4b-scp-object-cache-diagnostics.php';
+  $customAbsence=static fn()=>MAD4B_SCP_Object_Cache_Diagnostics::observe_native_custom_post_meta_absence($tour,$storage);
+  $present=$customAbsence();
+  check($present['state']==='KEY_PRESENT'&&!$present['backend_absence_observed'],'native custom cache observer refuses stale present key');
+  $wrong=MAD4B_SCP_Object_Cache_Diagnostics::observe_native_custom_post_meta_absence($rate,$storage);
+  check(!$wrong['backend_absence_observed'],'native custom cache observer rejects mismatched owner type');
+
   // Finalize only a synthetic journal row through the original failure handler.
   $faultMutation=wp_generate_uuid4();$faultBefore=hash('sha256',$encode($saved['state']));
   $faultPayload=$encode(['contract'=>'mad4b.rollback.adapter.v1','adapter_id'=>$nativeAdapter->id(),'ability'=>$nativeAbility,'restore_contract'=>$nativeAdapter->reversible_contract_for($nativeAbility),'target'=>$saved['target'],'state'=>$saved['state'],'storage_preimage'=>$storagePreimage]);
@@ -942,6 +949,10 @@ try {
 
   $db->reset_found_items_cache();
   check(wp_cache_delete($cacheKey,'jet_engine_custom_tables')===true,'fixture repairs exact stale cache key without replaying write');
+  $absent=$customAbsence();
+  check($absent['state']==='NATIVE_ABSENCE_OBSERVED'&&$absent['backend_absence_observed']&&!$absent['authorizing']&&!$absent['provider_receipt_verified'],'native custom cache absence confirmed by exact provider read');
+  check(wp_cache_delete($cacheKey,'jet_engine_custom_tables')===false&&$customAbsence()['backend_absence_observed'],'already absent custom key supports idempotent invalidation evidence');
+
   wp_cache_delete($tour,'post_meta');
   $cacheChild('verify',$candidateInput['value']);
   update_post_meta($tour,'fixture_custom','original custom value');

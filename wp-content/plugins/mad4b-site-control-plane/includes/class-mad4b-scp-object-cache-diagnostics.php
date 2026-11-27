@@ -48,10 +48,22 @@ final class MAD4B_SCP_Object_Cache_Diagnostics {
      * reads, connection replacement, deletion or provider authority.
      */
     public static function observe_native_post_meta_absence(int $id): array {
+        return self::observe_native_absence($id,'post_meta',$id>0);
+    }
+
+    /** Internal observation of the key produced by the native custom-table owner. */
+    public static function observe_native_custom_post_meta_absence(int $id, object $owner):array {
+        $valid=$id>0&&current_user_can('read_post',$id)&&get_class($owner)==='Jet_Engine\\CPT\\Custom_Tables\\Meta_Storage'&&
+            $owner->object_type==='post'&&$owner->object_slug===get_post_type($id)&&is_callable([$owner,'get_cache_key']);
+        $key=$valid?$owner->get_cache_key($id):'';
+        return self::observe_native_absence($key,'jet_engine_custom_tables',$valid&&is_string($key)&&strlen($key)<=200&&preg_match('/^[A-Za-z0-9_]+$/D',$key));
+    }
+
+    private static function observe_native_absence($key,string $group,bool $valid):array {
         $out=['contract'=>'mad4b.native-object-cache-absence.v1',
             'state'=>'UNQUALIFIED_PROVIDER','backend_absence_observed'=>false,
             'authorizing'=>false,'provider_receipt_verified'=>false];
-        if($id<1||!function_exists('wp_using_ext_object_cache')||
+        if(!$valid||!function_exists('wp_using_ext_object_cache')||
            !wp_using_ext_object_cache()||!class_exists('LiteSpeed\Object_Cache',false))return $out;
         try{
             $cache=$GLOBALS['wp_object_cache']??null;
@@ -71,12 +83,12 @@ final class MAD4B_SCP_Object_Cache_Diagnostics {
             if(!is_string($file)||hash_file('sha256',$file)!=='fba4fa7189d1506eac28fed65cfc2d415a52448dd482b364812f837bcfca6867')return $out;
             $native=\LiteSpeed\Object_Cache::cls();
             // Native wrapper exposes these through its compatibility __get.
-            if($cache->_object_cache!==$native||$native->is_non_persistent('post_meta')||
-               !$native->can_read('post_meta')||!$native->usable()){
+            if($cache->_object_cache!==$native||$native->is_non_persistent($group)||
+               !$native->can_read($group)||!$native->usable()){
                 $out['state']='BACKEND_UNAVAILABLE_OR_BYPASSED';return $out;
             }
             $before=$cache->count_miss;$total=$cache->cache_total;
-            $found=null;$value=wp_cache_get($id,'post_meta',true,$found);
+            $found=null;$value=wp_cache_get($key,$group,true,$found);
             // The wrapper increments count_miss only on the native read
             // path. This rejects a stale last_get_missed after a local miss.
             if($found===false&&$value===false&&is_int($before)&&is_int($total)&&
