@@ -49,6 +49,11 @@ class BuildBlocked(Exception):
     pass
 
 
+class BuildDeferred(BuildBlocked):
+    """Temporary original admission refusal; the caller may reschedule."""
+    pass
+
+
 def sha(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -330,8 +335,33 @@ def build(root: Path, output: Path, source: str, adapter: Path,
     return result
 
 
+def resume_unsigned_build(root, output, source, adapter):
+    """Recheck an existing exact local build; no mandatory gate is reused."""
+    from mad4b_standalone_evidence import build_evidence_reuse_review
+    require(output.is_dir() and not output.is_symlink() and output.resolve()==output.absolute()
+            and not output.resolve().is_relative_to(root), "resume_output_invalid")
+    receipt_path = output / "CANONICAL-PACKAGE-RECEIPT.json"
+    report_path = output / "STANDALONE-BUILD-REPORT.json"
+    archive = output / ("mad4b-site-control-plane-" + source + ".zip")
+    for path in (receipt_path, report_path, archive):
+        require(path.is_file() and not path.is_symlink(), "resume_build_artifact_missing")
+    require(receipt_path.stat().st_size <= 65536 and report_path.stat().st_size <= 65536
+            and archive.stat().st_size <= MAX_STAGING_PACKAGE_BYTES, "resume_artifact_budget_exceeded")
+    receipt = json.loads(receipt_path.read_text())
+    verify_zip(archive, receipt, source)
+    prior = build_evidence_reuse_review(root, source, archive, receipt)
+    require(prior["state"] == "EXACT_LOCAL_BUILD_OBSERVATIONS_MATCHED", "resume_build_observation_invalid")
+    report = json.loads(report_path.read_text())
+    version, digest = certified_adapter(root, adapter)
+    require(report.get("certified_adapter_version") == version and
+            report.get("certified_adapter_sha256") == digest, "resume_adapter_changed")
+    require(prior["report_sha256"] == sha(report_path), "resume_build_report_changed")
+    source_identity(root, source)
+    return report
+
+
 def selected_build(root: Path, output: Path, adapter: Path, *,
-                   run_tests: bool = False, php: str = "auto", read_selection=None) -> dict:
+                   run_tests: bool = False, php: str = "auto", read_selection=None, resume=False) -> dict:
     """Use the original central source reader for an explicit unsigned build.
 
     The caller supplies a clean, exact checkout. Do not update the live
@@ -342,6 +372,8 @@ def selected_build(root: Path, output: Path, adapter: Path, *,
     try:
         selected = reader()
     except RouteBlocked as exc:
+        if str(exc) == "central_source_observation_deferred":
+            raise BuildDeferred("selected_source_read_deferred") from exc
         raise BuildBlocked("original_selected_source_unavailable:" + str(exc)) from exc
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
         raise BuildBlocked("original_selected_source_unavailable") from exc
@@ -352,10 +384,16 @@ def selected_build(root: Path, output: Path, adapter: Path, *,
             and all(selected.get(k) is False for k in ("authorizing", "write_authorized", "release_certified")),
             "original_selected_source_invalid")
     source_identity(root, source)
-    report = build(root, output, source, adapter, run_tests=run_tests, php=php)
+    if resume:
+        require(run_tests and php == "auto", "resume_requires_original_isolated_local_checks")
+        report = resume_unsigned_build(root, output, source, adapter)
+    else:
+        report = build(root, output, source, adapter, run_tests=run_tests, php=php)
     try:
         current = reader()
     except RouteBlocked as exc:
+        if str(exc) == "central_source_observation_deferred":
+            raise BuildDeferred("selected_source_recheck_deferred_unsigned_build_retained") from exc
         raise BuildBlocked("selected_source_recheck_unavailable_unsigned_build_only:" + str(exc)) from exc
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
         raise BuildBlocked("selected_source_recheck_unavailable_unsigned_build_only") from exc
@@ -380,20 +418,25 @@ def main() -> int:
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--expected-head")
     mode.add_argument("--selected-source", action="store_true", help="Resolve exact current central selection before and after unsigned build")
+    p.add_argument("--resume-selected-build", action="store_true", help="Reverify an existing exact unsigned local-checks build after a deferred selection recheck")
     p.add_argument("--adapter-archive", type=Path, required=True)
     p.add_argument("--output-dir", type=Path, required=True)
     p.add_argument("--profile", choices=("build-only", "local-checks"), default="build-only")
     p.add_argument("--php", default="auto", help="Pinned local isolated PHP 8.3; explicit trusted CLI override")
     args = p.parse_args()
     try:
+        require(not args.resume_selected_build or args.selected_source, "resume_requires_selected_source")
         if args.selected_source:
             report = selected_build(args.repo_root.resolve(strict=True), args.output_dir,
                                     args.adapter_archive, run_tests=args.profile == "local-checks",
-                                    php=args.php)
+                                    php=args.php, resume=args.resume_selected_build)
         else:
             report = build(args.repo_root, args.output_dir, args.expected_head,
                            args.adapter_archive, run_tests=args.profile == "local-checks",
                            php=args.php)
+    except BuildDeferred as exc:
+        print("DEFERRED: " + str(exc), file=sys.stderr)
+        return 75
     except (BuildBlocked, FileNotFoundError, ValueError, json.JSONDecodeError,
             KeyError, zipfile.BadZipFile, OSError) as exc:
         print("BLOCKED: " + (str(exc) if isinstance(exc, BuildBlocked)

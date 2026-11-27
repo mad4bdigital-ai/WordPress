@@ -198,5 +198,31 @@ class SelectedBuildTests(unittest.TestCase):
                 build.assert_not_called()
 
 
+class SelectedBuildDeferralTests(unittest.TestCase):
+    def test_deferral_is_distinct_and_does_not_build(self):
+        from mad4b_local_release_router import RouteBlocked
+        with mock.patch.object(builder,"build") as build:
+            with self.assertRaisesRegex(builder.BuildDeferred,"selected_source_read_deferred"):
+                builder.selected_build(Path("."),Path("output"),Path("adapter"),
+                    read_selection=mock.Mock(side_effect=RouteBlocked("central_source_observation_deferred")))
+            build.assert_not_called()
+    def test_resume_reuses_only_exact_unsigned_build_and_rechecks_selection(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);out=root/"output";out.mkdir()
+            (out/"STANDALONE-BUILD-REPORT.json").write_text("{}")
+            row={"contract":"mad4b.selected-control-plane-source-status.v1","source_commit_sha":"a"*40,
+                 "source_generation":"b"*64,"selected_ref":"refs/heads/main","observation_only":True,
+                 "authorizing":False,"write_authorized":False,"release_certified":False}
+            with mock.patch.object(builder,"source_identity"),mock.patch.object(builder,"build") as fresh,mock.patch.object(builder,"resume_unsigned_build",return_value={"archive_sha256":"c"*64}) as resume:
+                reader=mock.Mock(return_value=row)
+                r=builder.selected_build(root,out,root/"adapter",run_tests=True,resume=True,read_selection=reader)
+                resume.assert_called_once()
+                fresh.assert_not_called()
+                self.assertEqual(reader.call_count,2)
+                self.assertFalse(r["selected_source_build_observation"]["release_certified"])
+                with self.assertRaisesRegex(builder.BuildBlocked,"resume_requires_original"):
+                    builder.selected_build(root,out,root/"adapter",resume=True,read_selection=reader)
+
+
 if __name__ == "__main__":
     unittest.main()

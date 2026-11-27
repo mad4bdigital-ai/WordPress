@@ -131,3 +131,15 @@ class QualificationEventTests(unittest.TestCase):
   self.assertEqual(w.qualification_event('request','d'*40,row)['state'],'WAITING_EXACT_PACKAGE')
   self.assertFalse(x['mandatory_gate_reuse_authorized'])
   self.assertFalse(x['release_certified'])
+
+class SourceReaderDeferralTests(unittest.TestCase):
+ def test_busy_site_does_not_modify_previous_observation(self):
+  with patch.object(w,'request_for',side_effect=w.WorkerBlocked('command_failed:docker:75')),patch.object(w,'remove_attestation') as remove,patch.object(w,'publish') as publish:
+   result=w.process('toursdev',{})
+  self.assertEqual(result['state'],'DEFERRED')
+  self.assertFalse(result['authorizing'])
+  remove.assert_not_called()
+  publish.assert_not_called()
+ def test_unrelated_failure_is_not_deferred(self):
+  with patch.object(w,'request_for',side_effect=w.WorkerBlocked('command_failed:docker:1')):
+   with self.assertRaises(w.WorkerBlocked):w.process('toursdev',{})

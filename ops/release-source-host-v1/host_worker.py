@@ -323,7 +323,15 @@ def source_observation(request, request_sha, head, previous, now):
 
 def process(site, config, force=False):
     container=CONTAINERS[site]
-    state=request_for(container)
+    try:
+        state=request_for(container)
+    except WorkerBlocked as exc:
+        if str(exc)!='command_failed:docker:75':
+            raise
+        # The existing periodic invocation will re-observe the real request.
+        # Do not overwrite a prior receipt or remove its attestation here.
+        return {'site':site,'state':'DEFERRED','reason':'central_source_reader_busy',
+                'signed':False,'authorizing':False}
     if state is None:
         return {'site':site,'state':'UNSELECTED','signed':False}
     request=state['request'];request_sha=pre.digest(pre.canonical(request))
@@ -411,6 +419,8 @@ def main():
             result.append({'site':site,'state':'BLOCKED','error':str(exc),'signed':False})
     print(json.dumps({'contract':'mad4b.host-source-preflight-worker.v1','results':result,
                       'release_mutation_performed':False,'source_code_written':False},sort_keys=True))
-    return 0 if all(x.get('state')!='BLOCKED' for x in result) else 2
+    if any(x.get('state')=='BLOCKED' for x in result):return 2
+    if any(x.get('state')=='DEFERRED' for x in result):return 75
+    return 0
 
 if __name__=='__main__':raise SystemExit(main())
