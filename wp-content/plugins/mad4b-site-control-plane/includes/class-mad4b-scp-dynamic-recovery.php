@@ -527,6 +527,26 @@ final class MAD4B_SCP_Dynamic_Recovery {
             hash('sha256',wp_json_encode($before,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE))!==$row['before_sha256']||($p['native_state_sha256']??null)!==$row['before_sha256'])return $out;
         $digest=$p['evidence_sha256']??null;unset($p['evidence_sha256']);
         if(!is_string($digest)||hash('sha256',serialize($p))!==$digest)return $out;
+        $lifecycle='MAD4B_Cache_Lifecycle_V1';$key='object:jet_engine_custom_tables:'.$id;
+        $cache=['state'=>'LEDGER_UNAVAILABLE','delivery_confirmed'=>false,'provider_receipt_verified'=>false];
+        if(is_callable([$lifecycle,'read_route_ledger'])){
+            $ledger=$lifecycle::read_route_ledger();
+            if(is_array($ledger)){
+                $intent=$ledger[$key]??null;
+                if(!array_key_exists($key,$ledger))$cache['state']='INTENT_ABSENT_UNPROVEN';
+                elseif(!is_array($intent))$cache['state']='INTENT_UNQUALIFIED';
+                elseif(($intent['journal_binding']??null)===null)$cache['state']='INTENT_UNBOUND';
+                elseif(($intent['journal_binding']['mutation_id']??null)!==$mutation)$cache['state']='OTHER_MUTATION_INTENT';
+                elseif(($intent['journal_binding']??null)!==['mutation_id'=>$mutation,'rollback_payload_sha256'=>$row['rollback_payload_sha256'],'preimage_sha256'=>$digest]||
+                    ($intent['state']??null)!=='OBJECT_INVALIDATION_PENDING'||($intent['post_id']??null)!==$id||($intent['field']??null)!==$field||
+                    ($intent['resource_identity_sha256']??null)!==($p['resource_identity_sha256']??null)||
+                    ($intent['storage_row_identity_sha256']??null)!==($p['storage_row_identity_sha256']??null)||
+                    !is_string($intent['revision']??null)||!preg_match('/^[a-f0-9]{24}$/D',$intent['revision']))$cache['state']='INTENT_BINDING_MISMATCH';
+                else $cache=array_replace($cache,['state'=>'EXACT_PENDING_INTENT_OBSERVED','intent_sha256'=>hash('sha256',serialize($intent))]);
+                $repeat=$lifecycle::read_route_ledger();
+                if(!is_array($repeat)||array_key_exists($key,$repeat)!==array_key_exists($key,$ledger)||($repeat[$key]??null)!==$intent)return $out;
+            }
+        }
         if(MAD4B_SCP_Mutation_Manager::get($mutation)!==$row||$g::assert_no_external_transaction()!==true)return $out;
         $stage=$row['verification_code'];
         $actions=['native_source_persisted'=>'review_cache_delivery','native_cache_confirmed'=>'review_not_entered_hooks',
@@ -534,6 +554,7 @@ final class MAD4B_SCP_Dynamic_Recovery {
             'native_hooks_not_required'=>'review_readback'];
         return array_replace($out,['state'=>'LOCAL_CHECKPOINT_OBSERVED','mutation_id'=>$mutation,'journal_status'=>$row['status'],
             'checkpoint'=>$stage,'error_code'=>$row['error_code'],'review_next'=>$actions[$stage],
+            'cache_intent'=>$cache,
             'journal_row_sha256'=>hash('sha256',serialize($row)),'reconciliation_required'=>true,'provider_receipt_verified'=>false]);
     }
 

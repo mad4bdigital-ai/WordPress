@@ -1619,6 +1619,25 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  check($evidence['native_effect_checkpoint']==='native_hooks_returned'&&$evidence['native_failure_classification']==='native_postcommit_readback_unconfirmed'&&!$evidence['restore_available'],'failure evidence distinguishes stage and error without restore');
  $observed=$reviewEffect();
  check($observed['state']==='LOCAL_CHECKPOINT_OBSERVED'&&$observed['journal_status']==='verification_failed'&&$observed['checkpoint']==='native_hooks_returned','dynamic recovery reads checkpoint after failure finalization');
+ check($observed['cache_intent']['state']==='INTENT_ABSENT_UNPROVEN'&&!$observed['cache_intent']['delivery_confirmed'],'missing custom cache intent is not a delivery receipt');
+ $bindingMethod=new ReflectionMethod($cacheLifecycle,'custom_intent_journal_binding');
+ $binding=$bindingMethod->invoke(null,$context,$tour,'fixture_custom',$storagePreimage);
+ check($binding===['mutation_id'=>$mid,'rollback_payload_sha256'=>$payloadSha,'preimage_sha256'=>$storagePreimage['evidence_sha256']],'native intent correlation derives exact original journal binding');
+ check($bindingMethod->invoke(null,$context,$tour,'another_field',$storagePreimage)===null,'native intent binding refuses different field');
+ $boundIntent=$pending;$boundIntent['journal_binding']=$binding;
+ $putIntent=static fn($intent)=>$cacheLifecycle::mutate_route_ledger(static function($rows)use($objectKey,$intent){$rows[$objectKey]=$intent;return $rows;});
+ check($putIntent($pending)&&$reviewEffect()['cache_intent']['state']==='INTENT_UNBOUND','legacy pending intent is not attributed to journal');
+ check($putIntent($boundIntent),'fixture persists local correlated intent');
+ $joined=$reviewEffect();
+ check($joined['cache_intent']['state']==='EXACT_PENDING_INTENT_OBSERVED'&&$joined['cache_intent']['intent_sha256']===hash('sha256',serialize($boundIntent))&&!$joined['cache_intent']['delivery_confirmed']&&!$joined['execution_ready'],'dynamic recovery joins exact pending local intent without granting recovery');
+ $otherIntent=$boundIntent;$otherIntent['journal_binding']['mutation_id']=wp_generate_uuid4();
+ check($putIntent($otherIntent)&&$reviewEffect()['cache_intent']['state']==='OTHER_MUTATION_INTENT','dynamic recovery refuses attribution of a different mutation intent');
+ $badIntent=$boundIntent;$badIntent['journal_binding']['rollback_payload_sha256']=str_repeat('f',64);
+ check($putIntent($badIntent)&&$reviewEffect()['cache_intent']['state']==='INTENT_BINDING_MISMATCH','dynamic recovery detects mismatched original envelope binding');
+ $badIntent=$boundIntent;$badIntent['storage_row_identity_sha256']=str_repeat('f',64);
+ check($putIntent($badIntent)&&$reviewEffect()['cache_intent']['state']==='INTENT_BINDING_MISMATCH','dynamic recovery detects mismatched physical row binding');
+ check($cacheLifecycle::mutate_route_ledger(static function($rows)use($objectKey){unset($rows[$objectKey]);return $rows;})&&$reviewEffect()['cache_intent']['state']==='INTENT_ABSENT_UNPROVEN','fixture removes intent without inferring delivery');
+
  check($wpdb->update($mutations,['rollback_payload_sha256'=>str_repeat('f',64)],['mutation_id'=>$mid])===1&&$reviewEffect()['state']==='CHECKPOINT_UNQUALIFIED','checkpoint review refuses corrupted rollback envelope');
  check($wpdb->update($mutations,['rollback_payload_sha256'=>$payloadSha],['mutation_id'=>$mid])===1,'fixture restores original envelope digest');
  check($external()===$candidateInput['value']&&!MAD4B_SCP_Reversible_Adapter_Mutations::can_undo_record(MAD4B_SCP_Mutation_Manager::get($mid)),'checkpoint review and failure classification leave source unchanged and undo unavailable');

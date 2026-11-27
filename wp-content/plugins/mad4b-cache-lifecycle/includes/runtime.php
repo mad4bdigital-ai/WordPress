@@ -532,6 +532,16 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if(!self::advance_owned_generation($lease,$postId,$cid,$generationBefore))return false;
   return self::persist_owned_ledger_rows($lease,$cid,$postId,$intents);
  }
+ /** Bind the existing execution context to its exact resource intent.
+  * A binding is local correlation evidence, not an authorization or receipt. */
+ private static function custom_intent_journal_binding(array $context,int $id,string $field,array $preimage):?array {
+  if(($context['contract']??null)!=='mad4b.reversible-execution-context.v1'||($context['ability']??null)!=='jetengine/update-post-meta'||
+     ($context['target_type']??null)!=='jetengine-post-meta'||($context['target_id']??null)!==$id.':'.$field||
+     ($context['storage_preimage']??null)!==$preimage||($preimage['native_state_sha256']??null)!==($context['before_sha256']??null))return null;
+  $mid=$context['mutation_id']??null;$sha=$context['rollback_payload_sha256']??null;
+  if(!is_string($mid)||!preg_match('/^[a-f0-9-]{36}$/D',$mid)||!is_string($sha)||!preg_match('/^[a-f0-9]{64}$/D',$sha))return null;
+  return ['mutation_id'=>$mid,'rollback_payload_sha256'=>$sha,'preimage_sha256'=>$preimage['evidence_sha256']];
+ }
  /** Internal object-only participant; no source mutation, hooks or delivery.
   * Keep the original generation and route ledger as the single durable owner.
   */
@@ -559,6 +569,13 @@ final class MAD4B_Cache_Lifecycle_V1 {
    'cache_key_sha256'=>$keySha,'storage_row_identity_sha256'=>$lock['storage_row_identity_sha256'],
    'resource_identity_sha256'=>$lock['resource_identity_sha256'],'route_keys'=>null,
    'revision'=>substr(hash('sha256',wp_generate_uuid4()),0,24),'updated'=>time()];
+  $journal='MAD4B_SCP_Reversible_Adapter_Mutations';
+  $context=is_callable([$journal,'current_mutation_context'])?$journal::current_mutation_context():[];
+  if($context!==[]){
+   $binding=self::custom_intent_journal_binding($context,$postId,$field,$preimage);
+   if($binding===null)return false;
+   $custom['journal_binding']=$binding;
+  }
   if(!self::persist_owned_ledger_rows($lease,$cid,$postId,[],$custom))return false;
   $recorded=$custom;return true;
  }
