@@ -426,6 +426,66 @@ def exact_candidate(commit, artifact):
             'allowed_target':row.get('allowed_target'), 'allowed_site_uuid':row.get('allowed_site_uuid')}
 
 
+def artifact_review(commit):
+    """One advisory reader of the original exact artifact records.
+
+    Historical snapshots remain strict for execution. A missing old snapshot
+    must not hide a different selected Git commit or its registered artifacts.
+    """
+    ensure(isinstance(commit,str) and re.fullmatch(r'[a-f0-9]{40}',commit), 'exact_commit_required')
+    repo=canonical_repo(CANONICAL_REPO)
+    version=committed_version(repo,commit)
+    result={'contract':'mad4b.selected-release-artifact-review.v1','selected_commit':commit,
+            'source_version':version,'state':'EXACT_RELEASE_ARTIFACT_REQUIRED',
+            'artifacts':[],'artifact_sha256':None,'historical_snapshot_state':'NOT_APPLICABLE',
+            'observation_only':True,'release_certified':False,'write_authorized':False,
+            'eligible_to_install_on_site':False,'authorizing':False}
+    candidates={}
+    try:
+        private_root_file(DEFAULT_INDEX)
+        historical=read_json(DEFAULT_INDEX)
+        result['historical_snapshot_state']='HISTORICAL_REFERENCE_ONLY'
+        if historical.get('exact_local_commit_sha')==commit:
+            try:
+                old=verified_snapshot_review(DEFAULT_INDEX)
+                candidates[old['artifact_sha256']]={'archive_sha256':old['artifact_sha256'],
+                    'record_kind':'locked_snapshot'}
+                result['historical_snapshot_state']='VERIFIED'
+            except (RouteBlocked,OSError,ValueError,KeyError,subprocess.SubprocessError):
+                result['historical_snapshot_state']='HISTORICAL_SNAPSHOT_UNAVAILABLE'
+    except (RouteBlocked,OSError,ValueError,KeyError):
+        result['historical_snapshot_state']='HISTORICAL_REFERENCE_UNAVAILABLE'
+    try:
+        st=EXACT_INDEX.lstat()
+        ensure(stat.S_ISDIR(st.st_mode) and not EXACT_INDEX.is_symlink() and st.st_uid==0
+               and not st.st_mode&0o077,'exact_registry_untrusted')
+        paths=sorted(EXACT_INDEX.glob('*.json'))
+        ensure(len(paths)<=256,'exact_registry_budget_exceeded')
+        for path in paths:
+            try:
+                private_root_file(path)
+                row=read_json(path)
+                if row.get('source_commit_sha')!=commit:continue
+                digest=row.get('archive_sha256')
+                ensure(isinstance(digest,str) and path.name==digest+'.json','exact_registry_filename_mismatch')
+                source=exact_candidate(commit,digest)
+                with zipfile.ZipFile(source['archive']) as z:
+                    ensure(header_version(z.read(CONTROL_PLANE_ENTRY.removeprefix('wp-content/plugins/')).decode('utf-8'))==version,
+                           'registered_archive_version_mismatch')
+                candidates[digest]={'archive_sha256':digest,'record_kind':'exact_registry',
+                    'allowed_target':source.get('allowed_target'),'allowed_site_uuid':source.get('allowed_site_uuid')}
+            except (RouteBlocked,OSError,ValueError,KeyError,TypeError,zipfile.BadZipFile,subprocess.SubprocessError):
+                continue
+    except (RouteBlocked,OSError):
+        result['registry_state']='EXACT_REGISTRY_UNAVAILABLE'
+    result['artifacts']=list(candidates.values())
+    if len(candidates)==1:
+        result.update(state='VERIFIED_UNSIGNED_BUILD',artifact_sha256=next(iter(candidates)))
+    elif len(candidates)>1:
+        result['state']='MULTIPLE_VERIFIED_ARTIFACTS_REVIEW_REQUIRED'
+    return result
+
+
 def original_registrar_observation():
     """Read the original registrar status, never infer site grants from it."""
     path = TRANSPORT / 'native-313-independent/original-v3-registrar-v1/root_intake.py'
@@ -668,7 +728,7 @@ def broker_plan_candidate(plan, source, rehearsal_id):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('status', 'plan', 'stage', 'snapshot-review', 'verify-existing-handoff', 'resolve-install-target', 'broker-plan', 'plugin-source-review', 'plugin-build-preview', 'plugin-contract-review', 'runtime-component-review', 'selected-source-status'))
+    parser.add_argument('action', choices=('status', 'plan', 'stage', 'snapshot-review', 'verify-existing-handoff', 'resolve-install-target', 'broker-plan', 'plugin-source-review', 'plugin-build-preview', 'plugin-contract-review', 'runtime-component-review', 'selected-source-status', 'artifact-review'))
     parser.add_argument('--site', choices=tuple(SITES))
     parser.add_argument('--source', default='local-git', help='Local Git only; no implicit GitHub fallback')
     parser.add_argument('--target', help='Registered company:environment')
@@ -680,6 +740,19 @@ def main() -> int:
     parser.add_argument('--review-version', help='Inspect an existing Git review snapshot, not an admitted release')
     parser.add_argument('--baseline-commit', help='Exact ancestor for non-authorizing component version review')
     args = parser.parse_args()
+    if args.action == 'artifact-review':
+        ensure(args.source=='local-git' and args.commit and not any((args.site,args.target,args.site_uuid,args.artifact_sha256,args.preimage_receipt_id,args.plugin,args.review_version,args.baseline_commit)),
+               'artifact_review_exact_commit_only')
+        print(json.dumps(artifact_review(args.commit),sort_keys=True,indent=2))
+        return 0
+    if args.action == 'status':
+        ensure(args.source=='local-git' and not any((args.site,args.target,args.site_uuid,args.commit,args.artifact_sha256,args.preimage_receipt_id,args.plugin,args.review_version,args.baseline_commit)),
+               'status_has_no_caller_scope')
+        source=selected_source_status()
+        result=artifact_review(source['source_commit_sha'])
+        ensure(selected_source_status()==source,'selected_source_changed_during_review')
+        print(json.dumps({**result,'selected_source':source},sort_keys=True,indent=2))
+        return 0
     if args.action == 'selected-source-status':
         ensure(args.source=='local-git' and not any((args.site,args.target,args.site_uuid,args.commit,args.artifact_sha256,args.preimage_receipt_id,args.plugin,args.review_version,args.baseline_commit)),
                'selected_source_status_has_no_caller_scope')
@@ -748,19 +821,9 @@ def main() -> int:
         source, _ = _verified_snapshot_source(DEFAULT_INDEX)
         print(json.dumps(verify_existing_handoff(args.site, source), sort_keys=True, indent=2))
         return 0
-    if args.action != 'status':
-        ensure(args.site in SITES, 'allowlisted_site_required')
+    ensure(args.site in SITES, 'allowlisted_site_required')
     source = verified_source(DEFAULT_INDEX)
-    if args.action == 'status':
-        result = {'contract': CONTRACT, 'selected_source': SOURCE_MODE,
-                  'local_git_head': source['commit'], 'build_state': 'BUILT_UNVERIFIED',
-                  'release_checkout_policy': source['index'].get('release_checkout_policy', LEGACY_POLICY),
-                  'verified_release_checkout': str(source['repo']),
-                  'package_sha256': source['report']['archive_sha256'],
-                  'package_bytes': source['report']['archive_bytes'],
-                  'targets': {site: plan(site, source) for site in SITES},
-                  'fallback_to_github': False, 'write_authorized': False}
-    elif args.action == 'plan':
+    if args.action == 'plan':
         result = plan(args.site, source)
     else:
         route = plan(args.site, source)

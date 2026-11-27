@@ -103,7 +103,7 @@ class ReleaseVersionTests(unittest.TestCase):
   import json
   from types import SimpleNamespace
   head='a'*40
-  row={'contract':'mad4b.local-release-snapshot-review.v1','state':'VERIFIED_UNSIGNED_SNAPSHOT',
+  row={'contract':'mad4b.selected-release-artifact-review.v1','state':'VERIFIED_UNSIGNED_BUILD',
        'selected_commit':head,'observation_only':True,'release_certified':False,'write_authorized':False,
        'eligible_to_install_on_site':False,'artifact_sha256':'b'*64}
   for commit,state in ((head,'VERIFIED_UNSIGNED_BUILD'),('c'*40,'NO_VERIFIED_BUILD_FOR_SELECTED_COMMIT')):

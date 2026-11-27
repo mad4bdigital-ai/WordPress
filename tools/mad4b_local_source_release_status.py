@@ -21,8 +21,10 @@ def main():
     import mad4b_local_release_router as router
     try:
         if router.DEFAULT_INDEX!=ROOT/'selected-unified-control-plane-candidate.json':raise ValueError('UNEXPECTED_INDEX_PATH')
-        source=router.verified_source(router.DEFAULT_INDEX)
-        result=project(source)
+        source=router.selected_source_status()
+        result=router.artifact_review(source["source_commit_sha"])
+        if router.selected_source_status()!=source:raise ValueError("SELECTED_SOURCE_CHANGED")
+        result["selected_source"]=source
         print(json.dumps(result,sort_keys=True))
         return 0
     except (router.RouteBlocked,ValueError,KeyError,OSError) as exc:

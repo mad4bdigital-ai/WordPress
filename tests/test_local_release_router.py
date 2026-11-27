@@ -412,3 +412,39 @@ class SelectedSourceRouterTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
+
+class UnifiedArtifactObservationTests(unittest.TestCase):
+    def test_current_head_does_not_require_historical_snapshot(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);index=root/'index.json';index.write_text(json.dumps({'exact_local_commit_sha':'b'*40}));index.chmod(0o600)
+            registry=root/'registered';registry.mkdir(mode=0o700)
+            with mock.patch.object(router,'DEFAULT_INDEX',index),mock.patch.object(router,'EXACT_INDEX',registry),mock.patch.object(router,'canonical_repo',return_value=root),mock.patch.object(router,'committed_version',return_value='0.4.130'),mock.patch.object(router,'verified_snapshot_review') as old:
+                result=router.artifact_review('a'*40)
+            old.assert_not_called()
+            self.assertEqual(result['state'],'EXACT_RELEASE_ARTIFACT_REQUIRED')
+            self.assertEqual(result['historical_snapshot_state'],'HISTORICAL_REFERENCE_ONLY')
+            self.assertFalse(result['eligible_to_install_on_site'])
+    def test_current_record_uses_original_exact_verifier_and_never_dispatches(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);index=root/'index.json';index.write_text(json.dumps({'exact_local_commit_sha':'b'*40}));index.chmod(0o600)
+            registry=root/'registered';registry.mkdir(mode=0o700)
+            sha='c'*64
+            f=registry/(sha+'.json');f.write_text(json.dumps({'source_commit_sha':'a'*40,'archive_sha256':sha}));f.chmod(0o600)
+            z=root/'fixture.zip'
+            with zipfile.ZipFile(z,'w') as out:out.writestr('mad4b-site-control-plane/mad4b-site-control-plane.php','/*\n * Version: 0.4.130\n */')
+            with mock.patch.object(router,'DEFAULT_INDEX',index),mock.patch.object(router,'EXACT_INDEX',registry),mock.patch.object(router,'canonical_repo',return_value=root),mock.patch.object(router,'committed_version',return_value='0.4.130'),mock.patch.object(router,'exact_candidate',return_value={'archive':z,'allowed_target':'fixture:staging'}) as verify,mock.patch.object(router,'private_stage') as stage:
+                result=router.artifact_review('a'*40)
+            verify.assert_called_once_with('a'*40,sha);stage.assert_not_called()
+            self.assertEqual(result['state'],'VERIFIED_UNSIGNED_BUILD')
+            self.assertEqual(result['artifact_sha256'],sha)
+            self.assertFalse(result['release_certified'])
+    def test_historical_missing_snapshot_is_descriptive_not_authority(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);index=root/'index.json';index.write_text(json.dumps({'exact_local_commit_sha':'a'*40}));index.chmod(0o600)
+            registry=root/'registered';registry.mkdir(mode=0o700)
+            with mock.patch.object(router,'DEFAULT_INDEX',index),mock.patch.object(router,'EXACT_INDEX',registry),mock.patch.object(router,'canonical_repo',return_value=root),mock.patch.object(router,'committed_version',return_value='0.4.130'),mock.patch.object(router,'verified_snapshot_review',side_effect=router.RouteBlocked('exact_snapshot_missing')):
+                result=router.artifact_review('a'*40)
+            self.assertEqual(result['historical_snapshot_state'],'HISTORICAL_SNAPSHOT_UNAVAILABLE')
+            self.assertIsNone(result['artifact_sha256'])
+            self.assertFalse(result['write_authorized'])

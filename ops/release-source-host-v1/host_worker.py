@@ -260,16 +260,16 @@ def release_version_observation(config, request_sha, head, now):
         except (pre.Blocked,OSError,ValueError,subprocess.SubprocessError):
             pass
     candidate={'state':'NO_VERIFIED_BUILD_FOR_SELECTED_COMMIT'}
-    # Reuse the original locked snapshot verifier. Never trust a build filename,
+    # Reuse the unified original artifact reader. Never trust a build filename,
     # discover arbitrary archives, or convert this observation into admission.
     try:
         router=ROOT/'bin/mad4b-release-router'
         meta=router.lstat()
         if not stat.S_ISREG(meta.st_mode) or meta.st_uid!=0 or meta.st_mode&0o022:
             raise WorkerBlocked('release_router_untrusted')
-        row=json.loads(run([str(router),'snapshot-review','--source','local-git'],timeout=15))
-        if (row.get('contract')=='mad4b.local-release-snapshot-review.v1'
-            and row.get('state')=='VERIFIED_UNSIGNED_SNAPSHOT'
+        row=json.loads(run([str(router),'artifact-review','--source','local-git','--commit',head],timeout=15))
+        if (row.get('contract')=='mad4b.selected-release-artifact-review.v1'
+            and row.get('state')=='VERIFIED_UNSIGNED_BUILD'
             and row.get('selected_commit')==head and row.get('observation_only') is True
             and all(row.get(k) is False for k in ('release_certified','write_authorized','eligible_to_install_on_site'))
             and re.fullmatch('[a-f0-9]{64}',str(row.get('artifact_sha256','')))
