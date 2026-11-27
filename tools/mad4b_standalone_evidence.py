@@ -405,6 +405,46 @@ def qualification(results: dict, notes: dict) -> dict:
             "automatic_deployment": False, "authorizing": False}
 
 
+def selected_event_binding(event, source, archive, *, read_selection=None, read_artifact=None):
+    """Bind an explicitly invoked evidence run to the original selection.
+
+    Observational only. The event cannot register an artifact or grant access.
+    """
+    from mad4b_local_release_router import selected_source_status, artifact_review, RouteBlocked
+    selection_reader = read_selection or selected_source_status
+    artifact_reader = read_artifact or artifact_review
+    build.require(isinstance(event, dict) and
+        event.get("contract") == "mad4b.selected-source-qualification-event.v1" and
+        event.get("state") == "EXACT_PACKAGE_QUALIFICATION_REQUIRED" and
+        event.get("original_evidence_engine") == "mad4b_standalone_evidence" and
+        event.get("observation_only") is True and
+        all(event.get(k) is False for k in ("authorizing", "execution_dispatched",
+            "mandatory_gate_reuse_authorized", "release_certified")), "qualification_event_not_ready")
+    archive_sha = build.sha(archive)
+    identity = {k: event.get(k) for k in ("request_sha", "source_commit", "archive_sha256")}
+    raw = (json.dumps(identity, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+    build.require(event.get("event_key") == hashlib.sha256(raw).hexdigest() and
+        identity["source_commit"] == source and identity["archive_sha256"] == archive_sha,
+        "qualification_event_identity_mismatch")
+    try:
+        selection = selection_reader()
+        artifact = artifact_reader(source)
+    except (RouteBlocked, OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+        raise build.BuildBlocked("original_selection_or_artifact_unavailable") from exc
+    build.require(selection.get("contract") == "mad4b.selected-control-plane-source-status.v1" and
+        selection.get("source_commit_sha") == source and
+        selection.get("observation_only") is True and selection.get("authorizing") is False and
+        selection.get("write_authorized") is False and selection.get("release_certified") is False and
+        artifact.get("contract") == "mad4b.selected-release-artifact-review.v1" and
+        artifact.get("state") == "VERIFIED_UNSIGNED_BUILD" and artifact.get("selected_commit") == source and
+        artifact.get("artifact_sha256") == archive_sha and artifact.get("observation_only") is True and
+        all(artifact.get(k) is False for k in ("authorizing", "write_authorized",
+            "release_certified", "eligible_to_install_on_site")), "original_selection_or_artifact_mismatch")
+    return {"event_key": event["event_key"], "source_commit": source, "archive_sha256": archive_sha,
+            "source_generation": selection["source_generation"], "selected_ref": selection["selected_ref"],
+            "original_exact_artifact_verified": True, "authorizing": False}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo-root", required=True, type=Path)
@@ -413,6 +453,7 @@ def main() -> int:
     ap.add_argument("--receipt", required=True, type=Path)
     ap.add_argument("--output-dir", required=True, type=Path)
     ap.add_argument("--php", default="php")
+    ap.add_argument("--qualification-event", type=Path, help="Bind this local evidence run to an original ready selection event")
     ap.add_argument("--compare-head", help="Optional exact descendant Git commit for non-authorizing historical build comparison")
     ap.add_argument("--php74", help="Explicit PHP 7.4 CLI for the required compatibility gate")
     args = ap.parse_args()
@@ -423,10 +464,21 @@ def main() -> int:
     try:
         build.require(build.SHA40.fullmatch(args.expected_head) is not None,
                       "invalid_exact_head")
+        event = binding = None
+        if args.qualification_event is not None:
+            event_path = args.qualification_event
+            build.require(event_path.is_file() and not event_path.is_symlink() and
+                          event_path.stat().st_size <= 65536, "qualification_event_file_invalid")
+            event = json.loads(event_path.read_text(encoding="utf-8"))
+            binding = selected_event_binding(event, args.expected_head, args.zip)
         results, notes = evidence(root, args.expected_head,
                                   args.zip.resolve(strict=True), args.receipt.resolve(strict=True),
                                   args.php, args.php74)
-    except (build.BuildBlocked, OSError) as exc:
+        if event is not None:
+            build.require(selected_event_binding(event, args.expected_head, args.zip) == binding,
+                          "selected_event_changed_during_evidence")
+            notes["selected_event_binding"] = binding
+    except (build.BuildBlocked, OSError, ValueError, KeyError, TypeError) as exc:
         raise SystemExit("BLOCKED: " + str(exc)) from exc
     output.mkdir(parents=True, exist_ok=True)
     notes["authorizing"] = False

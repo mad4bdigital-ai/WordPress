@@ -362,5 +362,31 @@ class G9RuntimeMatrixTests(unittest.TestCase):
 
 
 
+class SelectedEventBindingTests(unittest.TestCase):
+    def test_exact_event_rechecks_original_selection_and_artifact(self):
+        with tempfile.TemporaryDirectory() as d:
+            z=Path(d)/"fixture.zip";z.write_bytes(b"fixture")
+            head="a"*40;sha=native.build.sha(z)
+            identity={"request_sha":"b"*64,"source_commit":head,"archive_sha256":sha}
+            key=hashlib.sha256((json.dumps(identity,sort_keys=True,separators=(",",":"))+"\n").encode()).hexdigest()
+            event={**identity,"event_key":key,"contract":"mad4b.selected-source-qualification-event.v1",
+                   "state":"EXACT_PACKAGE_QUALIFICATION_REQUIRED","original_evidence_engine":"mad4b_standalone_evidence",
+                   "observation_only":True,**{k:False for k in ("authorizing","execution_dispatched","mandatory_gate_reuse_authorized","release_certified")}}
+            selection={"contract":"mad4b.selected-control-plane-source-status.v1","source_commit_sha":head,
+                       "source_generation":"c"*64,"selected_ref":"refs/heads/main","observation_only":True,
+                       "authorizing":False,"write_authorized":False,"release_certified":False}
+            artifact={"contract":"mad4b.selected-release-artifact-review.v1","state":"VERIFIED_UNSIGNED_BUILD",
+                      "selected_commit":head,"artifact_sha256":sha,"observation_only":True,
+                      **{k:False for k in ("authorizing","write_authorized","release_certified","eligible_to_install_on_site")}}
+            def run(e=event,s=selection,a=artifact):
+                return native.selected_event_binding(e,head,z,read_selection=lambda:s,read_artifact=lambda _:a)
+            self.assertTrue(run()["original_exact_artifact_verified"])
+            for e,s,a in ((dict(event,state="WAITING_EXACT_PACKAGE"),selection,artifact),
+                          (dict(event,event_key="d"*64),selection,artifact),
+                          (event,dict(selection,source_commit_sha="d"*40),artifact),
+                          (event,selection,dict(artifact,state="EXACT_RELEASE_ARTIFACT_REQUIRED")),
+                          (event,selection,dict(artifact,eligible_to_install_on_site=True))):
+                with self.assertRaises(native.build.BuildBlocked):run(e,s,a)
+
 if __name__ == "__main__":
     unittest.main()
