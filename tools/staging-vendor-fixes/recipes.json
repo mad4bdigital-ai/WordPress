@@ -10,7 +10,7 @@
       "behavior_contract": "Reject invalid dynamic block identities without breaking valid keys",
       "boundary": "runtime_boundary",
       "native_extension_path_verified": false,
-      "probe": "jetengine-independent-regression.v1"
+      "probe": "independent-regression.v1"
     },
     "jetengine.maps-case-syntax": {
       "owner": "mad4b",
@@ -20,7 +20,7 @@
       "behavior_contract": "Preserve Leaflet and Google fall-through without deprecated PHP case syntax",
       "boundary": "compile_boundary",
       "native_extension_path_verified": false,
-      "probe": "jetengine-independent-regression.v1"
+      "probe": "independent-regression.v1"
     },
     "elementor.text-dynamic-tag": {
       "owner": "mad4b",
@@ -29,7 +29,8 @@
       "preferred_delivery": "managed_patch",
       "behavior_contract": "Preserve structured tag values and normalize only text replacements",
       "boundary": "runtime_boundary",
-      "native_extension_path_verified": false
+      "native_extension_path_verified": false,
+      "probe": "independent-regression.v1"
     },
     "jetsmartfilters.pagination-url": {
       "owner": "mad4b",
@@ -38,7 +39,8 @@
       "preferred_delivery": "managed_patch",
       "behavior_contract": "Preserve query and fragment when building pagination URLs in PHP and JS",
       "boundary": "runtime_boundary",
-      "native_extension_path_verified": false
+      "native_extension_path_verified": false,
+      "probe": "independent-regression.v1"
     },
     "jetsmartfilters.sort-type": {
       "owner": "mad4b",
@@ -47,7 +49,8 @@
       "preferred_delivery": "managed_patch",
       "behavior_contract": "Initialize sort query type per argument",
       "boundary": "runtime_boundary",
-      "native_extension_path_verified": false
+      "native_extension_path_verified": false,
+      "probe": "independent-regression.v1"
     },
     "jetsearch.ajax-search-context": {
       "owner": "mad4b",
@@ -67,7 +70,8 @@
       "preferred_delivery": "managed_patch",
       "behavior_contract": "Preserve Lottie dispatch without deprecated PHP case syntax",
       "boundary": "compile_boundary",
-      "native_extension_path_verified": false
+      "native_extension_path_verified": false,
+      "probe": "independent-regression.v1"
     }
   },
   "patches": [

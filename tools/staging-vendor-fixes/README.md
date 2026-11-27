@@ -94,7 +94,7 @@ Compile-boundary fixes retain their pinned managed-patch mechanism.
 
 ### Independent behavior probes
 
-For a reviewed JetEngine candidate archive, run the existing fixture by solution:
+For a reviewed candidate archive, run the existing fixture by solution. The catalog now supports six independent managed-patch probes; the JetSearch native-hook contract remains tested separately.
 
 ```bash
 python3 tools/staging-vendor-fixes/verify.py --probe-archive /path/to/jet-engine.zip --solution jetengine.block-identity
@@ -105,5 +105,6 @@ Use an isolated, network-disabled, unprivileged PHP test environment for candida
 vendor code. A passing result demonstrates the selected behavior on the tested
 archive, not vendor provenance, full runtime acceptance, or permission to retire
 a managed solution. A missing target or unrelated fixture error remains unresolved.
-The full verification workflow also exercises both probes against the original
-and repaired archives.
+The full verification workflow exercises all declared independent probes against
+the original and repaired archives. Pagination checks both PHP and JavaScript;
+sorting is tested independently even though it shares a source file with pagination.

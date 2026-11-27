@@ -17,7 +17,7 @@ function jet_search_ajax_handlers() { return new class {
     function get_custom_search_query_param() { return 'custom_query'; }
 }; }
 $selected = $argv[2] ?? 'all';
-if (!in_array($selected, ['all','jetengine.block-identity','jetengine.maps-case-syntax'], true)) {
+if (!in_array($selected, ['all','jetengine.block-identity','jetengine.maps-case-syntax','elementor.text-dynamic-tag','jetsmartfilters.pagination-url','jetsmartfilters.sort-type'], true)) {
     throw new InvalidArgumentException('Unknown solution probe');
 }
 if ('all' === $selected || 'jetengine.block-identity' === $selected) {
@@ -42,6 +42,7 @@ check(false === strpos($maps, "case 'leaflet';"), 'deprecated Leaflet case separ
 
     if ('all' !== $selected) exit(0);
 }
+if ('all' === $selected || 'elementor.text-dynamic-tag' === $selected) {
 require $root . '/elementor/core/dynamic-tags/manager.php';
 $tags = (new ReflectionClass('Elementor\\Core\\DynamicTags\\Manager'))->newInstanceWithoutConstructor();
 $tag = '[elementor-tag id="one" name="test" settings="%7B%7D"]';
@@ -52,9 +53,13 @@ $structured = ['url'=>'image.jpg', 'id'=>42];
 check($tags->parse_tags_text($tag, ['returnType'=>'object'], function() use ($structured) { return $structured; }) === $structured, 'structured image return preserved');
 $stringable = new class { function __toString() { return 'Luxor'; } };
 check($tags->parse_tags_text($tag, [], function() use ($stringable) { return $stringable; }) === 'Luxor', 'stringable object preserved');
+    if ('all' !== $selected) exit(0);
+}
+if (in_array($selected, ['all','jetsmartfilters.pagination-url','jetsmartfilters.sort-type'], true)) {
 require $root . '/jet-smart-filters/includes/utils.php';
 $GLOBALS['jsf'] = (object)['data'=>(object)['url_symbol'=>['provider_id'=>':','items_separator'=>';','key_value'=>':','var_suffix'=>'!']], 'settings'=>(object)['url_structure_type'=>'permalink'], 'URL_aliases'=>(object)['use_url_aliases'=>false]];
 $utils = new Jet_Smart_Filters_Utils;
+if ('all' === $selected || 'jetsmartfilters.pagination-url' === $selected) {
 $args = [['value'=>2, 'query_var'=>false, 'query_type'=>'pagination', 'filter_type'=>'pagination']];
 $url = $utils->get_filtered_url('https://example.test/fr/tours/?custom_query=Cairo&token=0#results', 'archive', 'jet-engine', $args);
 check($url === 'https://example.test/fr/tours/jsf/jet-engine:archive/pagenum/2/?custom_query=Cairo&token=0#results', 'PHP permalink puts page before query and fragment');
@@ -62,10 +67,15 @@ $GLOBALS['jsf']->settings->url_structure_type = 'plain';
 $url = $utils->get_filtered_url('/tours/?custom_query=Cairo&jsf=old#results', 'archive', 'jet-engine', $args);
 parse_str(parse_url($url, PHP_URL_QUERY), $query);
 check($query['custom_query']==='Cairo' && $query['jsf']==='jet-engine:archive' && $query['pagenum']==='2' && substr($url,-8)==='#results', 'PHP plain URL preserves search and replaces provider');
+    if ('all' !== $selected) exit(0);
+}
+$GLOBALS['jsf']->settings->url_structure_type = 'plain';
 $sort = [['value'=>'price:ASC','query_var'=>false,'query_type'=>'sort','filter_type'=>'sorting']];
 $url = $utils->get_filtered_url('/tours/', null, 'jet-engine', $sort);
 parse_str(parse_url($url, PHP_URL_QUERY), $query);
 check($query['sort']==='price:ASC', 'sort type initialized independently');
+    if ('all' !== $selected) exit(0);
+}
 require $root . '/jet-search/includes/compatibility/jet-engine/manager.php';
 $compat = (new ReflectionClass('Jet_Search_Compatibility_JE'))->newInstanceWithoutConstructor();
 $_GET = ['custom_query'=>'Cairo', 'jet_ajax_search_settings'=>'{"search_source":"tours"}', 'jet_ajax_search_categories'=>'0', 'access_token'=>'private', 'arbitrary'=>'do not copy'];

@@ -21,11 +21,10 @@ def probe_solution_archive(archive_path, solution_id, php):
     recipes=json.loads((HERE / 'recipes.json').read_text())
     catalog=builder.solution_catalog(recipes)
     spec=catalog.get(solution_id)
-    if not spec or spec.get('probe')!='jetengine-independent-regression.v1':
+    if not spec or spec.get('probe')!='independent-regression.v1':
         raise ValueError('independent solution probe not available')
-    if spec['provider']!='jet-engine':
-        raise ValueError('unsupported probe provider')
-    selected={p['entry'].removeprefix('jet-engine/') for p in recipes['patches'] if p['solution_id']==solution_id}
+    provider=spec['provider']
+    selected={p['entry'].removeprefix(provider+'/') for p in recipes['patches'] if p['solution_id']==solution_id}
     raw=Path(archive_path).read_bytes()
     report={'contract':'mad4b.managed-solution-behavior-probe.v1','solution_id':solution_id,
             'revision':spec['revision'],'archive_sha256':builder.sha(raw),'provider':spec['provider'],
@@ -38,38 +37,57 @@ def probe_solution_archive(archive_path, solution_id, php):
             if len(names)!=len(set(names)) or len(names)>25000:
                 raise ValueError('ambiguous candidate archive')
             for relative in sorted(selected):
-                matches=[n for n in names if n in (relative,'jet-engine/'+relative)]
+                matches=[n for n in names if n in (relative,provider+'/'+relative)]
                 if len(matches)!=1:
                     return dict(report,reason='probe_target_missing_or_ambiguous')
                 item=z.getinfo(matches[0])
-                if item.file_size>524288 or (item.external_attr>>16)&0o170000 not in (0,0o100000):
+                if item.file_size>4194304 or (item.external_attr>>16)&0o170000 not in (0,0o100000):
                     return dict(report,reason='probe_target_not_regular_bounded_file')
-                dest=base/'jet-engine'/relative
+                dest=base/provider/relative
                 dest.parent.mkdir(parents=True,exist_ok=True)
                 dest.write_bytes(z.read(item))
         try:
-            lint_results=[subprocess.run([php,'-d','error_reporting=-1','-d','display_errors=stderr','-l',str(base/'jet-engine'/p)],
-                                         capture_output=True,text=True,timeout=20) for p in sorted(selected)]
+            lint_results=[subprocess.run([php,'-d','error_reporting=-1','-d','display_errors=stderr','-l',str(base/provider/p)],
+                                         capture_output=True,text=True,timeout=20) for p in sorted(selected) if p.endswith('.php')]
             if any(x.returncode for x in lint_results):
                 return dict(report,reason='candidate_php_lint_failed')
             warnings=[x.stderr+x.stdout for x in lint_results if re.search(r'Deprecated:|Warning:',x.stderr+x.stdout)]
             if warnings:
-                if solution_id=='jetengine.maps-case-syntax' and all(re.search(r'Case statements followed by a semicolon',x) for x in warnings):
+                if solution_id in ('jetengine.maps-case-syntax','jetelements.lottie-case-syntax') and all(re.search(r'Case statements followed by a semicolon',x) for x in warnings):
                     return dict(report,state='problem_observed',reason='candidate_php_lint_warning')
                 return dict(report,reason='unrelated_candidate_php_lint_warning')
-            test=subprocess.run([php,str(HERE/'regression.php'),str(base),solution_id],capture_output=True,text=True,timeout=20)
+            commands=([[php,str(HERE/'regression-lottie.php'),str(base)]]
+                      if solution_id=='jetelements.lottie-case-syntax' else
+                      [[php,str(HERE/'regression.php'),str(base),solution_id]])
+            if solution_id=='jetsmartfilters.pagination-url':
+                commands.append(['node',str(HERE/'regression.mjs'),str(base/provider/'assets/js/public.js')])
+            tests=[subprocess.run(c,capture_output=True,text=True,timeout=20) for c in commands]
         except (OSError,subprocess.SubprocessError):
             return dict(report,reason='probe_runtime_unavailable')
-        if test.returncode==0 and not test.stderr and 'PASS ' in test.stdout:
-            return dict(report,state='behavior_contract_passed',reason='isolated_candidate_probe_passed',
-                        assertions=sum(line.startswith('PASS ') for line in test.stdout.splitlines()))
-        # Expected behavior failures are distinguished from fixture/loader failures.
-        expected=(r'Illegal offset type|Cannot access offset of type array|Using null as an array offset|invalid block identity rejected|registered numeric key preserved'
-                  if solution_id=='jetengine.block-identity' else
-                  r'map provider fall-through preserved|deprecated Leaflet case separator removed')
-        if re.search(expected,test.stderr+test.stdout):
+        expected={
+            'jetengine.block-identity':r'Illegal offset type|Cannot access offset of type array|Using null as an array offset|invalid block identity rejected|registered numeric key preserved',
+            'jetengine.maps-case-syntax':r'map provider fall-through preserved|deprecated Leaflet case separator removed',
+            'elementor.text-dynamic-tag':r'Array to string conversion|Object of class .* could not be converted to string|text result type:|structured image return preserved|stringable object preserved',
+            'jetsmartfilters.pagination-url':r'PHP permalink puts page before query and fragment|PHP plain URL preserves search and replaces provider',
+            'jetsmartfilters.sort-type':r'Undefined variable \$query_type|sort type initialized independently',
+            'jetelements.lottie-case-syntax':r'Deprecated case separator|Lottie source dispatch changed',
+        }[solution_id]
+        assertions=0
+        failed=False
+        for i,test in enumerate(tests):
+            if test.returncode==0 and not test.stderr and 'PASS ' in test.stdout:
+                assertions+=sum(line.startswith('PASS ') for line in test.stdout.splitlines())
+                continue
+            pattern=expected if i==0 else r'AssertionError.*|ERR_ASSERTION'
+            # Missing methods and unrelated loader failures are not proof of the defect.
+            if i>0 and 'real pagination method exists' in test.stderr:
+                return dict(report,reason='probe_fixture_or_runtime_failed')
+            if not re.search(pattern,test.stderr+test.stdout):
+                return dict(report,reason='probe_fixture_or_runtime_failed')
+            failed=True
+        if failed:
             return dict(report,state='problem_observed',reason='behavior_contract_failed')
-        return dict(report,reason='probe_fixture_or_runtime_failed')
+        return dict(report,state='behavior_contract_passed',reason='isolated_candidate_probe_passed',assertions=assertions)
 
 
 def verify(source, php):
@@ -119,14 +137,15 @@ def verify(source, php):
         subprocess.run([php, str(HERE / 'regression.php'), str(base / 'patched')], check=True)
         subprocess.run([php, str(HERE / 'regression-lottie.php'), str(base / 'patched')], check=True)
         subprocess.run(['node', str(HERE / 'regression.mjs'), str(base / 'patched/jet-smart-filters/assets/js/public.js')], check=True)
-        # Run each declared JetEngine behavior independently. The same probe
+        # Run each declared independent behavior independently. The same probe
         # is reusable on the next vendor release without re-pinning the fix.
-        engine=next(p for p in manifest['plugins'] if p['plugin']=='jet-engine')
+        packages={p['plugin']:p for p in manifest['plugins']}
         for sid, spec in sorted(builder.solution_catalog(recipes).items()):
-            if spec.get('probe')!='jetengine-independent-regression.v1':
+            if spec.get('probe')!='independent-regression.v1':
                 continue
-            original_probe=probe_solution_archive(Path(source)/'jet-engine.zip',sid,php)
-            candidate_probe=probe_solution_archive(base/'candidate'/engine['archive'],sid,php)
+            provider=spec['provider']
+            original_probe=probe_solution_archive(Path(source)/(provider+'.zip'),sid,php)
+            candidate_probe=probe_solution_archive(base/'candidate'/packages[provider]['archive'],sid,php)
             assert original_probe['state']=='problem_observed', original_probe
             assert candidate_probe['state']=='behavior_contract_passed', candidate_probe
             assert not candidate_probe['retirement_allowed']
