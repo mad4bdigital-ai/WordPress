@@ -63,7 +63,7 @@ function ready(){
     const [costModeLabel,costMode]=select('Link verification',[
       ['planning','Planning · not yet saved'],
       ['package','Verify existing saved Tour Rate link']],'planning');
-    const [dateLabel,costDate]=control('Travel date (context only)','date','');
+    const [dateLabel,costDate]=control('Trip start date','date','');
     const [waitLabel,costWait]=control('Waiting minutes','number',0);
     costWait.min='0';costWait.max='10080';
     const [tollsLabel,costTolls]=control('Tolls / parking (EGP)','number',0);
@@ -72,6 +72,14 @@ function ready(){
       minutesLabel,quantityLabel,costModeLabel,dateLabel,waitLabel,tollsLabel]
       .forEach(x=>costGrid.append(x));
     costForm.append(costGrid);
+    let dateRevision=0;
+    costDate.addEventListener('change',()=>{
+      dateRevision++;
+      costAvailable=[];refreshCostSource();
+      costVehicle.replaceChildren();
+      result.replaceChildren(h('p','Trip start date changed. Refresh route candidates.'));
+      costResults.replaceChildren(h('p','Previous price preview is outdated. Recalculate selected journeys.'));
+    });
     costSource.addEventListener('change',()=>{
       const chosen=costAvailable.find(x=>String(x.id)===costSource.value);
       if(!chosen)return;
@@ -106,13 +114,13 @@ function ready(){
       if(!costLines.length){costSelected.textContent='No selected components.';return;}
       const table=document.createElement('table');table.className='widefat striped';
       const heading=document.createElement('tr');
-      for(const title of ['Stage','Transportation','Vehicle','Qty','']){
+      for(const title of ['Stage','Day offset','Transportation','Vehicle','Qty','']){
         const th=h('th',title);heading.append(th);
       }
       table.append(heading);
       costLines.forEach((item,index)=>{
         const tr=document.createElement('tr');
-        for(const v of [item.stage_key,'#'+item.transportation_id,item.vehicle,item.quantity]){
+        for(const v of [item.stage_key,item.day_offset??0,'#'+item.transportation_id,item.vehicle,item.quantity]){
           tr.append(h('td',v));
         }
         const action=h('td',''),btn=h('button','Remove');
@@ -145,7 +153,7 @@ function ready(){
         if(!Number.isFinite(wait)||wait<0||wait>10080||!Number.isFinite(tolls)||tolls<0||tolls>200000)
           throw Error('Waiting minutes and expenses must be within allowed ranges');
         costLines.push({
-          stage_key:key,transportation_id:found.sourceId,
+          stage_key:key,day_offset:found.dayOffset,transportation_id:found.sourceId,
           vehicle:costVehicle.value,service:costService.value,
           road:costRoad.value,...(needsModel?{km:kms,drive_min:mins}:{}),
           from_term_id:found.originId,to_term_id:found.destinationId,
@@ -177,7 +185,7 @@ function ready(){
         const saved=await workflowApi({
           action:'save',tour_rate_id:cfg.postId,
           expected_hash:cfg.savedSelection?.hash,mode:mode.value,
-          stages:rows,cost_lines:costLines
+          stages:rows,cost_lines:costLines,travel_date:costDate.value
         });
         cfg.savedSelection=saved;
         costMode.value='package';
@@ -188,6 +196,7 @@ function ready(){
       finally{costSave.disabled=cfg.savedSelection?.writable!==true;}
     });
     costPreview.addEventListener('click',async()=>{
+      const requestedRevision=dateRevision;
       costPreview.disabled=true;
       costResults.replaceChildren(h('p','Calculating explicitly selected journeys…'));
       try{
@@ -204,6 +213,7 @@ function ready(){
           method:'POST',credentials:'same-origin',
           headers:{'Content-Type':'application/x-www-form-urlencoded'},body:data.toString()});
         const parsed=await response.json();
+        if(requestedRevision!==dateRevision)return;
         if(!response.ok||!parsed?.success)
           throw Error(parsed?.data?.code||'cost_bridge_failed');
         const value=parsed.data;
@@ -216,12 +226,12 @@ function ready(){
           'Planning only. Save native Transportation assignments before using verified mode.'));
         const table=document.createElement('table');table.className='widefat striped';
         const head=document.createElement('tr');
-        for(const title of ['Stage','Selected cost EGP','Price source','Modeled EGP','Markup / source'])
+        for(const title of ['Stage','Service date','Selected cost EGP','Price source','Modeled EGP','Markup / source'])
           head.append(h('th',title));
         table.append(head);
         for(const line of value.lines){
           const tr=document.createElement('tr');
-          for(const cell of [line.stage_key,line.selected_line_cost_egp,line.selected_price_source,
+          for(const cell of [line.stage_key,line.service_date||'Not selected',line.selected_line_cost_egp,line.fixed_route_provider||line.selected_price_source,
             line.modeled_line_cost_egp===null?'—':line.modeled_line_cost_egp,
             line.markup_pct===null?line.markup_rule:line.markup_pct+'% · '+line.markup_rule])tr.append(h('td',cell));
           table.append(tr);
@@ -229,7 +239,7 @@ function ready(){
         costResults.append(table);
         costResults.append(h('small','Read-only receipt '+value.receipt_sha256+
           ' · Currency EGP · no Transport Rate automatically created · no checkout.'));
-      }catch(e){costResults.replaceChildren(h('p','Cost calculation blocked: '+e.message));}
+      }catch(e){if(requestedRevision===dateRevision)costResults.replaceChildren(h('p','Cost calculation blocked: '+e.message));}
       finally{costPreview.disabled=false;}
     });
 
@@ -350,17 +360,19 @@ function ready(){
       costAvailable=[];refreshCostSource();renderCostSelected();
       costResults.replaceChildren(h('p','Recheck complete route candidates before estimating.'));
       try{
+        const requestedRevision=dateRevision;
         const data=await workflowApi({
           action:'composition',tour_rate_id:cfg.postId,lang:cfg.lang,
-          mode:mode.value,stages:collect()
+          mode:mode.value,stages:collect(),travel_date:costDate.value
         });
+        if(requestedRevision!==dateRevision)return;
         costAvailable=[];
         for(const row of data.stages||[]){
           for(const candidate of row.alternatives||[]){
             costAvailable.push({
               id:costAvailable.length+1,sourceId:Number(candidate.post_id),
               sourceKey:candidate.source_key,stageKey:row.stage.key,
-              stageLabel:row.stage.label,join:row.join_operator,
+              stageLabel:row.stage.label,dayOffset:Number(row.stage.day_offset||0),join:row.join_operator,
               originId:Number(row.stage.origin_term_id||0),
               destinationId:Number(row.stage.destination_term_id||0),
               vehicleSources:candidate.vehicle_price_sources||{}
@@ -381,7 +393,7 @@ function ready(){
           const section=document.createElement('section');
           section.className='mad4b-tr-stage-result';
           section.append(h('h4',row.stage.label+' · Day '+row.stage.day_offset+
-            ' · '+row.join_operator));
+            ' · '+(row.service_date||'Date not selected')+' · '+row.join_operator));
           section.append(group('City-level PDF matches (Draft candidates)',row.alternatives));
           section.append(group('Needs route review',row.review_queue));
           if(row.required&&!row.candidate_count)

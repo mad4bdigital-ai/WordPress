@@ -58,10 +58,12 @@ final class MAD4B_Transport_Package_Workflow_V1 {
     ?sanitize_key($d['language_code']):'en';
  }
  /** Reuses existing route discovery, not a parallel matching implementation. */
- public static function candidates(array $stage,string $lang='en') {
+ public static function candidates(array $stage,string $lang='en',string $startDate='') {
   if(!self::permitted())return new WP_Error('transport_package_not_authorized');
   $found=MAD4B_Transport_Tour_Rate_Routing_V1::candidates($stage,$lang);
   if(is_wp_error($found))return $found;
+  $serviceDate=$startDate===''?'':MAD4B_Transport_Cost_Bridge_V1::stage_date($startDate,$found['stage']['day_offset']??0);
+  if(is_wp_error($serviceDate))return $serviceDate;
   $groups=['draft_eligible'=>[],'needs_route_review'=>[]];
   foreach(['qualified_for_draft_composition'=>'draft_eligible',
            'needs_route_review'=>'needs_route_review'] as $key=>$group){
@@ -85,7 +87,7 @@ final class MAD4B_Transport_Package_Workflow_V1 {
      get_post_meta($id,'_mad4b_transfer_pdf_2026_sha256',true)===
       MAD4B_Transport_Distance_Time_V1::SHA&&
      get_post_meta($id,'trans_use_in_tour_rate_generation',true)==='1'));
-    $sources=[];
+    $sources=[];$priceReviews=[];
     if($identity&&is_array($costs)&&class_exists('MAD4B_Transport_Native_Cost_Inheritance_V1',false)){
      $stageContext=$found['stage'];
      $from=(int)($stageContext['origin_term_id']??0);$to=(int)($stageContext['destination_term_id']??0);
@@ -96,7 +98,12 @@ final class MAD4B_Transport_Package_Workflow_V1 {
       if($native)$input+=['from_term_id'=>$from,'to_term_id'=>$to];
       $binding=MAD4B_Transport_Native_Cost_Inheritance_V1::identity($input);
       if(is_wp_error($binding)||!is_array($binding))continue;
-      $fixed=null;
+      $fixed=null;$nativeRate=null;
+      if($serviceDate!==''&&!$round&&in_array($kind,['transfer','any'],true)&&is_callable(['MAD4B_Transport_Cost_Bridge_V1','native_fixed_rate'])){
+       $nr=MAD4B_Transport_Cost_Bridge_V1::native_fixed_rate($input+['from_term_id'=>$from,'to_term_id'=>$to,'service'=>'transfer'],$binding,$serviceDate);
+       if(is_wp_error($nr)){$priceReviews[$vehicle]=$nr->get_error_code();continue;}
+       if(($nr['status']??'')==='native_fixed_rate_ready')$nativeRate=$nr;
+      }
       if(isset($usable[$vehicle])&&$from>0&&$to>0&&$from!==$to&&!$round&&in_array($kind,['transfer','any'],true)&&class_exists('MAD4B_Transport_PDF_Route_Fallback_V1',false)){
        $key=(string)($item['source_key']??'');
        if($key!==''){
@@ -112,13 +119,13 @@ final class MAD4B_Transport_Package_Workflow_V1 {
         if(is_numeric($profile['per_km']??null)&&is_numeric($profile['per_drive_min']??null)&&is_finite((float)$profile['per_km'])&&is_finite((float)$profile['per_drive_min'])&&(float)$profile['per_km']>0&&(float)$profile['per_drive_min']>0)$model=['per_km'=>(float)$profile['per_km'],'per_drive_min'=>(float)$profile['per_drive_min']];
        }
       }
-      if($fixed!==null||$model!==null)$sources[$vehicle]=['preferred_source'=>$fixed!==null?'fixed_route':'distance_time','fixed_route'=>$fixed,'distance_time'=>$model,'commercial_ready'=>false];
+      if($nativeRate!==null||$fixed!==null||$model!==null)$sources[$vehicle]=['preferred_source'=>($nativeRate!==null||$fixed!==null)?'fixed_route':'distance_time','native_fixed_rate'=>$nativeRate,'fixed_route'=>$fixed,'distance_time'=>$model,'commercial_ready'=>false];
      }
     }
     $ready=$group==='draft_eligible'&&$identity&&count($sources)>0;
     $item['draft_eligible']=$ready;
     $item['available_vehicle_pdf_costs_egp']=$usable;
-    $item['vehicle_price_sources']=$sources;
+    $item['vehicle_price_sources']=$sources;$item['vehicle_price_reviews']=$priceReviews;
     $item['availability_confirmed']=
       get_post_meta($id,'trans_available_status',true)==='1';
     $item['draft_state']=$ready?'candidate_for_unpublished_rate':'requires_review';
@@ -137,7 +144,7 @@ final class MAD4B_Transport_Package_Workflow_V1 {
     $groups[$ready?'draft_eligible':'needs_route_review'][]=$item;
    }
   }
-  return ['contract'=>self::CONTRACT,'stage'=>$found['stage'],'lang'=>$lang,
+  return ['contract'=>self::CONTRACT,'stage'=>$found['stage'],'lang'=>$lang,'service_date'=>$serviceDate?:null,
    'draft_eligible'=>$groups['draft_eligible'],
    'needs_route_review'=>$groups['needs_route_review'],
    'excluded_count'=>$found['excluded_count'],
@@ -159,11 +166,11 @@ final class MAD4B_Transport_Package_Workflow_V1 {
   $output=[];$missing=false;$eligible=0;
   foreach($stages as $stage){
    if(!is_array($stage))return new WP_Error('transport_package_stage_invalid');
-   $result=self::candidates($stage,$lang);
+   $result=self::candidates($stage,$lang,(string)($request['travel_date']??''));
    if(is_wp_error($result))return $result;
    $count=count($result['draft_eligible']);$eligible+=$count;
    if(!empty($result['stage']['required'])&&$count===0)$missing=true;
-   $output[]=['stage'=>$result['stage'],
+   $output[]=['stage'=>$result['stage'],'service_date'=>$result['service_date'],
     'join_operator'=>$result['stage']['join'],
     'required'=>$result['stage']['required'],
     'alternatives'=>$result['draft_eligible'],
@@ -178,7 +185,7 @@ final class MAD4B_Transport_Package_Workflow_V1 {
    'availability_verified'=>false,'price_calculation_performed'=>false,
    'checkout_authorized'=>false];
  }
- private static function canonical_stages($stages,string $mode,string $lang) {
+ private static function canonical_stages($stages,string $mode,string $lang,string $startDate='') {
   if(!is_array($stages)||!array_is_list($stages)||!$stages||
      count($stages)>30||($mode==='simple'&&count($stages)!==1))
    return new WP_Error('transport_package_stage_count_invalid');
@@ -198,7 +205,7 @@ final class MAD4B_Transport_Package_Workflow_V1 {
     return new WP_Error('transport_package_simple_requires_or');
    if($validated['join']==='OR'&&count($ids)>1&&$mode==='stages')
     return new WP_Error('transport_package_or_stage_select_one_for_cost');
-   $matching=self::candidates(array_merge($original,['transport_ids'=>[]]),$lang);
+   $matching=self::candidates(array_merge($original,['transport_ids'=>[]]),$lang,$startDate);
    if(is_wp_error($matching))return $matching;
    $allowed=[];
    foreach($matching['draft_eligible'] as $c)$allowed[(int)$c['post_id']]=true;
@@ -220,11 +227,11 @@ final class MAD4B_Transport_Package_Workflow_V1 {
    }
    $row['transport_ids']=array_values($ids);
    $out[]=$row;
-   $joins[$key]=['join'=>$validated['join'],'ids'=>$ids];
+   $joins[$key]=['join'=>$validated['join'],'ids'=>$ids,'day_offset'=>$validated['day_offset']];
   }
   return ['stages'=>$out,'selected'=>array_keys($selected),'joins'=>$joins];
  }
- private static function checked_lines($raw,array $joins,array $selected) {
+ private static function checked_lines($raw,array $joins,array $selected,string $startDate='') {
   if(!is_array($raw)||!array_is_list($raw)||count($raw)>30)
    return new WP_Error('transport_package_cost_lines_invalid');
   if(!$raw)return [];
@@ -242,7 +249,9 @@ final class MAD4B_Transport_Package_Workflow_V1 {
    foreach($joins as $stage=>$group){
     if(!in_array($id,$group['ids'],true))continue;
     $validKey=$group['join']==='OR'?$stage:$stage.'_'.$id;
-    if($key===$validKey){$belongs=true;break;}
+    if($key===$validKey){
+     if(isset($line['day_offset'])&&(string)$line['day_offset']!==(string)$group['day_offset'])return new WP_Error('transport_package_cost_stage_day_mismatch');
+     $line['day_offset']=$group['day_offset'];$belongs=true;break;}
    }
    if(!$belongs||isset($seen[$key]))
     return new WP_Error('transport_package_cost_stage_invalid');
@@ -250,7 +259,7 @@ final class MAD4B_Transport_Package_Workflow_V1 {
    $out[]=$line;
   }
   $estimate=MAD4B_Transport_Cost_Bridge_V1::evaluate([
-   'context'=>'planning','lines'=>$out]);
+   'context'=>'planning','travel_date'=>$startDate,'lines'=>$out]);
   if(is_wp_error($estimate))return $estimate;
   return $out;
  }
@@ -279,7 +288,7 @@ final class MAD4B_Transport_Package_Workflow_V1 {
  public static function save(array $request) {
   if(!self::permitted())return new WP_Error('transport_package_not_authorized');
   if(array_diff(array_keys($request),[
-    'tour_rate_id','expected_hash','mode','stages','cost_lines']))
+    'tour_rate_id','expected_hash','mode','stages','cost_lines','travel_date']))
    return new WP_Error('transport_package_write_fields_unknown');
   $id=absint($request['tour_rate_id']??0);
   if(!self::editable($id))return new WP_Error('transport_package_rate_edit_denied');
@@ -297,9 +306,9 @@ final class MAD4B_Transport_Package_Workflow_V1 {
   $pre=self::snapshot_meta($id);
   if(!hash_equals(self::hash($id,$pre),$expected))
    return new WP_Error('transport_package_stale_editor');
-  $validated=self::canonical_stages($request['stages']??null,$mode,self::lang($id));
+  $validated=self::canonical_stages($request['stages']??null,$mode,self::lang($id),(string)($request['travel_date']??''));
   if(is_wp_error($validated))return $validated;
-  $costs=self::checked_lines($request['cost_lines']??[], $validated['joins'],$validated['selected']);
+  $costs=self::checked_lines($request['cost_lines']??[], $validated['joins'],$validated['selected'],(string)($request['travel_date']??''));
   if(is_wp_error($costs))return $costs;
   $fieldValues=[
    'transport_selection_mode'=>$mode,
@@ -351,7 +360,7 @@ final class MAD4B_Transport_Package_Workflow_V1 {
     }elseif($action==='candidates'){
      $lang=sanitize_key((string)($body['lang']??'en'));
      $stage=$body['stage']??null;
-     $result=is_array($stage)?self::candidates($stage,$lang):
+     $result=is_array($stage)?self::candidates($stage,$lang,(string)($body['travel_date']??'')):
        new WP_Error('transport_package_stage_missing');
     }elseif($action==='snapshot'){
      $result=self::snapshot(absint($body['tour_rate_id']??0));

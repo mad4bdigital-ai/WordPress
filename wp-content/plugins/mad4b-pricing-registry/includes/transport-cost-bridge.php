@@ -12,7 +12,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
   'transportation_id','transport_rate_id','vehicle','service','road',
   'from_term_id','to_term_id','from_lat_lon','to_lat_lon',
   'from_label','to_label','km','drive_min','wait_min','overnight_units',
-  'tolls','parking','extras','night','peak','quantity','stage_key'
+  'tolls','parking','extras','night','peak','quantity','stage_key','day_offset'
  ];
  private static function positive_id($value):int {
   if(!is_int($value) && !(is_string($value)&&preg_match('/^[1-9][0-9]*$/D',$value)))return 0;
@@ -95,6 +95,39 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
   if(count($matches)>1)return new WP_Error('transport_native_rate_choice_required');
   return $matches[0]??['status'=>'native_fixed_rate_not_available'];
  }
+ /** Start date + zero-based itinerary day; UTC calendar arithmetic, not seconds. */
+ public static function stage_date(string $start,$offset):string|WP_Error {
+  if((!is_int($offset)&&!(is_string($offset)&&preg_match('/^(0|[1-9][0-9]*)$/D',$offset)))||(int)$offset<0||(int)$offset>365)return new WP_Error('transport_stage_day_offset_invalid');
+  if($start==='')return '';
+  $date=DateTimeImmutable::createFromFormat('!Y-m-d',$start,new DateTimeZone('UTC'));
+  if(!$date||$date->format('Y-m-d')!==$start)return new WP_Error('transport_bridge_date_invalid');
+  return $date->modify('+'.(int)$offset.' days')->format('Y-m-d');
+ }
+ private static function line_offset(string $context,int $tour,int $source,string $key,array $line):int|WP_Error {
+  $offset=$line['day_offset']??0;
+  if($context==='package'){
+   $stages=get_post_meta($tour,'_mad4b_transport_stages_v1',true);
+   if(is_array($stages)&&$stages){
+    $matched=[];
+    foreach($stages as $stage){if(!is_array($stage))continue;
+     $stageKey=(string)($stage['key']??'');$expected=($stage['join']??'OR')==='AND'?$stageKey.'_'.$source:$stageKey;
+     if($stageKey!==''&&$key===$expected&&in_array($source,array_map('intval',(array)($stage['transport_ids']??[])),true))$matched[]=$stage['day_offset']??null;
+    }
+    if(count($matched)!==1||$matched[0]===null)return new WP_Error('transport_bridge_saved_stage_unverified');
+    if(array_key_exists('day_offset',$line)&&(string)$offset!==(string)$matched[0])return new WP_Error('transport_bridge_saved_stage_day_mismatch');
+    $offset=$matched[0];
+   }else{
+    // Simple OR selections have no persisted stage calendar. Use their saved input only.
+    $stored=get_post_meta($tour,'_mad4b_transport_component_cost_inputs_v1',true);$matches=[];
+    foreach(is_array($stored)?$stored:[] as $row)if(is_array($row)&&(int)($row['transportation_id']??0)===$source&&($row['stage_key']??'')===$key)$matches[]=$row['day_offset']??0;
+    if(count($matches)>1)return new WP_Error('transport_bridge_saved_stage_unverified');
+    $saved=$matches[0]??0;
+    if(array_key_exists('day_offset',$line)&&(string)$offset!==(string)$saved)return new WP_Error('transport_bridge_saved_stage_day_mismatch');
+    $offset=$saved;
+   }
+  }
+  $valid=self::stage_date('',$offset);return is_wp_error($valid)?$valid:(int)$offset;
+ }
  public static function evaluate(array $request) {
   if(!MAD4B_Transport_Distance_Time_V1::permitted())
    return new WP_Error('transport_bridge_forbidden');
@@ -150,8 +183,10 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    // Explicit selection: never double-count an alternative or repeated line.
    if(isset($seen[$key]))return new WP_Error('transport_bridge_duplicate_selected_stage');
    $seen[$key]=true;
+   $offset=self::line_offset($context,$tour,$source,$key,$line);if(is_wp_error($offset))return $offset;
+   $serviceDate=self::stage_date($travelDate,$offset);if(is_wp_error($serviceDate))return $serviceDate;
    $calc=$line;
-   unset($calc['quantity'],$calc['stage_key']);
+   unset($calc['quantity'],$calc['stage_key'],$calc['day_offset']);
    $calc['transportation_id']=$source;
    $calc['transport_rate_id']=$rate;
    // Planning mode does not pretend an unsaved Tour Rate relation exists.
@@ -164,12 +199,12 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    $identity=MAD4B_Transport_Native_Cost_Inheritance_V1::identity($calc);
    if(is_wp_error($identity))return $identity;
    if(!is_array($identity))return new WP_Error('transport_bridge_source_provenance_invalid');
-   $nativeFixed=self::native_fixed_rate($calc,$identity,$travelDate);
+   $nativeFixed=self::native_fixed_rate($calc,$identity,$serviceDate);
    if(is_wp_error($nativeFixed))return $nativeFixed;
    if(($nativeFixed['status']??'')==='native_fixed_rate_ready'){
     $unit=$nativeFixed['cost_egp'];$cost=round($unit*$qty,2);$totalSelected=round($totalSelected+$cost,2);$fixedCount++;$nativeFixedCount++;$missingReferenceCount++;
     $isAssigned=$context==='package';if(!$isAssigned)$pending++;
-    $result[]=['stage_key'=>$key,'transportation_id'=>$source,'transport_rate_id'=>$nativeFixed['rate_id'],'tour_rate_id'=>$isAssigned?$tour:null,'quantity_vehicles'=>$qty,'vehicle'=>$vehicle,'source_key'=>$nativeFixed['source_key'],'selected_price_source'=>'fixed_route','fixed_route_provider'=>'native_transport_rate','selected_unit_cost_egp'=>$unit,'selected_line_cost_egp'=>$cost,'native_rate_valid_from'=>$nativeFixed['valid_from'],'native_rate_valid_to'=>$nativeFixed['valid_to'],'source_actual_cost_reference_egp'=>null,'pdf_reference_line_cost_egp'=>null,'pdf_reference_less_model_variance_egp'=>null,'pdf_reference_cost_basis'=>'not_used_for_native_fixed_rate','modeled_unit_cost_egp'=>null,'modeled_line_cost_egp'=>null,'indicative_line_scenario_egp'=>null,'markup_pct'=>null,'markup_rule'=>'not_applied_to_component_cost','profile_field_sources'=>[],'distance_evidence'=>null,'base_minimum_nonadditive'=>true,'native_tour_relation_verified'=>$isAssigned,'optional_rate_status'=>'publish','road_distance_verified'=>false,'supplier_capacity_verified'=>false,'commercially_approved'=>false];
+    $result[]=['stage_key'=>$key,'day_offset'=>$offset,'service_date'=>$serviceDate?:null,'transportation_id'=>$source,'transport_rate_id'=>$nativeFixed['rate_id'],'tour_rate_id'=>$isAssigned?$tour:null,'quantity_vehicles'=>$qty,'vehicle'=>$vehicle,'source_key'=>$nativeFixed['source_key'],'selected_price_source'=>'fixed_route','fixed_route_provider'=>'native_transport_rate','selected_unit_cost_egp'=>$unit,'selected_line_cost_egp'=>$cost,'native_rate_valid_from'=>$nativeFixed['valid_from'],'native_rate_valid_to'=>$nativeFixed['valid_to'],'source_actual_cost_reference_egp'=>null,'pdf_reference_line_cost_egp'=>null,'pdf_reference_less_model_variance_egp'=>null,'pdf_reference_cost_basis'=>'not_used_for_native_fixed_rate','modeled_unit_cost_egp'=>null,'modeled_line_cost_egp'=>null,'indicative_line_scenario_egp'=>null,'markup_pct'=>null,'markup_rule'=>'not_applied_to_component_cost','profile_field_sources'=>[],'distance_evidence'=>null,'base_minimum_nonadditive'=>true,'native_tour_relation_verified'=>$isAssigned,'optional_rate_status'=>'publish','road_distance_verified'=>false,'supplier_capacity_verified'=>false,'commercially_approved'=>false];
     continue;
    }
    $fixed=self::fixed_route($calc,$identity);
@@ -178,7 +213,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
     $unit=(float)$fixed['cost_after_discount_egp'];$cost=round($unit*$qty,2);
     $totalSelected=round($totalSelected+$cost,2);$totalReferenceCost=round($totalReferenceCost+$cost,2);$fixedCount++;
     $isAssigned=$context==='package';if(!$isAssigned)$pending++;
-    $result[]=['stage_key'=>$key,'transportation_id'=>$source,'transport_rate_id'=>$rate?:null,'tour_rate_id'=>$isAssigned?$tour:null,'quantity_vehicles'=>$qty,'vehicle'=>$vehicle,'source_key'=>$fixed['selected_source_key'],'selected_price_source'=>'fixed_route','selected_unit_cost_egp'=>$unit,'selected_line_cost_egp'=>$cost,'source_actual_cost_reference_egp'=>$unit,'pdf_reference_line_cost_egp'=>$cost,'pdf_reference_less_model_variance_egp'=>null,'pdf_reference_cost_basis'=>'verified_fixed_route_after_company_discount','modeled_unit_cost_egp'=>null,'modeled_line_cost_egp'=>null,'indicative_line_scenario_egp'=>null,'markup_pct'=>null,'markup_rule'=>'not_applied_to_component_cost','profile_field_sources'=>[],'distance_evidence'=>null,'base_minimum_nonadditive'=>true,'native_tour_relation_verified'=>$isAssigned,'optional_rate_status'=>$rate?get_post_status($rate):null,'road_distance_verified'=>false,'supplier_capacity_verified'=>false,'commercially_approved'=>false];
+    $result[]=['stage_key'=>$key,'day_offset'=>$offset,'service_date'=>$serviceDate?:null,'transportation_id'=>$source,'transport_rate_id'=>$rate?:null,'tour_rate_id'=>$isAssigned?$tour:null,'quantity_vehicles'=>$qty,'vehicle'=>$vehicle,'source_key'=>$fixed['selected_source_key'],'selected_price_source'=>'fixed_route','selected_unit_cost_egp'=>$unit,'selected_line_cost_egp'=>$cost,'source_actual_cost_reference_egp'=>$unit,'pdf_reference_line_cost_egp'=>$cost,'pdf_reference_less_model_variance_egp'=>null,'pdf_reference_cost_basis'=>'verified_fixed_route_after_company_discount','modeled_unit_cost_egp'=>null,'modeled_line_cost_egp'=>null,'indicative_line_scenario_egp'=>null,'markup_pct'=>null,'markup_rule'=>'not_applied_to_component_cost','profile_field_sources'=>[],'distance_evidence'=>null,'base_minimum_nonadditive'=>true,'native_tour_relation_verified'=>$isAssigned,'optional_rate_status'=>$rate?get_post_status($rate):null,'road_distance_verified'=>false,'supplier_capacity_verified'=>false,'commercially_approved'=>false];
     continue;
    }
    if(($fixed['status']??'')==='fixed_route_bundle_requires_explicit_review')return new WP_Error('transport_bridge_fixed_route_bundle_requires_review');
@@ -209,7 +244,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
    $isAssigned=$context==='package';
    if(!$isAssigned)$pending++;
    $result[]=[
-    'stage_key'=>$key,'transportation_id'=>$source,'transport_rate_id'=>$rate?:null,
+    'stage_key'=>$key,'day_offset'=>$offset,'service_date'=>$serviceDate?:null,'transportation_id'=>$source,'transport_rate_id'=>$rate?:null,
     'tour_rate_id'=>$isAssigned?$tour:null,'quantity_vehicles'=>$qty,
     'vehicle'=>$vehicle,'source_key'=>$quote['native_inheritance']['source_pdf_key']?:('native:'.$source),
     'selected_price_source'=>'distance_time','selected_unit_cost_egp'=>$quote['estimated_operating_cost_egp'],'selected_line_cost_egp'=>$cost,'fixed_route_resolution_status'=>$fixed['status']??'unknown',
@@ -234,7 +269,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
   }
   return [
    'contract'=>self::CONTRACT,'context'=>$context,'currency'=>'EGP',
-   'travel_date_context_only'=>$travelDate?:null,
+   'travel_date_context_only'=>$travelDate?:null,'trip_start_date'=>$travelDate?:null,'native_rate_date_basis'=>'trip_start_plus_stage_day_offset',
    'source_price_role'=>'self_cost','rate_creation_required'=>false,
    'transport_rate_optional_for_packages'=>true,
    'selected_components_count'=>count($result),'explicit_selection_only'=>true,
