@@ -587,8 +587,22 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    $out['groups']['guide']=$guide;
    if(($guide['source_hash']??null)!==$source['source_hash'])$out['blockers'][]='guide:itinerary_scope_mismatch';
    elseif($guide['status']!=='explicitly_not_required'){
-    $out['internal_source_subtotals_minor']['EGP']=$guide['source_total_minor'];
-    $out['blockers'][]='guide:commercial_admission_required';
+    $proof=MAD4B_Package_Supplier_Admission_V1::verifiedEntranceReceiptReadback($tour,$tier,$departure,$adults,$nationality,'guide-'.$language.'-'.$guides,'guide_service');
+    if(is_wp_error($proof)){
+     $out['internal_source_subtotals_minor']['EGP']=$guide['source_total_minor'];
+     $out['blockers'][]='guide:commercial_admission_required';
+     $out['groups']['guide']['receipt_error']=$proof->get_error_code();
+    }else{
+     $minor=$proof['source_total_minor'];$sum=$out['signed_source_subtotals_minor']['EGP']??0;$hash=$proof['receipt_sha256'];
+     if($invalid||!is_int($minor)||$minor!==$guide['source_total_minor']||$minor<1||$proof['currency']!=='EGP'||$proof['unit_cost_minor']!==$minor||$proof['quantity']!==1||isset($receiptSeen[$hash])||$sum>self::LIMIT-$minor){
+      $out['blockers'][]='guide:signed_cost_arithmetic_or_identity_conflict';
+     }else{
+      $out['signed_source_subtotals_minor']['EGP']=$sum+$minor;
+      $out['lines'][]=['component_group'=>'guide','component_identity'=>'guide:'.$proof['stage_key']]+array_intersect_key($proof,array_flip(['stage_key','service_date','currency','basis','unit_cost_minor','quantity','source_total_minor','receipt_sha256','source_evidence_sha256']));
+      $out['groups']['guide']['supplier_receipt_signed']=true;
+      $out['groups']['guide']['verified_receipt']=$proof;
+     }
+    }
    }
   }
   // Check unsupported included daily scopes separately; group coverage cannot hide an unpriced flight or meal.

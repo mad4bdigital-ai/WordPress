@@ -48,7 +48,7 @@ $meta[41]=$meta[40];$meta[41]['trans_route_line_id_v1']='';$meta[41]['trans_rout
 $r=$workflow::candidates($stage,'en','2026-12-12');ck(count($r['draft_eligible'])===2&&$r['draft_eligible'][0]['vehicle_price_sources']['h1']['native_fixed_rate']['rate_id']===40&&$r['draft_eligible'][1]['vehicle_price_sources']['h1']['native_fixed_rate']['geographic_price_scope']==='destination_scope'&&$calls===$beforeCalls,'package discovery uses same exact-first inheritance policy without network');
 $r=$run(['route_line_id'=>51]);ck($r['total_selected_company_cost_egp']===1000.0&&$r['lines'][0]['geographic_price_scope']==='destination_scope'&&$calls===$beforeCalls,'inherited fixed rate avoids actual calculator and provider request');
 
-class MAD4B_Guide_Service_Composition_V1 {static function guide(...$a){return $GLOBALS["guideCostFixture"]??new WP_Error("fixture_guide_not_available");}static function source($tour,$program){return ['source_kind'=>'post','source_id'=>$tour,'days'=>['first'=>['number'=>1],'second'=>['number'=>2]],'source_hash'=>$GLOBALS['fixtureItineraryHash']??'fixture-itinerary'];}}
+class MAD4B_Guide_Service_Composition_V1 {static function guide(...$a){return $GLOBALS["guideCostFixture"]??new WP_Error("fixture_guide_not_available");}static function source($tour,$program){return ['source_kind'=>'post','source_id'=>$tour,'days'=>['first'=>['number'=>1],'second'=>['number'=>2]],'source_hash'=>$GLOBALS['fixtureItineraryHash']??'fixture-itinerary'];}static function saved($source){return $GLOBALS['fixtureGuideDayRecord']??new WP_Error('fixture_guide_day_record_missing');}}
 function get_ancestors($id,$tax,$type){return $GLOBALS["fixtureDestinationAncestors"][$id]??[];}
 function add_filter(...$a){if($a[0]==='mad4b/package-cost-receipt/verify-authority')$GLOBALS['commercialVerifier']=$a[1];}
 require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-package-transport-needs-v2.php';
@@ -818,3 +818,35 @@ $guideCostFixture=fixtureGuideFingerprint(array_replace($guideOriginal,['tier'=>
 $u=$generic::verifiedPackageComposition(70,90,'2026-12-12',2,'US');
 ck(!$u['internal_source_subtotals_minor']&&!in_array('guide:commercial_admission_required',$u['blockers'],true)&&$u['groups']['guide']['status']==='explicitly_not_required','reviewed no-guide is explicit zero not missing cost');
 unset($guideCostFixture,$fixtureItineraryHash);
+
+// Original full and half-day guide schedule, whole-trip signed cost, shared receipt intake.
+$fixtureItineraryHash=str_repeat('a',64);
+$fixtureGuideDayRecord=['revision'=>3,'statuses'=>['first'=>'full_day','second'=>'half_day'],'half_day_factor'=>0.5];
+$guideCostFixture=fixtureGuideFingerprint(array_replace($guideOriginal,['effective_guide_days'=>1.5,'cost'=>7500]));
+$guideReceipt=array_replace($entry,['kind'=>'guide_service','stage_key'=>'guide-10-2','basis'=>'per_trip','currency'=>'EGP','cost_minor'=>750000,'guide_language_id'=>10,'guide_count'=>2,'native_cost_fingerprint'=>$guideCostFixture['cost_fingerprint'],'service_dates'=>['2026-12-12','2026-12-13'],'availability'=>array_replace($entry['availability'],['service_date'=>'2026-12-12','service_dates'=>['2026-12-12','2026-12-13'],'quantity_unit'=>'guide','available_quantity'=>2])]);
+unset($guideReceipt['source_id'],$guideReceipt['source_kind'],$guideReceipt['day_key'],$guideReceipt['fee_key'],$guideReceipt['visitor_category'],$guideReceipt['market_scope'],$guideReceipt['quantity'],$guideReceipt['service_date']);
+$before=$meta;$count=$intakeWrites;
+$req=$admission::guideReceiptReview(70,90,'2026-12-12',2,'US',$guideReceipt,true);
+if(is_wp_error($req))echo 'GUIDE ERROR '.$req->get_error_code().' '.json_encode($req->get_error_data()).PHP_EOL;
+ck(is_array($req)&&!$req['saved']&&$meta===$before,'guide signing request covers every mandatory day and native trip cost');
+$env=$req['envelope'];$signedGuide=$guideReceipt;$signedGuide['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];
+$r=$admission::guideReceiptReview(70,90,'2026-12-12',2,'US',$signedGuide);
+ck(is_array($r)&&$r['quantity']===1&&$r['source_total_minor']===750000&&$r['receipt_verified'],'whole-trip guide cost includes half-day factor and guide count once');
+foreach(['cost_minor'=>750001,'guide_count'=>1,'native_cost_fingerprint'=>str_repeat('0',64),'service_dates'=>['2026-12-12'],'nationality'=>'EG'] as $f=>$bad)ck(is_wp_error($admission::guideReceiptReview(70,90,'2026-12-12',2,'US',array_replace($guideReceipt,[$f=>$bad]),true)),'guide receipt rejects mismatched '.$f);
+$bad=$guideReceipt;$bad['availability']['service_dates']=['2026-12-12'];ck(is_wp_error($admission::guideReceiptReview(70,90,'2026-12-12',2,'US',$bad,true)),'guide availability must cover all required dates');
+$bad=$guideReceipt;$bad['availability']['available_quantity']=1;ck(is_wp_error($admission::guideReceiptReview(70,90,'2026-12-12',2,'US',$bad,true)),'guide availability must cover simultaneous guide count');
+$v=$admission::entranceReceiptIntakePreview(70,90,'2026-12-12',2,'US',$signedGuide);
+ck(is_array($v)&&!$v['saved']&&$intakeWrites===$count,'guide reuses shared daily intake preview');
+$r=$admission::entranceReceiptIntakeApply(70,90,'2026-12-12',2,'US',$signedGuide,$v['preview_sha256']);
+ck(is_array($r)&&$r['status']==='receipt_recorded'&&$intakeWrites===$count+1,'guide signed evidence persisted without rewriting guide policy');
+$r=$admission::verifiedEntranceReceiptReadback(70,90,'2026-12-12',2,'US','guide-10-2','guide_service');
+ck(is_array($r)&&$r['saved']&&$r['receipt_verified'],'guide native signed receipt readback');
+$u=$generic::verifiedPackageComposition(70,90,'2026-12-12',2,'US',20,6,10,2);
+ck($u['groups']['guide']['supplier_receipt_signed']&&$u['signed_source_subtotals_minor']['EGP']>=750000&&!$u['internal_source_subtotals_minor']&&!in_array('guide:commercial_admission_required',$u['blockers'],true)&&$u['commercial_total_minor']===null,'unified package counts signed guide once and not internal duplicate');
+$fixtureGuideDayRecord['half_day_factor']=0.75;
+ck(is_wp_error($admission::verifiedEntranceReceiptReadback(70,90,'2026-12-12',2,'US','guide-10-2','guide_service')),'changed half-day policy invalidates signed guide');
+$fixtureGuideDayRecord['half_day_factor']=0.5;
+$guideCostFixture=fixtureGuideFingerprint(array_replace($guideCostFixture,['unit_cost'=>3000,'source_unit_cost'=>3000,'cost'=>9000]));
+$u=$generic::verifiedPackageComposition(70,90,'2026-12-12',2,'US',20,6,10,2);
+ck(!$u['groups']['guide']['supplier_receipt_signed']&&$u['internal_source_subtotals_minor']===['EGP'=>900000]&&in_array('guide:commercial_admission_required',$u['blockers'],true),'changed native guide cost removed from signed subtotal');
+unset($fixtureGuideDayRecord,$fixtureItineraryHash,$guideCostFixture);

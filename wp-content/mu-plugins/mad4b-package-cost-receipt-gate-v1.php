@@ -19,6 +19,7 @@ final class MAD4B_Package_Cost_Receipt_Gate_V1 {
         'road_transport'=>['per_vehicle'],
         'entrance_admission'=>['per_person','per_group'],
         'daily_service'=>['per_person','per_group','per_day','per_item'],
+        'guide_service'=>['per_trip'],
     ];
     /** Native board taxonomy uses descriptive slugs; receipt contract uses commercial codes. */
     public static function boardCode($slug):?string {
@@ -101,6 +102,11 @@ final class MAD4B_Package_Cost_Receipt_Gate_V1 {
                 ($receipt['cruise_program']??null)!==$context['cruise_program'] ||
                 ($receipt['sailing_date']??null)!==$context['service_date'])
                 $fail('receipt_cruise_program_cabin_or_departure_missing');
+        } elseif ($kind==='guide_service') {
+            foreach(['guide_language_id','guide_count','nationality','service_dates','native_cost_fingerprint'] as $field)
+                if(!isset($context[$field])||($receipt[$field]??null)!==$context[$field])$fail('receipt_guide_scope_mismatch');
+            if($mode!=='self'||($receipt['cost_minor']??null)!==($context['unit_cost_minor']??null))$fail('receipt_guide_internal_cost_mismatch');
+            if(($receipt['availability']['quantity_unit']??null)!=='guide'||($receipt['availability']['service_dates']??null)!==($context['service_dates']??null)||!is_int($receipt['availability']['available_quantity']??null)||$receipt['availability']['available_quantity']<($context['guide_count']??PHP_INT_MAX))$fail('receipt_guide_full_schedule_availability_unverified');
         } elseif ($kind==='daily_service') {
             foreach(['source_id','source_kind','source_type','source_identity','mapping_key','day_key','service_date','basis','quantity','nationality'] as $field)
                 if(!isset($context[$field])||($receipt[$field]??null)!==$context[$field])$fail('receipt_daily_service_scope_mismatch');

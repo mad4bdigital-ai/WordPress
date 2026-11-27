@@ -13,7 +13,7 @@ final class MAD4B_Package_Supplier_Admission_V1 {
 
     public const AJAX='mad4b_package_supplier_admission_review_v1';
 
-    /** Exact signed guide COST receipt; never proof of retail inclusion. */
+    /** Source-owned guide COST fingerprint, not a commercial signature. */
     public static function guideEvidenceReady($receipt):bool {
         if(!is_array($receipt) ||
            ($receipt['contract']??'')!=='mad4b.guide-cost-component.v1' ||
@@ -368,7 +368,43 @@ final class MAD4B_Package_Supplier_Admission_V1 {
         if(!$validation['qualified'])return new WP_Error('daily_service_receipt_source_unqualified','Original service receipt validation failed',['blockers'=>$validation['blockers']]);
         return ['contract'=>'mad4b.daily-service-receipt-review.v1','stage_key'=>$key,'service_date'=>$ctx['service_date'],'source_id'=>$id,'currency'=>$currency,'basis'=>$basis,'unit_cost_minor'=>$ctx['unit_cost_minor'],'quantity'=>$qty,'source_total_minor'=>$line['source_total_minor'],'receipt_verified'=>true,'receipt_sha256'=>hash('sha256',wp_json_encode($receipt)),'source_evidence_sha256'=>$ctx['source_evidence_sha256'],'saved'=>false,'commercially_approved'=>false,'checkout_ready'=>false];
     }
+    /** The existing internal guide policy supplies the total trip cost; sign its exact reviewed service schedule. */
+    public static function guideReceiptReview(int $tour,int $tier,string $departure,int $adults,string $nationality,array $receipt,bool $request=false):array|WP_Error {
+        if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('guide_receipt_forbidden');
+        $guard=MAD4B_Package_Stage_Rate_Guard_V1::class;$g=MAD4B_Generic_Cost_Composition_V1::class;$provider=MAD4B_Guide_Service_Composition_V1::class;
+        if(!is_callable([$guard,'canonicalTier'])||!is_callable([$g,'nativeGuideEvidence'])||!is_callable([$provider,'saved']))return new WP_Error('guide_receipt_provider_missing');
+        $language=$receipt['guide_language_id']??null;$count=$receipt['guide_count']??null;
+        if($guard::canonicalTour($tour)!==$tour||$guard::canonicalTier($tier)!==$tier||!$guard::applies($tour)||$tier<1||!self::receiptDate($departure)||!in_array($adults,[1,2,3],true)||!preg_match('/^[A-Z]{2}$/D',$nationality)||!is_int($language)||$language<1||!is_int($count)||$count<1||$count>30||($request&&array_key_exists('commercial_approval',$receipt)))return new WP_Error('guide_receipt_scope_invalid');
+        $stage='guide-'.$language.'-'.$count;
+        $source=$provider::source($tour,0);if(is_wp_error($source))return $source;
+        $record=$provider::saved($source);if(is_wp_error($record))return $record;
+        $native=$g::nativeGuideEvidence($tour,$language,$count);if(is_wp_error($native))return $native;
+        if(($native['status']??null)!=='native_internal_cost_verified'||$native['source_hash']!==($source['source_hash']??null)||$native['source_revision']!==($record['revision']??null)||!is_array($source['days']??null)||!is_array($record['statuses']??null)||($source['program_id']??0)!==0)return new WP_Error('guide_receipt_native_scope_unqualified');
+        $dates=[];$full=0;$half=0;
+        foreach($source['days'] as $key=>$day){
+            $state=$record['statuses'][$key]??null;
+            if(!in_array($state,['full_day','half_day','optional','none','not_required'],true))return new WP_Error('guide_receipt_days_unreviewed');
+            if(!in_array($state,['full_day','half_day'],true))continue;
+            $date=MAD4B_Entrance_Source_Rates_V1::serviceDate($departure,$day);
+            if(!$date||isset($dates[$date]))return new WP_Error('guide_receipt_service_date_invalid');
+            $dates[$date]=$state;
+            if($state==='full_day')$full++;else $half++;
+        }
+        ksort($dates);$serviceDates=array_keys($dates);$factor=$record['half_day_factor']??null;
+        if(!$serviceDates||($half&&(!is_numeric($factor)||(float)$factor<=0||(float)$factor>1))||abs($full+$half*(float)($factor??0)-(float)$native['effective_guide_days'])>0.000001)return new WP_Error('guide_receipt_schedule_cost_mismatch');
+        $ctx=['tour_id'=>$tour,'stage_key'=>$stage,'kind'=>'guide_service','currency'=>'EGP','service_date'=>$serviceDates[0],'last_service_date'=>end($serviceDates),'adults'=>$adults,'children'=>0,'infants'=>0,'nationality'=>$nationality,'guide_language_id'=>$language,'guide_count'=>$count,'service_dates'=>$serviceDates,'native_cost_fingerprint'=>$native['cost_fingerprint'],'unit_cost_minor'=>$native['source_total_minor']];
+        $ctx['source_evidence_sha256']=hash('sha256',wp_json_encode([$tier,$departure,$source,$record,$native,$dates]));
+        $gate=MAD4B_Package_Cost_Receipt_Gate_V1::class;$validation=$gate::validate($receipt,$ctx);
+        if($request){
+            if($validation['blockers']!==['receipt_signed_authority_unverified'])return new WP_Error('guide_receipt_source_unqualified','Original guide receipt validation failed',['blockers'=>$validation['blockers']]);
+            $env=$gate::unsignedApprovalEnvelope($receipt,$ctx);if(is_wp_error($env))return $env;
+            return ['contract'=>'mad4b.commercial-receipt-signing-request.v1','envelope'=>$env,'saved'=>false,'receipt_verified'=>false,'commercially_approved'=>false,'checkout_ready'=>false];
+        }
+        if(!$validation['qualified'])return new WP_Error('guide_receipt_source_unqualified','Original guide receipt validation failed',['blockers'=>$validation['blockers']]);
+        return ['contract'=>'mad4b.guide-receipt-review.v1','stage_key'=>$stage,'service_date'=>$ctx['service_date'],'currency'=>'EGP','basis'=>'per_trip','unit_cost_minor'=>$ctx['unit_cost_minor'],'quantity'=>1,'source_total_minor'=>$ctx['unit_cost_minor'],'receipt_verified'=>true,'receipt_sha256'=>hash('sha256',wp_json_encode($receipt)),'source_evidence_sha256'=>$ctx['source_evidence_sha256'],'saved'=>false,'commercially_approved'=>false,'checkout_ready'=>false];
+    }
     private static function dailyReceiptReview(int $tour,int $tier,string $departure,int $adults,string $nationality,array $receipt):array|WP_Error {
+        if(($receipt['kind']??null)==='guide_service')return self::guideReceiptReview($tour,$tier,$departure,$adults,$nationality,$receipt);
         return ($receipt['kind']??null)==='daily_service'?self::dailyServiceReceiptReview($tour,$tier,$departure,$adults,$nationality,$receipt):self::entranceReceiptReview($tour,$tier,$departure,$adults,$nationality,$receipt);
     }
     private static function entranceReceiptSlot(int $tour,int $tier,string $departure,int $adults,string $nationality,string $stage,string $kind='entrance_admission'):string {
@@ -410,7 +446,7 @@ final class MAD4B_Package_Supplier_Admission_V1 {
     }
     public static function verifiedEntranceReceiptReadback(int $tour,int $tier,string $departure,int $adults,string $nationality,string $stage,string $kind='entrance_admission'):array|WP_Error {
         if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||!class_exists('MAD4B_Daily_Cost_Components_V1',false))return new WP_Error('entrance_receipt_readback_forbidden');
-        if(!in_array($kind,['entrance_admission','daily_service'],true))return new WP_Error('daily_receipt_kind_invalid');
+        if(!in_array($kind,['entrance_admission','daily_service','guide_service'],true))return new WP_Error('daily_receipt_kind_invalid');
         $slot=self::entranceReceiptSlot($tour,$tier,$departure,$adults,$nationality,$stage,$kind);
         $rows=get_post_meta($tour,$slot,false);
         if(count($rows)!==1||!is_array($rows[0])||($rows[0]['stage_key']??null)!==$stage||($rows[0]['kind']??null)!==$kind)return new WP_Error('entrance_receipt_missing_or_ambiguous');

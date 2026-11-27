@@ -549,10 +549,11 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
         if(!in_array($action,['prepare_request','preview_signed','apply_signed'],true)||!is_string($raw)||strlen($raw)>65536||!is_string($tier)||!preg_match('/^[1-9][0-9]*$/D',$tier)||!is_string($date)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)||!is_string($stage)||!preg_match('/^[a-z0-9_-]{1,80}$/D',$stage))return new WP_Error('cost_receipt_review_input_invalid');
         $tid=filter_var($tier,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$receipt=json_decode($raw,true,32);
         if(!$tid||json_last_error()!==JSON_ERROR_NONE||!is_array($receipt)||array_is_list($receipt)||($receipt['tour_id']??null)!==$id||($receipt['stage_key']??null)!==$stage)return new WP_Error('cost_receipt_review_input_invalid');
-        if(in_array($receipt['kind']??null,['entrance_admission','daily_service'],true)){
+        if(in_array($receipt['kind']??null,['entrance_admission','daily_service','guide_service'],true)){
             foreach(['entranceReceiptReview','entranceReceiptIntakePreview','entranceReceiptIntakeApply'] as $method)if(!is_callable([$owner,$method]))return new WP_Error('cost_entrance_receipt_provider_missing');
             $adults=$receipt['occupancy']['adults']??null;$nat=$receipt['nationality']??null;
             if(!is_int($adults)||!is_string($nat))return new WP_Error('cost_entrance_receipt_input_invalid');
+            if($action==='prepare_request'&&$receipt['kind']==='guide_service')return $owner::guideReceiptReview($id,$tid,$date,$adults,$nat,$receipt,true);
             if($action==='prepare_request')return ($receipt['kind']==='daily_service')?$owner::dailyServiceReceiptReview($id,$tid,$date,$adults,$nat,$receipt,true):$owner::entranceReceiptReview($id,$tid,$date,$adults,$nat,$receipt,true);
             if($action==='preview_signed')return $owner::entranceReceiptIntakePreview($id,$tid,$date,$adults,$nat,$receipt);
             $expected=$input['receipt_preview_sha256']??null;
