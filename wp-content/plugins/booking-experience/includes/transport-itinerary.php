@@ -98,7 +98,19 @@ function transport_itinerary_data($transport_id){
  // keep explicit product origin/destination and flag the mismatch.
  $routeOk=(!$from||!$stops||($from['code']?:$from['name'])===($stops[0]['station']['code']?:$first))&&
   (!$to||!$stops||($to['code']?:$to['name'])===($stops[count($stops)-1]['station']['code']?:$last));
+ // Expose the shared native geographic identity without replacing a service's
+ // own scheduled stops, segment endpoints or commercial availability.
+ $lineRefs=[];$lineStatus='registry_unavailable';
+ if(class_exists('MAD4B_Geographic_Route_Registry_V1',false)){
+  $related=\MAD4B_Geographic_Route_Registry_V1::transportation_lines($id);
+  if(is_wp_error($related))$lineStatus=$related->get_error_code();
+  else{
+   $lineStatus=$related?'native_lines_resolved':'no_native_line_reference';
+   foreach($related as $r)$lineRefs[]=['line_id'=>$r['line_id'],'canonical_line_id'=>$r['canonical_line_id'],'mode'=>$r['mode'],'point_count'=>count($r['points']),'intermediate_stops_known'=>$r['intermediate_stops_known']];
+  }
+ }
  return ['transport_id'=>$id,'mode'=>$mode,'from'=>$from,'to'=>$to,'stops'=>$stops,
+  'geographic_line_refs'=>$lineRefs,'geographic_line_status'=>$lineStatus,
   'source'=>$source,'direction_consistent'=>$routeOk,
   'identifier'=>$mode==='rail'?(string)get_post_meta($id,'trans_train_number',true):
     ($mode==='air'?(string)get_post_meta($id,'trans_flight_number',true):''),

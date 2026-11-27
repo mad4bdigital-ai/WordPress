@@ -1,0 +1,39 @@
+<?php
+define('ABSPATH',__DIR__);
+class WP_Error{public function __construct(public string $code){} public function get_error_code(){return $this->code;}}
+class WP_Term{public function __construct(public string $name){}}
+function add_shortcode(...$a){} function add_action(...$a){} function absint($v){return abs((int)$v);} function wp_strip_all_tags($v){return strip_tags($v);}
+function is_wp_error($v){return $v instanceof WP_Error;}
+function get_post_type($id){return $GLOBALS['types'][$id]??false;}
+function get_post_status($id){return $GLOBALS['status'][$id]??'publish';}
+function get_post_meta($id,$key,$single){return $GLOBALS['meta'][$id][$key]??'';}
+function get_term($id,$type){return $type==='destinations'&&$id===100?new WP_Term('Cairo'):null;}
+function get_term_meta($id,$field,$single){return '30.1,31.2';}
+function get_the_title($id){return 'Point '.$id;}
+function apply_filters($tag,$id,...$args){return $GLOBALS['translations'][$id]??$id;}
+function wp_get_object_terms($id,$tax,$args){return [100];}
+function ck($ok,$name){if(!$ok)throw new RuntimeException($name);echo 'PASS '.$name.PHP_EOL;}
+require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-geographic-route-registry-v1.php';
+$c=MAD4B_Geographic_Route_Registry_V1::class;
+$types=[1=>'stations',2=>'stations',3=>'stations',4=>'properties',5=>'tours-and-activities',10=>'train_line',11=>'shared-vehicle-lines',12=>'transportations',13=>'train_line',14=>'stations'];$translations=[13=>10,14=>1];$status=[];
+$meta=[1=>['station_map_location'=>'30,31'],4=>['property_map'=>'29,32'],5=>['tour_origin_address_lat'=>'30','tour_origin_address_lng'=>'31','tour_origin_location_term'=>'100'],10=>['train_line_from_station'=>'1','train_line_to_station'=>'3','train_line_stops'=>[['station_id'=>[2],'sort_num'=>2]]],11=>['shared-vehicle-line_from_station'=>'1','shared-vehicle-line_to_station'=>'4'],12=>['trans_train_line_id'=>'10'],13=>['train_line_from_station'=>'14','train_line_to_station'=>'3']];
+ck($c::point(['kind'=>'destination','id'=>100])['coordinates']['longitude']===31.2,'native destination');
+ck($c::point(['kind'=>'property','id'=>4])['coordinates']['latitude']===29.0,'native property');
+ck($c::point(['kind'=>'tour_origin','id'=>5])['destination_term_ids']===[100],'native tour origin');
+ck($c::point(['kind'=>'station','id'=>14])['identity']==='station:1','canonical translated station');
+ck($c::coordinates('91,31')===null&&$c::coordinates('address only')===null,'invalid or missing coordinates not fabricated');
+$r=$c::line(10);ck(array_column($r['points'],'id')===[1,2,3]&&$r['intermediate_stops_known'],'rail line with ordered intermediate stop');
+$r=$c::line(11);ck($r['destination']['kind']==='property'&&!$r['intermediate_stops_known'],'shared vehicle line supports property');
+$r=$c::line(13);ck($r['canonical_line_id']===10&&count($r['points'])===3,'translated line reuses canonical geometry');
+ck($c::segment(10,['kind'=>'station','id'=>2],['kind'=>'station','id'=>3])['points'][0]['id']===2,'forward segment');
+ck(is_wp_error($c::segment(10,['kind'=>'station','id'=>3],['kind'=>'station','id'=>2])),'reverse segment not inferred');
+ck($c::transportation_lines(12)[0]['line_id']===10,'native transport relation');
+$status[11]='draft';ck(is_wp_error($c::line(11)),'draft line not public');
+$meta[10]['train_line_stops']=[['station_id'=>[3],'sort_num'=>1],['station_id'=>[1],'sort_num'=>2]];ck(is_wp_error($c::line(10)),'reversed stop order rejected');
+$meta[13]['train_line_to_station']='2';ck(is_wp_error($c::line(13)),'conflicting translated endpoint rejected');
+
+$meta[10]['train_line_stops']=[];$meta[12]['trans_from_station_id']='1';$meta[12]['trans_to_station_id']='3';
+require dirname(__DIR__,3).'/wp-content/plugins/booking-experience/includes/transport-itinerary.php';
+$r=\BookingExperience\transport_itinerary_data(12);
+ck($r['geographic_line_status']==='native_lines_resolved'&&$r['geographic_line_refs'][0]['canonical_line_id']===10,'existing itinerary exposes canonical line reference');
+ck($r['from']['id']===1&&$r['to']['id']===3&&!$r['checkout_ready']&&!$r['schedule_verified'],'original service endpoints and commercial state preserved');

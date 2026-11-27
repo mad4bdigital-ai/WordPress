@@ -1,0 +1,83 @@
+<?php
+/**
+ * Plugin Name: MAD4B Geographic Route Registry
+ * Description: Shared read model for existing transport lines and native geographic points.
+ * Version: 1.0.0
+ */
+defined('ABSPATH') || exit;
+final class MAD4B_Geographic_Route_Registry_V1 {
+ const CONTRACT='mad4b.geographic-route-registry.v1';
+ const LINES=['train_line'=>['rail','train_line_','trans_train_line_id'],'shared-vehicle-lines'=>['road','shared-vehicle-line_','trans_shared_vehicle_line_id'],'shared-shuttle-lines'=>['road','shared-vehicle-line_','trans_shared_vehicle_line_id']];
+ const POINTS=['station'=>['stations','station_map_location'],'property'=>['properties','property_map'],'tour_origin'=>['tours-and-activities','tour_origin_address'],'destination'=>['destinations','google_location']];
+ private static function id($v):int {return (is_int($v)||is_string($v)&&ctype_digit($v))&&(int)$v>0?(int)$v:0;}
+ private static function canonical(int $id,string $type):int {
+  $en=(int)apply_filters('wpml_object_id',$id,$type,false,'en');
+  return $en?:$id;
+ }
+ public static function coordinates($raw):?array {
+  if(is_string($raw)&&preg_match('/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/D',$raw,$m))$raw=['lat'=>$m[1],'lng'=>$m[2]];
+  if(!is_array($raw)||!is_numeric($raw['lat']??null)||!is_numeric($raw['lng']??null))return null;
+  $lat=(float)$raw['lat'];$lng=(float)$raw['lng'];
+  return is_finite($lat)&&is_finite($lng)&&abs($lat)<=90&&abs($lng)<=180?['latitude'=>$lat,'longitude'=>$lng]:null;
+ }
+ public static function point(array $ref):array|WP_Error {
+  $kind=$ref['kind']??'';$id=self::id($ref['id']??0);
+  if(!is_string($kind)||!isset(self::POINTS[$kind])||!$id)return new WP_Error('geographic_point_reference_invalid');
+  [$type,$field]=self::POINTS[$kind];$isTerm=$kind==='destination';
+  $canonical=self::canonical($id,$type);
+  if($isTerm){
+   $t=get_term($id,$type);$c=get_term($canonical,$type);if(!$t instanceof WP_Term||!$c instanceof WP_Term)return new WP_Error('geographic_destination_missing');
+   $name=$t->name;$raw=get_term_meta($canonical,$field,true);$destinations=[$canonical];
+  }else{
+   if(get_post_type($id)!==$type||get_post_status($id)!=='publish'||get_post_type($canonical)!==$type||get_post_status($canonical)!=='publish')return new WP_Error('geographic_point_not_published');
+   $name=get_the_title($id);$raw=get_post_meta($canonical,$field,true);
+   if($kind==='tour_origin')$raw=['lat'=>get_post_meta($canonical,'tour_origin_address_lat',true),'lng'=>get_post_meta($canonical,'tour_origin_address_lng',true)];
+   $ids=$kind==='tour_origin'?[get_post_meta($canonical,'tour_origin_location_term',true)]:wp_get_object_terms($canonical,'destinations',['fields'=>'ids']);
+   $destinations=[];foreach(is_array($ids)?$ids:[] as $v){$d=self::id($v);if($d&&get_term($d,'destinations') instanceof WP_Term)$destinations[]=self::canonical($d,'destinations');}
+   $destinations=array_values(array_unique($destinations));sort($destinations);
+  }
+  $coords=self::coordinates($raw);
+  return ['kind'=>$kind,'id'=>$id,'canonical_id'=>$canonical,'identity'=>$kind.':'.$canonical,'name'=>(string)$name,'destination_term_ids'=>$destinations,'coordinates'=>$coords,'coordinate_source'=>$field,'coordinate_status'=>$coords?'native_coordinates':'coordinates_not_available'];
+ }
+ private static function legacy_point($raw,string $mode):array|WP_Error {
+  $id=self::id($raw);$type=$id?get_post_type($id):'';
+  $kind=$type==='stations'?'station':($mode==='road'&&$type==='properties'?'property':'');
+  return self::point(['kind'=>$kind,'id'=>$id]);
+ }
+ public static function line(int $id):array|WP_Error {
+  $type=get_post_type($id);if(!isset(self::LINES[$type])||get_post_status($id)!=='publish')return new WP_Error('geographic_line_not_published');
+  [$mode,$prefix]=self::LINES[$type];$canonical=self::canonical($id,$type);
+  if(get_post_type($canonical)!==$type||get_post_status($canonical)!=='publish')return new WP_Error('geographic_line_canonical_missing');
+  $from=self::legacy_point(get_post_meta($id,$prefix.'from_station',true),$mode);$to=self::legacy_point(get_post_meta($id,$prefix.'to_station',true),$mode);
+  if(is_wp_error($from)||is_wp_error($to)||$from['identity']===$to['identity'])return new WP_Error('geographic_line_endpoints_invalid');
+  if($canonical!==$id){
+   $cf=self::legacy_point(get_post_meta($canonical,$prefix.'from_station',true),$mode);$ct=self::legacy_point(get_post_meta($canonical,$prefix.'to_station',true),$mode);
+   if(is_wp_error($cf)||is_wp_error($ct)||$cf['identity']!==$from['identity']||$ct['identity']!==$to['identity'])return new WP_Error('geographic_line_translation_endpoint_conflict');
+  }
+  $raw=get_post_meta($canonical,$prefix.'stops',true);if($raw===''||$raw===null)$raw=[];
+  if(!is_array($raw)||count($raw)>100)return new WP_Error('geographic_line_stops_invalid');
+  $stops=[];$seen=[];
+  foreach($raw as $row){
+   if(!is_array($row))return new WP_Error('geographic_line_stop_invalid');
+   $n=filter_var($row['sort_num']??null,FILTER_VALIDATE_INT);$ids=$row['station_id']??[];$ids=is_array($ids)?$ids:[$ids];
+   if($n===false||$n<0||$n>1000||isset($seen[$n])||count($ids)!==1)return new WP_Error('geographic_line_stop_order_ambiguous');
+   $p=self::legacy_point(reset($ids),$mode);if(is_wp_error($p))return $p;$stops[$n]=$p;$seen[$n]=true;
+  }
+  ksort($stops);$points=array_values($stops);
+  if(!$points||$points[0]['identity']!==$from['identity'])array_unshift($points,$from);
+  if($points[count($points)-1]['identity']!==$to['identity'])$points[]=$to;
+  $keys=array_column($points,'identity');if(count(array_unique($keys))!==count($keys))return new WP_Error('geographic_line_direction_or_stop_ambiguous');
+  return ['contract'=>self::CONTRACT,'line_id'=>$id,'canonical_line_id'=>$canonical,'post_type'=>$type,'mode'=>$mode,'origin'=>$from,'destination'=>$to,'points'=>$points,'intermediate_stops_known'=>count($points)>2,'identity'=>'line:'.$type.':'.$canonical,'commercial_ready'=>false,'schedule_verified'=>false];
+ }
+ public static function segment(int $line,array $from,array $to):array|WP_Error {
+  $r=self::line($line);if(is_wp_error($r))return $r;$a=self::point($from);$b=self::point($to);if(is_wp_error($a)||is_wp_error($b))return new WP_Error('geographic_segment_point_invalid');
+  $keys=array_column($r['points'],'identity');$start=array_search($a['identity'],$keys,true);$end=array_search($b['identity'],$keys,true);
+  if($start===false||$end===false||$start>=$end)return new WP_Error('geographic_segment_direction_not_matched');
+  return ['line_id'=>$line,'canonical_line_id'=>$r['canonical_line_id'],'mode'=>$r['mode'],'origin'=>$a,'destination'=>$b,'points'=>array_slice($r['points'],$start,$end-$start+1),'commercial_ready'=>false];
+ }
+ public static function transportation_lines(int $id):array|WP_Error {
+  if(get_post_type($id)!=='transportations'||get_post_status($id)!=='publish')return new WP_Error('geographic_transportation_not_published');
+  $out=[];foreach(array_unique(array_column(self::LINES,2)) as $field){$raw=get_post_meta($id,$field,true);if($raw===''||$raw===null||$raw==='0')continue;$line=self::id($raw);if(!$line)return new WP_Error('geographic_transportation_line_reference_invalid');$r=self::line($line);if(is_wp_error($r))return $r;if(self::LINES[$r['post_type']][2]!==$field)return new WP_Error('geographic_transportation_line_mode_mismatch');$out[]=$r;}
+  return $out;
+ }
+}
