@@ -34,6 +34,15 @@ registration_assert( in_array( 'MAD4B_SCP_Core_Content_Modeling_Adapter', $appro
 registration_assert( count( $approved ) >= 18,
     'Reviewed policy retains built-in default adapters even when not loaded in this fixture' );
 $registry->register_defaults();
+$recert = new MAD4B_SCP_Provider_Behavioral_Recertification_Adapter();
+registration_assert( in_array( get_class( $recert ), MAD4B_SCP_Adapter_Registry::bundled_adapter_classes(), true )
+    && in_array( get_class( $recert ), $approved, true ), 'Original recertification adapter is source-reviewed bundled class' );
+registration_assert( $registry->register( $recert ), 'Exact internal recertification adapter passes original registry admission' );
+registration_assert( $registry->get( 'provider-behavioral-recertification' ) === $recert, 'Exact adapter identity registered' );
+$recert_names = $recert->ability_names();
+registration_assert( $recert_names['write'] === array('mad4b/provider-behavioral-recertify')
+    && !$recert_names['read'] && !$recert_names['content'] && !$recert_names['admin'], 'Only original governed wrapper is projected' );
+
 registration_assert( in_array( 'mad4b/adapter-candidates', $registry->ability_names( 'read' ), true ),
     'Quarantined candidate inventory is discoverable via the canonical read plane' );
 registration_assert( in_array( 'mad4b/plugin-capability-graph', $registry->ability_names( 'read' ), true ),
