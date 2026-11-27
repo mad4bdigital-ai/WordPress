@@ -42,6 +42,21 @@ final class MAD4B_Release_Source_Admission {
         return array('type'=>$kind,'reference'=>$ref);
     }
     public static function can_read() {return current_user_can('manage_options');}
+    // Re-selecting the same nonauthorizing request is a read/reuse action.
+    // An explicit refresh or changed source/identity creates a new request.
+    public static function selection_request($current,$next,$refresh=false) {
+        if(!$refresh && is_array($current) && is_array($next)
+           && is_int($current['requested_at']??null) && $current['requested_at']>0
+           && $current['requested_at']<=($next['requested_at']??0)
+           && ($current['contract']??null)==='mad4b.release-source-request.v1'
+           && ($current['authorizing']??null)===false) {
+            $same=true;
+            foreach(array('type','reference','site_uuid','profile_digest','requested_by','contract','authorizing') as $k)
+                if(!array_key_exists($k,$current)||!array_key_exists($k,$next)||$current[$k]!==$next[$k]){$same=false;break;}
+            if($same)return $current;
+        }
+        return $next;
+    }
     public static function handle_request() {
         if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||!self::can_read() || !current_user_can('update_plugins')
            || !class_exists('MAD4B_SCP_Site_Profile')
@@ -62,7 +77,10 @@ final class MAD4B_Release_Source_Admission {
         $v['requested_at']=time();
         $v['contract']='mad4b.release-source-request.v1';
         $v['authorizing']=false;
-        update_option(self::OPTION,$v,false);
+        $current=self::request();
+        $refresh=isset($_POST['refresh_preflight']) && $_POST['refresh_preflight']==='1';
+        $next=self::selection_request($current,$v,$refresh);
+        if($next!==$current)update_option(self::OPTION,$next,false);
         wp_safe_redirect(admin_url('admin.php?page=mad4b-runtime-components&tab=maintenance#mad4b-release-source-selector'));
         exit;
     }
@@ -467,7 +485,7 @@ final class MAD4B_Release_Source_Admission {
         if(!self::can_read())return;
         $r=self::request();$type=(string)($r['type']??'');$ref=(string)($r['reference']??'');
         echo '<section id="mad4b-release-source-selector" class="mad4b-scp-panel"><h3>Release Source &amp; Reconciliation Preflight</h3>';
-        echo '<p>Choose the source to inspect. The host must independently reconcile and sign the exact source/target. Selection never installs code or issues a grant.</p>';
+        echo '<p>Choose the source to inspect. Selecting the same source keeps its existing request. Reconciliation is automatic; independent signed proof is required for release review, not source inspection.</p>';
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
         echo '<input type="hidden" name="action" value="'.esc_attr(self::ACTION).'">';
         wp_nonce_field(self::ACTION);
@@ -479,7 +497,7 @@ final class MAD4B_Release_Source_Admission {
         echo '<datalist id="mad4b-source-local-branches">';
         foreach($catalog['branches'] as $branch)echo '<option value="'.esc_attr($branch['reference']).'" label="'.esc_attr(substr($branch['head'],0,10)).'"></option>';
         echo '</datalist><p class="description" data-source-branch-feedback>'.esc_html($catalog['state']==='CURRENT_BRANCH_CATALOG'?count($catalog['branches']).' local branches discovered.':'Branch discovery unavailable; enter an exact branch manually.').'</p>';
-        if(current_user_can('update_plugins'))echo '<button type="submit" class="button button-secondary">Select &amp; request preflight</button>';
+        if(current_user_can('update_plugins'))echo '<button type="submit" class="button button-primary">Select source</button> <button type="submit" name="refresh_preflight" value="1" class="button button-secondary">Request fresh reconciliation</button>';
         echo '</form>';
         $view=self::presentation_status();
         echo '<div data-mad4b-source-status data-url="'.esc_url(rest_url('mad4b-source-preflight/v1/status')).'" data-nonce="'.esc_attr(wp_create_nonce('wp_rest')).'">';

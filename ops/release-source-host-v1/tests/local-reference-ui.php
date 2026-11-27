@@ -19,3 +19,14 @@ $row=['contract'=>'mad4b.source-component-review.v1','observation_only'=>true,'a
 $view=$c::validate_component_observation($row,'reconciliation',$req,$sha,$now,3,$plan);ck(isset($view['progress'])&&$view['progress']['unchanged']===1,'exact progress projection accepted');
 $row['progress']['unchanged']=2;$view=$c::validate_component_observation($row,'reconciliation',$req,$sha,$now,3,$plan);ck(!isset($view['progress'])&&$view['total']===3,'inconsistent progress omitted without hiding conflicts');
 $row['progress']['unchanged']=1;$row['progress']['authorizing']=true;$view=$c::validate_component_observation($row,'reconciliation',$req,$sha,$now,3,$plan);ck(!isset($view['progress'])&&$view['total']===3,'authorizing progress omitted');
+
+// A nonauthorizing selection is idempotent; explicit refresh remains available.
+$selection=['type'=>'local_integration','reference'=>'fix/fixture','site_uuid'=>'fixture','profile_digest'=>'fixture-profile','requested_by'=>1,'requested_at'=>100,'contract'=>'mad4b.release-source-request.v1','authorizing'=>false];
+$next=$selection;$next['requested_at']=200;
+ck($c::selection_request($selection,$next)===$selection,'same selection preserves exact request and timestamp');
+ck($c::selection_request($selection,$next,true)===$next,'explicit refresh creates new request');
+foreach(['reference'=>'fix/other','profile_digest'=>'changed','site_uuid'=>'other','requested_by'=>2,'type'=>'github_candidate'] as $key=>$value){
+ $changed=$next;$changed[$key]=$value;ck($c::selection_request($selection,$changed)===$changed,'changed '.$key.' requires new request');
+}
+$bad=$selection;$bad['authorizing']=true;ck($c::selection_request($bad,$next)===$next,'invalid request not reused');
+$bad=$selection;$bad['requested_at']=300;ck($c::selection_request($bad,$next)===$next,'future request not reused');
