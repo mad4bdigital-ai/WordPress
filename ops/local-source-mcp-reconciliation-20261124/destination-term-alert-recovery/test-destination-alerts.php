@@ -1,0 +1,11 @@
+<?php
+define('ABSPATH',__DIR__);define('ARRAY_A','ARRAY_A');
+function add_filter($hook,$callback,$priority,$args){$GLOBALS['hook']=[$hook,$callback,$priority,$args];}
+function home_url($path){return 'https://fixture.invalid/';}function wp_parse_url($s,$part=-1){return parse_url($s,$part);}function taxonomy_exists($t){return $t==='destinations';}function apply_filters($h,$v,...$args){return $v;}function get_term($id,$t){return (object)['term_id'=>$id];}function is_wp_error($x){return false;}function wp_json_encode($x){return json_encode($x);}function get_current_blog_id(){return 1;}
+class MAD4B_SCP_Site_Profile{static function site_uuid(){return 'fixture';}}
+class FixtureDB{public $termmeta='termmeta',$term_taxonomy='term_taxonomy',$last_error='',$rows=[];function prepare($sql,...$args){return $sql;}function get_results($q,$m){if(!str_starts_with($q,'SELECT'))throw new RuntimeException('unexpected mutation');return $this->rows;}}
+$wpdb=new FixtureDB();require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-destination-term-alerts.php';
+function ck($v,$msg){if(!$v)throw new RuntimeException($msg);echo "PASS $msg\n";}
+$c=MAD4B_Destination_Term_Alerts_V1::class;ck($GLOBALS['hook']===['mad4b/content_readiness/external_issues',[$c,'external_issues'],30,2],'original hook');
+$wpdb->rows=[['meta_id'=>1,'term_id'=>5,'meta_key'=>'internal_links','meta_value'=>'<a href="https://foreign.invalid/tour">External</a>'],['meta_id'=>2,'term_id'=>5,'meta_key'=>'source_credit','meta_value'=>'<a href="https://foreign.invalid/credit">Credit</a>'],['meta_id'=>3,'term_id'=>5,'meta_key'=>'internal_links','meta_value'=>'<a href="https://fixture.invalid/tour">Local</a>']];
+$r=$c::scan();ck($r['complete']&&count($r['issues'])===1,'external link detected without misclassifying credit or local link');$i=$r['issues'][0];ck($i['code']==='term_external_link_attribution'&&$i['severity']==='high','commercial link severity');ck($i['source_evidence']['automatically_rewritten']===false,'read-only evidence');ck(!$c::can_resolve($i),'active finding not closed');$wpdb->last_error='fixture error';$r=$c::scan();ck(!$r['complete'],'database failure not complete');ck(!$c::can_resolve($i),'incomplete scan cannot close');echo "RESULT=PASS\n";
