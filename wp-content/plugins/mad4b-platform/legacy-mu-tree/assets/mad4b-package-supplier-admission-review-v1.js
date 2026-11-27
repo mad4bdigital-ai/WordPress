@@ -230,6 +230,9 @@ const render=(result,editUrl)=>{
   list.append(li);
  }
  blockers.append(list);output.append(blockers);
+ const presence=result.components?.accommodation?.occupancy_receipt_presence;
+ if(presence){output.append(el('h5','Recorded occupancy receipts (not approval)'));for(const [key,count] of Object.entries(presence.recorded_by_cohort||{}))output.append(el('p',key+': '+count+' / '+presence.expected_stages+' stages'));}
+ if(result.provider_discovery){output.append(el('p','Supplier receipt verifier: '+(result.provider_discovery.supplier_receipt_verifier_registered?'registered, verification required':'missing')));output.append(el('p','Approved price provider: '+(result.provider_discovery.approved_price_provider_registered?'registered, verification required':'missing')));}
  const stages=result.components?.accommodation?.stages||[];
  if(stages.length){
   const heading=el('h5','Stay / cruise stages');

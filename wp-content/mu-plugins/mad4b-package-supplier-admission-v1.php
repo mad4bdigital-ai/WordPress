@@ -114,10 +114,40 @@ final class MAD4B_Package_Supplier_Admission_V1 {
             ],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).';','before');
     }
 
+    /** Exact source-plan reconciliation. No inferred nights or stale saved stages. */
+    public static function sourceStages(int $tour,$plan,$links):array|WP_Error {
+        if(!is_array($plan)||!is_array($plan['stages']??null)||!is_array($links)||($links['schema']??null)!=='mad4b.package-stay-unit-program-bindings.v1'||(int)($links['tour_id']??0)!==$tour||!is_array($links['bindings']??null))return new WP_Error('stay_program_binding_missing');
+        $digest=hash('sha256',wp_json_encode($plan,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+        if(!is_string($links['source_plan_sha256']??null)||!hash_equals($digest,$links['source_plan_sha256']))return new WP_Error('stay_source_plan_binding_stale');
+        if(!$plan['stages']||count($plan['stages'])>40||count($links['bindings'])!==count($plan['stages']))return new WP_Error('stay_source_stage_coverage_invalid');
+        $byKey=[];foreach($links['bindings'] as $binding){$key=$binding['stage_key']??null;if(!is_string($key)||$key===''||isset($byKey[$key]))return new WP_Error('stay_source_stage_coverage_invalid');$byKey[$key]=$binding;}
+        $out=[];$next=1;
+        foreach($plan['stages'] as $stage){$key=$stage['stage_key']??null;$kind=$stage['lodging_kind']??null;$start=(int)($stage['source_day_start']??0);$nights=(int)($stage['nights']??0);
+            if(!is_string($key)||!isset($byKey[$key])||!in_array($kind,['hotel','resort','cruise','sleeper_train'],true)||$start!==$next||$nights<1||$nights>30)return new WP_Error('stay_source_stage_coverage_invalid');
+            $binding=$byKey[$key];unset($byKey[$key]);
+            if(($binding['lodging_kind']??null)!==$kind||(int)($binding['source_day_start']??0)!==$start||(int)($binding['nights']??0)!==$nights)return new WP_Error('stay_source_stage_binding_mismatch');
+            $out[]=array_replace($binding,['source_day_start'=>$start,'nights'=>$nights]);$next+=$nights;
+        }
+        if($byKey||$next!==(int)($plan['tour_days']??0)||$next-1!==(int)($plan['tour_nights']??0))return new WP_Error('stay_source_stage_coverage_invalid');
+        return $out;
+    }
+    /** Optional receipt collection in the existing stage binding. Never infer another occupancy's cost. */
+    public static function occupancyReceipt(array $stage,int $adults,int $children,int $infants):array|WP_Error {
+        $key=$adults.':'.$children.':'.$infants;
+        if(array_key_exists('supplier_cost_receipts_by_occupancy',$stage)){
+            $rows=$stage['supplier_cost_receipts_by_occupancy'];
+            if(!is_array($rows)||count($rows)>100)return new WP_Error('stay_occupancy_receipt_collection_invalid');
+            foreach($rows as $id=>$receipt){if(!is_string($id)||!preg_match('/^[1-9][0-9]*:[0-9]+:[0-9]+$/D',$id)||!is_array($receipt)||!is_array($receipt['occupancy']??null))return new WP_Error('stay_occupancy_receipt_collection_invalid');$o=$receipt['occupancy'];foreach(['adults','children','infants'] as $f)if(!is_int($o[$f]??null)||$o[$f]<0)return new WP_Error('stay_occupancy_receipt_collection_invalid');if($id!==$o['adults'].':'.$o['children'].':'.$o['infants'])return new WP_Error('stay_occupancy_receipt_collection_invalid');}
+            if(isset($rows[$key]))return $rows[$key];
+        }
+        $receipt=$stage['supplier_cost_receipt']??null;
+        if(is_array($receipt)&&($receipt['occupancy']['adults']??null)===$adults&&($receipt['occupancy']['children']??null)===$children&&($receipt['occupancy']['infants']??null)===$infants)return $receipt;
+        return new WP_Error('stay_occupancy_receipt_missing');
+    }
     public static function inspect(int $tour,string $date,string $currency='EGP',
         int $adults=2,int $children=0,int $infants=0):array|WP_Error {
         if(!current_user_can('commerce_manage_pricing')||
-            !current_user_can('manage_woocommerce'))
+            !current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour))
             return new WP_Error('package_admission_forbidden');
         if(get_post_type($tour)!=='tours-and-activities' ||
             get_post_status($tour)!=='publish')
@@ -132,15 +162,11 @@ final class MAD4B_Package_Supplier_Admission_V1 {
         $add=static function(string $code)use(&$blockers):void{$blockers[$code]=$code;};
 
         $links=get_post_meta($tour,self::LINK_META,true);
-        $validLink=is_array($links) &&
-            (int)($links['tour_id']??0)===$tour &&
-            (string)($links['schema']??'')!=='';
-        $stages=$validLink && is_array($links['bindings']??null)
-            ?$links['bindings']:[];
-        $roomStages=[];
-        if(!$stages)$add('stay_program_binding_missing');
-        if($validLink && ($links['checkout_ready']??false)!==false)
-            $add('stay_link_checkout_state_unexpected');
+        $plan=get_post_meta($tour,'_mad4b_package_accommodation_source_plan_v1',true);
+        $stages=self::sourceStages($tour,$plan,$links);$roomStages=[];
+        if(is_wp_error($stages)){$add($stages->get_error_code());$stages=[];}
+        if(is_array($links)&&($links['checkout_ready']??false)!==false){$add('stay_link_checkout_state_unexpected');$stages=[];}
+        $cohortCounts=['single'=>0,'double'=>0,'triple'=>0];
         foreach(array_slice($stages,0,40) as $stage) {
             if(!is_array($stage))continue;
             $kind=(string)($stage['lodging_kind']??'');
@@ -159,7 +185,11 @@ final class MAD4B_Package_Supplier_Admission_V1 {
             $dateObj=DateTimeImmutable::createFromFormat('!Y-m-d',$date,new DateTimeZone('UTC'));
             $stageDate=$dateObj&&$startDay>0?$dateObj->modify('+'.($startDay-1).' days'):null;
             $lastDate=$stageDate&&$nights>0?$stageDate->modify('+'.($nights-1).' days'):null;
-            $receipt=$stage['supplier_cost_receipt']??null;
+            foreach(['single'=>1,'double'=>2,'triple'=>3] as $cohort=>$count)if(!is_wp_error(self::occupancyReceipt($stage,$count,0,0)))$cohortCounts[$cohort]++;
+            $receipt=self::occupancyReceipt($stage,$adults,$children,$infants);
+            if(is_wp_error($receipt)){$add($receipt->get_error_code());$receipt=null;}
+            // The original supplier resolver must see the exact selected receipt's rate, not another cohort's rate.
+            $stage['supplier_cost_receipt']=$receipt;
             $supplier=class_exists('MAD4B_Package_Company_Supplier_V1',false)
                 ?MAD4B_Package_Company_Supplier_V1::resolve($tour,$stage,$stage)
                 :['identity_resolved'=>false,'supplier_mode'=>'unresolved',
@@ -229,6 +259,7 @@ final class MAD4B_Package_Supplier_Admission_V1 {
             'source'=>self::LINK_META,'binding_count'=>count($roomStages),
             'supplier_fallback_policy'=>'self_if_no_explicit_external_assignment',
             'stages'=>$roomStages,'source_is_editorial'=>true,
+            'occupancy_receipt_presence'=>['expected_stages'=>count($stages),'recorded_by_cohort'=>$cohortCounts,'authority_verified_for_all_cohorts'=>false],
             'cost_qualified'=>false,
         ];
 
@@ -286,11 +317,15 @@ final class MAD4B_Package_Supplier_Admission_V1 {
             $add('child_infant_component_costs_not_certified');
         if($currency!=='EGP')$add('certified_fx_receipt_missing');
         $add('company_margin_tax_source_unapproved');
+        $providers=['supplier_receipt_verifier_registered'=>has_filter('mad4b/package-cost-receipt/verify-authority')!==false,'approved_price_provider_registered'=>has_filter('mad4b/package_rate_generator/approved_price')!==false];
+        if(!$providers['supplier_receipt_verifier_registered'])$add('supplier_receipt_authority_provider_missing');
+        if(!$providers['approved_price_provider_registered'])$add('approved_price_composition_provider_missing');
+
         return [
             'contract'=>self::CONTRACT,
             'tour_id'=>$tour,'date'=>$date,'currency'=>$currency,
             'occupancy'=>['adults'=>$adults,'children'=>$children,'infants'=>$infants],
-            'components'=>$report,'blockers'=>array_values($blockers),
+            'components'=>$report,'blockers'=>array_values($blockers),'provider_discovery'=>$providers,
             'source_state'=>'native_sources_reviewed_not_cost_qualified',
             'total_cost_minor'=>null,
             'rate_generation_ready'=>false,'checkout_ready'=>false,
