@@ -63,3 +63,26 @@ foreach([['site_uuid'=>'other'],['observed_epoch'=>time()-3601],['authorizing'=>
  $GLOBALS['authority_fixture_options'][$store]=['example:production'=>['external_native_principal_observation'=>array_replace($ext,$bad)]];
  ck($c::authority_mode_assessment('example','production',$remote)['target_native_provider_inventory']===null,'reject external mismatch '.array_key_first($bad));
 }
+$routes=$c::native_operation_routes(null);
+ck($routes['operation_count']===0&&!$routes['authorizing'],'no route without target observation');
+$native=array_replace($inventory,['provider_loaded'=>true,'registry_available'=>true,'principal_mode'=>'delegated_user',
+ 'registered_abilities'=>['media/set-featured','seo/update-meta'],'unobserved_abilities'=>['seo/update-meta','mad4b/content-job-create']]);
+$routes=$c::native_operation_routes($native);
+ck($routes['operation_count']===3&&$routes['candidate_count']===1,'exact registered ability only; conflicts remain unobserved');
+foreach($routes['operations'] as $op)ck(!$op['execution_authorized']&&!$op['host_intent_equivalence_inferred']&&!$op['automatic_fallback_after_denial'],'no execution or broad host intent inferred');
+foreach([['principal_mode'=>'independent_nhi'],['registry_available'=>false],['provider_loaded'=>false]] as $change)
+ ck($c::native_operation_routes(array_replace($native,$change))['candidate_count']===0,'inactive native route '.array_key_first($change));
+$GLOBALS['authority_fixture_options'][$store]=['example:production'=>['external_native_principal_observation'=>array_replace($ext,['inventory'=>$native])]];
+$x=$c::authority_mode_assessment('example','production',$remote);
+ck($x['native_operation_routes']['candidate_count']===1,'route uses exact remote provider');
+class MAD4B_Company_Portfolio_Manager_V1{static function staging(){return true;}}
+class MAD4B_Company_Environment_Registry_V2{
+ static function target($c,$e){return $GLOBALS['fixture_operation_target'];}
+}
+function wp_is_uuid($s){return (bool)preg_match('/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D',$s);}
+function is_wp_error($r){return $r instanceof WP_Error;}
+$GLOBALS['fixture_operation_target']=$remote+['company_id'=>'example'];
+require dirname(__DIR__).'/includes/class-mad4b-company-reconcile-operation-readiness.php';
+$readiness=MAD4B_Company_Reconcile_Operation_Readiness_V1::inspect('example','production',$remote['site_uuid']);
+ck($readiness['ready_operation_count']===0&&$readiness['native_wordpress_routes']['candidate_count']===1,'missing host executor does not hide native route candidates');
+ck($readiness['operation_count']===5&&$readiness['native_wordpress_route_count']===3&&!$readiness['execution_authorized_by_this_report'],'separate original host and native ability matrices');

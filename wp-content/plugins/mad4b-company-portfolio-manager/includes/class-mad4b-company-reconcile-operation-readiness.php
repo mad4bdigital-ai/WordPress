@@ -16,9 +16,8 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
    !in_array($environment,['production','staging'],true)||
    ($expectedSite!==''&&!wp_is_uuid($expectedSite)))
    return new WP_Error('invalid_company_scope','Invalid company scope',['status'=>422]);
-  if(!class_exists('MAD4B_Company_Environment_Registry_V2',false)||
-   !class_exists('MAD4B_Company_Native_Write_Executor_V1',false))
-   return new WP_Error('original_provider_unavailable','Original registry or provider is unavailable',['status'=>503]);
+  if(!class_exists('MAD4B_Company_Environment_Registry_V2',false))
+   return new WP_Error('original_provider_unavailable','Original registry is unavailable',['status'=>503]);
   $site=MAD4B_Company_Environment_Registry_V2::target($company,$environment);
   if(!is_array($site)||($site['company_id']??'')!==$company||
    ($site['environment']??'')!==$environment||
@@ -29,7 +28,10 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
    return new WP_Error('target_uuid_mismatch','Exact Site UUID does not match',['status'=>409]);
   $result=[];$ready=0;
   foreach(self::OPERATIONS as $op){
-   $status=MAD4B_Company_Native_Write_Executor_V1::preflight_status($company,$environment,$op);
+   $status=class_exists('MAD4B_Company_Native_Write_Executor_V1',false)
+    ?MAD4B_Company_Native_Write_Executor_V1::preflight_status($company,$environment,$op)
+    :['state'=>'ORIGINAL_HOST_PROVIDER_UNAVAILABLE','site_uuid'=>$uuid,'canonical_origin'=>$site['canonical_origin']??null,
+      'reason'=>'original_host_executor_unavailable','next_stage'=>'RECHECK_PROVIDER_REGISTRATION'];
    if(is_wp_error($status))$status=['state'=>'PROVIDER_PREFLIGHT_ERROR',
      'reason'=>$status->get_error_code(),'next_stage'=>'RECHECK_PROVIDER_REGISTRATION'];
    elseif(!is_array($status))$status=['state'=>'PROVIDER_PREFLIGHT_UNAVAILABLE',
@@ -165,7 +167,14 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
     }
    }
   }
+  $authority=class_exists('MAD4B_Company_Reconcile_Work_Plan_V1',false)
+   ?MAD4B_Company_Reconcile_Work_Plan_V1::authority_mode_assessment($company,$environment,$site):null;
+  $nativeRoutes=$authority['native_operation_routes']??['state'=>'TARGET_PROVIDER_NOT_OBSERVED','operations'=>[],'operation_count'=>0,'authorizing'=>false];
   return [
+   'native_wordpress_routes'=>$nativeRoutes,
+   'native_wordpress_route_count'=>$nativeRoutes['operation_count'],
+   'native_wordpress_observation'=>$authority['target_native_provider_observation']??'NOT_OBSERVED_FOR_EXACT_TARGET',
+   'native_wordpress_routes_are_not_host_intents'=>true,
    'contract'=>self::CONTRACT,'company_code'=>$company,
    'site_uuid'=>$uuid,'environment'=>$environment,
    'canonical_origin'=>$site['canonical_origin']??null,

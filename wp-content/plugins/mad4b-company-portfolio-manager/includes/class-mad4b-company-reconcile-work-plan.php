@@ -215,9 +215,34 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    'central_native_provider_inventory'=>$local?$inventory:null,
    'target_native_provider_inventory'=>$local&&$exact?$inventory:($remote['inventory']??null),
    'target_native_provider_observation'=>$local&&$exact?'EXACT_LOCAL_RUNTIME':($remote['state']??'NOT_OBSERVED_FOR_EXACT_TARGET'),
+   'native_operation_routes'=>self::native_operation_routes($local&&$exact?$inventory:($remote['inventory']??null)),
    'central_principal_mode_is_not_target_policy'=>true,'effective_policy'=>null,
    'provider_readiness'=>'EXACT_TARGET_OBSERVATION_REQUIRED','delegation_status'=>'NOT_VERIFIED',
    'activation_supported'=>false,'authorizing'=>false,'read_only'=>true];
+ }
+ /** Exact Ability names are not equivalent to broad native-host intents. */
+ public static function native_operation_routes(?array $inventory):array {
+  $i=self::native_inventory_projection($inventory);
+  if($i===null)return ['state'=>'TARGET_PROVIDER_NOT_OBSERVED','operations'=>[],'operation_count'=>0,'authorizing'=>false];
+  $registered=array_unique($i['registered_abilities']);
+  $missing=array_unique($i['unobserved_abilities']);
+  $names=array_values(array_unique(array_merge($registered,$missing)));
+  sort($names,SORT_STRING);
+  $rows=[];
+  foreach($names as $name){
+   $present=in_array($name,$registered,true)&&!in_array($name,$missing,true);
+   $candidate=$present&&($i['provider_loaded']??null)===true&&($i['registry_available']??null)===true
+    &&($i['principal_mode']??null)==='delegated_user';
+   $rows[]=['ability_name'=>$name,'provider'=>'wordpress_native_principal',
+    'state'=>$candidate?'TARGET_NATIVE_PROVIDER_CANDIDATE':(!$present?'TARGET_ABILITY_NOT_OBSERVED':'TARGET_NATIVE_MODE_NOT_OBSERVED_ACTIVE'),
+    'route_candidate'=>$candidate?'exact_target_wordpress_ability':null,
+    'target_actor_revalidation_required'=>true,'target_operation_permission_required'=>true,
+    'target_dispatch_and_schema_revalidation_required'=>true,'host_intent_equivalence_inferred'=>false,
+    'execution_authorized'=>false,'automatic_fallback_after_denial'=>false];
+  }
+  return ['state'=>'TARGET_PROVIDER_OBSERVED','operations'=>$rows,'operation_count'=>count($rows),
+   'candidate_count'=>count(array_filter($rows,static fn($r)=>$r['route_candidate']!==null)),
+   'authorizing'=>false];
  }
  /** Reuse the existing host-published inventory, never an execution receipt. */
  private static function exact_host_readback(string $company,string $environment,array $target):?array {
