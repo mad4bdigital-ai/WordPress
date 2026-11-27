@@ -582,6 +582,7 @@ final class MAD4B_SCP_Resource_Registry {
 					'storage_row_identity_sha256'=>self::digest([$id,$table,$fields,$db->schema,$c,(string)$rows[0]['meta_ID']]),
 					'index_sha256'=>self::digest($lockIndex),'core_index_sha256'=>self::digest($coreIndex),
                     'core_shadow_absent_under_lock'=>true,'post_identity_locking_read'=>true,
+                    'resource_identity_sha256'=>self::digest([home_url('/'),get_current_blog_id(),$wpdb->posts,(int)$m[2],$m[1]]),
                     'row_count'=>1,'authorizing'=>false,'mutation_qualified'=>false];
 			}
 			if($inventory&&$parity!==null&&self::reviewable_metadata_key($parity['key']??null)&&

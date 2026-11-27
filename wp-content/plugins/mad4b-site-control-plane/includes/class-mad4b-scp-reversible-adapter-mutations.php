@@ -273,6 +273,43 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 
     /** Compare recorded exact field identity and state, not unrelated inventory.
      * Evidence only; successful comparison cannot authorize a mutation. */
+    /** Recompare the original scalar preimage inside an already owned custom
+     * storage range lock. No nested transaction, mutation or new authorization. */
+    public static function observe_locked_custom_preimage( string $ability, array $snapshot, array $recorded, array $lease ): array {
+        $out = ['contract'=>'mad4b.locked-custom-preimage-review.v1','state'=>'LOCKED_PREIMAGE_UNQUALIFIED','authorizing'=>false,'execution_ready'=>false,'mutation_qualified'=>false];
+        if (!current_user_can('manage_options') || ($recorded['contract']??null)!=='mad4b.scalar-storage-preimage.v1' ||
+            ($recorded['ability']??null)!==$ability || ($recorded['storage']??null)!=='jetengine_custom_post_meta' ||
+            ($recorded['authorizing']??null)!==false || ($recorded['snapshot_certified']??null)!==false) return $out;
+        $material=$recorded; $digest=$material['evidence_sha256']??null; unset($material['evidence_sha256']);
+        if(!is_string($digest)||!hash_equals(hash('sha256',serialize($material)),$digest))return $out;
+        if(!is_array($target=$snapshot['target']??null)||!is_array($state=$snapshot['state']??null)||count($target)!==2||
+            count($state)!==2||($state['exists']??null)!==true||!is_string($state['value']??null)||strlen($state['value'])>262144||is_serialized($state['value'])||
+            ($recorded['native_state_sha256']??null)!==self::state_hash($state))return $out;
+        require_once __DIR__.'/class-mad4b-scp-progressive-operation-discovery.php';
+        require_once __DIR__.'/class-mad4b-scp-resource-registry.php';
+        $d='MAD4B_SCP_Progressive_Operation_Discovery';$r='MAD4B_SCP_Resource_Registry';$g='MAD4B_SCP_Database_Transaction_Guard';
+        try {
+            if(!is_callable([$g,'observe_owned_transaction'])||is_wp_error($g::observe_owned_transaction($lease)))return $out;
+            $b=$d::observe_registered_impact($ability);
+            if(!$b||($b['selector_kind']??null)!=='post_meta'||isset($b['field_map'])||($recorded['registration_sha256']??null)!==$b['registration_sha256']||
+                !is_int($id=$target[$b['id_parameter']]??null)||!is_string($field=$target[$b['key_parameter']]??null)||
+                ($recorded['post_id']??null)!==$id||($recorded['field']??null)!==$field||!current_user_can('read_post',$id))return $out;
+            $type=get_post_type($id);$def=is_string($type)?get_post_type_object($type):null;
+            if(!$def||!$def->public||in_array($type,['shop_order','shop_order_refund','shop_coupon','fluentform','fluentform_submissions','attachment'],true))return $out;
+            $read=$r::inspect_owned_custom_post_meta($type.':'.$id,$lease,$field,true,['key'=>$field,'value'=>$state['value']],true);
+            $lock=$read['range_lock_observation']??[];
+            if(($lock['state']??null)!=='INDEXED_LOCKING_READ_COMPLETED'||($lock['core_shadow_absent_under_lock']??null)!==true||
+                ($lock['post_identity_locking_read']??null)!==true||($read['scalar_parity']??null)!==true||
+                ($lock['resource_identity_sha256']??null)!==($recorded['resource_identity_sha256']??null)||
+                ($lock['storage_row_identity_sha256']??null)!==($recorded['storage_row_identity_sha256']??null)||
+                ($read['field_inventory']['fields'][$field]['state_sha256']??null)!==($recorded['field_state_sha256']??null)||
+                $b!==$d::observe_registered_impact($ability)||is_wp_error($g::observe_owned_transaction($lease)))return $out;
+            $out['state']='LOCKED_CUSTOM_PREIMAGE_MATCH';$out['preimage_sha256']=$digest;
+            $out['storage_row_identity_sha256']=$lock['storage_row_identity_sha256'];$out['resource_identity_sha256']=$lock['resource_identity_sha256'];
+            $out['review_sha256']=hash('sha256',serialize($out));return $out;
+        }catch(Throwable $e){return $out;}
+    }
+
     public static function scalar_preimage_continuity( string $ability, array $snapshot, $recorded ): bool {
         if ( ! is_array( $recorded ) || ( $recorded['contract'] ?? null ) !== 'mad4b.scalar-storage-preimage.v1' ||
             ( $recorded['ability'] ?? null ) !== $ability || ( $recorded['authorizing'] ?? null ) !== false || ( $recorded['snapshot_certified'] ?? null ) !== false ) return false;

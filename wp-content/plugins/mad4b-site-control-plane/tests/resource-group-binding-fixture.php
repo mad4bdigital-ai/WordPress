@@ -841,6 +841,25 @@ try {
  check(MAD4B_SCP_Reversible_Adapter_Mutations::observe_scalar_storage_preimage($nativeAbility,$saved)===$storagePreimage,'prospective storage receipt stable');
  $continuity=static fn($e)=>MAD4B_SCP_Reversible_Adapter_Mutations::scalar_preimage_continuity($nativeAbility,$saved,$e);
  check($continuity($storagePreimage),'journal scalar preimage matches exact native target before dispatch');
+ $lockedReview=static fn($lease,$e,$snapshot)=>MAD4B_SCP_Reversible_Adapter_Mutations::observe_locked_custom_preimage($nativeAbility,$snapshot,$e,$lease);
+ $lockedLease=MAD4B_SCP_Database_Transaction_Guard::begin('fixture_locked_preimage',['outbox'],true,'REPEATABLE READ');
+ check(!is_wp_error($lockedLease),'locked preimage fixture obtains original guard lease');
+ try {
+  $verified=$lockedReview($lockedLease,$storagePreimage,$saved);
+  check($verified['state']==='LOCKED_CUSTOM_PREIMAGE_MATCH'&&$verified['preimage_sha256']===$storagePreimage['evidence_sha256']&&$verified['resource_identity_sha256']===$storagePreimage['resource_identity_sha256']&&!$verified['authorizing']&&!$verified['execution_ready'],'locked preimage matches durable exact identity and remains nonauthorizing');
+  $alteredLease=$lockedLease;$alteredLease['requested_isolation']=null;
+  check($lockedReview($alteredLease,$storagePreimage,$saved)['state']==='LOCKED_PREIMAGE_UNQUALIFIED','locked preimage refuses mismatched lease');
+  $alteredEvidence=$storagePreimage;$alteredEvidence['storage_row_identity_sha256']=str_repeat('f',64);
+  check($lockedReview($lockedLease,$alteredEvidence,$saved)['state']==='LOCKED_PREIMAGE_UNQUALIFIED','locked preimage refuses altered digest material');
+  unset($alteredEvidence['evidence_sha256']);$alteredEvidence['evidence_sha256']=hash('sha256',serialize($alteredEvidence));
+  check($lockedReview($lockedLease,$alteredEvidence,$saved)['state']==='LOCKED_PREIMAGE_UNQUALIFIED','locked preimage refuses different row even with consistent digest');
+  $alteredSnapshot=$saved;$alteredSnapshot['target']['field']='fixture_preserved';
+  check($lockedReview($lockedLease,$storagePreimage,$alteredSnapshot)['state']==='LOCKED_PREIMAGE_UNQUALIFIED','locked preimage refuses different registered selector');
+  check($fixtureCustomCas($customMid,$tour,'original custom value','fixture locked change')===1,'locked preimage fixture changes exact row inside transaction');
+  check($lockedReview($lockedLease,$storagePreimage,$saved)['state']==='LOCKED_PREIMAGE_UNQUALIFIED','locked preimage refuses changed value under same row identity');
+ }finally{check(MAD4B_SCP_Database_Transaction_Guard::rollback($lockedLease)===true,'locked preimage fixture rolls back');}
+ check($lockedReview($lockedLease,$storagePreimage,$saved)['state']==='LOCKED_PREIMAGE_UNQUALIFIED'&&$physicalCustom()===$beforeCustom,'closed lease cannot qualify preimage and fixture is restored');
+
  $altered=$storagePreimage;$altered['storage_row_identity_sha256']=str_repeat('f',64);
  check(!$continuity($altered),'journal preimage rejects altered row evidence');
  add_post_meta($tour,'fixture_unrelated_preimage','unrelated',true);
