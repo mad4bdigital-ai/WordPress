@@ -37,8 +37,9 @@ if len(set(versions.values())) != 1:
     raise SystemExit(f'candidate version drift: {versions}')
 
 version = next(iter(versions.values()))
-if not re.fullmatch(r'\d+\.\d+\.\d+-rc\.\d+', version):
-    raise SystemExit(f'invalid release candidate version: {version}')
+# The adopted numeric release sequence replaces the historical RC format.
+if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version):
+    raise SystemExit(f'invalid numeric release version: {version}')
 
 required_workflow_fragments = (
     'SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}',

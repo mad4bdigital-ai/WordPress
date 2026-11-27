@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 root = Path(__file__).resolve().parents[1]
 adapter = (root / "includes/adapters/class-mad4b-scp-dynamic-content-adapter.php").read_text(encoding="utf-8")
@@ -277,7 +278,7 @@ release_lines = [line.strip() for line in build.splitlines() if line.strip().sta
 if len(release_lines) != 1:
     raise SystemExit(f"runtime build must expose exactly one release identity: {release_lines!r}")
 release = release_lines[0].split("=", 1)[1].strip()
-if not release.startswith("0.4.0-rc."):
+if not re.fullmatch(r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)', release):
     raise SystemExit(f"unexpected Control Plane release identity: {release}")
 require(plugin, f"Version: {release}", "plugin header release identity")
 require(plugin, f"define( 'MAD4B_SCP_VERSION', '{release}' );", "plugin constant release identity")
