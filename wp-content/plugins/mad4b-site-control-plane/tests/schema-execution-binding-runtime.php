@@ -16,6 +16,7 @@ require dirname(__DIR__).'/includes/class-mad4b-scp-resource-constraint-set.php'
 require dirname(__DIR__).'/includes/class-mad4b-scp-schema.php';
 $wpdb=(object)['prefix'=>'wp_'];
 $method=new ReflectionMethod(MAD4B_SCP_Schema::class,'migration_execution_binding');
+if (PHP_VERSION_ID < 80100) $method->setAccessible(true);
 $pre=['contract_sha256'=>str_repeat('c',64),'installed_version'=>13,'target_version'=>14];
 function invoke(){global $method,$pre;return $method->invoke(null,$pre);}
 function check($ok,$label){if(!$ok)throw new Exception($label);echo 'PASS '.$label.PHP_EOL;}

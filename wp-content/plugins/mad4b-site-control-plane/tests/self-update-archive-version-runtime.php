@@ -12,7 +12,7 @@ function version_check($condition,$message) {
     if (!$condition) { fwrite(STDERR,$message.PHP_EOL); exit(1); }
 }
 $verify=new ReflectionMethod(MAD4B_SCP_Self_Update::class,'verify_archive');
-$verify->setAccessible(true);
+if (PHP_VERSION_ID < 80100) $verify->setAccessible(true);
 $target=['version'=>'0.4.130','source_commit_sha'=>str_repeat('1',40),
     'build_fingerprint'=>str_repeat('2',64),'package_manifest_digest'=>str_repeat('3',64)];
 $base=['contract'=>'mad4b.build-provenance.v1']+array_diff_key($target,['version'=>true]);
