@@ -242,12 +242,10 @@ final class MAD4B_SCP_Dynamic_Recovery {
 		$rows=[];
 		foreach($delta['resources'] as $r){
 			$key=$r['resource_key'];$state=$current[$key]??'CURRENT_STATE_UNVERIFIED';
-			$action=match($state){
-				'UNCHANGED_TARGET_MATCH','POSTIMAGE_MATCH'=>'PRESERVE_OBSERVED_STATE',
-				'PREIMAGE_MATCH'=>'REVIEW_ORIGINAL_OPERATION_OUTCOME',
-				'OTHER_PHYSICAL_STATE'=>'REVIEW_CONFLICTING_PHYSICAL_STATE',
-				default=>'REOBSERVE_EXACT_RESOURCE_AND_MEMBERSHIP'
-			};
+			if($state==='UNCHANGED_TARGET_MATCH'||$state==='POSTIMAGE_MATCH')$action='PRESERVE_OBSERVED_STATE';
+			elseif($state==='PREIMAGE_MATCH')$action='REVIEW_ORIGINAL_OPERATION_OUTCOME';
+			elseif($state==='OTHER_PHYSICAL_STATE')$action='REVIEW_CONFLICTING_PHYSICAL_STATE';
+			else $action='REOBSERVE_EXACT_RESOURCE_AND_MEMBERSHIP';
 			$type=explode(':',$key,2)[0];
 			$refs=in_array($state,['PREIMAGE_MATCH','OTHER_PHYSICAL_STATE'],true)?
 				array_values(array_filter($bindings,static fn($b)=>$b['resource_type']===$type)):[];

@@ -3,7 +3,7 @@ define('ABSPATH',__DIR__);
 function add_action(...$args){}
 function get_option($key,$default=null){return $default;}
 function wp_get_ability($name){return $GLOBALS['abilities'][$name]??null;}
-class FixtureAbility{function __construct(private string $name){}function get_name(){return $this->name;}}
+class FixtureAbility{private string $name; function __construct(string $name){$this->name=$name;}function get_name(){return $this->name;}}
 require dirname(__DIR__).'/includes/class-mad4b-authority-enrollment-read-interface.php';
 function ck($ok,$label){if(!$ok)throw new Exception($label);echo "PASS $label\n";}
 $c=MAD4B_Authority_Enrollment_Read_Interface::class;

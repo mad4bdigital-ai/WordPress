@@ -1,7 +1,7 @@
 <?php
 // Isolated preparation only. No SQL, shell execution, credentials or authority.
 define('ABSPATH', __DIR__);
-class WP_Error {function __construct(public $code,public $message,public $data=null) {}}
+class WP_Error {public $code; public $message; public $data; function __construct($code,$message,$data=null){$this->code=$code;$this->message=$message;$this->data=$data;}}
 function is_wp_error($v){return $v instanceof WP_Error;}
 function sanitize_key($v){return preg_replace('/[^a-z0-9_\\-]/','',strtolower($v));}
 require dirname(__DIR__).'/includes/class-mad4b-scp-resource-constraint-set.php';

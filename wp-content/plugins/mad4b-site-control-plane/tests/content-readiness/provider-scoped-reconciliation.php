@@ -2,7 +2,7 @@
 // Isolated test of the real reconciler; no WordPress connection or actual writes.
 define('ABSPATH','/isolated/');
 define('MAD4B_READINESS_SCHEDULED_RUN',true);
-class WP_Error {public function __construct(public $code, ...$unused){} public function get_error_code(){return $this->code;}}
+class WP_Error {public $code; public function __construct($code,...$unused){$this->code=$code;} public function get_error_code(){return $this->code;}}
 function is_wp_error($x){return $x instanceof WP_Error;}
 function get_option($k,$d=[]){return $GLOBALS['opts'][$k]??$d;}
 function update_option($k,$v,$a=false){$GLOBALS['opts'][$k]=$v;return true;}

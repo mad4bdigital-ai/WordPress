@@ -1,7 +1,7 @@
 <?php
 // Hermetic local request state, no WordPress or real registration.
 define('ABSPATH',__DIR__);
-class WP_Error{function __construct(public $code,public $message='',public $data=[]){}}
+class WP_Error{public $code; public $message; public $data; function __construct($code,$message='',$data=[]){$this->code=$code;$this->message=$message;$this->data=$data;}}
 function is_wp_error($v){return $v instanceof WP_Error;}
 function current_user_can($c){return $GLOBALS['admin'];}
 function add_action(...$a){if($a[0]==='admin_footer')$GLOBALS['footer']=$a[1];if($a[0]==='admin_post_mad4b_request_owner_enrollment')$GLOBALS['post_handler']=$a[1];}

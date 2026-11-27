@@ -1,7 +1,7 @@
 <?php
 // Isolated native schema binding fixture. No DDL, WordPress boot or real DB.
 define('ABSPATH',__DIR__);
-class WP_Error { function __construct(public $code,public $message,public $data=null){} }
+class WP_Error { public $code; public $message; public $data; function __construct($code,$message,$data=null){$this->code=$code;$this->message=$message;$this->data=$data;} }
 function is_wp_error($x){return $x instanceof WP_Error;}
 function sanitize_key($s){return preg_replace('/[^a-z0-9_\\-]/','',strtolower($s));}
 class MAD4B_SCP_Database_Transaction_Guard {

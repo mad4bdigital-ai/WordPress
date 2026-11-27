@@ -2,7 +2,7 @@
 /** Isolated input normalization regression; stop before any authority preparation. */
 define('ABSPATH', __DIR__);
 class WP_Error {
-    function __construct(public $code, public $message) {}
+    public $code; public $message; function __construct($code,$message){$this->code=$code;$this->message=$message;}
 }
 class ObservedAbility extends Exception {}
 class MAD4B_SCP_Capability_Descriptor_Registry {

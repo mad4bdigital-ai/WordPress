@@ -1,6 +1,6 @@
 <?php
 define('ABSPATH',__DIR__);function add_action(...$a){}function current_user_can($c){return true;}function wp_has_ability($n){return true;}function wp_get_ability($n){return new FixtureAbility($n);}
-class FixtureAbility{function __construct(private string $name){}function get_meta(){return $GLOBALS['meta'];}}
+class FixtureAbility{private string $name; function __construct(string $name){$this->name=$name;}function get_meta(){return $GLOBALS['meta'];}}
 class MAD4B_SCP_Impact_Policy{static function classify(...$a){return ['operation_type'=>$GLOBALS['type'],'impact'=>'low'];}}
 class MAD4B_SCP_Servers{static function provider_for_ability(...$a){return $GLOBALS['provider'];}}
 class MAD4B_SCP_Staging_Write_Authority{static function current_status(){return [];}static function effective(){return false;}static function reconciliation_plan(){return ['exact_grants_missing_count'=>1];}static function candidate_binding_status(){return [];}}

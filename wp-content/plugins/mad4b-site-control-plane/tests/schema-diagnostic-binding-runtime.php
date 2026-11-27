@@ -1,6 +1,6 @@
 <?php
 define('ABSPATH',__DIR__);
-class WP_Error {function __construct(public $code,public $message,public $data=null){}}
+class WP_Error {public $code; public $message; public $data; function __construct($code,$message,$data=null){$this->code=$code;$this->message=$message;$this->data=$data;}}
 function is_wp_error($x){return $x instanceof WP_Error;}
 function sanitize_key($s){return preg_replace('/[^a-z0-9_\\-]/','',strtolower($s));}
 function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}

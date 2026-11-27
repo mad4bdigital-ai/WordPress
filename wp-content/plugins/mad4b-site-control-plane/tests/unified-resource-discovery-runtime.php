@@ -34,7 +34,7 @@ ck(count($r['operations'])===1&&$r['resource_source_coverage']['conflict_count']
 
 // Only real registered descriptors with explicit scope metadata are linked.
 class ResourceBindingFixture {
-    function __construct(private string $name,private array $meta,private array $schema){}
+    private string $name; private array $meta; private array $schema; function __construct(string $name,array $meta,array $schema){$this->name=$name;$this->meta=$meta;$this->schema=$schema;}
     function get_name(){return $this->name;}
     function get_meta(){return $this->meta;}
     function get_input_schema(){return $this->schema;}

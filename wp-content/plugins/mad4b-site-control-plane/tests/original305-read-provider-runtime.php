@@ -3,7 +3,7 @@ define('ABSPATH',__DIR__);
 class WP_Error {function __construct(...$a){}}
 class WP_REST_Server {const READABLE='GET';const CREATABLE='POST';}
 class WP_Ability {
- function __construct(private $n,private $d){}
+ private $n; private $d; function __construct($n,$d){$this->n=$n;$this->d=$d;}
  function get_name(){return $this->n;} function get_category(){return $this->d['category'];}
  function get_meta(){return $this->d['meta'];}
 }

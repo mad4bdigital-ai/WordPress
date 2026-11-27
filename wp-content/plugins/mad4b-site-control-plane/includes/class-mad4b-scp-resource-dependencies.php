@@ -521,7 +521,8 @@ final class MAD4B_SCP_Resource_Dependencies {
 			'absence_certified'=>false,'effect_closure_verified'=>false,'snapshot_certified'=>false,'execution_ready'=>false,'authorizing'=>false]+$result;
 		$out['observation_sha256']=hash('sha256',serialize($out));return $out;
 	}
-	private static function prioritize_meta_consumers(array $out,array $items,string|array $key) {
+	private static function prioritize_meta_consumers(array $out,array $items,$key) {
+		if(!is_string($key)&&!is_array($key))throw new TypeError("Meta key must be a string or array");
 		$perKey=[];$ids=[];$cached=[];
 		foreach((array)$key as $field){
 			$r=MAD4B_SCP_Query_Cache_Dependencies::affected($items,'post_meta',$field);
@@ -571,7 +572,8 @@ final class MAD4B_SCP_Resource_Dependencies {
 	public static function inspect( array $input = array() ) {
 		return self::inspect_internal($input,null);
 	}
-	private static function inspect_internal(array $input,?array $declarations,string|array|null $metaKey=null) {
+	private static function inspect_internal(array $input,?array $declarations,$metaKey=null) {
+		if($metaKey!==null&&!is_string($metaKey)&&!is_array($metaKey))throw new TypeError("Meta key must be a string, array or null");
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'dependency_access_denied', 'Administrator required.' );
 		$registry = MAD4B_SCP_Resource_Registry::discover(); if ( is_wp_error( $registry ) ) return $registry;
 		$queryItems=[];

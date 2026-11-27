@@ -904,7 +904,7 @@ try {
   $nativeCache=$GLOBALS['wp_object_cache'];$cacheKey=$storage->get_cache_key($tour);
   $faultCache=new class($nativeCache,$cacheKey){
    public $failures=0;
-   public function __construct(private $native,private $key){}
+   private $native; private $key; public function __construct($native,$key){$this->native=$native;$this->key=$key;}
    public function get($key,$group='default',$force=false,&$found=null){return $this->native->get($key,$group,$force,$found);}
    public function delete($key,$group='default'){
     if($key===$this->key&&$group==='jet_engine_custom_tables'){++$this->failures;return false;}

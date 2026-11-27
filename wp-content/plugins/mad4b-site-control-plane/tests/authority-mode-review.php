@@ -19,7 +19,7 @@ $m=new ReflectionMethod($c,'mode_review_panel');$m->setAccessible(true);ob_start
 ck(strpos($html,'Authority Mode')!==false&&strpos($html,'wordpress_native')!==false&&strpos($html,'hybrid')!==false,'render modes');
 ck(strpos($html,'<form')===false&&strpos($html,'No mode activation')!==false,'read-only panel');
 
-class WP_Error{public function __construct(public $code,public $message){}}
+class WP_Error{public $code; public $message; public function __construct($code,$message){$this->code=$code;$this->message=$message;}}
 $proposal=['central'=>'independent','companies'=>['exampleco'=>'hybrid'],'environments'=>['exampleco:staging'=>'wordpress_native']];
 foreach([['exampleco','staging','wordpress_native','environment'],['exampleco','production','hybrid','company'],['anotherco','production','independent','central']] as [$co,$env,$mode,$level]){
     $plan=$c::proposed_mode($proposal,$co,$env);
