@@ -187,11 +187,63 @@ final class MAD4B_SCP_Original305_Incident_Review {
             'target_fingerprint','expires_at','approved_by','ticket_class'), true));
     }
 
+    /** Same native review preflight, distinct non-authorizing evidence contract. */
+    private static function current_evidence_preflight($handoff) {
+        $digests=array('hold_sha256','historical_index_sha256','current_index_sha256',
+            'supervisor_sha256','service_unit_sha256','dossier_sha256','context_sha256',
+            'recurrent_review_sha256','handoff_sha256');
+        $false_fields=array('historical_transition_signature_verified','exact_failed_attempt_nonce_available',
+            'ticket_created','review_request_issued','incident_closed','automatic_retry_allowed',
+            'host_release_authorized','authorizing','mutation_performed');
+        $keys=array_merge(array('contract','state','required_disposition'),$digests,$false_fields);
+        if(!is_array($handoff)||count($handoff)!==count($keys)||array_diff($keys,array_keys($handoff))||
+            ($handoff['contract']??null)!=='mad4b.original305.independent-review-evidence-handoff.v1'||
+            ($handoff['state']??null)!=='READY_FOR_INDEPENDENT_ASSESSMENT_NOT_ADMISSION'||
+            ($handoff['required_disposition']??null)!==array('PRE_GENESIS_EVIDENCE_ACCEPTANCE',
+                'UNKNOWN_HISTORICAL_ATTEMPT_DISPOSITION','ORIGINAL_TICKET_ADMISSION','INDEPENDENT_MASTER_SIGNATURE'))
+            return new WP_Error('mad4b_original305_evidence_schema_invalid','Exact current incident evidence required.');
+        foreach($digests as $key)
+            if(!is_string($handoff[$key])||!preg_match('/^[a-f0-9]{64}$/D',$handoff[$key]))
+                return new WP_Error('mad4b_original305_evidence_digest_invalid','Invalid incident evidence digest.');
+        foreach($false_fields as $key)
+            if($handoff[$key]!==false)return new WP_Error('mad4b_original305_evidence_authority_invalid','Evidence must be non-authorizing.');
+        $copy=$handoff;unset($copy['handoff_sha256']);ksort($copy,SORT_STRING);
+        $raw=wp_json_encode($copy,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+        if(!is_string($raw)||!hash_equals($handoff['handoff_sha256'],hash('sha256',$raw)))
+            return new WP_Error('mad4b_original305_evidence_hash_changed','Incident evidence digest changed.');
+        $obs=self::runtime_observation();$ctx=$obs['current_incident_context']??null;
+        $matched=($obs['fresh']??false)===true&&($obs['legacy_hold_present']??false)===true&&
+            ($obs['wordpress_readback_available']??false)===true&&is_array($ctx)&&
+            hash_equals($ctx['legacy_hold_sha256'],$handoff['hold_sha256'])&&
+            hash_equals($ctx['registry_sha256'],$handoff['current_index_sha256']);
+        $candidate=is_callable(array('MAD4B_SCP_Approval_Decision_Admin','current_candidate'))?MAD4B_SCP_Approval_Decision_Admin::current_candidate():array();
+        $blockers=array();
+        if(!$matched)$blockers[]='CURRENT_INCIDENT_CONTEXT_NOT_MATCHED';
+        if(!self::ticket_engine_available())$blockers[]='ORIGINAL_TICKET_ENGINE_UNAVAILABLE';
+        if(($candidate['ready']??false)!==true||($candidate['profile_ready']??false)!==true)
+            $blockers[]='EXACT_BUILD_PROVENANCE_NOT_READY';
+        // The handoff is evidence, not the historical signed-review request.
+        // Never accept it through create_pending/decide or mint a new ticket here.
+        $blockers[]='CURRENT_INCIDENT_INDEPENDENT_DISPOSITION_REQUIRED';
+        return array('contract'=>'mad4b.original305-incident-ticket-preflight.v1',
+            'review_kind'=>'current_incident_evidence','handoff_sha256'=>$handoff['handoff_sha256'],
+            'state'=>$matched?'CURRENT_EVIDENCE_CONTEXT_MATCHED_NOT_ADMISSION':'CURRENT_EVIDENCE_CONTEXT_UNMATCHED',
+            'blockers'=>$blockers,'current_context_is_advisory'=>true,
+            'site_profile_ready'=>($candidate['profile_ready']??false)===true,
+            'exact_build_ready'=>($candidate['ready']??false)===true,
+            'review_prerequisites_observed'=>false,'current_context_matches_handoff'=>$matched,
+            'required_disposition'=>$handoff['required_disposition'],
+            'host_source_request_independently_verified_here'=>false,
+            'native_browser_authority_required'=>true,'independent_master_review_required'=>true,
+            'read_only'=>true,'authorizing'=>false,'ticket_created'=>false,'incident_closed'=>false,'host_release_authorized'=>false);
+    }
     public static function review_preflight($request) {
         if(!self::can_read())return new WP_Error('mad4b_original305_read_denied','Enrolled administrator required.',array('status'=>403));
         $json=$request->get_json_params();
         if(!is_array($json)||array_keys($json)!==array('incident_request'))
             return new WP_Error('mad4b_original305_review_input_invalid','Exact incident request required.',array('status'=>400));
+        if(is_array($json['incident_request'])&&($json['incident_request']['contract']??null)==='mad4b.original305.independent-review-evidence-handoff.v1')
+            return self::current_evidence_preflight($json['incident_request']);
         $plan=self::exact_review_request($json['incident_request']);
         if(is_wp_error($plan))return $plan;
         $candidate=is_callable(array('MAD4B_SCP_Approval_Decision_Admin','current_candidate'))?MAD4B_SCP_Approval_Decision_Admin::current_candidate():array();
