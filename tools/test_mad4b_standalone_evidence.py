@@ -238,3 +238,24 @@ class RunnerReceiptTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class AutomaticTechnicalReviewTests(unittest.TestCase):
+    def test_complete_exact_gate_result_does_not_authorize_release(self):
+        notes={"contract":native.CONTRACT,"source_commit_sha":"a"*40,"archive_sha256":"b"*64,
+               "build_fingerprint":"c"*64,"package_manifest_digest":"d"*64,
+               **{k:False for k in ("trusted_signer_verified","github_ci_certified","staging_certified","production_authorized","authorizing")}}
+        results=dict.fromkeys(native.GATES,"PASS")
+        review=native.qualification(results,notes)
+        self.assertEqual(review["state"],"TECHNICALLY_VALIDATED")
+        self.assertTrue(review["eligible_for_independent_release_review"])
+        self.assertFalse(review["release_certified"])
+        self.assertFalse(review["deployment_authorized"])
+        self.assertEqual(review["deployment_mode"],"on_demand")
+        for gate in native.GATES:
+            self.assertFalse(native.qualification(dict(results,**{gate:"BLOCKED"}),notes)["eligible_for_independent_release_review"])
+            self.assertEqual(native.qualification(dict(results,**{gate:"FAIL"}),notes)["state"],"TECHNICAL_VALIDATION_FAILED")
+        self.assertFalse(native.qualification(dict(results,unknown="PASS"),notes)["eligible_for_independent_release_review"])
+        self.assertFalse(native.qualification(results,dict(notes,archive_sha256="bad"))["eligible_for_independent_release_review"])
+        self.assertFalse(native.qualification(results,dict(notes,production_authorized=True))["eligible_for_independent_release_review"])
+    def test_unknown_check_never_passes(self):
+        self.assertEqual(native.status_from_checks([{"state":"SKIPPED"}]),"BLOCKED")

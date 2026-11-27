@@ -54,7 +54,7 @@ def status_from_checks(rows: list[dict]) -> str:
     values = [row["state"] for row in rows]
     if any(value == "FAIL" for value in values):
         return "FAIL"
-    if any(value == "BLOCKED" for value in values) or not values:
+    if any(value != "PASS" for value in values) or not values:
         return "BLOCKED"
     return "PASS"
 
@@ -174,6 +174,39 @@ def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
     return results, notes
 
 
+def qualification(results: dict, notes: dict) -> dict:
+    """Automatic technical review of the original six gates, not a signature.
+
+    Called only on the current evidence run. A failed or unknown gate cannot
+    be waived; existing independent release and target admission are unchanged.
+    """
+    exact = (isinstance(results, dict) and set(results) == set(GATES)
+             and all(v in ("PASS", "FAIL", "BLOCKED") for v in results.values()))
+    identity = (notes.get("contract") == CONTRACT
+                and isinstance(notes.get("source_commit_sha"), str)
+                and build.SHA40.fullmatch(notes["source_commit_sha"]) is not None
+                and all(isinstance(notes.get(k), str) and len(notes[k]) == 64
+                        and all(c in "0123456789abcdef" for c in notes[k])
+                        for k in ("archive_sha256", "build_fingerprint", "package_manifest_digest"))
+                and all(notes.get(k) is False for k in ("trusted_signer_verified",
+                    "github_ci_certified", "staging_certified", "production_authorized", "authorizing")))
+    failed = sorted(k for k in GATES if results.get(k) == "FAIL")
+    pending = sorted(k for k in GATES if results.get(k) != "PASS")
+    passed = exact and identity and not pending
+    return {"contract": "mad4b.automatic-technical-release-review.v1",
+            "mode": "automatic_technical_review", "deployment_mode": "on_demand",
+            "source_commit_sha": notes.get("source_commit_sha"),
+            "archive_sha256": notes.get("archive_sha256"),
+            "state": ("TECHNICALLY_VALIDATED" if passed else
+                      "TECHNICAL_VALIDATION_FAILED" if failed else "TECHNICAL_VALIDATION_PENDING"),
+            "required_gate_count": len(GATES), "passed_gate_count": sum(results.get(k) == "PASS" for k in GATES),
+            "failed_gates": failed, "pending_gates": pending,
+            "exact_gate_contract_verified": exact, "artifact_identity_present": identity,
+            "eligible_for_independent_release_review": bool(passed),
+            "release_certified": False, "deployment_authorized": False,
+            "automatic_deployment": False, "authorizing": False}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo-root", required=True, type=Path)
@@ -197,7 +230,9 @@ def main() -> int:
     except (build.BuildBlocked, OSError) as exc:
         raise SystemExit("BLOCKED: " + str(exc)) from exc
     output.mkdir(parents=True, exist_ok=True)
+    notes["authorizing"] = False
     notes["evidence_state"] = "OBSERVED_NOT_SIGNED"
+    notes["technical_release_review"] = qualification(results, notes)
     notes["all_six_gates_pass"] = all(v == "PASS" for v in results.values())
     # The existing offline publisher consumes the six exact keys and a separate
     # source-bound evidence bundle. Neither file is a trusted signer signature.
@@ -206,9 +241,10 @@ def main() -> int:
     (output / "NATIVE-TEST-EVIDENCE-BUNDLE.json").write_text(
         json.dumps(notes, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"gate_results": results, "evidence": notes["evidence_state"],
-                      "eligible_for_independent_owner_review": notes["all_six_gates_pass"],
+                      "technical_release_review": notes["technical_release_review"],
+                      "eligible_for_independent_owner_review": notes["technical_release_review"]["eligible_for_independent_release_review"],
                       "staging_certified": False}, sort_keys=True))
-    return 0 if notes["all_six_gates_pass"] else 2
+    return 0 if notes["technical_release_review"]["eligible_for_independent_release_review"] else 2
 
 
 if __name__ == "__main__":
