@@ -173,6 +173,71 @@ final class MAD4B_Package_Supplier_Admission_V1 {
         if(is_array($receipt)&&($receipt['occupancy']['adults']??null)===$adults&&($receipt['occupancy']['children']??null)===$children&&($receipt['occupancy']['infants']??null)===$infants)return self::legacyReceiptDate($receipt,$serviceDate);
         return new WP_Error('stay_occupancy_receipt_missing');
     }
+    /** Merge source evidence without silently hiding older, unscoped or conflicting receipts. */
+    public static function receiptCollectionCandidate(array $stage,array $receipt,string $serviceDate):array|WP_Error {
+        $o=$receipt['occupancy']??null;
+        if(!is_array($o)||!self::receiptDate($serviceDate)||($receipt['availability']['service_date']??null)!==$serviceDate)return new WP_Error('stay_intake_dimensions_invalid');
+        foreach(['adults','children','infants'] as $f)if(!is_int($o[$f]??null)||$o[$f]<0)return new WP_Error('stay_intake_dimensions_invalid');
+        if($o['adults']<1)return new WP_Error('stay_intake_dimensions_invalid');
+        $key=$o['adults'].':'.$o['children'].':'.$o['infants'];
+        $dates=$stage['supplier_cost_receipts_by_service_date']??[];
+        if(array_key_exists('supplier_cost_receipts_by_service_date',$stage)&&!is_array($stage['supplier_cost_receipts_by_service_date']))return new WP_Error('stay_dated_receipt_collection_invalid');
+        // When transitioning from a legacy collection, preserve each exact dated slot first.
+        if(!array_key_exists('supplier_cost_receipts_by_service_date',$stage)){
+            $legacy=array_key_exists('supplier_cost_receipts_by_occupancy',$stage)?$stage['supplier_cost_receipts_by_occupancy']:[];
+            if(!self::receiptRowsValid($legacy))return new WP_Error('stay_legacy_receipt_reconciliation_required');
+            if(array_key_exists('supplier_cost_receipt',$stage)&&$stage['supplier_cost_receipt']!==null&&$stage['supplier_cost_receipt']!==[]){
+                $old=$stage['supplier_cost_receipt'];$oldO=is_array($old)?($old['occupancy']??[]):[];
+                foreach(['adults','children','infants'] as $f)if(!is_int($oldO[$f]??null)||$oldO[$f]<0)return new WP_Error('stay_legacy_receipt_reconciliation_required');
+                $oldKey=$oldO['adults'].':'.$oldO['children'].':'.$oldO['infants'];
+                if(!self::receiptRowsValid([$oldKey=>$old])||(isset($legacy[$oldKey])&&$legacy[$oldKey]!==$old))return new WP_Error('stay_legacy_receipt_reconciliation_required');
+                $legacy[$oldKey]=$old;
+            }
+            foreach($legacy as $oldKey=>$old){$d=$old['availability']['service_date']??null;if(!self::receiptDate($d))return new WP_Error('stay_legacy_receipt_reconciliation_required');$dates[$d][$oldKey]=$old;}
+        }
+        if(isset($dates[$serviceDate])&&!is_array($dates[$serviceDate]))return new WP_Error('stay_dated_receipt_collection_invalid');
+        if(isset($dates[$serviceDate][$key])&&$dates[$serviceDate][$key]!==$receipt)return new WP_Error('stay_receipt_slot_conflict_requires_review');
+        $dates[$serviceDate][$key]=$receipt;$stage['supplier_cost_receipts_by_service_date']=$dates;
+        $readback=self::occupancyReceipt($stage,$o['adults'],$o['children'],$o['infants'],$serviceDate);
+        if(is_wp_error($readback)||$readback!==$receipt)return new WP_Error('stay_dated_receipt_collection_invalid');
+        return $stage;
+    }
+    /** Prepare intake of an already-issued receipt. Never issue or sign one here. */
+    public static function receiptIntakePreview(int $tour,int $tier,string $departure,string $stageKey,array $receipt):array|WP_Error {
+        if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('stay_intake_forbidden');
+        $guard='MAD4B_Package_Stage_Rate_Guard_V1';
+        if(!is_callable([$guard,'hotelReceiptReview'])||!is_callable([$guard,'nonHotelStageReview'])||!is_callable([$guard,'nonHotelAssignmentReview']))return new WP_Error('stay_intake_native_provider_missing');
+        if($guard::canonicalTour($tour)!==$tour||$guard::canonicalTier($tier)!==$tier||!$guard::applies($tour)||!self::receiptDate($departure))return new WP_Error('stay_intake_source_scope_invalid');
+        $plan=get_post_meta($tour,$guard::SOURCE,true);$links=get_post_meta($tour,self::LINK_META,true);
+        if(!is_array($plan)||($plan['schema']??null)!=='mad4b.package-accommodation-source-plan.v1')return new WP_Error('stay_intake_source_scope_invalid');
+        $stages=self::sourceStages($tour,$plan,$links);if(is_wp_error($stages))return $stages;
+        if(($links['checkout_ready']??false)!==false)return new WP_Error('stay_intake_source_scope_invalid');
+        $saved=array_column($stages,null,'stage_key')[$stageKey]??null;$original=array_column($plan['stages'],null,'stage_key')[$stageKey]??null;
+        if(!is_array($saved)||!is_array($original)||($receipt['tour_id']??null)!==$tour||($receipt['stage_key']??null)!==$stageKey||($receipt['kind']??null)!==$original['lodging_kind'])return new WP_Error('stay_intake_source_scope_invalid');
+        $o=$receipt['occupancy']??[];$adults=$o['adults']??null;
+        if(!in_array($adults,[1,2,3],true)||($o['children']??null)!==0||($o['infants']??null)!==0)return new WP_Error('stay_intake_cohort_not_supported');
+        $service=(new DateTimeImmutable($departure,new DateTimeZone('UTC')))->modify('+'.($saved['source_day_start']-1).' days')->format('Y-m-d');
+        $candidate=self::receiptCollectionCandidate($saved,$receipt,$service);if(is_wp_error($candidate))return $candidate;
+        $cohort=[1=>'single',2=>'double',3=>'triple'][$adults];$kind=$original['lodging_kind'];
+        if(in_array($kind,['hotel','resort'],true)){
+            $property=(int)($saved['selected_property_id']??0);$units=array_values(array_map('absint',(array)($saved['bookable_unit_ids']??[])));
+            if(!$property||!current_user_can('edit_post',$property)||!function_exists('BookingExperience'.chr(92).'tour_stay_source_property_eligible')||!\BookingExperience\tour_stay_source_property_eligible(0,$property,$tier))return new WP_Error('stay_intake_property_scope_invalid');
+            $review=$guard::hotelReceiptReview($tour,$original,$candidate,$property,$units,$departure,$departure);$row=$review['cohorts'][$cohort]??[];
+            $verified=($row['qualified']??false)===true;
+        }else{
+            $assignment=$guard::nonHotelAssignmentReview($tour,$tier,$original,$saved,$departure,$departure);
+            if(!$assignment['verified'])return new WP_Error($assignment['blocker']??'stay_intake_assignment_unverified');
+            $review=$guard::nonHotelStageReview($tour,$tier,$original,$candidate,$departure,$departure);$row=$review['cohorts'][$cohort]??[];
+            $verified=($row['receipt_qualified']??false)===true&&($row['reference_cost_available']??false)===true;
+            foreach($review['blockers']??[] as $blocker)if(str_starts_with($blocker,$cohort.':'))$verified=false;
+        }
+        if(!$verified)return new WP_Error('stay_intake_receipt_unqualified','Original source receipt verification did not pass',['blockers'=>$row['blockers']??$row['receipt_blockers']??$review['blockers']??[]]);
+        // Preview binds the exact original records, not an arbitrary client-supplied replacement.
+        if(get_post_meta($tour,$guard::SOURCE,true)!==$plan||get_post_meta($tour,self::LINK_META,true)!==$links)return new WP_Error('stay_intake_source_changed');
+        $next=$links;foreach($next['bindings'] as &$binding)if(($binding['stage_key']??null)===$stageKey){$binding['supplier_cost_receipts_by_service_date']=$candidate['supplier_cost_receipts_by_service_date'];break;}unset($binding);
+        $out=['contract'=>'mad4b.supplier-receipt-intake-preview.v1','tour_id'=>$tour,'tier_id'=>$tier,'departure'=>$departure,'stage_key'=>$stageKey,'service_date'=>$service,'cohort'=>$cohort,'source_sha256'=>hash('sha256',wp_json_encode([$plan,$links])),'receipt_sha256'=>hash('sha256',wp_json_encode($receipt)),'next_binding_sha256'=>hash('sha256',wp_json_encode($next)),'unchanged'=>$next===$links,'receipt_verified'=>true,'commercially_approved'=>false,'checkout_ready'=>false];
+        $out['preview_sha256']=hash('sha256',wp_json_encode($out));return $out;
+    }
     public static function inspect(int $tour,string $date,string $currency='EGP',
         int $adults=2,int $children=0,int $infants=0):array|WP_Error {
         if(!current_user_can('commerce_manage_pricing')||
