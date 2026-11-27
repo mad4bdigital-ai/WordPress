@@ -64,6 +64,22 @@
         "wp-content/mu-plugins/mad4b-navigation-lazy-listings.php",
         "wp-content/mu-plugins/mad4b-navigation-lazy-listings/navigation.ea09566dff9a.js"
       ]
+    },
+    {
+      "id": "mad4b-commerce-runtime-policy-presentation",
+      "files": [
+        "wp-content/plugins/mad4b-commerce/mad4b-portability.json",
+        "wp-content/plugins/mad4b-commerce/mad4b-commerce.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-pricing-bridge-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-listing-policy-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/local-tour-public-price-v1.php"
+      ],
+      "capabilities": [
+        "company-runtime-capability",
+        "readonly-price-presentation",
+        "adaptive-policy-projection"
+      ]
     }
   ]
 }
