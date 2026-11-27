@@ -69,3 +69,24 @@ assert rows["unknown"]["state"] == "probe_coverage_incomplete"
 assert rows["empty"]["state"] == "probe_coverage_incomplete"
 assert not impact["dependency_coverage_verified"] and all(not r["certification_reuse_authorized"] for r in rows.values())
 print("CAPABILITY_SEMANTIC_IMPACT: 6/6 PASS")
+
+# Explicit opt-in: PHP is not required by the original package-only fixture.
+import os
+if os.environ.get("MAD4B_TEST_SYMBOL_TOKENIZER"):
+    x = archive([("jet-engine.php", "<?php\n/*\nVersion: 1\n*/\nclass Jet_Engine { function stable() {return 1;} function changed() {return 2;} }\nfunction jet_engine() {return new Jet_Engine;}")])
+    y = archive([("jet-engine.php", "<?php\n/*\nVersion: 2\n*/\nclass Jet_Engine { function stable() { return 1; } function changed() {return 3;} }\nfunction jet_engine() {return new Jet_Engine;}")])
+    a = m.inspect_archive(x, "jetengine", [])
+    b = m.inspect_archive(y, "jetengine", [])
+    scope = {"capabilities":{"test":{"declaration_candidate_paths":["plugin/jet-engine.php"]}}}
+    report = m.declaration_token_delta(x, y, a, b, scope, os.environ["MAD4B_TEST_SYMBOL_TOKENIZER"])
+    row = report["files"]["plugin/jet-engine.php"]
+    assert row["state"] == "tokenized"
+    assert row["changed_declarations"] == ["class:jet_engine","function:changed"]
+    assert row["unchanged_declarations"] == ["function:jet_engine","function:stable"]
+    assert not row["file_tokens_identical"]
+    assert not report["runtime_equivalence_verified"] and not report["certification_reuse_authorized"]
+    z = archive([("jet-engine.php", "<?php\n/*\nVersion: 2\n*/\nclass Broken {")])
+    c = m.inspect_archive(z, "jetengine", [])
+    bad = m.declaration_token_delta(x, z, a, c, scope, os.environ["MAD4B_TEST_SYMBOL_TOKENIZER"])
+    assert bad["files"]["plugin/jet-engine.php"]["state"] == "tokenization_or_file_unresolved"
+    print("DECLARATION_TOKEN_DELTA: 6/6 PASS")

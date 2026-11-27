@@ -9,6 +9,7 @@ contains structural metadata only; it never copies proprietary source code.
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import io
 import json
@@ -285,6 +286,114 @@ def capability_delta(provider: str, old_raw: bytes, new_raw: bytes,
             "authorizing": False}
 
 
+# Tokenize source as data. No PHP from either archive is executed.
+PHP_DECLARATION_TOKENS = r"""
+function token_hash($tokens) {
+    $out=[];
+    foreach ($tokens as $t) {
+        if (is_array($t)) {
+            if (in_array($t[0],[T_WHITESPACE,T_COMMENT],true)) continue;
+            $out[]=[token_name($t[0]),base64_encode($t[1])];
+        } else $out[]=['literal',base64_encode($t)];
+    }
+    return hash('sha256',json_encode($out));
+}
+function declaration_spans($raw) {
+    $t=array_values(array_filter(token_get_all($raw,TOKEN_PARSE),
+        static fn($v)=>!is_array($v)||!in_array($v[0],[T_WHITESPACE,T_COMMENT],true)));
+    $out=[];
+    for($i=0,$n=count($t);$i<$n;$i++){
+        if(!is_array($t[$i])||!in_array($t[$i][0],[T_CLASS,T_FUNCTION],true))continue;
+        $kind=$t[$i][0]===T_CLASS?'class':'function';
+        $j=$i+1;
+        if($kind==='function'&&isset($t[$j])&&
+           ($t[$j]==='&'||(is_array($t[$j])&&$t[$j][1]==='&')))$j++;
+        if(!isset($t[$j])||!is_array($t[$j])||$t[$j][0]!==T_STRING)continue;
+        $name=strtolower($t[$j][1]);
+        $par=0;$square=0;$body=null;
+        for($k=$j+1;$k<$n;$k++){
+            $v=$t[$k];
+            if($v==='(')$par++;
+            elseif($v===')')$par--;
+            elseif($v==='['||is_array($v)&&$v[0]===T_ATTRIBUTE)$square++;
+            elseif($v===']')$square--;
+            elseif($par===0&&$square===0&&($v==='{'||$v===';')){$body=$k;break;}
+        }
+        if($body===null)continue;
+        $end=$body;
+        if($t[$body]==='{'){
+            $depth=1;
+            for($end=$body+1;$end<$n;$end++){
+                $v=$t[$end];
+                if($v==='{'||is_array($v)&&in_array($v[0],[T_CURLY_OPEN,T_DOLLAR_OPEN_CURLY_BRACES],true))$depth++;
+                elseif($v==='}'&&--$depth===0)break;
+            }
+            if($depth!==0)continue;
+        }
+        $out[$kind.':'.$name][]=token_hash(array_slice($t,$i,$end-$i+1));
+    }
+    ksort($out);
+    return ['state'=>'tokenized','declarations'=>$out,'file_token_sha256'=>token_hash($t)];
+}
+$input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR);
+$out=[];
+foreach($input as $key=>$encoded){
+    try{
+        $raw=base64_decode($encoded,true);
+        if($raw===false)throw new RuntimeException('invalid_source');
+        $out[$key]=declaration_spans($raw);
+    }catch(Throwable $e){$out[$key]=['state'=>'tokenization_unresolved'];}
+}
+echo json_encode((object)$out,JSON_THROW_ON_ERROR);
+"""
+
+
+def declaration_token_delta(old_raw: bytes, new_raw: bytes, old: dict, new: dict,
+                            impact: dict, tokenizer: str) -> dict:
+    paths = sorted({path for row in impact["capabilities"].values()
+                    for path in row["declaration_candidate_paths"]})
+    inputs = {}
+    for side, raw, info in (("baseline", old_raw, old), ("candidate", new_raw, new)):
+        prefix = info["main_entry"].rsplit("/", 1)[0] + "/" if "/" in info["main_entry"] else ""
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            for path in paths:
+                member = prefix + path.removeprefix("plugin/")
+                if path.startswith("plugin/") and member in info["package_manifest"]:
+                    inputs[side+":"+path] = base64.b64encode(archive.read(member)).decode("ascii")
+    if sum(map(len, inputs.values())) > 32 * 1024 * 1024:
+        raise ValueError("declaration token analysis exceeds bounded source input")
+    command = ["php", "-r", PHP_DECLARATION_TOKENS] if tokenizer == "local" else [
+        "docker", "run", "--rm", "--network", "none", "--pull=never", "-i",
+        "php:8.3-cli", "php", "-r", PHP_DECLARATION_TOKENS]
+    result = json.loads(subprocess.check_output(command, input=json.dumps(inputs).encode(), timeout=90))
+    files = {}
+    for path in paths:
+        a, b = (result.get(side+":"+path, {}) for side in ("baseline", "candidate"))
+        if a.get("state") != "tokenized" or b.get("state") != "tokenized":
+            files[path] = {"state": "tokenization_or_file_unresolved"}
+            continue
+        ad, bd = a["declarations"], b["declarations"]
+        shared = ad.keys() & bd.keys()
+        ambiguous = sorted(name for name in ad.keys() | bd.keys()
+                           if len(ad.get(name, [])) > 1 or len(bd.get(name, [])) > 1)
+        comparable = shared - set(ambiguous)
+        files[path] = {
+            "state": "tokenized",
+            "file_tokens_identical": a["file_token_sha256"] == b["file_token_sha256"],
+            "changed_declarations": sorted(name for name in comparable if ad[name] != bd[name]),
+            "unchanged_declarations": sorted(name for name in comparable if ad[name] == bd[name]),
+            "added_declarations": sorted(bd.keys() - ad.keys() - set(ambiguous)),
+            "removed_declarations": sorted(ad.keys() - bd.keys() - set(ambiguous)),
+            "ambiguous_declarations": ambiguous,
+        }
+    return {"contract": "mad4b.provider-declaration-token-delta.v1", "files": files,
+            "scope": "named_class_function_keyword_through_body_including_methods_unqualified",
+            "ignores": ["whitespace", "ordinary_comments"],
+            "declaration_prefix_and_external_dependencies_not_verified": True,
+            "runtime_equivalence_verified": False, "certification_reuse_authorized": False,
+            "authorizing": False}
+
+
 def set_delta(old: list[str], new: list[str]) -> dict:
     a, b = set(old), set(new)
     return {"added": sorted(b - a), "removed": sorted(a - b)}
@@ -297,6 +406,7 @@ def main() -> int:
     parser.add_argument("--baseline-sha256", required=True)
     parser.add_argument("--expected-current-version", required=True)
     parser.add_argument("--output", required=True, type=pathlib.Path)
+    parser.add_argument("--symbol-tokenizer", choices=["local", "docker"], help="Optional static PHP declaration-token comparison")
     args = parser.parse_args()
 
     provider_contract = CONTRACT["providers"][args.provider]
@@ -380,6 +490,17 @@ def main() -> int:
         "promotion_authorized": False,
         "source_code_included": False,
     }
+
+    if args.symbol_tokenizer:
+        try:
+            out["declaration_token_delta"] = declaration_token_delta(
+                baseline_raw, current_raw, old, new, out["capability_semantic_impact"], args.symbol_tokenizer
+            )
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+            out["declaration_token_delta"] = {
+                "state": "tokenizer_unavailable_or_invalid", "authorizing": False,
+                "runtime_equivalence_verified": False, "certification_reuse_authorized": False,
+            }
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(out, indent=2, sort_keys=True) + "\n", encoding="utf-8")
