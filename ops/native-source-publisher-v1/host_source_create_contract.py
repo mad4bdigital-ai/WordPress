@@ -86,7 +86,7 @@ def mixed_candidate(request,catalog):
     return plan
 
 
-def verify_mixed_candidate(plan,catalog):
+def verify_mixed_candidate_identity(plan,catalog):
     if (not isinstance(plan,dict) or
         set(plan)!={'contract','create_plan','replace_plan','execution_enabled',
                     'publication_authorized','plan_sha256'} or
@@ -96,6 +96,64 @@ def verify_mixed_candidate(plan,catalog):
         plan['plan_sha256']!=owner.digest(owner.canon({k:v for k,v in plan.items()
                                                       if k!='plan_sha256'}))):
         raise ValueError('MIXED_PLAN_INVALID')
+    c,r=plan['create_plan'],plan['replace_plan']
+    owner.verify_host_plan_identity(r)
+    owner.catalog_data_validate(catalog)
+    entry=catalog['owners'].get(r['owner_id'])
+    if (not entry or not isinstance(c,dict) or
+        set(c)!={'contract','owner_id','scope','owner_catalog_sha256','git_commit',
+                 'target_root','original_lock_paths','files','publication_authorized',
+                 'execution_enabled','plan_sha256'} or c['contract']!=CONTRACT or
+        c['plan_sha256']!=owner.digest(owner.canon({k:v for k,v in c.items() if k!='plan_sha256'})) or
+        c['execution_enabled'] is not False or c['publication_authorized'] is not False):
+        raise ValueError('MIXED_CREATE_IDENTITY_INVALID')
+    expected={'owner_id':r['owner_id'],'scope':entry['scope'],
+              'owner_catalog_sha256':owner.digest(owner.canon(catalog)),
+              'git_commit':r['git_commit'],'target_root':entry['target_root'],
+              'original_lock_paths':sorted(entry['locks'])}
+    if (r['git_root']!=catalog['git_root'] or
+        r['authority']!='READ_ONLY_PREFLIGHT' or
+        any(r[k] is not False for k in ('publisher_registered','original_312_verified',
+            'broker_grant_verified','master_approval_verified','original_313_receipt_signed',
+            'publication_authorized')) or
+        any(c[k]!=v or r[k]!=v for k,v in expected.items())):
+        raise ValueError('MIXED_OWNER_IDENTITY_DRIFT')
+    if (not isinstance(c['files'],list) or not isinstance(r['files'],list) or
+        not c['files'] or not r['files'] or
+        len(c['files'])+len(r['files'])>owner.MAX_FILES):
+        raise ValueError('MIXED_FILE_COUNT_INVALID')
+    claims={(v['source'],v['target']) for v in entry['file_claims']}
+    seen=set()
+    for rows,action in ((c['files'],'CREATE'),(r['files'],'REPLACE')):
+        for row in rows:
+            fields=({'source','target','source_sha256','expected_before','mode'}
+                    if action=='CREATE' else
+                    {'source','target','source_sha256','expected_before_sha256','changed'})
+            if not isinstance(row,dict) or set(row)!=fields:
+                raise ValueError('MIXED_ROW_SHAPE_INVALID')
+            src,dst=owner.safe_relative(row['source']),owner.safe_relative(row['target'])
+            if (src,dst) not in claims or dst in seen:
+                raise ValueError('MIXED_TARGET_CLAIM_INVALID')
+            seen.add(dst)
+            if action=='CREATE':
+                ext=Path(dst).suffix
+                if (ext not in FORMATS or Path(src).suffix!=ext or
+                    row['mode']!=FORMATS[ext] or row['expected_before']!={'state':'ABSENT'}):
+                    raise ValueError('MIXED_CREATE_ROW_INVALID')
+            elif (not isinstance(row['expected_before_sha256'],str) or
+                  not owner.SHA.fullmatch(row['expected_before_sha256']) or
+                  type(row['changed']) is not bool or
+                  row['changed']!=(row['expected_before_sha256']!=row['source_sha256'])):
+                raise ValueError('MIXED_REPLACE_ROW_INVALID')
+            data=owner.git_blob(Path(r['git_root']),r['git_commit'],src)
+            if owner.digest(data)!=row['source_sha256']:
+                raise ValueError('MIXED_SOURCE_DRIFT')
+    if not any(v['changed'] for v in r['files']):
+        raise ValueError('MIXED_REPLACE_NO_CHANGE')
+
+
+def verify_mixed_candidate(plan,catalog):
+    verify_mixed_candidate_identity(plan,catalog)
     c,r=plan['create_plan'],plan['replace_plan']
     verify_candidate(c,catalog)
     owner.verify_host_plan(r,catalog)

@@ -278,3 +278,49 @@ class PublisherCreatePreflight(unittest.TestCase):
         target.chmod(0o600 if backup['mode']!=0o600 else 0o640)
         self.assertEqual(rb.observe_replacement_recovery(target,row,backup)['reason'],
                          'LIVE_METADATA_OR_IDENTITY_CHANGED')
+
+    @unittest.skipUnless(__import__('os').geteuid()==0,'root-owned isolated journal fixture')
+    def test_mixed_batch_observation_after_effects(self):
+        import os
+        import native_host_source_transaction as txn
+        import native_host_source_readback as rb
+        import host_source_create_filesystem as fs
+        self.target.chmod(0o700)
+        journal=self.base/'journal';journal.mkdir(mode=0o700)
+        plan=self.cli('host-plan',self.mixed_req())
+        record=txn.mixed_recovery_record_candidate(plan,self.catalog)
+        txn.new_intent(txn.checked_journal(journal,plan),owner.canon(record))
+        row=plan['create_plan']['files'][0]
+        fd=os.open(self.target,os.O_RDONLY|os.O_DIRECTORY)
+        jfd=os.open(journal,os.O_RDONLY|os.O_DIRECTORY)
+        try:
+            fs._atomic_create(fd,row['target'],(self.repo/row['source']).read_bytes(),
+                row['source_sha256'],journal_fd=jfd,plan_sha256=plan['plan_sha256'])
+        finally:
+            os.close(fd);os.close(jfd)
+        with self.assertRaises(ValueError):
+            create.verify_mixed_candidate(plan,self.catalog)
+        observed=rb.observe_mixed_batch(plan,self.catalog,journal)
+        self.assertEqual(observed['files']['new.py']['state'],'EXPECTED_TARGET_OBSERVED')
+        self.assertEqual(observed['files']['old.py']['state'],'ORIGINAL_BYTES_OBSERVED')
+        self.assertFalse(observed['automatic_retry_allowed'])
+        self.assertFalse(observed['original_313_signed_receipt'])
+        self.assertEqual(observed['state'],'RECOVERY_REVIEW_REQUIRED')
+
+    @unittest.skipUnless(__import__('os').geteuid()==0,'root-owned isolated journal fixture')
+    def test_mixed_batch_rehashed_record_cannot_change_parent(self):
+        import native_host_source_transaction as txn
+        import native_host_source_readback as rb
+        self.target.chmod(0o700)
+        journal=self.base/'journal';journal.mkdir(mode=0o700)
+        plan=self.cli('host-plan',self.mixed_req())
+        record=txn.mixed_recovery_record_candidate(plan,self.catalog)
+        obs=record['observation']
+        obs['files']['new.py']['expected_before']['parent_ino']+=1
+        obs['observation_sha256']=owner.digest(owner.canon({k:v for k,v in obs.items()
+                                                         if k!='observation_sha256'}))
+        record['record_sha256']=owner.digest(owner.canon({k:v for k,v in record.items()
+                                                         if k!='record_sha256'}))
+        txn.new_intent(txn.checked_journal(journal,plan),owner.canon(record))
+        with self.assertRaisesRegex(rb.HostReadbackDenied,'CREATE_PARENT_BINDING_INVALID'):
+            rb.observe_mixed_batch(plan,self.catalog,journal)

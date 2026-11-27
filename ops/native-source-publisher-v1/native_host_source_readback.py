@@ -73,6 +73,80 @@ def observe_replacement_recovery(path:Path,row:dict,backup:dict)->dict:
         return {**result,'reason':'OBSERVATION_UNAVAILABLE_OR_INVALID'}
 
 
+def observe_mixed_batch(plan,catalog,root):
+    """Read-only batch recovery; caller must hold the original owner locks.
+
+    A candidate journal is not evidence of signed admission or a final receipt.
+    Neither an all-original nor an all-expected observation permits replay.
+    """
+    import host_source_create_contract as mixed
+    import host_source_create_filesystem as fs
+    import host_source_create_recovery as recovery
+    mixed.verify_mixed_candidate_identity(plan,catalog)
+    txn.private_receipts(root)
+    record=read_private_json(txn.journal_path(root,plan),root)
+    c,r=plan['create_plan'],plan['replace_plan']
+    if (set(record)!={'contract','plan_sha256','owner_catalog_sha256','git_commit',
+                      'observation','replace_backups','automatic_retry_allowed',
+                      'execution_authorized','publication_authorized','record_sha256'}
+        or record['contract']!='mad4b.host-mixed-recovery-record-candidate.v1'
+        or record['plan_sha256']!=plan['plan_sha256']
+        or record['owner_catalog_sha256']!=r['owner_catalog_sha256']
+        or record['git_commit']!=r['git_commit']
+        or any(record[k] is not False for k in ('automatic_retry_allowed',
+                    'execution_authorized','publication_authorized'))
+        or record['record_sha256']!=owner.digest(owner.canon(
+                    {k:v for k,v in record.items() if k!='record_sha256'}))):
+        fail('HOST_MIXED_RECORD_BINDING_INVALID')
+    obs=record['observation']
+    if (not isinstance(obs,dict) or
+        set(obs)!={'contract','plan_sha256','files','read_only','intent_persisted',
+                    'execution_authorized','publication_authorized','observation_sha256'}
+        or obs['contract']!='mad4b.host-mixed-recovery-preimage-observation.v1'
+        or obs['plan_sha256']!=plan['plan_sha256'] or obs['read_only'] is not True
+        or any(obs[k] is not False for k in ('intent_persisted','execution_authorized',
+                                            'publication_authorized'))
+        or obs['observation_sha256']!=owner.digest(owner.canon(
+                    {k:v for k,v in obs.items() if k!='observation_sha256'}))):
+        fail('HOST_MIXED_OBSERVATION_BINDING_INVALID')
+    if (set(obs['files'])!={v['target'] for v in c['files']+r['files']}
+        or set(record['replace_backups'])!={v['target'] for v in r['files']}):
+        fail('HOST_MIXED_RECORD_FILE_SET_INVALID')
+    target_root=Path(r['target_root'])
+    rows={}
+    for row in r['files']:
+        name=row['target'];backup=record['replace_backups'][name]
+        expected={'action':'REPLACE','source_sha256':row['source_sha256'],
+            'expected_before':{'state':'PRESENT',**{k:v for k,v in backup.items() if k!='data_b64'}}}
+        if obs['files'][name]!=expected:
+            fail('HOST_MIXED_REPLACE_BACKUP_BINDING_INVALID')
+        rows[name]=observe_replacement_recovery(target_root/name,row,backup)
+    jfd=os.open(root,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        for row in c['files']:
+            name=row['target'];target=target_root/name
+            owner.root_owned(target.parent,file=False)
+            fd=os.open(target.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+            try:
+                parent=fs._directory(fd)
+                expected={'action':'CREATE','source_sha256':row['source_sha256'],
+                    'expected_before':{'state':'ABSENT','parent_dev':parent[0],
+                                       'parent_ino':parent[1]},'mode':row['mode']}
+                if obs['files'][name]!=expected:
+                    fail('HOST_MIXED_CREATE_PARENT_BINDING_INVALID')
+                rows[name]=recovery.observe(fd,jfd,plan['plan_sha256'],target.name,
+                                             row['source_sha256'])
+            finally:os.close(fd)
+    finally:os.close(jfd)
+    if read_private_json(txn.journal_path(root,plan),root)!=record:
+        fail('HOST_MIXED_RECORD_CHANGED_DURING_READ')
+    return {'contract':'mad4b.host-mixed-batch-recovery-observation.v1',
+            'plan_sha256':plan['plan_sha256'],'record_sha256':record['record_sha256'],
+            'state':'RECOVERY_REVIEW_REQUIRED','files':rows,'read_only':True,
+            'automatic_retry_allowed':False,'execution_authorized':False,
+            'publication_authorized':False,'original_313_signed_receipt':False}
+
+
 def independent_readback(plan:dict,catalog:dict,root:Path,nonce:str)->dict:
     txn.private_receipts(root)
     if not isinstance(nonce,str) or not txn.NONCE.fullmatch(nonce):
