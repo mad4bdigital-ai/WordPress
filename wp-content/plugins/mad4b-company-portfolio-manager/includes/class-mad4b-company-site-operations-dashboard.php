@@ -243,6 +243,13 @@ final class MAD4B_Company_Site_Operations_Dashboard_V1 {
                             echo '<li>'.esc_html($route['family'].' / '.$route['native_action'].' — '.($route['ability']??'Original provider review').' — '.$route['state']).'</li>';
                         echo '</ul><p>Registration is not authorization or issue closure.</p></details>';
                     }
+                    if(is_array($catalog['native_observations']??null)){
+                        $obs=$catalog['native_observations'];
+                        echo '<details><summary>Original native runtime observations</summary><ul>';
+                        if(is_array($obs['adapter_registry']))echo '<li>'.esc_html('Registered adapters: '.count($obs['adapter_registry']).' (not handshake or alert count)').'</li>';
+                        if(is_array($obs['css_runtime']))echo '<li>'.esc_html('CSS manifest: '.($obs['css_runtime']['manifest_present']?'present':'not observed').' · sampled route/device rows: '.$obs['css_runtime']['route_sample_count']).'</li>';
+                        echo '<li>'.esc_html('Readiness event provider: '.($obs['event_provider_loaded']?'loaded':'not loaded')).'</li></ul></details>';
+                    }
                     if(is_array($catalog['provider_observations']??null)){
                         $obs=$catalog['provider_observations'];
                         echo '<details><summary>Provider evidence status</summary><ul>';

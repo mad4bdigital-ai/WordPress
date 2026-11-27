@@ -32,7 +32,7 @@ final class MAD4B_Company_Site_Operations_V1 {
     }
     /** Exact-site descriptive snapshot, never an executable dispatcher. */
     private static function catalog_snapshot($s):?array {
-        if(!is_array($s)||array_diff(['families','candidates','operations','alerts'],array_keys($s))||array_diff(array_keys($s),['families','candidates','operations','alerts','alert_sources','configuration_routing','provider_observations']))return null;
+        if(!is_array($s)||array_diff(['families','candidates','operations','alerts'],array_keys($s))||array_diff(array_keys($s),['families','candidates','operations','alerts','alert_sources','configuration_routing','provider_observations','native_observations']))return null;
         $f=$s['families'];$c=$s['candidates'];$o=$s['operations'];$alerts=$s['alerts'];
         $token=static fn($v,$max=160)=>is_string($v)&&strlen($v)<=$max&&preg_match('/^[a-zA-Z0-9_.-]+$/D',$v);
         $ability=static fn($v)=>is_string($v)&&strlen($v)<=160&&preg_match('#^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_./-]+$#D',$v);
@@ -94,6 +94,26 @@ final class MAD4B_Company_Site_Operations_V1 {
             if($checks!==null){
                 if(!is_array($checks)||count($checks)>40)return null;
                 foreach($checks as $key=>$value)if(!$token($key,80)||!is_bool($value))return null;
+            }
+        }
+        if(array_key_exists('native_observations',$s)){
+            $obs=$s['native_observations'];
+            if(!is_array($obs)||array_keys($obs)!==['adapter_registry','css_runtime','event_provider_loaded']||!is_bool($obs['event_provider_loaded']))return null;
+            $ids=$obs['adapter_registry'];$css=$obs['css_runtime'];
+            if($ids!==null){
+                if(!is_array($ids)||!array_is_list($ids)||count($ids)>250)return null;
+                $unique=[];foreach($ids as $id){if(!$token($id,100)||isset($unique[$id]))return null;$unique[$id]=true;}
+            }
+            if($css!==null){
+                if(!is_array($css)||array_keys($css)!==['manifest_present','release','epoch_match','route_sample_count','sample_states']
+                    ||!is_bool($css['manifest_present'])||!$token($css['release'],80)
+                    ||($css['epoch_match']!==null&&!is_bool($css['epoch_match']))
+                    ||!is_int($css['route_sample_count'])||$css['route_sample_count']<0||$css['route_sample_count']>32
+                    ||!is_array($css['sample_states'])||count($css['sample_states'])>32)return null;
+                $sum=0;foreach($css['sample_states'] as $key=>$value){
+                    if(!is_string($key)||!preg_match('#^[a-zA-Z0-9_.-]{1,80}/[a-zA-Z0-9_.-]{1,80}$#D',$key)||!is_int($value)||$value<1||$value>32)return null;$sum+=$value;
+                }
+                if($sum!==$css['route_sample_count'])return null;
             }
         }
         $json=json_encode($s,JSON_UNESCAPED_SLASHES);
@@ -186,7 +206,7 @@ final class MAD4B_Company_Site_Operations_V1 {
             'summary_fresh'=>$fresh,'observed_at'=>$latest['finished_at']??null,'evidence_sha256'=>$evidence,
             'registered_count'=>$s===null?null:count($registered),'candidate_count'=>$s===null||$s['candidates']===null?null:count($candidateSet),
             'operation_count'=>$s===null||$s['operations']===null?null:count($s['operations']),
-            'families'=>$families,'alerts'=>$s['alerts']??null,'alert_sources'=>$s['alert_sources']??null,'configuration_routing'=>$s['configuration_routing']??null,'provider_observations'=>$s['provider_observations']??null,'alert_routes'=>$s===null?[]:self::alert_routes($s,$fresh),'view'=>$view,'total_matches'=>count($rows),
+            'families'=>$families,'alerts'=>$s['alerts']??null,'alert_sources'=>$s['alert_sources']??null,'configuration_routing'=>$s['configuration_routing']??null,'provider_observations'=>$s['provider_observations']??null,'native_observations'=>$s['native_observations']??null,'alert_routes'=>$s===null?[]:self::alert_routes($s,$fresh),'view'=>$view,'total_matches'=>count($rows),
             'rows'=>array_slice($rows,$offset,$limit),'next_offset'=>$offset+$limit<count($rows)?$offset+$limit:null,
             'coverage_complete'=>false,'read_only'=>true,'authorization_conferred'=>false,'mutation_performed'=>false];
     }

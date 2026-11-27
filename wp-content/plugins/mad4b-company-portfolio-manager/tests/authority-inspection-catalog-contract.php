@@ -123,5 +123,15 @@ $GLOBALS['store']=[$cr];$GLOBALS['store'][0]['diagnostic']['catalog_snapshot']['
 ck($c::catalog_inspection($input)['alert_routes'][0]['state']==='EFFECT_UNVERIFIED','effect mismatch rejected');
 $GLOBALS['store']=[$cr];$GLOBALS['store'][0]['diagnostic']['catalog_snapshot']['provider_observations']['css_probe']['fresh']=true;
 ck($c::catalog_inspection($input)['registered_count']===null,'contradictory css observation rejected');
+$cr['diagnostic']['catalog_snapshot']['native_observations']=['adapter_registry'=>['vendor-a','vendor-b'],'css_runtime'=>['manifest_present'=>false,'release'=>'none','epoch_match'=>null,'route_sample_count'=>0,'sample_states'=>[]],'event_provider_loaded'=>false];
+$GLOBALS['store']=[$cr];$r=$c::catalog_inspection($input);
+ck(count($r['native_observations']['adapter_registry'])===2&&$r['alerts']['css']===null&&!$r['native_observations']['event_provider_loaded'],'original runtime inventory not provider health');
+$target=['site_uuid'=>$cp['site_uuid'],'canonical_origin'=>$cp['canonical_origin']];
+$work=MAD4B_Company_Reconcile_Work_Plan_V1::federated_catalog_observation('fixture-company','production',$target);
+ck($work['native_observations']===$r['native_observations']&&!$work['authorizing'],'original reconciliation receives fallback observations');
+$GLOBALS['store'][0]['diagnostic']['catalog_snapshot']['native_observations']['adapter_registry']=['vendor-a','vendor-a'];
+ck($c::catalog_inspection($input)['registered_count']===null,'duplicate adapter identity rejected');
+$GLOBALS['store']=[$cr];$GLOBALS['store'][0]['diagnostic']['catalog_snapshot']['native_observations']['css_runtime']['route_sample_count']=1;
+ck($c::catalog_inspection($input)['registered_count']===null,'contradictory css sample rejected');
 MAD4B_Company_Portfolio_Manager_V1::$central=false;
 ck(!$c::registration_matches()&&$c::project_authority_operation([])===[],'central scope retained');

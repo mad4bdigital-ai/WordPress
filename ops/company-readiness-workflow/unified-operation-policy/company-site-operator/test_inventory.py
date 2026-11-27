@@ -140,4 +140,16 @@ class FederatedCatalogTests(TestCase):
         obs={'adapter_states':{'SITE_DISABLED':97},'css_probe':None,'event_checks':None}
         with self.assertRaisesRegex(m.Blocked,'catalog_provider_observations_invalid'):
             m.catalog_observation(self.row,dict(self.evidence,snapshot=dict(self.snapshot,provider_observations=obs)))
+    def test_native_fallback_separates_inventory_from_health(self):
+        obs={'adapter_registry':['vendor-a','vendor-b'],'css_runtime':{'manifest_present':False,'release':'none','epoch_match':None,'route_sample_count':0,'sample_states':{}},'event_provider_loaded':False}
+        state,data,_=m.catalog_observation(self.row,dict(self.evidence,snapshot=dict(self.snapshot,native_observations=obs)))
+        self.assertEqual(state,'COMPLETED');self.assertEqual(data['snapshot']['native_observations'],obs)
+        self.assertFalse(data['authorization_conferred']);self.assertIsNone(data['snapshot']['alerts']['css'])
+    def test_native_fallback_invalid_counts_rejected(self):
+        obs={'adapter_registry':['vendor-a','vendor-a'],'css_runtime':None,'event_provider_loaded':False}
+        with self.assertRaisesRegex(m.Blocked,'catalog_native_observations_invalid'):
+            m.catalog_observation(self.row,dict(self.evidence,snapshot=dict(self.snapshot,native_observations=obs)))
+        obs={'adapter_registry':[],'css_runtime':{'manifest_present':True,'release':'review','epoch_match':True,'route_sample_count':2,'sample_states':{'ready/pass':1}},'event_provider_loaded':False}
+        with self.assertRaisesRegex(m.Blocked,'catalog_native_observations_invalid'):
+            m.catalog_observation(self.row,dict(self.evidence,snapshot=dict(self.snapshot,native_observations=obs)))
 if __name__=='__main__':main()
