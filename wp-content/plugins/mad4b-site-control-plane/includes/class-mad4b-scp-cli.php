@@ -23,6 +23,7 @@ final class MAD4B_SCP_CLI {
 		WP_CLI::add_command( 'mad4b diagnostics runtime', array( __CLASS__, 'diagnostics_runtime' ) );
 		WP_CLI::add_command( 'mad4b diagnostics write', array( __CLASS__, 'diagnostics_write' ) );
 		WP_CLI::add_command( 'mad4b package verify', array( __CLASS__, 'package_verify' ) );
+		WP_CLI::add_command( 'mad4b provider reconcile-plan', array( __CLASS__, 'provider_reconcile_plan' ) );
 		WP_CLI::add_command( 'mad4b operations', array( __CLASS__, 'operations' ) );
 	}
 
@@ -185,6 +186,31 @@ final class MAD4B_SCP_CLI {
 		) );
 	}
 
+    /** Read-only frontend to the original provider plan; existing receipts stay owned by its engine. */
+    public static function provider_reconcile_plan( $args = array(), $assoc_args = array() ) {
+        $input = array();
+        $blocked = '';
+        if ( $args || ! is_array( $assoc_args ) || array_diff( array_keys( $assoc_args ), array( 'provider', 'capability', 'ability' ) ) ) $blocked = 'invalid_selector';
+        foreach ( array( 'provider'=>'provider_id', 'capability'=>'capability_id', 'ability'=>'ability' ) as $key=>$field ) {
+            if ( ! isset( $assoc_args[$key] ) ) continue;
+            $v = $assoc_args[$key];
+            if ( ! is_string( $v ) || ! preg_match( '/^[A-Za-z0-9._\/-]{1,160}$/D', $v ) ) { $blocked = 'invalid_selector'; break; }
+            $input[$field] = $v;
+        }
+        if ( ! $blocked && ( ! class_exists( 'MAD4B_SCP_Policy' ) || true !== MAD4B_SCP_Policy::can_read() ) ) $blocked = 'read_permission_required';
+        if ( ! $blocked && empty( $input['provider_id'] ) ) $blocked = 'provider_id_required';
+        if ( ! $blocked && ( ! class_exists( 'MAD4B_SCP_Provider_Compatibility_Certification' ) || ! is_callable( array( 'MAD4B_SCP_Provider_Compatibility_Certification', 'recertification_plan' ) ) ) ) $blocked = 'provider_plan_unavailable';
+        $plan = null;
+        if ( ! $blocked ) {
+            try { $plan = MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan( $input ); }
+            catch ( Throwable $e ) { $blocked = 'provider_plan_unavailable'; }
+            if ( ! $blocked && ( ! is_array( $plan ) || ( $plan['read_only'] ?? null ) !== true || ( $plan['authorizing'] ?? null ) !== false ) ) $blocked = 'provider_plan_unverified';
+        }
+        self::emit( array( 'contract'=>'mad4b.cli-provider-reconciliation-plan.v1',
+            'state'=>$blocked ? 'blocked' : 'plan_observed', 'blocker'=>$blocked,
+            'plan'=>$blocked ? null : $plan, 'read_only'=>true ) );
+    }
+
 	public static function operations( $args = array(), $assoc_args = array() ) {
 		unset( $args, $assoc_args );
 		self::emit( array(
@@ -197,6 +223,7 @@ final class MAD4B_SCP_CLI {
 				array( 'command' => 'mad4b diagnostics runtime', 'operation' => 'runtime.provenance.verify', 'readonly' => true ),
 				array( 'command' => 'mad4b diagnostics write', 'operation' => 'authority.current-write-readiness.read', 'readonly' => true ),
 				array( 'command' => 'mad4b package verify', 'operation' => 'package.integrity.verify', 'readonly' => true ),
+				array( 'command' => 'mad4b provider reconcile-plan --provider=ID', 'operation' => 'mad4b/provider-recertification-plan', 'readonly' => true ),
 				array( 'command' => 'mad4b readiness plan', 'operation' => 'content_readiness.scheduled_scan.plan', 'readonly' => true ),
 				array( 'command' => 'mad4b readiness run --expected-plan=SHA256 --confirm=CONFIRMATION', 'operation' => 'content_readiness.scheduled_scan', 'readonly' => false, 'scope' => 'site-bound_approved_local_schedule_only', 'host_vps_only' => true ),
 			),

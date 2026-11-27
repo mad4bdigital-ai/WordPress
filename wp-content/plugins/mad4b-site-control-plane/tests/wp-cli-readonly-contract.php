@@ -51,6 +51,7 @@ $expected = array(
 	'mad4b diagnostics runtime',
 	'mad4b diagnostics write',
 	'mad4b package verify',
+	'mad4b provider reconcile-plan',
 	'mad4b operations',
 );
 $actual = array_keys( WP_CLI::$commands );
@@ -115,4 +116,22 @@ foreach ( array(
 	$check( false === strpos( $source, $forbidden ), 'CLI contains forbidden mutation/command primitive: ' . $forbidden );
 }
 
+// CLI must forward only original selectors and preserve original plan truth.
+class MAD4B_SCP_Policy { public static $allowed=false; public static function can_read(){return self::$allowed;} }
+class MAD4B_SCP_Provider_Compatibility_Certification {
+    public static $calls=0; public static $changed=false;
+    public static function recertification_plan($input){
+        self::$calls++;
+        return ['read_only'=>true,'authorizing'=>false,'selector'=>$input,'reused_count'=>self::$changed?0:1,'steps'=>self::$changed?[['action'=>'run_behavioral_and_rollback_probe']]:[]];
+    }
+}
+$invoke=static function($args){call_user_func(WP_CLI::$commands['mad4b provider reconcile-plan'],[],$args);return json_decode(end(WP_CLI::$lines),true);};
+$check($invoke(['provider'=>'fixture'])['blocker']==='read_permission_required'&&MAD4B_SCP_Provider_Compatibility_Certification::$calls===0,'CLI provider plan must respect read policy');
+MAD4B_SCP_Policy::$allowed=true;
+$check($invoke(['provider'=>'fixture','force'=>true])['blocker']==='invalid_selector'&&MAD4B_SCP_Provider_Compatibility_Certification::$calls===0,'CLI provider plan refuses unsupported selectors');
+$plan=$invoke(['provider'=>'fixture','capability'=>'meta.write','ability'=>'fixture/update']);
+$check($plan['plan']['selector']===['provider_id'=>'fixture','capability_id'=>'meta.write','ability'=>'fixture/update']&&$plan['plan']['reused_count']===1&&$plan['plan']['steps']===[]&&!$plan['authorizing'],'CLI preserves eligible reuse without repeat probe');
+MAD4B_SCP_Provider_Compatibility_Certification::$changed=true;
+$plan=$invoke(['provider'=>'fixture']);
+$check($plan['plan']['reused_count']===0&&$plan['plan']['steps'][0]['action']==='run_behavioral_and_rollback_probe'&&!$plan['mutation_performed'],'CLI preserves changed capability probe requirement');
 echo "mad4b.wp-cli.readonly.v1: PASS\n";
