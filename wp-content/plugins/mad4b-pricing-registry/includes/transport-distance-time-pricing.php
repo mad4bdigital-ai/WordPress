@@ -346,7 +346,11 @@ final class MAD4B_Transport_Distance_Time_V1 {
    !in_array($service,self::SERVICES,true)||
    !in_array($road,self::ROADS,true))
    return new WP_Error('transport_quote_dimension_invalid');
-  $geometry=self::route($input,$policy);
+  // A verified line sector is not a city-centroid estimate. Require actual
+  // operator-entered distance and duration until route measurement is integrated.
+  $sector=is_array($context)&&!empty($context['geographic_segment']);
+  if($sector&&(!isset($input['km'],$input['drive_min'])||$input['km']===''||$input['drive_min']===''))return new WP_Error('transport_bridge_segment_distance_time_required');
+  $geometry=$sector?null:self::route($input,$policy);
   if(is_wp_error($geometry))return $geometry;
   $manualKm=$input['km']??'';
   $manualMins=$input['drive_min']??'';

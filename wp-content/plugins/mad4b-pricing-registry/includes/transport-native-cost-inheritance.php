@@ -151,6 +151,9 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
   $id=(int)$raw;return $id>0&&(string)$id===(string)$raw?$id:0;
  }
  public static function native_route(int $source,int $from=0,int $to=0):array|WP_Error {
+  return self::route_scope($source,$from,$to,false);
+ }
+ private static function route_scope(int $source,int $from,int $to,bool $exactSegment):array|WP_Error {
   if(self::source_kind($source)!=='native_road'||get_post_meta($source,'service_mode',true)!=='point_to_point')return new WP_Error('native_road_route_not_configured');
   $canonical=static function(int $id):int {if(!$id||!(get_term($id,'destinations') instanceof WP_Term))return 0;$en=(int)apply_filters('wpml_object_id',$id,'destinations',false,'en');return $en&&get_term($en,'destinations') instanceof WP_Term?$en:$id;};
   $sets=[];foreach(['trans_pickup_destinations_allowed','trans_dropoff_destinations_allowed'] as $key){
@@ -158,7 +161,7 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
    if(!$ids)return new WP_Error('native_road_route_endpoints_missing');$sets[]=$ids;
   }
   if(!$from&&!$to&&count($sets[0])===1&&count($sets[1])===1){$from=$sets[0][0];$to=$sets[1][0];}
-  if(!$from||!$to||$canonical($from)===$canonical($to)||!in_array($canonical($from),$sets[0],true)||!in_array($canonical($to),$sets[1],true))return new WP_Error('native_road_route_direction_not_matched');
+  if(!$from||!$to||(!$exactSegment&&$canonical($from)===$canonical($to))||!in_array($canonical($from),$sets[0],true)||!in_array($canonical($to),$sets[1],true))return new WP_Error('native_road_route_direction_not_matched');
   return ['from_term_id'=>$from,'to_term_id'=>$to];
  }
  public static function identity(array $input) {
@@ -190,7 +193,14 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
   if(!in_array($vehicle,MAD4B_Transport_Distance_Time_V1::VEHICLES,true))return new WP_Error('transportation_vehicle_selection_required');
   if($kind==='native_road'){
    $sourceRates=[$vehicle=>null];$raw=null;
-   $route=self::native_route($source,absint($input['from_term_id']??0),absint($input['to_term_id']??0));
+   $hasSector=array_key_exists('route_line_id',$input)||array_key_exists('route_from_point',$input)||array_key_exists('route_to_point',$input);
+   $segment=null;
+   if($hasSector){
+    if(!class_exists('MAD4B_Transport_Cost_Bridge_V1',false))return new WP_Error('transport_bridge_geographic_segment_invalid');
+    $segment=MAD4B_Transport_Cost_Bridge_V1::resolve_geographic_segment($source,$input);if(is_wp_error($segment))return $segment;
+    if(!$segment)return new WP_Error('transport_bridge_geographic_segment_invalid');
+   }
+   $route=self::route_scope($source,absint($input['from_term_id']??0),absint($input['to_term_id']??0),$segment!==null);
    if(is_wp_error($route))return $route;
   }else{
    if(!is_callable(['MAD4B_Transport_Self_Pricing_Controls_V1','verified_post_rates']))return new WP_Error('transportation_pdf_integrity_provider_unavailable');
@@ -213,7 +223,7 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
    if(!self::has_tour_relation($tour,$source))
     return new WP_Error('tour_rate_transport_not_selected');
   }
-  return ['transportation_id'=>$source,'transport_rate_id'=>$rate,'tour_rate_id'=>$tour,'vehicle'=>$vehicle,'source_rates'=>$sourceRates,'source_kind'=>$kind,'native_route'=>$route];
+  return ['transportation_id'=>$source,'transport_rate_id'=>$rate,'tour_rate_id'=>$tour,'vehicle'=>$vehicle,'source_rates'=>$sourceRates,'source_kind'=>$kind,'native_route'=>$route,'geographic_segment'=>$segment??null];
  }
  public static function resolve(array $input,array $policy) {
   $identity=self::identity($input);
@@ -281,7 +291,7 @@ final class MAD4B_Transport_Native_Cost_Inheritance_V1 {
    'native_rate_cost_reference_egp'=>is_numeric($rateCost)&&$rateCurrency==='EGP'&&
      in_array($rateRole,['self_cost','actual_company_cost'],true)?
      round((float)$rateCost,2):null,
-   'geometry_terms'=>$terms,
+   'geometry_terms'=>$terms,'geographic_segment'=>$identity['geographic_segment']??null,
    'existing_native_operational_fields'=>[
     'included_km_allowance'=>get_post_meta($source,'trans_included_km',true),
     'estimated_route_duration_raw'=>get_post_meta($source,

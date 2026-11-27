@@ -83,3 +83,19 @@ $meta[40]['trans_route_sector_points_v1']=[['kind'=>'station','ref_id'=>62],['ki
 $typedPackage=$sectorInput+$typed;$meta[20]['_mad4b_transport_component_cost_inputs_v1']=[$typedPackage];
 $r=$packageRun($typedPackage);ck(is_array($r)&&$r['lines'][0]['selected_price_source']==='fixed_route','saved package exact geographic points');
 ck($packageRun(array_replace($typedPackage,$other))->get_error_code()==='transport_bridge_saved_stage_segment_mismatch','package cannot substitute different property');
+
+// Same-destination transfers must have distinct, linked geographic endpoints.
+$meta[10]['trans_pickup_destinations_allowed']=['1','2'];$meta[10]['trans_dropoff_destinations_allowed']=['2'];
+$meta[40]['trans_from_term_id']=['2'];$meta[40]['trans_to_term_id']=['2'];$meta[40]['trans_route_sector_points_v1']=[['kind'=>'property','ref_id'=>60],['kind'=>'property','ref_id'=>61]];
+$local=['from_term_id'=>2,'to_term_id'=>2,'route_from_point'=>['kind'=>'property','ref_id'=>60],'route_to_point'=>['kind'=>'property','ref_id'=>61]];
+$r=$runSector('2026-12-12',$local);ck(is_array($r)&&$r['total_selected_company_cost_egp']===1700.0&&$r['lines'][0]['geographic_segment']['ordered_points']===['property:60','property:61'],'same city exact fixed rate');
+$r=$runSector('2027-01-01',$local+['km'=>10,'drive_min'=>25]);ck(is_array($r)&&$r['lines'][0]['selected_price_source']==='distance_time','same city expired rate uses explicit distance time');
+ck($runSector('2027-01-01',$local)->get_error_code()==='transport_bridge_segment_distance_time_required','same city no inferred distance');
+ck(is_wp_error($runSector('2026-12-12',array_replace($local,['route_to_point'=>$local['route_from_point']]))),'identical points cannot be priced');
+ck(is_wp_error($runSector('2026-12-12',array_replace($local,['route_from_point'=>$local['route_to_point'],'route_to_point'=>$local['route_from_point']]))),'reverse same-city sector not inferred');
+ck(is_wp_error($n::native_route(10,2,2)),'generic same city remains unqualified');
+ck(is_wp_error($n::identity(array_replace($input,['from_term_id'=>2,'to_term_id'=>2]))),'direct native identity without verified sector cannot accept same city');
+$meta[10]['trans_pickup_destinations_allowed']=['1'];ck($runSector('2026-12-12',$local)->get_error_code()==='native_road_route_direction_not_matched','same city still requires native pickup scope');
+$meta[10]['trans_pickup_destinations_allowed']=['1','2'];$meta[40]['trans_route_sector_points_v1']=[];ck($runSector('2026-12-12',$local)->get_error_code()==='transport_bridge_segment_distance_time_required','city-only rate not an exact local transfer');
+$meta[40]['trans_route_sector_points_v1']=[['kind'=>'property','ref_id'=>60],['kind'=>'property','ref_id'=>61]];
+$localPackage=array_replace($typedPackage,$local);$meta[20]['_mad4b_transport_component_cost_inputs_v1']=[$localPackage];ck(is_array($packageRun($localPackage)),'saved same-city package input resolves exact sector');
