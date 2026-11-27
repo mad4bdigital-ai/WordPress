@@ -46,3 +46,30 @@ class LifecycleReview(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'INVALID_PATH'):self.inspect(self.row('old.py','../escape.py'))
     def test_noop_is_observed(self):
         (self.target/'old.py').write_bytes((self.repo/'old.py').read_bytes());self.assertEqual(self.inspect(self.row('old.py'))['files'][0]['action'],'UNCHANGED')
+
+    def test_exact_provisioning_worker_review_never_enrolls(self):
+        target=self.base.parent/(self.base.name+'-worker')
+        target.mkdir();self.addCleanup(__import__('shutil').rmtree,target)
+        # The original executable catalog does not cover this location.
+        src=self.repo/'ops/release-source-host-v1';src.mkdir(parents=True)
+        (src/'host_worker.py').write_text('print("fixture")')
+        (target/'host_worker.py').write_text('print("old")')
+        subprocess.run(['git','-C',str(self.repo),'add','.'],check=True)
+        subprocess.run(['git','-C',str(self.repo),'-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','worker'],check=True)
+        sha=subprocess.check_output(['git','-C',str(self.repo),'rev-parse','HEAD'],text=True).strip()
+        row={'source':'ops/release-source-host-v1/host_worker.py','target':'host_worker.py','sha256':original.digest((src/'host_worker.py').read_bytes())}
+        with patch.object(lifecycle,'PREFLIGHT_WORKER_ROOT',target):
+            result=lifecycle.review(self.catalog,sha,target,[row])
+            self.assertEqual(result['files'][0]['blockers'],['OWNER_ROOT_NOT_ADMITTED_V1','OWNER_CLAIM_MISSING'])
+            self.assertTrue(result['requires_lifecycle_contract_revision'])
+            self.assertFalse(result['publication_authorized'])
+            self.assertFalse(result['mutation_performed'])
+            with self.assertRaisesRegex(ValueError,'PREFLIGHT_WORKER_REVIEW_PATH_NOT_QUALIFIED'):
+                lifecycle.review(self.catalog,sha,target,[dict(row,target='other.py')])
+            with self.assertRaisesRegex(ValueError,'PREFLIGHT_WORKER_REVIEW_PATH_NOT_QUALIFIED'):
+                lifecycle.review(self.catalog,sha,target,[dict(row,source='old.py')])
+        proposed=dict(self.catalog,owners=dict(self.catalog['owners']))
+        proposed['owners']['worker-test']={'scope':'host:test-host','target_root':str(target),'locks':['/run/lock/mad4b-worker.lock'],'file_claims':[{'source':row['source'],'target':row['target']}]}
+        with self.assertRaisesRegex(original.HostSourceDenied,'HOST_SOURCE_ROOT_OUTSIDE_HOST_OWNER'):
+            original.catalog_data_validate(proposed)
+        self.assertEqual((target/'host_worker.py').read_text(),'print("old")')

@@ -8,6 +8,12 @@ import json,stat,subprocess
 import native_host_source_ownership as original
 
 CONTRACT='mad4b.native-host-source-lifecycle-review.v1'
+# Exact, existing provisioning worker root: observation only, not an owner
+# admission or extension of the original executable root policy.
+PREFLIGHT_WORKER_ROOT=Path('/opt/mad4b-company-provisioning/bin/release-source-preflight-v1')
+PREFLIGHT_SOURCE_ROOT='ops/release-source-host-v1'
+PREFLIGHT_WORKER_FILES=frozenset(('SHA256SUMS','source_preflight.py','host_worker.py','policy.json','canonical_source_read.py','central_source_identity.py','incremental_source_review.py','persistent_source_review.py'))
+
 
 def review_path(value):
     if not isinstance(value,str) or not value or len(value)>240:
@@ -59,7 +65,8 @@ def review(catalog,commit,target_root,files):
     # written, and no V1 publication plan is returned by this function.
     original.catalog_data_validate(catalog)
     root=Path(target_root)
-    if (not root.is_absolute() or root==original.HOST_OWNER_BASE or
+    worker_review=root==PREFLIGHT_WORKER_ROOT
+    if not worker_review and (not root.is_absolute() or root==original.HOST_OWNER_BASE or
         not root.is_relative_to(original.HOST_OWNER_BASE)):
         raise ValueError('TARGET_OUTSIDE_HOST_OWNER')
     if not isinstance(files,list) or not 1<=len(files)<=original.MAX_FILES:
@@ -73,6 +80,8 @@ def review(catalog,commit,target_root,files):
         if not isinstance(item,dict) or set(item)!={'source','target','sha256'}:
             raise ValueError('FILE_ROW_INVALID')
         src,dst=review_path(item['source']),review_path(item['target'])
+        if worker_review and (str(dst) not in PREFLIGHT_WORKER_FILES or str(src)!=PREFLIGHT_SOURCE_ROOT+'/'+str(dst)):
+            raise ValueError('PREFLIGHT_WORKER_REVIEW_PATH_NOT_QUALIFIED')
         if dst in seen:raise ValueError('DUPLICATE_TARGET')
         seen.add(dst)
         digest=git_review_blob(Path(catalog['git_root']),commit,str(src))
@@ -80,6 +89,7 @@ def review(catalog,commit,target_root,files):
         actual=observed_file(root,dst)
         claim=claims.get(str(root/dst))
         blockers=[]
+        if worker_review:blockers.append('OWNER_ROOT_NOT_ADMITTED_V1')
         if claim is None:blockers.append('OWNER_CLAIM_MISSING')
         elif claim[1]!=str(src):blockers.append('OWNER_SOURCE_MISMATCH')
         if src.suffix.lower() not in original.ALLOWED or dst.suffix.lower() not in original.ALLOWED:
@@ -93,5 +103,5 @@ def review(catalog,commit,target_root,files):
     return {'contract':CONTRACT,'git_commit':commit,'target_root':str(root),
             'owner_catalog_sha256':original.digest(original.canon(catalog)),
             'files':rows,'requires_lifecycle_contract_revision':any(
-                'CREATE_NOT_ADMITTED_V1' in r['blockers'] or 'FORMAT_NOT_ADMITTED_V1' in r['blockers'] for r in rows),
+                any(x in r['blockers'] for x in ('CREATE_NOT_ADMITTED_V1','FORMAT_NOT_ADMITTED_V1','OWNER_ROOT_NOT_ADMITTED_V1')) for r in rows),
             'read_only':True,'publication_authorized':False,'mutation_performed':False}
