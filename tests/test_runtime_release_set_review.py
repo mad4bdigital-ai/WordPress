@@ -52,6 +52,18 @@ class ReleaseReview(unittest.TestCase):
   self.plugin('mad4b-a','1.0.0',dep='mad4b-missing')
   a=self.commit();g=prepare(self.repo,a,a)['dependency_observation']
   self.assertEqual(g['unresolved'][0]['reason'],'DECLARED_FIRST_PARTY_DEPENDENCY_UNAVAILABLE')
+ def test_mu_class_dependencies_are_discovered_from_exact_commit(self):
+  self.plugin('mad4b-a','1.0.0',body='class MAD4B_Example { }')
+  mu=self.repo/'wp-content/mu-plugins';mu.mkdir()
+  (mu/'consumer.php').write_text("<?php\nif (class_exists('MAD4B_Example')) MAD4B_Example::run();\nif (class_exists('MAD4B_Missing')) MAD4B_Missing::run();\n")
+  a=self.commit();g=prepare(self.repo,a,a)['dependency_observation']['mu_class_observation']
+  rows={r['symbol']:r for r in g['references']}
+  self.assertEqual(rows['MAD4B_Example']['declaration_paths'],['wp-content/plugins/mad4b-a/mad4b-a.php'])
+  self.assertEqual([r['symbol'] for r in g['unresolved']],['MAD4B_Missing'])
+  self.assertFalse(g['release_authorized'])
+  self.plugin('mad4b-a','1.0.0')
+  b=self.commit();g=prepare(self.repo,a,b)['dependency_observation']['mu_class_observation']
+  self.assertEqual({r['symbol'] for r in g['unresolved']},{'MAD4B_Example','MAD4B_Missing'})
  def test_cycle(self):
   self.plugin('mad4b-a','1.0.0',dep='mad4b-b');self.plugin('mad4b-b','1.0.0',dep='mad4b-a')
   a=self.commit();g=prepare(self.repo,a,a)['dependency_observation']

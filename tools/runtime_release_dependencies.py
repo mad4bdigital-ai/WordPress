@@ -4,6 +4,44 @@ from generic_plugin_source_review import git_bytes, require, SourceReviewError
 PREFIX='wp-content/plugins/'
 # Only literal WP_PLUGIN_DIR requires/includes on a single PHP source line.
 PATTERN=r'''^\s*(require(?:_once)?|include(?:_once)?)\s*\(?\s*WP_PLUGIN_DIR\s*\.\s*['"]/([a-z0-9][a-z0-9-]+)/([a-zA-Z0-9_./-]+\.php)['"]\s*\)?\s*;'''
+def mu_class_observation(repo,commit):
+    """Lexical discovery of first-party MU class consumers; not a boot proof."""
+    def scan(pattern,scopes):
+        result=subprocess.run(['git','-C',str(repo),'grep','-n','-I','-E',pattern,commit,'--',*scopes],
+                              capture_output=True,timeout=45)
+        require(result.returncode in (0,1),'MU_CLASS_SOURCE_SCAN_FAILED')
+        for line in result.stdout.decode(errors='replace').splitlines():
+            if not line.startswith(commit+':'):continue
+            try:path,number,code=line[len(commit)+1:].split(':',2)
+            except ValueError:continue
+            if any(x in ('tests','test','vendor','fixtures','node_modules') for x in path.split('/')):continue
+            yield path,number,code
+    mu=[':(glob)wp-content/mu-plugins/*.php',':(glob)wp-content/mu-plugins/**/*.php']
+    plugins=[':(glob)wp-content/plugins/**/*.php']
+    declarations={}
+    declaration=r'\b(?:class|interface|trait|enum)\s+(MAD4B_[A-Za-z0-9_]+)\b'
+    for path,number,code in scan('(class|interface|trait|enum)[[:space:]]+MAD4B_',mu+plugins):
+        for symbol in re.findall(declaration,code,re.I):
+            declarations.setdefault(symbol.lower(),set()).add(path)
+    refs={}
+    for path,number,code in scan(r'MAD4B_[A-Za-z0-9_]+[[:space:]]*::|class_exists[[:space:]]*\(',mu):
+        names=re.findall(r'\b(MAD4B_[A-Za-z0-9_]+)\s*::',code)
+        names+=re.findall(r"""class_exists\s*\(\s*['"](MAD4B_[A-Za-z0-9_]+)['"]""",code)
+        for name in names:
+            key=(path,name.lower())
+            row=refs.setdefault(key,{'consumer':path,'symbol':name,'lines':set()})
+            row['lines'].add(int(number))
+    observed=[]
+    for (path,key),row in sorted(refs.items()):
+        providers=sorted(declarations.get(key,set()))
+        observed.append({**row,'lines':sorted(row['lines']),'declaration_paths':providers,
+                         'state':'DECLARATION_OBSERVED' if providers else 'DECLARATION_NOT_OBSERVED'})
+    return {'contract':'mad4b.mu-static-class-dependency-observation.v1',
+            'references':observed,
+            'unresolved':[r for r in observed if not r['declaration_paths']],
+            'coverage':'Lexical MU static references and literal class_exists; declarations may be conditional or inactive; external providers may exist.',
+            'complete_dependency_graph':False,'release_authorized':False}
+
 def graph(repo,commit,rows):
     active={r['plugin'] for r in rows if r['source_tree'] and r['source_version']}
     edges=[]; unresolved=[]
@@ -41,5 +79,6 @@ def graph(repo,commit,rows):
     return {'contract':'mad4b.runtime-component-dependency-observation.v1','edges':edges,
        'unresolved':unresolved,'observed_dependency_order':order,
        'cycle_or_cycle_dependent_components':sorted(pending),
+       'mu_class_observation':mu_class_observation(repo,commit),
        'coverage':'WordPress Requires Plugins and direct literal WP_PLUGIN_DIR includes; dynamic providers, hooks and conditional runtime dependencies not certified',
        'complete_dependency_graph':False,'release_authorized':False}
