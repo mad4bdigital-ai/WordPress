@@ -17,3 +17,6 @@ ck(!$r['execution_ready']&&!$r['authorization_conferred'],'registration is not a
 $GLOBALS['abilities'][$names[0]]=new FixtureAbility('different-name');unset($GLOBALS['abilities'][$names[1]]);
 $r=$c::native_provider_inventory();ck(!$r['registration_complete']&&$r['unobserved_abilities']===array_slice($names,0,2),'missing or mismatched registrations');
 ck($c::authority_mode_review()['native_provider_inventory']===$r,'shared review uses original inventory');
+
+ck($r['management_page_slug']===MAD4B_SCP_Delegation_Mode::PAGE_SLUG,'reuse original management page');
+ck($r['scope']==='local_wordpress_only','local provider inventory is not fleet authorization');

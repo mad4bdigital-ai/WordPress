@@ -38,7 +38,8 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
             $ability=$registry?wp_get_ability($name):null;
             if(is_object($ability)&&is_callable([$ability,'get_name'])&&$ability->get_name()===$name)$registered[]=$name;else $missing[]=$name;
         }
-        return array('contract'=>'mad4b.native-wordpress-principal-inventory.v1','provider_loaded'=>$loaded,'registry_available'=>$registry,
+        $management=$loaded&&defined($provider.'::PAGE_SLUG')&&is_callable([$provider,'page'])?constant($provider.'::PAGE_SLUG'):null;
+        return array('contract'=>'mad4b.native-wordpress-principal-inventory.v1','management_page_slug'=>$management,'scope'=>'local_wordpress_only','provider_loaded'=>$loaded,'registry_available'=>$registry,
             'principal_mode'=>$loaded?$provider::selected_mode():null,'registered_abilities'=>$registered,'unobserved_abilities'=>$missing,
             'registration_complete'=>$loaded&&$registry&&count($declared)>0&&!$missing,'execution_ready'=>false,'authorization_conferred'=>false);
     }
@@ -213,7 +214,17 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
         echo '<section class="notice notice-info inline" aria-label="Authority mode review"><h2>Authority Mode — policy review</h2><p>Host authorization remains unchanged. WordPress principal selection is not host authority.</p><table class="widefat striped"><thead><tr><th>Mode</th><th>Readiness</th></tr></thead><tbody>';
         foreach($review['modes'] as $mode)echo '<tr><th scope="row">'.esc_html($mode['id']).'</th><td>'.esc_html($mode['state']).'</td></tr>';
         $inventory=$review['native_provider_inventory'];
-        echo '</tbody></table><p>Native WordPress provider: '.esc_html((string)count($inventory['registered_abilities'])).' registered / '.esc_html((string)(count($inventory['registered_abilities'])+count($inventory['unobserved_abilities']))).' declared. Registration is not execution permission.</p><p>Observed MCP principal mode: '.esc_html($review['observed_mcp_principal_mode']??'Unavailable').'. No mode activation or automatic fallback is available here.</p></section>';
+        echo '</tbody></table>';
+        if(!empty($inventory['management_page_slug'])&&current_user_can('manage_options')){
+            echo '<p><a href="'.esc_url(admin_url('admin.php?page='.$inventory['management_page_slug'])).'">Manage original WordPress principal mode</a></p>';
+        }
+        if($inventory['registered_abilities']||$inventory['unobserved_abilities']){
+            echo '<details><summary>Local WordPress capability inventory</summary><ul>';
+            foreach($inventory['registered_abilities'] as $name)echo '<li>'.esc_html($name).' — Registered</li>';
+            foreach($inventory['unobserved_abilities'] as $name)echo '<li>'.esc_html($name).' — Not observed</li>';
+            echo '</ul><p>Registration is local to this site. Exact actor and operation permissions still apply.</p></details>';
+        }
+        echo '<p>Native WordPress provider: '.esc_html((string)count($inventory['registered_abilities'])).' registered / '.esc_html((string)(count($inventory['registered_abilities'])+count($inventory['unobserved_abilities']))).' declared. Registration is not execution permission.</p><p>Observed MCP principal mode: '.esc_html($review['observed_mcp_principal_mode']??'Unavailable').'. No mode activation or automatic fallback is available here.</p></section>';
     }
     private static function mode_draft_panel(array $r){
         if(!current_user_can('manage_options')||self::permission()!==true)return;
