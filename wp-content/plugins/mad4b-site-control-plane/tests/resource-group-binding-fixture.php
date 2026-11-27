@@ -1644,8 +1644,8 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  check($recovery['failed']===1&&$ledger()[$objectKey]===$boundIntent&&$ledger()[$obsKey]===['state'=>'fixture_conflict'],'delivery conflict retains pending intent and prior observation');
  check($cacheLifecycle::mutate_route_ledger(static function($rows)use($obsKey){unset($rows[$obsKey]);return $rows;}),'fixture clears conflicting observation');
  if(is_file(ABSPATH.'cache-child.php')){
-  $interrupt=static function($mode,$inspect)use($tour,$mid){
-   $proc=proc_open([PHP_BINARY,'/fixture-wp/cache-child.php',(string)$tour,$mid,$mode],[1=>['pipe','w'],2=>['pipe','w']],$pipes);
+  $interrupt=static function($mode,$inspect,$argument=null)use($tour,$mid){
+   $proc=proc_open([PHP_BINARY,'/fixture-wp/cache-child.php',(string)$tour,$argument??$mid,$mode],[1=>['pipe','w'],2=>['pipe','w']],$pipes);
    if(!is_resource($proc))throw new RuntimeException('crash fixture child start failed');
    stream_set_timeout($pipes[1],15);$reached=false;
    try{
@@ -1689,6 +1689,30 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  $db->reset_found_items_cache();wp_cache_delete($storage->get_cache_key($tour),'jet_engine_custom_tables');
  update_post_meta($tour,'fixture_custom',$original);
  check($physicalCustom()===$initial&&$ledger()===$baselineLedger,'effect checkpoint fixture restored');
+ if(is_file(ABSPATH.'cache-child.php')){
+  $headBefore=$cacheLifecycle::observe_resource_generation($tour);
+  $cacheChild('verify',$original);
+  $cacheChild('warm',$original);
+  $interrupt('interrupt-before-source-commit',static function()use($ledger,$baselineLedger,$external,$original,$cacheLifecycle,$tour,$headBefore){
+   check($external()===$original,'source invisible before writer commit');
+   check($ledger()===$baselineLedger,'outbox invisible before writer commit');
+   check($cacheLifecycle::observe_resource_generation($tour)===$headBefore,'generation invisible before writer commit');
+  },$original);
+  check($external()===$original&&$ledger()===$baselineLedger&&$cacheLifecycle::observe_resource_generation($tour)===$headBefore,'writer death before commit rolls back source intent and generation');
+  $cacheChild('verify',$original);
+  $interrupt('interrupt-after-source-commit',static function()use($ledger,$objectKey,$external,$candidateInput,$cacheLifecycle,$tour,$headBefore){
+   check($external()===$candidateInput['value']&&isset($ledger()[$objectKey])&&$cacheLifecycle::observe_resource_generation($tour)!==$headBefore,'source intent and generation durable before writer delivery begins');
+  },$original);
+  $crashIntent=$ledger()[$objectKey]??null;
+  check(is_array($crashIntent)&&$external()===$candidateInput['value'],'writer death after source commit retains exact pending intent');
+  $cacheChild('stale',$original);
+  $delivery=$cacheLifecycle::recover_object_intents(1,$crashIntent);
+  check($delivery['observed_absent']===1&&$delivery['failed']===0&&$ledger()===$baselineLedger&&$external()===$candidateInput['value'],'recovery after writer death repairs cache without replaying source');
+  $cacheChild('verify',$candidateInput['value']);
+  $db->reset_found_items_cache();wp_cache_delete($storage->get_cache_key($tour),'jet_engine_custom_tables');
+  update_post_meta($tour,'fixture_custom',$original);
+  check($physicalCustom()===$initial&&$ledger()===$baselineLedger,'source crash fixture restored');
+ }
  $observer->close();
 }
 echo 'FIXTURE_ONLY_NO_LIVE_DATA'.PHP_EOL;
