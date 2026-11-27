@@ -341,7 +341,9 @@ def selected_build(root: Path, output: Path, adapter: Path, *,
     reader = read_selection or selected_source_status
     try:
         selected = reader()
-    except (RouteBlocked, OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+    except RouteBlocked as exc:
+        raise BuildBlocked("original_selected_source_unavailable:" + str(exc)) from exc
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
         raise BuildBlocked("original_selected_source_unavailable") from exc
     source = selected.get("source_commit_sha", "")
     require(selected.get("contract") == "mad4b.selected-control-plane-source-status.v1"
@@ -353,7 +355,9 @@ def selected_build(root: Path, output: Path, adapter: Path, *,
     report = build(root, output, source, adapter, run_tests=run_tests, php=php)
     try:
         current = reader()
-    except (RouteBlocked, OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+    except RouteBlocked as exc:
+        raise BuildBlocked("selected_source_recheck_unavailable_unsigned_build_only:" + str(exc)) from exc
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
         raise BuildBlocked("selected_source_recheck_unavailable_unsigned_build_only") from exc
     require(current == selected, "selected_source_changed_during_build_unsigned_build_only")
     # The original build report remains unchanged. This observation binds

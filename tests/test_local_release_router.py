@@ -472,3 +472,11 @@ class HistoricalReferenceComparisonTests(unittest.TestCase):
             self.assertTrue(all(not x['scopes'][-1]['unchanged'] for x in c['references']))
             self.assertFalse(c['mandatory_gate_reuse_authorized'])
             self.assertFalse(c['prior_test_results_verified'])
+
+class SelectedReaderTimeoutTests(unittest.TestCase):
+    def test_timeout_is_explicit_without_historical_fallback(self):
+        with mock.patch.object(router.Path,'lstat',return_value=mock.Mock(st_uid=0,st_mode=0o100640)),mock.patch.object(router.Path,'resolve',lambda p:p),mock.patch.object(router.subprocess,'run',side_effect=router.subprocess.TimeoutExpired('reader',150)) as run,mock.patch.object(router,'verified_source') as pinned:
+            with self.assertRaisesRegex(router.RouteBlocked,'central_source_observation_timeout'):
+                router.selected_source_status()
+            self.assertEqual(run.call_args.kwargs['timeout'],150)
+            pinned.assert_not_called()

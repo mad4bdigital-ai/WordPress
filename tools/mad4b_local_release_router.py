@@ -145,7 +145,15 @@ def selected_source_status():
     st=path.lstat()
     ensure(path.resolve()==path and stat.S_ISREG(st.st_mode) and st.st_uid==0
            and not st.st_mode&0o022,'central_source_reader_untrusted')
-    run=subprocess.run([sys.executable,'-B',str(path)],capture_output=True,text=True,timeout=55,check=False)
+    # The original reader makes two enrolled WordPress reads (35s each)
+    # and a bounded Git inventory/archive. Do not prematurely terminate it
+    # at 55s, or fall back to an obsolete selected-source receipt.
+    try:
+        run=subprocess.run([sys.executable,'-B',str(path)],capture_output=True,text=True,timeout=150,check=False)
+    except subprocess.TimeoutExpired as exc:
+        raise RouteBlocked('central_source_observation_timeout') from exc
+    except OSError as exc:
+        raise RouteBlocked('central_source_observation_reader_unavailable') from exc
     ensure(len(run.stdout)<=65536,'central_source_observation_oversize')
     row=json.loads(run.stdout)
     ensure(run.returncode==0 and row.get('contract')=='mad4b.canonical-source-identity.v1'
