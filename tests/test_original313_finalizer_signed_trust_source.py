@@ -47,8 +47,22 @@ class CentralFinalizerTrustTests(unittest.TestCase):
 
     def test_recovery_not_confused_with_original_timely_apply(self):
         self.assertIn("'original_313_timely_apply_certified'=>false",self.s)
-        self.assertIn("'historical_reconciliation_only'=>true",self.s)
-        self.assertIn("'schema_ddl_performed'=>false",self.s)
-        self.assertIn("'code_reapplied'=>false",self.s)
+        # The original finalizer delegates certificate construction to the
+        # typed append plan. Check the actual call and persisted certificate,
+        # not disconnected literals in a historical source location.
+        finalize=self.s.split('public static function finalize_exact(',1)[1].split('public static function cli(',1)[0]
+        self.assertIn("require_once __DIR__.'/class-mad4b-original313-recovery-append-plan.php';",finalize)
+        call='MAD4B_Original313_Recovery_Append_Plan_V1::certificate($proof,$verified,time())'
+        self.assertIn(call,finalize)
+        self.assertLess(finalize.index('self::check_exact($proof)'),finalize.index(call))
+        self.assertLess(finalize.index(call),finalize.index('add_option($key,$certificate'))
+        self.assertIn('$saved===$certificate',finalize)
+        plan=SOURCE.with_name('class-mad4b-original313-recovery-append-plan.php').read_text()
+        certificate=plan.split('public static function certificate(',1)[1].split('public static function existing_certificate(',1)[0]
+        for marker in ("'historical_reconciliation_only'=>true", "'schema_ddl_performed'=>false",
+                       "'code_reapplied'=>false", "'original_313_timely_apply_certified'=>false",
+                       "'production_mutation'=>false"):
+            self.assertIn(marker,certificate)
+        self.assertIn("($verified['verified']??null)!==true",certificate)
 
 if __name__=='__main__':unittest.main()
