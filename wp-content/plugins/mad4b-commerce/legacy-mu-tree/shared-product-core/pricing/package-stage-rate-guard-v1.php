@@ -229,6 +229,52 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
         return $out;
     }
     /** Pure readback. No caller-supplied candidate IDs or approval switches. */
+    /** Discover the original component providers. Readiness of a cost reference is not a Rate assignment. */
+    public static function nonHotelStageReview(int $tour,int $tier,array $original,array $saved,string $from,string $to):array {
+        $kind=$original['lodging_kind']??'';
+        $out=['kind'=>$kind,'provider_available'=>false,'cohorts'=>[],'blockers'=>[],'commercially_approved'=>false,'native_assignment_verified'=>false];
+        $block=static function(string $code)use(&$out){$out['blockers'][]=$code;};
+        $required=['MAD4B_Package_Commercial_Cost_Preflight_V1'=>'nonHotelReference','MAD4B_Package_Supplier_Admission_V1'=>'occupancyReceipt','MAD4B_Package_Cost_Receipt_Gate_V1'=>'validate','MAD4B_Package_Company_Supplier_V1'=>'resolve','MAD4B_Transport_Cost_Bridge_V1'=>'stage_date'];
+        if($kind==='cruise')$required+=['MAD4B_Property_Cruise_Runs_V1'=>'sailings','MAD4B_Cruise_Price_Source_Fallback_V1'=>'preview'];
+        elseif($kind==='sleeper_train')$required+=['MAD4B_Package_Stage_Sourcing_V1'=>'inspect','MAD4B_Geographic_Route_Registry_V1'=>'transportation_segment'];
+        else{$block('nonhotel_stage_kind_invalid');return $out;}
+        foreach($required as $class=>$method)if(!class_exists($class,false)||!is_callable([$class,$method])){$out['missing_providers'][]=$class.'::'.$method;}
+        if(!empty($out['missing_providers'])){$block($kind.'_native_cost_provider_unavailable');return $out;}
+        $out['provider_available']=true;
+        if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$tour)){$block('nonhotel_stage_review_forbidden');return $out;}
+        // Existing receipt contract binds one exact departure; never extrapolate it across a season.
+        if($from===''||$from!==$to){$block($kind.'_departure_window_receipts_required');return $out;}
+        $bridge=MAD4B_Transport_Cost_Bridge_V1::class;
+        $day=(int)($original['source_day_start']??0);$nights=(int)($original['nights']??0);
+        if($day<1||$nights<1||$nights>30){$block('nonhotel_stage_geometry_invalid');return $out;}
+        $date=$bridge::stage_date($from,$day-1);$last=$bridge::stage_date($from,$day+$nights-2);
+        if(is_wp_error($date)||is_wp_error($last)||$date===''||$last===''){$block('nonhotel_stage_date_invalid');return $out;}
+        $out['service_date']=$date;
+        foreach(['single'=>1,'double'=>2,'triple'=>3] as $cohort=>$adults){
+            $receipt=MAD4B_Package_Supplier_Admission_V1::occupancyReceipt($saved,$adults,0,0);
+            $party=['start_date'=>$from,'adults'=>$adults,'children'=>0,'infants'=>0,'currency'=>is_array($receipt)?($receipt['currency']??'EGP'):'EGP'];
+            // Cabin quantities may only be taken from an explicit occupancy receipt, never hotel rooms.
+            if(is_array($receipt)&&is_int($receipt['cabin_count']??null)&&$receipt['cabin_count']>0&&$receipt['cabin_count']<=30)$party[$kind==='cruise'?'cruise_cabins':'rail_cabins']=$receipt['cabin_count'];
+            $ref=MAD4B_Package_Commercial_Cost_Preflight_V1::nonHotelReference($tour,$tier,$original,$saved,$party);
+            $row=['reference_status'=>$ref['status']??'unknown','reference_cost_available'=>is_numeric($ref['reference_cost']??null),'receipt_qualified'=>false,'receipt_blockers'=>[]];
+            if(!$row['reference_cost_available'])$block($cohort.':'.$row['reference_status']);
+            if($kind==='cruise'&&($ref['schedule_confirmed']??false)!==true)$block($cohort.':cruise_operator_schedule_unverified');
+            if(is_wp_error($receipt)){$row['receipt_blockers'][]=$receipt->get_error_code();}
+            else{
+                $ctx=['tour_id'=>$tour,'stage_key'=>$saved['stage_key']??'','kind'=>$kind,'currency'=>$receipt['currency']??'','service_date'=>$date,'last_service_date'=>$last,'adults'=>$adults,'children'=>0,'infants'=>0,'vessel_id'=>(int)($saved['selected_vessel_id']??0),'cabin_unit_id'=>(int)($saved['selected_cabin_unit_id']??0),'cruise_program'=>$saved['cruise_program']??null,'train_id'=>(int)($saved['selected_train_id']??0),'train_number'=>(string)($saved['selected_train_number']??''),'cabin_class'=>$saved['selected_train_cabin_class']??'','boarding_station_id'=>$ref['segment']['boarding_station_id']??0,'arrival_station_id'=>$ref['segment']['arrival_station_id']??0];
+                $verification=MAD4B_Package_Cost_Receipt_Gate_V1::validate($receipt,$ctx);
+                $selected=array_replace($saved,['supplier_cost_receipt'=>$receipt]);
+                $supplier=MAD4B_Package_Company_Supplier_V1::resolve($tour,$original,$selected);
+                $row['receipt_blockers']=$verification['blockers']??['receipt_verification_unavailable'];
+                if(!MAD4B_Package_Company_Supplier_V1::receiptIdentityMatches($receipt,$supplier))$row['receipt_blockers'][]='stage_supplier_receipt_identity_mismatch';
+                $row['receipt_qualified']=($verification['qualified']??false)===true&&!$row['receipt_blockers'];
+            }
+            foreach($row['receipt_blockers'] as $reason)$block($cohort.':'.$reason);
+            $out['cohorts'][$cohort]=$row;
+        }
+        $out['blockers']=array_values(array_unique($out['blockers']));
+        return $out;
+    }
     public static function review(int $tour,int $tier,string $from='',string $to=''): array {
         return self::withSourceLocale(static fn()=>
             self::reviewInSourceLocale($tour,$tier,$from,$to));
@@ -552,20 +598,18 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
                     (int)($program['program_term_id_en']??0)<1||
                     (int)($program['nights']??0)!==$nights)
                     $flag('cruise_program_missing_or_duration_mismatch');
-                if($vessel<1||
-                    empty($program['explicit_supplier_sailing_confirmed'])||
-                    empty($program['ship_inventory_verified']))
-                    $flag('cruise_vessel_program_sailing_unverified');
-                if(!is_array($saved['supplier_cost_receipt']??null)||
-                    ($saved['supplier_cost_receipt']['status']??'')!=='approved')
-                    $flag('cruise_supplier_cost_unverified');
-                // The generic native hotel-stay repeater cannot represent a
-                // cruise sailing and cabin. Require dedicated provider contract.
-                $flag('cruise_rate_stage_native_provider_not_connected');
+                $native=self::nonHotelStageReview($parent,$tier,$original,$saved,$from,$to);
+                $stage['native_component_review']=$native;
+                foreach($native['blockers'] as $reason)$flag($reason);
+                // Native accommodation assignment still cannot store this typed sailing component.
+                $flag('cruise_rate_stage_assignment_contract_required');
             }elseif($kind==='sleeper_train'){
                 if((int)($saved['selected_property_id']??0)>0)
                     $flag('sleeper_train_hotel_property_reuse_forbidden');
-                $flag('sleeper_train_rate_stage_native_provider_not_connected');
+                $native=self::nonHotelStageReview($parent,$tier,$original,$saved,$from,$to);
+                $stage['native_component_review']=$native;
+                foreach($native['blockers'] as $reason)$flag($reason);
+                $flag('sleeper_train_rate_stage_assignment_contract_required');
             }else{$flag('unknown_lodging_component_kind');}
             $out['stages'][]=$stage;
         }

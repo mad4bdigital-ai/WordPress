@@ -359,3 +359,14 @@ $bad=$binding;$bad['supplier_cost_receipts_by_occupancy']['3:0:0']['occupancy'][
 $links['bindings']=[$binding];$meta[70]['_mad4b_package_accommodation_source_plan_v1']=$plan;$meta[70][$admission::LINK_META]=$links;
 $v=$admission::inspect(70,'2026-12-12','EGP',2);ck(is_array($v)&&$v['components']['accommodation']['occupancy_receipt_presence']['recorded_by_cohort']===['single'=>1,'double'=>1,'triple'=>1]&&!$v['rate_generation_ready']&&in_array('supplier_receipt_authority_provider_missing',$v['blockers'],true)&&in_array('approved_price_composition_provider_missing',$v['blockers'],true),'presence all cohorts not authority or rate readiness');
 ck(!$v['components']['accommodation']['stages'][0]['supplier_cost_receipt_qualified'],'recorded receipt without native authority remains unqualified');
+require dirname(__DIR__,3).'/wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/package-stage-rate-guard-v1.php';
+$guard=MAD4B_Package_Stage_Rate_Guard_V1::class;
+$meta[11]['trans_train_line_id']=52;$meta[42]=$railRate;$rate_ids=[42];
+$v=$guard::nonHotelStageReview(70,90,$trainStage,$trainBinding,'2026-12-12','2026-12-12');
+ck($v['provider_available']&&count($v['cohorts'])===3&&$v['cohorts']['double']['reference_cost_available']&&!$v['cohorts']['double']['receipt_qualified']&&!$v['native_assignment_verified'],'rail provider detected; cost and receipt admission separate');
+ck(in_array('double:stay_occupancy_receipt_missing',$v['blockers'],true),'actual missing receipt identified by cohort');
+$v=$guard::nonHotelStageReview(70,90,$trainStage,$trainBinding,'2026-12-12','2026-12-14');ck($v['provider_available']&&!$v['cohorts']&&in_array('sleeper_train_departure_window_receipts_required',$v['blockers'],true),'single departure receipt cannot cover arbitrary season');
+$wrong=$trainBinding;$wrong['selected_train_cabin_class']='Unknown';$v=$guard::nonHotelStageReview(70,90,$trainStage,$wrong,'2026-12-12','2026-12-12');ck(in_array('single:rail_cabin_class_required',$v['blockers'],true),'actual rail cost error projected');
+$wrong=$trainBinding;$wrong['supplier_cost_receipts_by_occupancy']=['2:0:0'=>['occupancy'=>['adults'=>2,'children'=>0,'infants'=>0]]];$v=$guard::nonHotelStageReview(70,90,$trainStage,$wrong,'2026-12-12','2026-12-12');ck(in_array('double:receipt_signed_authority_unverified',$v['blockers'],true)&&!$v['commercially_approved'],'native receipt authority remains mandatory');
+$cruiseClass::resetCache();$meta[64]['_mad4b_direct_cost_v1']=['contract'=>'mad4b.private-direct-acquisition-cost.v1','amount'=>'50','currency'=>'USD','price_unit'=>'per_person_night'];
+$v=$guard::nonHotelStageReview(70,90,$cruiseStage,$cruiseBinding,'2026-12-12','2026-12-12');ck($v['provider_available']&&$v['cohorts']['single']['reference_cost_available']&&in_array('single:cruise_operator_schedule_unverified',$v['blockers'],true),'cruise cost reference distinguished from schedule and receipt');
