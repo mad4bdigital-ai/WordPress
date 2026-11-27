@@ -142,6 +142,75 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
   $plan['native_313_receipts_required_before_publication']=true;
   return $plan;
  }
+ /**
+  * Advisory fleet projection of original provider plans. Supplied observations
+  * are never treated as verified site identities, signed receipts or grants.
+  */
+ public static function provider_review_groups(array $observations):array {
+  $groups=[];$unresolved=[];$seen=[];$count=0;
+  if(count($observations)>200) return ['state'=>'observation_limit_exceeded','read_only'=>true,'authorizing'=>false];
+  foreach($observations as $row){
+   $site=is_array($row)?($row['site_uuid']??null):null;
+   $environment=is_array($row)?($row['environment']??null):null;
+   $plan=is_array($row)?($row['plan']??null):null;
+   if(!is_string($site)||!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',$site)
+      ||!in_array($environment,['staging','production'],true)
+      ||!is_array($plan)||($plan['contract']??null)!=='mad4b.provider-recertification-plan.v1'
+      ||($plan['read_only']??null)!==true||($plan['authorizing']??null)!==false){
+    $unresolved[]=['reason'=>'invalid_observation'];continue;
+   }
+   $target=['site_uuid'=>$site,'environment'=>$environment];
+   $candidates=$plan['technical_review_candidates']??null;
+   if(!is_array($candidates)||count($candidates)>100){
+    $unresolved[]=$target+['reason'=>'technical_review_identity_unavailable'];continue;
+   }
+   foreach($candidates as $id=>$candidate){
+    $identity=[];
+    foreach(['provider_id','capability_id','artifact_fingerprint','structural_fingerprint','capability_contract_digest','ability','action'] as $key)
+     $identity[$key]=is_array($candidate)?($candidate[$key]??null):null;
+    $valid=is_array($candidate)&&is_string($id)&&$id!==''&&($identity['capability_id']===$id)
+       &&is_string($identity['provider_id'])&&$identity['provider_id']!==''&&($plan['provider_id']??null)===$identity['provider_id']
+       &&is_string($identity['ability'])&&($plan['selected_ability']??null)===$identity['ability']
+       &&in_array($id,(array)($plan['selected_capability_ids']??[]),true)
+       &&($plan['artifact_fingerprint']??null)===$identity['artifact_fingerprint']
+       &&($plan['structural_fingerprint']??null)===$identity['structural_fingerprint']
+       &&in_array($identity['action'],['run_behavioral_and_rollback_probe','run_behavioral_probe_and_owner_review'],true)
+       &&($candidate['technical_review_only']??null)===true&&($candidate['site_verification_required']??null)===true
+       &&($candidate['authorizing']??null)===false&&($candidate['certification_reuse_authorized']??null)===false;
+    foreach(['artifact_fingerprint','structural_fingerprint','capability_contract_digest'] as $key)
+     $valid=$valid&&is_string($identity[$key])&&preg_match('/^[a-f0-9]{64}$/D',$identity[$key]);
+    $steps=array_filter((array)($plan['steps']??[]),static fn($step)=>is_array($step)&&($step['capability_id']??null)===$id&&($step['action']??null)===$identity['action']);
+    $encoded=wp_json_encode($identity);
+    $digest=is_string($encoded)?hash('sha256',$encoded):'';
+    if(!$valid||count($steps)!==1||!is_string($candidate['review_key']??null)||!hash_equals($digest,$candidate['review_key'])){
+     $unresolved[]=$target+['reason'=>'review_identity_mismatch'];continue;
+    }
+    $member=$site.':'.$environment.':'.$digest;
+    if(isset($seen[$member]))continue;
+    $seen[$member]=true;$count++;
+    if(!isset($groups[$digest]))$groups[$digest]=['review_key'=>$digest,'identity'=>$identity,'targets'=>[],
+       'site_verification_required'=>true,'certification_reuse_authorized'=>false];
+    $groups[$digest]['targets'][]=$target;
+   }
+  }
+  ksort($groups,SORT_STRING);
+  foreach($groups as &$group)usort($group['targets'],static fn($a,$b)=>strcmp($a['site_uuid'].':'.$a['environment'],$b['site_uuid'].':'.$b['environment']));
+  unset($group);
+  return ['contract'=>'mad4b.company-reconcile.provider-review-groups.v1','state'=>'advisory_plan',
+    'review_group_count'=>count($groups),'candidate_count'=>$count,'potential_review_deduplication'=>$count-count($groups),
+    'groups'=>array_values($groups),'unresolved'=>$unresolved,'observations_independently_verified'=>false,
+    'read_only'=>true,'authorizing'=>false,'mutation_performed'=>false,'certification_reuse_authorized'=>false];
+ }
+ /** Central WP-CLI only; reads a bounded JSON array of already collected plans. */
+ public static function provider_review_cli($args,$assoc_args):void {
+  if($args||$assoc_args||self::permission()!==true||!MAD4B_Company_Portfolio_Manager_V1::staging())
+   WP_CLI::error('Central administrator and JSON observations on stdin required.');
+  $raw=stream_get_contents(STDIN,1048577);
+  if(!is_string($raw)||strlen($raw)>1048576)WP_CLI::error('Observation input too large.');
+  $rows=json_decode($raw,true);
+  if(!is_array($rows)||!array_is_list($rows))WP_CLI::error('Expected JSON array of provider plan observations.');
+  WP_CLI::line(wp_json_encode(self::provider_review_groups($rows)));
+ }
  public static function permission(){
   return class_exists('MAD4B_Company_Portfolio_Manager_V1',false)
    ?MAD4B_Company_Portfolio_Manager_V1::admin_permission()
@@ -255,6 +324,8 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
   wp_add_inline_script('mad4b-company-reconcile-start',$script);
  }
  public static function boot():void {
+  if(defined('WP_CLI')&&WP_CLI&&class_exists('WP_CLI'))
+   WP_CLI::add_command('mad4b company-provider-review-plan',[__CLASS__,'provider_review_cli']);
   add_action('rest_api_init',[__CLASS__,'routes'],93);
   add_action('admin_menu',[__CLASS__,'admin_menu'],94);
   add_action('admin_enqueue_scripts',[__CLASS__,'assets'],24);
