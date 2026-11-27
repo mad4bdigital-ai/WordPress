@@ -70,6 +70,28 @@ final class MAD4B_Pricing_Native_Read_Abilities_V1 {
    if(is_object($a)&&!is_wp_error($a))self::$registered[$name]=$a;
   }
  }
+ /** Local read-only CLI for the two policy views; dispatch the registered native ability. */
+ public static function cli_read(string $op,array $args=[],array $assoc=[]){
+  if(!in_array($op,['policy-registry','rules-visibility'],true)||$args||$assoc)return new WP_Error('pricing_native_invalid_input');
+  if(!function_exists('wp_get_ability'))return new WP_Error('pricing_native_provider_unavailable');
+  $name='mad4b/pricing-'.$op;
+  $a=wp_get_ability($name);$d=self::definitions()[$op];
+  if(!is_object($a)||!isset(self::project([])['pricing-'.$op])||!is_callable([$a,'execute']))return new WP_Error('pricing_native_provider_unavailable');
+  if(!($d[2])())return new WP_Error('pricing_native_access_denied');
+  return $a->execute([]);
+ }
+ public static function register_cli():void {
+  if(!defined('WP_CLI')||!WP_CLI||!class_exists('WP_CLI'))return;
+  foreach(['policy-registry','rules-visibility'] as $op){
+   WP_CLI::add_command('mad4b pricing '.$op,static function($args,$assoc)use($op){
+    $result=self::cli_read($op,$args,$assoc);
+    if(is_wp_error($result)){WP_CLI::error($result->get_error_code());return;}
+    $json=wp_json_encode($result,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+    if(!is_string($json)){WP_CLI::error('pricing_native_output_invalid');return;}
+    WP_CLI::line($json);
+   });
+  }
+ }
  public static function project(array $rows):array {
   if(!function_exists('wp_get_ability')||!function_exists('wp_has_ability')||(function_exists('doing_action')&&doing_action('wp_abilities_api_init')))return $rows;
   // Ask the original registry, never manufacture a certification.
@@ -97,3 +119,5 @@ final class MAD4B_Pricing_Native_Read_Abilities_V1 {
 add_action('wp_abilities_api_categories_init',[MAD4B_Pricing_Native_Read_Abilities_V1::class,'category']);
 add_action('wp_abilities_api_init',[MAD4B_Pricing_Native_Read_Abilities_V1::class,'register'],30);
 add_filter('mad4b_scp_remote_operation_catalog',[MAD4B_Pricing_Native_Read_Abilities_V1::class,'project'],30);
+
+MAD4B_Pricing_Native_Read_Abilities_V1::register_cli();

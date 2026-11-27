@@ -21,6 +21,7 @@ class FixtureAbility {
  function __construct(public array $args){}
  function get_meta(){return $this->args['meta'];}
  function get_input_schema(){return $this->args['input_schema'];}
+ function execute($i){if(!($this->args['permission_callback'])())return new WP_Error('permission_denied');return ($this->args['execute_callback'])($i);}
 }
 function wp_has_ability($name){return isset($GLOBALS['abilities'][$name]);}
 function wp_get_ability($name){return $GLOBALS['abilities'][$name]??null;}
@@ -107,3 +108,11 @@ $x=call_ability('policy-registry');ck($x['schema']==='mad4b.pricing-policy-regis
 class PolicyFixtureDB{public $posts='posts',$termmeta='termmeta',$postmeta='postmeta';function get_var($q){if(!str_starts_with($q,'SELECT'))throw new RuntimeException('unexpected write');return 0;}function prepare($q,...$args){return $q;}}
 $wpdb=new PolicyFixtureDB();$x=call_ability('rules-visibility');ck($x['read_only']&&$x['no_sale_quote_authority']&&$x['unified_registry']['schema']==='mad4b.pricing-policy-registry.read.v1','real visibility delegates to registry');
 $central=MAD4B_SCP_Remote_Operation_Parity::catalog();foreach(['pricing-policy-registry','pricing-rules-visibility'] as $key){$row=$central[$key]??[];ck(($row['remote_registered']??false)===true&&($row['execution_eligible']??true)===false&&($row['production_policy']??'')==='deny','actual catalog read discovery without remote grant '.$key);}
+
+$GLOBALS['caps']=['manage_woocommerce'];ck(is_wp_error($c::cli_read('policy-registry')),'CLI denies missing original capability');
+$GLOBALS['caps']=['manage_woocommerce','commerce_manage_pricing'];
+ck($c::cli_read('policy-registry')===call_ability('policy-registry'),'CLI invokes same registered policy ability');
+ck($c::cli_read('rules-visibility')===call_ability('rules-visibility'),'CLI invokes same registered visibility ability');
+ck(is_wp_error($c::cli_read('policy-registry',['save']))&&is_wp_error($c::cli_read('rules-visibility',[],['force'=>true])),'CLI rejects extra inputs');
+ck(is_wp_error($c::cli_read('sources')),'CLI does not expose arbitrary operation');
+$old=$GLOBALS['abilities']['mad4b/pricing-policy-registry'];$GLOBALS['abilities']['mad4b/pricing-policy-registry']=new FixtureAbility($old->args);ck(is_wp_error($c::cli_read('policy-registry')),'CLI rejects substituted ability');$GLOBALS['abilities']['mad4b/pricing-policy-registry']=$old;
