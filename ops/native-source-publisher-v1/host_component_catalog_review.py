@@ -12,6 +12,56 @@ def git_review_bytes(repo,commit,source):
         raise ValueError('COMPONENT_SOURCE_BYTES_DRIFT')
     return data
 
+def worker_manifest_members(manifest):
+    """Strict checksum format shared by source and live preimage review."""
+    if not isinstance(manifest,bytes) or not 0<len(manifest)<=original.MAX_BYTES:
+        raise ValueError('COMPONENT_MANIFEST_BYTES_INVALID')
+    files={}
+    for line in manifest.decode('utf-8').splitlines():
+        match=re.fullmatch(r'([a-f0-9]{64})  ([A-Za-z0-9_.-]+)',line)
+        if not match:raise ValueError('COMPONENT_MANIFEST_ROW_INVALID')
+        digest,name=match.groups()
+        if name in ('.','..','SHA256SUMS') or name in files:
+            raise ValueError('COMPONENT_MANIFEST_DUPLICATE')
+        files[name]=digest
+    if not files or len(files)>=original.MAX_FILES:
+        raise ValueError('COMPONENT_MANIFEST_BUDGET')
+    return files
+
+
+def worker_live_manifest_review(candidate):
+    """Check the old checksum baseline against the same observed preimages."""
+    root=Path(candidate['target_root'])
+    rows={row['target']:row['observed_before'] for row in candidate['files']}
+    baseline=rows.get('SHA256SUMS',{})
+    result={'state':'LIVE_MANIFEST_UNAVAILABLE','verified_members':0,
+            'publication_authorized':False,'read_only':True}
+    if baseline.get('state')!='PRESENT':return result
+    try:
+        path=root/'SHA256SUMS'
+        original.root_owned(path,file=True)
+        if path.stat().st_size>original.MAX_BYTES:
+            raise ValueError('COMPONENT_MANIFEST_BYTES_INVALID')
+        raw=path.read_bytes()
+        if original.digest(raw)!=baseline['sha256']:
+            raise ValueError('LIVE_MANIFEST_PREIMAGE_DRIFT')
+        members=worker_manifest_members(raw)
+        allowed=lifecycle.PREFLIGHT_WORKER_FILES-{'SHA256SUMS'}
+        if set(members)-allowed:
+            raise ValueError('LIVE_MANIFEST_MEMBER_NOT_QUALIFIED')
+        for name,digest in members.items():
+            observed=lifecycle.observed_file(root,Path(name))
+            if observed.get('state')!='PRESENT' or observed['sha256']!=digest:
+                raise ValueError('LIVE_MANIFEST_MEMBER_DRIFT')
+            if name in rows and observed!=rows[name]:
+                raise ValueError('LIVE_MANIFEST_PREIMAGE_DRIFT')
+        result.update(state='LIVE_MANIFEST_VERIFIED',verified_members=len(members),
+                      manifest_sha256=baseline['sha256'])
+    except (ValueError,UnicodeError,OSError,original.HostSourceDenied):
+        result['state']='LIVE_MANIFEST_NOT_QUALIFIED'
+    return result
+
+
 def worker_policy_format_review(before,after):
     """Review exact policy format and safety-relevant changes, not a write admission."""
     def unique(pairs):
@@ -112,14 +162,7 @@ def component_catalog(catalog,commit,component_id=None):
     if component_id is None or component_id==worker_id:
         manifest_path=lifecycle.PREFLIGHT_SOURCE_ROOT+'/SHA256SUMS'
         manifest=git_review_bytes(repo,commit,manifest_path)
-        files={}
-        for line in manifest.decode('utf-8').splitlines():
-            match=re.fullmatch(r'([a-f0-9]{64})  ([A-Za-z0-9_.-]+)',line)
-            if not match:raise ValueError('COMPONENT_MANIFEST_ROW_INVALID')
-            digest,name=match.groups()
-            if name=='SHA256SUMS' or name in files:raise ValueError('COMPONENT_MANIFEST_DUPLICATE')
-            files[name]=digest
-        if not files or len(files)>=original.MAX_FILES:raise ValueError('COMPONENT_MANIFEST_BUDGET')
+        files=worker_manifest_members(manifest)
         # Only the existing reviewed worker file scope is inspected. A future
         # manifest member cannot silently expand that scope or delete a live file.
         expected=lifecycle.PREFLIGHT_WORKER_FILES-{'SHA256SUMS'}
@@ -165,6 +208,7 @@ def component_catalog(catalog,commit,component_id=None):
                        'manifest_scope_complete':not unknown and not omitted,
                        'reviews':[candidate],'execution_preconditions':worker_execution_preconditions(candidate),
                        'policy_format_review':policy_review,
+                       'live_manifest_review':worker_live_manifest_review(candidate),
                        'publication_authorized':False})
     result={'contract':'mad4b.host-component-lifecycle-catalog-review.v1','git_commit':commit,
             'owner_catalog_sha256':original.digest(original.canon(catalog)),

@@ -189,3 +189,34 @@ class LifecycleReview(unittest.TestCase):
             components.worker_policy_format_review(encode(raw),encode(dict(raw,release_admission_default=True)))
         with self.assertRaisesRegex(ValueError,'DUPLICATE_POLICY_KEY'):
             components.worker_policy_format_review(encode(raw),b'{"contract":1,"contract":2}')
+
+    def test_live_manifest_baseline_and_drift(self):
+        target,sha,names=self.component_fixture()
+        digest=original.digest((target/'host_worker.py').read_bytes())
+        (target/'SHA256SUMS').write_text(digest+'  host_worker.py\n')
+        with patch.object(lifecycle,'PREFLIGHT_WORKER_ROOT',target),patch.object(lifecycle,'PREFLIGHT_WORKER_FILES',frozenset(names)):
+            result=components.component_catalog(self.catalog,sha,'release-source-preflight-worker')
+            baseline=result['components'][0]['live_manifest_review']
+            self.assertEqual(baseline['state'],'LIVE_MANIFEST_VERIFIED')
+            self.assertEqual(baseline['verified_members'],1)
+            self.assertFalse(baseline['publication_authorized'])
+            (target/'host_worker.py').write_text('# changed\n')
+            result=components.component_catalog(self.catalog,sha,'release-source-preflight-worker')
+            self.assertEqual(result['components'][0]['live_manifest_review']['state'],'LIVE_MANIFEST_NOT_QUALIFIED')
+
+    def test_live_manifest_unknown_member_denied(self):
+        target,sha,names=self.component_fixture()
+        (target/'SHA256SUMS').write_text('a'*64+'  unknown.py\n')
+        with patch.object(lifecycle,'PREFLIGHT_WORKER_ROOT',target),patch.object(lifecycle,'PREFLIGHT_WORKER_FILES',frozenset(names)):
+            result=components.component_catalog(self.catalog,sha,'release-source-preflight-worker')
+            self.assertEqual(result['components'][0]['live_manifest_review']['state'],'LIVE_MANIFEST_NOT_QUALIFIED')
+            self.assertFalse(result['publication_authorized'])
+
+    def test_manifest_format_rejects_unsafe_or_duplicate_members(self):
+        for name in ('.','..','SHA256SUMS','../file.py','/file.py'):
+            with self.subTest(name=name),self.assertRaises(ValueError):
+                components.worker_manifest_members(('a'*64+'  '+name+'\n').encode())
+        line=('a'*64+'  file.py\n').encode()
+        with self.assertRaises(ValueError):
+            components.worker_manifest_members(line+line)
+        self.assertEqual(components.worker_manifest_members(line),{'file.py':'a'*64})
