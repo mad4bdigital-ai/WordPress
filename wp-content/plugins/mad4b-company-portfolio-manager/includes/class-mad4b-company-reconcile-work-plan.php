@@ -9,6 +9,53 @@ require_once __DIR__ . '/class-mad4b-company-reconcile-depth-audit.php';
 if(!class_exists('MAD4B_Company_Reconcile_Work_Plan_V1',false)){
 final class MAD4B_Company_Reconcile_Work_Plan_V1 {
  const CONTRACT='mad4b.company-reconcile.work-plan.v1';
+ const ABILITY='mad4b/company-managed-solution-review';
+ private static $registered_solution_ability=null;
+ public static function registration_matches():bool {
+  return is_object(self::$registered_solution_ability)&&function_exists('wp_get_ability')
+    &&wp_get_ability(self::ABILITY)===self::$registered_solution_ability;
+ }
+ public static function solution_permission():bool {
+  return self::permission()===true&&function_exists('is_user_logged_in')&&is_user_logged_in()
+    &&class_exists('MAD4B_SCP_Policy',false)&&MAD4B_SCP_Policy::can_read()===true&&MAD4B_SCP_Policy::can_admin()===true;
+ }
+ public static function register_abilities():void {
+  if(!class_exists('MAD4B_Company_Portfolio_Manager_V1',false)||!MAD4B_Company_Portfolio_Manager_V1::staging()
+     ||!function_exists('wp_register_ability')||!function_exists('wp_has_ability')
+     ||wp_has_ability(self::ABILITY)||!is_callable([__CLASS__,'managed_solution_groups']))return;
+  self::$registered_solution_ability=wp_register_ability(self::ABILITY,[
+   'label'=>'Company Managed Solution Review',
+   'description'=>'Group supplied source-level MAD4B solution lifecycle plans by stable identity, preserving exact candidate evidence and conflicts. Does not probe installed sites, grant execution or retire solutions.',
+   'category'=>'mad4b-read','permission_callback'=>[__CLASS__,'solution_permission'],
+   'execute_callback'=>[__CLASS__,'solution_review'],
+   'input_schema'=>['type'=>'object','additionalProperties'=>false,'required'=>['plans'],
+     'properties'=>['plans'=>['type'=>'array','maxItems'=>200,'items'=>['type'=>'object','additionalProperties'=>true]]]],
+   'output_schema'=>['type'=>'object','additionalProperties'=>true],
+   'meta'=>['public'=>false,'show_in_rest'=>false,'mcp'=>['public'=>false,'type'=>'tool','surface'=>'read'],
+     'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]]
+  ]);
+ }
+ public static function solution_review($input=[]){
+  if(!self::solution_permission())return new WP_Error('mad4b_solution_review_denied','Central administrative read permission required',['status'=>403]);
+  if(!is_array($input)||array_diff(array_keys($input),['plans'])||!is_array($input['plans']??null)
+     ||!array_is_list($input['plans'])||count($input['plans'])>200)
+   return new WP_Error('mad4b_solution_review_invalid','Expected a bounded list of lifecycle plans',['status'=>422]);
+  $encoded=wp_json_encode($input);
+  if(!is_string($encoded)||strlen($encoded)>1048576)
+   return new WP_Error('mad4b_solution_review_too_large','Lifecycle plans exceed the review budget',['status'=>413]);
+  return self::managed_solution_groups($input['plans']);
+ }
+ public static function solution_rest($request){
+  if(!self::solution_permission())return new WP_Error('mad4b_solution_review_denied','Central administrative read permission required',['status'=>403]);
+  if(strlen($request->get_body())>1048576)
+   return new WP_Error('mad4b_solution_review_too_large','Lifecycle plans exceed the review budget',['status'=>413]);
+  $result=self::solution_review($request->get_json_params());
+  if(is_wp_error($result))return $result;
+  $response=rest_ensure_response($result);
+  if($response instanceof WP_REST_Response)$response->header('Cache-Control','private, no-store, max-age=0');
+  return $response;
+ }
+
  private static function scope(string $stage,string $check,array $policy):string {
   $custom=$policy['reconcile_ownership_by_check'][$check]??null;
   if(is_string($custom)&&in_array($custom,['shared_definition','tenant_owned','site_generated','reconnect','never_clone','inspect_only','mixed'],true))return $custom;
@@ -373,6 +420,9 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
  public static function routes():void {
   if(!class_exists('MAD4B_Company_Portfolio_Manager_V1',false)
     ||!MAD4B_Company_Portfolio_Manager_V1::staging())return;
+  register_rest_route('mad4b/v1','/company-management/reconcile/managed-solutions',[
+   'methods'=>'POST','permission_callback'=>[__CLASS__,'solution_permission'],
+   'callback'=>[__CLASS__,'solution_rest']]);
   register_rest_route('mad4b/v1',
    '/company-management/companies/(?P<company>[a-z][a-z0-9-]{2,47})/reconcile/assessment',[
     'methods'=>'GET','permission_callback'=>[__CLASS__,'permission'],
@@ -402,6 +452,14 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
   echo '<button class="button button-primary" type="submit">Inspect exact-site readiness</button></form>';
   echo '<p id="mad4b-reconcile-state" role="status" aria-live="polite">No assessment requested.</p>';
   echo '<div id="mad4b-reconcile-result"></div>';
+  if(self::solution_permission()){
+   echo '<h2>Managed Compatibility Solutions</h2><p>Review source-level lifecycle plans exported by the central verification tool. No installation or retirement is performed.</p>';
+   echo '<form id="mad4b-solution-review"><label for="mad4b-solution-plans">Lifecycle plans JSON array</label><br>'
+    .'<textarea id="mad4b-solution-plans" rows="6" class="large-text code" required></textarea>'
+    .'<p><button type="submit" class="button">Review managed solutions</button></p></form>'
+    .'<p id="mad4b-solution-status" role="status" aria-live="polite"></p><div id="mad4b-solution-result"></div>';
+  }
+
   echo '<p><strong>Boundary:</strong> No automatic Full Clone, tenant settings overwrite, '
       .'payment activation, company creation or native Grant from this view.</p></div>';
  }
@@ -410,6 +468,7 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    ||sanitize_key((string)($_GET['page']??''))!=='mad4b-company-reconcile-start')
    return;
   $config=['url'=>rest_url('mad4b/v1/company-management/companies/'),
+   'solutionsUrl'=>rest_url('mad4b/v1/company-management/reconcile/managed-solutions'),
    'nonce'=>wp_create_nonce('wp_rest')];
   $script='(()=>{const f=document.getElementById("mad4b-reconcile-assess");'
    .'const state=document.getElementById("mad4b-reconcile-state");'
@@ -462,7 +521,23 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    .'const td=document.createElement("td");td.textContent=Array.isArray(item[k])?item[k].join(", "):String(item[k]||"");tr.appendChild(td)}'
    .'table.appendChild(tr)}box.appendChild(table);'
    .'}catch(err){state.textContent="Assessment unavailable or forbidden. No readiness inferred.";}'
-   .'finally{button.disabled=false;}});})();';
+   .'finally{button.disabled=false;}});'
+   .'const sf=document.getElementById("mad4b-solution-review");if(sf){'
+   .'const ss=document.getElementById("mad4b-solution-status"),sr=document.getElementById("mad4b-solution-result");'
+   .'sf.addEventListener("submit",async e=>{e.preventDefault();sr.replaceChildren();const b=sf.querySelector("button");'
+   .'try{const raw=document.getElementById("mad4b-solution-plans").value;if(raw.length>1048576)throw new Error("budget");'
+   .'const plans=JSON.parse(raw);if(!Array.isArray(plans)||plans.length>200)throw new Error("invalid");'
+   .'b.disabled=true;ss.textContent="Reviewing source evidence only…";'
+   .'const res=await fetch(cfg.solutionsUrl,{method:"POST",credentials:"same-origin",cache:"no-store",'
+   .'headers:{"X-WP-Nonce":cfg.nonce,"Content-Type":"application/json"},body:JSON.stringify({plans})});'
+   .'if(!res.ok)throw new Error("unavailable");const r=await res.json();'
+   .'ss.textContent=String(r.solution_count||0)+" solutions · "+String(r.candidate_evidence_count||0)+" candidate observations · "+String((r.unresolved||[]).length)+" unresolved · No runtime acceptance inferred";'
+   .'const t=document.createElement("table");t.className="widefat striped";const h=document.createElement("tr");'
+   .'for(const x of ["Solution","Revision","Provider","Candidate version","Decision","Conflict"]){const th=document.createElement("th");th.textContent=x;h.appendChild(th)}t.appendChild(h);'
+   .'for(const g of r.groups||[]){for(const v of g.candidate_evidence||[]){const tr=document.createElement("tr");'
+   .'for(const x of [g.identity.solution_id,g.identity.revision,g.identity.provider,v.version,v.decision,g.conflicting_candidate_evidence?"Review":""]){const td=document.createElement("td");td.textContent=String(x??"");tr.appendChild(td)}t.appendChild(tr)}}sr.appendChild(t);'
+   .'}catch(err){ss.textContent="Invalid, unavailable or forbidden review. No readiness inferred.";}finally{b.disabled=false;}});}'
+   .'})();';
   wp_register_script('mad4b-company-reconcile-start',false,[],null,true);
   wp_enqueue_script('mad4b-company-reconcile-start');
   wp_add_inline_script('mad4b-company-reconcile-start',$script);
@@ -470,6 +545,7 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
  public static function boot():void {
   if(defined('WP_CLI')&&WP_CLI&&class_exists('WP_CLI'))
    WP_CLI::add_command('mad4b company-provider-review-plan',[__CLASS__,'provider_review_cli']);
+  add_action('wp_abilities_api_init',[__CLASS__,'register_abilities'],85);
   add_action('rest_api_init',[__CLASS__,'routes'],93);
   add_action('admin_menu',[__CLASS__,'admin_menu'],94);
   add_action('admin_enqueue_scripts',[__CLASS__,'assets'],24);
