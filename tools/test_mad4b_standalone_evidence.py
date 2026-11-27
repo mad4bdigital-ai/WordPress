@@ -301,3 +301,27 @@ class LocalBuildReuseReviewTests(unittest.TestCase):
             self.assertEqual(native.build_evidence_reuse_review(root,source,archive,identity)["state"],"PRIOR_BUILD_IDENTITY_MISMATCH")
             report["source_commit_sha"]=source;report["tests"]["checks"].pop();path.write_text(json.dumps(report))
             self.assertEqual(native.build_evidence_reuse_review(root,source,archive,identity)["state"],"PRIOR_BUILD_CHECK_COVERAGE_UNVERIFIED")
+
+    def test_cross_head_scope_reuse_is_advisory_and_invalidated_by_change(self):
+        source,target="a"*40,"b"*40
+        prior={"contract":"mad4b.local-build-evidence-reuse-review.v1","source_commit_sha":source,
+               "state":"EXACT_LOCAL_BUILD_OBSERVATIONS_MATCHED","authorizing":False,
+               "mandatory_gate_reuse_authorized":False,"report_sha256":"c"*64,
+               "runner_image":native.build.PHP_COMPAT_IMAGE,"matching_local_checks":["php83_tree_syntax"]}
+        def fixture(root,*args):
+            if args[0]=="cat-file":return b"commit"
+            if args[0]=="merge-base":return b""
+            return b"same exact tree"
+        with patch.object(native.build,"source_identity"),patch("g9_incremental_review.git",side_effect=fixture):
+            r=native.cross_head_build_review(Path("."),source,target,prior)
+            self.assertEqual(r["state"],"UNCHANGED_LOCAL_BUILD_SCOPE")
+            self.assertEqual(len(r["scopes"]),3)
+            self.assertFalse(r["target_archive_verified"])
+            self.assertFalse(r["mandatory_gate_reuse_authorized"])
+        def changed(root,*args):
+            if args[0]=="ls-tree" and args[2]==target:return b"changed tree"
+            return fixture(root,*args)
+        with patch.object(native.build,"source_identity"),patch("g9_incremental_review.git",side_effect=changed):
+            r=native.cross_head_build_review(Path("."),source,target,prior)
+            self.assertEqual(r["state"],"CHANGED_BUILD_SCOPE_RETEST_REQUIRED")
+            self.assertEqual(r["matching_local_checks"],[])

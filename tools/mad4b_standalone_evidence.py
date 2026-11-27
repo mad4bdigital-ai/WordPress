@@ -146,6 +146,59 @@ def build_evidence_reuse_review(root: Path, source: str, archive: Path, receipt:
     return result
 
 
+def cross_head_build_review(root: Path, source: str, target: str, prior: dict) -> dict:
+    """Compare the complete isolated build/test source scope across Git heads.
+
+    This is an observation about historical local checks, not a target build
+    or acceptance receipt. A new archive and all mandatory gates remain due.
+    """
+    result = {"contract": "mad4b.cross-head-local-build-evidence-review.v1",
+              "previous_source_commit": source, "target_source_commit": target,
+              "state": "PRIOR_EVIDENCE_UNAVAILABLE", "matching_local_checks": [],
+              "mandatory_gate_reuse_authorized": False,
+              "target_archive_verified": False, "release_certified": False,
+              "authorizing": False}
+    if (prior.get("contract") != "mad4b.local-build-evidence-reuse-review.v1"
+            or prior.get("source_commit_sha") != source
+            or prior.get("state") != "EXACT_LOCAL_BUILD_OBSERVATIONS_MATCHED"
+            or prior.get("authorizing") is not False
+            or prior.get("mandatory_gate_reuse_authorized") is not False):
+        return result
+    try:
+        from g9_incremental_review import git
+        if not all(isinstance(x, str) and build.SHA40.fullmatch(x) for x in (source, target)):
+            raise ValueError("EXACT_HEAD_REQUIRED")
+        build.source_identity(root, source)
+        if git(root, "cat-file", "-t", target).strip() != b"commit":
+            raise ValueError("TARGET_COMMIT_REQUIRED")
+        git(root, "merge-base", "--is-ancestor", source, target)
+        # The original isolated PHP runner mounts the entire plugin, including
+        # fixtures and shared dependencies. Do not infer a smaller test closure.
+        scopes = [build.PLUGIN.as_posix(), "tools/mad4b_standalone_build.py",
+                  "wp-content/plugins/mcp-adapter.zip"]
+        rows = []
+        for path in scopes:
+            old = git(root, "ls-tree", "-z", source, "--", path)
+            new = git(root, "ls-tree", "-z", target, "--", path)
+            if not old or not new:
+                raise ValueError("DEPENDENCY_SCOPE_UNAVAILABLE")
+            rows.append({"path": path, "unchanged": old == new,
+                         "previous_tree_entry_sha256": hashlib.sha256(old).hexdigest(),
+                         "target_tree_entry_sha256": hashlib.sha256(new).hexdigest()})
+        build.source_identity(root, source)
+        result["scopes"] = rows
+        result["prior_report_sha256"] = prior["report_sha256"]
+        result["runner_image"] = prior["runner_image"]
+        if all(row["unchanged"] for row in rows):
+            result.update(state="UNCHANGED_LOCAL_BUILD_SCOPE",
+                          matching_local_checks=prior["matching_local_checks"])
+        else:
+            result["state"] = "CHANGED_BUILD_SCOPE_RETEST_REQUIRED"
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, build.BuildBlocked):
+        result["state"] = "CROSS_HEAD_OBSERVATION_UNAVAILABLE"
+    return result
+
+
 def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
              php: str, php74: str | None = None) -> tuple[dict, dict]:
     results = {name: "BLOCKED" for name in GATES}
@@ -294,6 +347,7 @@ def main() -> int:
     ap.add_argument("--receipt", required=True, type=Path)
     ap.add_argument("--output-dir", required=True, type=Path)
     ap.add_argument("--php", default="php")
+    ap.add_argument("--compare-head", help="Optional exact descendant Git commit for non-authorizing historical build comparison")
     ap.add_argument("--php74", help="Explicit PHP 7.4 CLI for the required compatibility gate")
     args = ap.parse_args()
     root = args.repo_root.resolve(strict=True)
@@ -311,6 +365,9 @@ def main() -> int:
     output.mkdir(parents=True, exist_ok=True)
     notes["authorizing"] = False
     notes["evidence_state"] = "OBSERVED_NOT_SIGNED"
+    if args.compare_head is not None:
+        notes["cross_head_build_review"] = cross_head_build_review(root, args.expected_head, args.compare_head,
+            notes.get("local_build_evidence_reuse_review", {}))
     notes["technical_release_review"] = qualification(results, notes)
     notes["all_six_gates_pass"] = all(v == "PASS" for v in results.values())
     notes["gate_results"] = dict(results)
