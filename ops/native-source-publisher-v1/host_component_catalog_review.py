@@ -137,6 +137,39 @@ def worker_execution_preconditions(candidate):
             'original_authority_verified':False,'execution_authorized':False,
             'read_only':True}
 
+FAORE_COMPONENT='faore-detached-runtime'
+FAORE_SOURCE='ops/mad4b-faore-v1'
+FAORE_MEMBERS=('broker_313_readiness.py','stdio_probe_auto.py',
+               'stdio_read_probe.py','stdio_routing.py','stdio_scope.py')
+
+def faore_detached_review(catalog,commit):
+    """Derive exact release evidence, without creating or enrolling anything."""
+    repo=Path(catalog['git_root'])
+    root=original.HOST_OWNER_BASE/'faore-runtime-v1'
+    release=root/commit
+    files=[]
+    for name in FAORE_MEMBERS:
+        source=FAORE_SOURCE+'/'+name
+        raw=git_review_bytes(repo,commit,source)
+        compile(raw,source,'exec',dont_inherit=True)
+        files.append({'source':source,'target':commit+'/'+name,
+                      'source_sha256':original.digest(raw),'mode':0o600})
+    enrolled=catalog['owners'].get('faore-runtime')
+    claims={(r['source'],r['target']) for r in enrolled['file_claims']} if enrolled else set()
+    matches=bool(enrolled and enrolled['target_root']==str(root)
+                 and '/run/lock/mad4b-central-wpcli-site.lock' in enrolled['locks']
+                 and all((r['source'],r['target']) in claims for r in files))
+    return {'component_id':FAORE_COMPONENT,'discovery':'EXACT_DETACHED_SOURCE_MEMBERS',
+            'git_commit':commit,'release_root':str(release),'files':files,
+            'owner_id':'faore-runtime','exact_owner_claims_present':matches,
+            'required_admission':['ORIGINAL_HOST_OWNER_ENROLLMENT',
+                                  'ORIGINAL_CREATE_AND_DIRECTORY_ADMISSION',
+                                  'ORIGINAL_SYSTEMD_CONFIG_ADMISSION',
+                                  'INDEPENDENT_READBACK'],
+            'review_scope':'source bytes only; no live directory or service admission',
+            'publication_authorized':False,'execution_authorized':False}
+
+
 def component_catalog(catalog,commit,component_id=None):
     """Derive review groups from original owner claims and the existing worker manifest.
 
@@ -149,8 +182,8 @@ def component_catalog(catalog,commit,component_id=None):
     repo=Path(catalog['git_root'])
     groups=[]
     worker_id='release-source-preflight-worker'
-    if worker_id in catalog['owners']:raise ValueError('COMPONENT_ID_COLLISION')
-    if component_id is not None and component_id not in {*catalog['owners'],worker_id}:
+    if {worker_id,FAORE_COMPONENT}&set(catalog['owners']):raise ValueError('COMPONENT_ID_COLLISION')
+    if component_id is not None and component_id not in {*catalog['owners'],worker_id,FAORE_COMPONENT}:
         raise ValueError('COMPONENT_NOT_DISCOVERED')
     for oid,entry in sorted(catalog['owners'].items()):
         if component_id is not None and component_id!=oid:continue
@@ -224,6 +257,8 @@ def component_catalog(catalog,commit,component_id=None):
                        'policy_format_review':policy_review,
                        'live_manifest_review':worker_live_manifest_review(candidate),
                        'publication_authorized':False})
+    if component_id==FAORE_COMPONENT:
+        groups.append(faore_detached_review(catalog,commit))
     result={'contract':'mad4b.host-component-lifecycle-catalog-review.v1','git_commit':commit,
             'owner_catalog_sha256':original.digest(original.canon(catalog)),
             'component_filter':component_id,'components':groups,'read_only':True,'publication_authorized':False,

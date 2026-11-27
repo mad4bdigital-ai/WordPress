@@ -28,6 +28,33 @@ class LifecycleReview(unittest.TestCase):
         return {'source':name,'target':target or name,'sha256':original.digest((self.repo/name).read_bytes())}
     def inspect(self,*files):
         return lifecycle.review(self.catalog,self.commit,self.target,list(files))
+    def test_faore_exact_detached_review_regenerates_without_enrollment(self):
+        source=self.repo/components.FAORE_SOURCE
+        source.mkdir(parents=True)
+        for name in components.FAORE_MEMBERS:
+            (source/name).write_text('# fixture '+name+'\n')
+        def commit(message):
+            subprocess.run(['git','-C',str(self.repo),'add','.'],check=True)
+            subprocess.run(['git','-C',str(self.repo),'-c','user.name=Fixture',
+                '-c','user.email=fixture@example.invalid','commit','-qm',message],check=True)
+            return subprocess.check_output(['git','-C',str(self.repo),'rev-parse','HEAD'],text=True).strip()
+        first=commit('first release')
+        request={'contract':components.REQUEST,'git_commit':first,
+                 'component_id':components.FAORE_COMPONENT}
+        report=components.plan_request(request,self.catalog)
+        row=report['components'][0]
+        self.assertEqual(len(row['files']),5)
+        self.assertFalse(row['exact_owner_claims_present'])
+        self.assertFalse(row['publication_authorized'])
+        self.assertFalse(Path(row['release_root']).exists())
+        (source/'stdio_scope.py').write_text('# changed\n')
+        second=commit('second release')
+        next_report=components.plan_request(dict(request,git_commit=second),self.catalog)
+        self.assertNotEqual(next_report['components'][0]['release_root'],row['release_root'])
+        self.assertEqual(components.verify_component_review(report,self.catalog)['state'],
+                         'EXACT_COMPONENT_REVIEW_REVERIFIED')
+        self.assertNotIn('faore-runtime',self.catalog['owners'])
+
     def test_existing_claim_replace(self):
         r=self.inspect(self.row('old.py'));self.assertEqual(r['files'][0]['action'],'REPLACE');self.assertEqual(r['files'][0]['blockers'],[]);self.assertFalse(r['publication_authorized'])
     def test_absence_not_fake_sha(self):
