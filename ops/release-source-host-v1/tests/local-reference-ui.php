@@ -49,3 +49,18 @@ ck(is_wp_error($c::selection_from_form('local_integration','fix/fixture','pinned
 ck(is_wp_error($c::selection_from_form('local_integration',$ref,'latest')),'mode cannot ambiguously combine reference');
 ck($c::selection_from_form('local_integration',$ref)['reference']===$ref,'legacy exact reference preserved');
 ck($c::selection_from_form('github_candidate','fix/fixture','pinned',$sha)['reference']==='fix/fixture','nonlocal semantics unchanged');
+
+$rv=['contract'=>'mad4b.release-version-observation.v1','source_commit'=>$sha,
+ 'request_sha'=>hash('sha256',wp_json_encode($req,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)."\n"),
+ 'observed_at'=>$now,'observation_only'=>true,'authorizing'=>false,
+ 'source_versions'=>['control_plane'=>'0.4.130','company_manager'=>'0.4.5'],
+ 'candidate'=>['state'=>'VERIFIED_UNSIGNED_BUILD','source_commit'=>$sha,'version'=>'0.4.130','archive_sha256'=>str_repeat('d',64)]];
+$v=$c::validate_release_versions($rv,$req,$sha,$now);
+ck($v['source_versions']['company_manager']==='0.4.5'&&$v['candidate']['state']==='VERIFIED_UNSIGNED_BUILD','exact source and unsigned build separate');
+$v=$c::validate_release_versions($rv,$req,str_repeat('c',40),$now);
+ck(!$v['source_versions']&&$v['candidate']['state']==='NO_VERIFIED_BUILD_FOR_SELECTED_COMMIT','different head never inherits versions');
+$bad=$rv;$bad['candidate']['source_commit']=str_repeat('e',40);
+$v=$c::validate_release_versions($bad,$req,$sha,$now);
+ck($v['source_versions']['control_plane']==='0.4.130'&&$v['candidate']['state']==='NO_VERIFIED_BUILD_FOR_SELECTED_COMMIT','old build cannot hide current source version');
+ck(!$c::validate_release_versions($rv,$req,$sha,$now+661)['source_versions'],'expired version evidence denied');
+$bad=$rv;$bad['authorizing']=true;ck(!$c::validate_release_versions($bad,$req,$sha,$now)['source_versions'],'authorizing observation denied');

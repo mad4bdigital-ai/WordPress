@@ -90,3 +90,24 @@ class ReconciliationProgressTests(unittest.TestCase):
    self.assertIsNone(w.reconciliation_progress(dict(new,policy_sha256='b'*64),site,marker,root,'request'))
    self.assertIsNone(w.reconciliation_progress(new,site,dict(marker,report_file='../previous.json'),root,'request'))
    path.write_bytes(b'changed');self.assertIsNone(w.reconciliation_progress(new,site,marker,root,'request'))
+
+class ReleaseVersionTests(unittest.TestCase):
+ def test_source_and_candidate_are_independent(self):
+  head='a'*40
+  with patch.object(w.pre,'command',side_effect=[b'/*\n * Version: 0.4.130\n */',b'/*\n * Version: 0.4.5\n */']),patch.object(w,'run',side_effect=w.WorkerBlocked('missing snapshot')):
+   r=w.release_version_observation({'repo':'/fixture'},'request',head,100)
+  self.assertEqual(r['source_versions'],{'control_plane':'0.4.130','company_manager':'0.4.5'})
+  self.assertEqual(r['candidate']['state'],'NO_VERIFIED_BUILD_FOR_SELECTED_COMMIT')
+  self.assertFalse(r['authorizing'])
+ def test_exact_verified_candidate_and_stale_candidate(self):
+  import json
+  from types import SimpleNamespace
+  head='a'*40
+  row={'contract':'mad4b.local-release-snapshot-review.v1','state':'VERIFIED_UNSIGNED_SNAPSHOT',
+       'selected_commit':head,'observation_only':True,'release_certified':False,'write_authorized':False,
+       'eligible_to_install_on_site':False,'artifact_sha256':'b'*64}
+  for commit,state in ((head,'VERIFIED_UNSIGNED_BUILD'),('c'*40,'NO_VERIFIED_BUILD_FOR_SELECTED_COMMIT')):
+   row['selected_commit']=commit
+   with patch.object(w.Path,'lstat',return_value=SimpleNamespace(st_mode=0o100750,st_uid=0)),patch.object(w.pre,'command',return_value=b'* Version: 0.4.130'),patch.object(w,'run',return_value=json.dumps(row).encode()):
+    r=w.release_version_observation({'repo':'/fixture'},'request',head,100)
+   self.assertEqual(r['candidate']['state'],state)

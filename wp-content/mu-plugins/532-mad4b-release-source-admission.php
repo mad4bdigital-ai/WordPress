@@ -484,6 +484,36 @@ final class MAD4B_Release_Source_Admission {
         if(isset($review['progress'])) { $p=$review['progress']; $text.=' | Since previous observation: unchanged '.$p['unchanged'].', changed '.$p['changed'].', new '.$p['new'].', no longer different '.$p['no_longer_different'].' (not approval)'; }
         return $text;
     }
+    public static function validate_release_versions($row,$req,$head,$now) {
+        $empty=array('source_versions'=>array(),'candidate'=>array('state'=>'NO_VERIFIED_BUILD_FOR_SELECTED_COMMIT'));
+        ksort($req,SORT_STRING);
+        $sha=hash('sha256',wp_json_encode($req,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)."\n");
+        if(!is_array($row)||($row['contract']??'')!=='mad4b.release-version-observation.v1'
+            ||($req['type']??'')!=='local_integration'||!preg_match('/^[a-f0-9]{40}$/D',$head)
+            ||($row['source_commit']??'')!==$head||!hash_equals($sha,(string)($row['request_sha']??''))
+            ||($row['authorizing']??null)!==false||($row['observation_only']??null)!==true
+            ||!is_int($row['observed_at']??null)||$row['observed_at']>$now+30||$now-$row['observed_at']>660
+            ||!is_array($row['source_versions']??null))return $empty;
+        foreach($row['source_versions'] as $key=>$value){
+            if(!in_array($key,array('control_plane','company_manager'),true)||!is_string($value)
+                ||!preg_match('/^[0-9A-Za-z._+-]{1,80}$/D',$value))return $empty;
+        }
+        $empty['source_versions']=$row['source_versions'];
+        $c=$row['candidate']??null;
+        if(is_array($c)&&($c['state']??'')==='VERIFIED_UNSIGNED_BUILD'
+            &&($c['source_commit']??'')===$head&&isset($empty['source_versions']['control_plane'])
+            &&($c['version']??null)===$empty['source_versions']['control_plane']
+            &&is_string($c['archive_sha256']??null)&&preg_match('/^[a-f0-9]{64}$/D',$c['archive_sha256']))
+            $empty['candidate']=array_intersect_key($c,array_flip(array('state','source_commit','version','archive_sha256')));
+        return $empty;
+    }
+    private static function release_versions($req,$head) {
+        $path='/run/mad4b-source-discovery/release-versions.json';
+        if(!self::can_read()||!is_file($path)||is_link($path)||filesize($path)>8192||fileowner($path)!==0
+            ||filegroup($path)!==33||(fileperms($path)&0777)!==0640)
+            return array('source_versions'=>array(),'candidate'=>array('state'=>'NO_VERIFIED_BUILD_FOR_SELECTED_COMMIT'));
+        return self::validate_release_versions(json_decode((string)file_get_contents($path),true),$req,$head,time());
+    }
     /** One display contract for server render, REST and the existing Ability. */
     public static function presentation_status() {
         $r=self::request();$type=(string)($r['type']??'');$ref=(string)($r['reference']??'');
@@ -508,7 +538,7 @@ final class MAD4B_Release_Source_Admission {
             'source_state'=>$state,'host_reconciliation'=>$host,'conflicts'=>$conflicts,
             'signed_current_preflight'=>$ready,'blockers'=>$blockers,
             'authorizing'=>false,'observation_only'=>true,'branch_catalog'=>self::local_branch_catalog(),
-            'last_report'=>self::last_report(),
+            'last_report'=>self::last_report(),'release_versions'=>self::release_versions($r,$head),
             'incremental_review'=>self::component_observation('incremental',$r,$head),
             'component_review'=>self::component_observation('reconciliation',$r,$head,$conflicts,self::host_report_status()['plan_sha']??''));
     }
@@ -561,6 +591,11 @@ final class MAD4B_Release_Source_Admission {
         self::status_field('Development branch HEAD','development_head',$type==='local_integration'?$branch_head:'Not applicable');
         self::status_field('Resolved comparison commit','current_head',$view['current_head']?:'Unavailable');
         self::status_field('Report commit','report_source_sha',$view['report_source_sha']?:'Unavailable');
+        $versions=$view['release_versions'];
+        self::status_field('Selected source Control Plane version','source_control_plane_version',$versions['source_versions']['control_plane']??'Unavailable');
+        self::status_field('Selected source Company Manager version','source_company_manager_version',$versions['source_versions']['company_manager']??'Unavailable');
+        $candidate=$versions['candidate'];
+        self::status_field('Selected source built candidate (not certified)','candidate_version',($candidate['state']==='VERIFIED_UNSIGNED_BUILD')?$candidate['version'].' · '.$candidate['state']:'No verified build for selected commit');
         self::status_field('Last recorded report','last_report',self::last_report_text($view['last_report']));
         self::status_field('Source synchronization','source_state',$view['source_state']);
         self::status_field('Host reconciliation','host_reconciliation',$view['host_reconciliation']);
@@ -571,7 +606,7 @@ final class MAD4B_Release_Source_Admission {
         self::status_field('Current site differences by component','reconciliation_components',self::component_text($view['component_review']));
 
         echo '<p><button type="button" class="button button-secondary" data-source-refresh>Refresh status</button> <span role="status" aria-live="polite" data-source-feedback>Status display refreshes while this page is visible; Host evidence is refreshed separately.</span></p></div>';
-        wp_enqueue_script('mad4b-source-preflight-ui',plugin_dir_url(__FILE__).'mad4b-source-preflight-ui.js',array(),'1.1.3',true);
+        wp_enqueue_script('mad4b-source-preflight-ui',plugin_dir_url(__FILE__).'mad4b-source-preflight-ui.js',array(),'1.1.4',true);
         echo '<p><em>This screen does not approve or execute a release. Original signed package, owner, grant and rollback gates remain mandatory.</em></p></section>';
     }
 }

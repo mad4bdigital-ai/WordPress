@@ -152,7 +152,7 @@ def branch_catalog(config, now=None):
             'branches':rows,'observation_only':True,'authorizing':False}
 
 def publish_private_observation(container, data, name):
-    if name not in ('branches.json','incremental-review.json','component-review.json'):raise WorkerBlocked('private_observation_name_invalid')
+    if name not in ('branches.json','incremental-review.json','component-review.json','release-versions.json'):raise WorkerBlocked('private_observation_name_invalid')
     # Keep internal branch names outside the HTTP document root. The existing
     # authenticated PHP presentation reads this bounded root-owned file.
     with tempfile.TemporaryDirectory(prefix='mad4b-branch-catalog-') as td:
@@ -242,6 +242,46 @@ def observe_local_source(request, config):
         return None
     return pre.resolve_local_reference(Path(config['repo']),request['reference'])[0]
 
+def release_version_observation(config, request_sha, head, now):
+    # Immutable source headers, not version constants from the live worktree.
+    if not isinstance(head,str) or not pre.SHA.fullmatch(head):
+        raise WorkerBlocked('release_version_commit_invalid')
+    repo=Path(config['repo'])
+    versions={}
+    for component,path in {
+        'control_plane':'wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php',
+        'company_manager':'wp-content/plugins/mad4b-company-portfolio-manager/mad4b-company-portfolio-manager.php',
+    }.items():
+        try:
+            data=pre.command(['git','-C',str(repo),'show',head+':'+path],timeout=10)
+            matches=re.findall(rb'(?mi)^\s*\*?\s*Version:\s*([^\r\n]+)',data[:8192])
+            if len(matches)==1 and re.fullmatch(rb'[0-9A-Za-z._+-]{1,80}',matches[0].strip()):
+                versions[component]=matches[0].strip().decode('ascii')
+        except (pre.Blocked,OSError,ValueError,subprocess.SubprocessError):
+            pass
+    candidate={'state':'NO_VERIFIED_BUILD_FOR_SELECTED_COMMIT'}
+    # Reuse the original locked snapshot verifier. Never trust a build filename,
+    # discover arbitrary archives, or convert this observation into admission.
+    try:
+        router=ROOT/'bin/mad4b-release-router'
+        meta=router.lstat()
+        if not stat.S_ISREG(meta.st_mode) or meta.st_uid!=0 or meta.st_mode&0o022:
+            raise WorkerBlocked('release_router_untrusted')
+        row=json.loads(run([str(router),'snapshot-review','--source','local-git'],timeout=15))
+        if (row.get('contract')=='mad4b.local-release-snapshot-review.v1'
+            and row.get('state')=='VERIFIED_UNSIGNED_SNAPSHOT'
+            and row.get('selected_commit')==head and row.get('observation_only') is True
+            and all(row.get(k) is False for k in ('release_certified','write_authorized','eligible_to_install_on_site'))
+            and re.fullmatch('[a-f0-9]{64}',str(row.get('artifact_sha256','')))
+            and 'control_plane' in versions):
+            candidate={'state':'VERIFIED_UNSIGNED_BUILD','version':versions['control_plane'],
+                       'source_commit':head,'archive_sha256':row['artifact_sha256']}
+    except (WorkerBlocked,OSError,ValueError,AttributeError,subprocess.SubprocessError):
+        pass
+    return {'contract':'mad4b.release-version-observation.v1','request_sha':request_sha,
+            'source_commit':head,'observed_at':now,'source_versions':versions,'candidate':candidate,
+            'observation_only':True,'authorizing':False}
+
 def reuse_previous(previous, request_sha, head, now, force=False):
     if force or previous.get('request_sha')!=request_sha:
         return False
@@ -280,6 +320,11 @@ def process(site, config, force=False):
     head=observe_local_source(request,config)
     if head is not None:
         publish(container,config,source_observation(request,request_sha,head,previous,now),'source-observation.json')
+        try:
+            publish_private_observation(container,release_version_observation(config,request_sha,head,now),'release-versions.json')
+        except (WorkerBlocked,pre.Blocked,OSError,ValueError,subprocess.SubprocessError):
+            pass  # Independent display evidence; never gate the original preflight.
+
         try:
             data=incremental_observation(site,config,request,request_sha,head)
             publish_private_observation(container,data,'incremental-review.json')

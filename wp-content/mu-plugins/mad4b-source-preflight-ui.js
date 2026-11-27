@@ -51,6 +51,11 @@
             current_head: view.current_head || 'Unavailable',
             report_source_sha: view.report_source_sha || 'Unavailable',
             last_report: lastReport(view.last_report),
+            source_control_plane_version: view.release_versions?.source_versions?.control_plane || 'Unavailable',
+            source_company_manager_version: view.release_versions?.source_versions?.company_manager || 'Unavailable',
+            candidate_version: view.release_versions?.candidate?.state === 'VERIFIED_UNSIGNED_BUILD' &&
+                view.release_versions.candidate.source_commit === view.current_head ?
+                view.release_versions.candidate.version + ' · VERIFIED_UNSIGNED_BUILD' : 'No verified build for selected commit',
             source_state: view.source_state,
             host_reconciliation: view.host_reconciliation,
             conflicts: current && Number.isSafeInteger(view.conflicts) && view.conflicts >= 0 ?
