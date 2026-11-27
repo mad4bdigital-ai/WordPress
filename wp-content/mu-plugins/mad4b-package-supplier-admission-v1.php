@@ -288,6 +288,43 @@ final class MAD4B_Package_Supplier_Admission_V1 {
             return ['status'=>$preview['unchanged']?'unchanged':'receipt_recorded','tour_id'=>$tour,'stage_key'=>$stageKey,'service_date'=>$preview['service_date'],'cohort'=>$preview['cohort'],'receipt_sha256'=>$preview['receipt_sha256'],'receipt_verified'=>true,'commercially_approved'=>false,'checkout_ready'=>false];
         }finally{delete_option($lock);}
     }
+    /** Exact native road transfer approval request/read-only verification; never writes a Tour Rate. */
+    public static function roadReceiptReview(int $tour,int $tier,int $tourRate,string $departure,int $adults,int $bags,array $receipt,bool $request=false):array|WP_Error {
+        if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||!current_user_can('edit_post',$tourRate)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('road_receipt_forbidden');
+        $guard=MAD4B_Package_Stage_Rate_Guard_V1::class;
+        if(!is_callable([$guard,'canonicalTour'])||!is_callable([$guard,'canonicalTier'])||$guard::canonicalTour($tour)!==$tour||$guard::canonicalTier($tier)!==$tier||!$guard::applies($tour)||$tier<1||!self::receiptDate($departure)||!in_array($adults,[1,2,3],true)||$bags<0||$bags>480||($request&&array_key_exists('commercial_approval',$receipt)))return new WP_Error('road_receipt_scope_invalid');
+        $pre=MAD4B_Package_Commercial_Cost_Preflight_V1::class;$needs=MAD4B_Package_Transport_Needs_V2::class;
+        if(!is_callable([$pre,'transportReference'])||!is_callable([$needs,'coverage'])||get_post_meta($tourRate,'related_program_term_id',true))return new WP_Error('road_receipt_provider_or_program_unqualified');
+        $reference=$pre::transportReference($tour,$tier,$tourRate,['start_date'=>$departure,'adults'=>$adults,'children'=>0,'infants'=>0],$bags);
+        $demand=$needs::inspect($tour,$tier,0,$departure);$coverage=$needs::coverage($demand,$reference);
+        $stageKey=$receipt['stage_key']??null;
+        if(!is_string($stageKey)||$stageKey==='')return new WP_Error('road_receipt_stage_missing');
+        $lines=array_values(array_filter($reference['lines']??[],static fn($r)=>($r['stage_key']??null)===$stageKey));
+        $inputs=array_values(array_filter($reference['selected_route_inputs']??[],static fn($r)=>($r['stage_key']??null)===$stageKey));
+        $matches=array_values(array_filter($coverage['matches']??[],static fn($r)=>($r['stage_key']??null)===$stageKey));
+        if(count($lines)!==1||count($inputs)!==1||count($matches)!==1)return new WP_Error('road_receipt_itinerary_match_required');
+        $line=$lines[0];$input=$inputs[0];
+        $rate=$line['transport_rate_id']??0;$source=$line['transportation_id']??0;$qty=$line['quantity_vehicles']??null;
+        if(($line['fixed_route_provider']??null)!=='native_transport_rate'||($line['geographic_price_scope']??null)!=='exact'||!is_int($rate)||$rate<1||!current_user_can('edit_post',$rate)||!current_user_can('edit_post',$source)||!is_int($qty)||$qty<1||empty($input['route_line_id'])||empty($input['route_from_point'])||empty($input['route_to_point']))return new WP_Error('road_receipt_exact_dated_rate_required');
+        $raw=get_post_meta($rate,'trans_cost_amount',true);
+        if(!is_scalar($raw)||!preg_match('/^([0-9]{1,7})(?:\.([0-9]{1,2}))?$/D',(string)$raw,$m))return new WP_Error('road_receipt_unit_precision_invalid');
+        $minor=(int)$m[1]*100+(int)str_pad($m[2]??'',2,'0');
+        if($minor<1||$minor>intdiv(1000000000,$qty)||abs($minor/100-(float)$line['selected_unit_cost_egp'])>0.001||abs($minor*$qty/100-(float)$line['selected_line_cost_egp'])>0.001)return new WP_Error('road_receipt_cost_arithmetic_invalid');
+        $supplier=MAD4B_Package_Company_Supplier_V1::resolve($tour,['lodging_kind'=>'road_transport','stage_key'=>$stageKey],['selected_transportation_id'=>$source,'supplier_cost_receipt'=>$receipt]);
+        if(($receipt['rate_id']??null)!==$rate||!MAD4B_Package_Company_Supplier_V1::receiptIdentityMatches($receipt,$supplier))return new WP_Error('road_receipt_supplier_or_rate_mismatch');
+        $ctx=['tour_id'=>$tour,'stage_key'=>$stageKey,'kind'=>'road_transport','currency'=>'EGP','service_date'=>$line['service_date'],'last_service_date'=>$line['service_date'],'adults'=>$adults,'children'=>0,'infants'=>0,'transportation_id'=>$source,'rate_id'=>$rate,'tour_rate_id'=>$tourRate,'vehicle'=>$line['vehicle'],'vehicle_count'=>$qty,'large_bags'=>$bags,'unit_cost_minor'=>$minor];
+        foreach(['route_line_id','from_term_id','to_term_id','route_from_point','route_to_point'] as $f)$ctx[$f]=$input[$f]??null;
+        $ctx['source_evidence_sha256']=hash('sha256',wp_json_encode([$tier,$departure,$demand['source_hash']??null,$matches[0],$input,$line,$supplier,$reference['receipt_sha256']??null]));
+        $gate=MAD4B_Package_Cost_Receipt_Gate_V1::class;
+        $validation=$gate::validate($receipt,$ctx);
+        if($request){
+            if($validation['blockers']!==['receipt_signed_authority_unverified'])return new WP_Error('road_receipt_source_unqualified','Original road receipt validation failed',['blockers'=>$validation['blockers']]);
+            $envelope=$gate::unsignedApprovalEnvelope($receipt,$ctx);if(is_wp_error($envelope))return $envelope;
+            return ['contract'=>'mad4b.commercial-receipt-signing-request.v1','envelope'=>$envelope,'saved'=>false,'receipt_verified'=>false,'commercially_approved'=>false,'checkout_ready'=>false];
+        }
+        if(!$validation['qualified'])return new WP_Error('road_receipt_source_unqualified','Original road receipt validation failed',['blockers'=>$validation['blockers']]);
+        return ['contract'=>'mad4b.road-receipt-review.v1','stage_key'=>$stageKey,'service_date'=>$ctx['service_date'],'currency'=>'EGP','unit_cost_minor'=>$minor,'quantity'=>$qty,'source_total_minor'=>$minor*$qty,'receipt_verified'=>true,'receipt_sha256'=>hash('sha256',wp_json_encode($receipt)),'source_evidence_sha256'=>$ctx['source_evidence_sha256'],'saved'=>false,'commercially_approved'=>false,'checkout_ready'=>false];
+    }
     /** Reuse native intake verification for an already persisted receipt, without issuing or writing. */
     public static function verifiedReceiptReadback(int $tour,int $tier,string $departure,string $stageKey,array $receipt):array|WP_Error {
         if($tier<1)return new WP_Error('stay_receipt_tier_required');

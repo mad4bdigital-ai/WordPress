@@ -60,14 +60,15 @@ final class MAD4B_Package_Company_Supplier_V1 {
    $property=(int)($binding['selected_property_id']??$stage['selected_property_id']??0);
    $vessel=(int)($binding['selected_vessel_id']??0);
    $train=(int)($binding['selected_train_id']??0);
+   $road=(int)($binding['selected_transportation_id']??0);
    $receipt=(array)($binding['supplier_cost_receipt']??[]);
    $rate=(int)($receipt['rate_id']??0);
    foreach(['selected_unit'=>$unit,'selected_property'=>$property,
-            'selected_vessel'=>$vessel,'selected_train'=>$train,
+            'selected_vessel'=>$vessel,'selected_train'=>$train,'selected_transportation'=>$road,
             'selected_cost_rate'=>$rate] as $name=>$id){
       $valid=['selected_unit'=>'units','selected_property'=>'properties',
-         'selected_vessel'=>'properties','selected_train'=>'transportations',
-         'selected_cost_rate'=>$kind==='sleeper_train'?'transport-rates':'property-rates'][$name];
+         'selected_vessel'=>'properties','selected_train'=>'transportations','selected_transportation'=>'transportations',
+         'selected_cost_rate'=>in_array($kind,['sleeper_train','road_transport'],true)?'transport-rates':'property-rates'][$name];
       if($id<1||get_post_type($id)!==$valid)continue;
       $sources[$name.'_meta']=[
        'supplier_id'=>get_post_meta($id,'supplier_id',true),

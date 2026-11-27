@@ -49,7 +49,7 @@ $r=$workflow::candidates($stage,'en','2026-12-12');ck(count($r['draft_eligible']
 $r=$run(['route_line_id'=>51]);ck($r['total_selected_company_cost_egp']===1000.0&&$r['lines'][0]['geographic_price_scope']==='destination_scope'&&$calls===$beforeCalls,'inherited fixed rate avoids actual calculator and provider request');
 
 class MAD4B_Guide_Service_Composition_V1 {static function guide(...$a){return $GLOBALS["guideCostFixture"]??new WP_Error("fixture_guide_not_available");}static function source($tour,$program){return ['source_kind'=>'post','source_id'=>$tour,'days'=>['first'=>['number'=>1],'second'=>['number'=>2]],'source_hash'=>'fixture-itinerary'];}}
-function get_ancestors($id,$tax,$type){return [];}
+function get_ancestors($id,$tax,$type){return $GLOBALS["fixtureDestinationAncestors"][$id]??[];}
 function add_filter(...$a){if($a[0]==='mad4b/package-cost-receipt/verify-authority')$GLOBALS['commercialVerifier']=$a[1];}
 require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-package-transport-needs-v2.php';
 $needs=MAD4B_Package_Transport_Needs_V2::class;$terms['package_levels'][90]=new WP_Term(90,'gold-package');
@@ -627,3 +627,27 @@ $servicePre=['tier_id'=>90,'transport_itinerary_coverage'=>['declared_requiremen
 $r=$generic::serviceCostEvidence(70,$servicePre,$serviceCtx,['included_daily_component_keys'=>['ticket']]);ck($r['transport']['status']==='reference_coverage_matched'&&!$r['transport']['commercial_cost_approved']&&!$r['daily_services']['commercial_cost_approved']&&$r['commercial_total_minor']===null,'matched transport and admission reference never promoted into commercial total');
 $servicePre['transport_itinerary_coverage']['required_count']=0;$servicePre['selected_transport_cost_reference']=[];$r=$generic::serviceCostEvidence(70,$servicePre,$serviceCtx,[]);ck($r['transport']['status']==='declared_not_required'&&$r['daily_services']['unmatched_required_keys']===['ticket']&&!$r['rate_generation_ready'],'explicit no transfer distinguished from unresolved required daily cost');
 unset($guideCostFixture);
+
+// Road approval uses the original saved exact geographic sector and dated native rate.
+$terms['destinations'][100]=new WP_Term(100,'world');$terms['destinations'][101]=new WP_Term(101,'egypt',100);
+$terms['destinations'][1]->parent=101;$terms['destinations'][2]->parent=101;
+$fixtureDestinationAncestors=[1=>[101,100],2=>[101,100]];
+$reflection=new ReflectionProperty($needs,'cachedTerms');if(PHP_VERSION_ID<80100)$reflection->setAccessible(true);$reflection->setValue(null,[]);
+$meta[70]['itinerary_item']=['first'=>['title'=>'Arrival','mad4b_transport_need_v1'=>'none'],'second'=>['title'=>'Transfer','mad4b_transport_need_v1'=>'required','mad4b_transport_from_term_v1'=>1,'mad4b_transport_to_term_v1'=>2,'mad4b_transport_mode_v1'=>'road','mad4b_transport_service_v1'=>'transfer']];
+$meta[20]['related_tour_id']=70;$meta[20]['related_package_term_id']=90;unset($meta[20]['related_program_term_id']);$meta[20]['transport_selection_mode']='simple';$meta[20]['related_transportations_id']=[10];$meta[20]['_mad4b_transport_component_cost_inputs_v1']=[array_replace($savedLine,['day_offset'=>1])];
+$meta[40]['valid_from']='2026-12-01';$meta[40]['valid_to']='2026-12-31';$meta[40]['stop_sale']='0';$rate_ids=[40];$meta[10]['trans_route_line_ids_v1']=['50'];
+$roadReference=$pre::transportReference(70,90,20,['start_date'=>'2026-12-12','adults'=>2,'children'=>0,'infants'=>0],6);
+$roadLine=$roadReference['lines'][0];$roadInput=$roadReference['selected_route_inputs'][0];
+$road=array_replace($receipt,['kind'=>'road_transport','stage_key'=>'pickup','currency'=>'EGP','basis'=>'per_vehicle','cost_minor'=>85000,'rate_id'=>40,'transportation_id'=>10,'tour_rate_id'=>20,'vehicle'=>'h1','vehicle_count'=>$roadLine['quantity_vehicles'],'large_bags'=>6,'service_date'=>'2026-12-13','availability'=>array_replace($receipt['availability'],['service_date'=>'2026-12-13','quantity_unit'=>'vehicle','available_quantity'=>$roadLine['quantity_vehicles']])]);
+unset($road['property_id'],$road['meal_plan']);foreach(['route_line_id','route_from_point','route_to_point','from_term_id','to_term_id'] as $f)$road[$f]=$roadInput[$f];
+$count=$intakeWrites;$before=$meta;
+$req=$admission::roadReceiptReview(70,90,20,'2026-12-12',2,6,$road,true);
+if(is_wp_error($req))echo 'ROAD ERROR '.$req->get_error_code().' '.json_encode($req->get_error_data()).PHP_EOL;
+ck(is_array($req)&&!$req['saved']&&$intakeWrites===$count&&$meta===$before,'exact native road transfer can prepare independent signing request');
+$env=$req['envelope'];$signedRoad=$road;$signedRoad['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];
+$r=$admission::roadReceiptReview(70,90,20,'2026-12-12',2,6,$signedRoad);ck(is_array($r)&&$r['receipt_verified']&&$r['source_total_minor']===85000*$roadLine['quantity_vehicles']&&!$r['saved']&&!$r['checkout_ready'],'signed road receipt verified and exact vehicle quantity extended once');
+foreach(['cost_minor'=>1,'route_line_id'=>51,'vehicle_count'=>99,'large_bags'=>0,'service_date'=>'2026-12-12','supplier_mode'=>'external'] as $f=>$v)ck(is_wp_error($admission::roadReceiptReview(70,90,20,'2026-12-12',2,6,array_replace($road,[$f=>$v]),true)),'road receipt rejects mismatched '.$f);
+$bad=$road;$bad['availability']['available_quantity']=0;ck(is_wp_error($admission::roadReceiptReview(70,90,20,'2026-12-12',2,6,$bad,true)),'road receipt rejects insufficient vehicle inventory');
+$meta[40]['trans_cost_amount']='860';ck(is_wp_error($admission::roadReceiptReview(70,90,20,'2026-12-12',2,6,$signedRoad)),'changed native route cost invalidates road signature');$meta[40]['trans_cost_amount']='850';
+ck(is_wp_error($admission::roadReceiptReview(70,91,20,'2026-12-12',2,6,$road,true)),'unrelated package tier rejected');
+ck($meta===$before&&$intakeWrites===$count,'road review is read-only');
