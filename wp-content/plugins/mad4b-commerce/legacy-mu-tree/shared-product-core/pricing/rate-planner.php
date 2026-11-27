@@ -327,7 +327,7 @@ final class MAD4B_Rate_Planner {
    // readback and reuse. Never refresh this draft via generic retail meta edits.
    $r=Shared_Product_Rate_Generation::create($c['input']);
    if(is_wp_error($r))return $result+['error'=>$r->get_error_code()];
-   return array_replace($result,['post_id'=>(int)$r['post_id'],'state'=>$r['status']==='reused'?'reused':'created_scoped_draft']);
+   return array_replace($result,['post_id'=>(int)$r['post_id'],'state'=>match($r['status']){'reused'=>'reused','reconciled'=>'reconciled_scoped_draft',default=>'created_scoped_draft'}]);
   }
   // A cost-certified new Package Rate must coexist with the published
   // Legacy Rate until the replacement is released and independently checked.

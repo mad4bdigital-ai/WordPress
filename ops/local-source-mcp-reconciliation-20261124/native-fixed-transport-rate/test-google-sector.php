@@ -1140,6 +1140,30 @@ $full=$rp::plan($opts);if(is_wp_error($full))echo 'FULL PLAN ERROR '.$full->get_
 ck(is_array($full)&&count(array_filter($full['candidates'],static fn($c)=>$c['source']['kind']==='approved_scoped_composition'))===1,'original automatic plan discovers independent scoped candidate across requested month');
 ck(count(array_filter($full['candidates'],static fn($c)=>$c['source']['kind']!=='approved_scoped_composition'&&$c['input']!==null))===0,'general seasonal candidate never borrows scoped price');
 unset($fixtureGeneratorPlan);
+$snapshotKey='_mad4b_scoped_rate_owned_snapshot_v1';$journalKey='_mad4b_scoped_rate_reconciliation_pending_v1';
+ck(is_array($meta[$newRate][$snapshotKey])&&$meta[$newRate][$snapshotKey]['double_price']==='48.00','native draft records generator-owned storage snapshot');
+$meta[70][$priceSlot]['commercial_approval']['expires_epoch']=time()-1;
+$renewed=array_replace($priceStatement,['approval_ref'=>'fixture:renewed-scoped-price']);
+$req=$generic::packageScopedPriceReview(70,90,'2026-12-12',$renewed,true);ck(is_array($req),'new signed approval request for same scope');
+$env=$req['envelope'];$renewed['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];
+$args=[70,90,'2026-12-12',0,'US',0,null,null,null,$renewed];
+$v=$generic::packageCoverageIntakePreview(...$args);
+$r2=$generic::packageCoverageIntakeApply(...array_merge($args,[$v['preview_sha256']]));
+ck(is_array($r2)&&$r2['status']==='scoped_price_replaced','renewed scoped price persisted through original intake');
+$renewedRequest=$generationRequest;$renewedRequest['package_scoped_price']['approval_sha256']=$r2['approval_sha256'];
+$before=$meta;$meta[$newRate]['double_price']='1.00';
+$r2=$native::create($renewedRequest);ck(is_wp_error($r2)&&$meta[$newRate]['double_price']==='1.00'&&!isset($meta[$newRate][$journalKey]),'renewal refuses manual price changes before journaling');$meta[$newRate]['double_price']='48.00';
+$statuses[$newRate]='publish';ck(is_wp_error($native::create($renewedRequest))&&!isset($meta[$newRate][$journalKey]),'renewal never edits published rate');$statuses[$newRate]='draft';
+$oldSnapshot=$meta[$newRate][$snapshotKey];unset($meta[$newRate][$snapshotKey]);ck(is_wp_error($native::create($renewedRequest))&&count($fixtureGeneratedPosts)===1,'legacy draft without ownership snapshot requires review');$meta[$newRate][$snapshotKey]=$oldSnapshot;
+$meta[$newRate]['fixture_editor_note']='preserved';
+$sc=$rp::scopedCandidates(70,70,$opts);$candidate=$sc['candidates'][0];
+$r2=$emit->invoke(null,$candidate);if(isset($r2['error']))echo 'RENEW ERROR '.$r2['error'].PHP_EOL;
+ck($r2['state']==='reconciled_scoped_draft'&&$r2['post_id']===$newRate&&count($fixtureGeneratedPosts)===1,'planner reconciles renewed approval into same native draft ID');
+ck($meta[$newRate]['fixture_editor_note']==='preserved'&&$meta[$newRate]['_mad4b_package_scoped_price_approval_sha256']===$renewedRequest['package_scoped_price']['approval_sha256']&&!isset($meta[$newRate][$journalKey])&&$meta[$newRate]['stop_sale']==='1','reconciliation preserves unowned metadata and stopped status');
+$r2=$native::create($renewedRequest);ck(is_array($r2)&&$r2['status']==='reused'&&$r2['post_id']===$newRate,'renewed draft replay idempotent');
+$meta[$newRate][$journalKey]=['contract'=>'fixture:interrupted'];
+ck(is_wp_error($native::create($renewedRequest))&&is_wp_error(shared_product_package_market_scope_review($newRate,[],[])),'pending reconciliation is held by generator and booking guard');
+unset($meta[$newRate][$journalKey]);
 unset($fixtureGeneratorEnabled,$fixtureScopedGeneration);
 
 
@@ -1213,3 +1237,5 @@ function wp_insert_post($p,$err=false){$id=1000+count($GLOBALS['fixtureGenerated
 function wp_delete_post($id,$force=false){unset($GLOBALS['fixtureGeneratedPosts'][$id],$GLOBALS['statuses'][$id],$GLOBALS['meta'][$id]);return true;}
 
 function get_post_custom_keys($id){return array_keys($GLOBALS['meta'][$id]??[]);}
+
+function delete_post_meta($id,$key,$value=''){if(!array_key_exists($key,$GLOBALS['meta'][$id]??[])||($value!==''&&$GLOBALS['meta'][$id][$key]!==$value))return false;unset($GLOBALS['meta'][$id][$key]);return true;}

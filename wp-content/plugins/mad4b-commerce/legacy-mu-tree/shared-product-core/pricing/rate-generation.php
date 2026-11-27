@@ -794,6 +794,45 @@ final class Shared_Product_Rate_Generation {
    'overlap_review'=>$overlap,
    'status'=>empty($blockers)?'source_requires_commercial_approval':'incomplete_draft_or_rate'];
  }
+ /** Capture only generator-owned meta, preserving the actual WP scalar storage form. */
+ private static function scopedDraftSnapshot(int $id,array $expected):array|WP_Error {
+  $out=[];
+  foreach($expected as $k=>$v){
+   if($k==='_mad4b_package_market_scope_v1')$v['rate_id']=$id;
+   $rows=get_post_meta($id,$k,false);
+   if(count($rows)!==1||(is_array($v)?$rows[0]!==$v:(is_array($rows[0])||(string)$rows[0]!==(string)$v)))return new WP_Error('rate_generator_scoped_draft_reconciliation_required');
+   $out[$k]=$rows[0];
+  }
+  return $out;
+ }
+ private static function scopedStoppedDraft(int $id):bool {
+  return get_post_type($id)==='tour-rates'&&get_post_status($id)==='draft'&&current_user_can('edit_post',$id)&&(string)get_post_meta($id,'stop_sale',true)==='1'&&(string)get_post_meta($id,'avilabile_status',true)==='0';
+ }
+ /** Existing scope mutex is held. Refresh only a completely unchanged owned draft. */
+ private static function reconcileScopedDraft(int $id,array $plan,array $input):array|WP_Error {
+  $snapshotKey='_mad4b_scoped_rate_owned_snapshot_v1';$journalKey='_mad4b_scoped_rate_reconciliation_pending_v1';
+  if(!self::scopedStoppedDraft($id)||get_post_meta($id,$journalKey,false)!==[])return new WP_Error('rate_generator_scoped_draft_reconciliation_required');
+  $rows=get_post_meta($id,$snapshotKey,false);
+  if(count($rows)!==1||!is_array($rows[0])||array_keys($rows[0])!==array_keys($plan['meta']))return new WP_Error('rate_generator_scoped_draft_reconciliation_required');
+  $old=$rows[0];
+  if(($old['_mad4b_package_scoped_rate_identity_v1']??null)!==$plan['meta']['_mad4b_package_scoped_rate_identity_v1']||($old['related_tour_id']??null)!==get_post_meta($id,'related_tour_id',true))return new WP_Error('rate_generator_scoped_draft_reconciliation_required');
+  foreach($old as $key=>$value)if(get_post_meta($id,$key,false)!==[$value])return new WP_Error('rate_generator_scoped_draft_reconciliation_required');
+  $new=$plan['meta'];$new['_mad4b_package_market_scope_v1']['rate_id']=$id;
+  // Durable intent before the first mutation; interrupted writes remain held.
+  $journal=['contract'=>'mad4b.scoped-rate-reconciliation.v1','old'=>$old,'new'=>$new,'target_fingerprint'=>$plan['fingerprint']];
+  if(!add_post_meta($id,$journalKey,wp_slash($journal),true)||get_post_meta($id,$journalKey,false)!==[$journal])return new WP_Error('rate_generator_scoped_draft_journal_failed');
+  foreach($new as $key=>$value){
+   if(!self::scopedStoppedDraft($id)||get_post_meta($id,$key,false)!==[$old[$key]])return new WP_Error('rate_generator_scoped_draft_reconciliation_pending');
+   if(is_array($value)?$value===$old[$key]:(string)$value===(string)$old[$key])continue;
+   if(!update_post_meta($id,$key,wp_slash($value),$old[$key]))return new WP_Error('rate_generator_scoped_draft_reconciliation_pending');
+  }
+  $fresh=self::prepare($input);
+  $actual=self::scopedDraftSnapshot($id,$plan['meta']);
+  if(is_wp_error($fresh)||$fresh['fingerprint']!==$plan['fingerprint']||$fresh['meta']!==$plan['meta']||is_wp_error($actual)||!self::scopedStoppedDraft($id))return new WP_Error('rate_generator_scoped_draft_reconciliation_pending');
+  if(!update_post_meta($id,$snapshotKey,wp_slash($actual),$old)||get_post_meta($id,$snapshotKey,false)!==[$actual])return new WP_Error('rate_generator_scoped_draft_reconciliation_pending');
+  if(!delete_post_meta($id,$journalKey,$journal)||get_post_meta($id,$journalKey,false)!==[])return new WP_Error('rate_generator_scoped_draft_reconciliation_pending');
+  return ['status'=>'reconciled','post_id'=>$id,'plan'=>$plan];
+ }
  public static function create($input) {
   if(!\MAD4B_Lifecycle_Access::can('commerce_manage_pricing'))return new WP_Error('rate_generator_permission_denied');
   if(!mad4b_rate_authoring_enabled())
@@ -833,7 +872,11 @@ final class Shared_Product_Rate_Generation {
    $scopeIdentity=$plan['parameters']['package_scoped_price']['scope_identity'];
    $scopeIds=get_posts(['post_type'=>'tour-rates','post_status'=>'any','numberposts'=>2,'suppress_filters'=>true,'fields'=>'ids','meta_key'=>'_mad4b_package_scoped_rate_identity_v1','meta_value'=>$scopeIdentity]);
    if(count($scopeIds)>1)return new WP_Error('rate_generator_duplicate_scoped_identity');
-   if($scopeIds&&get_post_meta((int)$scopeIds[0],self::META,true)!==$plan['fingerprint'])return new WP_Error('rate_generator_scoped_draft_reconciliation_required');
+   if($scopeIds){
+    $id=(int)$scopeIds[0];
+    if(get_post_meta($id,'_mad4b_scoped_rate_reconciliation_pending_v1',false)!==[])return new WP_Error('rate_generator_scoped_draft_reconciliation_pending');
+    if(get_post_meta($id,self::META,true)!==$plan['fingerprint'])return self::reconcileScopedDraft($id,$plan,$input);
+   }
   }
   // Same input, same Rate; do not replicate CPT records on retries.
   $existing=get_posts(['post_type'=>$plan['post_type'],'post_status'=>'any','numberposts'=>2,
@@ -923,6 +966,10 @@ final class Shared_Product_Rate_Generation {
     if($k==='_mad4b_package_market_scope_v1')$v=$scope;
     $actual=get_post_meta($created,$k,true);
     if(is_array($v)?$actual!==$v:(string)$actual!==(string)$v){wp_delete_post($created,true);return new WP_Error('rate_generator_scoped_price_readback_failed');}
+   }
+   $snapshot=self::scopedDraftSnapshot((int)$created,$plan['meta']);
+   if(is_wp_error($snapshot)||!add_post_meta($created,'_mad4b_scoped_rate_owned_snapshot_v1',wp_slash($snapshot),true)||get_post_meta($created,'_mad4b_scoped_rate_owned_snapshot_v1',false)!==[$snapshot]){
+    wp_delete_post($created,true);return new WP_Error('rate_generator_scoped_draft_snapshot_failed');
    }
   }
   return ['status'=>'created','post_id'=>(int)$created,'plan'=>$plan];

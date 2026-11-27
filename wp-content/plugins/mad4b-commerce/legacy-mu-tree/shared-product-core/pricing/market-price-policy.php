@@ -252,6 +252,7 @@ function shared_product_market_composed_net_review(int $tour,?int $rate,string $
  * Booking v2 context and the actual server-side Market Profile, not client claims.
  */
 function shared_product_package_market_scope_review(int $rate,array $booking,array $market):array|WP_Error {
+ if(get_post_meta($rate,'_mad4b_scoped_rate_reconciliation_pending_v1',false)!==[])return new WP_Error('booking_v2_package_market_reconciliation_pending');
  $rows=get_post_meta($rate,'_mad4b_package_market_scope_v1',false);
  if($rows===[])return ['restricted'=>false];
  if(!is_array($rows)||count($rows)!==1||!is_array($rows[0]))return new WP_Error('booking_v2_package_market_scope_invalid');
