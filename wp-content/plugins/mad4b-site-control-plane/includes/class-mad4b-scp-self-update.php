@@ -3076,8 +3076,15 @@ final class MAD4B_SCP_Self_Update {
 			$actual = isset( $provenance[ $field ] ) ? strtolower( trim( (string) $provenance[ $field ] ) ) : '';
 			if ( ! hash_equals( $target[ $field ], $actual ) ) return new WP_Error( 'mad4b_self_update_provenance_identity_mismatch', 'Embedded build provenance does not match the reviewed target.', array( 'field' => $field ) );
 		}
-		if ( isset( $provenance['version'] ) && '' !== trim( (string) $provenance['version'] ) && ! hash_equals( $target['version'], trim( (string) $provenance['version'] ) ) ) {
-			return new WP_Error( 'mad4b_self_update_provenance_version_mismatch', 'Embedded build version does not match the reviewed target.' );
+		// Canonical builds use control_plane_version; retain the legacy version
+		// check too. Reject inconsistent metadata before any replacement.
+		foreach ( array( 'control_plane_version', 'version' ) as $version_field ) {
+			if ( array_key_exists( $version_field, $provenance ) &&
+				( ! is_string( $provenance[$version_field] ) ||
+				'' === trim( $provenance[$version_field] ) ||
+				! hash_equals( $target['version'], trim( $provenance[$version_field] ) ) ) ) {
+				return new WP_Error( 'mad4b_self_update_provenance_version_mismatch', 'Embedded build version does not match the reviewed target.' );
+			}
 		}
 		return array( 'archive_sha256' => $sha, 'provenance' => $provenance, 'runtime_php_files' => array_values( array_unique( $runtime_php_files ) ) );
 	}
