@@ -135,6 +135,8 @@ if(preg_match('/^[a-f0-9]{64}$/D',$hash)){
    $matched++;
  }
 }
+$reader='MAD4B_Authority_Enrollment_Read_Interface';
+$native=is_callable([$reader,'native_provider_inventory'])?$reader::native_provider_inventory():null;
 echo 'MAD4B_REMOTE_ENROLLMENT:'.wp_json_encode([
  'contract'=>'mad4b.company-remote-exact-site-read.v1',
  'home'=>untrailingslashit(home_url('/')),
@@ -154,6 +156,8 @@ echo 'MAD4B_REMOTE_ENROLLMENT:'.wp_json_encode([
       &&($a::storage_status()['ready']??false)===true,
  'central_delegated_admin_match_count'=>$matched,
  'site_profile_governed_write'=>($profile['features']['write']??false)===true,
+ 'native_principal_inventory'=>$native,
+ 'native_principal_observed_epoch'=>time(),
  'observed_only'=>true,
 ],JSON_UNESCAPED_SLASHES);
 '''
@@ -389,6 +393,49 @@ def save_report(data:dict):
     finally:
         if os.path.exists(temp):os.unlink(temp)
 
+def native_principal_observation(site,central,remote,*,now=None):
+    # This is an observation of provider registration, independent of write grants.
+    if not isinstance(remote,dict):
+        return None
+    if (central.get("company")!=site.get("company_id")
+        or central.get("environment")!=site.get("environment")
+        or central.get("canonical_origin")!=site.get("origin")
+        or not UUID.fullmatch(str(central.get("site_uuid") or ""))
+        or remote.get("site_profile_uuid")!=central.get("site_uuid")
+        or remote.get("site_profile_origin")!=site.get("origin")
+        or remote.get("site_profile_environment")!=site.get("environment")
+        or remote.get("wordpress_environment")!=site.get("environment")
+        or remote.get("home")!=site.get("origin") or remote.get("siteurl")!=site.get("origin")
+        or remote.get("site_profile_plugin_active") is not True
+        or remote.get("site_profile_loaded") is not True
+        or remote.get("site_profile_audit_ready") is not True
+        or remote.get("observed_only") is not True):
+        return None
+    inventory=remote.get("native_principal_inventory")
+    epoch=remote.get("native_principal_observed_epoch")
+    now=int(dt.datetime.now(dt.timezone.utc).timestamp()) if now is None else now
+    if (type(epoch) is not int or epoch>now+30 or now-epoch>3600
+        or not isinstance(inventory,dict)
+        or inventory.get("contract")!="mad4b.native-wordpress-principal-inventory.v1"
+        or inventory.get("scope")!="local_wordpress_only"
+        or inventory.get("execution_ready") is not False
+        or inventory.get("authorization_conferred") is not False):
+        return None
+    for k in ("registered_abilities","unobserved_abilities"):
+        values=inventory.get(k)
+        if (not isinstance(values,list) or len(values)>1000
+            or any(not isinstance(v,str) or not re.fullmatch(r"[a-z0-9_-]+/[a-z0-9_-]+",v) for v in values)):
+            return None
+    return {"contract":"mad4b.native-principal-runtime-observation.v1",
+        "company":site["company_id"],"environment":site["environment"],
+        "site_uuid":central["site_uuid"],"canonical_origin":site["origin"],
+        "observed_epoch":epoch,"transport":"pinned_ssh_wpcli",
+        "inventory":{k:inventory[k] for k in (
+            "contract","scope","provider_loaded","registry_available","principal_mode",
+            "registered_abilities","unobserved_abilities","registration_complete",
+            "execution_ready","authorization_conferred") if k in inventory},
+        "read_only":True,"authorizing":False}
+
 def run(*,persist=True,remote_reader=None,source_routes=None,
         source_central=None)->dict:
     if os.geteuid()!=0:
@@ -443,6 +490,7 @@ def run(*,persist=True,remote_reader=None,source_routes=None,
             "central_admin_has_exact_tenant_identity":(
                 remote.get("central_delegated_admin_match_count")==1 if remote else False),
             "state":state,"next_action":next_action,
+            "native_principal_observation":native_principal_observation(site,c,remote) if auth else None,
             "read_error":reason,"mutated":False,
         }
         outcomes.append(row)

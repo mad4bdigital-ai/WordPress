@@ -71,6 +71,22 @@ class ReadonlyIdentity(unittest.TestCase):
                  standing_transport_host_principal='root')
         self.assertEqual(mod['classify'](row,c,r)[0],
                          'ORIGINAL_305_LOCAL_PAIR_INCOMPATIBLE_WITH_REMOTE_HOST')
+    def test_native_principal_observation_is_separate_from_grants(self):
+        row,c,r=fixture()
+        r.update(observed_only=True,native_principal_observed_epoch=1000,
+            native_principal_inventory={"contract":"mad4b.native-wordpress-principal-inventory.v1",
+            "scope":"local_wordpress_only","registered_abilities":["seo/update-meta"],
+            "unobserved_abilities":[],"execution_ready":False,"authorization_conferred":False})
+        result=mod["native_principal_observation"](row,c,r,now=1000)
+        self.assertEqual(result["site_uuid"],UUID)
+        self.assertEqual(result["transport"],"pinned_ssh_wpcli")
+        self.assertFalse(result["authorizing"])
+        self.assertFalse(c["standing_grant_exists"])
+        for change in ({"site_profile_uuid":"other"},{"site_profile_environment":"staging"},
+            {"site_profile_origin":"https://wrong.test"},{"native_principal_observed_epoch":-3000},
+            {"native_principal_observed_epoch":1100},{"observed_only":False},
+            {"native_principal_inventory":dict(r["native_principal_inventory"],authorization_conferred=True)}):
+            self.assertIsNone(mod["native_principal_observation"](row,c,dict(r,**change),now=1000))
     def test_original_readonly_contract_unchanged(self):
         src=SOURCE.read_text()
         self.assertIn("'write_authorized_by_readback'=>false",src)
