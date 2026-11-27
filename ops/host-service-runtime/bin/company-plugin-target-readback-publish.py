@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import subprocess
+import sys
 from pathlib import Path
 from central_staging_container import resolve_container
 
@@ -10,6 +11,9 @@ SOURCE=Path('/opt/mad4b-company-provisioning/bin/company-plugin-target-readback.
 spec=importlib.util.spec_from_file_location('scoped_wpcli_inventory',SOURCE)
 module=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+if sys.argv[1:]==['--list-scopes']:
+    print(json.dumps(module.observation_scopes(),sort_keys=True))
+    raise SystemExit(0)
 company,environment=module.scope_args()
 record=module.inspect(company,environment)
 if record.get('production_mutated') is not False or record.get('original_305_issued') is not False:

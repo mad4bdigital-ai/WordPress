@@ -2,7 +2,7 @@
 """Refresh passive Company Reconcile file inventories from enrolled bindings.
 Does not request execution, create Jobs/Grants, or change tenant files.
 """
-import argparse,contextlib,datetime,fcntl,importlib.util,json,os,pathlib,subprocess,sys
+import argparse,contextlib,datetime,fcntl,importlib.util,json,os,pathlib,subprocess,sys,time
 BASE=pathlib.Path('/opt/mad4b-company-provisioning')
 BINDING_POLICY=BASE/'policies/company-fx-distribution-v1.json'
 REGISTRY_ADAPTER=BASE/'bin/company-mode-price-policy-reconcile.py'
@@ -476,19 +476,49 @@ def refresh_lifecycle_evidence(*, now=None):
                 'end_to_end_accepted_count':0,'site_mutated':False}
 
 
+def discover_plugin_readback_scopes():
+    if not TARGET_READBACK.is_file():
+        return None
+    try:
+        proc=subprocess.run([sys.executable,str(TARGET_READBACK),'--list-scopes'],
+            capture_output=True,text=True,timeout=50,check=False)
+        data=json.loads(proc.stdout.strip().splitlines()[-1]) if proc.returncode==0 else {}
+        rows=data.get('targets')
+        if (data.get('state')!='SCOPED_OBSERVATION_DISCOVERY' or data.get('read_only') is not True
+            or data.get('authorizing') is not False or not isinstance(rows,list) or len(rows)>40):
+            return None
+        seen=set()
+        for row in rows:
+            scope=(row.get('company'),row.get('environment'))
+            if (not isinstance(scope[0],str) or scope[1] not in ('production','staging')
+                or scope in seen or row.get('state') not in ('HOST_BINDING_MATCHED','HOST_BINDING_NOT_OBSERVED')):
+                return None
+            seen.add(scope)
+        return rows
+    except (subprocess.TimeoutExpired,ValueError,IndexError,OSError,AttributeError,TypeError):
+        return None
+
 def collect_plugin_readbacks(pairs):
+
     results=[]
     if not TARGET_READBACK.is_file():
         return results
+    # Bound the additional fleet scan so the existing scheduler stays responsive.
+    deadline=time.monotonic()+180
     for company,env in pairs:
         if env not in ('production','staging'):
             continue
         row={'company':company,'environment':env,'state':'READBACK_DEFERRED',
              'signed_313_produced':False,'target_mutated':False}
+        remaining=deadline-time.monotonic()
+        if remaining<5:
+            row['state']='READBACK_DEFERRED_BUDGET'
+            results.append(row)
+            continue
         try:
             observed=subprocess.run([sys.executable,str(TARGET_READBACK),
                 '--company',company,'--environment',env],
-                capture_output=True,text=True,timeout=85,check=False)
+                capture_output=True,text=True,timeout=min(85,remaining),check=False)
             data=json.loads(observed.stdout.strip().splitlines()[-1]) if observed.returncode==0 else {}
             correct=(data.get('state')=='SCOPED_TARGET_READBACK_PUBLISHED'
                 and data.get('company')==company and data.get('environment')==env
@@ -571,9 +601,23 @@ def main():
             count=None
         results.append({'company':company,'environment':env,'state':state,'different_files':count,
                         'publisher_exit':result.returncode})
-    # Existing enrolled bindings are the scope source. The publisher rechecks
-    # each exact target against the central WordPress environment registry.
-    plugin_results=collect_plugin_readbacks(pairs)
+    # FX distribution and passive provider observation are independent scopes.
+    # Explicit company invocations keep their original narrower scope.
+    plugin_scopes=discover_plugin_readback_scopes()
+    if plugin_scopes is None:
+        plugin_results=collect_plugin_readbacks(pairs)
+    else:
+        scoped=[r for r in plugin_scopes if not (args.company or args.environment)
+            or (r['company'],r['environment']) in pairs]
+        matched=sorted((r['company'],r['environment']) for r in scoped if r['state']=='HOST_BINDING_MATCHED')
+        # Rotate larger fleets within the existing observation cadence.
+        if matched:
+            offset=int(time.time()//900)%len(matched)
+            matched=matched[offset:]+matched[:offset]
+        plugin_results=collect_plugin_readbacks(matched)
+        plugin_results.extend({'company':r['company'],'environment':r['environment'],
+            'state':'HOST_BINDING_NOT_OBSERVED','signed_313_produced':False,'target_mutated':False}
+            for r in scoped if r['state']=='HOST_BINDING_NOT_OBSERVED')
     package_results=[]
     if ('wayfatours','production') in pairs and PACKAGE_PREFLIGHT.is_file():
         try:
@@ -635,6 +679,7 @@ def main():
        'refreshed_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),
        'source':'company-fx-distribution enrolled bindings','results':results,
        'plugin_target_readbacks':plugin_results,
+       'plugin_observation_scope_discovery':plugin_scopes,
        'plugin_package_preflight':package_results,
        'live_semantic_discovery':semantic,
        'writes_to_tenant':False,'creates_jobs':False,'grants_permissions':False}

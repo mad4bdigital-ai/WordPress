@@ -47,6 +47,31 @@ class ScopedReadbackTests(unittest.TestCase):
         self.assertEqual([x['state'] for x in rows],['LIVE_WPCLI_INVENTORY_PUBLISHED','READBACK_DEFERRED'])
         self.assertEqual(run.call_args_list[1].args[0][-4:],['--company','second-company','--environment','staging'])
 
+    def test_discovery_uses_original_host_binding_not_distribution_policy(self):
+        rows=[{'company':'first-company','environment':'production','site_uuid':'first','canonical_origin':'https://first.test'},
+              {'company':'second-company','environment':'staging','site_uuid':'second','canonical_origin':'https://second.test'},
+              {'company':'third-company','environment':'production','site_uuid':'third','canonical_origin':'https://third.test'}]
+        provider=types.SimpleNamespace(original_scope=lambda origin,uuid: {
+            'first':('first-company','production'),'second':('second-company','staging'),
+            'third':('other-company','production')}[uuid])
+        with patch.object(READ,'cli',return_value={'state':'CENTRAL_REGISTRY_PLAN_SCOPES','targets':rows}), patch.object(READ,'runtime_provider',return_value=provider):
+            result=READ.observation_scopes()
+        self.assertEqual([r['state'] for r in result['targets']],['HOST_BINDING_MATCHED','HOST_BINDING_MATCHED','HOST_BINDING_NOT_OBSERVED'])
+        self.assertFalse(result['authorizing'])
+
+    def test_refresh_discovery_rejects_duplicate_scopes(self):
+        row={'company':'first-company','environment':'production','state':'HOST_BINDING_MATCHED'}
+        data={'state':'SCOPED_OBSERVATION_DISCOVERY','read_only':True,'authorizing':False,'targets':[row,row]}
+        with patch.object(REFRESH,'TARGET_READBACK',types.SimpleNamespace(is_file=lambda:True)),patch.object(REFRESH.subprocess,'run',return_value=subprocess.CompletedProcess([],0,json.dumps(data),'')):
+            self.assertIsNone(REFRESH.discover_plugin_readback_scopes())
+
+    def test_refresh_discovery_accepts_independent_scopes(self):
+        rows=[{'company':'first-company','environment':'production','state':'HOST_BINDING_MATCHED'},
+              {'company':'second-company','environment':'staging','state':'HOST_BINDING_NOT_OBSERVED'}]
+        data={'state':'SCOPED_OBSERVATION_DISCOVERY','read_only':True,'authorizing':False,'targets':rows}
+        with patch.object(REFRESH,'TARGET_READBACK',types.SimpleNamespace(is_file=lambda:True)),patch.object(REFRESH.subprocess,'run',return_value=subprocess.CompletedProcess([],0,json.dumps(data),'')):
+            self.assertEqual(REFRESH.discover_plugin_readback_scopes(),rows)
+
     def test_refresh_isolates_failed_scope(self):
         pairs=[('first-company','production'),('second-company','staging')]
         replies=[subprocess.TimeoutExpired('fixture',85), subprocess.CompletedProcess([],0,json.dumps({'state':'SCOPED_TARGET_READBACK_PUBLISHED','company':'second-company','environment':'staging','tenant_mutated':False,'original_313_certified':False}), '')]

@@ -58,14 +58,57 @@ def cli(args, timeout=40):
         if attempt<2:time.sleep(attempt+1)
     raise RuntimeError('CENTRAL_WPCLI_BUSY_DEFERRED_NO_STALE_READBACK')
 
+DISCOVERY_CODE='''$out=[];
+$p=get_option("mad4b_company_plugin_sync_plan_v1",[]);
+if(!class_exists("MAD4B_Company_Environment_Registry_V2",false)||!is_array($p)){
+echo wp_json_encode(["state"=>"CENTRAL_REGISTRY_UNAVAILABLE"]);return;}
+foreach(MAD4B_Company_Environment_Registry_V2::discover() as $company=>$entry){
+foreach(($entry["environments"]??[]) as $environment=>$t){
+if(!in_array($environment,["production","staging"],true)||!is_array($t))continue;
+$r=$p[$company.":".$environment]??null;
+if(!is_array($r)||($r["contract"]??null)!=="mad4b.company-plugin-sync-plan.v1"
+||($r["company"]??null)!==$company||($r["environment"]??null)!==$environment
+||($t["company_id"]??null)!==$company||($t["environment"]??null)!==$environment
+||!wp_is_uuid((string)($r["site_uuid"]??""))||($r["site_uuid"]??null)!==($t["site_uuid"]??null)
+||empty($r["canonical_origin"])||($r["canonical_origin"]??null)!==($t["canonical_origin"]??null)
+||!preg_match("/^[a-f0-9]{64}$/D",(string)($r["plan_hash"]??"")))continue;
+$out[]=["company"=>$company,"environment"=>$environment,"site_uuid"=>$r["site_uuid"],"canonical_origin"=>$r["canonical_origin"]];
+}}
+echo wp_json_encode(["state"=>"CENTRAL_REGISTRY_PLAN_SCOPES","targets"=>$out]);'''
+
+def runtime_provider():
+    spec=importlib.util.spec_from_file_location('coolify_runtime',ROOT/'coolify-php-runtime.py')
+    mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+    return mod
+
+def observation_scopes():
+    reply=cli(central_wp()+['eval',DISCOVERY_CODE])
+    rows=reply.get('targets') if isinstance(reply,dict) and reply.get('state')=='CENTRAL_REGISTRY_PLAN_SCOPES' else None
+    if not isinstance(rows,list) or len(rows)>40:
+        raise RuntimeError('CENTRAL_OBSERVATION_SCOPE_DISCOVERY_UNAVAILABLE')
+    provider=runtime_provider()
+    seen=set();result=[]
+    for row in rows:
+        if not isinstance(row,dict) or not valid_scope(row.get('company'),row.get('environment')):
+            raise RuntimeError('CENTRAL_OBSERVATION_SCOPE_INVALID')
+        scope=(row['company'],row['environment'])
+        if scope in seen:
+            raise RuntimeError('DUPLICATE_CENTRAL_OBSERVATION_SCOPE')
+        seen.add(scope)
+        try:
+            matched=provider.original_scope(row['canonical_origin'],row['site_uuid'])==scope
+        except (RuntimeError,OSError,ValueError,KeyError):
+            matched=False
+        result.append({'company':scope[0],'environment':scope[1],
+            'state':'HOST_BINDING_MATCHED' if matched else 'HOST_BINDING_NOT_OBSERVED'})
+    return {'state':'SCOPED_OBSERVATION_DISCOVERY','targets':result,'read_only':True,'authorizing':False}
+
 def inspect(company='wayfatours',environment='production'):
     code=plan_code(company,environment)
     plan=cli(central_wp()+['eval',code])
     if not isinstance(plan,dict) or plan.get('contract')!='mad4b.company-plugin-sync-plan.v1' or plan.get('company')!=company or plan.get('environment')!=environment or not re.fullmatch('[a-f0-9]{64}',plan.get('plan_hash') or ''):
         raise RuntimeError('CENTRAL_PLAN_IDENTITY_NOT_VERIFIED')
-    spec=importlib.util.spec_from_file_location('coolify_runtime',ROOT/'coolify-php-runtime.py')
-    mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
-    container=mod.discover(plan['origin'],plan['site_uuid'])
+    container=runtime_provider().discover(plan['origin'],plan['site_uuid'])
     target=cli(['docker','exec','-u','33:33',container,'/usr/local/bin/wp','--path=/var/www/html','--skip-themes','eval',SITE],45)
     if any([target.get('origin')!=plan['origin'],target.get('site_uuid')!=plan['site_uuid'],target.get('environment')!=environment]):raise RuntimeError('TARGET_SITE_PROFILE_MISMATCH')
     for proof in ('configured','origin_match','deployment_binding_match','environment_match'):
