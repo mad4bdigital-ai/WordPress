@@ -127,3 +127,44 @@ class PublisherCreatePreflight(unittest.TestCase):
         self.catalog['owners']['native-test']['locks'].append('/run/lock/mad4b-mixed-fixture2.lock')
         with self.assertRaises(ValueError):
             self.cli('host-verify',plan)
+
+    def test_mixed_recovery_preimages_use_original_backup_validation(self):
+        import native_host_source_transaction as txn
+        import os
+        self.target.chmod(0o700)
+        plan=self.cli('host-plan',self.mixed_req())
+        if os.geteuid()!=0:
+            # The isolated fixture directory belongs to the CI user.
+            # Its privacy and inode checks still apply.
+            def fixture_directory(fd):
+                import stat
+                m=os.fstat(fd)
+                if not stat.S_ISDIR(m.st_mode) or m.st_mode&0o077:
+                    raise ValueError('CREATE_DIRECTORY_NOT_ROOT_PRIVATE')
+                return m.st_dev,m.st_ino
+            guard=patch('host_source_create_filesystem._directory',side_effect=fixture_directory)
+        else:
+            guard=contextlib.nullcontext()
+        with guard:
+            observed=txn.inspect_mixed_recovery_preimages(plan,self.catalog)
+        self.assertEqual(observed['plan_sha256'],plan['plan_sha256'])
+        self.assertEqual(observed['files']['old.py']['expected_before']['sha256'],
+                         owner.digest((self.target/'old.py').read_bytes()))
+        self.assertEqual(observed['files']['new.py']['expected_before']['state'],'ABSENT')
+        self.assertFalse(observed['intent_persisted'])
+        self.assertFalse(observed['execution_authorized'])
+        self.assertFalse((self.target/'new.py').exists())
+
+    def test_mixed_recovery_preimages_reject_unprivate_create_parent(self):
+        import native_host_source_transaction as txn
+        self.target.chmod(0o750)
+        plan=self.cli('host-plan',self.mixed_req())
+        with self.assertRaisesRegex(ValueError,'CREATE_DIRECTORY_NOT_ROOT_PRIVATE'):
+            txn.inspect_mixed_recovery_preimages(plan,self.catalog)
+
+    def test_mixed_recovery_preimages_reject_changed_replace(self):
+        import native_host_source_transaction as txn
+        plan=self.cli('host-plan',self.mixed_req())
+        (self.target/'old.py').write_text('changed')
+        with self.assertRaises(owner.HostSourceDenied):
+            txn.inspect_mixed_recovery_preimages(plan,self.catalog)

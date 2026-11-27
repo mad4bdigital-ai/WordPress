@@ -123,6 +123,81 @@ def validate_code_bytes(row:dict,data:bytes):
     else:deny('HOST_SOURCE_FORMAT_NOT_SUPPORTED')
 
 
+def capture_replace_preimages(plan):
+    """Capture verified replacement preimages and validate source bytes."""
+    target_root=Path(plan['target_root'])
+    backup={}
+    new={}
+    for row in plan['files']:
+        path=target_root/row['target']
+        prior=path.read_bytes()
+        if owner.digest(prior)!=row['expected_before_sha256']:
+            deny('HOST_PREWRITE_CAS_CHANGED')
+        data=owner.git_blob(Path(plan['git_root']),plan['git_commit'],row['source'])
+        if owner.digest(data)!=row['source_sha256']:
+            deny('HOST_GIT_BLOB_CHANGED')
+        validate_code_bytes(row,data)
+        meta=path.stat()
+        backup[row['target']]={
+            'sha256':owner.digest(prior),
+            'data_b64':base64.b64encode(prior).decode(),
+            'mode':stat.S_IMODE(meta.st_mode),
+            'uid':meta.st_uid,'gid':meta.st_gid,
+        }
+        new[row['target']]=data
+    return backup,new
+
+
+def inspect_mixed_recovery_preimages(plan,catalog):
+    """Read-only recovery preparation; never an executable or persisted intent.
+
+    The caller must not treat this observation as a lock or admission receipt.
+    The original signed executor would need to repeat it under its owner lock.
+    """
+    import host_source_create_contract as mixed
+    import host_source_create_filesystem as create
+    mixed.verify_mixed_candidate(plan,catalog)
+    replacements=plan['replace_plan']
+    creations=plan['create_plan']
+    backup,_=capture_replace_preimages(replacements)
+    rows={}
+    for row in replacements['files']:
+        name=row['target']
+        rows[name]={'action':'REPLACE','source_sha256':row['source_sha256'],
+                    'expected_before':{'state':'PRESENT',**{
+                      k:v for k,v in backup[name].items() if k!='data_b64'}}}
+    for row in creations['files']:
+        name=row['target'];target=Path(creations['target_root'])/name
+        source=owner.git_blob(Path(replacements['git_root']),creations['git_commit'],row['source'])
+        if owner.digest(source)!=row['source_sha256']:
+            deny('HOST_GIT_BLOB_CHANGED')
+        validate_code_bytes(row,source)
+        owner.root_owned(target.parent,file=False)
+        fd=os.open(target.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        try:
+            parent=create._directory(fd)
+            create._name(target.name)
+            try:
+                os.stat(target.name,dir_fd=fd,follow_symlinks=False)
+            except FileNotFoundError:
+                pass
+            else:
+                deny('HOST_MIXED_CREATE_PREIMAGE_CHANGED')
+            rows[name]={'action':'CREATE','source_sha256':row['source_sha256'],
+                        'expected_before':{'state':'ABSENT','parent_dev':parent[0],
+                                           'parent_ino':parent[1]},
+                        'mode':row['mode']}
+        finally:
+            os.close(fd)
+    mixed.verify_mixed_candidate(plan,catalog)
+    result={'contract':'mad4b.host-mixed-recovery-preimage-observation.v1',
+            'plan_sha256':plan['plan_sha256'],'files':rows,
+            'read_only':True,'intent_persisted':False,
+            'execution_authorized':False,'publication_authorized':False}
+    result['observation_sha256']=owner.digest(owner.canon(result))
+    return result
+
+
 def _apply_verified_job_files(plan:dict,catalog:dict,receipt_root:Path,nonce:str,*,
                               original_306_job:dict,
                               original_306_pending:dict,
@@ -202,25 +277,7 @@ def _apply_verified_job_files(plan:dict,catalog:dict,receipt_root:Path,nonce:str
                 payload,keys[keyname],payload['contract'],set(payload))
         owner.verify_host_plan(plan,catalog)
         target_root=Path(plan['target_root'])
-        backup={}
-        new={}
-        for row in plan['files']:
-            path=target_root/row['target']
-            prior=path.read_bytes()
-            if owner.digest(prior)!=row['expected_before_sha256']:
-                deny('HOST_PREWRITE_CAS_CHANGED')
-            data=owner.git_blob(Path(plan['git_root']),plan['git_commit'],row['source'])
-            if owner.digest(data)!=row['source_sha256']:
-                deny('HOST_GIT_BLOB_CHANGED')
-            validate_code_bytes(row,data)
-            meta=path.stat()
-            backup[row['target']]={
-                'sha256':owner.digest(prior),
-                'data_b64':base64.b64encode(prior).decode(),
-                'mode':stat.S_IMODE(meta.st_mode),
-                'uid':meta.st_uid,'gid':meta.st_gid,
-            }
-            new[row['target']]=data
+        backup,new=capture_replace_preimages(plan)
         # A durable, one-time original intent and backup exist *before* any
         # live edit. If the process dies mid-replace the next run HALTS and
         # requires repair/reconciliation; it does not risk double execution.
