@@ -3,7 +3,7 @@
 Run from an exact reviewed source tree; never use a caller-provided PHP command,
 SSH endpoint, target database name, or WordPress filesystem path.
 """
-import argparse,importlib.util,json,os,subprocess
+import argparse,importlib.util,json,os,re,subprocess
 from pathlib import Path
 from compare import plan
 HERE=Path(__file__).resolve().parent
@@ -50,6 +50,9 @@ def local_operator():
     return m
 
 def local_resource_read(identity):
+    return local_fixed_read(identity,(HERE/'inventory-read.php').read_text().removeprefix('<?php'))
+
+def local_fixed_read(identity,php):
     # Use the original exact-container resolver and its native profile checks.
     # The inventory payload is source-owned and not accepted as caller input.
     m=local_operator()
@@ -58,7 +61,6 @@ def local_resource_read(identity):
         container,before=m.exact_container(row)
     except (m.Blocked,m.Deferred) as exc:
         raise ValueError('ORIGINAL_LOCAL_RUNTIME_BINDING_UNAVAILABLE') from exc
-    php=(HERE/'inventory-read.php').read_text().removeprefix('<?php')
     try:
         target=m.wp(container,['eval',php],75)
         after=m.origin_proof(container)
@@ -216,16 +218,110 @@ def collect_fleet(staging_only=False):
             'complete_environment_coverage':bool(coverage) and not unresolved and not errors,
             'read_only':True,'mutation_performed':False,'authorizing':False}
 
+def provider_plan_payload(provider, capability='', ability=''):
+    # Only bounded identifiers can be interpolated into a fixed read callback.
+    if not isinstance(provider,str) or not re.fullmatch(r'[a-z0-9_-]{1,64}',provider):
+        raise ValueError('PROVIDER_SELECTOR_INVALID')
+    if not isinstance(capability,str) or (capability and not re.fullmatch(r'[a-z0-9._-]{1,100}',capability)):
+        raise ValueError('CAPABILITY_SELECTOR_INVALID')
+    if not isinstance(ability,str) or (ability and not re.fullmatch(r'[A-Za-z0-9._/-]{1,160}',ability)):
+        raise ValueError('ABILITY_SELECTOR_INVALID')
+    selectors={'provider_id':provider,'capability_id':capability,'ability':ability}
+    encoded=json.dumps(selectors,separators=(',',':'))
+    return '''
+if (!class_exists('MAD4B_SCP_Site_Profile') || !class_exists('MAD4B_SCP_Policy') ||
+    MAD4B_SCP_Policy::can_read() !== true ||
+    !is_callable(['MAD4B_SCP_Provider_Compatibility_Certification','recertification_plan']))
+    WP_CLI::error('original provider read unavailable');
+$plan=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(json_decode('''+"'"+encoded+"'"+''',true));
+echo wp_json_encode(['site_uuid'=>MAD4B_SCP_Site_Profile::site_uuid(),
+    'origin'=>untrailingslashit(home_url()),'environment'=>wp_get_environment_type(),
+    'enrolled'=>MAD4B_SCP_Site_Profile::site_urls_match_enrollment(),'plan'=>$plan]);
+'''
+
+def validate_provider_observation(identity, response, provider, capability='', ability=''):
+    if not isinstance(response,dict) or response.get('enrolled') is not True or any(
+        response.get(k)!=identity.get(k) for k in ('site_uuid','origin','environment')):
+        raise ValueError('PROVIDER_OBSERVATION_IDENTITY_MISMATCH')
+    plan=response.get('plan')
+    if (not isinstance(plan,dict) or plan.get('contract')!='mad4b.provider-recertification-plan.v1'
+        or plan.get('provider_id')!=provider or plan.get('read_only') is not True or plan.get('authorizing') is not False):
+        raise ValueError('ORIGINAL_PROVIDER_PLAN_UNAVAILABLE')
+    if (not isinstance(plan.get('technical_review_candidates'),dict) and plan.get('technical_review_candidates')!=[]
+        or not isinstance(plan.get('selected_capability_ids'),list) or plan.get('selected_ability')!=ability
+        or (capability and plan['selected_capability_ids']!=[capability])):
+        raise ValueError('EXACT_PROVIDER_PLAN_UPGRADE_REQUIRED')
+    return {'site_uuid':identity['site_uuid'],'environment':identity['environment'],'plan':plan}
+
+def central_provider_groups(observations):
+    raw=json.dumps(observations,separators=(',',':'))
+    if len(raw.encode())>1048576:raise ValueError('PROVIDER_GROUP_INPUT_LIMIT')
+    command=['docker','exec','-i','-u','33:33',CENTRAL[4],'wp','mad4b','company-provider-review-plan',
+             '--path=/var/www/html','--skip-themes']
+    raw_result=subprocess.check_output(command,input=raw,text=True,timeout=55)
+    rows=[line for line in raw_result.splitlines() if line.startswith('{')]
+    if len(rows)!=1:raise ValueError('CENTRAL_PROVIDER_GROUP_JSON_NOT_EXACT')
+    result=json.loads(rows[0])
+    if (result.get('contract')!='mad4b.company-reconcile.provider-review-groups.v1'
+        or result.get('read_only') is not True or result.get('authorizing') is not False
+        or result.get('mutation_performed') is not False or result.get('certification_reuse_authorized') is not False):
+        raise ValueError('CENTRAL_PROVIDER_GROUP_CONTRACT_INVALID')
+    return result
+
+def collect_provider_fleet(provider, capability='', ability='', *, staging_only=False):
+    php=provider_plan_payload(provider,capability,ability)
+    m,policy=host_reader()
+    registry=registered_environments()
+    bindings=local_bindings(m)
+    observations=[];coverage={}
+    for key,identity in sorted(registry.items()):
+        if staging_only and identity.get('environment')!='staging':continue
+        scope=policy['scopes'].get(key)
+        state=reader_selection(identity,scope,bindings.get(key))
+        row=coverage[key]={**identity,'reader_state':state,'plan_observed':False}
+        try:
+            if state=='CENTRAL_SOURCE':response=central(php)
+            elif state=='ORIGINAL_LOCAL_WPCLI_READ':response=local_fixed_read(identity,php)
+            elif state=='PINNED_STAGING_READ':
+                response,_=m.remote_wordpress_read(scope,identity['company'],identity['environment'],php)
+            else:continue  # Inventory-only admission is not provider-plan admission.
+            observations.append(validate_provider_observation(identity,response,provider,capability,ability))
+            row.update(reader_state='PROVIDER_PLAN_OBSERVED',plan_observed=True)
+        except (ValueError,KeyError,RuntimeError,OSError,subprocess.SubprocessError) as exc:
+            row.update(reader_state='PROVIDER_PLAN_READ_UNRESOLVED',reason=str(exc) if isinstance(exc,ValueError) else type(exc).__name__)
+    groups=None;group_error=None
+    try:
+        groups=central_provider_groups(observations)
+    except (ValueError,KeyError,RuntimeError,OSError,subprocess.SubprocessError) as exc:
+        group_error=str(exc) if isinstance(exc,ValueError) else type(exc).__name__
+    unresolved=[key for key,row in coverage.items() if not row['plan_observed']]
+    return {'contract':'mad4b.company-provider-fleet-observation.v1','coverage':coverage,
+            'observed_count':len(observations),'unresolved_environments':unresolved,
+            'grouping':groups,'grouping_error':group_error,
+            'complete_environment_coverage':bool(coverage) and not unresolved,
+            'complete_grouping':groups is not None and not groups.get('unresolved') and not unresolved and bool(coverage),
+            'read_only':True,'authorizing':False,'mutation_performed':False}
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     selector=parser.add_mutually_exclusive_group(required=True)
     selector.add_argument('--company')
     selector.add_argument('--all-remote-staging',action='store_true')
     selector.add_argument('--all-environments',action='store_true')
+    selector.add_argument('--provider-fleet',help='Read exact provider plans through enrolled original readers')
     parser.add_argument('--environment',default='staging')
+    parser.add_argument('--capability',default='')
+    parser.add_argument('--ability',default='')
+    parser.add_argument('--staging-only',action='store_true')
     parser.add_argument('--previous-report',type=Path)
     parser.add_argument('--provider-review',action='store_true',help='Join existing Original native capability discovery; read only')
     args=parser.parse_args()
+    if args.provider_fleet:
+        if args.previous_report or args.provider_review:parser.error('provider fleet does not consume inventory reports')
+        result=collect_provider_fleet(args.provider_fleet,args.capability,args.ability,staging_only=args.staging_only)
+        print(json.dumps(result,ensure_ascii=False,indent=2))
+        raise SystemExit(0 if result['complete_grouping'] else 1)
+    if args.capability or args.ability or args.staging_only:parser.error('provider selectors require --provider-fleet')
     if args.all_remote_staging or args.all_environments:
         if args.previous_report:parser.error('--previous-report requires --company')
         result=collect_fleet(staging_only=args.all_remote_staging)
