@@ -543,8 +543,30 @@ final class MAD4B_SCP_Dynamic_Recovery {
                     ($intent['storage_row_identity_sha256']??null)!==($p['storage_row_identity_sha256']??null)||
                     !is_string($intent['revision']??null)||!preg_match('/^[a-f0-9]{24}$/D',$intent['revision']))$cache['state']='INTENT_BINDING_MISMATCH';
                 else $cache=array_replace($cache,['state'=>'EXACT_PENDING_INTENT_OBSERVED','intent_sha256'=>hash('sha256',serialize($intent))]);
+                $observationKey='object-delivery:'.$mutation;$observation=$ledger[$observationKey]??null;
+                $cache['local_delivery_observation']='ABSENT';
+                if(array_key_exists($observationKey,$ledger)){
+                    $cache['local_delivery_observation']='UNQUALIFIED';
+                    if(is_array($observation)){
+                        $material=$observation;$sha=$material['observation_sha256']??null;unset($material['observation_sha256']);
+                        if(is_string($sha)&&hash('sha256',serialize($material))===$sha&&
+                            ($material['contract']??null)==='mad4b.local-object-delivery-observation.v1'&&($material['state']??null)==='OBJECT_ABSENCE_OBSERVED'&&
+                            ($material['journal_binding']??null)===['mutation_id'=>$mutation,'rollback_payload_sha256'=>$row['rollback_payload_sha256'],'preimage_sha256'=>$digest]&&
+                            ($material['post_id']??null)===$id&&($material['field']??null)===$field&&
+                            ($material['resource_identity_sha256']??null)===($p['resource_identity_sha256']??null)&&($material['storage_row_identity_sha256']??null)===($p['storage_row_identity_sha256']??null)&&
+                            ($material['provider_receipt_verified']??null)===false&&in_array($material['observation_scope']??null,['native_backend_absence','request_local_absence'],true)&&
+                            is_string($material['intent_revision']??null)&&preg_match('/^[a-f0-9]{24}$/D',$material['intent_revision'])&&
+                            is_string($material['intent_sha256']??null)&&preg_match('/^[a-f0-9]{64}$/D',$material['intent_sha256'])&&
+                            is_string($material['cache_key_sha256']??null)&&preg_match('/^[a-f0-9]{64}$/D',$material['cache_key_sha256'])){
+                            $cache['local_delivery_observation']=$cache['state']==='EXACT_PENDING_INTENT_OBSERVED'?'CONFLICT_PENDING_AND_OBSERVED':'LOCAL_ABSENCE_OBSERVED';
+                            $cache['observation_sha256']=$sha;
+                            $cache['observation_scope']=$material['observation_scope'];
+                        }
+                    }
+                }
                 $repeat=$lifecycle::read_route_ledger();
-                if(!is_array($repeat)||array_key_exists($key,$repeat)!==array_key_exists($key,$ledger)||($repeat[$key]??null)!==$intent)return $out;
+                if(!is_array($repeat)||array_key_exists($key,$repeat)!==array_key_exists($key,$ledger)||($repeat[$key]??null)!==$intent||
+                    array_key_exists($observationKey,$repeat)!==array_key_exists($observationKey,$ledger)||($repeat[$observationKey]??null)!==$observation)return $out;
             }
         }
         if(MAD4B_SCP_Mutation_Manager::get($mutation)!==$row||$g::assert_no_external_transaction()!==true)return $out;

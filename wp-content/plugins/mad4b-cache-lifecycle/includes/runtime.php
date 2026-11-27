@@ -727,13 +727,38 @@ final class MAD4B_Cache_Lifecycle_V1 {
      if(($registry::observe_custom_cache_intent_target($row,$rechecked)['state']??null)!=='CUSTOM_CACHE_TARGET_MATCH'||$rechecked!==$owner){++$out['failed'];continue;}
     }
    }catch(Throwable $e){++$out['failed'];continue;}
-   $ack=self::mutate_route_ledger(static function(array $current)use($key,$rev,$id,$row){
+   // Keep local evidence of the exact bound intent, not a provider receipt.
+   // Its insertion and pending-row removal share the existing ledger transaction.
+   $observation=null;$observationKey=null;
+   if($custom&&array_key_exists('journal_binding',$row)){
+    $binding=$row['journal_binding'];$mid=$binding['mutation_id']??null;
+    if(!is_array($binding)||!is_string($mid)||!preg_match('/^[a-f0-9-]{36}$/D',$mid)||
+       !is_string($binding['rollback_payload_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$binding['rollback_payload_sha256'])||
+       !is_string($binding['preimage_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$binding['preimage_sha256'])){++$out['failed'];continue;}
+    $observationKey='object-delivery:'.$mid;
+    $observation=['contract'=>'mad4b.local-object-delivery-observation.v1','state'=>'OBJECT_ABSENCE_OBSERVED',
+      'journal_binding'=>$binding,'post_id'=>$id,'field'=>$row['field'],'resource_identity_sha256'=>$row['resource_identity_sha256'],
+      'storage_row_identity_sha256'=>$row['storage_row_identity_sha256'],'cache_key_sha256'=>$row['cache_key_sha256'],
+      'intent_revision'=>$rev,'intent_sha256'=>hash('sha256',serialize($row)),
+      'observation_scope'=>$native?'native_backend_absence':'request_local_absence','updated'=>time(),'provider_receipt_verified'=>false];
+    $observation['observation_sha256']=hash('sha256',serialize($observation));
+   }
+   $ack=self::mutate_route_ledger(static function(array $current)use($key,$rev,$id,$row,$observationKey,$observation){
     $r=$current[$key]??[];
     if($r!==$row)return null;
     if(($r['revision']??null)!==$rev||($r['post_id']??null)!==$id||
        ($r['state']??null)!=='OBJECT_INVALIDATION_PENDING')return null;
-    unset($current[$key]);return $current;
+    if($observationKey!==null){
+     if(array_key_exists($observationKey,$current))return null;
+     $current[$observationKey]=$observation;
+    }
+    unset($current[$key]);
+    return strlen(serialize($current))<=4194304?$current:null;
    });
+   if($ack&&$observationKey!==null){
+    $observed=self::read_route_ledger();
+    $ack=is_array($observed)&&($observed[$observationKey]??null)===$observation;
+   }
    if($ack)++$out['observed_absent'];else ++$out['failed'];
   }
   $remaining=self::read_route_ledger();

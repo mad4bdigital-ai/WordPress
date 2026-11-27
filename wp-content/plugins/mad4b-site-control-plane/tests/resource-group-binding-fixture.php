@@ -1637,6 +1637,25 @@ if(is_file(ABSPATH.'cache-lifecycle-runtime.php')){
  $badIntent=$boundIntent;$badIntent['storage_row_identity_sha256']=str_repeat('f',64);
  check($putIntent($badIntent)&&$reviewEffect()['cache_intent']['state']==='INTENT_BINDING_MISMATCH','dynamic recovery detects mismatched physical row binding');
  check($cacheLifecycle::mutate_route_ledger(static function($rows)use($objectKey){unset($rows[$objectKey]);return $rows;})&&$reviewEffect()['cache_intent']['state']==='INTENT_ABSENT_UNPROVEN','fixture removes intent without inferring delivery');
+ $obsKey='object-delivery:'.$mid;
+ check($putIntent($boundIntent),'fixture restores exact journal bound cache intent');
+ check($cacheLifecycle::mutate_route_ledger(static function($rows)use($obsKey){$rows[$obsKey]=['state'=>'fixture_conflict'];return $rows;}),'fixture seeds conflicting delivery observation');
+ $recovery=$cacheLifecycle::recover_object_intents(1,$boundIntent);
+ check($recovery['failed']===1&&$ledger()[$objectKey]===$boundIntent&&$ledger()[$obsKey]===['state'=>'fixture_conflict'],'delivery conflict retains pending intent and prior observation');
+ check($cacheLifecycle::mutate_route_ledger(static function($rows)use($obsKey){unset($rows[$obsKey]);return $rows;}),'fixture clears conflicting observation');
+ $recovery=$cacheLifecycle::recover_object_intents(1,$boundIntent);
+ $durable=$ledger();$observation=$durable[$obsKey]??null;
+ check($recovery['observed_absent']===1&&$recovery['failed']===0&&!isset($durable[$objectKey])&&is_array($observation),'worker atomically replaces pending intent with durable local observation');
+ check($observation['journal_binding']===$binding&&$observation['intent_sha256']===hash('sha256',serialize($boundIntent))&&$observation['intent_revision']===$boundIntent['revision']&&!$observation['provider_receipt_verified'],'independent connection observes exact original intent binding without provider receipt');
+ $joined=$reviewEffect();
+ check($joined['cache_intent']['local_delivery_observation']==='LOCAL_ABSENCE_OBSERVED'&&$joined['cache_intent']['observation_sha256']===$observation['observation_sha256']&&!$joined['cache_intent']['delivery_confirmed']&&!$joined['execution_ready'],'dynamic recovery observes durable local delivery without authorizing execution');
+ $cacheStatus=$control::status();
+ check($cacheStatus['object_delivery_observations']===1&&$cacheStatus['total_routes']===0&&$cacheStatus['object_cache_pending']===1,'local delivery observation does not enter route or pending counts');
+ check($cacheLifecycle::recover_object_intents(1,$boundIntent)['state']==='EXACT_INTENT_UNAVAILABLE'&&$ledger()[$obsKey]===$observation,'repeat exact recovery preserves original observation');
+ check($cacheLifecycle::mutate_route_ledger(static function($rows)use($obsKey){$rows[$obsKey]['intent_revision']=str_repeat('f',24);return $rows;})&&$reviewEffect()['cache_intent']['local_delivery_observation']==='UNQUALIFIED','modified delivery observation fails integrity review');
+ check($cacheLifecycle::mutate_route_ledger(static function($rows)use($obsKey){unset($rows[$obsKey]);return $rows;})&&$ledger()===$baselineLedger,'fixture removes local observation and preserves unrelated ledger');
+ check($external()===$candidateInput['value'],'local delivery observation never replays source mutation');
+
 
  check($wpdb->update($mutations,['rollback_payload_sha256'=>str_repeat('f',64)],['mutation_id'=>$mid])===1&&$reviewEffect()['state']==='CHECKPOINT_UNQUALIFIED','checkpoint review refuses corrupted rollback envelope');
  check($wpdb->update($mutations,['rollback_payload_sha256'=>$payloadSha],['mutation_id'=>$mid])===1,'fixture restores original envelope digest');
