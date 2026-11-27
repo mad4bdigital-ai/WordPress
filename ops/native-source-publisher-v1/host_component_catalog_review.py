@@ -49,6 +49,17 @@ def worker_live_manifest_review(candidate):
         allowed=lifecycle.PREFLIGHT_WORKER_FILES-{'SHA256SUMS'}
         if set(members)-allowed:
             raise ValueError('LIVE_MANIFEST_MEMBER_NOT_QUALIFIED')
+        # Every existing in-scope file must be accounted for by the old
+        # manifest, even if a candidate manifest omits that member.
+        present=set()
+        for name in sorted(allowed):
+            observed=lifecycle.observed_file(root,Path(name))
+            if name in rows and observed!=rows[name]:
+                raise ValueError('LIVE_MANIFEST_PREIMAGE_DRIFT')
+            if observed['state']=='PRESENT':
+                present.add(name)
+        if set(members)!=present:
+            raise ValueError('LIVE_MANIFEST_SCOPE_INCOMPLETE')
         for name,digest in members.items():
             observed=lifecycle.observed_file(root,Path(name))
             if observed.get('state')!='PRESENT' or observed['sha256']!=digest:
@@ -176,6 +187,9 @@ def component_catalog(catalog,commit,component_id=None):
             data=git_review_bytes(repo,commit,source)
             if original.digest(data)!=files[name]:raise ValueError('COMPONENT_MANIFEST_DIGEST_MISMATCH')
             if name.endswith('.py'):
+                # AST parsing alone accepts some non-executable Python.
+                # Compile source without importing or running it.
+                compile(data,source,'exec',dont_inherit=True)
                 imports=set()
                 for node in ast.walk(ast.parse(data)):
                     if isinstance(node,ast.Import):

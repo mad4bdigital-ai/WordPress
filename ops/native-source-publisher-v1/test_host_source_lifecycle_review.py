@@ -220,3 +220,43 @@ class LifecycleReview(unittest.TestCase):
         with self.assertRaises(ValueError):
             components.worker_manifest_members(line+line)
         self.assertEqual(components.worker_manifest_members(line),{'file.py':'a'*64})
+
+    def test_live_manifest_must_cover_existing_component_files(self):
+        target,sha,names=self.component_fixture()
+        digest=original.digest((target/'host_worker.py').read_bytes())
+        (target/'SHA256SUMS').write_text(digest+'  host_worker.py\n')
+        (target/'source_preflight.py').write_text('# previously untracked\n')
+        with patch.object(lifecycle,'PREFLIGHT_WORKER_ROOT',target),patch.object(lifecycle,'PREFLIGHT_WORKER_FILES',frozenset(names)):
+            result=components.component_catalog(self.catalog,sha,'release-source-preflight-worker')
+            self.assertEqual(result['components'][0]['live_manifest_review']['state'],'LIVE_MANIFEST_NOT_QUALIFIED')
+            self.assertFalse(result['publication_authorized'])
+
+    def test_old_manifest_omitted_candidate_member_still_checked(self):
+        target,sha,names=self.component_fixture(omit=('source_preflight.py',))
+        extra=target/'source_preflight.py'
+        extra.write_text('# original\n')
+        manifest=''.join(original.digest((target/name).read_bytes())+'  '+name+'\n'
+                         for name in ('host_worker.py','source_preflight.py'))
+        (target/'SHA256SUMS').write_text(manifest)
+        with patch.object(lifecycle,'PREFLIGHT_WORKER_ROOT',target),patch.object(lifecycle,'PREFLIGHT_WORKER_FILES',frozenset(names)):
+            result=components.component_catalog(self.catalog,sha,'release-source-preflight-worker')
+            self.assertEqual(result['components'][0]['live_manifest_review']['verified_members'],2)
+            self.assertFalse(result['components'][0]['manifest_scope_complete'])
+            self.assertFalse(result['publication_authorized'])
+            extra.write_text('# drift\n')
+            result=components.component_catalog(self.catalog,sha,'release-source-preflight-worker')
+            self.assertEqual(result['components'][0]['live_manifest_review']['state'],'LIVE_MANIFEST_NOT_QUALIFIED')
+
+    def test_manifest_matching_but_noncompilable_python_rejected(self):
+        target,sha,names=self.component_fixture()
+        src=self.repo/'ops/release-source-host-v1'
+        (src/'host_worker.py').write_text('return 1\n')
+        (src/'SHA256SUMS').write_text(''.join(
+            original.digest((src/name).read_bytes())+'  '+name+'\n'
+            for name in sorted(names-{'SHA256SUMS'})))
+        subprocess.run(['git','-C',str(self.repo),'add','.'],check=True)
+        subprocess.run(['git','-C',str(self.repo),'-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','bad syntax'],check=True)
+        sha=subprocess.check_output(['git','-C',str(self.repo),'rev-parse','HEAD'],text=True).strip()
+        with patch.object(lifecycle,'PREFLIGHT_WORKER_ROOT',target),patch.object(lifecycle,'PREFLIGHT_WORKER_FILES',frozenset(names)):
+            with self.assertRaises(SyntaxError):
+                components.component_catalog(self.catalog,sha,'release-source-preflight-worker')
