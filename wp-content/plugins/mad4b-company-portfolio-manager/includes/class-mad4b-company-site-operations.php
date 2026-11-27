@@ -227,7 +227,19 @@ final class MAD4B_Company_Site_Operations_V1 {
         $summary=$candidate['authority_summary']??null;
         if(array_key_exists('authority_summary',$candidate)){
             $keys=['agent','grant','gates','approval','remote_write','native_count'];
-            if(!is_array($summary)||!in_array(array_keys($summary),[$keys,array_merge($keys,['registry_counts'])],true))return null;
+            if(!is_array($summary)||array_diff($keys,array_keys($summary))||array_diff(array_keys($summary),array_merge($keys,['registry_counts','native_scope'])))return null;
+            $scope=$summary['native_scope']??null;
+            if($scope!==null){
+                if(!is_array($scope)||array_keys($scope)!==['central','site','unknown','featured_drift']||!is_bool($scope['featured_drift']))return null;
+                $declared=0;$registered=0;
+                foreach(['central','site','unknown'] as $family){
+                    $pair=$scope[$family];if(!is_array($pair)||array_keys($pair)!==[0,1])return null;
+                    foreach($pair as $v)if(!is_int($v)||$v<0||$v>1000)return null;
+                    if($pair[1]>$pair[0])return null;
+                    $declared+=$pair[0];$registered+=$pair[1];
+                }
+                if($declared>1000||$registered!==$summary['native_count'])return null;
+            }
             $counts=$summary['registry_counts']??null;
             if($counts!==null){
                 if($summary['agent']!==true||!is_array($counts)||array_keys($counts)!==['enabled_agents','enabled_subjects','grants','wildcard_grants'])return null;

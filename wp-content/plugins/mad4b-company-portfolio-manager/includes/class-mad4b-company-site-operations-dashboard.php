@@ -228,6 +228,14 @@ final class MAD4B_Company_Site_Operations_Dashboard_V1 {
                     echo '<span>'.esc_html($label).'</span><strong>'.esc_html($v===null?'Unknown':($v?'Observed / enabled':'Not observed / disabled')).'</strong>';
                 }
                 echo '<span>Native registered abilities</span><strong>'.esc_html($summary['native_count']===null?'Unknown':(string)$summary['native_count']).'</strong>';
+                if(is_array($summary['native_scope']??null)){
+                    $scope=$summary['native_scope'];
+                    foreach(['central'=>'Central Hub','site'=>'Site-local','unknown'=>'Unclassified'] as $key=>$label){
+                        $pair=$scope[$key];
+                        echo '<span>'.esc_html($label.' registered / declared').'</span><strong>'.esc_html($pair[1].' / '.$pair[0]).'</strong>';
+                    }
+                    echo '<span>Featured image declaration drift</span><strong>'.esc_html($scope['featured_drift']?'Review installed declaration':'Not observed').'</strong>';
+                }
                 foreach(['enabled_agents'=>'Enabled agents','enabled_subjects'=>'Enabled subjects','grants'=>'Total grant rows','wildcard_grants'=>'Wildcard grant rows'] as $key=>$label){
                     $v=$summary['registry_counts'][$key]??null;
                     echo '<span>'.esc_html($label).'</span><strong>'.esc_html($v===null?'Unknown':(string)$v).'</strong>';

@@ -78,4 +78,17 @@ class AuthorityObservationTests(TestCase):
         for bad in (dict(counts,enabled_agents=True),dict(counts,wildcard_grants=21),dict(counts,extra='secret'),dict(counts,grants=-1)):
             with self.subTest(bad=bad),self.assertRaisesRegex(m.Blocked,'authority_registry_counts_invalid'):
                 m.authority_observation(self.row,dict(self.evidence,summary=dict(self.summary,registry_counts=bad)))
+    def test_scope_observation_and_receipt_budget(self):
+        import json,base64
+        scope={'central':[10,0],'site':[5,5],'unknown':[0,0],'featured_drift':True}
+        counts={'enabled_agents':1,'enabled_subjects':1,'grants':4,'wildcard_grants':0}
+        summary=dict(self.summary,native_count=5,native_scope=scope,registry_counts=counts)
+        state,data,contract=m.authority_observation(self.row,dict(self.evidence,summary=summary),True)
+        diag=m.advisory_diagnostic(self.row,state,data,contract)
+        self.assertEqual(diag['authority_summary']['native_scope'],scope)
+        self.assertLessEqual(len(base64.b64encode(json.dumps(diag,separators=(',',':')).encode())),700)
+    def test_scope_mismatch_rejected(self):
+        scope={'central':[10,0],'site':[5,4],'unknown':[0,0],'featured_drift':True}
+        with self.assertRaisesRegex(m.Blocked,'authority_native_scope_invalid'):
+            m.authority_observation(self.row,dict(self.evidence,summary=dict(self.summary,native_count=5,native_scope=scope)))
 if __name__=='__main__':main()

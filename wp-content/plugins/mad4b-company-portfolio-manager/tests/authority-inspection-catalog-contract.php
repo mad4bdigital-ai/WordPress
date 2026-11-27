@@ -58,5 +58,11 @@ ck($c::authority_inspection($input)['summary']['registry_counts']['grants']===20
 $extended['diagnostic']['authority_summary']['registry_counts']['wildcard_grants']=21;
 $GLOBALS['store']=[$extended];
 ck($c::authority_inspection($input)['summary']===null,'invalid counts rejected');
+$scoped=$row;$scoped['diagnostic']['authority_summary']['native_count']=5;
+$scoped['diagnostic']['authority_summary']['native_scope']=['central'=>[10,0],'site'=>[5,5],'unknown'=>[0,0],'featured_drift'=>true];
+$GLOBALS['store']=[$scoped];
+ck($c::authority_inspection($input)['summary']['native_scope']['site']===[5,5],'native scope retained');
+$scoped['diagnostic']['authority_summary']['native_scope']['site']=[5,4];$GLOBALS['store']=[$scoped];
+ck($c::authority_inspection($input)['summary']===null,'contradictory scope rejected');
 MAD4B_Company_Portfolio_Manager_V1::$central=false;
 ck(!$c::registration_matches()&&$c::project_authority_operation([])===[],'central scope retained');
