@@ -1,17 +1,17 @@
 <?php
 define('ABSPATH',__DIR__);
 class WP_Error{public function __construct(public string $code){} public function get_error_code(){return $this->code;}}
-class WP_Term{public function __construct(public string $name){}}
+class WP_Term{public function __construct(public string $name,public int $parent=0,public string $slug=""){}}
 function add_shortcode(...$a){} function add_action(...$a){} function absint($v){return abs((int)$v);} function wp_strip_all_tags($v){return strip_tags($v);}
 function is_wp_error($v){return $v instanceof WP_Error;}
 function get_post_type($id){return $GLOBALS['types'][$id]??false;}
 function get_post_status($id){return $GLOBALS['status'][$id]??'publish';}
 function get_post_meta($id,$key,$single){return $GLOBALS['meta'][$id][$key]??'';}
-function get_term($id,$type){return $type==='destinations'&&$id===100?new WP_Term('Cairo'):null;}
+function get_term($id,$type){return $type==='destinations'&&$id===100?new WP_Term('Cairo'):($type==='transportation-types'&&$id===200?new WP_Term('Train',0,'train'):($type==='transportation-types'&&$id===201?new WP_Term('Road',0,'street-transport'):null));}
 function get_term_meta($id,$field,$single){return '30.1,31.2';}
 function get_the_title($id){return 'Point '.$id;}
 function apply_filters($tag,$id,...$args){return $GLOBALS['translations'][$id]??$id;}
-function wp_get_object_terms($id,$tax,$args){return [100];}
+function wp_get_object_terms($id,$tax,$args){return $tax==='transportation-types'?[200,201]:[100];}
 function ck($ok,$name){if(!$ok)throw new RuntimeException($name);echo 'PASS '.$name.PHP_EOL;}
 require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-geographic-route-registry-v1.php';
 $c=MAD4B_Geographic_Route_Registry_V1::class;
@@ -55,3 +55,16 @@ foreach(['train_line'=>'train_line_','shared-vehicle-lines'=>'shared-vehicle-lin
  ck($schema::plan($type,$r['fields'])['state']==='already_present','schema idempotence '.$type);
  $r['fields'][3]['repeater_save_separate']=true;ck(is_wp_error($schema::plan($type,$r['fields'])),'conflicting schema rejected '.$type);
 }
+
+$types[15]='train_line';$meta[15]=['train_line_from_station'=>'2','train_line_to_station'=>'3'];$meta[12]['trans_mode']='200';$meta[12]['trans_route_line_ids_v1']=['10','15'];
+ck(array_column($c::transportation_lines(12),'line_id')===[10,15],'multiple native railway lines');
+ck(count(\BookingExperience\transport_itinerary_data(12)['geographic_line_refs'])===2,'itinerary exposes both lines');
+$meta[12]['trans_route_line_ids_v1']=['10','13'];ck(is_wp_error($c::line_references(12)),'duplicate translated line rejected');
+$meta[12]['trans_route_line_ids_v1']=['15'];ck(is_wp_error($c::line_references(12)),'legacy line cannot silently disappear');
+$meta[12]['trans_route_line_ids_v1']=['10','11'];ck(is_wp_error($c::line_references(12)),'mixed transport modes rejected');
+$meta[12]['trans_route_line_ids_v1']='10';ck(is_wp_error($c::line_references(12)),'malformed multiple reference rejected');
+$meta[12]['trans_route_line_ids_v1']=['10','15'];$status[15]='draft';ck(is_wp_error($c::transportation_lines(12)),'draft line cannot become public route');
+$meta[12]['trans_route_line_ids_v1']=[];ck($c::line_references(12)===[10],'scalar legacy read preserved');
+$fields=[['name'=>'trans_train_line_id','type'=>'posts','id'=>20],['name'=>'trans_shared_vehicle_line_id','type'=>'posts','id'=>21]];
+$r=$schema::transport_plan($fields,['train_line','shared-vehicle-lines']);ck($r['new_count']===3&&$r['fields'][2]['is_multiple']&&array_slice($r['fields'],0,2)===$fields,'native multiple-post schema preserves legacy fields');
+ck($schema::transport_plan($r['fields'],['train_line','shared-vehicle-lines'])['state']==='already_present','multiple relation schema idempotence');

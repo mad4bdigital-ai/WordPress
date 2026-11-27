@@ -9,6 +9,7 @@ final class MAD4B_Geographic_Route_Registry_V1 {
  const CONTRACT='mad4b.geographic-route-registry.v1';
  const LINES=['train_line'=>['rail','train_line_','trans_train_line_id'],'shared-vehicle-lines'=>['road','shared-vehicle-line_','trans_shared_vehicle_line_id'],'shared-shuttle-lines'=>['road','shared-vehicle-line_','trans_shared_vehicle_line_id']];
  const POINTS_FIELD='route_points_v1';
+ const LINKS_FIELD='trans_route_line_ids_v1';
  const POINTS=['station'=>['stations','station_map_location'],'property'=>['properties','property_map'],'tour_origin'=>['tours-and-activities','tour_origin_address'],'destination'=>['destinations','google_location']];
  private static function id($v):int {return (is_int($v)||is_string($v)&&ctype_digit($v))&&(int)$v>0?(int)$v:0;}
  private static function canonical(int $id,string $type):int {
@@ -127,9 +128,33 @@ final class MAD4B_Geographic_Route_Registry_V1 {
   if($start===false||$end===false||$start>=$end)return new WP_Error('geographic_segment_direction_not_matched');
   return ['line_id'=>$line,'canonical_line_id'=>$r['canonical_line_id'],'mode'=>$r['mode'],'origin'=>$a,'destination'=>$b,'points'=>array_slice($r['points'],$start,$end-$start+1),'commercial_ready'=>false];
  }
+ /** Native multiple post references, with scalar legacy references retained as a subset. */
+ public static function line_references(int $id):array|WP_Error {
+  if(get_post_type($id)!=='transportations')return new WP_Error('geographic_transportation_type_invalid');
+  $legacy=[];foreach(array_unique(array_column(self::LINES,2)) as $field){
+   $raw=get_post_meta($id,$field,true);if($raw===''||$raw===null||$raw==='0')continue;
+   $line=self::id($raw);$type=$line?get_post_type($line):'';
+   if(!$line||!isset(self::LINES[$type])||self::LINES[$type][2]!==$field)return new WP_Error('geographic_transportation_line_reference_invalid');
+   $legacy[self::canonical_line_id($line)]=$line;
+  }
+  $raw=get_post_meta($id,self::LINKS_FIELD,true);
+  if($raw===''||$raw===null||$raw===[])return array_values($legacy);
+  if(!is_array($raw)||!array_is_list($raw)||count($raw)>100)return new WP_Error('geographic_transportation_multi_links_invalid');
+  $modeId=self::id(get_post_meta($id,'trans_mode',true));$term=get_term($modeId,'transportation-types');
+  $root=$term instanceof WP_Term?get_term(self::canonical($modeId,'transportation-types'),'transportation-types'):null;
+  $mode=$root instanceof WP_Term&&!(int)$root->parent?(['train'=>'rail','street-transport'=>'road'][$root->slug]??''):'';
+  $assigned=wp_get_object_terms($id,'transportation-types',['fields'=>'ids']);
+  if(!$mode||!is_array($assigned)||!in_array($modeId,array_map('intval',$assigned),true))return new WP_Error('geographic_transportation_mode_unverified');
+  $refs=[];foreach($raw as $value){$line=self::id($value);$type=$line?get_post_type($line):'';
+   if(!$line||!isset(self::LINES[$type])||self::LINES[$type][0]!==$mode)return new WP_Error('geographic_transportation_line_mode_mismatch');
+   $canonical=self::canonical_line_id($line);if(isset($refs[$canonical]))return new WP_Error('geographic_transportation_duplicate_line');$refs[$canonical]=$line;
+  }
+  if(array_diff_key($legacy,$refs))return new WP_Error('geographic_transportation_legacy_line_conflict');
+  return array_values($refs);
+ }
  public static function transportation_lines(int $id):array|WP_Error {
   if(get_post_type($id)!=='transportations'||get_post_status($id)!=='publish')return new WP_Error('geographic_transportation_not_published');
-  $out=[];foreach(array_unique(array_column(self::LINES,2)) as $field){$raw=get_post_meta($id,$field,true);if($raw===''||$raw===null||$raw==='0')continue;$line=self::id($raw);if(!$line)return new WP_Error('geographic_transportation_line_reference_invalid');$r=self::line($line);if(is_wp_error($r))return $r;if(self::LINES[$r['post_type']][2]!==$field)return new WP_Error('geographic_transportation_line_mode_mismatch');$out[]=$r;}
-  return $out;
+  $ids=self::line_references($id);if(is_wp_error($ids))return $ids;
+  $out=[];foreach($ids as $line){$r=self::line($line);if(is_wp_error($r))return $r;$out[]=$r;}return $out;
  }
 }

@@ -1,7 +1,7 @@
 <?php
 define('ABSPATH',__DIR__);define('WP_PLUGIN_DIR',dirname(__DIR__,3).'/wp-content/plugins');
 class WP_Error {function __construct(public string $code, ...$args){} function get_error_code(){return $this->code;}}
-class WP_Term {function __construct(public int $term_id,public string $name){}}
+class WP_Term {function __construct(public int $term_id,public string $name,public int $parent=0,public string $slug=""){}}
 class WP_Query {public array $posts;public int $max_num_pages=2;function __construct($args){$GLOBALS['last_query']=$args;$this->posts=$args['post_type']==='transportations'?[20,21]:($args['post_type']==='properties'?[4,6]:[1,2]);}}
 function add_action(...$args){} function is_wp_error($v){return $v instanceof WP_Error;}
 function current_user_can($cap,$id){return ($GLOBALS['permissions'][$id]??true);}
@@ -15,11 +15,11 @@ function maybe_unserialize($v){return unserialize($v,['allowed_classes'=>false])
 const ARRAY_A='ARRAY_A';
 class SchemaDB {public string $prefix='wp_';function prepare($sql,$slug){return $slug;}function get_results($slug,$mode){return isset($GLOBALS['schemas'][$slug])?[['id'=>1,'slug'=>$slug,'status'=>'publish','meta_fields'=>serialize($GLOBALS['schemas'][$slug])]]:[];}}
 $wpdb=new SchemaDB;$schemas=[];$options=[];
-function get_term($id,$type){return $type==='destinations'&&in_array($id,[100,101],true)?new WP_Term($id,'Destination '.$id):null;}
+function get_term($id,$type){return $type==='destinations'&&in_array($id,[100,101],true)?new WP_Term($id,'Destination '.$id):($type==='transportation-types'&&$id===200?new WP_Term($id,'Train',0,'train'):null);}
 function get_terms($a){return [get_term(100,'destinations'),get_term(101,'destinations')];}
 function get_term_meta($id,$key,$single){return '30,31';}
 function get_ancestors($id,$type,$resource){return $id===101?[100]:[];}
-function wp_get_object_terms($id,$type,$args){return $id===4?[101]:($id===6?[]:[100]);}
+function wp_get_object_terms($id,$type,$args){return $type==='transportation-types'?[200]:($id===4?[101]:($id===6?[]:[100]));}
 function get_the_title($id){return 'Item '.$id;}
 function apply_filters($tag,$id,...$args){return $id;}
 function ck($ok,$name){if(!$ok)throw new RuntimeException($name);echo 'PASS '.$name.PHP_EOL;}
@@ -27,7 +27,7 @@ require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-geographic-route-regist
 require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-geographic-line-editor-v1.php';
 $c=MAD4B_Geographic_Line_Editor_V1::class;
 $types=[1=>'stations',2=>'stations',4=>'properties',6=>'properties',10=>'train_line',11=>'shared-vehicle-lines',20=>'transportations',21=>'transportations'];$status=[21=>'draft'];$permissions=[21=>false];
-$meta=[1=>['station_map_location'=>'30,31'],2=>['station_map_location'=>'31,32'],4=>['property_map'=>'29,32'],10=>['train_line_from_station'=>'1','train_line_to_station'=>'2'],11=>['shared-vehicle-line_from_station'=>'1','shared-vehicle-line_to_station'=>'4']];
+$meta=[20=>['trans_train_line_id'=>'10'],21=>['trans_train_line_id'=>'10'],1=>['station_map_location'=>'30,31'],2=>['station_map_location'=>'31,32'],4=>['property_map'=>'29,32'],10=>['train_line_from_station'=>'1','train_line_to_station'=>'2'],11=>['shared-vehicle-line_from_station'=>'1','shared-vehicle-line_to_station'=>'4']];
 ck($c::kinds(10)===['station'],'rail point types constrained');
 ck(count($c::kinds(11))===4,'road supports native point kinds');
 $r=$c::search(11,'property','Hotel',1,100);ck(count($r['items'])===1&&$r['items'][0]['id']===4&&$r['next_page']===2,'native search scoped to destination hierarchy');
@@ -57,3 +57,7 @@ $bad=array_reverse($points);ck($c::save(11,$bad,$hash)->get_error_code()==='geog
 ck($c::save(10,[['kind'=>'station','ref_id'=>1],['kind'=>'station','ref_id'=>2]],$c::snapshot(10)['expected_hash'])->get_error_code()==='geographic_line_draft_required','published line remains read-only');
 $options['mad4b_geographic_line_save_11']='other';ck($c::save(11,$points,$hash)->get_error_code()==='geographic_line_save_in_progress','parallel composer save blocked');unset($options['mad4b_geographic_line_save_11']);
 $permissions[11]=false;ck($c::save(11,$points,$hash)->get_error_code()==='geographic_line_editor_forbidden','save requires edit capability');
+
+$meta[20]=['trans_mode'=>'200','trans_route_line_ids_v1'=>['10']];$permissions[21]=true;$meta[21]=['trans_mode'=>'200','trans_route_line_ids_v1'=>['999']];
+$r=$c::snapshot(10);ck(array_column($r['linked_services'],'id')===[20],'reverse lookup verifies multi relation and rejects unmatched candidate');
+ck(in_array('trans_route_line_ids_v1',array_column($last_query['meta_query'],'key'),true),'reverse lookup queries native multiple field');

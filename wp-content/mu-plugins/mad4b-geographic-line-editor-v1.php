@@ -93,8 +93,10 @@ final class MAD4B_Geographic_Line_Editor_V1 {
   if($page<1||$page>100)return new WP_Error('geographic_search_invalid');
   $type=get_post_type($id);[$mode,$prefix,$field]=self::REGISTRY::LINES[$type];$line=self::REGISTRY::authoring_line($id);$points=[];$state=get_post_status($id)==='publish'?'saved_line_resolved':'draft_line_resolved_for_editor';$canonical=$id;
   if(is_wp_error($line)){$state=$line->get_error_code();}else{$canonical=$line['canonical_line_id'];foreach($line['points'] as $p)$points[]=self::summary($p);}
-  $q=new WP_Query(['post_type'=>'transportations','post_status'=>['publish','draft','pending'],'fields'=>'ids','posts_per_page'=>20,'paged'=>$page,'orderby'=>'ID','order'=>'ASC','suppress_filters'=>false,'meta_query'=>[['key'=>$field,'value'=>array_values(array_unique([$id,$canonical])),'compare'=>'IN']]]);
-  $links=[];foreach($q->posts as $pid){$pid=(int)$pid;if(!current_user_can('edit_post',$pid)&&!current_user_can('read_post',$pid))continue;$links[]=['id'=>$pid,'name'=>get_the_title($pid),'status'=>get_post_status($pid)];}
+  $refs=array_values(array_unique([$id,$canonical]));$relationQuery=['relation'=>'OR',['key'=>$field,'value'=>$refs,'compare'=>'IN']];
+  foreach($refs as $ref){foreach(['"'.$ref.'"','i:'.$ref.';'] as $needle)$relationQuery[]=['key'=>self::REGISTRY::LINKS_FIELD,'value'=>$needle,'compare'=>'LIKE'];}
+  $q=new WP_Query(['post_type'=>'transportations','post_status'=>['publish','draft','pending'],'fields'=>'ids','posts_per_page'=>20,'paged'=>$page,'orderby'=>'ID','order'=>'ASC','suppress_filters'=>false,'meta_query'=>$relationQuery]);
+  $links=[];foreach($q->posts as $pid){$pid=(int)$pid;if(!current_user_can('edit_post',$pid)&&!current_user_can('read_post',$pid))continue;$actual=self::REGISTRY::line_references($pid);if(is_wp_error($actual)||!in_array($canonical,array_map([self::REGISTRY,'canonical_line_id'],$actual),true))continue;$links[]=['id'=>$pid,'name'=>get_the_title($pid),'status'=>get_post_status($pid)];}
   return ['line_id'=>$id,'canonical_line_id'=>$canonical,'mode'=>$mode,'kinds'=>self::kinds($id),'saved_state'=>$state,'points'=>$points,'linked_services'=>$links,'linked_services_next_page'=>$page<(int)$q->max_num_pages&&$page<100?$page+1:null,'relation_field'=>$field,'write_performed'=>false]+self::save_state($id);
  }
  public static function rest():void {
