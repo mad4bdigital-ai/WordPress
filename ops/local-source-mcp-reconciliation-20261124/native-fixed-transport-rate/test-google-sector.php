@@ -955,4 +955,55 @@ $profitRules[]=$profitRules[0];ck(is_wp_error($generic::packageFinancialComposit
 ck(is_wp_error($generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','EUR')),'missing exact target FX cannot become commercial financial composition');
 $meta[44]['base_amount']='1001';ck(is_wp_error($generic::packageFinancialComposition(70,90,'2026-12-12',2,'US','USD')),'acquisition cost drift invalidates downstream financial composition');$meta[44]['base_amount']='1000.00';
 ck($meta===$before&&$intakeWrites===$count,'financial preview never writes or publishes rates');
+
+// A single verified double is not a full occupancy price.
+$scenario=['tour_rate_id'=>0,'large_bags'=>null,'guide_language_id'=>null,'guides'=>null];$scenarios=['single'=>$scenario,'double'=>$scenario,'triple'=>$scenario];
+$before=$meta;$count=$intakeWrites;
+$candidate=$generic::packageOccupancyComposition(70,90,'2026-12-12','US','USD',$scenarios);
+ck(is_array($candidate)&&array_keys($candidate['occupancy_costs'])===['double']&&$candidate['amount']===null&&!$candidate['rate_generation_ready'],'double-only FX cannot extrapolate single and triple prices');
+ck(is_wp_error($generic::packageOccupancyComposition(70,90,'2026-12-12','US','USD',['double'=>$scenario])),'all three occupancy scenarios required');
+$bad=$scenarios;$bad['single']['large_bags']='1';ck(is_wp_error($generic::packageOccupancyComposition(70,90,'2026-12-12','US','USD',$bad)),'cohort scenario must use exact typed dimensions');
+ck($meta===$before&&$intakeWrites===$count,'incomplete occupancy price candidate is read-only');
+$repr=$rp::packageNetRepresentation(['single'=>60000,'double'=>40000,'triple'=>36000]);ck(is_array($repr)&&$repr['amount']==='400.00'&&$repr['factors']===['single'=>'1.5000','double'=>'1.0000','triple'=>'0.9000'],'shared original representation roundtrips exact native factors');
+ck(is_wp_error($rp::packageNetRepresentation(['single'=>100001,'double'=>100000,'triple'=>80000])),'native factors reject nonrepresentable cents rather than changing price');
+ck(is_wp_error($rp::packageNetRepresentation(['single'=>1,'double'=>0,'triple'=>1])),'zero double price cannot be a base');
+foreach([1,3] as $n){
+ $party=['adults'=>$n,'children'=>0,'infants'=>0];
+ $hN=array_replace($h,['occupancy'=>$party,'availability'=>array_replace($h['availability'],['available_quantity'=>$n])]);unset($hN['commercial_approval']);
+ $req=$admission::receiptApprovalRequest(70,90,'2026-12-12','hotel-1',$hN);ck(is_array($req),'native hotel exact cohort request '.$n);
+ $env=$req['envelope'];$hN['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];$v=$admission::receiptIntakePreview(70,90,'2026-12-12','hotel-1',$hN);ck(is_array($v)&&is_array($admission::receiptIntakeApply(70,90,'2026-12-12','hotel-1',$hN,$v['preview_sha256'])),'native hotel exact cohort persisted '.$n);
+ $eN=array_replace($entry,['cost_minor'=>1200,'occupancy'=>$party,'quantity'=>$n,'availability'=>array_replace($entry['availability'],['available_quantity'=>$n])]);
+ $req=$admission::entranceReceiptReview(70,90,'2026-12-12',$n,'US',$eN,true);ck(is_array($req),'native admission cohort request '.$n);$env=$req['envelope'];$eN['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];$v=$admission::entranceReceiptIntakePreview(70,90,'2026-12-12',$n,'US',$eN);ck(is_array($v)&&is_array($admission::entranceReceiptIntakeApply(70,90,'2026-12-12',$n,'US',$eN,$v['preview_sha256'])),'native admission cohort persisted '.$n);
+ $sN=array_replace($svc,['occupancy'=>$party]);
+ $req=$admission::dailyServiceReceiptReview(70,90,'2026-12-12',$n,'US',$sN,true);ck(is_array($req),'native service cohort request '.$n);$env=$req['envelope'];$sN['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];$v=$admission::entranceReceiptIntakePreview(70,90,'2026-12-12',$n,'US',$sN);ck(is_array($v)&&is_array($admission::entranceReceiptIntakeApply(70,90,'2026-12-12',$n,'US',$sN,$v['preview_sha256'])),'native service cohort persisted '.$n);
+}
+foreach([1,2,3] as $n){
+ $uN=$generic::verifiedPackageComposition(70,90,'2026-12-12',$n,'US');
+ ck($uN['declared_component_cost_coverage_complete'],'independent full component coverage '.$n);
+ $covN=$generic::verifiedPackageCoverageReadback(70,90,'2026-12-12',$n,'US');
+ if(is_wp_error($covN)){
+  $stN=array_replace($statement,['adults'=>$n,'composition_sha256'=>$uN['composition_sha256']]);
+  $req=$generic::packageCoverageReview(70,90,'2026-12-12',$n,'US',0,null,null,null,$stN,true);
+  $env=$req['envelope'];$stN['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];$v=$generic::packageCoverageIntakePreview(70,90,'2026-12-12',$n,'US',0,null,null,null,$stN);$r=$generic::packageCoverageIntakeApply(70,90,'2026-12-12',$n,'US',0,null,null,null,$stN,$v['preview_sha256']);ck(is_array($r),'signed cohort coverage persisted '.$n);$covN=$generic::verifiedPackageCoverageReadback(70,90,'2026-12-12',$n,'US');
+ }
+ $fxN=$generic::verifiedPackageFxReadback(70,90,'2026-12-12',$n,'US','USD');
+ if(is_wp_error($fxN)){
+  $stN=array_replace($fxStatement,['adults'=>$n,'composition_sha256'=>$covN['composition_sha256'],'coverage_sha256'=>$covN['coverage_sha256']]);
+  $req=$generic::packageFxReview(70,90,'2026-12-12',$n,'US',0,null,null,null,$stN,true);
+  $env=$req['envelope'];$stN['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];$v=$generic::packageCoverageIntakePreview(70,90,'2026-12-12',$n,'US',0,null,null,null,$stN);$r=$generic::packageCoverageIntakeApply(70,90,'2026-12-12',$n,'US',0,null,null,null,$stN,$v['preview_sha256']);ck(is_array($r),'signed cohort FX persisted '.$n);
+ }
+}
+$before=$meta;$count=$intakeWrites;
+$candidate=$generic::packageOccupancyComposition(70,90,'2026-12-12','US','USD',$scenarios);
+if(is_wp_error($candidate))echo 'OCCUPANCY ERROR '.$candidate->get_error_code().PHP_EOL;
+ck(is_array($candidate)&&count($candidate['occupancy_costs'])===3&&$candidate['cost_receipts_verified']&&$candidate['complete_component_coverage']&&$candidate['commercial_fx_verified']&&$candidate['profit_policy_verified'],'all three independent actual cohort evidence paths combined');
+ck(array_column($candidate['occupancy_costs'],'total_cost_minor')===[4000,7200,10400],'single double triple actual total costs retained separately');
+ck(!$candidate['rate_generation_ready']&&!$candidate['tax_policy_verified']&&!$candidate['nationality_scope_verified']&&in_array('native_market_rate_scope_required',$candidate['blockers'],true),'nationality-scoped cohort costs cannot become universal price');
+ck($candidate['candidate_sha256']===$generic::packageOccupancyComposition(70,90,'2026-12-12','US','USD',$scenarios)['candidate_sha256']&&$meta===$before&&$intakeWrites===$count,'complete occupancy candidate stable and read-only');
+$foreign=$generic::packageOccupancyComposition(70,90,'2026-12-12','EG','USD',$scenarios);ck(!$foreign['occupancy_costs']&&!$foreign['rate_generation_ready'],'different nationality cannot inherit cohort prices');
+
+ck($candidate['amount']==='48.00'&&$candidate['net_person_minor']===['single'=>5334,'double'=>4800,'triple'=>4623]&&$candidate['factors']===['single'=>'1.1113','double'=>'1.0000','triple'=>'0.9631'],'complete native candidate exact representable prices and factors');
+$form=['receipt_operation'=>'prepare_request','receipt_review_nonce'=>'fixture:mad4b_receipt_review_70','receipt_tier_id'=>'90','receipt_departure'=>'2026-12-12','receipt_stage_key'=>'package-occupancy','receipt_json'=>wp_json_encode(['contract'=>'mad4b.package-occupancy-preview-request.v1','tour_id'=>70,'nationality'=>'US','target_currency'=>'USD','scenarios'=>$scenarios])];
+$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['candidate_sha256']===$candidate['candidate_sha256'],'existing Cost Review Ledger exposes three-cohort native preview');
+$form['receipt_operation']='apply_signed';ck(is_wp_error($ledger::receiptReviewRequest(70,$form))&&$intakeWrites===$count,'occupancy preview cannot be applied as signed evidence');
 unset($fixtureItineraryHash,$guideCostFixture,$fixtureWooSettings);

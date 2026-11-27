@@ -67,6 +67,18 @@ final class MAD4B_Rate_Planner {
   $reference=$direct??($rateChoices[0]??null);if(!$reference&&is_numeric($amount)&&(float)$amount>0&&isset(get_woocommerce_currencies()[$currency])&&$basis!=='per_person')$reference=['id'=>$tour,'amount'=>(string)$amount,'currency'=>$currency];if($reference)return ['kind'=>'held_reference','id'=>$reference['id'],'amount'=>$reference['amount'],'currency'=>$reference['currency'],'factors'=>[],'source_review'=>$rateError??($basis!=='per_person'?'price_unit_model_requires_review':$decision->get_error_code()),'reference_only'=>true];
   return ['kind'=>'missing','amount'=>null,'currency'=>null,'factors'=>[],'source_review'=>$decision->get_error_code()];
  }
+ /** Native storage representation; calculate once for both the provider and consumer. */
+ public static function packageNetRepresentation(array $prices):array|WP_Error {
+  if(count($prices)!==3||array_diff(array_keys($prices),['single','double','triple']))return new WP_Error('package_composition_occupancy_prices_missing');
+  foreach($prices as $minor)if(!is_int($minor)||$minor<1||$minor>5000000000)return new WP_Error('package_composition_occupancy_price_invalid');
+  $base=$prices['double'];$amount=number_format($base/100,2,'.','');$factors=[];
+  foreach(['single','double','triple'] as $key){
+   $minor=$prices[$key];$factor=number_format($minor/$base,4,'.','');
+   if((float)$factor<=0||(float)$factor>100||number_format((float)$amount*(float)$factor,2,'.','')!==number_format($minor/100,2,'.',''))return new WP_Error('package_composition_native_factor_precision_conflict');
+   $factors[$key]=$factor;
+  }
+  return ['amount'=>$amount,'factors'=>$factors,'net_person_minor'=>$prices,'price_basis'=>'net_exclusive_tax'];
+ }
  /** Consume only the original approved-price provider output; this is not an approval issuer. */
  public static function approvedPackagePrice($approved,int $tour,int $tier,array $window,array $stageReview,array $policy):array|WP_Error {
   if(!is_array($approved))return new WP_Error('package_approved_composition_provider_missing');
@@ -87,8 +99,8 @@ final class MAD4B_Rate_Planner {
    $prices[$key]=intdiv($q['indicative_selling_price_minor']+$adults-1,$adults);$proof[$key]=$row['composition_sha256'];
   }
   if(count(array_unique($proof))!==3)return new WP_Error('package_composition_occupancy_evidence_reused');
-  $base=$prices['double'];$amount=number_format($base/100,2,'.','');$factors=[];
-  foreach($prices as $key=>$minor){$factor=number_format($minor/$base,4,'.','');if((float)$factor<=0||(float)$factor>100||number_format((float)$amount*(float)$factor,2,'.','')!==number_format($minor/100,2,'.',''))return new WP_Error('package_composition_native_factor_precision_conflict');$factors[$key]=$factor;}
+  $representation=self::packageNetRepresentation($prices);if(is_wp_error($representation))return $representation;
+  $amount=$representation['amount'];$factors=$representation['factors'];
   // The provider must attest the exact values actually representable by native Rate Generation.
   if(($approved['amount']??null)!==$amount||($approved['factors']??null)!==$factors)return new WP_Error('package_composition_price_arithmetic_mismatch');
   return ['amount'=>$amount,'currency'=>$currency,'factors'=>$factors,'net_person_minor'=>$prices,'composition_digest'=>hash('sha256',wp_json_encode($approved))];

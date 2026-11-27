@@ -804,6 +804,46 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   $out=['contract'=>'mad4b.package-financial-composition.v1','tour_id'=>$tour,'tier_id'=>$tier,'departure'=>$departure,'adults'=>$adults,'nationality'=>$nationality,'tour_rate_id'=>$tourRate?:null,'large_bags'=>$bags,'guide_language_id'=>$language,'guides'=>$guides,'currency'=>$target,'composition_sha256'=>$fx['composition_sha256'],'coverage_sha256'=>$fx['coverage_sha256'],'fx_sha256'=>$fx['fx_sha256'],'cost_receipts_verified'=>true,'complete_component_coverage'=>true,'commercial_fx_verified'=>true,'profit_policy_verified'=>true,'profit_policy'=>$policy,'profit_policy_sha256'=>hash('sha256',wp_json_encode($policy)),'total_cost_minor'=>$cost,'policy_profit_minor'=>$net-$cost,'policy_net_minor'=>$net,'net_person_minor'=>$person,'cohort_net_minor'=>$cohortNet,'per_person_rounding_delta_minor'=>$cohortNet-$net,'price_basis'=>'net_exclusive_tax','tax_scope'=>$taxScope,'tax_configuration'=>$settings,'tax_configuration_sha256'=>hash('sha256',wp_json_encode([$settings,$rates])),'tax_rate_ids'=>array_keys($rates),'cohort_tax_preview_minor'=>$minor,'cohort_gross_preview_minor'=>$cohortNet+$minor,'tax_configuration_verified'=>true,'tax_policy_verified'=>false,'approved_price'=>null,'rate_generation_ready'=>false,'checkout_ready'=>false];
   $out['financial_sha256']=hash('sha256',wp_json_encode($out));return $out;
  }
+ /** Read all three independent, stored commercial cost paths for the same departure and nationality.
+  * This is a scoped candidate, not a general Rate or a signed approved-price provider.
+  */
+ static function packageOccupancyComposition(int $tour,int $tier,string $departure,string $nationality,string $target,array $scenarios):array|WP_Error {
+  if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('package_occupancy_composition_forbidden');
+  $planner=MAD4B_Rate_Planner::class;
+  if(!is_callable([$planner,'packageNetRepresentation']))return new WP_Error('package_occupancy_native_representation_missing');
+  $keys=['single'=>1,'double'=>2,'triple'=>3];
+  if(count($scenarios)!==3||array_diff(array_keys($scenarios),array_keys($keys))||!in_array($target,self::CUR,true)||!preg_match('/^[A-Z]{2}$/D',$nationality))return new WP_Error('package_occupancy_scope_invalid');
+  $out=['contract'=>'mad4b.package-occupancy-price-candidate.v1','tour_id'=>$tour,'package_id'=>$tier,'valid_from'=>$departure,'valid_to'=>$departure,'currency'=>$target,'nationality'=>$nationality,'price_basis'=>'net_exclusive_tax','occupancy_costs'=>[],'financial_cohorts'=>[],'blockers'=>[],'amount'=>null,'factors'=>null,'cost_receipts_verified'=>false,'complete_component_coverage'=>false,'commercial_fx_verified'=>false,'profit_policy_verified'=>false,'tax_policy_verified'=>false,'nationality_scope_verified'=>false,'approved_price'=>null,'rate_generation_ready'=>false,'checkout_ready'=>false];
+  $prices=[];$proofs=[];$policy=null;$tax=null;
+  foreach($keys as $key=>$adults){
+   $scenario=$scenarios[$key];
+   if(!is_array($scenario)||count($scenario)!==4||array_diff(array_keys($scenario),['tour_rate_id','large_bags','guide_language_id','guides']))return new WP_Error('package_occupancy_scenario_invalid','Exact scenario required',['cohort'=>$key]);
+   foreach($scenario as $field=>$value)if(($field==='tour_rate_id'&&!is_int($value))||($value!==null&&(!is_int($value)||$value<0)))return new WP_Error('package_occupancy_scenario_invalid','Invalid dimension',['cohort'=>$key,'field'=>$field]);
+   $f=self::packageFinancialComposition($tour,$tier,$departure,$adults,$nationality,$target,$scenario['tour_rate_id'],$scenario['large_bags'],$scenario['guide_language_id'],$scenario['guides']);
+   if(is_wp_error($f)){$out['blockers'][]=$key.':'.$f->get_error_code();continue;}
+   if(($policy!==null&&$policy!==$f['profit_policy_sha256'])||($tax!==null&&$tax!==$f['tax_configuration_sha256'])||isset($proofs[$f['composition_sha256']]))return new WP_Error('package_occupancy_shared_policy_or_identity_changed');
+   $policy=$f['profit_policy_sha256'];$tax=$f['tax_configuration_sha256'];$proofs[$f['composition_sha256']]=true;
+   $out['occupancy_costs'][$key]=['adults'=>$adults,'children'=>0,'infants'=>0,'total_cost_minor'=>$f['total_cost_minor'],'composition_sha256'=>$f['composition_sha256']];
+   $out['financial_cohorts'][$key]=$f;$prices[$key]=$f['net_person_minor'];
+  }
+  if(count($prices)===3){
+   // Recheck the native evidence after reading all cohorts, rather than combining different revisions.
+   foreach($keys as $key=>$adults){
+    $s=$scenarios[$key];$fresh=self::packageFinancialComposition($tour,$tier,$departure,$adults,$nationality,$target,$s['tour_rate_id'],$s['large_bags'],$s['guide_language_id'],$s['guides']);
+    if(is_wp_error($fresh)||$fresh['financial_sha256']!==$out['financial_cohorts'][$key]['financial_sha256'])return new WP_Error('package_occupancy_financial_source_changed');
+   }
+   $out['cost_receipts_verified']=$out['complete_component_coverage']=$out['commercial_fx_verified']=$out['profit_policy_verified']=true;
+   $out['profit_policy_sha256']=$policy;$out['tax_configuration_sha256']=$tax;
+   $r=$planner::packageNetRepresentation($prices);
+   if(is_wp_error($r))$out['blockers'][]=$r->get_error_code();
+   else{$out['amount']=$r['amount'];$out['factors']=$r['factors'];$out['net_person_minor']=$r['net_person_minor'];}
+  }
+  $out['blockers'][]='commercial_tax_scope_approval_required';
+  $out['blockers'][]='native_market_rate_scope_required';
+  $out['blockers'][]='signed_approved_price_provider_required';
+  $out['candidate_sha256']=hash('sha256',wp_json_encode($out));
+  return $out;
+ }
  /** Project current service references without upgrading editorial coverage into commercial authority. */
  static function serviceCostEvidence(int $tour,array $preflight,array $c,array $native):array {
   $guide=self::nativeGuideEvidence($tour,$c['guide_language_id']??null,$c['guides']??null);
