@@ -193,6 +193,19 @@ def main() -> int:
             raise AssertionError("restored package failed exact identity comparison")
         print("PASS repeat, same-version content drift, exact restored identity")
 
+        backup = root_a / "includes" / "class-sample.php.previous.bak"
+        backup.write_text("historical copy", encoding="utf-8")
+        try:
+            build(root_a, zip_a, base / "a-receipt.json")
+        except subprocess.CalledProcessError as error:
+            if "backup files are forbidden" not in error.stderr:
+                raise AssertionError("backup rejection must be explicit") from error
+        else:
+            raise AssertionError("builder accepted a backup file")
+        finally:
+            backup.unlink()
+        print("PASS backup files rejected before package publication")
+
         # Unsafe symlink candidates must fail closed.
         unsafe_root = base / "unsafe"
         unsafe_root.mkdir()
