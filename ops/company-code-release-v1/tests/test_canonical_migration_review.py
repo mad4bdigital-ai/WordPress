@@ -17,4 +17,20 @@ class Review(unittest.TestCase):
   with self.assertRaises(ValueError):m.plan_review([Path('one.json')],lambda p:json.dumps({'plan_sha256':'two'}),lambda p:None)
  def test_reject_authorizing_observation(self):
   with self.assertRaises(ValueError):m.plan_review([Path('one.json')],lambda p:json.dumps({'plan_sha256':'one'}),lambda p:{'source_objects_verified':True,'authorizing':True})
+ def test_historical_timeout_does_not_hide_other_evidence(self):
+  import subprocess
+  def verify(p):
+   if p['plan_sha256']=='one':raise subprocess.TimeoutExpired('git',10)
+   return {'source_objects_verified':True,'authorizing':False,'files_verified':2,'historical_git_root':'old'}
+  rows=m.historical_inventory([Path('one.json'),Path('two.json')],lambda p:json.dumps({'plan_sha256':p.stem}),verify)
+  self.assertEqual([r['state'] for r in rows],['HISTORICAL_SOURCE_UNVERIFIED','SOURCE_OBJECTS_VERIFIED'])
+  self.assertEqual([r['files_verified'] for r in rows],[0,2])
+ def test_central_binding_is_dynamic_and_non_authorizing(self):
+  identity={'integration_ref':'refs/heads/selected','resolved_commit':'a'*40,'repository_id':'repo','source_site_uuid':'site'}
+  policy={'source_git_root':'old','targets':{'test:staging':{'release_catalog':None}}}
+  result=m.source_binding_projection(policy,identity,Path('canonical'))
+  self.assertEqual(result['state'],'LEGACY_OR_DIFFERENT_BINDING')
+  self.assertFalse(result['policy_changed']);self.assertFalse(result['authorizing'])
+  identity['resolved_commit']='b'*40
+  self.assertEqual(m.source_binding_projection(policy,identity,Path('canonical'))['central_selected_commit'],'b'*40)
 if __name__=='__main__':unittest.main()
