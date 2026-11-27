@@ -99,3 +99,18 @@ $meta[20]['transport_selection_mode']='stages';$meta[20]['_mad4b_transport_stage
 ck($pre::transportReference(70,90,20,$hotel,11)['status']==='transport_package_saved_cost_coverage_incomplete','incomplete saved stage selections rejected');
 $meta[20]['transport_selection_mode']='simple';unset($meta[20]['_mad4b_transport_stages_v1']);$meta[20]['_mad4b_transport_component_cost_inputs_v1']=[];
 ck($pre::transportReference(70,90,20,$hotel,11)['status']==='transport_package_saved_cost_inputs_required','no saved cost inputs remain unknown');
+require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-generic-cost-composition-v1.php';
+$generic=MAD4B_Generic_Cost_Composition_V1::class;
+$meta[20]['_mad4b_transport_component_cost_inputs_v1']=[$savedLine];
+$tr=$pre::transportReference(70,90,20,$hotel,11);
+$ledger=['stages'=>[['stage_key'=>'stay','reference_cost'=>100,'currency'=>'USD']],'native_guide_cost_references'=>['priced_language_options'=>[['language_id'=>99,'internal_cost'=>2500,'currency'=>'EGP'],['language_id'=>98,'internal_cost'=>3000,'currency'=>'EGP']]],'selected_transport_cost_reference'=>$tr,'missing_groups'=>['extras_cost_missing']];
+$ctx=$generic::context(['date'=>'2026-12-12','currency'=>'EGP','adults'=>5,'children'=>1,'infants'=>1,'guide_language_id'=>99,'guides'=>2]);
+$fx=['base'=>'USD','rates'=>['EGP'=>50],'fetched_at'=>gmdate('c')];
+$v=$generic::native($ledger,$ctx,$fx,false);
+ck($v['converted_reference_subtotal_minor']===1255000&&count($v['lines'])===3&&$v['profit_preview']===null&&$v['commercial_total_minor']===null,'original FX composition combines extended accommodation transport and selected guide once');
+ck($v['source_subtotals_minor']===['EGP'=>755000,'USD'=>10000],'source currency subtotals preserved');
+$v=$generic::native($ledger,$ctx,null,false);ck($v['unpriced_line_count']===1&&$v['converted_reference_subtotal_minor']===755000&&in_array('native_line_fx_or_amount_missing',$v['blockers'],true),'missing FX cannot invent conversion');
+$v=$generic::native($ledger,array_replace($ctx,['adults'=>6]),$fx,false);ck(count($v['lines'])===2&&in_array('selected_transport_scope_or_occupancy_unverified',$v['blockers'],true),'different occupancy rejects saved transport reference');
+$v=$generic::native($ledger,array_replace($ctx,['date'=>'2026-12-13']),$fx,false);ck(count($v['lines'])===2,'different trip date rejects transport reference');
+$bad=$ledger;$bad['selected_transport_cost_reference']['lines'][]=$bad['selected_transport_cost_reference']['lines'][0];$v=$generic::native($bad,$ctx,$fx,false);ck(count($v['lines'])===2&&in_array('selected_transport_line_total_mismatch',$v['blockers'],true),'duplicate transport component not added');
+$v=$generic::native($ledger,array_replace($ctx,['guide_language_id'=>null]),$fx,false);ck(count($v['lines'])===2&&in_array('guide_language_selection_required',$v['blockers'],true),'guide language alternatives not aggregated');

@@ -159,7 +159,7 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    ['profit_preview'=>!$blockers&&!$t['unpriced_line_count']?self::profit($t['converted_reference_subtotal_minor'],$c['currency']):null,
     'native_eligibility_verified'=>false,'commercial_total_minor'=>null];
  }
- static function native(array $preflight,array $c,?array $fx):array {
+ static function native(array $preflight,array $c,?array $fx,bool $previewMargin=true):array {
   $lines=[];$blockers=(array)($preflight['missing_cost_groups']??$preflight['missing_groups']??[]);
   $seen=[];$target=$c['currency'];$guide=$preflight['native_guide_cost_references']??[];
   if(!$target)return ['blockers'=>['target_currency_invalid'],'commercial_total_minor'=>null];
@@ -171,6 +171,23 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    if(!is_string($cur)||!self::decimal($s['reference_cost']??null)){$blockers[]=$key.':cost_missing';continue;}
    // Native stage already includes the entire room/party/night quantity. Never multiply again.
    $lines[]=self::line('native:'.$key,$s['reference_cost'],$cur,1,$target,$fx)+['basis'=>'native_extended_stage_total','property_id'=>$s['property_id']??$s['pricing_property_id']??null,'cost_rate_id'=>$s['cost_rate_id']??null];
+  }
+  $transport=$preflight['selected_transport_cost_reference']??null;
+  if(is_array($transport)){
+   $party=$transport['party']??[];$aligned=($transport['trip_start_date']??null)===$c['date'];
+   foreach(['adults','children','infants'] as $k)$aligned=$aligned&&is_int($c[$k]??null)&&($party[$k]??null)===$c[$k];
+   if(($transport['status']??'')!=='selected_transport_cost_reference_only'||!$aligned||empty($transport['saved_selection_coverage_verified']))$blockers[]='selected_transport_scope_or_occupancy_unverified';
+   else{
+    $seenTransport=[];$transportLines=[];$sum=0;$valid=true;
+    foreach((array)($transport['lines']??[]) as $row){
+     $key=$row['stage_key']??null;$amount=$row['selected_line_cost_egp']??null;
+     if(!is_string($key)||$key===''||isset($seenTransport[$key])||!self::decimal($amount)){$valid=false;break;}$seenTransport[$key]=true;$sum+=(float)$amount;
+     $transportLines[]=self::line('native:transport:'.$key,$amount,'EGP',1,$target,$fx)+['basis'=>'native_extended_transport_stage_total','transportation_id'=>$row['transportation_id']??null,'service_date'=>$row['service_date']??null,'quantity_vehicles'=>$row['quantity_vehicles']??null];
+    }
+    if(!$valid||!$transportLines||!is_numeric($transport['cost_egp']??null)||abs($sum-(float)$transport['cost_egp'])>0.005)$blockers[]='selected_transport_line_total_mismatch';
+    else $lines=array_merge($lines,$transportLines);
+    if(empty($transport['whole_itinerary_covered']))$blockers[]='transport_whole_itinerary_coverage_unverified';
+   }
   }
   $language=$c['guide_language_id'];$options=(array)($guide['priced_language_options']??[]);
   if($language===null)$blockers[]='guide_language_selection_required';
@@ -187,7 +204,7 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   $t=self::totals($lines);
   if($t['unpriced_line_count'])$blockers[]='native_line_fx_or_amount_missing';
   return ['scope'=>'native_partial_reference_only','lines'=>$lines,'blockers'=>array_values(array_unique($blockers))]+$t+
-   ['profit_preview'=>self::profit($t['converted_reference_subtotal_minor'],$target),'commercial_total_minor'=>null];
+   ['profit_preview'=>$previewMargin?self::profit($t['converted_reference_subtotal_minor'],$target):null,'commercial_total_minor'=>null];
  }
  static function inspect(array $rows,array $options,array $native=[]):array {
   $c=self::context($options);$fx=self::fxSnapshot();

@@ -209,11 +209,30 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
         $reference=($rate===false||$bags===false)?['status'=>'transport_preview_input_invalid','cost_egp'=>null]:self::transportReference($tour,$tier,$rate,$hotel,$bags);
         $out['selected_transport_cost_reference']=$reference;
         $out['partial_component_cost_references']=self::referenceSubtotals($out,$reference);
-
         $out['mixed_currency_costs_not_summed']=true;
         $out['missing_groups']=['signed_stage_cost_receipts','supplier_inventory_or_allotment',
             'included_transfers_and_transport','guide_and_required_visit_services',
             'complete_same_occupancy_cost_composition','commercial_approval_for_new_tour_rate'];
+        // Reuse original arithmetic and one public FX snapshot; never apply
+        // the company margin to this incomplete package reference.
+        if(class_exists('MAD4B_Generic_Cost_Composition_V1',false)){
+            $g=MAD4B_Generic_Cost_Composition_V1::class;
+            $options=['date'=>$out['start_date']??'','currency'=>$hotel['currency']??null,'tier_id'=>$tier];
+            foreach(['adults','children','infants','rooms'] as $k)$options[$k]=$hotel[$k]??null;
+            $options['guide_language_id']=filter_var($_POST['component_guide_language_id']??'',FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>999999999]])?:null;
+            $options['guides']=filter_var($_POST['component_guide_count']??'',FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>30]])?:null;
+            $ctx=$g::context($options);$fx=$g::fxSnapshot();
+            $native=$g::native($out,$ctx,$fx,false);
+            $out['unified_component_reference_preview']=['context'=>$ctx,'native'=>$native,'fx_snapshot'=>$fx?['source'=>$fx['source']??null,'fetched_at'=>$fx['fetched_at']??null,'commercially_approved'=>false]:null,'margin_deferred'=>true,'complete_package_cost'=>null,'approved_price'=>null];
+            // Daily components have their own source owner. Keep them separate
+            // until cross-provider deduplication/coverage is actually proven.
+            if(class_exists('MAD4B_Daily_Cost_Components_V1',false)&&$options['date']!==''){
+                $daily=MAD4B_Daily_Cost_Components_V1::inspect($tour,$options);
+                $out['daily_component_cost_review']=is_wp_error($daily)?['status'=>$daily->get_error_code()]:['status'=>'separate_daily_reference_review','rows'=>$daily['rows'],'fresh'=>$daily['fresh'],'unmapped_days'=>$daily['unmapped_days'],'included_in_native_total'=>false];
+            }
+        }
+
+
         $out['status']=$joined['source_errors']?'source_stage_join_review_required':
             ($out['start_date']===null?'travel_date_required':
             'preliminary_references_only_commercial_cost_missing');

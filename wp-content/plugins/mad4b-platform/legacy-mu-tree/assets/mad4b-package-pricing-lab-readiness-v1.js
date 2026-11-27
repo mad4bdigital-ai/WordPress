@@ -81,6 +81,8 @@ const children=numeric('mad4b-pcl-preview-children',0,30,0);
 const infants=numeric('mad4b-pcl-preview-infants',0,20,0);
 const transportRate=numeric('mad4b-pcl-transport-rate',1,2147483647,'');transportRate.required=false;
 const transportBags=numeric('mad4b-pcl-transport-bags',0,480,'');transportBags.required=false;
+const componentGuide=el('select','regular-text');componentGuide.append(new Option('Select a guide language after inspection',''));
+const componentGuideCount=numeric('mad4b-pcl-guide-count',1,30,1);
 const currency=el('select','regular-text');currency.id='mad4b-pcl-preview-currency';
 opts(currency,['USD','EGP','EUR','GBP'].map(x=>({id:x,label:x})));
 const form=el('form','mad4b-pcl-form');
@@ -94,6 +96,8 @@ form.append(
   row('label',[el('span','','Infants'),infants],'mad4b-pcl-label'),
   row('label',[el('span','','Optional Tour Rate ID for saved transport choices'),transportRate],'mad4b-pcl-label'),
   row('label',[el('span','','Large bags (blank = unknown)'),transportBags],'mad4b-pcl-label'),
+  row('label',[el('span','','Guide language for cost preview'),componentGuide],'mad4b-pcl-label'),
+  row('label',[el('span','','Number of guides'),componentGuideCount],'mad4b-pcl-label'),
   row('label',[el('span','','Cost currency'),currency],'mad4b-pcl-label'),
   b
 );
@@ -412,6 +416,9 @@ function renderReport(data){
       pane.append(el('p','mad4b-pcl-note','Guide days: '+
         JSON.stringify(guide.day_status_counts||{})+' · status '+String(guide.source_status||'')));
       const options=Array.isArray(guide.priced_language_options)?guide.priced_language_options:[];
+      const chosen=componentGuide.value;componentGuide.replaceChildren(new Option('Select guide language',''));
+      for(const option of options)componentGuide.append(new Option(String(option.language),String(option.language_id)));
+      if(options.some(x=>String(x.language_id)===chosen))componentGuide.value=chosen;
       const valid=options.filter(x=>Number.isFinite(Number(x.internal_cost))&&
         x.internal_cost!==null&&x.currency);
       if(valid.length)
@@ -432,6 +439,19 @@ function renderReport(data){
       }
     }
     for(const [cur,entry] of Object.entries(costLedger.partial_component_cost_references?.by_currency||{}))pane.append(el('p','mad4b-pcl-warning','Partial COST references: '+String(entry.partial_cost_reference_subtotal)+' '+cur+' · '+Object.keys(entry.components||{}).join(' + ')+' · no margin, no FX, not complete.'));
+    const unified=costLedger.unified_component_reference_preview;
+    if(unified?.native){
+      const n=unified.native;const target=String(unified.context?.currency||'');
+      pane.append(el('h4','','Unified reference cost · original FX provider'));
+      if(n.converted_reference_subtotal_minor!==null&&n.converted_reference_subtotal_minor!==undefined)pane.append(el('p','mad4b-pcl-note',(Number(n.converted_reference_subtotal_minor)/100).toFixed(2)+' '+target+' · partial converted references only · no margin'));
+      for(const l of n.lines||[])pane.append(el('p','mad4b-pcl-note',String(l.line_key)+' · '+(l.target_total_minor===null?'FX or amount missing':(Number(l.target_total_minor)/100).toFixed(2)+' '+target)));
+      pane.append(el('p','mad4b-pcl-warning','Missing references: '+(n.blockers||[]).join(' · ')));
+    }
+    const daily=costLedger.daily_component_cost_review;
+    if(daily){
+      pane.append(el('h4','','Daily costs · separate source review, not added to native totals'));
+      for(const entry of daily.rows||[])pane.append(el('p','mad4b-pcl-note',String(entry.day_key||'')+' · '+String(entry.label||'')+' · '+String(entry.state||'unknown')));
+    }
     pane.append(el('p','mad4b-pcl-warning',
       'Remaining required groups: '+(costLedger.missing_groups||[]).join(' · ').replaceAll('_',' ')+
       '. New Tour Rate, Form 6 final price and Woo deposit remain gated.'));
@@ -939,7 +959,7 @@ async function load(event){
     action:String(cfg.action),nonce:String(cfg.nonce),
     tour_id:p.value,tier_id:t.value,
     travel_date:date.value,rooms:rooms.value,adults:adults.value,
-    children:children.value,infants:infants.value,currency:currency.value,transport_tour_rate_id:transportRate.value,transport_large_bags:transportBags.value
+    children:children.value,infants:infants.value,currency:currency.value,transport_tour_rate_id:transportRate.value,transport_large_bags:transportBags.value,component_guide_language_id:componentGuide.value,component_guide_count:componentGuideCount.value
   });
   try{
     const response=await fetch(cfg.endpoint,{method:'POST',credentials:'same-origin',
@@ -964,7 +984,7 @@ async function load(event){
 form.addEventListener('submit',load);
 date.addEventListener('change',load);
 for(const field of [rooms,adults,children,infants,currency])field.addEventListener('change',load);
-p.addEventListener('change',()=>{transportRate.value='';applyTourTierOptions();load();});
+p.addEventListener('change',()=>{transportRate.value='';componentGuide.replaceChildren(new Option('Select guide language after inspection',''));applyTourTierOptions();load();});
 t.addEventListener('change',()=>{transportRate.value='';load();});
 load();
 })();
