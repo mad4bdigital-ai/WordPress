@@ -310,3 +310,13 @@ The local helper loader also checks the exact non-executable policy JSON.
 The existing host provider has shared dependencies and needs coordinated
 qualification before installation; do not rewrite historical manifests or
 replace an enrolled provider outside its original upgrade lifecycle.
+
+### Joint canonical source candidate
+
+The Company V8 and Host V10 source manifests now share the same exact
+company-code-release core digest. Host V10 also pins the existing read-only
+create review dependencies used by the current native source publisher.
+The historical Host V9 manifest remains unchanged. Joint registry tests
+use temporary fixture keys only, retain both original command contracts,
+and reject stale shared core pins. No live registry index or policy is
+updated by this source candidate.
