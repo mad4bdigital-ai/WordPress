@@ -917,6 +917,31 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   if(get_post_meta($tour,$slot,false)!==$rows)return new WP_Error('package_scoped_price_readback_changed');
   return $read+['saved'=>true];
  }
+ /** Discover the original signed review slots; never manufacture a price from their raw JSON. */
+ static function discoverPackageScopedPrices(int $tour,string $from,string $to):array|WP_Error {
+  if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return new WP_Error('package_scoped_discovery_forbidden');
+  $guard=MAD4B_Package_Stage_Rate_Guard_V1::class;
+  if($guard::canonicalTour($tour)!==$tour||!$guard::applies($tour))return new WP_Error('package_scoped_discovery_source_invalid');
+  foreach([$from,$to] as $date){$d=DateTimeImmutable::createFromFormat('!Y-m-d',$date,new DateTimeZone('UTC'));if(!$d||$d->format('Y-m-d')!==$date)return new WP_Error('package_scoped_discovery_period_invalid');}
+  if($from>$to)return new WP_Error('package_scoped_discovery_period_invalid');
+  $keys=get_post_custom_keys($tour);if($keys===null||$keys===false)$keys=[];
+  if(!is_array($keys))return new WP_Error('package_scoped_discovery_storage_invalid');
+  $keys=array_values(array_unique(array_filter($keys,static fn($k)=>is_string($k)&&str_starts_with($k,'_mad4b_package_scoped_price_v1_'))));sort($keys,SORT_STRING);
+  if(count($keys)>250)return new WP_Error('package_scoped_discovery_limit_requires_review');
+  $out=['contract'=>'mad4b.package-scoped-price-discovery.v1','tour_id'=>$tour,'from'=>$from,'to'=>$to,'prices'=>[],'issues'=>[],'outside_period_count'=>0,'checkout_ready'=>false];
+  foreach($keys as $key){
+   $rows=get_post_meta($tour,$key,false);$r=count($rows)===1&&is_array($rows[0])?$rows[0]:null;
+   $issue=['slot_sha256'=>hash('sha256',$key)];
+   if(!$r||($r['contract']??null)!=='mad4b.package-scoped-price-review.v1'||($r['tour_id']??null)!==$tour||!is_int($r['package_id']??null)||$r['package_id']<1||!is_string($r['departure']??null)||!is_string($r['nationality']??null)||!is_string($r['target_currency']??null)||!is_string($r['market_profile_id']??null)||$key!==self::scopedPriceSlot($tour,$r['package_id'],$r['departure'],$r['nationality'],$r['target_currency'],$r['market_profile_id'])){
+    $out['issues'][]=$issue+['error'=>'package_scoped_discovery_invalid_slot'];continue;
+   }
+   if($r['departure']<$from||$r['departure']>$to){$out['outside_period_count']++;continue;}
+   $v=self::verifiedPackageScopedPriceReadback($tour,$r['package_id'],$r['departure'],$r['nationality'],$r['target_currency'],$r['market_profile_id']);
+   if(is_wp_error($v)){$out['issues'][]=$issue+['error'=>$v->get_error_code()];continue;}
+   $out['prices'][]=array_intersect_key($v,array_flip(['tour_id','package_id','valid_from','valid_to','nationality','currency','market_profile_id','profile_revision','site_uuid','approval_sha256','expires_epoch','amount','factors','net_person_minor','market_rate_id','market_candidate_sha256']));
+  }
+  return $out;
+ }
  /** Project current service references without upgrading editorial coverage into commercial authority. */
  static function serviceCostEvidence(int $tour,array $preflight,array $c,array $native):array {
   $guide=self::nativeGuideEvidence($tour,$c['guide_language_id']??null,$c['guides']??null);

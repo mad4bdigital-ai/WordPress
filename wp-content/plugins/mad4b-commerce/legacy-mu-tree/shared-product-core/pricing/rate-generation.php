@@ -339,6 +339,9 @@ final class Shared_Product_Rate_Generation {
    }
    foreach($scoped['scope']['net_person_minor'] as $occupancy=>$minor)if((int)round((float)$meta[$occupancy.'_price']*100)!==$minor)return new WP_Error('rate_generator_scoped_price_arithmetic_changed');
    $params['package_scoped_price']=['scope'=>$scoped['scope'],'approval_sha256'=>$scoped['approval_sha256'],'commerce_policy_digest'=>$scoped['commerce_policy_digest'],'scenarios'=>$scoped['scenarios']];
+   $identity=hash('sha256',wp_json_encode(array_intersect_key($scoped['scope'],array_flip(['tour_id','package_id','departure','market_profile_id','nationality','currency']))));
+   $params['package_scoped_price']['scope_identity']=$identity;
+   $meta['_mad4b_package_scoped_rate_identity_v1']=$identity;
    $meta['_mad4b_package_scoped_price_scenarios_v1']=$scoped['scenarios'];
    $meta['_mad4b_package_scoped_stage_source_sha256']=$scoped['stage_source_digest'];
    $meta['_mad4b_package_market_scope_v1']=$scoped['scope'];
@@ -799,7 +802,7 @@ final class Shared_Product_Rate_Generation {
   $type=get_post_type_object($plan['post_type']);if(!current_user_can('edit_post',(int)$plan['parent_id'])||!$type||!current_user_can($type->cap->create_posts))return new WP_Error('rate_generator_object_permission_denied');
   // Unique wp_options key is an atomic mutex across PHP processes.
   // Locks never authorize publication; stale locks fail closed for operator review.
-  $lockKey='shared_rate_generation_lock_'.$plan['fingerprint'];
+  $lockKey='shared_rate_generation_lock_'.($plan['parameters']['package_scoped_price']['scope_identity']??$plan['fingerprint']);
   $token=wp_generate_uuid4();
   if(!add_option($lockKey,['token'=>$token,'created_at'=>time()],'',false)){
    $held=get_option($lockKey);
@@ -825,6 +828,12 @@ final class Shared_Product_Rate_Generation {
   if(isset($plan['parameters']['typed_stage_assignment'])||isset($plan['parameters']['package_scoped_price'])){
    $fresh=self::prepare($input);if(is_wp_error($fresh))return $fresh;
    if($fresh['fingerprint']!==$plan['fingerprint']||$fresh['meta']!==$plan['meta'])return new WP_Error('rate_generator_typed_assignment_changed');
+  }
+  if(isset($plan['parameters']['package_scoped_price'])){
+   $scopeIdentity=$plan['parameters']['package_scoped_price']['scope_identity'];
+   $scopeIds=get_posts(['post_type'=>'tour-rates','post_status'=>'any','numberposts'=>2,'suppress_filters'=>true,'fields'=>'ids','meta_key'=>'_mad4b_package_scoped_rate_identity_v1','meta_value'=>$scopeIdentity]);
+   if(count($scopeIds)>1)return new WP_Error('rate_generator_duplicate_scoped_identity');
+   if($scopeIds&&get_post_meta((int)$scopeIds[0],self::META,true)!==$plan['fingerprint'])return new WP_Error('rate_generator_scoped_draft_reconciliation_required');
   }
   // Same input, same Rate; do not replicate CPT records on retries.
   $existing=get_posts(['post_type'=>$plan['post_type'],'post_status'=>'any','numberposts'=>2,
