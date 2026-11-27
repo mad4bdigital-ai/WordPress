@@ -287,3 +287,59 @@ class LifecycleReview(unittest.TestCase):
         with patch.object(lifecycle,'PREFLIGHT_WORKER_ROOT',target),patch.object(lifecycle,'PREFLIGHT_WORKER_FILES',frozenset(names)):
             with self.assertRaises(SyntaxError):
                 components.component_catalog(self.catalog,sha,'release-source-preflight-worker')
+
+    def router_fixture(self, *, wrong_digest=False, effect='read_only'):
+        import json
+        root=self.base/'unified-execution-router-v1';root.mkdir()
+        (root/'router.py').write_bytes(b'# old router\n')
+        source=self.repo/components.DATABASE_ROUTER_SOURCE
+        source.mkdir(parents=True)
+        data=b'# new router\n'
+        (source/'router.single.py').write_bytes(data)
+        manifest={'contract':'mad4b.pinned-resource-read.source-candidate.v1',
+                  'single_file_release':{'source':components.DATABASE_ROUTER_SOURCE+'/router.single.py',
+                    'target':'router.py','sha256':'a'*64 if wrong_digest else original.digest(data),
+                    'expected_before_sha256':original.digest(b'# old router\n'),
+                    'requires_existing_owner_claim':True,'policy_admission_required':True},
+                  'database_operation':{'operation_id':components.DATABASE_ROUTER_OPERATION,
+                    'effect':effect,'policy_admission_required':True}}
+        (source/'manifest.json').write_text(json.dumps(manifest))
+        subprocess.run(['git','-C',str(self.repo),'add','.'],check=True)
+        subprocess.run(['git','-C',str(self.repo),'-c','user.name=Fixture','-c',
+                        'user.email=fixture@example.invalid','commit','-qm','router fixture'],check=True)
+        sha=subprocess.check_output(['git','-C',str(self.repo),'rev-parse','HEAD'],text=True).strip()
+        return root,sha
+
+    def test_router_exact_preimage_and_missing_claim(self):
+        root,sha=self.router_fixture()
+        r=components.component_catalog(self.catalog,sha,components.DATABASE_ROUTER_COMPONENT)
+        row=r['components'][0]
+        self.assertEqual(row['state'],'LIVE_PREIMAGE_MATCHED')
+        self.assertFalse(row['exact_owner_claims_present'])
+        self.assertIn('OWNER_CLAIM_MISSING',row['reviews'][0]['files'][0]['blockers'])
+        self.assertFalse(row['publication_authorized'])
+        self.assertEqual(components.verify_component_review(r,self.catalog)['state'],'EXACT_COMPONENT_REVIEW_REVERIFIED')
+        self.assertEqual((root/'router.py').read_bytes(),b'# old router\n')
+        (root/'router.py').write_bytes(b'# drift\n')
+        with self.assertRaisesRegex(ValueError,'SOURCE_OR_LIVE_DRIFT'):
+            components.verify_component_review(r,self.catalog)
+
+    def test_router_existing_claim_not_authorization(self):
+        root,sha=self.router_fixture()
+        self.catalog['owners']['router-owner']={'scope':'host:test-host','target_root':str(root),
+            'locks':['/run/lock/mad4b-router-fixture.lock'],
+            'file_claims':[{'source':components.DATABASE_ROUTER_SOURCE+'/router.single.py','target':'router.py'}]}
+        row=components.component_catalog(self.catalog,sha,components.DATABASE_ROUTER_COMPONENT)['components'][0]
+        self.assertTrue(row['exact_owner_claims_present'])
+        self.assertFalse(row['execution_authorized'])
+        self.assertFalse(row['publication_authorized'])
+
+    def test_router_manifest_digest_drift_denied(self):
+        root,sha=self.router_fixture(wrong_digest=True)
+        with self.assertRaisesRegex(ValueError,'DATABASE_ROUTER_SOURCE_DRIFT'):
+            components.component_catalog(self.catalog,sha,components.DATABASE_ROUTER_COMPONENT)
+
+    def test_router_non_read_operation_denied(self):
+        root,sha=self.router_fixture(effect='write')
+        with self.assertRaisesRegex(ValueError,'DATABASE_ROUTER_MANIFEST_CONTRACT_INVALID'):
+            components.component_catalog(self.catalog,sha,components.DATABASE_ROUTER_COMPONENT)

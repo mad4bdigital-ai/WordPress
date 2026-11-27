@@ -170,6 +170,45 @@ def faore_detached_review(catalog,commit):
             'publication_authorized':False,'execution_authorized':False}
 
 
+DATABASE_ROUTER_COMPONENT='database-router'
+DATABASE_ROUTER_SOURCE='ops/company-reconcile/resource-inventory-v1/router-integration'
+DATABASE_ROUTER_OPERATION='database.schema.inventory.read'
+
+def database_router_review(catalog,commit):
+    """Observe the existing single-file release; never enroll or publish it."""
+    repo=Path(catalog['git_root'])
+    manifest_raw=git_review_bytes(repo,commit,DATABASE_ROUTER_SOURCE+'/manifest.json')
+    manifest=json.loads(manifest_raw)
+    spec=manifest['single_file_release']
+    operation=manifest['database_operation']
+    source=DATABASE_ROUTER_SOURCE+'/router.single.py'
+    if (manifest.get('contract')!='mad4b.pinned-resource-read.source-candidate.v1'
+        or spec.get('source')!=source or spec.get('target')!='router.py'
+        or spec.get('requires_existing_owner_claim') is not True
+        or spec.get('policy_admission_required') is not True
+        or operation.get('operation_id')!=DATABASE_ROUTER_OPERATION
+        or operation.get('effect')!='read_only'
+        or operation.get('policy_admission_required') is not True
+        or not re.fullmatch(r'[a-f0-9]{64}',str(spec.get('expected_before_sha256','')))):
+        raise ValueError('DATABASE_ROUTER_MANIFEST_CONTRACT_INVALID')
+    data=git_review_bytes(repo,commit,source)
+    digest=original.digest(data)
+    if digest!=spec.get('sha256'):raise ValueError('DATABASE_ROUTER_SOURCE_DRIFT')
+    compile(data,source,'exec',dont_inherit=True)
+    root=original.HOST_OWNER_BASE/'unified-execution-router-v1'
+    review=lifecycle.review(catalog,commit,root,[{'source':source,'target':'router.py','sha256':digest}])
+    row=review['files'][0]
+    before=row['observed_before']
+    state=('SOURCE_ALREADY_INSTALLED' if before['sha256']==digest else
+           'LIVE_PREIMAGE_MATCHED' if before['sha256']==spec['expected_before_sha256'] else
+           'LIVE_PREIMAGE_DRIFT')
+    return {'component_id':DATABASE_ROUTER_COMPONENT,'discovery':'EXACT_SINGLE_FILE_RELEASE_MANIFEST',
+            'manifest_sha256':original.digest(manifest_raw),'operation_id':DATABASE_ROUTER_OPERATION,
+            'state':state,'exact_owner_claims_present':row['owner_id'] is not None,
+            'reviews':[review],'required_admission':['ORIGINAL_HOST_OWNER_ENROLLMENT',
+                    'ORIGINAL_SOURCE_RELEASE_ADMISSION','EXACT_TARGET_READ_POLICY','INDEPENDENT_READBACK'],
+            'read_only':True,'publication_authorized':False,'execution_authorized':False}
+
 def component_catalog(catalog,commit,component_id=None):
     """Derive review groups from original owner claims and the existing worker manifest.
 
@@ -182,8 +221,8 @@ def component_catalog(catalog,commit,component_id=None):
     repo=Path(catalog['git_root'])
     groups=[]
     worker_id='release-source-preflight-worker'
-    if {worker_id,FAORE_COMPONENT}&set(catalog['owners']):raise ValueError('COMPONENT_ID_COLLISION')
-    if component_id is not None and component_id not in {*catalog['owners'],worker_id,FAORE_COMPONENT}:
+    if {worker_id,FAORE_COMPONENT,DATABASE_ROUTER_COMPONENT}&set(catalog['owners']):raise ValueError('COMPONENT_ID_COLLISION')
+    if component_id is not None and component_id not in {*catalog['owners'],worker_id,FAORE_COMPONENT,DATABASE_ROUTER_COMPONENT}:
         raise ValueError('COMPONENT_NOT_DISCOVERED')
     for oid,entry in sorted(catalog['owners'].items()):
         if component_id is not None and component_id!=oid:continue
@@ -259,6 +298,8 @@ def component_catalog(catalog,commit,component_id=None):
                        'publication_authorized':False})
     if component_id==FAORE_COMPONENT:
         groups.append(faore_detached_review(catalog,commit))
+    if component_id==DATABASE_ROUTER_COMPONENT:
+        groups.append(database_router_review(catalog,commit))
     result={'contract':'mad4b.host-component-lifecycle-catalog-review.v1','git_commit':commit,
             'owner_catalog_sha256':original.digest(original.canon(catalog)),
             'component_filter':component_id,'components':groups,'read_only':True,'publication_authorized':False,
