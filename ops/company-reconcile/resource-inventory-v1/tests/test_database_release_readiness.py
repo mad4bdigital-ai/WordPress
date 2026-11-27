@@ -64,3 +64,22 @@ class ReleaseReadiness(unittest.TestCase):
         self.assertEqual(row['state'],'ORIGINAL_LOCAL_PROVIDER_REGISTERED')
         self.assertNotIn('proposed_operation_binding',row)
         self.assertEqual(row['providers'],['original_local_wpcli'])
+
+    def test_resource_binding_is_independent_of_database_binding(self):
+        key='fixture:production'
+        self.policy['targets'][key].update(read_only_hostinger_binding=True,preferences=['hostinger_pinned_read'],providers={'hostinger_pinned_read':{}})
+        self.policy['allowed_read_operations']=[d.OP]
+        self.policy['targets'][key]['database_schema_inventory_read']={'operation':d.OP,'enabled':True,'probe_sha256':'a'*64}
+        before=copy.deepcopy(self.policy)
+        rows=d.resource_policy_review(self.registry,self.router,self.policy,'b'*64,host_policy={'scopes':{}},local_bindings={})
+        row=next(r for r in rows if r['target']==key)
+        self.assertEqual(row['state'],'RESOURCE_POLICY_ADMISSION_REQUIRED')
+        self.assertEqual(row['proposed_operation_binding']['operation'],d.RESOURCE_OP)
+        self.assertEqual(self.policy,before)
+        self.assertFalse(row['authorizing'])
+    def test_resource_scope_mismatch_has_no_proposal(self):
+        self.policy['targets']['fixture:production']['site_uuid']='foreign'
+        rows=d.resource_policy_review(self.registry,self.router,self.policy,'b'*64,host_policy={'scopes':{}},local_bindings={})
+        row=next(r for r in rows if r['environment']=='production')
+        self.assertEqual(row['state'],'ORIGINAL_TARGET_NOT_MATCHED')
+        self.assertNotIn('proposed_operation_binding',row)

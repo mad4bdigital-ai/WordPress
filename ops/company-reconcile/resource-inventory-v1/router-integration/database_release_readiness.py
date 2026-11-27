@@ -12,6 +12,7 @@ OP='database.schema.inventory.read'
 LIVE=Path('/opt/mad4b-company-transport/unified-execution-router-v1/router.py')
 SOURCE='ops/company-reconcile/resource-inventory-v1/router-integration/router.single.py'
 LANES=('cross_ssh_wpcli','hostinger_pinned_read')
+RESOURCE_OP='wordpress.resource.inventory.read'
 
 def sha(data):return hashlib.sha256(data).hexdigest()
 
@@ -80,6 +81,45 @@ def policy_review(registry,router,policy,probe_hash,*,host_policy=None,local_bin
         rows.append(row)
     return rows
 
+def resource_policy_review(registry,router,policy,probe_hash,*,host_policy,local_bindings):
+    # Review the existing typed resource owner separately from database reads.
+    # A database binding, home.read, or a Staging provider cannot admit a
+    # different operation on Production.
+    from live_inventory import reader_selection
+    rows=[]
+    for target,identity in sorted(registry.items()):
+        row={'target':target,'environment':identity['environment'],'operation':RESOURCE_OP,
+             'providers':[],'authorizing':False,'policy_mutated':False}
+        host_scope=host_policy.get('scopes',{}).get(target)
+        if target!=identity.get('company','')+':'+identity['environment'] or not identity.get('site_uuid') or not identity.get('origin'):
+            row['state']='ORIGINAL_TARGET_NOT_MATCHED'
+        else:
+            route=reader_selection(identity,host_scope,local_bindings.get(target))
+            if route in ('CENTRAL_SOURCE','ORIGINAL_LOCAL_WPCLI_READ','PINNED_STAGING_READ'):
+                row.update(state='ORIGINAL_READER_SELECTED',providers=[route])
+            else:
+                scope=policy.get('targets',{}).get(target)
+                if not isinstance(scope,dict) or any(scope.get(k)!=identity.get(v) for k,v in
+                     (('site_uuid','site_uuid'),('canonical_origin','origin'),('environment','environment'))):
+                    row['state']='ORIGINAL_TARGET_NOT_MATCHED'
+                elif not router.registered_target(target,scope) or router.authority(target,scope)!='VERIFIED':
+                    row['state']='ORIGINAL_AUTHORITY_NOT_VERIFIED'
+                elif (scope.get('read_only_hostinger_binding') is not True
+                      or scope.get('preferences')!=['hostinger_pinned_read']
+                      or not isinstance(scope.get('providers',{}).get('hostinger_pinned_read'),dict)):
+                    row['state']='NO_REGISTERED_PINNED_RESOURCE_PROVIDER'
+                else:
+                    row['providers']=['hostinger_pinned_read']
+                    cfg=scope.get('resource_inventory_read')
+                    present=(RESOURCE_OP in policy.get('allowed_read_operations',[])
+                       and isinstance(cfg,dict) and cfg.get('operation')==RESOURCE_OP
+                       and cfg.get('enabled') is True and cfg.get('probe_sha256')==probe_hash)
+                    row['state']='RESOURCE_POLICY_PRESENT' if present else 'RESOURCE_POLICY_ADMISSION_REQUIRED'
+                    if not present:
+                        row['proposed_operation_binding']={'operation':RESOURCE_OP,'enabled':True,'probe_sha256':probe_hash}
+        rows.append(row)
+    return rows
+
 def main():
     import sys
     sys.path.insert(0,str(HERE.parent))
@@ -94,9 +134,12 @@ def main():
     release=release_review(manifest,candidate,trusted_bytes(LIVE),catalog)
     original=live.local_operator().original_router()
     reader,host_policy=live.host_reader()
-    rows=policy_review(live.registered_environments(),original,original.load(),manifest['database_probe_sha256'],
-                       host_policy=host_policy,local_bindings=live.local_bindings(reader))
+    registry=live.registered_environments(); policy=original.load(); bindings=live.local_bindings(reader)
+    rows=policy_review(registry,original,policy,manifest['database_probe_sha256'],
+                       host_policy=host_policy,local_bindings=bindings)
+    resources=resource_policy_review(registry,original,policy,manifest['probe_sha256'],
+                       host_policy=host_policy,local_bindings=bindings)
     print(json.dumps({'contract':'mad4b.database.remote-router-release-review.v1',
-                     'release':release,'targets':rows,'authorizing':False,
+                     'release':release,'targets':rows,'resource_targets':resources,'authorizing':False,
                      'mutation_performed':False},sort_keys=True))
 if __name__=='__main__':main()
