@@ -52,6 +52,29 @@ final class MAD4B_Central_Bootstrap_Request {
             'request_id'=>$saved === false?null:$request['request_id'],'authorization_conferred'=>false];
     }
 
+    private static function end_panel() {
+        echo '</section>';
+        // The native human panel is constructed by the MU owner's footer
+        // script at priority 30. Move only our own server-rendered section.
+        // If the optional human panel is absent, use the original page root.
+        echo <<<'HTML'
+<script>
+(function(){
+  function place(){
+    const panel=document.getElementById('mad4b-central-enrollment-panel');
+    const page=document.querySelector('.mad4b-host-v3');
+    if(!panel||!page)return;
+    const actions=page.querySelector('.mad4b-human .human-actions');
+    if(actions)actions.insertAdjacentElement('afterend',panel);
+    else page.appendChild(panel);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',place);
+  else place();
+})();
+</script>
+HTML;
+    }
+
     public static function boot() {
         add_action('rest_api_init', static function () {
             register_rest_route('mad4b-host-v3/v1','/owner-enrollment-request', [
@@ -81,12 +104,17 @@ final class MAD4B_Central_Bootstrap_Request {
             if (($_GET['page'] ?? '') !== 'mad4b-host-v3-owner-review' || self::permission() !== true) return;
             // A historical delegation review is not a foundational enrollment request.
             $state = self::local_status();
+            // Place this separate, non-authorizing request in the actual Host
+            // Authority page, outside the legacy review card that is hidden.
+            echo '<section id="mad4b-central-enrollment-panel" class="notice notice-info inline" style="padding:12px 16px;max-width:850px" aria-label="Central owner enrollment"><h3>Foundational owner enrollment</h3>';
             if (is_wp_error($state)) {
                 echo '<p class="notice notice-warning">Central enrollment request status unavailable. Technical verification required.</p>';
+                self::end_panel();
                 return;
             }
             if ($state['state'] === 'REQUEST_RECORDED_LOCALLY') {
                 echo '<p class="notice notice-info">Central enrollment request recorded. No signature or authority has been issued. Do not submit again.</p>';
+                self::end_panel();
                 return;
             }
             echo '<p>Record a foundational enrollment request only. This is separate from the previous delegation review and does not issue approval, a signature, or write authority.</p>';
@@ -94,7 +122,8 @@ final class MAD4B_Central_Bootstrap_Request {
             wp_nonce_field('mad4b_request_owner_enrollment');
             submit_button('Record central enrollment request');
             echo '</form>';
-        });
+            self::end_panel();
+        }, 40);
         add_action('admin_post_mad4b_request_owner_enrollment',static function () {
             check_admin_referer('mad4b_request_owner_enrollment');
             $result=self::submit();
