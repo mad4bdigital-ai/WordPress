@@ -12,7 +12,9 @@ echo wp_json_encode(["contract"=>$r["contract"]??null,"company"=>$r["company"]??
 "site_uuid"=>$r["site_uuid"]??null,"plan_hash"=>$r["plan_hash"]??null,
 "portable_plugins"=>array_column($r["portable_plugins"]??[],"slug")]);'''
 SITE='''$p=MAD4B_SCP_Site_Profile::status();$a=get_option("active_plugins",[]);
-echo wp_json_encode(["origin"=>untrailingslashit(home_url("/")),"site_uuid"=>$p["site_uuid"]??null,
+$reader="MAD4B_Authority_Enrollment_Read_Interface";
+$native=is_callable([$reader,"native_provider_inventory"])?$reader::native_provider_inventory():null;
+echo wp_json_encode(["native_principal_inventory"=>$native,"native_principal_observed_epoch"=>time(),"origin"=>untrailingslashit(home_url("/")),"site_uuid"=>$p["site_uuid"]??null,
 "environment"=>$p["environment"]??null,"configured"=>$p["configured"]??false,
 "origin_match"=>$p["origin_match"]??false,"deployment_binding_match"=>$p["deployment_binding_match"]??false,
 "environment_match"=>$p["environment_match"]??false,
@@ -53,6 +55,7 @@ def inspect():
       'company':'wayfatours','environment':'production','site_uuid':plan['site_uuid'],
       'canonical_origin':plan['origin'],'plan_hash':plan['plan_hash'],
       'coolify_runtime_verified':True,'target_identity_verified':True,
+      'native_principal_inventory':target.get('native_principal_inventory'),'native_principal_observed_epoch':target.get('native_principal_observed_epoch'),
       'plugins':entries,'install_missing_count':sum(x['state']=='MISSING' for x in entries),
       'activation_needed_count':sum(x['state']=='INACTIVE' for x in entries),
       'production_mutated':False,'original_305_issued':False,'original_313_certified':False}

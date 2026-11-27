@@ -36,3 +36,18 @@ foreach([array_replace($target,['site_uuid'=>'other']),array_replace($target,['c
 }
 MAD4B_SCP_Site_Profile::$enrolled=false;
 ck($c::authority_mode_assessment('example','staging',$target)['target_native_provider_inventory']===null,'unverified origin rejected');
+
+function get_option($key,$default=[]){return $GLOBALS['authority_fixture_options'][$key]??$default;}
+$remote=['site_uuid'=>'22222222-2222-4222-8222-222222222222','canonical_origin'=>'https://remote.test','environment'=>'production'];
+$plan=$remote+['plan_hash'=>str_repeat('a',64)];
+$inventory=['contract'=>'mad4b.native-wordpress-principal-inventory.v1','scope'=>'local_wordpress_only','registered_abilities'=>['media/set-featured'],'unobserved_abilities'=>[],'authorization_conferred'=>false,'execution_ready'=>false];
+$row=$plan+['contract'=>'mad4b.company-plugin-target-readback.v1','company'=>'example','readback_kind'=>'LIVE_COOLIFY_WPCLI_OBSERVATION','native_313_certified'=>false,'production_mutated'=>false,'native_principal_observed_epoch'=>time(),'native_principal_inventory'=>$inventory];
+$GLOBALS['authority_fixture_options']['mad4b_company_plugin_sync_plan_v1']=['example:production'=>$plan];
+$store='mad4b_company_plugin_target_inventory_readback_v1';
+$GLOBALS['authority_fixture_options'][$store]=['example:production'=>$row];
+$x=$c::authority_mode_assessment('example','production',$remote);
+ck($x['target_native_provider_observation']==='FRESH_HOST_WPCLI_UNSIGNED'&&$x['target_native_provider_inventory']['registered_abilities']===['media/set-featured']&&!$x['authorizing'],'fresh remote advisory inventory');
+foreach([['native_principal_observed_epoch'=>time()-3601],['native_principal_observed_epoch'=>time()+60],['site_uuid'=>'other'],['canonical_origin'=>'https://other.test'],['plan_hash'=>str_repeat('b',64)],['environment'=>'staging'],['native_principal_inventory'=>array_replace($inventory,['authorization_conferred'=>true])]] as $bad){
+ $GLOBALS['authority_fixture_options'][$store]=['example:production'=>array_replace($row,$bad)];
+ ck($c::authority_mode_assessment('example','production',$remote)['target_native_provider_inventory']===null,'reject stale or mismatched remote observation');
+}

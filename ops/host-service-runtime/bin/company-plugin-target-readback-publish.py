@@ -55,6 +55,8 @@ $records['wayfatours:production']=[
  'contract'=>$input['contract'],'company'=>$input['company'],
  'environment'=>$input['environment'],'site_uuid'=>$input['site_uuid'],
  'canonical_origin'=>$input['canonical_origin'],'plan_hash'=>$input['plan_hash'],
+ 'native_principal_inventory'=>$input['native_principal_inventory']??null,
+ 'native_principal_observed_epoch'=>$input['native_principal_observed_epoch']??null,
  'plugins'=>$input['plugins'],'install_missing_count'=>$input['install_missing_count'],
  'activation_needed_count'=>$input['activation_needed_count'],
  'observed_at'=>gmdate('c'),'readback_kind'=>'LIVE_COOLIFY_WPCLI_OBSERVATION',
