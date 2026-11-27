@@ -18,11 +18,17 @@ trait MAD4B_SCP_Server_Core_Catalog {
             'MAD4B_Release_Source_Admission' => array( 'mad4b-read' ),
             'MAD4B_Company_Cache_Provider_Discovery_V1' => array( 'mad4b-read' ),
             'MAD4B_Company_Site_Operations_V1' => array( 'mad4b-read' ),
+            'MAD4B_SCP_Readiness_Event_Automation' => array( 'mad4b-read' ),
             'MAD4B_Company_Reconcile_Work_Plan_V1' => array( 'mad4b-read' ),
         );
         $names = array();
         if ( ! function_exists( 'wp_has_ability' ) ) return $names;
         foreach ( $optional_read_owners as $owner => $surfaces ) {
+            if ( 'MAD4B_SCP_Readiness_Event_Automation' === $owner ) {
+                if(in_array($server_id,$surfaces,true)&&class_exists($owner,false)&&is_callable([$owner,'registration_matches'])&&$owner::registration_matches()
+                    &&wp_has_ability($owner::OBSERVATION_ABILITY))$names[]=$owner::OBSERVATION_ABILITY;
+                continue;
+            }
             if ( ! in_array( $server_id, $surfaces, true ) || ! class_exists( $owner, false ) || ! defined( $owner . '::ABILITY' ) ) continue;
             if ( 'MAD4B_Company_Site_Operations_V1' === $owner && is_callable( array( $owner, 'registered_read_abilities' ) ) ) {
                 foreach ( $owner::registered_read_abilities() as $name ) if ( is_string( $name ) && wp_has_ability( $name ) ) $names[] = $name;

@@ -207,6 +207,10 @@ require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-market-preferences.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-season-calendar.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-content-readiness-alerts.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-frontend-impact-priority.php';
+// Passive observation is available in every environment; the existing
+// preparation, capture and external delivery policy remains unchanged.
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-readiness-event-automation.php';
+add_action('wp_abilities_api_init',array('MAD4B_SCP_Readiness_Event_Automation','register_observation'),39);
 // Readiness Pre-Activation is staged as an additive capability only.
 if ( 'staging' === wp_get_environment_type() ) {
 	require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-readiness-integrations.php';

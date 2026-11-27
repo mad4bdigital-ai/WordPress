@@ -14,6 +14,57 @@ final class MAD4B_SCP_Readiness_Event_Automation {
     const EVENT_HOOK='mad4b/readiness/events_recorded';
     const CAP='mad4b_manage_company_operations';
 
+    const OBSERVATION_ABILITY='mad4b/readiness-event-observation';
+    private static $observation_registration=null;
+    public static function registration_matches():bool {
+        return is_object(self::$observation_registration)&&function_exists('wp_get_ability')
+            &&wp_get_ability(self::OBSERVATION_ABILITY)===self::$observation_registration;
+    }
+    public static function observation_permission():bool {
+        return self::allowed()&&class_exists('MAD4B_SCP_Policy',false)&&MAD4B_SCP_Policy::can_read()===true;
+    }
+    public static function register_observation():void {
+        if(!function_exists('wp_register_ability')||!function_exists('wp_has_ability')||wp_has_ability(self::OBSERVATION_ABILITY))return;
+        self::$observation_registration=wp_register_ability(self::OBSERVATION_ABILITY,[
+            'label'=>'Readiness Event Observation','description'=>'Read the existing site-scoped outbox status; no schema preparation, capture, replay or delivery.',
+            'category'=>'mad4b-read','permission_callback'=>[__CLASS__,'observation_permission'],
+            'execute_callback'=>static function($input=[]){
+                if(!self::observation_permission())return new WP_Error('readiness_event_read_denied','Original read permission required.',['status'=>403]);
+                if($input!==[]&&$input!==null)return new WP_Error('readiness_event_read_invalid','No input is accepted.',['status'=>422]);
+                return self::outbox_observation();
+            },
+            'input_schema'=>['type'=>'object','properties'=>new stdClass(),'additionalProperties'=>false],
+            'output_schema'=>['type'=>'object','additionalProperties'=>true],
+            'meta'=>['public'=>false,'show_in_rest'=>false,'mcp'=>['public'=>false,'type'=>'tool','surface'=>'read'],
+                'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]],
+        ]);
+    }
+    /** Read the existing table only. An absent table or failed read is not zero. */
+    public static function outbox_observation():array {
+        global $wpdb;
+        $present=self::installed();
+        $schema=empty($wpdb->last_error)?$present:null;
+        $db=null;
+        if($schema===true){
+            $table=self::table();
+            $rows=$wpdb->get_results($wpdb->prepare(
+                "SELECT status,COUNT(*) AS amount FROM `$table` WHERE site_id=%d GROUP BY status",
+                get_current_blog_id()),ARRAY_A);
+            if(is_array($rows)&&empty($wpdb->last_error)){
+                $counts=['total'=>0,'held'=>0,'delivered'=>0];$seen=[];$valid=true;
+                foreach($rows as $row){
+                    $key=$row['status']??null;$raw=$row['amount']??null;
+                    if(!is_string($key)||!preg_match('/^[a-z0-9_]{1,16}$/D',$key)||$key==='total'||isset($seen[$key])
+                        ||(!is_int($raw)&&(!is_string($raw)||!preg_match('/^[0-9]{1,10}$/D',$raw)))||(int)$raw<0||(int)$raw>1000000000){$valid=false;break;}
+                    $seen[$key]=true;$counts[$key]=(int)$raw;$counts['total']+=(int)$raw;
+                }
+                if($valid&&$counts['total']<=1000000000)$db=$counts;
+            }
+        }
+        return ['contract'=>'mad4b.readiness.event-observation.v1','schema_installed'=>$schema,
+            'event_outbox'=>$db,'event_capture_hook_registered'=>function_exists('has_action')&&has_action(self::EVENT_HOOK,[__CLASS__,'capture'])!==false,
+            'external_mail_locked'=>self::disabled(),'read_only'=>true,'mutation_performed'=>false];
+    }
     public static function boot() {
         add_action(self::EVENT_HOOK,array(__CLASS__,'capture'),10,1);
         add_action('rest_api_init',array(__CLASS__,'routes'));

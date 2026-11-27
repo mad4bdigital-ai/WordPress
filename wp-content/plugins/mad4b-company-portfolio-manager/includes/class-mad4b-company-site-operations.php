@@ -145,7 +145,10 @@ final class MAD4B_Company_Site_Operations_V1 {
         $add('content','review_original_issue_provider',$s['alerts']['content'],'mad4b/operational-remediation-status','read_plan');
         $add('adapter','inspect_provider_readiness',null,'mad4b/mcp-provider-readiness-matrix','read_plan');
         $add('css','inspect_live_css_evidence',$s['alerts']['css'],'mad4b/live-css-regressions','read_plan');
-        $add('readiness_event','review_held_event_prerequisites',$s['alerts']['readiness_event_held'],null,'original_provider_rest_review');
+        $eventAbility='mad4b/readiness-event-observation';
+        if(array_key_exists($eventAbility,$registered))
+            $add('readiness_event','review_held_event_prerequisites',$s['alerts']['readiness_event_held'],$eventAbility,'read_plan');
+        else $add('readiness_event','review_held_event_prerequisites',$s['alerts']['readiness_event_held'],null,'original_provider_rest_review');
         return $routes;
     }
     public static function catalog_inspection($input=[]){

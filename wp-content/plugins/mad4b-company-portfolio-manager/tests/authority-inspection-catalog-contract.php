@@ -133,5 +133,10 @@ $GLOBALS['store'][0]['diagnostic']['catalog_snapshot']['native_observations']['a
 ck($c::catalog_inspection($input)['registered_count']===null,'duplicate adapter identity rejected');
 $GLOBALS['store']=[$cr];$GLOBALS['store'][0]['diagnostic']['catalog_snapshot']['native_observations']['css_runtime']['route_sample_count']=1;
 ck($c::catalog_inspection($input)['registered_count']===null,'contradictory css sample rejected');
+$cr['diagnostic']['catalog_snapshot']['families']['mad4b-read']['mad4b/readiness-event-observation']=true;
+$GLOBALS['store']=[$cr];
+$r=$c::catalog_inspection($input);
+$event=array_values(array_filter($r['alert_routes'],static fn($v)=>$v['family']==='readiness_event'))[0];
+ck($event['ability']==='mad4b/readiness-event-observation'&&$event['state']==='ORIGINAL_PROVIDER_REVIEW_ENTRYPOINT'&&!$event['execution_authorized'],'new native event observation discovered');
 MAD4B_Company_Portfolio_Manager_V1::$central=false;
 ck(!$c::registration_matches()&&$c::project_authority_operation([])===[],'central scope retained');
