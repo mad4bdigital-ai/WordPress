@@ -15,6 +15,18 @@ final class MAD4B_Central_Bootstrap_Request {
         $permission = self::permission();
         if ($permission !== true) return $permission;
         if ($input !== []) return new WP_Error('bootstrap_scope', 'No input accepted.', ['status'=>422]);
+        $request = self::exact_request();
+        if (is_wp_error($request)) return $request;
+        $saved = get_option(self::OPTION, false);
+        if ($saved === false) {
+            add_option(self::OPTION, $request, '', false);
+            $saved = get_option(self::OPTION, false);
+        }
+        if ($saved !== $request) return new WP_Error('bootstrap_store_conflict','Request could not be verified.',['status'=>409]);
+        return ['request'=>$request,'state'=>'REQUEST_RECORDED_LOCALLY','authorization_conferred'=>false];
+    }
+
+    private static function exact_request() {
         $identity = MAD4B_Host_V3_Owner_Console::status_data();
         if (!is_array($identity) || ($identity['site_identity_verified'] ?? null) !== true
             || ($identity['company'] ?? null) !== 'mad4b-central'
@@ -25,13 +37,19 @@ final class MAD4B_Central_Bootstrap_Request {
         $request = ['contract'=>'mad4b.central-bootstrap-request.v1','operation'=>'owner.identity.enroll',
                     'company'=>$identity['company'],'environment'=>$identity['environment'],'site_uuid'=>$identity['site_uuid']];
         $request['request_id'] = hash('sha256',wp_json_encode($request, JSON_UNESCAPED_SLASHES));
+        return $request;
+    }
+
+    public static function local_status() {
+        $permission = self::permission();
+        if ($permission !== true) return $permission;
+        $request = self::exact_request();
+        if (is_wp_error($request)) return $request;
         $saved = get_option(self::OPTION, false);
-        if ($saved === false) {
-            add_option(self::OPTION, $request, '', false);
-            $saved = get_option(self::OPTION, false);
-        }
-        if ($saved !== $request) return new WP_Error('bootstrap_store_conflict','Request could not be verified.',['status'=>409]);
-        return ['request'=>$request,'state'=>'REQUEST_RECORDED_LOCALLY','authorization_conferred'=>false];
+        if ($saved !== false && $saved !== $request)
+            return new WP_Error('bootstrap_store_conflict','Request could not be verified.',['status'=>409]);
+        return ['state'=>$saved === false?'LOCAL_REQUEST_NOT_RECORDED':'REQUEST_RECORDED_LOCALLY',
+            'request_id'=>$saved === false?null:$request['request_id'],'authorization_conferred'=>false];
     }
 
     public static function boot() {
@@ -61,8 +79,17 @@ final class MAD4B_Central_Bootstrap_Request {
         });
         add_action('admin_footer',static function () {
             if (($_GET['page'] ?? '') !== 'mad4b-host-v3-owner-review' || self::permission() !== true) return;
-            $review = MAD4B_Authority_Enrollment_Read_Interface::delegation_preview();
-            if (is_wp_error($review) || $review['review_already_recorded']) return;
+            // A historical delegation review is not a foundational enrollment request.
+            $state = self::local_status();
+            if (is_wp_error($state)) {
+                echo '<p class="notice notice-warning">Central enrollment request status unavailable. Technical verification required.</p>';
+                return;
+            }
+            if ($state['state'] === 'REQUEST_RECORDED_LOCALLY') {
+                echo '<p class="notice notice-info">Central enrollment request recorded. No signature or authority has been issued. Do not submit again.</p>';
+                return;
+            }
+            echo '<p>Record a foundational enrollment request only. This is separate from the previous delegation review and does not issue approval, a signature, or write authority.</p>';
             echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="mad4b_request_owner_enrollment">';
             wp_nonce_field('mad4b_request_owner_enrollment');
             submit_button('Record central enrollment request');
