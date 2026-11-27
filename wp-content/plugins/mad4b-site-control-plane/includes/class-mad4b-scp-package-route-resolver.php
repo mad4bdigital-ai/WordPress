@@ -52,6 +52,61 @@ final class MAD4B_SCP_Package_Route_Resolver {
         );
     }
 
+    /** Observe source selection separately from installed provider capabilities.
+     * No route switching, certificate substitution or write admission occurs here.
+     */
+    public static function release_dimensions($environment):array {
+        $source='unobserved';$reference='';$selection_valid=false;
+        $selector='MAD4B_Release_Source_Admission';
+        if(is_callable([$selector,'request']) && is_callable([$selector,'validate_selection'])) {
+            $request=$selector::request();
+            if(is_array($request) && ($request['contract']??'')==='mad4b.release-source-request.v1'
+                && ($request['authorizing']??null)===false
+                && is_string($request['type']??null) && is_string($request['reference']??null)) {
+                $valid=$selector::validate_selection($request['type'],$request['reference']);
+                if(is_array($valid)) {
+                    $source=$valid['type'];$reference=$valid['reference'];$selection_valid=true;
+                }
+            }
+        }
+        $registered=static function($ability) {
+            return function_exists('wp_has_ability') && wp_has_ability($ability);
+        };
+        $native='MAD4B_SCP_WordPress_Native_Opt_In';
+        $native_enabled=$environment==='staging' && is_callable([$native,'enabled']) && $native::enabled()===true;
+        $github_source=in_array($source,['github_master','github_candidate'],true);
+        $local_source=in_array($source,['local_integration','live_toursdev'],true);
+        return [
+            'contract'=>'mad4b.release-route-dimensions.v1',
+            'source'=>['kind'=>$source,'reference'=>$reference,'selection_valid'=>$selection_valid,
+                'immutable_source_verified'=>false],
+            'build_providers'=>[
+                ['id'=>'host_local_builder','source_compatible'=>$source==='local_integration',
+                    'provider_registration_verified'=>false,'requires_exact_host_source'=>true],
+                ['id'=>'wordpress_native_builder','plan_ability'=>'mad4b/wp-native-build-plan',
+                    'registered'=>$registered('mad4b/wp-native-build-plan'),
+                    'source_compatible'=>$github_source,'build_is_certification'=>false],
+                ['id'=>'standalone_builder','plan_ability'=>'mad4b/standalone-build-plan',
+                    'registered'=>$registered('mad4b/standalone-build-plan'),
+                    'source_compatibility_verified'=>false,'requires_exact_source'=>true],
+            ],
+            'deployment_providers'=>[
+                ['id'=>'host_native','operation'=>'host.source.release',
+                    'provider_observation'=>self::host_release_evidence(),
+                    'exact_plan_required'=>true,'execution_authorized'=>false],
+                ['id'=>'wordpress_native','enabled'=>$native_enabled,
+                    'plan_ability'=>'mad4b/control-plane-selected-head-plan',
+                    'registered'=>$registered('mad4b/control-plane-selected-head-plan'),
+                    'selected_local_package_binding_supported'=>false,
+                    'source_compatibility_blocker'=>$local_source?'local_package_binding_not_qualified':null,
+                    'requires_independently_certified_package'=>true,'exact_plan_required'=>true,
+                    'execution_authorized'=>false],
+            ],
+            'selected_route_changed'=>false,'automatic_fallback_allowed'=>false,
+            'release_certified'=>false,'authorizing'=>false,'mutation_performed'=>false,
+        ];
+    }
+
     /** Inventory of routing declarations, not package certification or admission.
      * Provider identities come from the existing certified-provider registry.
      */
@@ -66,7 +121,7 @@ final class MAD4B_SCP_Package_Route_Resolver {
         $rows=[];
         foreach($targets as $id=>$contract){
             $route=self::resolve($id,$environment,$providers);
-            $rows[]=['id'=>'package-route:'.$id,'source_identity'=>$id,'selector'=>'','planner'=>'','executor'=>'',
+            $row=['id'=>'package-route:'.$id,'source_identity'=>$id,'selector'=>'','planner'=>'','executor'=>'',
                 'related_ability'=>$route['plan_ability'],'kind'=>'release_route_declaration',
                 'capability_family'=>'release_package_routes','available'=>false,'capability_verified'=>false,
                 'discovery_only'=>true,'authorizing'=>false,'route_observation'=>$route,
@@ -74,6 +129,8 @@ final class MAD4B_SCP_Package_Route_Resolver {
                 'classification_overrides'=>['family'=>'release','semantic_family'=>'release','provider'=>$id,
                     'provider_basis'=>'existing_package_route_resolver','source_family'=>$route['source_provider'],
                     'environment'=>$environment,'target_scope'=>'wordpress','classification_basis'=>'route_declaration_only']];
+            if($id==='mad4b-site-control-plane')$row['release_dimensions']=self::release_dimensions($environment);
+            $rows[]=$row;
         }
         return $rows;
     }
