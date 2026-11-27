@@ -23,10 +23,18 @@ def profile(environment='staging', origin=ORIGIN, valid=True):
                 environment_match=True, deployment_binding_match=True)
 
 
-def fake_inventory(names, rows, inactive=()):
+def binding(name):
+    return lambda environment: {'provider_locator':name,'site_uuid':SITE,
+                                'canonical_origin':ORIGIN}
+
+
+def fake_inventory(names, rows, inactive=(), calls=None, labels=None):
     def runner(args, **kwargs):
+        if calls is not None: calls.append(args)
         if args[:2] == ['docker', 'ps']:
             return '\n'.join(names)
+        if args[:2] == ['/usr/bin/docker','inspect']:
+            return labels if labels is not None else args[-1].removeprefix('php-')+' php running'
         container=args[4]
         if args[-2] == 'eval':
             return json.dumps(dict(rows[container],
@@ -37,31 +45,47 @@ def fake_inventory(names, rows, inactive=()):
 
 class ScopeTests(unittest.TestCase):
     def test_unique_staging_runtime(self):
+        calls=[]
         runner=fake_inventory(['php-prod','php-stage'],{
-            'php-prod':profile('production'),'php-stage':profile()})
-        self.assertEqual(stdio_scope.central_target(runner=runner)['container'],'php-stage')
+            'php-prod':profile('production'),'php-stage':profile()},calls=calls)
+        result=stdio_scope.central_target(runner=runner,binding_reader=binding('php-stage'))
+        self.assertEqual(result['container'],'php-stage')
+        self.assertEqual([a[4] for a in calls if a[:2]==['docker','exec']],['php-stage'])
 
     def test_duplicate_is_refused(self):
-        runner=fake_inventory(['php-first','php-second'],{
-            'php-first':profile(),'php-second':profile()})
-        with self.assertRaisesRegex(RuntimeError,'AMBIGUOUS'):
-            stdio_scope.central_target(runner=runner)
+        runner=fake_inventory(['php-first','php-first'],{'php-first':profile()})
+        with self.assertRaisesRegex(RuntimeError,'ENROLLED_CENTRAL_CONTAINER_NOT_RUNNING'):
+            stdio_scope.central_target(runner=runner,binding_reader=binding('php-first'))
+
+    def test_missing_binding_does_not_probe_other_containers(self):
+        calls=[]
+        runner=fake_inventory(['php-foreign'],{'php-foreign':profile()},calls=calls)
+        with self.assertRaisesRegex(RuntimeError,'ENROLLED_CENTRAL_CONTAINER_NOT_RUNNING'):
+            stdio_scope.central_target(runner=runner,binding_reader=binding('php-stage'))
+        self.assertEqual(len(calls),1)
+
+    def test_container_label_drift_is_refused(self):
+        runner=fake_inventory(['php-stage'],{'php-stage':profile()},labels='foreign php running')
+        with self.assertRaisesRegex(RuntimeError,'CENTRAL_COOLIFY_CONTAINER_LABEL_DRIFT'):
+            stdio_scope.central_target(runner=runner,binding_reader=binding('php-stage'))
 
     def test_inactive_manager_is_refused(self):
         runner=fake_inventory(['php-foreign'],{'php-foreign':profile()},
                               inactive={'php-foreign'})
-        with self.assertRaisesRegex(RuntimeError,'NOT_VERIFIED'):
-            stdio_scope.central_target(runner=runner)
+        with self.assertRaisesRegex(RuntimeError,'PROFILE_BINDING_MISMATCH'):
+            stdio_scope.central_target(runner=runner,binding_reader=binding('php-foreign'))
 
     def test_invalid_site_profile_is_refused(self):
         for value in [profile('production'),profile(valid=False),
                       profile(origin='http://example.com'),
                       dict(profile(),site_uuid='not-a-uuid'),
+                      dict(profile(),site_uuid='a3a7cc36-db7e-4a14-8456-b41857def05c'),
+                      profile(origin='https://foreign.example'),
                       dict(profile(),deployment_binding_match=False)]:
             with self.subTest(value=value):
                 runner=fake_inventory(['php-test'],{'php-test':value})
-                with self.assertRaisesRegex(RuntimeError,'NOT_VERIFIED'):
-                    stdio_scope.central_target(runner=runner)
+                with self.assertRaisesRegex(RuntimeError,'PROFILE_BINDING_MISMATCH'):
+                    stdio_scope.central_target(runner=runner,binding_reader=binding('php-test'))
 
     def test_unknown_environment_is_refused(self):
         with self.assertRaises(ValueError):
@@ -95,12 +119,35 @@ class ScopeTests(unittest.TestCase):
 
 
     def test_central_busy_is_not_missing_identity(self):
+        attempts=[]
         def runner(args, **kwargs):
             if args[:2] == ['docker', 'ps']:
                 return 'php-live'
+            if args[:2] == ['/usr/bin/docker','inspect']:
+                return 'live php running'
+            attempts.append(args)
             raise RuntimeError('CENTRAL_WORDPRESS_BUSY')
-        with self.assertRaisesRegex(RuntimeError,'CENTRAL_WORDPRESS_BUSY'):
-            stdio_scope.central_target(runner=runner)
+        with patch.object(stdio_scope.time,'sleep') as sleep:
+            with self.assertRaisesRegex(RuntimeError,'CENTRAL_WORDPRESS_BUSY'):
+                stdio_scope.central_target(runner=runner,binding_reader=binding('php-live'))
+        self.assertEqual(len(attempts),3)
+        self.assertEqual([c.args[0] for c in sleep.call_args_list],[1,2])
+
+    def test_central_busy_retries_exact_target_once(self):
+        attempts=[]
+        def runner(args, **kwargs):
+            if args[:2] == ['docker','ps']:
+                return 'php-live'
+            if args[:2] == ['/usr/bin/docker','inspect']:
+                return 'live php running'
+            attempts.append(args[4])
+            if len(attempts)==1:
+                raise RuntimeError('CENTRAL_WORDPRESS_BUSY')
+            return json.dumps(profile())
+        with patch.object(stdio_scope.time,'sleep'):
+            self.assertEqual(stdio_scope.central_target(runner=runner,
+                 binding_reader=binding('php-live'))['container'],'php-live')
+        self.assertEqual(attempts,['php-live','php-live'])
 
     def test_probe_retries_one_recognized_read_slot_busy(self):
         attempts=[]

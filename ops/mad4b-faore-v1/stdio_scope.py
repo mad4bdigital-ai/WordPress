@@ -4,7 +4,10 @@ Discovery provides no job-level authority. Reject missing, ambiguous or foreign 
 """
 import json
 import re
+import stat
 import subprocess
+import time
+from pathlib import Path
 from typing import Callable
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -79,39 +82,76 @@ def _valid_site_row(row: dict, environment: str) -> bool:
     return True
 
 
-def central_target(environment: str = 'staging', *, runner: Callable = run) -> dict:
+BINDINGS = Path("/opt/mad4b-company-transport/dynamic-site-binding-v1/registry.json")
+HOST_ID = "srv2030908"
+
+def enrolled_central_binding(path: Path = BINDINGS, environment="staging") -> dict:
+    """Read only the enrolled Central docker_wpcli binding from the root registry."""
+    st = path.lstat()
+    if (path.is_symlink() or not stat.S_ISREG(st.st_mode)
+            or st.st_uid != 0 or st.st_mode & 0o022 or st.st_size > 262144):
+        raise RuntimeError("CENTRAL_REGISTRY_ROOT_OWNERSHIP_REQUIRED")
+    data = json.loads(path.read_text())
+    if data.get('contract') != 'mad4b.dynamic-infrastructure-site-binding.registry.v1':
+        raise RuntimeError("CENTRAL_BINDING_CONTRACT_INVALID")
+    matches = [b for b in data.get('site_bindings', []) if
+               isinstance(b, dict)
+               and b.get('company_id') == 'tours-central'
+               and b.get('site_id') == 'control-plane'
+               and b.get('environment') == environment
+               and b.get('provider') == 'docker_wpcli'
+               and b.get('registration_status') == 'enrolled']
+    if len(matches) != 1:
+        raise RuntimeError("CENTRAL_BINDING_NOT_UNIQUE")
+    b = matches[0]
+    if (b.get('host_id') != HOST_ID or b.get('wp_root') != '/var/www/html'
+            or not NAME.fullmatch(str(b.get('provider_locator', '')))
+            or not re.fullmatch(r'php-[a-z0-9]{20,40}', b['provider_locator'])):
+        raise RuntimeError("CENTRAL_DOCKER_BINDING_SCOPE_INVALID")
+    return b
+
+def central_target(environment: str = 'staging', *, runner: Callable = run,
+                   binding_reader: Callable = enrolled_central_binding) -> dict:
     if environment not in ('staging', 'production'):
         raise ValueError('CENTRAL_ENVIRONMENT_NOT_ALLOWED')
+    binding = binding_reader(environment=environment)
     inventory = runner(['docker', 'ps',
                         '--filter', 'label=com.docker.compose.service=php',
                         '--format', '{{.Names}}']).splitlines()
     if not inventory or len(inventory) > 30:
         raise RuntimeError('CENTRAL_RUNTIME_INVENTORY_UNBOUNDED')
-    matches = []
-    saw_busy = False
-    for name in inventory:
-        if not NAME.fullmatch(name):
-            continue
-        base = ['docker', 'exec', '-u', 'www-data', name, 'wp',
-                '--path=/var/www/html', '--skip-themes']
+    name = binding['provider_locator']
+    if inventory.count(name) != 1:
+        raise RuntimeError('ENROLLED_CENTRAL_CONTAINER_NOT_RUNNING')
+    project = name.removeprefix('php-')
+    expected = project + ' php running'
+    observed = runner(['/usr/bin/docker', 'inspect', '--format',
+                       '{{index .Config.Labels "com.docker.compose.project"}} '
+                       '{{index .Config.Labels "com.docker.compose.service"}} '
+                       '{{.State.Status}}', name], timeout=10)
+    if observed.strip() != expected:
+        raise RuntimeError('CENTRAL_COOLIFY_CONTAINER_LABEL_DRIFT')
+    argv = ['docker', 'exec', '-u', 'www-data', name, 'wp',
+            '--path=/var/www/html', '--skip-themes']
+    # Retry only transient WP-CLI concurrency denial from the EXACT enrolled
+    # Central runtime. Never treat a cache or a Docker label as an identity proof.
+    row = None
+    for attempt in range(3):
         try:
-            row = _json_last_line(runner(base + ['eval', PROFILE_CODE], timeout=24))
+            row = _json_last_line(runner(argv + ['eval', PROFILE_CODE], timeout=45))
+            break
         except RuntimeError as exc:
-            if str(exc) == "CENTRAL_WORDPRESS_BUSY":
-                saw_busy = True
-            continue
-        except (subprocess.TimeoutExpired, ValueError, TypeError):
-            continue
-        if _valid_site_row(row, environment):
-            matches.append({
-                'container': name,
-                'site_uuid': row['site_uuid'],
-                'canonical_origin': row['canonical_origin'],
-                'environment': environment,
-            })
-    if saw_busy:
-        raise RuntimeError('CENTRAL_WORDPRESS_BUSY')
-    if len(matches) != 1:
-        raise RuntimeError('CENTRAL_RUNTIME_AMBIGUOUS' if matches
-                           else 'CENTRAL_RUNTIME_NOT_VERIFIED')
-    return matches[0]
+            if str(exc) != 'CENTRAL_WORDPRESS_BUSY':
+                raise RuntimeError('ENROLLED_CENTRAL_WORDPRESS_IDENTITY_UNAVAILABLE') from exc
+            if attempt == 2:
+                raise RuntimeError('CENTRAL_WORDPRESS_BUSY') from exc
+            time.sleep(attempt + 1)
+        except (subprocess.TimeoutExpired, ValueError, TypeError) as exc:
+            raise RuntimeError('ENROLLED_CENTRAL_WORDPRESS_IDENTITY_UNAVAILABLE') from exc
+    if (not _valid_site_row(row, environment)
+            or row['site_uuid'] != binding.get('site_uuid')
+            or row['canonical_origin'] != binding.get('canonical_origin')):
+        raise RuntimeError('ENROLLED_CENTRAL_PROFILE_BINDING_MISMATCH')
+    return {'container': name, 'site_uuid': row['site_uuid'],
+            'canonical_origin': row['canonical_origin'],
+            'environment': environment}
