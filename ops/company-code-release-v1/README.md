@@ -300,3 +300,13 @@ The review compares the original enrolled provider index and SHA-pinned componen
 ### Canonical provider V6 source candidate (not enrolled)
 
 The source manifest now pins the canonical read/identity, preflight and worker Python helpers alongside the original code release components. The local helper loader also verifies the exact source policy JSON, rejects untrusted files and avoids reusing same-named modules already loaded by another provider. The source preview index is updated only for this candidate. Selected isolated tests: helper closure 3, manifest closure 3, canonical/legacy release tests 120. The original live Registry remains V4. Host Source Release V8 shares the core dependency and requires separate shared-dependency qualification; historical V7/V8/V9 source manifests are not rewritten. No combined registry validation, provider enrollment, policy switch, historical rollback qualification, grants or live release is claimed. The old worktree must remain until the actual original lifecycle and provider upgrade are qualified.
+
+### Canonical provider V8 source reconciliation
+
+The selected central source resolver, preflight worker and source policy have
+advanced since the V7 candidate. V8 pins their current reviewed bytes and the
+original release engine; the preview index is not an installed registry.
+The local helper loader also checks the exact non-executable policy JSON.
+The existing host provider has shared dependencies and needs coordinated
+qualification before installation; do not rewrite historical manifests or
+replace an enrolled provider outside its original upgrade lifecycle.
