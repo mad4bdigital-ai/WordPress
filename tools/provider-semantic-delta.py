@@ -404,7 +404,26 @@ foreach($input['files'] as $key=>$encoded){
         if($raw===false)throw new RuntimeException('invalid_source');
         $tokens=array_values(array_filter(token_get_all($raw,TOKEN_PARSE),
             static fn($v)=>!is_array($v)||!in_array($v[0],[T_WHITESPACE,T_COMMENT,T_DOC_COMMENT],true)));
-        $hits=[];
+        $hits=[];$qualified=[];$hooks=[];
+        foreach($tokens as $i=>$token){
+            if(!is_array($token)||$token[0]!==T_STRING||
+               !in_array(strtolower($token[1]),['add_action','add_filter'],true))continue;
+            $hook=$tokens[$i+2]??null;
+            if(($tokens[$i+1]??null)!=='('||!is_array($hook)||$hook[0]!==T_CONSTANT_ENCAPSED_STRING||
+               ($tokens[$i+3]??null)!==',')continue;
+            $j=$i+4;$opener=$tokens[$j]??null;
+            if(is_array($opener)&&$opener[0]===T_ARRAY&&($tokens[$j+1]??null)==='('){$j++;$close=')';}
+            elseif($opener==='[')$close=']';
+            else continue;
+            $receiver=$tokens[$j+1]??null;$method=$tokens[$j+3]??null;
+            if(!is_array($receiver)||$receiver[0]!==T_VARIABLE||$receiver[1]!=='$this'||
+               ($tokens[$j+2]??null)!==','||!is_array($method)||$method[0]!==T_CONSTANT_ENCAPSED_STRING||
+               ($tokens[$j+4]??null)!==$close)continue;
+            $name=strtolower(substr($method[1],1,-1));
+            if(!isset($wanted[$name]))continue;
+            $hooks[$name][]=['registration'=>strtolower($token[1]),'hook_literal'=>substr($hook[1],1,-1),
+                'receiver'=>'$this','line'=>$token[2]];
+        }
         foreach($tokens as $i=>$token){
             if(!is_array($token))continue;
             $kind=$token[0];$value=$token[1];
@@ -425,8 +444,12 @@ foreach($input['files'] as $key=>$encoded){
                 $type='literal_reference_candidate';
             }else continue;
             $hits[$name][$type]=($hits[$name][$type]??0)+1;
+            if($kind===T_NAME_FULLY_QUALIFIED&&$type!=='declaration'){
+                $fq=strtolower(ltrim($value,'\\'));
+                $qualified[$name][$fq]=($qualified[$name][$fq]??0)+1;
+            }
         }
-        $out[$key]=['state'=>'tokenized','hits'=>$hits];
+        $out[$key]=['state'=>'tokenized','hits'=>$hits,'qualified_references'=>$qualified,'self_hook_candidates'=>$hooks];
     }catch(Throwable $e){$out[$key]=['state'=>'unresolved'];}
 }
 echo json_encode((object)$out,JSON_THROW_ON_ERROR);
@@ -448,6 +471,7 @@ def consumer_reference_delta(old_raw: bytes, new_raw: bytes, old: dict, new: dic
         "docker", "run", "--rm", "--network", "none", "--pull=never", "-i",
         "php:8.3-cli", "php", "-r", PHP_REFERENCE_TOKENS]
     observations = {}
+    contexts = {}
     scanned = {}; prefiltered = {}; unresolved = []
     if names:
         pattern = re.compile(rb"(?<![a-zA-Z0-9_])(?:" + b"|".join(re.escape(n.encode()) for n in names)
@@ -480,16 +504,28 @@ def consumer_reference_delta(old_raw: bytes, new_raw: bytes, old: dict, new: dic
                     counts = {k:v for k,v in kinds.items() if k != "declaration"}
                     if counts:
                         observations.setdefault((name,path), {})[side] = counts
+                        qualified = (row.get("qualified_references") or {}).get(name, {})
+                        hooks = (row.get("self_hook_candidates") or {}).get(name, [])
+                        contexts.setdefault((name,path), {})[side] = {
+                            "fully_qualified_reference_counts": qualified,
+                            "literal_self_hook_registrations": hooks,
+                            "same_file_changed_method_candidate": bool(hooks) and
+                                (path, "function:"+name) in origins[name],
+                        }
     edges = []
     for (name,path), sides in sorted(observations.items()):
         edges.append({"identifier":name,"consumer_path":path,
                       "declaration_candidates":[{"path":p,"symbol":s} for p,s in sorted(origins[name])],
                       "baseline_reference_counts":sides.get("baseline",{}),
                       "candidate_reference_counts":sides.get("candidate",{}),
+                      "reference_context":contexts.get((name,path),{}),
                       "receiver_or_namespace_resolved":False})
     return {"contract":"mad4b.provider-consumer-reference-delta.v1",
             "symbol_count":len(names),"php_files_scanned":scanned,"prefiltered_files":prefiltered,
             "edges":edges,"edge_count":len(edges),"unresolved":unresolved,
+            "qualified_reference_edge_count":sum(any(c["fully_qualified_reference_counts"] for c in e["reference_context"].values()) for e in edges),
+            "same_file_self_hook_candidate_count":sum(any(c["same_file_changed_method_candidate"] for c in e["reference_context"].values()) for e in edges),
+            "hook_registration_candidates_are_not_runtime_dispatch_proof":True,
             "direct_reference_candidates_only":True,"dynamic_callbacks_and_transitive_dependencies_verified":False,
             "complete_dependency_graph":False,"certification_reuse_authorized":False,"authorizing":False}
 

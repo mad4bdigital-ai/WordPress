@@ -110,3 +110,24 @@ if os.environ.get("MAD4B_TEST_SYMBOL_TOKENIZER"):
     assert r["php_files_scanned"]=={"baseline":4,"candidate":3}
     assert not r["complete_dependency_graph"] and not r["certification_reuse_authorized"]
     print("CONSUMER_REFERENCE_DELTA: 6/6 PASS")
+
+if os.environ.get("MAD4B_TEST_SYMBOL_TOKENIZER"):
+    a_raw=archive([("jet-engine.php", "<?php\n/*\nVersion: 1\n*/\nclass Manager { function changed(){return 1;} function boot(){add_filter('actual_hook',array($this,'changed'));} }"),
+                   ("consumer.php", "<?php\nnew \\Vendor\\Manager(); new Manager();"),
+                   ("other.php", "<?php\nadd_filter('other',[$other,'changed']);")])
+    b_raw=archive([("jet-engine.php", "<?php\n/*\nVersion: 2\n*/\nclass Manager { function changed(){return 2;} function boot(){add_filter('actual_hook',[$this,'changed']);} }"),
+                   ("consumer.php", "<?php\nnew \\Other\\Manager(); new Manager();"),
+                   ("other.php", "<?php\nadd_filter('other',[$other,'changed']);")])
+    a=m.inspect_archive(a_raw,"jetengine",[]);b=m.inspect_archive(b_raw,"jetengine",[])
+    delta={"files":{"plugin/jet-engine.php":{"changed_declarations":["class:manager","function:changed"]}}}
+    r=m.consumer_reference_delta(a_raw,b_raw,a,b,delta,os.environ["MAD4B_TEST_SYMBOL_TOKENIZER"])
+    edges={(e["identifier"],e["consumer_path"]):e for e in r["edges"]}
+    c=edges[("manager","plugin/consumer.php")]["reference_context"]
+    assert c["baseline"]["fully_qualified_reference_counts"]=={"vendor\\manager":1}
+    assert c["candidate"]["fully_qualified_reference_counts"]=={"other\\manager":1}
+    h=edges[("changed","plugin/jet-engine.php")]["reference_context"]
+    assert all(v["same_file_changed_method_candidate"] for v in h.values())
+    assert h["candidate"]["literal_self_hook_registrations"][0]["hook_literal"]=="actual_hook"
+    assert not edges[("changed","plugin/other.php")]["reference_context"]["candidate"]["same_file_changed_method_candidate"]
+    assert r["qualified_reference_edge_count"]==1 and r["same_file_self_hook_candidate_count"]==1
+    print("CONSUMER_REFERENCE_CONTEXT: 6/6 PASS")
