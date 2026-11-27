@@ -18,7 +18,7 @@ spec.loader.exec_module(builder)
 
 def probe_solution_archive(archive_path, solution_id, php):
     """Isolated, per-solution behavior check of candidate bytes; never an install or grant."""
-    recipes=json.loads((HERE / 'recipes.json').read_text())
+    recipes=json.loads(builder.CATALOG_PATH.read_text())
     catalog=builder.solution_catalog(recipes)
     spec=catalog.get(solution_id)
     if not spec or spec.get('probe')!='independent-regression.v1':
@@ -92,7 +92,7 @@ def probe_solution_archive(archive_path, solution_id, php):
 
 def plan_solution_lifecycle(source, provider, archive_path, php):
     """Plan from observed candidate behavior, not version numbers or caller verdicts."""
-    recipes=json.loads((HERE/'recipes.json').read_text())
+    recipes=json.loads(builder.CATALOG_PATH.read_text())
     catalog=builder.solution_catalog(recipes)
     specs={sid:spec for sid,spec in catalog.items() if spec['provider']==provider}
     if not specs:
@@ -162,13 +162,13 @@ def plan_solution_lifecycle(source, provider, archive_path, php):
         counts[row['decision']]=counts.get(row['decision'],0)+1
     return {'contract':'mad4b.managed-solution-lifecycle-plan.v1','provider':provider,
             'candidate_version':version,'candidate_archive_sha256':digest,
-            'catalog_sha256':builder.sha((HERE/'recipes.json').read_bytes()),
+            'catalog_sha256':builder.sha(builder.CATALOG_PATH.read_bytes()),
             'solutions':rows,'decision_counts':counts,'read_only':True,
             'mutation_performed':False,'authorizing':False}
 
 
 def verify(source, php):
-    recipes = json.loads((HERE / 'recipes.json').read_text())
+    recipes = json.loads(builder.CATALOG_PATH.read_text())
     with tempfile.TemporaryDirectory(prefix='mad4b-vendor-regression-') as scratch:
         base = Path(scratch)
         manifest = builder.build(source, base / 'candidate', recipes)

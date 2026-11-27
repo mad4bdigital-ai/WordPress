@@ -9,6 +9,8 @@ import stat
 import zipfile
 
 
+CATALOG_PATH = Path(__file__).resolve().parents[2] / 'wp-content/plugins/mad4b-site-control-plane/config/managed-compatibility-solutions.json'
+
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -202,7 +204,7 @@ if __name__ == '__main__':
     parser.add_argument('--plugin', help='Exact recipe provider for installed review')
     parser.add_argument('--native-solution', action='append', default=[], help='Review-only package build selecting a centrally delivered hook; requires target acceptance')
     args = parser.parse_args()
-    config = json.loads(Path(__file__).with_name('recipes.json').read_text())
+    config = json.loads(CATALOG_PATH.read_text())
     if args.review_installed:
         if not args.plugin or args.output or args.native_solution:
             parser.error('installed review requires --plugin and no --output')

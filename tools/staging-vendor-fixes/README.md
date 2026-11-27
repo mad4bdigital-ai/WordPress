@@ -135,3 +135,5 @@ wp mad4b company-provider-review-plan --solution-lifecycle < lifecycle-plans.jso
 Groups use solution identity and revision, preserving archive-specific evidence
 and conflicting observations. They remain source-level advisory plans until
 the exact target installation and runtime acceptance are established.
+
+The single canonical recipe catalog is now `wp-content/plugins/mad4b-site-control-plane/config/managed-compatibility-solutions.json`. Build, verification and target observation use the same bytes. Exact target file digests and native hook registration are passive observations, not behavioral acceptance.

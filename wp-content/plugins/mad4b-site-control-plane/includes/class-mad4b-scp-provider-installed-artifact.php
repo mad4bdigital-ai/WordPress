@@ -45,6 +45,70 @@ final class MAD4B_SCP_Provider_Installed_Artifact {
         }catch(Throwable $e){return $out;}
     }
 
+    /** Observe the centrally owned solution targets, not entire vendor packages.
+     * Catalog is local release source, never caller-selected file paths. */
+    public static function managed_solution_inventory():array {
+        $out=['contract'=>'mad4b.managed-solution-runtime-inventory.v1','state'=>'catalog_unavailable',
+            'catalog_sha256'=>null,'solutions'=>[],'read_only'=>true,'authorizing'=>false,
+            'runtime_acceptance_verified'=>false,'mutation_performed'=>false];
+        if(!defined('MAD4B_SCP_DIR')||!defined('WP_PLUGIN_DIR'))return $out;
+        $path=MAD4B_SCP_DIR.'config/managed-compatibility-solutions.json';
+        if(!is_file($path)||is_link($path)||!is_readable($path)||filesize($path)>262144)return $out;
+        $raw=file_get_contents($path);
+        if(!is_string($raw))return $out;
+        $catalog=json_decode($raw,true);
+        if(!is_array($catalog)||($catalog['contract']??null)!=='mad4b.staging-vendor-repair-recipes.v1'
+          ||!is_array($catalog['solutions']??null)||count($catalog['solutions'])>100
+          ||!is_array($catalog['patches']??null)||count($catalog['patches'])>200)return $out;
+        $root=realpath(WP_PLUGIN_DIR);
+        if(!$root)return $out;
+        $providers=[];$rows=[];$cache=[];
+        foreach($catalog['solutions'] as $id=>$solution){
+            $provider=$solution['provider']??null;
+            if(!is_string($id)||!preg_match('/^[a-z0-9]+[.][a-z0-9-]+$/D',$id)
+                ||!is_string($provider)||!preg_match('/^[a-z0-9-]{1,64}$/D',$provider)
+                ||!is_int($solution['revision']??null)||$solution['revision']<1
+                ||($solution['owner']??null)!=='mad4b'
+                ||!in_array($solution['preferred_delivery']??null,['managed_patch','wordpress_hook'],true))return $out;
+            if(!isset($providers[$provider]))
+                $providers[$provider]=self::observe($provider,[],null,['plugin_file'=>$provider.'/'.$provider.'.php']);
+            $obs=$providers[$provider];$files=[];
+            foreach($catalog['patches'] as $patch){
+                if(($patch['solution_id']??null)!==$id)continue;
+                $relative=$patch['entry']??null;
+                if(!is_string($relative)||($patch['plugin']??null)!==$provider)return $out;
+                if(str_starts_with($relative,$provider.'/'))$relative=substr($relative,strlen($provider)+1);
+                if(!preg_match('#^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$#D',$relative)||str_contains($relative,'..'))return $out;
+                $key=$provider.'/'.$relative;
+                if(!array_key_exists($key,$cache)){
+                    $digest=null;
+                    $full=WP_PLUGIN_DIR.'/'.$key;
+                    if($obs['bound']===true&&realpath($full)===$root.DIRECTORY_SEPARATOR.$key
+                      &&!is_link($full)&&is_file($full)&&is_readable($full)&&filesize($full)<=4194304){
+                        clearstatcache(true,$full);$before=lstat($full);$hash=hash_file('sha256',$full);
+                        clearstatcache(true,$full);$after=lstat($full);
+                        if($before&&$after&&$hash&&$before['ino']===$after['ino']&&$before['size']===$after['size']
+                           &&$before['mtime']===$after['mtime']&&$before['ctime']===$after['ctime'])$digest=$hash;
+                    }
+                    $cache[$key]=$digest;
+                }
+                $files[$relative]=$cache[$key];
+            }
+            ksort($files,SORT_STRING);
+            $hook=null;
+            if($solution['preferred_delivery']==='wordpress_hook'){
+                $name=$solution['native_hook']??null;$callback=$solution['native_callback']??null;
+                $hook=is_string($name)&&is_string($callback)&&function_exists('has_filter')
+                    &&is_callable($callback)&&has_filter($name,$callback)!==false;
+            }
+            $rows[]=['solution_id'=>$id,'revision'=>$solution['revision'],'provider'=>$provider,
+                'installed_version'=>$obs['installed_version'],'provider_active_bound'=>$obs['bound'],
+                'main_file_sha256'=>$obs['main_file_sha256'],'files'=>$files,'native_hook_registered'=>$hook,
+                'runtime_acceptance_verified'=>false];
+        }
+        return array_replace($out,['state'=>'local_runtime_observed','catalog_sha256'=>hash('sha256',$raw),'solutions'=>$rows]);
+    }
+
     public static function observe($provider, array $declaration, $adapter = null, array $contract = array()) {
         $provider = sanitize_key((string)$provider);
         $candidates = array();

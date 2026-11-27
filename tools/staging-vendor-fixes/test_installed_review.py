@@ -4,7 +4,7 @@ from pathlib import Path
 HERE=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location("vendor_build",HERE/"build.py")
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
-c=json.loads((HERE/"recipes.json").read_text())
+c=json.loads(m.CATALOG_PATH.read_text())
 source=Path(sys.argv[1]) if len(sys.argv)>1 else HERE.parents[1]/"wp-content/plugins"
 plugin="jet-engine"
 p=[row for row in c["patches"] if row["plugin"]==plugin]
