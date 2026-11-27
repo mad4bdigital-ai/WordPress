@@ -1,0 +1,55 @@
+{
+  "contract": "mad4b.original-worker-dependency-source-review.v1",
+  "dependencies": [
+    {
+      "live_exact_match_observed": true,
+      "path": "ops/host-anchor-v95/original306_claim_only.py",
+      "runtime_activation": false,
+      "sha256": "ebb3fb1efe58a1506516b7d8b76f2ff4281b3f2b0c0ee8361b606dcfa3240b64",
+      "source_commit": "a08b3a0caa2d31125ce82e66b144ccc1965ed2e7",
+      "syntax": "PASS"
+    },
+    {
+      "live_exact_match_observed": true,
+      "path": "ops/host-anchor-v91/original306_queued_observer.py",
+      "runtime_activation": false,
+      "sha256": "1867e73dab8e7c966461ec026ca7c8119d557e9369c56446c4fd5a7db5c264d3",
+      "source_commit": "58d1d66454fb32585ed9d3c9dd65227cabc778c7",
+      "syntax": "PASS"
+    },
+    {
+      "live_exact_match_observed": true,
+      "path": "ops/host-anchor-v118/queued_original_capture.py",
+      "runtime_activation": false,
+      "sha256": "b76778a5ecc786c74a02b5bd0a9c42f9256a17a7f46b4089ff1bd72368b0ecb2",
+      "source_commit": "a08b3a0caa2d31125ce82e66b144ccc1965ed2e7",
+      "syntax": "PASS"
+    },
+    {
+      "live_exact_match_observed": true,
+      "path": "ops/host-anchor-v120/broker_row_witness.py",
+      "runtime_activation": false,
+      "sha256": "336ef367637ce1edbef4debbec4317b3b839d3d71e2e3135e0690eb40d96331f",
+      "source_commit": "a08b3a0caa2d31125ce82e66b144ccc1965ed2e7",
+      "syntax": "PASS"
+    },
+    {
+      "live_exact_match_observed": true,
+      "path": "ops/host-anchor-v121/first_anchor_coordinator.py",
+      "runtime_activation": false,
+      "sha256": "a4e7dad6638be30a492bf27202d99bb27d2b74a2cfc116fbe17269da4fc2a6b3",
+      "source_commit": "a08b3a0caa2d31125ce82e66b144ccc1965ed2e7",
+      "syntax": "PASS"
+    }
+  ],
+  "release_authorized": false,
+  "remaining_review": [
+    "transitive dependency closure",
+    "registry source parity",
+    "worker adapter source parity",
+    "independent release admission"
+  ],
+  "review_only": true,
+  "runtime_activation": false,
+  "worker_blob": "53efb2a5721baabbc28811664404f1ae5ca16119"
+}
