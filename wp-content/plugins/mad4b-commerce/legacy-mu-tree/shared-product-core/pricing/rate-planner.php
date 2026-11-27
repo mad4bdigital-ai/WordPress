@@ -167,6 +167,10 @@ final class MAD4B_Rate_Planner {
           },(array)($stageReview['stages']??[])),
           'checkout_ready'=>false
        ];
+       if(array_intersect(array_column($stageReview['stages']??[],'kind'),['cruise','sleeper_train'])&&$w['from']&&$w['from']===$w['to']&&function_exists('BookingExperience'.chr(92).'tour_stay_source_assignment')){
+          $typed=BookingExperience\tour_stay_source_assignment($tour,(int)$package,$w['from']);
+          $c['package_stage_review']['typed_assignment_preview']=is_wp_error($typed)?['error'=>$typed->get_error_code(),'checkout_ready'=>false]:$typed;
+       }
        if(!$stageReview['ready']){
           $c['reasons'][]='package_stage_source_incomplete';
           $c['input']=null;

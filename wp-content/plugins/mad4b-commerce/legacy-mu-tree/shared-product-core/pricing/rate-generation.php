@@ -205,7 +205,18 @@ final class Shared_Product_Rate_Generation {
    $source=filter_var($input['accommodation_stage_source_rate_id']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
    if($source===false)return new WP_Error('accommodation_assignment_source_rate_invalid');
    if($assignmentMode==='manual'&&$source)return new WP_Error('accommodation_assignment_manual_source_conflict');
-   if($assignmentMode==='auto'){
+   $typedRequired=!empty($stageProof['applies'])&&array_intersect(array_column($stageProof['stages']??[],'kind'),['cruise','sleeper_train']);
+   if($typedRequired){
+    if($assignmentMode!=='auto'||$source||$program||$from!==$to)return new WP_Error('rate_generator_typed_assignment_scope_invalid');
+    if(!function_exists('BookingExperience'.chr(92).'tour_stay_source_assignment'))return new WP_Error('rate_generator_typed_assignment_provider_missing');
+    $typed=BookingExperience\tour_stay_source_assignment((int)$id,(int)$package,$from);
+    if(is_wp_error($typed))return $typed;
+    if(($typed['source_digest']??null)!==$stageProof['source_digest'])return new WP_Error('rate_generator_package_stage_source_changed');
+    $params['typed_stage_assignment']=$typed;
+    $meta['_booking_experience_stay_stages_v1']=$typed['rows'];
+    $meta['accommodation_assignment_mode']='auto';$meta['has_multiple_accommodation_stages']='1';
+    $meta['has_properties']=array_filter(array_column($typed['rows'],'properties'))?'1':'0';$meta['_accommodation_assignment_status']='typed_draft_references_only';
+   }elseif($assignmentMode==='auto'){
     // Some early MU loaders evaluate this helper before their runtime grant.
     // A previously skipped include must not produce a fatal on Staging.
     if(!function_exists('shared_product_accommodation_assignment'))
@@ -764,6 +775,10 @@ final class Shared_Product_Rate_Generation {
                     (string)($proof['source_digest']??'')))
       return new WP_Error('rate_generator_package_stage_source_changed');
   }
+  if(isset($plan['parameters']['typed_stage_assignment'])){
+   $fresh=self::prepare($input);if(is_wp_error($fresh))return $fresh;
+   if($fresh['fingerprint']!==$plan['fingerprint']||$fresh['meta']!==$plan['meta'])return new WP_Error('rate_generator_typed_assignment_changed');
+  }
   // Same input, same Rate; do not replicate CPT records on retries.
   $existing=get_posts(['post_type'=>$plan['post_type'],'post_status'=>'any','numberposts'=>2,
    'suppress_filters'=>true,'fields'=>'ids','meta_key'=>self::META,'meta_value'=>$plan['fingerprint']]);
@@ -780,6 +795,7 @@ final class Shared_Product_Rate_Generation {
    if(!empty($plan['parameters']['season_term_id'])&&
       !has_term((int)$plan['parameters']['season_term_id'],'season',$found))
       return new WP_Error('rate_generator_existing_season_modified');
+   if(isset($plan['parameters']['typed_stage_assignment'])&&get_post_meta($found,'_booking_experience_stay_stages_v1',false)!==[$plan['meta']['_booking_experience_stay_stages_v1']])return new WP_Error('rate_generator_typed_assignment_readback_failed');
    return ['status'=>'reused','post_id'=>$found,'plan'=>$plan];
   }
   $created=wp_insert_post(['post_type'=>$plan['post_type'],'post_title'=>$plan['post_title'],
@@ -826,6 +842,12 @@ final class Shared_Product_Rate_Generation {
      get_post_meta($created,self::META,true)!==$plan['fingerprint']){
    wp_delete_post($created,true);
    return new WP_Error('rate_generator_storage_readback_failed');
+  }
+  if(isset($plan['parameters']['typed_stage_assignment'])){
+   $rows=get_post_meta($created,'_booking_experience_stay_stages_v1',false);
+   if($rows!==[$plan['meta']['_booking_experience_stay_stages_v1']]||(string)get_post_meta($created,'stop_sale',true)!=='1'||(string)get_post_meta($created,'avilabile_status',true)!=='0'){
+    wp_delete_post($created,true);return new WP_Error('rate_generator_typed_assignment_readback_failed');
+   }
   }
   return ['status'=>'created','post_id'=>(int)$created,'plan'=>$plan];
   } finally {
