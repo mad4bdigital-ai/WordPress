@@ -19,3 +19,7 @@ cache. This change has not been deployed. WordPress component display is not yet
 The Host Worker publishes private component-review.json from the original full reconciliation action list, with request, exact commit, total and plan digest. This is a separate display-only observation, not a replacement for the original preflight or evidence signature.
 
 Full reconciliation observations now compare exact prior action rows using the existing request-bound report marker and receipt digest. Unchanged, changed, newly observed and no-longer-different counts are advisory only; unchanged is not accepted, and no-longer-different is not a deployment receipt. Missing or changed prior evidence omits the progress projection. Full inventory, action list, and signing conditions are unchanged.
+
+### Completed immutable cache work when HEAD advances
+
+A completed raw Git scan is saved under the exact scanned commit even when the branch moves during the scan. The original moving-HEAD rejection remains in place for the current observation; no stale result is returned as current. The next cycle restores the bounded private cache, reindexes its own commit, and hashes only missing blobs. This does not qualify archive equivalence or any signed release.

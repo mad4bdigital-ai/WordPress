@@ -50,6 +50,24 @@ class PersistentTests(unittest.TestCase):
     def test_expired_cache_rebuilt(self):
         self.observe(self.base)
         self.assertEqual(self.observe(self.base,100+cache.MAX_AGE+1)['cache_state'],'REBUILT_EXPIRED')
+    def test_completed_snapshot_reused_after_branch_advances(self):
+        from unittest.mock import patch
+        original=cache.ReviewSession.observe
+        def advance(session,sha):
+            result=original(session,sha)
+            self.write('wp-content/plugins/mad4b-site-control-plane/a.php','new')
+            self.next_head=self.commit()
+            return result
+        with patch.object(cache.ReviewSession,'observe',advance):
+            with self.assertRaisesRegex(pre.Blocked,'review_head_moved'):
+                self.observe(self.base)
+        path=self.reports/'incremental-review-cache/toursdev.json'
+        self.assertEqual(json.loads(path.read_text())['body']['commit'],self.base)
+        result=self.observe(self.next_head,101)
+        self.assertEqual((result['cache_state'],result['blobs_hashed'],result['blobs_reused']),('RESTORED',1,1))
+        self.assertEqual(result['commit'],self.next_head)
+        self.assertFalse(result['authorizing'])
+        self.assertTrue(result['full_preflight_required'])
     def test_wrong_head_rejected(self):
         with self.assertRaises(pre.Blocked):self.observe('a'*40)
     def test_symlink_cache_rebuilt(self):
