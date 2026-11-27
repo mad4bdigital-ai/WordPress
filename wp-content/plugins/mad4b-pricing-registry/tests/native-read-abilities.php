@@ -93,3 +93,17 @@ $pricing=array_filter($central,static fn($row)=>($row['source_plugin']??null)===
 ck(count($pricing)===14,'actual central catalog admits fourteen registered descriptors');
 foreach($pricing as $row)ck($row['remote_registered']===true&&$row['execution_eligible']===false&&$row['operational_state']==='registration_ineligible','discovery without execution grant');
 echo "PRICING_NATIVE_ABILITIES: PASS\n";
+
+// Providers are independently loaded MU owners; absent owners must not be advertised.
+ck(!isset($GLOBALS['abilities']['mad4b/pricing-policy-registry'])&&!isset($GLOBALS['abilities']['mad4b/pricing-rules-visibility']),'missing policy owners excluded');
+require dirname(__DIR__,3).'/mu-plugins/mad4b-unified-pricing-policy-registry-v1.php';
+$c::register();ck(isset($GLOBALS['abilities']['mad4b/pricing-policy-registry'])&&!isset($GLOBALS['abilities']['mad4b/pricing-rules-visibility']),'only available policy owner admitted');
+require dirname(__DIR__,3).'/mu-plugins/mad4b-pricing-rules-visibility-v1.php';
+$c::register();ck(count($GLOBALS['abilities'])===16,'two native policy reads discovered');
+$GLOBALS['caps']=['manage_woocommerce'];ck(is_wp_error(call_ability('policy-registry'))&&is_wp_error(call_ability('rules-visibility')),'both original capabilities required');
+$GLOBALS['caps']=['manage_woocommerce','commerce_manage_pricing'];
+ck(is_wp_error(call_ability('policy-registry',['action'=>'save'])),'write shaped policy input rejected');
+$x=call_ability('policy-registry');ck($x['schema']==='mad4b.pricing-policy-registry.read.v1'&&$x['read_only']&&$x['stores_unmodified'],'real native policy snapshot');
+class PolicyFixtureDB{public $posts='posts',$termmeta='termmeta',$postmeta='postmeta';function get_var($q){if(!str_starts_with($q,'SELECT'))throw new RuntimeException('unexpected write');return 0;}function prepare($q,...$args){return $q;}}
+$wpdb=new PolicyFixtureDB();$x=call_ability('rules-visibility');ck($x['read_only']&&$x['no_sale_quote_authority']&&$x['unified_registry']['schema']==='mad4b.pricing-policy-registry.read.v1','real visibility delegates to registry');
+$central=MAD4B_SCP_Remote_Operation_Parity::catalog();foreach(['pricing-policy-registry','pricing-rules-visibility'] as $key){$row=$central[$key]??[];ck(($row['remote_registered']??false)===true&&($row['execution_eligible']??true)===false&&($row['production_policy']??'')==='deny','actual catalog read discovery without remote grant '.$key);}
