@@ -87,18 +87,22 @@ final class MAD4B_Transport_Tour_Component_Eligibility_V1 {
         unset($entry);
         return $results;
     }
-    /** Native JetEngine Tour transport listing query IDs used by current templates. */
+    /** Filter only queries referenced by verified native Tour transport consumers. */
     public static function filter_tour_query_items($items,$query) {
         if(!is_array($items)||!is_object($query))return $items;
         $id=(int)($query->id??0);
-        if(!in_array($id,[258,259,260],true))return $items;
+        if($id<=0||!is_callable(['Shared_Product_Presentation_Transport_Context_v1','query_binding']))return $items;
+        $binding=Shared_Product_Presentation_Transport_Context_v1::query_binding($id);
+        if(empty($binding['recognized']))return $items;
         $type=method_exists($query,'get_query_type')
             ?(string)$query->get_query_type():(string)($query->query_type??'');
-        if($type!=='posts')return $items;
-        return array_values(array_filter($items,static function($item):bool{
+        if(empty($binding['ok'])||$type!=='posts')return [];
+        $category=$binding['category'];
+        return array_values(array_filter($items,static function($item)use($category):bool{
             $id=$item instanceof WP_Post ?(int)$item->ID:
                 (is_array($item)&&isset($item['ID'])?(int)$item['ID']:0);
-            return $id>0&&self::eligible($id);
+            return $id>0&&self::eligible($id)
+                &&!empty(Shared_Product_Presentation_Transport_Context_v1::mode_identity($id,$category)['ok']);
         }));
     }
     public static function rest():void {

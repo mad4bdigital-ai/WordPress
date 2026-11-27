@@ -19,6 +19,13 @@ final class Shared_Product_Presentation_Compatibility_v1 {
   }
   return false;
  }
+ private static function transport_slot(string $category):array {
+  $binding=class_exists('Shared_Product_Presentation_Transport_Context_v1')
+    ?Shared_Product_Presentation_Transport_Context_v1::binding($category):['ok'=>false,'code'=>'TRANSPORT_CONTEXT_UNAVAILABLE'];
+  return ['kind'=>'native_jet_listing','category'=>$category,'read_only'=>true,
+    'binding_source'=>'discovered_native_elementor_and_query','binding_verified'=>!empty($binding['ok'])]
+    +$binding;
+ }
  public static function manifest(): array {
   $elementor=class_exists('Elementor\\Plugin');
   $jetengine=class_exists('Jet_Engine\\Query_Builder\\Manager');
@@ -138,15 +145,9 @@ final class Shared_Product_Presentation_Compatibility_v1 {
    ],
    'slots'=>['tour.rate_list'=>['kind'=>'native_jet_listing','modes'=>['grid','accordion'],
        'binding_source'=>'verified_existing_elementor_template','context_source'=>'validated_wp_tour'],
-      'tour.transport.vehicles'=>['kind'=>'native_jet_listing','template_id'=>45152,'listing_id'=>40299,
-        'query_id'=>258,'provider_id'=>'jet-engine/tours_related_transportations_vehicles',
-        'taxonomy'=>'transportation-types','mode_term_id'=>568,'category'=>'vehicles','read_only'=>true],
-      'tour.transport.train'=>['kind'=>'native_jet_listing','template_id'=>45152,'listing_id'=>40299,
-        'query_id'=>259,'provider_id'=>'jet-engine/tours_related_transportations_train',
-        'taxonomy'=>'transportation-types','mode_term_id'=>578,'category'=>'train','read_only'=>true],
-      'tour.transport.air'=>['kind'=>'native_jet_listing','template_id'=>45152,'listing_id'=>40299,
-        'query_id'=>260,'provider_id'=>'jet-engine/tours_related_transportations_air',
-        'taxonomy'=>'transportation-types','mode_term_id'=>594,'category'=>'air','read_only'=>true],
+      'tour.transport.vehicles'=>self::transport_slot('vehicles'),
+      'tour.transport.train'=>self::transport_slot('train'),
+      'tour.transport.air'=>self::transport_slot('air'),
       'taxonomy.transport.archive'=>['kind'=>'native_jet_listing','source_types'=>['taxonomy_terms','wp_posts'],'taxonomy'=>'transportation-types','template_id'=>40308,'query_id'=>246,'context_source'=>'Shared_Product_Taxonomy_Archive_Presentation_v1','read_only'=>true,'standalone_sale_authorized'=>false],
       'destination.term.related'=>['kind'=>'native_jet_listing','source_types'=>['taxonomy_terms'],'context_source'=>'Shared_Product_Destination_Term_Presentation_v1','template_id'=>45886,'read_only'=>true],
       'destination.term.information'=>['kind'=>'native_elementor_dynamic_tags','template_id'=>45799,'context_source'=>'Shared_Product_Destination_Term_Presentation_v1','read_only'=>true],

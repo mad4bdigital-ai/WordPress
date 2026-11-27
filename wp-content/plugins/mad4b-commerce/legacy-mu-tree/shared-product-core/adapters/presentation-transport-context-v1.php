@@ -14,16 +14,13 @@ final class Shared_Product_Presentation_Transport_Context_v1 {
  private const CATEGORY=[
   'vehicles'=>['slot'=>'tour.transport.vehicles','source'=>'vehicles_transport_services',
     'enabled'=>'tour_vehicles_transport_status','mode_slug'=>'street-transport',
-    'query_id'=>258,'provider_id'=>'tours_related_transportations_vehicles',
-    'widget_id'=>'65f7ea2'],
+    'provider_id'=>'tours_related_transportations_vehicles'],
   'train'=>['slot'=>'tour.transport.train','source'=>'train_transport_services',
     'enabled'=>'tour_train_transport_status','mode_slug'=>'train',
-    'query_id'=>259,'provider_id'=>'tours_related_transportations_train',
-    'widget_id'=>'b86dac4'],
+    'provider_id'=>'tours_related_transportations_train'],
   'air'=>['slot'=>'tour.transport.air','source'=>'air_transport_services',
     'enabled'=>'tour_air_transport_status','mode_slug'=>'air-transport',
-    'query_id'=>260,'provider_id'=>'tours_related_transportations_air',
-    'widget_id'=>'cc64ad7'],
+    'provider_id'=>'tours_related_transportations_air'],
  ];
  /** Resolve the native root by semantic identity on this tenant. */
  private static function mode_term(string $category):int {
@@ -41,47 +38,107 @@ final class Shared_Product_Presentation_Transport_Context_v1 {
   foreach($out as $category=>&$row)$row['mode_term']=self::mode_term($category);
   unset($row);return $out;
  }
+ /** Discover references from the original published Elementor consumer. */
+ private static function references(string $category):array {
+  static $cache=[];
+  if(isset($cache[$category]))return $cache[$category];
+  $c=self::CATEGORY[$category]??null;
+  if(!$c||!function_exists('get_posts'))return [];
+  $ids=get_posts(['post_type'=>'elementor_library','post_status'=>'publish',
+    'fields'=>'ids','posts_per_page'=>101,'suppress_filters'=>true,
+    'meta_query'=>[['key'=>'_elementor_data','value'=>$c['provider_id'],'compare'=>'LIKE']]]);
+  if(!is_array($ids)||count($ids)>100)return [];
+  $rows=[];
+  foreach($ids as $rawId){
+   $id=(int)$rawId;
+   if($id<=0||get_post_type($id)!=='elementor_library'||get_post_status($id)!=='publish')continue;
+   $tree=json_decode((string)get_post_meta($id,'_elementor_data',true),true);
+   if(!is_array($tree))continue;
+   $scan=static function(array $nodes)use(&$scan,$id,$c,$category,&$rows):void{
+    foreach($nodes as $n){
+     if(!is_array($n))continue;
+     $s=$n['settings']??[];
+     if(is_array($s)&&($n['widgetType']??'')==='jet-listing-grid'
+       &&($s['_element_id']??'')===$c['provider_id']
+       &&in_array('booking-component-'.$category,preg_split('/\s+/',(string)($s['_css_classes']??'')),true)){
+      $rows[]=['template_id'=>$id,'listing_id'=>self::positive_id($s['lisitng_id']??null),
+       'query_id'=>self::positive_id($s['custom_query_id']??null),
+       'widget_id'=>is_string($n['id']??null)?$n['id']:'',
+       'custom_query_enabled'=>($s['custom_query']??null)==='yes'];
+     }
+     if(is_array($n['elements']??null))$scan($n['elements']);
+    }
+   };
+   $scan($tree);
+  }
+  return $cache[$category]=$rows;
+ }
+ private static function positive_id($v):int {
+  if(!is_int($v)&&!(is_string($v)&&preg_match('/^[1-9][0-9]*$/D',$v)))return 0;
+  $id=(int)$v;return $id>0&&(string)$id===(string)$v?$id:0;
+ }
+ private static function query_matches(int $id,int $mode):bool {
+  if(!class_exists('Jet_Engine\Query_Builder\Manager'))return false;
+  $q=\Jet_Engine\Query_Builder\Manager::instance()->get_query_by_id($id);
+  if(!is_object($q)||(int)($q->id??0)!==$id||($q->query_type??null)!=='posts'
+    ||!is_array($q->query??null))return false;
+  $args=$q->query;
+  if((array)($args['post_type']??[])!==['transportations']
+    ||(array)($args['post_status']??[])!==['publish']
+    ||strtolower((string)($args['meta_query_relation']??'and'))!=='and')return false;
+  $expected=['trans_mode'=>(string)$mode,'trans_available_status'=>'1'];
+  $seen=[];
+  foreach((array)($args['meta_query']??[]) as $rule){
+   if(!is_array($rule))return false;
+   $key=$rule['key']??'';
+   if(!is_string($key)||!isset($expected[$key]))continue;
+   if(isset($seen[$key])||($rule['compare']??'=')!=='='
+     ||!is_scalar($rule['value']??null)||(string)$rule['value']!==$expected[$key])return false;
+   $seen[$key]=true;
+  }
+  return count($seen)===count($expected);
+ }
  public static function binding(string $category):array {
   if(!isset(self::CATEGORY[$category]))return ['ok'=>false,'code'=>'UNKNOWN_PRESENTATION_TRANSPORT_SLOT'];
   static $cache=[];
   if(isset($cache[$category]))return $cache[$category];
   $c=self::categories()[$category];
-  if(!$c['mode_term'])return ['ok'=>false,'code'=>'NATIVE_TRANSPORT_MODE_UNAVAILABLE'];
-  if(get_post_type(45152)!=='elementor_library' || get_post_type(40299)!=='jet-engine')
-    return ['ok'=>false,'code'=>'NATIVE_TEMPLATES_UNAVAILABLE'];
-  $tree=json_decode((string)get_post_meta(45152,'_elementor_data',true),true);
-  if(!is_array($tree))return ['ok'=>false,'code'=>'INVALID_NATIVE_TEMPLATE'];
-  $found=0;
-  $scan=static function(array $nodes)use(&$scan,$c,$category,&$found):void{
-   foreach($nodes as $n){
-    $s=(array)($n['settings']??[]);
-    if(($n['widgetType']??'')==='jet-listing-grid'
-     &&($n['id']??'')===$c['widget_id']
-     &&(int)($s['lisitng_id']??0)===40299
-     &&(int)($s['custom_query_id']??0)===$c['query_id']
-     &&(string)($s['_element_id']??'')===$c['provider_id']
-     &&in_array('booking-component-'.$category,
-       preg_split('/\s+/',(string)($s['_css_classes']??'')),true))$found++;
-    if(is_array($n['elements']??null))$scan($n['elements']);
-   }
-  };
-  $scan($tree);
-  if($found!==1)return ['ok'=>false,'code'=>'NATIVE_TRANSPORT_BINDING_MISMATCH'];
-  // The shared listing must have a native JetEngine Dynamic Visibility branch
-  // for this specific taxonomy parent. A valid query with no branch renders
-  // a card wrapper without its content (the regression this contract fixes).
-  $listing=json_decode((string)get_post_meta(40299,'_elementor_data',true),true);
-  if(!is_array($listing))return ['ok'=>false,'code'=>'INVALID_LISTING_STRUCTURE'];
+  $rows=self::references($category);
+  // Translated copies can share the same native query/listing. Keep the
+  // actual canonical consumer; contradictory copies require review.
+  $candidateIds=array_values(array_unique(array_filter(array_column($rows,'query_id'))));
+  $fail=static fn($code)=>['ok'=>false,'code'=>$code,'candidate_query_ids'=>$candidateIds];
+  if(!$c['mode_term'])return $cache[$category]=$fail('NATIVE_TRANSPORT_MODE_UNAVAILABLE');
+  $canonical=[];
+  foreach($rows as $r){
+   $id=$r['template_id'];
+   if((int)apply_filters('wpml_object_id',$id,'elementor_library',false,'en')===$id)$canonical[]=$r;
+  }
+  if(count($canonical)!==1)return $cache[$category]=$fail('NATIVE_TRANSPORT_BINDING_MISMATCH');
+  $r=$canonical[0];
+  foreach($rows as $row){
+   if((int)apply_filters('wpml_object_id',$row['template_id'],'elementor_library',false,'en')!==$r['template_id']
+     ||$row['query_id']!==$r['query_id']||$row['listing_id']!==$r['listing_id']
+     ||!$row['custom_query_enabled'])return $cache[$category]=$fail('NATIVE_TRANSPORT_TRANSLATION_BINDING_MISMATCH');
+  }
+  if(!$r['query_id']||!$r['listing_id']||!preg_match('/^[a-zA-Z0-9_-]{1,64}$/D',$r['widget_id'])
+    ||get_post_type($r['listing_id'])!=='jet-engine'||get_post_status($r['listing_id'])!=='publish')
+   return $cache[$category]=$fail('NATIVE_TEMPLATES_UNAVAILABLE');
+  if(!self::query_matches($r['query_id'],$c['mode_term']))
+   return $cache[$category]=$fail('NATIVE_TRANSPORT_QUERY_MISMATCH');
+  $listing=json_decode((string)get_post_meta($r['listing_id'],'_elementor_data',true),true);
+  if(!is_array($listing))return $cache[$category]=$fail('INVALID_LISTING_STRUCTURE');
   $matching=0;
   $check=static function(array $nodes)use(&$check,&$matching,$c):void{
    foreach($nodes as $n){
+    if(!is_array($n))continue;
     if(($n['elType']??'')==='container'){
      $settings=(array)($n['settings']??[]);
      if(($settings['jedv_enabled']??'')==='yes'){
       foreach((array)($settings['jedv_conditions']??[]) as $rule){
-       if(($rule['jedv_condition']??'')==='post-has-terms'
+       if(is_array($rule)&&($rule['jedv_condition']??'')==='post-has-terms'
          &&($rule['terms_taxonomy']??'')==='transportation-types'
-         &&(int)($rule['jedv_value']??0)===$c['mode_term'])$matching++;
+         &&self::positive_id($rule['jedv_value']??null)===$c['mode_term'])$matching++;
       }
      }
     }
@@ -89,13 +146,23 @@ final class Shared_Product_Presentation_Transport_Context_v1 {
    }
   };
   $check($listing);
-  if($matching!==1)return ['ok'=>false,'code'=>'NATIVE_TRANSPORT_CONDITIONAL_BRANCH_MISMATCH'];
-  $cache[$category]=['ok'=>true,'code'=>'NATIVE_TRANSPORT_BINDING_VERIFIED',
-    'slot'=>$c['slot'],'category'=>$category,'template_id'=>45152,
-    'listing_id'=>40299,'widget_id'=>$c['widget_id'],'query_id'=>$c['query_id'],
+  if($matching!==1)return $cache[$category]=$fail('NATIVE_TRANSPORT_CONDITIONAL_BRANCH_MISMATCH');
+  return $cache[$category]=['ok'=>true,'code'=>'NATIVE_TRANSPORT_BINDING_VERIFIED',
+    'slot'=>$c['slot'],'category'=>$category,'template_id'=>$r['template_id'],
+    'listing_id'=>$r['listing_id'],'widget_id'=>$r['widget_id'],'query_id'=>$r['query_id'],
     'provider_id'=>'jet-engine/'.$c['provider_id'],'taxonomy'=>'transportation-types',
     'mode_term_id'=>$c['mode_term'],'read_only'=>true];
-  return $cache[$category];
+ }
+ /** Identify a native query without interpreting its arbitrary name as scope. */
+ public static function query_binding(int $id):array {
+  $matches=[];$invalid=false;
+  foreach(array_keys(self::CATEGORY) as $category){
+   $binding=self::binding($category);
+   if(!empty($binding['ok'])&&$binding['query_id']===$id)$matches[]=$binding;
+   elseif(in_array($id,$binding['candidate_query_ids']??[],true))$invalid=true;
+  }
+  if($invalid||count($matches)>1)return ['ok'=>false,'recognized'=>true,'code'=>'NATIVE_TRANSPORT_QUERY_BINDING_UNVERIFIED'];
+  return count($matches)===1?($matches[0]+['recognized'=>true]):['ok'=>false,'recognized'=>false];
  }
  // Original taxonomy is the identity authority; trans_mode is a cache of
  // the canonical parent term, not independent commerce authorization. WPML
