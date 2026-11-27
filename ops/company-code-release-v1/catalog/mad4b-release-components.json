@@ -118,6 +118,17 @@
         "commerce-onboarding",
         "company-commerce-policy"
       ]
+    },
+    {
+      "id": "mad4b-pricing-transport-readiness-observation",
+      "files": [
+        "wp-content/plugins/mad4b-pricing-registry/mad4b-portability.json",
+        "wp-content/plugins/mad4b-pricing-registry/includes/transport-cpt-readiness.php",
+        "wp-content/plugins/mad4b-pricing-registry/includes/transport-source-operations-readiness.php"
+      ],
+      "capabilities": [
+        "transport-readiness-observation"
+      ]
     }
   ]
 }

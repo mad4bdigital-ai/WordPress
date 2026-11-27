@@ -1,0 +1,19 @@
+{
+  "contract": "mad4b.plugin-portability-profile.v1",
+  "plugin": "mad4b-pricing-registry",
+  "scope": "tenant-portable",
+  "activation_policy": "preserve_existing_company_runtime_mode",
+  "features": [
+    "transport-readiness-observation"
+  ],
+  "release_files": [
+    "mad4b-portability.json",
+    "includes/transport-cpt-readiness.php",
+    "includes/transport-source-operations-readiness.php"
+  ],
+  "release_scope": "transport_readiness_observation_modules_only",
+  "sensitive_central_authority_not_included": true,
+  "financial_or_customer_data_automatic_write": false,
+  "tenant_installation_requires_original_authorized_site_write": true,
+  "company_specific_legacy_mu_replacements": []
+}
