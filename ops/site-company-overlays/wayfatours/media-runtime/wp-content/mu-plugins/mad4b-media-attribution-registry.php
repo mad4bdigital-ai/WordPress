@@ -143,12 +143,22 @@ final class MAD4B_Media_Attribution_Registry_V1 {
      'alt' => (string) ($item['subject'] ?? 'Licensed photograph'),
     ]);
    }
+   $change_note='';
+   if ($attachment && get_post_type($attachment)==='attachment') {
+    $transport_change=(string)get_post_meta($attachment,'_mad4b_transport_media_changes',true);
+    if ($transport_change!=='') {
+     $change_note='<p class="wayfa-credits-byline">'.esc_html($transport_change).'</p>';
+     if (class_exists('MAD4B_Transport_Media_Credits_V1'))
+      $change_note.='<p class="wayfa-credits-byline">'.esc_html(MAD4B_Transport_Media_Credits_V1::notice($lang)).'</p>';
+    }
+   }
    $cards[] = '<article class="wayfa-credits-card">'
     . '<div class="wayfa-credits-image">' . ($image ?: '<div class="wayfa-credits-image-placeholder" aria-hidden="true"></div>') . '</div>'
     . '<div class="wayfa-credits-card-body">'
     . '<span class="wayfa-credits-eyebrow">' . self::t($lang,'eyebrow') . '</span>'
     . '<h2>' . $subject . '</h2>'
     . '<p class="wayfa-credits-byline">' . self::t($lang,'byline') . '<strong>' . $author . '</strong></p>'
+    . $change_note
     . '<div class="wayfa-credits-card-bottom"><span class="wayfa-credits-license">' . $license . '</span>'
     . '<div class="wayfa-credits-actions"><a href="' . $urls['source_url'] . '" target="_blank" rel="noopener noreferrer license">' . self::t($lang,'original') . ' <span aria-hidden="true">↗</span></a>'
     . '<a href="' . $urls['license_url'] . '" target="_blank" rel="noopener noreferrer license">' . self::t($lang,'license') . ' <span aria-hidden="true">↗</span></a></div></div></div></article>';
@@ -160,6 +170,7 @@ final class MAD4B_Media_Attribution_Registry_V1 {
    . '<span class="wayfa-credits-count">' . $total . ' ' . self::t($lang,'count') . '</span></div>'
    . '<div class="wayfa-credits-grid">' . implode('', $cards) . '</div>'
    . self::pagination($page,$pages,$lang)
+   . implode('',array_filter((array)apply_filters('mad4b/media_attribution/legacy_sections',[]),'is_string'))
    . '<div class="wayfa-credits-note"><div class="wayfa-credits-note-icon" aria-hidden="true">ⓘ</div><div><strong>' . self::t($lang,'note_title') . '</strong><p>'
    . self::t($lang,'note')
    . '</p></div></div></div></section>';

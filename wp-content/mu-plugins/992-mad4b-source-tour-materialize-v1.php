@@ -529,7 +529,7 @@ final class MAD4B_Source_Tour_Materializer_V1 {
   if(!hash_equals((string)($plan['gallery_before_sha256']??''),
     hash('sha256',(string)$current_gallery)))
    return new WP_Error('source_gallery_changed_since_plan');
-  $photos=[];$errors=[];$rates=[];$pending=[];
+  $photos=[];$errors=[];$rates=[];$pending=[];$rights_intake=[];
   $gallery_result=['state'=>'no_source_images','urls'=>[],'updated'=>false,
     'gallery_sha256'=>hash('sha256',(string)$current_gallery)];
   if(!empty($plan['field_policy']['gallery']) &&
@@ -541,6 +541,19 @@ final class MAD4B_Source_Tour_Materializer_V1 {
     $id=self::image_attach($post_id,$image,$index+1);
     if(is_wp_error($id)){$errors[]=['image'=>$index+1,'code'=>$id->get_error_code()];continue;}
     $photos[]=$id;
+    // Gallery publication and rights approval are separate decisions.
+    // Process after source metadata is persisted; reused attachments also enter intake.
+    $intake=['status'=>'intake_unavailable'];
+    if(class_exists('MAD4B_Media_Rights_Extraction_Intake_V1')) {
+     try {
+      $intake=MAD4B_Media_Rights_Extraction_Intake_V1::process((int)$id);
+      if(!in_array($intake['status']??'', ['already_licensed','already_pending','pending_source_linked','pending_rights_review','already_licensed_wordpress_scaled_derivative','already_licensed_transport_attribution'],true))
+       $intake['retry_scheduled']=MAD4B_Media_Rights_Extraction_Intake_V1::schedule((int)$id);
+     } catch (Throwable $error) {
+      $intake=['status'=>'intake_failed','retry_scheduled'=>MAD4B_Media_Rights_Extraction_Intake_V1::schedule((int)$id)];
+     }
+    }
+    $rights_intake[]=['attachment_id'=>(int)$id,'intake'=>$intake];
    }
    if($photos) {
     $old_receipt=get_post_meta($post_id,'_mad4b_source_materialize_receipt_v1',true);
@@ -586,7 +599,7 @@ final class MAD4B_Source_Tour_Materializer_V1 {
   $starting=self::sync_starting_price($post_id);
   update_post_meta($post_id,'_mad4b_source_price_capture_state_v1',
     empty($plan['verified_amounts'])?'supplier_price_not_visible':'price_candidates_detected');
-  update_post_meta($post_id,'_mad4b_source_media_license_mode_v1','advisory');
+  update_post_meta($post_id,'_mad4b_source_media_license_mode_v1',$plan['policy']['media_rights_mode']);
   update_post_meta($post_id,'_mad4b_source_price_last_evidence_sha256_v1',$plan['source_sha256']);
   $result=['contract'=>self::CONTRACT,'post_id'=>$post_id,'post_status'=>get_post_status($post_id),
    'images'=>$photos,'featured_image_id'=>get_post_thumbnail_id($post_id),
@@ -594,6 +607,7 @@ final class MAD4B_Source_Tour_Materializer_V1 {
    'price_pending'=>$pending,'price_pending_count'=>count($pending),
    'starting_price'=>$starting,'source_currency'=>$currency,'source_price_valid_until'=>$plan['price_valid_to'],
    'rights_mode'=>$plan['policy']['media_rights_mode'],'rights_verified'=>false,
+   'media_rights_intake'=>$rights_intake,'rights_intake_is_publication_approval'=>false,
    'source_profile_id'=>$plan['source_profile']['source_profile_id']??'',
    'source_profile_digest'=>$plan['source_profile_digest']??'',
    'archetype_family'=>$plan['archetype_family']??'',

@@ -231,7 +231,7 @@ final class MAD4B_Media_Rights_Extraction_Intake_V1 {
   // Source fields can be stale in persistent object cache after external
   // import or transaction recovery. Read the authoritative exact meta row.
   global $wpdb;
-  $keys=['_mad4b_import_source_url','_mad4b_source_media_origin_v1'];
+  $keys=['_mad4b_import_source_url','_mad4b_source_media_origin_v1','_mad4b_transport_media_source'];
   $valid=[];
   foreach($keys as $key){
    $rows=$wpdb->get_col($wpdb->prepare("SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s LIMIT 2",$attachment_id,$key));
@@ -245,7 +245,7 @@ final class MAD4B_Media_Rights_Extraction_Intake_V1 {
   return $valid?reset($valid):'';
  }
  public static function changed_meta($meta_id,$object_id,$key,$value): void {
-  if (in_array((string)$key,['_wp_attached_file','_wp_attachment_metadata','_mad4b_verified_source_sha256','_mad4b_license_source_url','_mad4b_license','_mad4b_creator','_mad4b_import_source_url','_mad4b_remote_media_source_sha256','_mad4b_remote_media_manifest_sha256','_mad4b_remote_media_recovery_stage','_mad4b_media_operator_responsibility_v1','_mad4b_source_media_origin_v1','_mad4b_source_media_parent_url_v1','_mad4b_source_media_license_status_v1'],true)) {
+  if (in_array((string)$key,['_wp_attached_file','_wp_attachment_metadata','_mad4b_verified_source_sha256','_mad4b_license_source_url','_mad4b_license','_mad4b_creator','_mad4b_import_source_url','_mad4b_remote_media_source_sha256','_mad4b_remote_media_manifest_sha256','_mad4b_remote_media_recovery_stage','_mad4b_media_operator_responsibility_v1','_mad4b_source_media_origin_v1','_mad4b_source_media_parent_url_v1','_mad4b_source_media_license_status_v1','_mad4b_transport_media_source','_mad4b_transport_media_creator','_mad4b_transport_media_license','_mad4b_transport_media_license_url','_mad4b_transport_media_review_status'],true)) {
    self::schedule((int)$object_id);
   }
  }
@@ -294,6 +294,18 @@ final class MAD4B_Media_Rights_Extraction_Intake_V1 {
   try {
   // A reviewed, published image always wins over an unverified intake candidate.
   global $wpdb;$table=$factory->db->table();
+  $transport_source=(string)get_post_meta($attachment_id,'_mad4b_transport_media_source',true);
+  if ($transport_source!=='') {
+   $transport_author=(string)get_post_meta($attachment_id,'_mad4b_transport_media_creator',true);
+   $transport_license=(string)get_post_meta($attachment_id,'_mad4b_transport_media_license',true);
+   $transport_license_url=(string)get_post_meta($attachment_id,'_mad4b_transport_media_license_url',true);
+   if ($transport_author!=='' && $transport_license!=='' && $transport_license_url!=='') {
+    $exact=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE attachment_id=%d AND cct_status='publish' AND source_url=%s AND author=%s AND license_label=%s AND license_url=%s",
+     $attachment_id,$transport_source,$transport_author,$transport_license,$transport_license_url));
+    if ($exact===1) return ['status'=>'already_licensed_transport_attribution','attachment_id'=>$attachment_id];
+   }
+  }
+
   $published=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE source_sha256=%s AND cct_status=%s",$sha,'publish'));
   if ($published>0) return ['status'=>'already_licensed','attachment_id'=>$attachment_id];
   // A web-scaled WordPress image is a derivative of the preserved
