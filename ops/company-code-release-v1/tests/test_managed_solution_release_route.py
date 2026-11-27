@@ -1,5 +1,5 @@
 """The original release resolver admits only the first-party hook source."""
-import json,sys,unittest
+import json,sys,unittest,shutil
 from pathlib import Path
 from unittest.mock import patch
 BASE=Path(__file__).resolve().parents[3]
@@ -27,5 +27,74 @@ class ManagedSolutionReleaseRoute(unittest.TestCase):
             path='wp-content/plugins/'+recipe['plugin']+'/'+recipe['entry'].removeprefix(recipe['plugin']+'/')
             self.assertNotIn(path,allowed)
             self.assertFalse(release.permitted_target(path))
+
+class NativeSolutionTransaction(unittest.TestCase):
+    """Exercise the actual original transaction with fixture-only authority."""
+    def setUp(self):
+        import test_release as fixtures
+        self.f=fixtures.CodeReleaseTests()
+        self.f.setUp()
+        self.addCleanup(self.f.tearDown)
+        self.engine=fixtures.release
+        catalog=json.loads((BASE/'wp-content/plugins/mad4b-site-control-plane/config/managed-compatibility-solutions.json').read_text())
+        self.source=catalog['solutions']['jetsearch.ajax-search-context']['native_release_source']
+        self.rel='ops/company-code-release-v1/catalog/mad4b-release-components.json'
+        self.profile='wp-content/plugins/mad4b-platform/mad4b-portability.json'
+        for path in (self.rel,self.profile,'wp-content/plugins/mad4b-commerce/mad4b-portability.json',self.source):
+            dest=self.f.repo/path
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(BASE/path,dest)
+        self.target=self.f.site/self.source
+        self.target.parent.mkdir(parents=True,exist_ok=True)
+        self.before=b"<?php /* Previous native compatibility module fixture. */\n"
+        self.target.write_bytes(self.before)
+        self.target.chmod(0o640)
+        profile=self.f.site/self.profile
+        shutil.copyfile(BASE/self.profile,profile)
+        self.profile_before=profile.read_bytes()
+        # Vendor and other site-specific bytes must survive the native release.
+        self.vendor=self.f.site/'wp-content/plugins/jet-search/includes/compatibility/jet-engine/manager.php'
+        self.vendor.parent.mkdir(parents=True,exist_ok=True)
+        self.vendor.write_bytes(b'<?php /* unmodified vendor fixture */')
+        self.vendor_before=self.vendor.read_bytes()
+        fixtures.shell('git','-C',str(self.f.repo),'add','.')
+        fixtures.shell('git','-C',str(self.f.repo),'-c','user.name=Test','-c','user.email=test@example.invalid','commit','-qm','native solution fixture')
+        request=self.f.request
+        request['git_commit']=fixtures.shell('git','-C',str(self.f.repo),'rev-parse','HEAD')
+        request['files']=[{'source':self.source,'target':self.source,'expected_before_sha256':self.engine.digest(self.before)}]
+        self.f.policy['targets']['demo:staging']['release_catalog']=self.rel
+        self.f.plan=self.engine.make_plan(request,self.f.policy)
+
+    def test_native_release_and_signed_fixture_rollback(self):
+        self.assertEqual(self.f.plan['changed_count'],1)
+        self.assertEqual(self.f.plan['files'][0]['source_sha256'],self.engine.digest((BASE/self.source).read_bytes()))
+        result=self.f.authorized_apply()
+        self.assertEqual(result['state'],'APPLIED_VERIFIED',result)
+        self.assertEqual(self.target.read_bytes(),(BASE/self.source).read_bytes())
+        self.assertEqual(self.target.stat().st_mode&0o777,0o640)
+        self.assertEqual(self.vendor.read_bytes(),self.vendor_before)
+        self.assertEqual((self.f.site/self.profile).read_bytes(),self.profile_before)
+        self.assertFalse(result['original_313_receipt'])
+        rollback=self.f.signed_grant_with_nonce('rollback','native_solution_rollback_fixture')
+        result=self.engine.rollback_release(self.f.plan,self.f.policy,rollback,self.f.receipts,runtime_check=lambda p,c:None)
+        self.assertEqual(result['state'],'ROLLBACK_VERIFIED',result)
+        self.assertEqual(self.target.read_bytes(),self.before)
+        self.assertEqual(self.vendor.read_bytes(),self.vendor_before)
+
+    def test_native_failure_restores_exact_preimage(self):
+        def fail(_):
+            raise self.engine.Denied('FIXTURE_BEHAVIOR_ACCEPTANCE_FAILED')
+        result=self.f.authorized_apply(validator=fail)
+        self.assertEqual(result['state'],'ROLLED_BACK',result)
+        self.assertEqual(self.target.read_bytes(),self.before)
+        self.assertEqual(self.vendor.read_bytes(),self.vendor_before)
+
+    def test_vendor_target_not_admitted_even_in_static_fixture_allowlist(self):
+        rel=str(self.vendor.relative_to(self.f.site))
+        self.f.policy['targets']['demo:staging']['allowed_targets'].append(rel)
+        req=dict(self.f.request,files=[{'source':self.source,'target':rel,'expected_before_sha256':self.engine.digest(self.vendor_before)}])
+        with self.assertRaisesRegex(self.engine.Denied,'TARGET_FILE_NOT_ALLOWED'):
+            self.engine.make_plan(req,self.f.policy)
+        self.assertEqual(self.vendor.read_bytes(),self.vendor_before)
 
 if __name__=='__main__':unittest.main()
