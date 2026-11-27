@@ -147,3 +147,14 @@ foreach ( array( $op_b['capability_descriptor_bindings']['planner'], $auth_b, $s
 }
 
 echo "mad4b.canonical-capability-descriptor-consumers.runtime.v1: PASS\n";
+
+$registry = MAD4B_SCP_Capability_Descriptor_Registry::class;
+$check( null === $registry::native_principal_observation( 'seo/update-meta' ), 'Absent provider must not be inferred.' );
+require dirname( __DIR__ ) . '/includes/class-mad4b-scp-delegation-mode.php';
+foreach ( MAD4B_SCP_Delegation_Mode::native_write_abilities() as $native_name ) {
+    $observation = $registry::native_principal_observation( $native_name );
+    $check( is_array( $observation ) && false === $observation['authorizing'] && true === $observation['actor_and_operation_revalidation_required'], 'Native metadata cannot authorize.', $observation );
+    $check( $registry::describe( $native_name )['native_principal_observation'] === $observation, 'Descriptor must use original provider.' );
+}
+$check( null === $registry::native_principal_observation( 'fixture/unreviewed' ), 'Unknown ability must not be inferred.' );
+echo "native-principal descriptor observations: PASS\n";
