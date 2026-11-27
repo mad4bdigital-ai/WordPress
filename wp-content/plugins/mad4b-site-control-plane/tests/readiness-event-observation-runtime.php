@@ -1,6 +1,6 @@
 <?php
 define('ABSPATH',__DIR__.'/');define('ARRAY_A','ARRAY_A');
-class WP_Error{public function __construct(public $code,public $message='',public $data=[]){}}
+class WP_Error{public $code;public $message;public $data;public function __construct($code,$message='',$data=[]){$this->code=$code;$this->message=$message;$this->data=$data;}}
 function ck($ok,$label){if(!$ok)throw new RuntimeException($label);echo "PASS $label
 ";}
 function current_user_can($cap){return $GLOBALS['admin'];}

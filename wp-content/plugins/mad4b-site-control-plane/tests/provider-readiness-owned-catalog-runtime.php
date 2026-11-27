@@ -12,7 +12,7 @@ function get_option($key,$default=[]){return $default;}
 function sanitize_key($s){return preg_replace('/[^a-z0-9_-]/','',strtolower($s));}
 function wp_get_environment_type(){return 'production';}
 function is_wp_error($v){return $v instanceof WP_Error;}
-class WP_Error{public function __construct(public $code,public $message=''){}}
+class WP_Error{public $code;public $message;public function __construct($code,$message=''){$this->code=$code;$this->message=$message;}}
 class MAD4B_SCP_Policy{public static function can_read(){return false;}}
 class MAD4B_SCP_Admin_Remote_Parity{const ABILITY='fixture/parity';}
 class MAD4B_SCP_Capability_Descriptor_Registry{

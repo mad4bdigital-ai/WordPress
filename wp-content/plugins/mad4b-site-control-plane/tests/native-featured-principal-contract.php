@@ -14,7 +14,7 @@ function wp_attachment_is_image($id){return $id===12&&$GLOBALS['image'];}
 function get_post_thumbnail_id($id){return $GLOBALS['thumbnail'];}
 function esc_sql($v){return $v;}
 function is_wp_error($v){return $v instanceof WP_Error;}
-class WP_Error{function __construct(public $code,public $message=''){}}
+class WP_Error{public $code;public $message;function __construct($code,$message=''){$this->code=$code;$this->message=$message;}}
 class WP_CLI{static function get_config($n){return $GLOBALS['cli'];}}
 class MAD4B_SCP_Site_Profile{
  static function origin_enrolled(){return true;}
