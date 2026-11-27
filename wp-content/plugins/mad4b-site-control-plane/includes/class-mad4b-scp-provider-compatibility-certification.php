@@ -414,6 +414,26 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
             else $classification='CERTIFIED';
         }
         if($review_bound&&!self::review_descriptor_matches($provider,$ability_selector,$input['expected_descriptor_sha256']))return self::blocked_selector('qualification_review_descriptor_changed_or_unverified',$provider);
+        // A matching review key groups technical work only; it is not a receipt,
+        // proof of complete dependencies, or permission to execute on another site.
+        $review_candidates = array();
+        $artifact_digest = $assessment['artifact']['runtime_artifact_fingerprint'] ?? '';
+        $structure_digest = $assessment['structural_fingerprint'] ?? '';
+        foreach ($steps as $step) {
+            $id = $step['capability_id'];
+            if (!in_array($step['action'],array('run_behavioral_and_rollback_probe','run_behavioral_probe_and_owner_review'),true)) continue;
+            $digest = $selected[$id]['capability_contract_digest'] ?? '';
+            if (!is_string($artifact_digest) || !preg_match('/^[a-f0-9]{64}$/D',$artifact_digest)
+                || !is_string($structure_digest) || !preg_match('/^[a-f0-9]{64}$/D',$structure_digest)
+                || !is_string($digest) || !preg_match('/^[a-f0-9]{64}$/D',$digest)) continue;
+            $identity = array('provider_id'=>$provider,'capability_id'=>$id,
+                'artifact_fingerprint'=>$artifact_digest,'structural_fingerprint'=>$structure_digest,
+                'capability_contract_digest'=>$digest,'ability'=>$ability_selector,'action'=>$step['action']);
+            $review_candidates[$id] = $identity + array(
+                'review_key'=>self::stable_digest($identity),'technical_review_only'=>true,
+                'site_verification_required'=>true,'certification_reuse_authorized'=>false,'authorizing'=>false);
+        }
+
 		return array(
 			'contract' => 'mad4b.provider-recertification-plan.v1',
 			'provider_id' => $provider,
@@ -429,6 +449,7 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
             'review_descriptor_sha256'=>$review_bound?$input['expected_descriptor_sha256']:'',
             'reused_current_certification'=>$reused,
             'reused_count'=>count($reused),
+            'technical_review_candidates'=>$review_candidates,
 			'owner_review_required' => $owner_review,
 			'orchestration' => array(
 				'contract' => 'mad4b.provider-recertification-orchestration.v1',

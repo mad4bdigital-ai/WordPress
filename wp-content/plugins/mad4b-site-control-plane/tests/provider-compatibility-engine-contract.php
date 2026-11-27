@@ -136,6 +136,16 @@ expect_same('mad4b/provider-mcp-mount-plan',$plan['orchestration']['mount_plan_a
 expect_same(true,$plan['orchestration']['reassess_after_receipt'],'accepted behavioral receipts must trigger reassessment semantics');
 expect_same(false,$plan['orchestration']['authorizing'],'recertification orchestration must remain non-authorizing');
 
+$candidate=$plan['technical_review_candidates']['post_meta.bounded-write'];
+expect_true((bool)preg_match('/^[a-f0-9]{64}$/D',$candidate['review_key']),'pending technical review has a stable grouping identity');
+expect_same(false,$candidate['certification_reuse_authorized'],'grouping cannot transfer certification');
+expect_same(true,$candidate['site_verification_required'],'grouping preserves local verification');
+expect_same(false,$candidate['authorizing'],'grouping cannot grant authority');
+$again=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine'));
+expect_same($candidate,$again['technical_review_candidates']['post_meta.bounded-write'],'equivalent technical review is deterministic');
+$single=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/update-post-meta'));
+expect_true($candidate['review_key']!==$single['technical_review_candidates']['post_meta.bounded-write']['review_key'],'different review scope is not merged');
+
 $scoped=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(array('provider_id'=>'jetengine','ability'=>'jetengine/get-post-meta'));
 expect_same(array('post_meta.read'),$scoped['selected_capability_ids'],'exact read selector excludes unrelated write recertification');
 expect_same('AUTO_CERTIFIABLE_READ_COMPATIBILITY',$scoped['classification'],'read scope keeps compatible classification despite write drift');
@@ -167,6 +177,7 @@ $reuse=MAD4B_SCP_Provider_Compatibility_Certification::recertification_plan(arra
 expect_same(1,$reuse['reused_count'],'exact current write certification is reused');
 expect_same(false,$reuse['reused_current_certification']['post_meta.bounded-write']['repeat_probe_required'],'no redundant behavioral probe for valid exact baseline');
 expect_same(array(),$reuse['steps'],'no unrelated capability work on eligible target');
+expect_same(array(),$reuse['technical_review_candidates'],'already eligible target does not create new review work');
 expect_same(false,$reuse['authorizing'],'reuse never grants execution');
 MAD4B_SCP_Provider_Contracts::$exact=false;
 MAD4B_SCP_Provider_Compatibility_Certification::clear_request_cache();
