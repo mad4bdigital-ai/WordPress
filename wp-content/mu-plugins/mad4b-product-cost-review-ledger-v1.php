@@ -260,7 +260,7 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
             if(class_exists('MAD4B_Package_Supplier_Admission_V1',false)&&
                current_user_can('manage_woocommerce')){
                 $review=MAD4B_Package_Supplier_Admission_V1::inspect(
-                    $id,$date,$currency,$adults,$children,$infants);
+                    $id,$date,$currency,$adults,$children,$infants,$tier);
                 if(!is_wp_error($review)){
                     $nativeRows=[];
                     foreach((array)($review['accommodation']['stages']??[]) as $r){
@@ -268,7 +268,8 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
                             'supplier_cost_receipt_qualified'=>$r['supplier_cost_receipt_qualified']??false,
                             'receipt_blockers'=>array_slice((array)($r['receipt_blockers']??[]),0,12),
                             'service_date'=>$r['service_date']??null,
-                            'last_service_date'=>$r['last_service_date']??null];
+                            'last_service_date'=>$r['last_service_date']??null,
+                            'native_receipt_readback'=>$r['native_receipt_readback']??null];
                         if(($r['supplier_cost_receipt_qualified']??false)===true)
                             $summary['native_signed_receipts_qualified']++;
                     }

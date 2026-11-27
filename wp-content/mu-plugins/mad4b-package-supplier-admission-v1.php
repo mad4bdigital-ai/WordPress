@@ -288,8 +288,16 @@ final class MAD4B_Package_Supplier_Admission_V1 {
             return ['status'=>$preview['unchanged']?'unchanged':'receipt_recorded','tour_id'=>$tour,'stage_key'=>$stageKey,'service_date'=>$preview['service_date'],'cohort'=>$preview['cohort'],'receipt_sha256'=>$preview['receipt_sha256'],'receipt_verified'=>true,'commercially_approved'=>false,'checkout_ready'=>false];
         }finally{delete_option($lock);}
     }
+    /** Reuse native intake verification for an already persisted receipt, without issuing or writing. */
+    public static function verifiedReceiptReadback(int $tour,int $tier,string $departure,string $stageKey,array $receipt):array|WP_Error {
+        if($tier<1)return new WP_Error('stay_receipt_tier_required');
+        $review=self::receiptIntakePreview($tour,$tier,$departure,$stageKey,$receipt);
+        if(is_wp_error($review))return $review;
+        if(($review['unchanged']??false)!==true||($review['receipt_verified']??false)!==true)return new WP_Error('stay_receipt_not_persisted');
+        return ['receipt_verified'=>true,'stage_key'=>$stageKey,'service_date'=>$review['service_date'],'cohort'=>$review['cohort'],'currency'=>$receipt['currency'],'basis'=>$receipt['basis'],'unit_cost_minor'=>$receipt['cost_minor'],'receipt_sha256'=>$review['receipt_sha256'],'verification_sha256'=>$review['verification_sha256'],'commercially_approved'=>false,'checkout_ready'=>false];
+    }
     public static function inspect(int $tour,string $date,string $currency='EGP',
-        int $adults=2,int $children=0,int $infants=0):array|WP_Error {
+        int $adults=2,int $children=0,int $infants=0,int $tier=0):array|WP_Error {
         if(!current_user_can('commerce_manage_pricing')||
             !current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour))
             return new WP_Error('package_admission_forbidden');
@@ -367,6 +375,21 @@ final class MAD4B_Package_Supplier_Admission_V1 {
             $verification=class_exists('MAD4B_Package_Cost_Receipt_Gate_V1',false)
                 ?MAD4B_Package_Cost_Receipt_Gate_V1::validate($receipt,$context)
                 :['qualified'=>false,'blockers'=>['cost_receipt_validator_missing']];
+            $nativeReadback=null;
+            // A scoped signed receipt must use the same full context as the original intake.
+            // Do not compare its source currency to the display currency or imply FX approval.
+            if(is_array($receipt)&&isset($receipt['commercial_approval'])){
+                $nativeReadback=self::verifiedReceiptReadback($tour,$tier,$date,(string)($stage['stage_key']??''),$receipt);
+                if(is_wp_error($nativeReadback)){
+                    $details=$nativeReadback->get_error_data();
+                    $verification=['qualified'=>false,'blockers'=>array_values(array_unique(array_merge([$nativeReadback->get_error_code()],is_array($details)?(array)($details['blockers']??[]):[])))];
+                    $nativeReadback=null;
+                }else{
+                    $verification=['qualified'=>true,'blockers'=>[]];
+                    // The native assignment already verified the exact sailing or rail sector.
+                    $hasSelection=true;
+                }
+            }
             $supplierMatches=class_exists('MAD4B_Package_Company_Supplier_V1',false)
                 && MAD4B_Package_Company_Supplier_V1::receiptIdentityMatches($receipt,$supplier);
             $approved=$hasSelection && ($verification['qualified']??false)===true
@@ -394,6 +417,7 @@ final class MAD4B_Package_Supplier_Admission_V1 {
                 'supplier_receipt_identity_matches'=>$supplierMatches,
                 'supplier_cost_receipt_qualified'=>$approved,
                 'receipt_blockers'=>$verification['blockers']??['validator_missing'],
+                'native_receipt_readback'=>$nativeReadback,
                 'service_date'=>$context['service_date'],
                 'last_service_date'=>$context['last_service_date'],
                 'commercial_stage_approved'=>false,
