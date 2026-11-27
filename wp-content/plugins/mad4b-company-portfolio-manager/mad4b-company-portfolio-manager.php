@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Company Management
  * Description: Company management add-on for MAD4B Control Plane; delegates capabilities and execution to the existing Core.
- * Version: 0.4.4
+ * Version: 0.4.5
  * Requires PHP: 8.0
  * Requires Plugins: mad4b-site-control-plane
  */
