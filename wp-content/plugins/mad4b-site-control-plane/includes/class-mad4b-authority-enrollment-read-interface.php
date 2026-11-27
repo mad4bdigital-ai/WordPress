@@ -25,6 +25,16 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
         $p=MAD4B_Host_V3_Owner_Console::view_permission();
         return $p===true || is_wp_error($p) ? $p : new WP_Error('original_enrollment_permission_denied','Original review permission denied.',array('status'=>403));
     }
+    public static function authority_mode_review(){
+        $principal = class_exists('MAD4B_SCP_Delegation_Mode',false) ? MAD4B_SCP_Delegation_Mode::selected_mode() : null;
+        return array('contract'=>'mad4b.authority-mode-review.v1','observed_mcp_principal_mode'=>$principal,
+            'current_host_policy_unchanged'=>true,'modes'=>array(
+                array('id'=>'independent','state'=>'EXISTING_HOST_AUTHORITY'),
+                array('id'=>'wordpress_native','state'=>'DESIGN_REVIEW_ONLY'),
+                array('id'=>'hybrid','state'=>'DESIGN_REVIEW_ONLY')),
+            'protected_host_operations_use_original_policy'=>true,'automatic_fallback'=>false,
+            'activation_supported'=>false,'authorization_conferred'=>false,'dispatch_attempted'=>false);
+    }
     public static function read($input=array()){
         $p=self::permission();if($p!==true)return $p;
         if(!is_array($input) || $input!==array())return new WP_Error('exact_local_scope_only','No target override is accepted.',array('status'=>422));
@@ -41,7 +51,7 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
         return array('contract'=>'mad4b.authority-enrollment-read-interface.v1','company'=>$s['company'],'environment'=>$s['environment'],'site_uuid'=>$s['site_uuid'],'read_only'=>true,'original_review_plan_sha256'=>$r['plan_sha256'],'original318_reported_state'=>$s['current']['state']??'UNKNOWN','root_offer_reported_by_original_reader'=>$offer,'exact_offer_binding_verified_by_interface'=>false,'next_step'=>$offer?'VERIFY_EXACT_ORIGINAL_OFFER_AND_REVIEW_RECEIVER':'CHECK_CENTRAL_OWNER_REGISTRATION','operator_action'=>$offer
             ? 'Verify the existing signed offer against this exact plan and its original approval receiver.'
             : 'On the enrolled central host, run the registrar register action with --operation owner.identity.enroll. It reuses the active owner or verifies a signed first registration from the fixed issuer intake.',
-            'review_scope'=>'EXISTING_ORIGINAL_HOST_REVIEW','foundational_owner_registration_verified_by_interface'=>false,'approval_receiver_verified_by_interface'=>false,'request_user_approval_now'=>false,'responsibility'=>'technical_operator','standing_write_reported_by_original_reader'=>($s['standing_write_enabled']??null)===true,'approval_issued'=>false,'enrollment_issued'=>false,'write_authorized_by_interface'=>false,'dispatch_attempted'=>false);
+            'review_scope'=>'EXISTING_ORIGINAL_HOST_REVIEW','authority_mode_review'=>self::authority_mode_review(),'foundational_owner_registration_verified_by_interface'=>false,'approval_receiver_verified_by_interface'=>false,'request_user_approval_now'=>false,'responsibility'=>'technical_operator','standing_write_reported_by_original_reader'=>($s['standing_write_enabled']??null)===true,'approval_issued'=>false,'enrollment_issued'=>false,'write_authorized_by_interface'=>false,'dispatch_attempted'=>false);
     }
     public static function delegation_preview($input=array()){
         $r=self::read($input);if(is_wp_error($r))return $r;
@@ -136,6 +146,11 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
             array('Revocation & Recovery','Not verified by this interface','Technical operator','Verify the original revocation and recovery providers.','Owner decision through an authorized receiver when applicable.'),
         );
     }
+    private static function mode_review_panel(array $review){
+        echo '<section class="notice notice-info inline" aria-label="Authority mode review"><h2>Authority Mode — policy review</h2><p>Host authorization remains unchanged. WordPress principal selection is not host authority.</p><table class="widefat striped"><thead><tr><th>Mode</th><th>Readiness</th></tr></thead><tbody>';
+        foreach($review['modes'] as $mode)echo '<tr><th scope="row">'.esc_html($mode['id']).'</th><td>'.esc_html($mode['state']).'</td></tr>';
+        echo '</tbody></table><p>Observed MCP principal mode: '.esc_html($review['observed_mcp_principal_mode']??'Unavailable').'. No mode activation or automatic fallback is available here.</p></section>';
+    }
     private static function lifecycle_panel(array $r,$draft){
         echo '<section class="notice notice-info" aria-labelledby="mad4b-lifecycle-title"><h2 id="mad4b-lifecycle-title">Authority lifecycle — readiness and responsibilities</h2>';
         echo '<p><strong>Owner action:</strong> no new approval request is verified by this interface. The technical operator must establish the applicable receiver. The table is read-only and does not replace original approval controls.</p>';
@@ -158,7 +173,7 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
             return;
         }
         echo '<section class="notice notice-info" aria-label="Authority enrollment status"><p><strong>Authority Enrollment — Read-only</strong> · '.esc_html($r['next_step']).'</p><p>Original318: '.esc_html($r['original318_reported_state']).' · Signed Root offer: '.($r['root_offer_reported_by_original_reader']?'reported; exact review binding not verified here':'not reported').'. No authority is issued by this interface.</p><p>Central WordPress: review and status only. VPS Root: technical maintenance and authorized recovery. Foundational registration and its approval receiver are not verified by this interface. Do not treat a recorded review as Global Owner registration or active standing Write.</p></section>';
-        $draft=self::delegation_from_read($r);if(self::permission()!==true){self::finish_diagnostics();return;}self::lifecycle_panel($r,$draft);if(!is_wp_error($draft))echo '<section class="notice notice-info"><p><strong>Delegation review preview — not approval</strong></p><p>'.esc_html($draft['statement']).'</p><p>'.($draft['review_already_recorded']?'Review already recorded; do not repeat it.':'Technical operator: verify the applicable original review receiver before requesting any owner action.').' This preview is not a signed intent.</p></section>';
+        $draft=self::delegation_from_read($r);if(self::permission()!==true){self::finish_diagnostics();return;}self::mode_review_panel($r['authority_mode_review']);self::lifecycle_panel($r,$draft);if(!is_wp_error($draft))echo '<section class="notice notice-info"><p><strong>Delegation review preview — not approval</strong></p><p>'.esc_html($draft['statement']).'</p><p>'.($draft['review_already_recorded']?'Review already recorded; do not repeat it.':'Technical operator: verify the applicable original review receiver before requesting any owner action.').' This preview is not a signed intent.</p></section>';
         self::finish_diagnostics();
     }
     private static function finish_diagnostics(){
