@@ -551,7 +551,18 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
         if(!is_string($nonce)||!wp_verify_nonce($nonce,'mad4b_receipt_review_'.$id))return new WP_Error('cost_receipt_review_nonce_invalid');
         if(!in_array($action,['prepare_request','preview_signed','apply_signed'],true)||!is_string($raw)||strlen($raw)>65536||!is_string($tier)||!preg_match('/^[1-9][0-9]*$/D',$tier)||!is_string($date)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)||!is_string($stage)||!preg_match('/^[a-z0-9_-]{1,80}$/D',$stage))return new WP_Error('cost_receipt_review_input_invalid');
         $tid=filter_var($tier,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$receipt=json_decode($raw,true,32);
-        if(!$tid||json_last_error()!==JSON_ERROR_NONE||!is_array($receipt)||array_is_list($receipt)||($receipt['tour_id']??null)!==$id||((!in_array($receipt['contract']??null,['mad4b.package-coverage-review.v1','mad4b.package-fx-review.v1','mad4b.package-occupancy-preview-request.v1','mad4b.package-market-preview-request.v1'],true))&&($receipt['stage_key']??null)!==$stage))return new WP_Error('cost_receipt_review_input_invalid');
+        if(!$tid||json_last_error()!==JSON_ERROR_NONE||!is_array($receipt)||array_is_list($receipt)||($receipt['tour_id']??null)!==$id||((!in_array($receipt['contract']??null,['mad4b.package-coverage-review.v1','mad4b.package-fx-review.v1','mad4b.package-occupancy-preview-request.v1','mad4b.package-market-preview-request.v1','mad4b.package-scoped-price-review.v1'],true))&&($receipt['stage_key']??null)!==$stage))return new WP_Error('cost_receipt_review_input_invalid');
+        if(($receipt['contract']??null)==='mad4b.package-scoped-price-review.v1'){
+            if($stage!=='package-scoped-price'||!is_string($receipt['nationality']??null))return new WP_Error('cost_scoped_price_review_input_invalid');
+            $g=MAD4B_Generic_Cost_Composition_V1::class;
+            if(!is_callable([$g,'packageScopedPriceReview']))return new WP_Error('cost_scoped_price_review_provider_missing');
+            if($action==='prepare_request')return $g::packageScopedPriceReview($id,$tid,$date,$receipt,true);
+            $args=[$id,$tid,$date,0,$receipt['nationality'],0,null,null,null,$receipt];
+            if($action==='preview_signed')return $g::packageCoverageIntakePreview(...$args);
+            $expected=$input['receipt_preview_sha256']??null;
+            if(!is_string($expected)||!preg_match('/^[a-f0-9]{64}$/D',$expected))return new WP_Error('cost_receipt_review_preview_required');
+            return $g::packageCoverageIntakeApply(...array_merge($args,[$expected]));
+        }
         if(($receipt['contract']??null)==='mad4b.package-market-preview-request.v1'){
             if($stage!=='package-market'||$action!=='prepare_request'||array_diff(array_keys($receipt),['contract','tour_id','nationality','target_currency','scenarios','market_profile_id','market_rate_id'])||!is_string($receipt['nationality']??null)||!is_string($receipt['target_currency']??null)||!is_array($receipt['scenarios']??null)||!is_string($receipt['market_profile_id']??null)||!array_key_exists('market_rate_id',$receipt)||($receipt['market_rate_id']!==null&&!is_int($receipt['market_rate_id'])))return new WP_Error('cost_market_preview_input_invalid');
             $g=MAD4B_Generic_Cost_Composition_V1::class;if(!is_callable([$g,'packageMarketComposition']))return new WP_Error('cost_market_preview_provider_missing');
@@ -613,7 +624,7 @@ final class MAD4B_Product_Cost_Review_Ledger_V1 {
         $stages=$owner::sourceStages($id,get_post_meta($id,$guard::SOURCE,true),get_post_meta($id,$owner::LINK_META,true));
         if(is_wp_error($stages)){echo '<p>'.esc_html($stages->get_error_code()).'</p>';return;}
         $result=null;if($submitted){$result=self::receiptReviewRequest($id,$submitted);if(is_wp_error($result))echo '<div class="notice notice-error"><p>'.esc_html($result->get_error_code()).'</p></div>';else echo '<h3>Original provider result</h3><textarea readonly rows="12" style="width:100%;max-width:1000px">'.esc_textarea(wp_json_encode($result,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)).'</textarea>';}
-        $preview=is_array($result)&&in_array($result['contract']??null,['mad4b.supplier-receipt-intake-preview.v1','mad4b.road-receipt-intake-preview.v1','mad4b.entrance-receipt-intake-preview.v1','mad4b.package-coverage-intake-preview.v1','mad4b.package-fx-intake-preview.v1'],true)&&($submitted['receipt_operation']??null)==='preview_signed'&&(($result['receipt_verified']??false)===true||($result['whole_itinerary_cost_coverage_certified']??false)===true||($result['commercial_fx_verified']??false)===true);
+        $preview=is_array($result)&&in_array($result['contract']??null,['mad4b.supplier-receipt-intake-preview.v1','mad4b.road-receipt-intake-preview.v1','mad4b.entrance-receipt-intake-preview.v1','mad4b.package-coverage-intake-preview.v1','mad4b.package-fx-intake-preview.v1','mad4b.package-scoped-price-intake-preview.v1'],true)&&($submitted['receipt_operation']??null)==='preview_signed'&&(($result['receipt_verified']??false)===true||($result['whole_itinerary_cost_coverage_certified']??false)===true||($result['commercial_fx_verified']??false)===true||($result['scoped_price_approved']??false)===true);
         $str=static fn($k,$default='')=>is_string($submitted[$k]??null)?$submitted[$k]:$default;
         echo '<form method="post" action="'.esc_url(self::link($id)).'">';wp_nonce_field('mad4b_receipt_review_'.$id,'receipt_review_nonce');
         echo '<p><label>Departure <input type="date" required name="receipt_departure" value="'.esc_attr($str('receipt_departure',(string)($options['date']??''))).'"></label> ';

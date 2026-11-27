@@ -1042,6 +1042,33 @@ $fixtureWooSettings['booking_experience_market_price_rules_v1']=[$rule];
 $form=['receipt_operation'=>'prepare_request','receipt_review_nonce'=>'fixture:mad4b_receipt_review_70','receipt_tier_id'=>'90','receipt_departure'=>'2026-12-12','receipt_stage_key'=>'package-market','receipt_json'=>wp_json_encode(['contract'=>'mad4b.package-market-preview-request.v1','tour_id'=>70,'nationality'=>'US','target_currency'=>'USD','scenarios'=>$scenarios,'market_profile_id'=>'us-en','market_rate_id'=>null])];
 $r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['market_candidate_sha256']===$m['market_candidate_sha256'],'existing ledger routes market review');
 $form['receipt_operation']='apply_signed';ck(is_wp_error($ledger::receiptReviewRequest(70,$form))&&$intakeWrites===$count,'market review cannot be written as signed price');
+
+// Scoped price approval signs original market, financial and tax evidence together.
+$priceStatement=['contract'=>'mad4b.package-scoped-price-review.v1','tour_id'=>70,'package_id'=>90,'departure'=>'2026-12-12','nationality'=>'US','target_currency'=>'USD','scenarios'=>$scenarios,'market_profile_id'=>'us-en','market_rate_id'=>null,'market_candidate_sha256'=>$m['market_candidate_sha256'],'tax_configuration_sha256'=>$m['occupancy_candidate']['tax_configuration_sha256'],'tax_treatment'=>'standard_taxable_net_exclusive_shop_base','tax_document_ref'=>'fixture:tax-treatment','tax_document_sha256'=>str_repeat('d',64),'approval_ref'=>'fixture:scoped-commercial-price'];
+$before=$meta;$count=$intakeWrites;
+$req=$generic::packageScopedPriceReview(70,90,'2026-12-12',$priceStatement,true);
+if(is_wp_error($req))echo 'SCOPED PRICE ERROR '.$req->get_error_code().PHP_EOL;
+ck(is_array($req)&&$req['amount']==='48.00'&&!$req['scoped_price_approved']&&$meta===$before,'scoped price request binds exact three-cohort candidate and tax review without write');
+ck(is_wp_error($generic::packageScopedPriceReview(70,90,'2026-12-12',$priceStatement)),'unsigned candidate cannot become commercial scoped price');
+$env=$req['envelope'];$signedPrice=$priceStatement;$signedPrice['commercial_approval']=$env['proof']+['signature_b64'=>base64_encode(sodium_crypto_sign_detached($env['message'],$sk))];
+$r=$generic::packageScopedPriceReview(70,90,'2026-12-12',$signedPrice);
+ck(is_array($r)&&$r['scoped_price_approved']&&$r['tax_policy_verified']&&$r['tax_scope']==='reviewed_shop_base_standard_only'&&!$r['rate_generation_ready']&&!$r['checkout_ready'],'signed exact nationality price and tax scenario approved, not generation or checkout');
+ck($r['net_person_minor']===['single'=>5334,'double'=>4800,'triple'=>4623]&&count($r['cohort_evidence'])===3,'signed scoped price retains independent cohort evidence and native net values');
+ck(is_wp_error($rp::approvedPackagePrice($r,70,90,$w,$sr,$cp)),'scope-specific approval cannot enter unscoped Rate Planner contract');
+foreach(['tax_treatment'=>'tax_exempt','tax_document_sha256'=>'bad','market_candidate_sha256'=>str_repeat('0',64),'tax_configuration_sha256'=>str_repeat('0',64),'nationality'=>'EG','target_currency'=>'EUR','departure'=>'2026-12-13'] as $k=>$v)ck(is_wp_error($generic::packageScopedPriceReview(70,90,'2026-12-12',array_replace($priceStatement,[$k=>$v]),true)),'scoped price rejects invalid '.$k);
+$bad=$signedPrice;$bad['approval_ref']='changed';ck(is_wp_error($generic::packageScopedPriceReview(70,90,'2026-12-12',$bad)),'altered commercial review signature rejected');
+ck(is_wp_error($generic::verifiedPackageScopedPriceReadback(70,90,'2026-12-12','US','USD','us-en')),'unpersisted scoped approval not accepted as stored evidence');
+$form=['receipt_operation'=>'prepare_request','receipt_review_nonce'=>'fixture:mad4b_receipt_review_70','receipt_tier_id'=>'90','receipt_departure'=>'2026-12-12','receipt_stage_key'=>'package-scoped-price','receipt_json'=>wp_json_encode($priceStatement)];
+$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&!$r['scoped_price_approved'],'original ledger routes scoped commercial signing request');
+$form['receipt_operation']='preview_signed';$form['receipt_json']=wp_json_encode($signedPrice);$v=$ledger::receiptReviewRequest(70,$form);ck(is_array($v)&&$v['contract']==='mad4b.package-scoped-price-intake-preview.v1'&&!$v['saved']&&$intakeWrites===$count,'shared intake preview read-only');
+$form['receipt_operation']='apply_signed';$form['receipt_preview_sha256']=str_repeat('0',64);ck(is_wp_error($ledger::receiptReviewRequest(70,$form))&&$intakeWrites===$count,'stale scoped price preview blocked');
+$form['receipt_preview_sha256']=$v['preview_sha256'];$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['status']==='scoped_price_recorded'&&$intakeWrites===$count+1,'scoped commercial price persisted through original writer');
+$r=$generic::verifiedPackageScopedPriceReadback(70,90,'2026-12-12','US','USD','us-en');ck(is_array($r)&&$r['saved']&&$r['scoped_price_approved']&&!$r['rate_generation_ready'],'stored scoped price revalidated');
+$form['receipt_operation']='preview_signed';$v=$ledger::receiptReviewRequest(70,$form);$form['receipt_operation']='apply_signed';$form['receipt_preview_sha256']=$v['preview_sha256'];$r=$ledger::receiptReviewRequest(70,$form);ck(is_array($r)&&$r['status']==='unchanged'&&$intakeWrites===$count+1,'scoped price replay idempotent');
+$taxRates=[1=>['rate'=>'10.0000','compound'=>'no']];ck(is_wp_error($generic::verifiedPackageScopedPriceReadback(70,90,'2026-12-12','US','USD','us-en')),'native tax drift invalidates persisted price');$taxRates=[1=>['rate'=>'14.0000','compound'=>'no']];
+$profitRules[0]['values']['percent']=26;ck(is_wp_error($generic::verifiedPackageScopedPriceReadback(70,90,'2026-12-12','US','USD','us-en')),'native profit drift invalidates persisted price');$profitRules[0]['values']['percent']=25;
+$fixtureWooSettings['booking_experience_market_price_rules_v1']=[array_replace($rule,['percent'=>90])];ck(is_wp_error($generic::verifiedPackageScopedPriceReadback(70,90,'2026-12-12','US','USD','us-en')),'market adjustment invalidates persisted price');$fixtureWooSettings['booking_experience_market_price_rules_v1']=[$rule];
+ck(is_wp_error($generic::verifiedPackageScopedPriceReadback(70,90,'2026-12-12','EG','USD','us-en')),'stored approval never inherited by different nationality');
 unset($fixtureItineraryHash,$guideCostFixture,$fixtureWooSettings,$fixtureMarkets);
 
 

@@ -667,6 +667,10 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   return '_mad4b_package_coverage_review_v1_'.hash('sha256',wp_json_encode([$tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides]));
  }
  private static function packageEvidenceReview(int $tour,int $tier,string $departure,int $adults,string $nationality,int $tourRate,?int $bags,?int $language,?int $guides,array $statement):array|WP_Error {
+  if(($statement['contract']??null)==='mad4b.package-scoped-price-review.v1'){
+   if($adults!==0||$tourRate!==0||$bags!==null||$language!==null||$guides!==null||($statement['nationality']??null)!==$nationality)return new WP_Error('package_scoped_price_intake_scope_invalid');
+   return self::packageScopedPriceReview($tour,$tier,$departure,$statement);
+  }
   return ($statement['contract']??null)==='mad4b.package-fx-review.v1'?self::packageFxReview($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides,$statement):self::packageCoverageReview($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides,$statement);
  }
  private static function fxSlot(int $tour,int $tier,string $departure,int $adults,string $nationality,int $tourRate,?int $bags,?int $language,?int $guides,string $target):string {
@@ -675,12 +679,13 @@ final class MAD4B_Generic_Cost_Composition_V1 {
  private static function coverageIntakePlan(int $tour,int $tier,string $departure,int $adults,string $nationality,int $tourRate,?int $bags,?int $language,?int $guides,array $statement):array|WP_Error {
   $review=self::packageEvidenceReview($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides,$statement);if(is_wp_error($review))return $review;
   $isFx=($statement['contract']??null)==='mad4b.package-fx-review.v1';
-  $slot=$isFx?self::fxSlot($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides,$statement['target_currency']):self::coverageSlot($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides);
+  $isPrice=($statement['contract']??null)==='mad4b.package-scoped-price-review.v1';
+  $slot=$isPrice?self::scopedPriceSlot($tour,$tier,$departure,$statement['nationality'],$statement['target_currency'],$statement['market_profile_id']):($isFx?self::fxSlot($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides,$statement['target_currency']):self::coverageSlot($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides));
   $previous=get_post_meta($tour,$slot,false);
   if(!is_array($previous)||count($previous)>1||($previous&&!is_array($previous[0])))return new WP_Error('package_coverage_slot_conflict');
   $unchanged=$previous===[$statement];
   if($previous&&!$unchanged&&!is_wp_error(self::packageEvidenceReview($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides,$previous[0])))return new WP_Error('package_coverage_active_conflict');
-  $preview=array_replace($review,['contract'=>$isFx?'mad4b.package-fx-intake-preview.v1':'mad4b.package-coverage-intake-preview.v1','saved'=>false,'unchanged'=>$unchanged,'replacement_required'=>(bool)$previous&&!$unchanged,'slot_sha256'=>hash('sha256',wp_json_encode([$slot,$previous]))]);
+  $preview=array_replace($review,['contract'=>$isPrice?'mad4b.package-scoped-price-intake-preview.v1':($isFx?'mad4b.package-fx-intake-preview.v1':'mad4b.package-coverage-intake-preview.v1'),'saved'=>false,'unchanged'=>$unchanged,'replacement_required'=>(bool)$previous&&!$unchanged,'slot_sha256'=>hash('sha256',wp_json_encode([$slot,$previous]))]);
   $preview['preview_sha256']=hash('sha256',wp_json_encode($preview));
   return ['preview'=>$preview,'slot'=>$slot,'previous'=>$previous];
  }
@@ -701,7 +706,7 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    }
    $read=self::packageCoverageIntakePreview($tour,$tier,$departure,$adults,$nationality,$tourRate,$bags,$language,$guides,$statement);
    if(is_wp_error($read)||!$read['unchanged'])return new WP_Error('package_coverage_postwrite_revalidation_failed');
-   $prefix=($statement['contract']??null)==='mad4b.package-fx-review.v1'?'fx':'coverage';
+   $prefix=match($statement['contract']??null){'mad4b.package-scoped-price-review.v1'=>'scoped_price','mad4b.package-fx-review.v1'=>'fx',default=>'coverage'};
    return array_replace($v,['saved'=>true,'status'=>$v['unchanged']?'unchanged':($v['replacement_required']?$prefix.'_replaced':$prefix.'_recorded')]);
   }finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
  }
@@ -868,6 +873,49 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   }
   $out=['contract'=>'mad4b.package-market-price-candidate.v1','tour_id'=>$tour,'package_id'=>$tier,'departure'=>$departure,'nationality'=>$nationality,'currency'=>$target,'market_profile_id'=>$profile,'market_rate_id'=>$marketRate,'occupancy_candidate'=>$candidate,'market_cohorts'=>$reviews,'market_policy_matches'=>true,'nationality_scenario_verified'=>true,'actual_passports_verified'=>false,'nationality_scope_verified'=>false,'blockers'=>['commercial_tax_scope_approval_required','native_booking_market_scope_enforcement_required','signed_approved_price_provider_required'],'approved_price'=>null,'rate_generation_ready'=>false,'checkout_ready'=>false];
   $out['market_candidate_sha256']=hash('sha256',wp_json_encode($out));return $out;
+ }
+ /** Signed commercial acceptance of an exact market/occupancy candidate.
+  * Base tax treatment is explicitly reviewed, not inferred from tax settings.
+  * Never return the unscoped Rate Planner approval contract from this method.
+  */
+ static function packageScopedPriceReview(int $tour,int $tier,string $departure,array $statement,bool $request=false):array|WP_Error {
+  $allowed=['contract','tour_id','package_id','departure','nationality','target_currency','scenarios','market_profile_id','market_rate_id','market_candidate_sha256','tax_configuration_sha256','tax_treatment','tax_document_ref','tax_document_sha256','approval_ref','commercial_approval'];
+  if(array_diff(array_keys($statement),$allowed)||($statement['contract']??null)!=='mad4b.package-scoped-price-review.v1'||($statement['tour_id']??null)!==$tour||($statement['package_id']??null)!==$tier||($statement['departure']??null)!==$departure||!is_string($statement['nationality']??null)||!is_string($statement['target_currency']??null)||!is_array($statement['scenarios']??null)||!is_string($statement['market_profile_id']??null)||!array_key_exists('market_rate_id',$statement)||($statement['market_rate_id']!==null&&!is_int($statement['market_rate_id'])))return new WP_Error('package_scoped_price_statement_invalid');
+  if(($statement['tax_treatment']??null)!=='standard_taxable_net_exclusive_shop_base')return new WP_Error('package_scoped_price_tax_treatment_unqualified');
+  foreach(['tax_document_ref','approval_ref'] as $k)if(!is_string($statement[$k]??null)||trim($statement[$k])===''||strlen($statement[$k])>500)return new WP_Error('package_scoped_price_document_required');
+  if(!is_string($statement['tax_document_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$statement['tax_document_sha256']))return new WP_Error('package_scoped_price_document_required');
+  $args=[$tour,$tier,$departure,$statement['nationality'],$statement['target_currency'],$statement['scenarios'],$statement['market_profile_id'],$statement['market_rate_id']];
+  $m=self::packageMarketComposition(...$args);if(is_wp_error($m))return $m;
+  $c=$m['occupancy_candidate'];
+  if(($statement['market_candidate_sha256']??null)!==$m['market_candidate_sha256']||($statement['tax_configuration_sha256']??null)!==$c['tax_configuration_sha256'])return new WP_Error('package_scoped_price_evidence_changed');
+  $cohorts=[];
+  foreach(['single','double','triple'] as $key){
+   $f=$c['financial_cohorts'][$key];
+   if(($f['tax_configuration_verified']??null)!==true||($f['tax_scope']??null)!=='base_standard'||($f['price_basis']??null)!=='net_exclusive_tax')return new WP_Error('package_scoped_price_tax_source_unqualified');
+   $cohorts[$key]=array_intersect_key($f,array_flip(['financial_sha256','fx_sha256','coverage_sha256','composition_sha256','total_cost_minor','net_person_minor','cohort_net_minor','cohort_tax_preview_minor','cohort_gross_preview_minor']));
+  }
+  $ctx=['kind'=>'package_scoped_price','tour_id'=>$tour,'package_id'=>$tier,'departure'=>$departure,'nationality'=>$m['nationality'],'target_currency'=>$m['currency'],'market_profile_id'=>$m['market_profile_id'],'source_evidence_sha256'=>hash('sha256',wp_json_encode([$m['market_candidate_sha256'],$c['tax_configuration_sha256'],$c['profit_policy_sha256'],$cohorts]))];
+  $fresh=self::packageMarketComposition(...$args);
+  if(is_wp_error($fresh)||$fresh['market_candidate_sha256']!==$m['market_candidate_sha256'])return new WP_Error('package_scoped_price_source_changed');
+  $gate=MAD4B_Package_Cost_Receipt_Gate_V1::class;
+  if($request){
+   $env=$gate::unsignedCoverageEnvelope($statement,$ctx);if(is_wp_error($env))return $env;
+   return ['contract'=>'mad4b.package-scoped-price-signing-request.v1','envelope'=>$env,'market_candidate_sha256'=>$m['market_candidate_sha256'],'amount'=>$c['amount'],'factors'=>$c['factors'],'scoped_price_approved'=>false,'tax_policy_verified'=>false,'rate_generation_ready'=>false,'checkout_ready'=>false];
+  }
+  if(!$gate::verifyCommercialApproval(false,$statement,$ctx))return new WP_Error('package_scoped_price_signed_authority_required');
+  $profile=$m['market_cohorts']['single'];
+  return ['contract'=>'mad4b.package-scoped-approved-price.v1','origin'=>home_url('/'),'tour_id'=>$tour,'package_id'=>$tier,'valid_from'=>$departure,'valid_to'=>$departure,'nationality'=>$m['nationality'],'market_profile_id'=>$m['market_profile_id'],'profile_revision'=>$profile['profile_revision'],'site_uuid'=>$profile['site_uuid'],'market_rate_id'=>$m['market_rate_id'],'currency'=>$m['currency'],'amount'=>$c['amount'],'factors'=>$c['factors'],'net_person_minor'=>$c['net_person_minor'],'occupancy_costs'=>$c['occupancy_costs'],'cohort_evidence'=>$cohorts,'market_candidate_sha256'=>$m['market_candidate_sha256'],'tax_configuration_sha256'=>$c['tax_configuration_sha256'],'profit_policy_sha256'=>$c['profit_policy_sha256'],'price_basis'=>'net_exclusive_tax','cost_receipts_verified'=>true,'complete_component_coverage'=>true,'commercial_fx_verified'=>true,'profit_policy_verified'=>true,'tax_policy_verified'=>true,'tax_scope'=>'reviewed_shop_base_standard_only','approval_ref'=>$statement['approval_ref'],'approval_sha256'=>hash('sha256',wp_json_encode([$statement,$ctx])),'expires_epoch'=>$statement['commercial_approval']['expires_epoch'],'scoped_price_approved'=>true,'rate_generation_ready'=>false,'checkout_ready'=>false,'generation_blockers'=>['native_stage_and_commerce_policy_admission_required','scope_preserving_rate_writer_required','other_runtime_surfaces_require_acceptance']];
+ }
+ private static function scopedPriceSlot(int $tour,int $tier,string $departure,string $nationality,string $target,string $profile):string {
+  return '_mad4b_package_scoped_price_v1_'.hash('sha256',wp_json_encode([$tour,$tier,$departure,$nationality,$target,$profile]));
+ }
+ static function verifiedPackageScopedPriceReadback(int $tour,int $tier,string $departure,string $nationality,string $target,string $profile):array|WP_Error {
+  if(!current_user_can('commerce_manage_pricing')||!current_user_can('manage_woocommerce')||!current_user_can('edit_post',$tour)||get_post_type($tour)!=='tours-and-activities'||!in_array($target,self::CUR,true)||!preg_match('/^[A-Z]{2}$/D',$nationality)||!preg_match('/^[a-z0-9_-]{1,100}$/D',$profile))return new WP_Error('package_scoped_price_readback_forbidden');
+  $slot=self::scopedPriceSlot($tour,$tier,$departure,$nationality,$target,$profile);$rows=get_post_meta($tour,$slot,false);
+  if(!is_array($rows)||count($rows)!==1||!is_array($rows[0])||($rows[0]['nationality']??null)!==$nationality||($rows[0]['target_currency']??null)!==$target||($rows[0]['market_profile_id']??null)!==$profile)return new WP_Error('package_scoped_price_missing_or_ambiguous');
+  $read=self::packageScopedPriceReview($tour,$tier,$departure,$rows[0]);if(is_wp_error($read))return $read;
+  if(get_post_meta($tour,$slot,false)!==$rows)return new WP_Error('package_scoped_price_readback_changed');
+  return $read+['saved'=>true];
  }
  /** Project current service references without upgrading editorial coverage into commercial authority. */
  static function serviceCostEvidence(int $tour,array $preflight,array $c,array $native):array {
