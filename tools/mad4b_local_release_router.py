@@ -374,6 +374,45 @@ def exact_candidate(commit, artifact):
             'allowed_target':row.get('allowed_target'), 'allowed_site_uuid':row.get('allowed_site_uuid')}
 
 
+def original_registrar_observation():
+    """Read the original registrar status, never infer site grants from it."""
+    path = TRANSPORT / 'native-313-independent/original-v3-registrar-v1/root_intake.py'
+    unavailable = {'state': 'ORIGINAL_REGISTRAR_STATUS_UNAVAILABLE',
+                   'observed': False, 'authorizing': False}
+    try:
+        st = path.lstat()
+        ensure(path.resolve() == path and stat.S_ISREG(st.st_mode)
+               and st.st_uid == 0 and not st.st_mode & 0o022,
+               'original_registrar_status_untrusted')
+        run = subprocess.run([sys.executable, '-B', str(path), 'status'],
+                             capture_output=True, text=True, timeout=20, check=True)
+        ensure(len(run.stdout) <= 65536, 'original_registrar_status_oversize')
+        row = json.loads(run.stdout)
+        ensure(isinstance(row, dict)
+               and row.get('contract') == 'mad4b.original-v3.provider-registrar-status.v1'
+               and row.get('scope') == 'mad4b-central:staging'
+               and all(row.get(k) is False for k in
+                       ('job_dispatched', 'tenant_grants_created', 'wordpress_changed')),
+               'original_registrar_status_invalid')
+        owner = row.get('global_owner')
+        ensure(isinstance(owner, dict) and owner.get('authorization_conferred') is False
+               and owner.get('state') in ('OWNER_NOT_REGISTERED', 'OWNER_IDENTITY_VERIFIED', 'OWNER_REVOKED')
+               and isinstance(row.get('signed_registration_state'), str)
+               and all(type(row.get(k)) is bool for k in
+                       ('signed_registration_received', 'role_provenance_verified', 'signer_handles_activated')),
+               'original_registrar_owner_status_invalid')
+        ensure(owner['state'] != 'OWNER_IDENTITY_VERIFIED' or
+               (row['signed_registration_received'] and row['role_provenance_verified']
+                and bool(owner.get('global_owner_uuid'))),
+               'original_owner_identity_unverified')
+        return {'state': owner['state'], 'observed': True, 'authorizing': False,
+                'signed_registration_state': row['signed_registration_state'],
+                'role_provenance_verified': row['role_provenance_verified'],
+                'signer_handles_activated': row['signer_handles_activated']}
+    except (RouteBlocked, OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+        return unavailable
+
+
 def authority_readiness():
     # Registration and unsigned defaults are evidence of policy/availability,
     # never evidence of an issued or currently active tenant grant.
@@ -407,6 +446,7 @@ def authority_readiness():
     except (RouteBlocked, OSError, ValueError, KeyError, TypeError):
         reason = 'V3_REGISTRATION_OR_POLICY_UNAVAILABLE'
     # Legacy Original305 lease expiry is not a tenant V3 revocation decision.
+    registrar = original_registrar_observation()
     return {'state':reason, 'tenant_grants_checked':False, 'tenant_grant_state':'UNKNOWN',
             'exact_grant_verified':False, 'standing_policy_state':policy_state,
             'standing_capability_verified':False,
@@ -414,7 +454,9 @@ def authority_readiness():
             'legacy_lease_expiry_implies_v3_revocation':False,
             'owner_renewal_required':None,
             'automatic_highwater_refresh_available':False,
-            'next_action':'RESOLVE_REGISTERED_V3_READ_PROVIDER'}
+            'original_registrar':registrar,
+            'next_action':('REVIEW_ORIGINAL_OWNER_REGISTRATION' if registrar['state']=='OWNER_NOT_REGISTERED'
+                           else 'RESOLVE_REGISTERED_V3_READ_PROVIDER')}
 
 
 def native_install_provider_status():

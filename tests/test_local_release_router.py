@@ -333,15 +333,48 @@ class DynamicReadProjectionTests(unittest.TestCase):
                 "write_entitlement_expires_epoch":None,"default_write_enabled_after_signed_enrollment":True,
                 "independent_highwater_required":True,"exact_operation_grant_required":True,
                 "auto_activate_unsigned_grants":False,"production_requires_independent_authorization":True}
-        with mock.patch.object(router,"private_root_file"),mock.patch.object(router,"read_json",side_effect=[manifest,policy]),mock.patch.object(router,"sha256",return_value="a"*64):
+        with mock.patch.object(router,"private_root_file"),mock.patch.object(router,"read_json",side_effect=[manifest,policy]),mock.patch.object(router,"sha256",return_value="a"*64),mock.patch.object(router,"original_registrar_observation",return_value={"state":"OWNER_NOT_REGISTERED","observed":True,"authorizing":False}):
             r=router.authority_readiness()
             self.assertEqual(r["standing_policy_state"],"PERSISTENT_UNTIL_REVOKED")
             self.assertFalse(r["exact_grant_verified"])
             self.assertFalse(r["standing_capability_verified"])
             self.assertIsNone(r["owner_renewal_required"])
             self.assertFalse(r["automatic_highwater_refresh_available"])
-        with mock.patch.object(router,"private_root_file"),mock.patch.object(router,"read_json",return_value=manifest),mock.patch.object(router,"sha256",return_value="b"*64):
+            self.assertEqual(r["next_action"],"REVIEW_ORIGINAL_OWNER_REGISTRATION")
+            self.assertFalse(r["original_registrar"]["authorizing"])
+        with mock.patch.object(router,"private_root_file"),mock.patch.object(router,"read_json",return_value=manifest),mock.patch.object(router,"sha256",return_value="b"*64),mock.patch.object(router,"original_registrar_observation",return_value={"state":"ORIGINAL_REGISTRAR_STATUS_UNAVAILABLE","observed":False,"authorizing":False}):
             self.assertEqual(router.authority_readiness()["standing_policy_state"],"UNVERIFIED")
+
+class OriginalRegistrarObservation(unittest.TestCase):
+    def test_status_is_advisory_and_uses_fixed_read_action(self):
+        row = {'contract': 'mad4b.original-v3.provider-registrar-status.v1',
+               'scope': 'mad4b-central:staging',
+               'global_owner': {'state': 'OWNER_NOT_REGISTERED', 'authorization_conferred': False},
+               'signed_registration_state': 'NOT_REGISTERED',
+               'signed_registration_received': False, 'role_provenance_verified': True,
+               'signer_handles_activated': False, 'job_dispatched': False,
+               'tenant_grants_created': False, 'wordpress_changed': False}
+        with mock.patch.object(router.Path, 'lstat', return_value=mock.Mock(st_mode=0o100600,st_uid=0)), mock.patch.object(router.Path,'resolve',lambda p:p), mock.patch.object(router.subprocess,'run') as run:
+            run.return_value.stdout=json.dumps(row)
+            result=router.original_registrar_observation()
+            self.assertTrue(result['observed'])
+            self.assertEqual(result['state'],'OWNER_NOT_REGISTERED')
+            self.assertFalse(result['authorizing'])
+            self.assertEqual(run.call_args.args[0][-1],'status')
+            row['tenant_grants_created']=True
+            run.return_value.stdout=json.dumps(row)
+            self.assertFalse(router.original_registrar_observation()['observed'])
+            row['tenant_grants_created']=False
+            row['scope']='other:staging'
+            run.return_value.stdout=json.dumps(row)
+            self.assertFalse(router.original_registrar_observation()['observed'])
+
+    def test_missing_reader_never_confers_authority(self):
+        with mock.patch.object(router.Path,'lstat',side_effect=FileNotFoundError), mock.patch.object(router.subprocess,'run') as run:
+            result=router.original_registrar_observation()
+            self.assertFalse(result['observed'])
+            self.assertFalse(result['authorizing'])
+            run.assert_not_called()
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
