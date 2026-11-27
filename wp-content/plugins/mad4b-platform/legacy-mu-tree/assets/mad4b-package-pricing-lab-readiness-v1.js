@@ -88,6 +88,7 @@ const transportRate=numeric('mad4b-pcl-transport-rate',1,2147483647,'');transpor
 const transportBags=numeric('mad4b-pcl-transport-bags',0,480,'');transportBags.required=false;
 const componentGuide=el('select','regular-text');componentGuide.append(new Option('Select a guide language after inspection',''));
 const componentGuideCount=numeric('mad4b-pcl-guide-count',1,30,1);
+const componentTaxScenario=el('input','');componentTaxScenario.type='checkbox';
 const componentNationality=el('input','small-text');componentNationality.maxLength=2;componentNationality.placeholder='US';componentNationality.pattern='[A-Za-z]{2}';componentNationality.setAttribute('aria-label','Single nationality ISO country code for admission preview');
 const currency=el('select','regular-text');currency.id='mad4b-pcl-preview-currency';
 opts(currency,['USD','EGP','EUR','GBP'].map(x=>({id:x,label:x})));
@@ -109,6 +110,7 @@ form.append(
   row('label',[el('span','','Large bags (blank = unknown)'),transportBags],'mad4b-pcl-label'),
   row('label',[el('span','','Guide language for cost preview'),componentGuide],'mad4b-pcl-label'),
   row('label',[el('span','','Number of guides'),componentGuideCount],'mad4b-pcl-label'),
+  row('label',[componentTaxScenario,el('span','','Illustrate standard Woo tax at shop base (not actual customer tax)')],'mad4b-pcl-label'),
   row('label',[el('span','','Party nationality (ISO code; blank = unknown)'),componentNationality],'mad4b-pcl-label'),
   row('label',[el('span','','Cost currency'),currency],'mad4b-pcl-label'),
   b
@@ -477,6 +479,14 @@ function renderReport(data){
       if(n.converted_reference_subtotal_minor!==null&&n.converted_reference_subtotal_minor!==undefined)pane.append(el('p','mad4b-pcl-note',(Number(n.converted_reference_subtotal_minor)/100).toFixed(2)+' '+target+' · partial converted references only · no margin'));
       for(const l of n.lines||[])pane.append(el('p','mad4b-pcl-note',String(l.line_key)+' · '+(l.target_total_minor===null?'FX or amount missing':(Number(l.target_total_minor)/100).toFixed(2)+' '+target)));
       pane.append(el('p','mad4b-pcl-warning','Missing references: '+(n.blockers||[]).join(' · ')));
+    }
+    const coverageSummary=costLedger.reference_coverage_summary;
+    if(coverageSummary){pane.append(el('h4','','Declared reference coverage — not commercial admission'));for(const [key,group] of Object.entries(coverageSummary.groups||{}))pane.append(el('p','mad4b-pcl-note',key+' · '+String(group.state)+(Number.isInteger(group.required)?' · '+String(group.costed??'?')+'/'+group.required:'')));}
+    const financial=costLedger.financial_reference_illustration;
+    if(financial){
+      pane.append(el('h4','','Financial illustration of available references only'));
+      for(const [key,label] of [['cost_minor','Cost references'],['profit_minor','Company profit'],['net_minor','Illustrative net'],['tax_minor','Hypothetical base standard tax'],['gross_minor','Illustrative gross']])if(Number.isInteger(financial[key]))pane.append(el('p','mad4b-pcl-note',label+': '+(financial[key]/100).toFixed(2)+' '+String(financial.currency||'')));
+      pane.append(el('p','mad4b-pcl-warning',String(financial.status)+' · '+String(financial.tax_status)+' · not a full package price, not a generated Rate or checkout approval.'));
     }
     const daily=costLedger.daily_component_cost_review;
     if(daily){
@@ -990,7 +1000,7 @@ async function load(event){
     action:String(cfg.action),nonce:String(cfg.nonce),
     tour_id:p.value,tier_id:t.value,
     travel_date:date.value,rooms:rooms.value,adults:adults.value,
-    children:children.value,infants:infants.value,cruise_cabins:cruiseCabins.value,rail_cabins:railCabins.value,hotel_age_allocations:hotelAgeAllocations.value,cruise_age_allocation:cruiseAgeAllocation.value,rail_age_allocation:railAgeAllocation.value,currency:currency.value,transport_tour_rate_id:transportRate.value,transport_large_bags:transportBags.value,component_guide_language_id:componentGuide.value,component_guide_count:componentGuideCount.value,component_nationality:componentNationality.value.trim().toUpperCase()
+    children:children.value,infants:infants.value,cruise_cabins:cruiseCabins.value,rail_cabins:railCabins.value,hotel_age_allocations:hotelAgeAllocations.value,cruise_age_allocation:cruiseAgeAllocation.value,rail_age_allocation:railAgeAllocation.value,currency:currency.value,transport_tour_rate_id:transportRate.value,transport_large_bags:transportBags.value,component_guide_language_id:componentGuide.value,component_guide_count:componentGuideCount.value,component_tax_scenario:componentTaxScenario.checked?'base_standard':'',component_nationality:componentNationality.value.trim().toUpperCase()
   });
   try{
     const response=await fetch(cfg.endpoint,{method:'POST',credentials:'same-origin',

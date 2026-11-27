@@ -313,6 +313,40 @@ final class MAD4B_Generic_Cost_Composition_V1 {
   if(!empty($daily['unmapped_days']))$out['blockers'][]='daily_itinerary_coverage_incomplete';
   return $out;
  }
+ /** Report declared coverage separately from commercial admission; absence is not zero cost. */
+ static function coverageSummary(array $preflight,array $native):array {
+  $stages=(array)($preflight['stages']??[]);$keys=[];$priced=[];
+  foreach($stages as $row){$key=$row['stage_key']??null;if(is_string($key)&&$key!=='')$keys[]=$key;}
+  foreach((array)($native['lines']??[]) as $line){$key=$line['line_key']??'';if(is_string($key)&&str_starts_with($key,'native:')&&in_array(substr($key,7),$keys,true)&&is_int($line['target_total_minor']??null))$priced[]=substr($key,7);}
+  $transport=$preflight['transport_itinerary_coverage']??[];$guide=$preflight['native_guide_cost_references']??[];$daily=$preflight['daily_component_cost_review']??[];
+  $guidePriced=($native['guide_reference_state']??null)==='not_required'||($native['guide_reference_state']??null)==='costed';
+  $dailyMissing=[];$included=(array)($native['included_daily_component_keys']??[]);
+  foreach((array)($daily['rows']??[]) as $row){if(($row['inclusion']??null)!=='included'||in_array($row['component_type']??null,['accommodation','guide','transportation'],true))continue;$key=$row['component_key']??'';if(($row['tier_id']??0)&&($row['tier_id']??0)!==($preflight['tier_id']??0))continue;if(!in_array($key,$included,true))$dailyMissing[]=$key;}
+  $groups=['stay_stages'=>['required'=>count($stages),'costed'=>count(array_unique($priced)),'state'=>$stages&&count(array_unique($keys))===count($stages)&&count(array_unique($priced))===count($stages)&&empty($preflight['source_errors'])?'declared_references_costed':'missing_or_unpriced'],
+   'road_transfers'=>['required'=>$transport['required_count']??null,'costed'=>$transport['matched_count']??null,'state'=>($transport['declared_requirements_covered']??false)===true?'declared_requirements_matched':'coverage_unverified'],
+   'guide'=>['state'=>$guidePriced?($native['guide_reference_state']==='not_required'?'explicitly_not_required':'declared_reference_costed'):'coverage_unverified'],
+   'daily_services'=>['state'=>($daily['fresh']??false)===true&&empty($daily['unmapped_days'])&&!$dailyMissing?'reviewed_rows_matched':'coverage_unverified','unmatched_required_keys'=>$dailyMissing]];
+  return ['groups'=>$groups,'declared_reference_coverage_only'=>true,'commercial_cost_approved'=>false,'complete_package_cost_minor'=>null,'commercial_blockers'=>['supplier_cost_receipts','supplier_inventory_and_exact_service_scope','commercial_fx_tax_and_price_admission']];
+ }
+ /** Explicit what-if tax preview using Woo's current base standard rates; not customer tax determination. */
+ static function financialIllustration(array $native,array $c,bool $taxScenario=false):array {
+  $out=['status'=>'reference_cost_unavailable','cost_minor'=>null,'profit_minor'=>null,'net_minor'=>null,'tax_minor'=>null,'gross_minor'=>null,'currency'=>$c['currency']??null,'tax_status'=>'not_requested','commercially_approved'=>false,'rate_generation_ready'=>false,'checkout_ready'=>false];
+  $cost=$native['converted_reference_subtotal_minor']??null;$currency=$out['currency'];
+  if(!is_int($cost)||$cost<=0||!in_array($currency,self::CUR,true))return $out;
+  $out['cost_minor']=$cost;$profit=self::profit($cost,$currency);
+  if(!is_array($profit)||isset($profit['error']))return array_replace($out,['status'=>'company_profit_policy_unavailable','profit_error'=>$profit['error']??null]);
+  $out=array_replace($out,['status'=>'partial_reference_illustration_only','profit_minor'=>$profit['profit_minor'],'net_minor'=>$profit['indicative_selling_price_minor'],'profit_policy'=>$profit['policy'],'unpriced_line_count'=>$native['unpriced_line_count']??null]);
+  if(!$taxScenario)return $out;
+  if(!function_exists('wc_tax_enabled')||!class_exists('WC_Tax')||!function_exists('wc_get_price_decimals'))return array_replace($out,['tax_status'=>'woocommerce_tax_provider_unavailable']);
+  if(!wc_tax_enabled())return array_replace($out,['tax_status'=>'woocommerce_tax_disabled']);
+  if(wc_get_price_decimals()!==2)return array_replace($out,['tax_status'=>'woocommerce_currency_precision_review_required']);
+  $rates=WC_Tax::get_base_tax_rates('');if(!is_array($rates)||!$rates)return array_replace($out,['tax_status'=>'woocommerce_base_standard_rates_missing']);
+  $taxes=WC_Tax::calc_tax($out['net_minor']/100,$rates,false);if(!is_array($taxes)||!$taxes)return array_replace($out,['tax_status'=>'woocommerce_tax_calculation_unavailable']);
+  $sum=0.0;foreach($taxes as $tax){if(!is_numeric($tax)||!is_finite((float)$tax)||$tax<0)return array_replace($out,['tax_status'=>'woocommerce_tax_amount_invalid']);$sum+=(float)$tax;}
+  if(!is_finite($sum)||$sum>self::LIMIT/100)return array_replace($out,['tax_status'=>'woocommerce_tax_amount_invalid']);
+  $minor=(int)round($sum*100,0,PHP_ROUND_HALF_UP);
+  return array_replace($out,['tax_status'=>'illustrative_woocommerce_base_standard_tax','tax_minor'=>$minor,'gross_minor'=>$out['net_minor']+$minor,'tax_rate_ids'=>array_keys($rates),'tax_scope'=>'hypothetical_taxable_standard_class_at_shop_base','tax_rates_sha256'=>hash('sha256',wp_json_encode($rates))]);
+ }
  static function native(array $preflight,array $c,?array $fx,bool $previewMargin=true):array {
   $lines=[];$blockers=(array)($preflight['missing_cost_groups']??$preflight['missing_groups']??[]);
   $seen=[];$target=$c['currency'];$guide=$preflight['native_guide_cost_references']??[];
@@ -333,7 +367,8 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    $lines[]=self::line('native:'.$key,$s['reference_cost'],$cur,1,$target,$fx)+['basis'=>'native_extended_stage_total','property_id'=>$s['property_id']??$s['pricing_property_id']??null,'cost_rate_id'=>$s['cost_rate_id']??null];
   }
   $transport=$preflight['selected_transport_cost_reference']??null;
-  if(is_array($transport)){
+  $noTransport=($preflight['transport_itinerary_coverage']['declared_requirements_covered']??false)===true&&($preflight['transport_itinerary_coverage']['required_count']??null)===0&&empty($transport['selected_route_inputs'])&&empty($transport['lines']);
+  if(is_array($transport)&&!$noTransport){
    $party=$transport['party']??[];$aligned=($transport['trip_start_date']??null)===$c['date'];
    foreach(['adults','children','infants'] as $k)$aligned=$aligned&&is_int($c[$k]??null)&&($party[$k]??null)===$c[$k];
    if(($transport['status']??'')!=='selected_transport_cost_reference_only'||!$aligned||empty($transport['saved_selection_coverage_verified']))$blockers[]='selected_transport_scope_or_occupancy_unverified';
@@ -350,7 +385,9 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    }
   }
   $language=$c['guide_language_id'];$options=(array)($guide['priced_language_options']??[]);
-  if($language===null)$blockers[]='guide_language_selection_required';
+  $guideState='unpriced';
+  if(($guide['zero_cost_reference']['tier']??null)==='not_required'&&($guide['zero_cost_reference']['cost']??null)===0&&!empty($guide['zero_cost_reference']['cost_fingerprint']))$guideState='not_required';
+  elseif($language===null)$blockers[]='guide_language_selection_required';
   else{
    $matches=array_values(array_filter($options,static fn($g)=>(int)($g['language_id']??0)===$language));
    if(count($matches)!==1||!self::decimal($matches[0]['internal_cost']??null)||!is_string($matches[0]['currency']??null))
@@ -358,14 +395,14 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    else{
     $g=$matches[0];$qty=$c['guides'];
     if(!$qty)$blockers[]='guide_count_required';
-    else $lines[]=self::line('native:guide:'.$language,$g['internal_cost'],$g['currency'],$qty,$target,$fx)+['basis'=>'native_whole_program_per_guide','guide_language_id'=>$language];
+    else {$line=self::line('native:guide:'.$language,$g['internal_cost'],$g['currency'],$qty,$target,$fx)+['basis'=>'native_whole_program_per_guide','guide_language_id'=>$language];$lines[]=$line;if(is_int($line['target_total_minor']))$guideState='costed';}
    }
   }
   $admissions=self::dailyAdmissions((array)($preflight['daily_component_cost_review']??[]),$c,$fx);
   if(isset($preflight['daily_component_cost_review'])){$lines=array_merge($lines,$admissions['lines']);$blockers=array_merge($blockers,$admissions['blockers']);}
   $t=self::totals($lines);
   if($t['unpriced_line_count'])$blockers[]='native_line_fx_or_amount_missing';
-  return ['scope'=>'native_partial_reference_only','lines'=>$lines,'included_daily_admission_keys'=>array_values(array_filter($admissions['included_component_keys'],static fn($key)=>!in_array('daily:service:'.$key,array_column($admissions['lines'],'line_key'),true))),'included_daily_component_keys'=>$admissions['included_component_keys'],'blockers'=>array_values(array_unique($blockers))]+$t+
+  return ['scope'=>'native_partial_reference_only','guide_reference_state'=>$guideState,'lines'=>$lines,'included_daily_admission_keys'=>array_values(array_filter($admissions['included_component_keys'],static fn($key)=>!in_array('daily:service:'.$key,array_column($admissions['lines'],'line_key'),true))),'included_daily_component_keys'=>$admissions['included_component_keys'],'blockers'=>array_values(array_unique($blockers))]+$t+
    ['profit_preview'=>$previewMargin?self::profit($t['converted_reference_subtotal_minor'],$target):null,'commercial_total_minor'=>null];
  }
  static function inspect(array $rows,array $options,array $native=[]):array {

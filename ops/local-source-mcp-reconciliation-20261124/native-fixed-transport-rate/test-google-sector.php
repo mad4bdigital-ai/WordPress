@@ -297,3 +297,22 @@ $meta[42]['trans_rail_minor_age_cost_policy_v1']=json_encode($supplierPolicy);$m
 
 $allocation=$generic::mixedStayAllocation(64,65,0,$mixed,1,3,'2026-12-13',$ageScenario);$wrongScenario=$ageScenario;$wrongScenario['assignments'][0]['child_ages']=[8];
 ck(is_wp_error($generic::supplierAgeCost($meta[65]['_mad4b_direct_cost_v1'],$mixed,$allocation,$wrongScenario,3,'2026-12-13')),'weighted cost bound to exact validated age allocation');
+
+// Original global profit arithmetic and Woo tax API boundary, no pricing approval.
+class MAD4B_Company_Policy_Registry_V2 {static function state(){return ['revision'=>1,'rules'=>$GLOBALS['profitRules']];}}
+require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-company-global-profit-v1.php';
+$profitRules=[['policy_id'=>'pricing.company.profit','scope'=>'company','scope_id'=>0,'state'=>'active','id'=>'fixture','revision'=>1,'values'=>['method'=>'target_margin_percent','percent'=>25]]];
+function wc_tax_enabled(){return $GLOBALS['taxEnabled'];}function wc_get_price_decimals(){return 2;}
+class WC_Tax {static function get_base_tax_rates($class){return $GLOBALS['taxRates'];}static function calc_tax($net,$rates,$inclusive){if($inclusive)throw new RuntimeException('tax basis wrong');return [1=>$net*0.14];}}
+$taxEnabled=true;$taxRates=[1=>['rate'=>'14.0000','compound'=>'no']];
+$preview=['converted_reference_subtotal_minor'=>1200000,'unpriced_line_count'=>2];
+$v=$generic::financialIllustration($preview,$ctx,true);ck($v['net_minor']===1600000&&$v['profit_minor']===400000&&$v['tax_minor']===224000&&$v['gross_minor']===1824000&&!$v['rate_generation_ready'],'company target margin applied once then explicit Woo base tax preview');
+$v=$generic::financialIllustration($preview,$ctx);ck($v['tax_minor']===null&&$v['gross_minor']===null&&$v['tax_status']==='not_requested','tax scenario not silently assumed');
+$profitRules[0]['values']['method']='markup_percent';$v=$generic::financialIllustration($preview,$ctx,true);ck($v['net_minor']===1500000&&$v['profit_minor']===300000&&$v['tax_minor']===210000,'original markup method distinct from target margin');
+$taxRates=[];$v=$generic::financialIllustration($preview,$ctx,true);ck($v['tax_minor']===null&&$v['tax_status']==='woocommerce_base_standard_rates_missing','missing Woo rates not assumed 14 or zero');
+$taxEnabled=false;$v=$generic::financialIllustration($preview,$ctx,true);ck($v['tax_status']==='woocommerce_tax_disabled'&&$v['gross_minor']===null,'disabled Woo tax not treated as exemption');$taxEnabled=true;
+$profitRules[]=$profitRules[0];$v=$generic::financialIllustration($preview,$ctx,true);ck($v['net_minor']===null&&$v['status']==='company_profit_policy_unavailable','ambiguous company policies fail closed');array_pop($profitRules);
+$noServices=['stages'=>[['stage_key'=>'stay','reference_cost'=>100,'currency'=>'USD']],'selected_transport_cost_reference'=>['status'=>'transport_rate_selection_required'],'transport_itinerary_coverage'=>['declared_requirements_covered'=>true,'required_count'=>0,'matched_count'=>0],'native_guide_cost_references'=>['zero_cost_reference'=>['tier'=>'not_required','cost'=>0,'cost_fingerprint'=>'fixture']]];
+$v=$generic::native($noServices,$ctx,$fx,false);ck($v['guide_reference_state']==='not_required'&&!in_array('selected_transport_scope_or_occupancy_unverified',$v['blockers'],true)&&count($v['lines'])===1,'explicit no guide or transfers removes artificial cost gaps');
+$coverage=$generic::coverageSummary($noServices,$v);ck($coverage['groups']['guide']['state']==='explicitly_not_required'&&$coverage['groups']['stay_stages']['costed']===1&&$coverage['groups']['daily_services']['state']==='coverage_unverified'&&$coverage['complete_package_cost_minor']===null,'reference coverage separated from commercial completeness');
+$noServices['transport_itinerary_coverage']['declared_requirements_covered']=false;unset($noServices['native_guide_cost_references']['zero_cost_reference']);$v=$generic::native($noServices,$ctx,$fx,false);ck($v['guide_reference_state']==='unpriced'&&in_array('selected_transport_scope_or_occupancy_unverified',$v['blockers'],true),'missing evidence remains unresolved, not zero');
