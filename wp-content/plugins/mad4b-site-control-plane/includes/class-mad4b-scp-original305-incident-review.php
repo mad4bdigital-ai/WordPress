@@ -208,6 +208,12 @@ final class MAD4B_SCP_Original305_Incident_Review {
             $blockers[]='ORIGINAL_WORDPRESS_READBACK_UNAVAILABLE';
         return array('contract'=>'mad4b.original305-incident-ticket-preflight.v1',
             'request_sha256'=>$plan['request_sha256'],'blockers'=>$blockers,
+            // Distinguish the current identity observation from admission of
+            // the historical signed request. Neither advisory field grants a ticket.
+            'site_profile_ready'=>is_array($candidate)&&($candidate['profile_ready']??false)===true,
+            'exact_build_ready'=>is_array($candidate)&&($candidate['ready']??false)===true,
+            'current_incident_context'=>$obs['current_incident_context']??null,
+            'current_context_is_advisory'=>true,
             'review_prerequisites_observed'=>!$blockers,
             'host_source_request_independently_verified_here'=>false,
             'native_browser_authority_required'=>true,'independent_master_review_required'=>true,

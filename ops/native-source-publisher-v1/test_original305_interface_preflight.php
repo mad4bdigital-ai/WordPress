@@ -52,13 +52,20 @@ $GLOBALS['obs']=['contract'=>'mad4b.original305-diagnostic-snapshot.v1','observa
 $r=$c::review_preflight(request_for($plan));
 ck($r['blockers']===['ORIGINAL_REGISTRY_RECONCILIATION_REQUIRED'],'current context does not substitute historical admission');
 ck(!$r['review_prerequisites_observed']&&!$r['ticket_created']&&!$r['authorizing'],'preflight cannot create approval');
+ck($r['site_profile_ready']&&$r['exact_build_ready'],'profile and build reported separately');
+ck($r['current_context_is_advisory']&&$r['current_incident_context']['current_registry_provenance_verified']===true,'current provenance visible without admission');
+
 $GLOBALS['candidate']['ready']=false;
 $r=$c::review_preflight(request_for($plan));
 ck(in_array('EXACT_BUILD_PROVENANCE_NOT_READY',$r['blockers'],true),'build provenance blocker independent');
+ck($r['site_profile_ready']&&!$r['exact_build_ready'],'build drift does not imply profile reenrollment');
+
 $GLOBALS['candidate']['ready']=true;
 $GLOBALS['obs']['expires_epoch']=time()-1;
 $r=$c::review_preflight(request_for($plan));
 ck(in_array('FRESH_HISTORICAL_HOLD_NOT_OBSERVED',$r['blockers'],true),'expired telemetry blocked');
+ck($r['current_incident_context']===null,'expired current context not promoted');
+
 $GLOBALS['obs']['expires_epoch']=time()+900;
 $GLOBALS['obs']['original_v8_registry_exact']=true;
 $GLOBALS['obs']['state']='LEGACY_AMBIGUOUS_WRITE_HOLD_NEEDS_GOVERNED_RECONCILIATION';
