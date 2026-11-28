@@ -98,6 +98,40 @@ class DecisionReadbackTests(unittest.TestCase):
     def test_history_empty(self):
         self.assertEqual(self.replay([], 0, "0"*64)["reported_role_state"], "UNASSIGNED")
 
+    def test_empty_history_invalid_identity_denied(self):
+        for site, principal, role, binding in (
+                (dict(self.site, host_id="other-host"), self.args[2], self.args[3], self.args[-1]),
+                (self.site, "*", self.args[3], self.args[-1]),
+                (self.site, self.args[2], "unknown_role", self.args[-1]),
+                (self.site, self.args[2], self.args[3], "invalid")):
+            with self.assertRaises(ValueError):
+                verify_role_history([], self.pins, self.catalog, site, principal,
+                                    role, binding, 0, "0"*64)
+
+    def test_empty_history_requires_distinct_original_pins(self):
+        for pins in ({}, dict(self.pins, original313=self.pins["management_issuer"])):
+            with self.assertRaisesRegex(ValueError, "ROLE_TRUST_PINS_INVALID"):
+                verify_role_history([], pins, *self.args[:4], self.args[-1], 0, "0"*64)
+
+    def test_two_admin_histories_are_independent(self):
+        rows = self.history()
+        head = digest(rows[-1]["decision"])
+        self.assertEqual(self.replay(rows, 3, head)["reported_role_state"], "ACTIVE")
+        for principal, binding in (("operator-b", self.args[-1]),
+                                   (self.args[2], "b"*64)):
+            with self.assertRaises(ValueError):
+                verify_role_history(rows, self.pins, self.catalog, self.site,
+                                    principal, self.args[3], binding, 3, head)
+
+    def test_history_cannot_cross_host_or_environment(self):
+        rows = self.history()
+        for site in (dict(self.site, host_id="other-host"),
+                     dict(self.site, environment="production")):
+            catalog = {"contract": CATALOG_CONTRACT, "targets": [site]}
+            with self.assertRaises(ValueError):
+                verify_role_history(rows, self.pins, catalog, site, self.args[2],
+                                    self.args[3], self.args[-1], 3, digest(rows[-1]["decision"]))
+
     def test_history_truncation(self):
         rows = self.history()
         with self.assertRaisesRegex(ValueError, "ROLE_HISTORY_LENGTH_MISMATCH"):

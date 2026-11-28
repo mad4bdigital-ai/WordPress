@@ -172,6 +172,14 @@ def verify_role_history(entries, trusted_pins, catalog, site, principal, role,
             and len(entries) == expected_revision, "ROLE_HISTORY_LENGTH_MISMATCH")
     require(isinstance(expected_decision_sha256, str)
             and SHA.fullmatch(expected_decision_sha256), "ROLE_HISTORY_HEAD_INVALID")
+    # Even an empty history must refer to a valid exact site, role and
+    # principal binding. Otherwise an unknown scope could look unassigned.
+    management_request(catalog, site, principal, role, "assign", 0,
+                       principal_binding_sha256)
+    roles = {"management_issuer", "original313"}
+    require(type(trusted_pins) is dict and set(trusted_pins) == roles
+            and all(type(key) is bytes and len(key) == 32 for key in trusted_pins.values())
+            and len(set(trusted_pins.values())) == 2, "ROLE_TRUST_PINS_INVALID")
     previous = None
     for index, entry in enumerate(entries):
         require(type(entry) is dict and set(entry) == {"request", "decision"}
