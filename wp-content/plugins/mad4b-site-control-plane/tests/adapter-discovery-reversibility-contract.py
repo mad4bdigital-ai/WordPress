@@ -154,6 +154,20 @@ def main():
     require("self::encode_rollback_envelope( $adapter, $ability_name, $before )" in reversible, "execution must use original rollback encoder")
     require("MAD4B_SCP_Reversible_Adapter_Mutations::undo" in overrides, "central undo must dispatch certified adapter rollback")
 
+    # Shared single-row metadata helpers are the authoritative implementation
+    # for Rank Math and other adapters. Check the actual calls and cardinality
+    # guards rather than requiring duplicate WordPress primitives in each adapter.
+    capture = base.split("protected function single_post_meta_state(", 1)[1].split("protected function restore_single_post_meta_state(", 1)[0]
+    restore = base.split("protected function restore_single_post_meta_state(", 1)[1].split("public function supports_canary_execution(", 1)[0]
+    for marker in ("metadata_exists(", "get_post_meta( $id, $key, false )", "MULTIPLE_API_ROWS",
+                   "EXISTENCE_CARDINALITY_MISMATCH", "SINGLE_VALUE_PROJECTION_MISMATCH",
+                   "mad4b_single_meta_contract_incomplete"):
+        require(marker in capture, "shared metadata capture invariant missing: " + marker)
+    for marker in ("$this->single_post_meta_state( $id, $key )", "update_post_meta(", "delete_post_meta(",
+                   "$after !== $state", "mad4b_single_meta_restore_mismatch"):
+        require(marker in restore, "shared metadata restore invariant missing: " + marker)
+    require(restore.count("$this->single_post_meta_state( $id, $key )") >= 2,
+            "shared restore must capture and verify readback")
     contracts = {
         "media": (ROOT / "includes" / "adapters" / "class-mad4b-scp-media-adapter.php", [
             "mad4b.rollback.media-metadata.v1",
@@ -161,8 +175,10 @@ def main():
         ]),
         "rank-math": (ROOT / "includes" / "adapters" / "class-mad4b-scp-seo-adapter.php", [
             "mad4b.rollback.rank-math-meta.v1",
-            "metadata_exists",
-            "delete_post_meta",
+            "$this->single_post_meta_state( $id, $key )",
+            "$this->restore_single_post_meta_state( $id, $key, $state[ $name ] )",
+            "$after === $expected",
+            "mad4b_seo_restore_mismatch",
         ]),
         "woocommerce": (ROOT / "includes" / "adapters" / "class-mad4b-scp-woocommerce-adapter.php", [
             "mad4b.rollback.woocommerce-product.v1",
