@@ -153,23 +153,29 @@ class ExactGalleryReleaseCAS(unittest.TestCase):
                 'id':'mad4b-gallery-test','files':[f,f]})
 
     def test_only_requested_git_blobs_are_read_not_unrelated_catalog_components(self):
-        # GitHub's reviewed branch can lack unrelated first-party Media files.
-        # A gallery-only plan must validate those component declarations, but
-        # must never fetch every other component's Git blob.
+        # Ownership collision detection must inspect every immutable source
+        # portability manifest, including a potential unselected claimant.
+        # Enumerate these independently from the pinned Git tree. This does
+        # not authorize reading unrelated plugin PHP, JS, CSS or other blobs.
+        import re
+        names=subprocess.check_output(
+            ['git','-C',str(ROOT),'ls-tree','-r','--name-only',self.sha,
+             '--','wp-content/plugins'],text=True).splitlines()
+        profiles={name for name in names if re.fullmatch(
+            r'wp-content/plugins/[a-z][a-z0-9-]{2,95}/mad4b-portability\.json',name)}
+        self.assertTrue(profiles,'ownership manifest scan must be exercised')
         with patch.object(core,'git_bytes',wraps=core.git_bytes) as read:
             p=core.make_plan(self.spec,self.policy)
         self.assertEqual(p['changed_count'],2)
+        self.assertEqual([row['target'] for row in p['files']],self.files)
+        self.assertTrue(all(call.args[1]==self.sha for call in read.call_args_list))
         fetched=[call.args[2] for call in read.call_args_list]
-        self.assertIn('ops/company-code-release-v1/catalog/mad4b-release-components.json',fetched)
-        for target in self.files:
-            self.assertIn(target,fetched)
-        # A newer Company Release engine independently re-reads selected
-        # Git sources to pin ownership/dependency CAS. Multiple reads of the
-        # same selected blob are required verification, not cross-component
-        # expansion. Unrelated catalog components must remain unfetched.
+        # Repeated reads of selected blobs for CAS are legitimate. Exact set
+        # equality catches both an omitted ownership claimant and any unrelated
+        # runtime artifact fetched beyond the requested release component.
         self.assertEqual(set(fetched), {
             'ops/company-code-release-v1/catalog/mad4b-release-components.json',
-            *self.files,
+            *self.files, *profiles,
         })
         self.assertTrue(all(fetched.count(target) >= 1 for target in self.files))
 
