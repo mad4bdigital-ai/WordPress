@@ -22,6 +22,9 @@ function apply_filters($name,$value,...$args){
     if(!empty($GLOBALS['throw_external']))throw new TypeError('fixture callback failed');
     return $GLOBALS['external_feed']??$value;
 }
+// Mirror WordPress compat.php string polyfills in this WordPress-free fixture.
+if (!function_exists('str_starts_with')) {function str_starts_with($haystack,$needle){return $needle==='' || strpos($haystack,$needle)===0;}}
+if (!function_exists('str_contains')) {function str_contains($haystack,$needle){return $needle==='' || strpos($haystack,$needle)!==false;}}
 if(!function_exists('mb_substr')){function mb_substr($s,$start,$len=null){return substr($s,$start,$len);}}
 
 class FakeDB {public $posts='wp_posts',$postmeta='wp_postmeta',$last_error='fixture inventory unavailable';function prepare($s,...$a){return $s;}function get_var($s){return 1;}function get_results($s,$mode){return null;}}
@@ -30,6 +33,8 @@ $wpdb=new FakeDB();
 require dirname(__DIR__,2).'/includes/class-mad4b-scp-content-readiness-alerts.php';
 $c=MAD4B_SCP_Content_Readiness_Alerts::class;
 $m=new ReflectionMethod($c,'reconcile_discovered');
+// Reflection invocation needs explicit accessibility before PHP 8.1.
+if (PHP_VERSION_ID < 80100) $m->setAccessible(true);
 function ok($v,$s){if(!$v){fwrite(STDERR,"FAIL $s\n");exit(1);}echo "PASS $s\n";}
 function row($code,$source='',$status='open') {
     $r=['id'=>hash('sha256','6|site|0|'.$code),'post_type'=>'site','object_id'=>0,'code'=>$code,'severity'=>'medium','label'=>'fixture','status'=>$status,'last_seen'=>'prior'];
