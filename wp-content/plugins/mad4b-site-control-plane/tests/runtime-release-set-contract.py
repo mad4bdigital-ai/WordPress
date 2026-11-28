@@ -452,7 +452,10 @@ for marker in (
     "'maintenance' => __( 'Runtime Update'",
     "private static function render_maintenance()",
     "mad4b_runtime_release_set_apply",
-    "Update compatible runtime",
+    "Update certified Stable runtime",
+    "Certified Stable runtime target is missing or incomplete.",
+    "Stable update channel points to an older Control Plane release.",
+    "Reconcile verified failed transaction (no package update)",
     "wp_nonce_field( 'mad4b_runtime_release_set_apply' )",
 ):
     require(marker in runtime_ui, f"dedicated runtime maintenance UI marker missing: {marker}")

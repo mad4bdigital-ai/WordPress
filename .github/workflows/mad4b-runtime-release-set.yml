@@ -78,7 +78,8 @@ jobs:
           php -l "$P/includes/class-mad4b-scp-plugin-update-popup.php"
           php "$P/tests/staging-source-selector-runtime.php"
           php "$P/tests/staging-selected-head-admin-runtime.php"
-          php "$P/tests/staging-selected-head-execution-runtime.php"
+          php "$P/tests/staging-selected-head-execution-runtime.php" local
+          php "$P/tests/staging-selected-head-execution-runtime.php" github
           php "$P/tests/plugin-update-popup-runtime.php"
 
   contract:
