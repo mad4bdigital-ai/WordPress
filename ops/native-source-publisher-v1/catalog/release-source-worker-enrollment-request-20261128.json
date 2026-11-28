@@ -1,0 +1,203 @@
+{
+  "authorizing": false,
+  "catalog_mutated": false,
+  "component_id": "release-source-preflight-worker",
+  "contract": "mad4b.host-worker-enrollment-review-request.v1",
+  "execution_authorized": false,
+  "execution_contract_enrolled": false,
+  "existing_owner_catalog_sha256": "06109284daa49520c523dce6f60279a1998d0cc7f95870df76e0ac84ec86ef8c",
+  "existing_owner_claim_enrolled": false,
+  "existing_scheduler_lock_observed": "/run/lock/mad4b-release-source-preflight.lock",
+  "live_manifest_review": {
+    "manifest_sha256": "905ff2e41ca5ace0d9fc7d9f241451a17955ee64d6d5309032e3a4fa3c38d7aa",
+    "publication_authorized": false,
+    "read_only": true,
+    "state": "LIVE_MANIFEST_VERIFIED",
+    "verified_members": 5
+  },
+  "members_for_review": [
+    {
+      "action": "REPLACE",
+      "blockers": [
+        "OWNER_ROOT_NOT_ADMITTED_V1",
+        "OWNER_CLAIM_MISSING",
+        "FORMAT_NOT_ADMITTED_V1"
+      ],
+      "observed_before": {
+        "mode": 416,
+        "sha256": "905ff2e41ca5ace0d9fc7d9f241451a17955ee64d6d5309032e3a4fa3c38d7aa",
+        "state": "PRESENT"
+      },
+      "source": "ops/release-source-host-v1/SHA256SUMS",
+      "source_sha256": "7724cd2c72bb4747624c54723699c05ebdbfac101fff1b17bc438ca4227704a0",
+      "target": "SHA256SUMS"
+    },
+    {
+      "action": "UNCHANGED",
+      "blockers": [
+        "OWNER_ROOT_NOT_ADMITTED_V1",
+        "OWNER_CLAIM_MISSING"
+      ],
+      "observed_before": {
+        "mode": 416,
+        "sha256": "ae4d4d66ad84641b9f2bfcb3e5b02de97b751cf9c17f944ca311ea426ac59b24",
+        "state": "PRESENT"
+      },
+      "source": "ops/release-source-host-v1/canonical_source_read.py",
+      "source_sha256": "ae4d4d66ad84641b9f2bfcb3e5b02de97b751cf9c17f944ca311ea426ac59b24",
+      "target": "canonical_source_read.py"
+    },
+    {
+      "action": "REPLACE",
+      "blockers": [
+        "OWNER_ROOT_NOT_ADMITTED_V1",
+        "OWNER_CLAIM_MISSING"
+      ],
+      "observed_before": {
+        "mode": 416,
+        "sha256": "bab6d0d64d3023b80a871ee032d84f93bfeb98554cbbcc24da4e2a26d50aea16",
+        "state": "PRESENT"
+      },
+      "source": "ops/release-source-host-v1/central_source_identity.py",
+      "source_sha256": "4d7aa01d6fe2c0e7df20a355366a78ca555559781428a60ce0c05b1d404e6df9",
+      "target": "central_source_identity.py"
+    },
+    {
+      "action": "REPLACE",
+      "blockers": [
+        "OWNER_ROOT_NOT_ADMITTED_V1",
+        "OWNER_CLAIM_MISSING"
+      ],
+      "observed_before": {
+        "mode": 488,
+        "sha256": "d68fef07f27ff06ee88d62e599704e25f89a2bf4b3a14c1f978de19942be2744",
+        "state": "PRESENT"
+      },
+      "source": "ops/release-source-host-v1/host_worker.py",
+      "source_sha256": "e61040fbdcb56fba6bc06216ae6cf4cdfff8c5ca18a6f61fe28a4cb39bfb610f",
+      "target": "host_worker.py"
+    },
+    {
+      "action": "CREATE",
+      "blockers": [
+        "OWNER_ROOT_NOT_ADMITTED_V1",
+        "OWNER_CLAIM_MISSING",
+        "CREATE_NOT_ADMITTED_V1"
+      ],
+      "observed_before": {
+        "mode": null,
+        "sha256": null,
+        "state": "ABSENT"
+      },
+      "source": "ops/release-source-host-v1/incremental_source_review.py",
+      "source_sha256": "90fc653d31458e847c467634c30ccd5ecc8d9df75cac129f1e3e831a3a0a9fbb",
+      "target": "incremental_source_review.py"
+    },
+    {
+      "action": "CREATE",
+      "blockers": [
+        "OWNER_ROOT_NOT_ADMITTED_V1",
+        "OWNER_CLAIM_MISSING",
+        "CREATE_NOT_ADMITTED_V1"
+      ],
+      "observed_before": {
+        "mode": null,
+        "sha256": null,
+        "state": "ABSENT"
+      },
+      "source": "ops/release-source-host-v1/persistent_source_review.py",
+      "source_sha256": "bab5f7699642ba95dd720bdc58a4d3ed952e6d0e630bab7264969f69437020ef",
+      "target": "persistent_source_review.py"
+    },
+    {
+      "action": "REPLACE",
+      "blockers": [
+        "OWNER_ROOT_NOT_ADMITTED_V1",
+        "OWNER_CLAIM_MISSING",
+        "FORMAT_NOT_ADMITTED_V1"
+      ],
+      "observed_before": {
+        "mode": 416,
+        "sha256": "cd9a830d6b0f633431b37b6ff3c1acdfe822d3bb886b84ad0402b24da663274b",
+        "state": "PRESENT"
+      },
+      "source": "ops/release-source-host-v1/policy.json",
+      "source_sha256": "4a127da07b7ae65221b0b952952285c5d1cd02dfc9192abdb88669dd26b54838",
+      "target": "policy.json"
+    },
+    {
+      "action": "REPLACE",
+      "blockers": [
+        "OWNER_ROOT_NOT_ADMITTED_V1",
+        "OWNER_CLAIM_MISSING"
+      ],
+      "observed_before": {
+        "mode": 488,
+        "sha256": "d200fd358636a70fa7ce32b05aa406597c362f0ac344ab758fd21d539e201097",
+        "state": "PRESENT"
+      },
+      "source": "ops/release-source-host-v1/source_preflight.py",
+      "source_sha256": "9bb7d5b250e1b1cc1a7701017d0debb4196674342391facd29c550d693e8c45d",
+      "target": "source_preflight.py"
+    }
+  ],
+  "original_component_review_sha256": "8dceb478696398050331f14afa9859560f5978560bb9390136ab620a6505a611",
+  "policy_format_review": {
+    "additional_semantic_review_required": false,
+    "after_sha256": "4a127da07b7ae65221b0b952952285c5d1cd02dfc9192abdb88669dd26b54838",
+    "before_sha256": "cd9a830d6b0f633431b37b6ff3c1acdfe822d3bb886b84ad0402b24da663274b",
+    "budget_changes": {},
+    "contract": "mad4b.worker-policy-format-review.v1",
+    "fixed_invariants_preserved": true,
+    "format_validated": true,
+    "list_changes": {
+      "allowed_sources": {
+        "added": [],
+        "removed": []
+      },
+      "protected_components": {
+        "added": [
+          "plugin/config/central-release-issuer-public.pem",
+          "plugin/config/central-release-issuer-public.pub",
+          "plugin/includes/class-mad4b-scp-host-agent-bridge.php",
+          "plugin/includes/class-mad4b-scp-native-host-source-release-review.php",
+          "plugin/includes/class-mad4b-scp-native-source-release-review.php"
+        ],
+        "removed": []
+      },
+      "protected_path_fragments": {
+        "added": [],
+        "removed": []
+      },
+      "site_specific_paths": {
+        "added": [],
+        "removed": []
+      }
+    },
+    "publication_authorized": false,
+    "read_only": true
+  },
+  "publication_authorized": false,
+  "required_original_capabilities": [
+    "exact_worker_root_and_file_claim_enrollment",
+    "mixed_create_and_replace_group_validation",
+    "strict_policy_json_and_checksum_manifest_validation",
+    "original_scheduler_lock_and_cas_preimage_validation",
+    "durable_group_rollback_and_postimage_verification"
+  ],
+  "review_only": true,
+  "scheduler_config_sha256": "d6510f5add7963b1e1ba7509e124c5b260b18afa1930bc93bb29cb6d878dbaa8",
+  "source_commit_sha": "3988b245e90c38e9e1b900bf46cfbac55e957237",
+  "source_manifest_sha256": "7724cd2c72bb4747624c54723699c05ebdbfac101fff1b17bc438ca4227704a0",
+  "state": "PENDING_ORIGINAL_OWNER_AND_LIFECYCLE_ADMISSION",
+  "target_directory_mode_observed": 488,
+  "target_root_observed": "/opt/mad4b-company-provisioning/bin/release-source-preflight-v1",
+  "unresolved_original_blockers": [
+    "CREATE_DIRECTORY_NOT_ROOT_PRIVATE",
+    "CREATE_NOT_ADMITTED_V1",
+    "FORMAT_NOT_ADMITTED_V1",
+    "ORIGINAL_REPLACE_VALIDATOR_NOT_QUALIFIED",
+    "OWNER_CLAIM_MISSING",
+    "OWNER_ROOT_NOT_ADMITTED_V1"
+  ]
+}
