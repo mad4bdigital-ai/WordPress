@@ -1,0 +1,64 @@
+{
+  "contract": "mad4b.host-readback-coordinated-release-review.v1",
+  "source_commit": "83e92bdd9b7c9695c16223eaa30cbc06e22da033",
+  "source_verified_in_original_host_git": true,
+  "ci_run_id": 46185234259,
+  "ci_python_tests_passed": 43,
+  "ci_php_publisher_regression": "PASS",
+  "target_root": "/opt/mad4b-company-provisioning/bin",
+  "owner_catalog_sha256": "ebf4a4081e89d4784f9d6f5472bf69de6c2fece960198f2c82416cd80485b2a3",
+  "owner_catalog_registered_owner_count": 2,
+  "exact_owner_claims_present": false,
+  "members": [
+    {
+      "source": "ops/host-service-runtime/bin/company-native-external-enrollment-readback.py",
+      "target": "company-native-external-enrollment-readback.py",
+      "expected_before_sha256": "216175538e5c50e2183ce0475bfcc504f48fd9bc5ca587c302b162933f971c44",
+      "candidate_sha256": "70d73744f4a88022b05fdab7698afde3f4e25504bdd41052bbbfa59dad519dd1",
+      "observed_mode": "0700",
+      "action": "REPLACE"
+    },
+    {
+      "source": "ops/host-service-runtime/bin/company-plugin-target-readback.py",
+      "target": "company-plugin-target-readback.py",
+      "expected_before_sha256": "54622041f2f7445b1bb8ba679bf05fe45477c9e7d0ceb90fe8744630ab085a0b",
+      "candidate_sha256": "83ff89099676a18594511372d1be7eb0ede39c2eb5cf9bb1b7096eae357c2434",
+      "observed_mode": "0644",
+      "action": "REPLACE"
+    },
+    {
+      "source": "ops/host-service-runtime/bin/company-plugin-target-readback-publish.py",
+      "target": "company-plugin-target-readback-publish.py",
+      "expected_before_sha256": "e062ca2e951062eab5fccb65238fbec90e8e98909c868d966d796b3906800425",
+      "candidate_sha256": "da5700f71a4f796c1456681210155e23a449fc19bb4618511e407bb4de780ba7",
+      "observed_mode": "0644",
+      "action": "REPLACE"
+    },
+    {
+      "source": "ops/company-reconcile/price-presentation-v1/company-reconcile-inventory-refresh-v1.py",
+      "target": "company-reconcile-inventory-refresh-v1.py",
+      "expected_before_sha256": "0ca43249133e08a7d515959f8a74348199889eecd33d32bdc3cf04e77e0b03d8",
+      "candidate_sha256": "fb02219cc934e9ec3fd1b175227cb926ebd68a08e7eee0a085731d07b1abef6d",
+      "observed_mode": "0700",
+      "action": "REPLACE"
+    }
+  ],
+  "scheduler": {
+    "existing_unit": "mad4b-company-reconcile-inventory-refresh.service",
+    "existing_timer": "mad4b-company-reconcile-inventory-refresh.timer",
+    "external_report_producer_invocation": "NOT_VERIFIED",
+    "separate_identity_timer": "mad4b-host-v146-external-sites-readback.timer",
+    "preserve_identity_worker": true
+  },
+  "dependencies": [
+    "original maintenance or enrolled owner publication route for exact four files",
+    "verify central consumer runtime supports provider_evidence_projection",
+    "verify existing external report producer invokes qualified collector",
+    "recheck exact live preimages and scheduler locks immediately before deployment",
+    "independent postimage and readback verification"
+  ],
+  "read_only": true,
+  "publication_authorized": false,
+  "execution_authorized": false,
+  "mutation_performed": false
+}
