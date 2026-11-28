@@ -28,10 +28,30 @@ final class MAD4B_Composite_Media_Adapter_V1 {
   if(!is_array($policy)||!($policy['ready']??false)||($policy['mode']??'')!=='ai_only'||!is_array($agent)||!is_array($site)||!hash_equals((string)($policy['ai_agent_public_id']??''),(string)($agent['public_id']??'')))return self::err('ai_delegate_unavailable');
   return ['site_uuid'=>$site['site_uuid'],'agent_public_id'=>$agent['public_id']];
  }
- private static function context(array $payload,array $target,string $adapter):array|WP_Error {
+ /** Observation is not a mutation principal. Verify exact site and public target. */
+ private static function observation_site(array $target):array|WP_Error {
+  if(!class_exists('MAD4B_SCP_Site_Profile',false))return self::err('site_mismatch');
+  $site=MAD4B_SCP_Site_Profile::status();
+  if(!is_array($site)||empty($site['configured'])||empty($site['authority_ready'])
+   ||empty($site['deployment_binding_match'])||empty($site['origin_match'])||empty($site['environment_match'])
+   ||empty($site['same_origin_clone_protection'])||!empty($site['mutation_pending_audit'])
+   ||!is_string($site['site_uuid']??null)||$site['site_uuid']==='')return self::err('site_mismatch');
+  if(!self::keys_match($target,['kind','type','id'])||!in_array($target['kind'],['post','term'],true)
+   ||!is_string($target['type'])||!preg_match('/^[a-zA-Z0-9_-]{2,80}$/D',$target['type'])
+   ||!is_int($target['id'])||$target['id']<1)return self::err('target_invalid');
+  if($target['kind']==='post'){
+   $object=get_post($target['id']);$type=get_post_type_object($target['type']);
+   if(!$object||($object->post_type??null)!==$target['type']||!$type||empty($type->public))return self::err('target_invalid');
+  }else{
+   $object=get_term($target['id'],$target['type']);$type=get_taxonomy($target['type']);
+   if(!$object instanceof WP_Term||($object->taxonomy??null)!==$target['type']||!$type||empty($type->public))return self::err('target_invalid');
+  }
+  return ['site_uuid'=>$site['site_uuid']];
+ }
+ private static function context(array $payload,array $target,string $adapter,bool $observation=false):array|WP_Error {
   if(!self::keys_match($payload,['contract','site_uuid','field','attachment_id','sha256','expected_value_sha256','operation']))return self::err('payload_keys_invalid');
   if(($payload['contract']??'')!=='mad4b.media.composite-attachment.v1')return self::err('contract_invalid');
-  $actor=self::actor();if(is_wp_error($actor))return $actor;
+  $actor=$observation?self::observation_site($target):self::actor();if(is_wp_error($actor))return $actor;
   if(!is_string($payload['site_uuid'])||!hash_equals((string)$actor['site_uuid'],$payload['site_uuid']))return self::err('site_mismatch');
   $field=$payload['field'];
   if(!is_string($field)||!preg_match('/^[a-zA-Z_][a-zA-Z0-9_-]{1,79}$/D',$field))return self::err('field_invalid');
@@ -130,9 +150,18 @@ final class MAD4B_Composite_Media_Adapter_V1 {
   if($action==='revoke')return self::revoke($payload,$target,$adapter);
   $asset=$action==='review'?($payload['asset']??null):$payload;
   if(!is_array($asset))return self::err('asset_missing');
+  if($action==='preflight'){
+   $cx=self::context($asset,$target,$adapter,true);if(is_wp_error($cx))return $cx;
+   if(!self::exact_readback($target,$cx['field'],$cx['raw']['meta_id'],$cx['raw']['serialized']))return self::err('raw_meta_drift');
+   $site=self::observation_site($target);
+   if(is_wp_error($site)||$site!==$cx['actor'])return self::err('site_mismatch');
+   return ['status'=>'preflight_valid','identity_sha256'=>self::hash($cx['identity']),
+    'old_sha256'=>$cx['plan']['old_sha256'],'new_sha256'=>$cx['plan']['new_sha256'],
+    'observation_only'=>true,'signed_request_required'=>true,'execution_authorized'=>false,
+    'approval_verified'=>false,'rights_verified'=>false,'write_executed'=>false];
+  }
   $cx=self::context($asset,$target,$adapter);if(is_wp_error($cx))return $cx;
   $key=self::LEDGER.self::hash($cx['identity']);
-  if($action==='preflight')return ['status'=>'preflight_valid','identity_sha256'=>self::hash($cx['identity']),'new_sha256'=>$cx['plan']['new_sha256'],'write_executed'=>false];
   if(!class_exists('MAD4B_SCP_Audit',false))return self::err('audit_unavailable');
   if($action==='review'){
    if(!self::keys_match($payload,['asset','review']))return self::err('review_schema_invalid');
