@@ -4,8 +4,8 @@
   "reviewed_base_sha": "4a12b1dd8f172cac8b40bbf77e8aae7f5d6f18ad",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 5363,
-  "changed_paths_sha256": "f074950be338f8fb2957e22af12bbf4c6fa7c727741993d4f358ad130feb0129",
+  "changed_file_count": 5427,
+  "changed_paths_sha256": "3d12251e760087426368f15bedbedf32b85f7e2fad24d5fcaf6b32cdb331a9fb",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -9355,9 +9355,121 @@
         "wp-content/plugins/wpml-meta-id-mapper-ui/includes/class-wpml-meta-id-mapper-source-recovery.php",
         "wp-content/plugins/wpml-meta-id-mapper-ui/wpml-meta-id-mapper-ui.php"
       ]
+    },
+    {
+      "id": "reconcile-inventory-22385cba44-workflow",
+      "semantic_unit": "Pending semantic review of newly observed workflow paths relative to the exact integration base; inventory only.",
+      "revert_boundary": "No independent revert or release asserted; preserve the original source and review the cohort with its dependent changes before certification.",
+      "certification": "pending_exact_head_review",
+      "path_globs": [
+        ".github/workflows/etg-dfsb-jetengine-ci.yml",
+        ".github/workflows/feature-007-critical-kernel.yml",
+        ".github/workflows/full-host-authority-source-contract.yml",
+        ".github/workflows/mad4b-acceptance-core.yml",
+        ".github/workflows/mad4b-are-staging-operations.yml",
+        ".github/workflows/mad4b-browser-acceptance-core.yml",
+        ".github/workflows/mad4b-etg-deployment-readiness.yml",
+        ".github/workflows/mad4b-etg-dfsb-adapter.yml",
+        ".github/workflows/mad4b-form6-native-stay-source.yml",
+        ".github/workflows/mad4b-live-first-wayfa-mcp071.yml",
+        ".github/workflows/mad4b-managed-browser-providers.yml",
+        ".github/workflows/mad4b-site-neutrality.yml",
+        ".github/workflows/mad4b-staging-external-http-readiness.yml",
+        ".github/workflows/mad4b-staging-http-route-matrix.yml"
+      ]
+    },
+    {
+      "id": "reconcile-inventory-22385cba44-documentation-package",
+      "semantic_unit": "Pending semantic review of newly observed documentation-package paths relative to the exact integration base; inventory only.",
+      "revert_boundary": "No independent revert or release asserted; preserve the original source and review the cohort with its dependent changes before certification.",
+      "certification": "pending_exact_head_review",
+      "path_globs": [
+        "docs/release-coverage/bootstrap-original318-source-lineage-observation-20261128.json",
+        "packages/mad4b-shared-product-core/docs/snapshots/0.1.2-dev.20261117/release-manifest.json",
+        "packages/mad4b-shared-product-core/docs/snapshots/0.1.2-dev.20261117/source-files.sha256",
+        "wp-content/plugins/mad4b-site-control-plane/docs/catalog-storage-reclamation.md"
+      ]
+    },
+    {
+      "id": "reconcile-inventory-22385cba44-operations-source",
+      "semantic_unit": "Pending semantic review of newly observed operations-source paths relative to the exact integration base; inventory only.",
+      "revert_boundary": "No independent revert or release asserted; preserve the original source and review the cohort with its dependent changes before certification.",
+      "certification": "pending_exact_head_review",
+      "path_globs": [
+        "ops/company-readiness-workflow/dynamic-company-identity-v1/README.md",
+        "ops/dynamic-operation-registry-v1/joint-source-candidate-v11-v13.json",
+        "ops/dynamic-operation-registry-v1/providers/company.code.release/manifest.v10.HISTORICAL.json",
+        "ops/dynamic-operation-registry-v1/providers/host.source.release/manifest.v13.CANDIDATE.json",
+        "ops/etg-dfsb-source-candidate/semantic-acceptance-v1.json",
+        "ops/host-service-runtime/bin/company-native-external-enrollment-readback.py",
+        "ops/host-service-runtime/history/company-native-external-enrollment-readback.216175538e5c50e2.py",
+        "ops/host-service-runtime/readback-coordinated-release-review-20261128.json",
+        "ops/local-source-mcp-reconciliation-20261124/native-rate-authoring-recovery/test-loader-readiness.php",
+        "ops/release-source-host-v1/history/3988b245e90c38e9e1b900bf46cfbac55e957237.SHA256SUMS",
+        "ops/release-source-host-v1/source-checksum-candidate.json",
+        "ops/site-runtime/form6-native-rate-stay-20261118/README.md",
+        "ops/site-runtime/form6-native-rate-stay-20261118/integration-candidate.json",
+        "ops/site-runtime/form6-native-rate-stay-20261118/verify-source-contract.py"
+      ]
+    },
+    {
+      "id": "reconcile-inventory-22385cba44-regression",
+      "semantic_unit": "Pending semantic review of newly observed regression paths relative to the exact integration base; inventory only.",
+      "revert_boundary": "No independent revert or release asserted; preserve the original source and review the cohort with its dependent changes before certification.",
+      "certification": "pending_exact_head_review",
+      "path_globs": [
+        "tests/staging-public-http-contract.py",
+        "wp-content/plugins/etg-dynamic-filter-seo-bridge/tests/build-identity-smoke.php",
+        "wp-content/plugins/etg-dynamic-filter-seo-bridge/tests/php85-explicit-nullable-smoke.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/adapter-discovery-reversibility-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-action-notice-source-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-post-and-route-boundary-source-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/brand-context-remote-denial-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/context-document-normalization-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/dfsb-rc15-signed-review-source-pin.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/plugin-operation-cycle-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-catalog-table-backend.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-governance-visibility-smoke.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-mariadb-v6-v9-integration.sh",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-neutrality-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-selected-head-execution-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-authority-convergence-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/truth-projection-invariants.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/wpml-external-diagnostic-contract.py"
+      ]
+    },
+    {
+      "id": "reconcile-inventory-22385cba44-tooling",
+      "semantic_unit": "Pending semantic review of newly observed tooling paths relative to the exact integration base; inventory only.",
+      "revert_boundary": "No independent revert or release asserted; preserve the original source and review the cohort with its dependent changes before certification.",
+      "certification": "pending_exact_head_review",
+      "path_globs": [
+        "tools/browser-acceptance/run-live-site-browser-acceptance.mjs",
+        "tools/browser-acceptance/site-adapter-resolver.mjs",
+        "tools/browser-acceptance/test-site-adapter-resolver.mjs",
+        "tools/staging-public-http-smoke.py",
+        "tools/staging-vendor-fixes/recipes.json"
+      ]
+    },
+    {
+      "id": "reconcile-inventory-22385cba44-control-plane-source",
+      "semantic_unit": "Pending semantic review of newly observed control-plane-source paths relative to the exact integration base; inventory only.",
+      "revert_boundary": "No independent revert or release asserted; preserve the original source and review the cohort with its dependent changes before certification.",
+      "certification": "pending_exact_head_review",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-catalog-object-store.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-catalog-table-backend.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-authorization-callback-observation.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-resource-provider-observation.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
-  "source_cohort_added_path_count": 2706,
-  "source_cohort_added_slice_count": 167
+  "source_cohort_added_path_count": 2770,
+  "source_cohort_added_slice_count": 173
 }
