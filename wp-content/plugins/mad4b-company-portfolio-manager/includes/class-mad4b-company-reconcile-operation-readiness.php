@@ -36,12 +36,23 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
      'reason'=>$status->get_error_code(),'next_stage'=>'RECHECK_PROVIDER_REGISTRATION'];
    elseif(!is_array($status))$status=['state'=>'PROVIDER_PREFLIGHT_UNAVAILABLE',
      'reason'=>'non_structured_preflight','next_stage'=>'RECHECK_PROVIDER_REGISTRATION'];
-   $matched=($status['site_uuid']??null)===$uuid&&
-    ($status['canonical_origin']??null)===($site['canonical_origin']??null);
+   $matched=($status['contract']??null)==='mad4b.company-native-write-preflight.v1'
+    &&($status['company_code']??null)===$company
+    &&($status['environment']??null)===$environment&&($status['intent']??null)===$op
+    &&($status['site_uuid']??null)===$uuid
+    &&!empty($site['canonical_origin'])
+    &&($status['canonical_origin']??null)===$site['canonical_origin'];
+   $delegationVerified=$matched&&($status['scope_preflight_passed']??false)===true
+    &&($status['original_transport_verified']??false)===true
+    &&($status['exact_grant_principal_intent_delegation_verified']??false)===true;
+   $unavailable=in_array(($status['state']??null),['ORIGINAL_HOST_PROVIDER_UNAVAILABLE',
+    'PROVIDER_PREFLIGHT_ERROR','PROVIDER_PREFLIGHT_UNAVAILABLE'],true);
+   $observedState=$matched||$unavailable?($status['state']??'UNKNOWN'):'TARGET_IDENTITY_MISMATCH';
+   $observedReason=$matched||$unavailable?($status['reason']??null):'TARGET_IDENTITY_MISMATCH';
    $provider=$matched&&($status['operation_provider_ready']??false)===true;
    $transport=$matched&&($status['transport_provider_ready']??false)===true;
    $actor=$matched&&($status['target_wordpress_actor_capability_verified']??false)===true;
-   $admitted=$provider&&$transport&&$actor&&
+   $admitted=$delegationVerified&&$provider&&$transport&&$actor&&
     ($status['scope_preflight_passed']??false)===true&&
     ($status['state']??'')==='AUTHORITY_AND_EXECUTOR_READY_FOR_EXACT_JOB';
    $ready+=(int)$admitted;
@@ -112,14 +123,16 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
       ($delegationMissing?'EXACT_OWNER_INTENT_DELEGATION_REQUIRED':
        ($historicInstalled?'HISTORIC_RESOURCE_PRESENT_CAPABILITY_UNVERIFIED':'REPAIR_PROVIDER_OR_CAPABILITY')),
     'required_company_right'=>$status['required_company_right']??null,
-    'grant_principal_intent_delegation_verified'=>
-      ($status['exact_grant_principal_intent_delegation_verified']??false)===true,
+    'grant_principal_intent_delegation_verified'=>$delegationVerified,
+    'standing_delegation_reuse'=>$delegationVerified?'REUSE_EXACT_EXISTING_DELEGATION':
+      ($delegationMissing?'ORIGINAL_SCOPE_REVIEW_REQUIRED':'REOBSERVE_ORIGINAL_DELEGATION'),
+    'standing_delegation_revalidation_required'=>true,
     'new_install_required'=>'UNVERIFIED',
     'historical_installation_is_not_fresh_target_inventory'=>$historicInstalled,
-    'original_preflight_state'=>$matched?($status['state']??'UNKNOWN'):'TARGET_IDENTITY_MISMATCH',
+    'original_preflight_state'=>$observedState,
     'transport_ready'=>$transport,'operation_provider_ready'=>$provider,
     'target_actor_verified'=>$actor,
-    'provider_reason'=>$matched?($status['reason']??null):'TARGET_IDENTITY_MISMATCH',
+    'provider_reason'=>$observedReason,
     'provider_diagnostics'=>$providerDiagnostics,
     'next_step'=>$delegationMissing
        ?'OWNER_APPROVE_EXACT_COMPANY_INTENT_RIGHT'
@@ -129,9 +142,9 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
         ?'RENEW_SIGNED_312_CAPABILITY_THROUGH_ORIGINAL_ADMISSION'
         :(!$admitted&&!empty($providerDiagnostics['exact_handler_registered'])
            ?'VERIFY_SIGNED_312_HEARTBEAT_FRESHNESS_AND_EXACT_SITE_SCOPE'
-           :($matched?($status['next_stage']??'COLLECT_NATIVE_EVIDENCE'):'REVALIDATE_TARGET_REGISTRY')))),
+           :($matched||$unavailable?($status['next_stage']??'COLLECT_NATIVE_EVIDENCE'):'REVALIDATE_TARGET_REGISTRY')))),
     'can_submit_governed_exact_job'=>$admitted,
-    'prior_exact_313_observed'=>($status['last_original_313_job_verified']??false)===true,
+    'prior_exact_313_observed'=>$matched&&($status['last_original_313_job_verified']??false)===true,
     'new_job_submitted'=>false,
     'new_job_313_verified'=>false,
    ];
@@ -171,6 +184,7 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
    ?MAD4B_Company_Reconcile_Work_Plan_V1::authority_mode_assessment($company,$environment,$site):null;
   $nativeRoutes=$authority['native_operation_routes']??['state'=>'TARGET_PROVIDER_NOT_OBSERVED','operations'=>[],'operation_count'=>0,'authorizing'=>false];
   return [
+   'release_reconciliation'=>self::release_reconciliation($result,$dynamicOperations),
    'native_wordpress_routes'=>$nativeRoutes,
    'native_wordpress_route_count'=>$nativeRoutes['operation_count'],
    'native_wordpress_observation'=>$authority['target_native_provider_observation']??'NOT_OBSERVED_FOR_EXACT_TARGET',
@@ -192,6 +206,48 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
    'company_publication_authorized'=>false,
    'mutation_performed'=>false,
   ];
+ }
+ /** Group fresh original preflight decisions by repair dependency. Standing
+  * authority is reused only for the exact intent, never for a different
+  * release, new artifact or independently protected Host operation. */
+ public static function release_reconciliation(array $operations,array $dynamic=[]):array {
+  $source='MAD4B_SCP_Live_Acceptance_Observer';
+  $package=null;
+  if(is_callable([$source,'build_provenance_status'])){
+   try{$p=$source::build_provenance_status();}catch(Throwable $e){$p=null;}
+   if(is_array($p)){
+    $ready=($p['manifest_present']??null)===true&&($p['manifest_valid']??null)===true
+     &&($p['runtime_manifest_match']??null)===true&&($p['stale']??null)===false
+     &&is_string($p['source_commit_sha']??null)&&preg_match('/^[a-f0-9]{40}$/D',$p['source_commit_sha'])
+     &&is_string($p['build_fingerprint']??null)&&preg_match('/^[a-f0-9]{64}$/D',$p['build_fingerprint']);
+    $reasons=is_array($p['provenance_mismatch']??null)?$p['provenance_mismatch']:[];
+    $package=['state'=>$ready?'EXACT_BUILD_OBSERVED':'SOURCE_PACKAGE_RECONCILIATION_REQUIRED',
+     'runtime_file_mismatch_count'=>count(array_filter($reasons,static fn($v)=>is_string($v)&&str_starts_with($v,'runtime_file_mismatch:'))),
+     'source_commit_sha'=>$ready?$p['source_commit_sha']:null,'authorizing'=>false];
+   }
+  }
+  $groups=[];$reuse=0;
+  foreach($operations as $op){
+   $verified=($op['grant_principal_intent_delegation_verified']??null)===true
+    &&($op['standing_delegation_reuse']??null)==='REUSE_EXACT_EXISTING_DELEGATION';
+   $reuse+=(int)$verified;
+   if($verified)$action=($op['can_submit_governed_exact_job']??false)===true
+    ?'REUSE_DELEGATION_PREPARE_EXACT_JOB':'REUSE_DELEGATION_REPAIR_ORIGINAL_PROVIDER';
+   elseif(($op['standing_delegation_reuse']??null)==='ORIGINAL_SCOPE_REVIEW_REQUIRED')
+    $action='REVIEW_EXACT_MISSING_COMPANY_RIGHT';
+   else $action='REOBSERVE_EXACT_GRANT_AND_TRANSPORT';
+   $groups[$action][]=$op['operation'];
+  }
+  $protected=[];
+  foreach($dynamic as $op)$protected[]=['operation'=>$op['operation'],'next_step'=>$op['next_step'],
+   'standing_wordpress_delegation_is_not_host_release_grant'=>true];
+  return ['contract'=>'mad4b.company-release-reconciliation.v1','source_package'=>$package,
+   'source_package_scope'=>'central_runtime_only','protected_release_operations'=>$protected,
+   'ordinary_operation_groups'=>$groups,'exact_existing_delegations_verified'=>$reuse,
+   'reuse_valid_delegations_before_owner_review'=>true,'new_artifact_admission_still_required'=>true,
+   'protected_release_does_not_block_ordinary_operations'=>true,
+   'automatic_retry_after_denial'=>false,'execution_authorized'=>false,'authorizing'=>false,
+   'mutation_performed'=>false];
  }
  public static function routes():void {
   if(!class_exists('MAD4B_Company_Portfolio_Manager_V1',false)||

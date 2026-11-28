@@ -183,6 +183,14 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
   $plan['operation_readiness_path']=
     '/wp-json/mad4b/v1/company-brand-readiness/companies/'.$company.'/reconcile-operations';
   $plan['operation_readiness_is_on_demand']=true;
+  // Reuse the original exact-scope readiness reader during an assessment.
+  // No separate approval store, grant issuance or execution from this view.
+  $plan['release_reconciliation']=null;
+  if($matchedBinding===true&&is_array($target)&&!empty($target['site_uuid'])
+     &&is_callable(['MAD4B_Company_Reconcile_Operation_Readiness_V1','inspect'])){
+   $readiness=MAD4B_Company_Reconcile_Operation_Readiness_V1::inspect($company,$requestedEnvironment,$target['site_uuid']);
+   if(is_array($readiness))$plan['release_reconciliation']=$readiness['release_reconciliation']??null;
+  }
   $plan['operation_readiness_not_a_release_receipt']=true;
   $plan['source_is_master_for_code_not_company_options']=true;
   $plan['existing_target_must_not_be_recreated']=is_array($target);
@@ -731,6 +739,7 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    .'+" · "+String(r.depth_audit?.incident_scenarios_without_named_probe||0)+" incident probes undeclared";'
    .'box.appendChild(summary);'
    .'const ar=r.authority_mode_assessment;if(ar){const a=document.createElement("p");a.textContent="Authority Mode: "+String(ar.effective_policy||"Not verified for exact target")+" · Provider: "+String(ar.provider_readiness)+" · Delegation: "+String(ar.delegation_status);box.appendChild(a);const n=document.createElement("p");const local=ar.central_native_provider_inventory;const target=ar.target_native_provider_inventory;n.textContent="Native WordPress provider · Central: "+(local?String(local.registered_abilities?.length||0)+" registered":"Unavailable")+" · Exact target: "+(target?String(target.registered_abilities?.length||0)+" registered":"Not observed");box.appendChild(n);}'
+   .'const rr=r.release_reconciliation;if(rr){const p=document.createElement("p");p.textContent="Release reconciliation · "+String(rr.source_package?.state||"Source observation unavailable")+" · "+String(rr.exact_existing_delegations_verified||0)+" exact existing delegations verified";box.appendChild(p);const ul=document.createElement("ul");for(const [action,ops] of Object.entries(rr.ordinary_operation_groups||{})){const li=document.createElement("li");li.textContent=action+": "+ops.join(", ");ul.appendChild(li)}box.appendChild(ul);}'
    .'const so=r.managed_solution_observation;if(so){const p=document.createElement("p");p.textContent="Managed solutions: "+String(so.state)+" · "+String((so.solutions||[]).length)+" observed · Runtime acceptance not verified";box.appendChild(p);'
    .'if((so.solutions||[]).length){const t=document.createElement("table");t.className="widefat striped";const h=document.createElement("tr");'
    .'for(const x of ["Solution","Installed version","Selective next action"]){const th=document.createElement("th");th.textContent=x;h.appendChild(th)}t.appendChild(h);'

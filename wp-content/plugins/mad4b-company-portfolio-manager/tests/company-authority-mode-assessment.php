@@ -86,3 +86,41 @@ require dirname(__DIR__).'/includes/class-mad4b-company-reconcile-operation-read
 $readiness=MAD4B_Company_Reconcile_Operation_Readiness_V1::inspect('example','production',$remote['site_uuid']);
 ck($readiness['ready_operation_count']===0&&$readiness['native_wordpress_routes']['candidate_count']===1,'missing host executor does not hide native route candidates');
 ck($readiness['operation_count']===5&&$readiness['native_wordpress_route_count']===3&&!$readiness['execution_authorized_by_this_report'],'separate original host and native ability matrices');
+
+if(true){
+class MAD4B_Company_Native_Write_Executor_V1 {
+ static function preflight_status($company,$environment,$intent){
+  $t=$GLOBALS['fixture_operation_target'];
+  $row=['contract'=>'mad4b.company-native-write-preflight.v1','company_code'=>$company,
+    'environment'=>$environment,'intent'=>$intent,'site_uuid'=>$t['site_uuid'],
+    'canonical_origin'=>$t['canonical_origin'],'scope_preflight_passed'=>true,
+    'original_transport_verified'=>true,'exact_grant_principal_intent_delegation_verified'=>true,
+    'operation_provider_ready'=>true,'transport_provider_ready'=>true,
+    'target_wordpress_actor_capability_verified'=>true,'state'=>'AUTHORITY_AND_EXECUTOR_READY_FOR_EXACT_JOB'];
+  if($intent==='strategy.write')return array_replace($row,['operation_provider_ready'=>false,'state'=>'AUTHORITY_READY_EXECUTOR_NOT_READY']);
+  if($intent==='commerce.write')return array_replace($row,['exact_grant_principal_intent_delegation_verified'=>false,'state'=>'EXACT_OWNER_INTENT_DELEGATION_REQUIRED']);
+  if($intent==='plugin.install')return array_replace($row,['environment'=>'staging']);
+  if($intent==='operations.write')return array_replace($row,['original_transport_verified'=>false]);
+  return $row;
+ }
+}
+class MAD4B_SCP_Live_Acceptance_Observer {
+ static $ready=false;
+ static function build_provenance_status(){return ['manifest_present'=>true,'manifest_valid'=>true,
+ 'runtime_manifest_match'=>self::$ready,'stale'=>!self::$ready,'source_commit_sha'=>str_repeat('a',40),
+ 'build_fingerprint'=>str_repeat('b',64),'provenance_mismatch'=>self::$ready?[]:['runtime_file_mismatch:a','package_manifest_digest_mismatch']];}
+}
+}
+$r=MAD4B_Company_Reconcile_Operation_Readiness_V1::inspect('example','production',$remote['site_uuid']);
+$g=$r['release_reconciliation'];$groups=$g['ordinary_operation_groups'];
+ck($r['ready_operation_count']===1&&$g['exact_existing_delegations_verified']===2,'reuse only verified original exact grants');
+ck($groups['REUSE_DELEGATION_PREPARE_EXACT_JOB']===['content.write'],'valid delegation reused for exact job preparation');
+ck($groups['REUSE_DELEGATION_REPAIR_ORIGINAL_PROVIDER']===['strategy.write'],'provider failure does not require new owner approval');
+ck($groups['REVIEW_EXACT_MISSING_COMPANY_RIGHT']===['commerce.write'],'explicit missing right is distinct from provider repair');
+ck($groups['REOBSERVE_EXACT_GRANT_AND_TRANSPORT']===['operations.write','plugin.install'],'unverified transport and wrong scope cannot reuse delegation');
+ck($g['source_package']['state']==='SOURCE_PACKAGE_RECONCILIATION_REQUIRED'&&$g['source_package']['runtime_file_mismatch_count']===1,'original central manifest mismatch counted separately');
+ck($r['ready_operation_count']===1&&$g['protected_release_does_not_block_ordinary_operations'],'source mismatch does not disable unrelated native routes');
+MAD4B_SCP_Live_Acceptance_Observer::$ready=true;
+$g=MAD4B_Company_Reconcile_Operation_Readiness_V1::release_reconciliation($r['operations'],[['operation'=>'host.source.release','next_step'=>'VERIFY_SIGNED_EXACT_HOST_RELEASE_ADMISSION']]);
+ck($g['source_package']['state']==='EXACT_BUILD_OBSERVED'&&$g['protected_release_operations'][0]['standing_wordpress_delegation_is_not_host_release_grant'],'central source parity is not host grant');
+ck(!$g['authorizing']&&!$g['execution_authorized']&&!$g['automatic_retry_after_denial']&&$g['new_artifact_admission_still_required'],'no implicit authorization or retry');
