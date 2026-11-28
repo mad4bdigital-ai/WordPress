@@ -17,6 +17,11 @@ if ("require_once __DIR__ . '/trait-mad4b-scp-abilities-registration.php';" not 
 abilities = abilities_facade + abilities_registration
 servers = (root / "includes" / "class-mad4b-scp-servers.php").read_text(encoding="utf-8")
 authorization = (root / "includes" / "class-mad4b-scp-authorization.php").read_text(encoding="utf-8")
+callback_observation = (root / "includes" / "trait-mad4b-scp-authorization-callback-observation.php").read_text(encoding="utf-8")
+if ("require_once __DIR__ . '/trait-mad4b-scp-authorization-callback-observation.php';" not in authorization
+        or "use MAD4B_SCP_Authorization_Callback_Observation_Trait;" not in authorization
+        or "trait MAD4B_SCP_Authorization_Callback_Observation_Trait {" not in callback_observation):
+    raise SystemExit("execution callback observation source/entrypoint binding unavailable")
 decision_graph = (root / "includes" / "class-mad4b-scp-authorization-decision-graph.php").read_text(encoding="utf-8")
 execution_fence = (root / "includes" / "class-mad4b-scp-execution-fence.php").read_text(encoding="utf-8")
 planning_guard = (root / "includes" / "class-mad4b-scp-staging-write-planning-guard.php").read_text(encoding="utf-8")
@@ -115,15 +120,20 @@ if "array( 'enrollment', 'developer-dispatch', 'write-dispatch' )" not in stagin
 if "private function schema( array $properties" not in abilities or "'additionalProperties' => false" not in abilities:
     raise SystemExit("write dispatcher must retain the shared top-level additionalProperties=false schema boundary")
 
-required_authorization_boundary = [
+required_callback_observation = [
     "private static $execution_callback_started = array();",
-    "public static function permission_result_from_authorization",
-    "MAD4B_SCP_Authorization_Decision_Graph::permission_result( $result )",
-    "MAD4B_SCP_Authorization::permission_result_from_authorization( $result )",
     "public static function begin_execution_callback_observation",
     "public static function mark_execution_callback_started",
     "public static function execution_callback_started",
     "public static function clear_execution_callback_observation",
+]
+for marker in required_callback_observation:
+    if marker not in callback_observation or marker in authorization:
+        raise SystemExit("execution callback observation ownership invariant missing: " + marker)
+required_authorization_boundary = [
+    "public static function permission_result_from_authorization",
+    "MAD4B_SCP_Authorization_Decision_Graph::permission_result( $result )",
+    "MAD4B_SCP_Authorization::permission_result_from_authorization( $result )",
     "MAD4B_SCP_Authorization::mark_execution_callback_started( $name );",
 ]
 for marker in required_authorization_boundary:

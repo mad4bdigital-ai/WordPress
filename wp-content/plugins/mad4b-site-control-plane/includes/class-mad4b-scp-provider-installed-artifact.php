@@ -14,7 +14,7 @@ final class MAD4B_SCP_Provider_Installed_Artifact {
         $file=$observation['plugin_file']??'';
         if(($observation['bound']??false)!==true||!defined('WP_PLUGIN_DIR')||
             !is_string($file)||!preg_match('#^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+\.php$#D',$file)||
-            str_contains($file,'..'))return $out;
+            strpos($file,'..')!==false)return $out;
         $root=realpath(WP_PLUGIN_DIR);$dir=WP_PLUGIN_DIR.'/'.dirname($file);
         if(!$root||is_link($dir)||realpath($dir)!==$root.DIRECTORY_SEPARATOR.dirname($file))return $out;
         $main=$dir.'/'.basename($file);
@@ -77,8 +77,8 @@ final class MAD4B_SCP_Provider_Installed_Artifact {
                 if(($patch['solution_id']??null)!==$id)continue;
                 $relative=$patch['entry']??null;
                 if(!is_string($relative)||($patch['plugin']??null)!==$provider)return $out;
-                if(str_starts_with($relative,$provider.'/'))$relative=substr($relative,strlen($provider)+1);
-                if(!preg_match('#^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$#D',$relative)||str_contains($relative,'..'))return $out;
+                if(strpos($relative,$provider.'/')===0)$relative=substr($relative,strlen($provider)+1);
+                if(!preg_match('#^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$#D',$relative)||strpos($relative,'..')!==false)return $out;
                 $key=$provider.'/'.$relative;
                 if(!array_key_exists($key,$cache)){
                     $digest=null;
@@ -144,10 +144,10 @@ final class MAD4B_SCP_Provider_Installed_Artifact {
         foreach($candidates as $file) {
             $file=str_replace('\\','/',$file);
             if(!preg_match('#^[a-zA-Z0-9_./-]{3,180}$#D',$file)
-                || str_contains($file,'..') || str_starts_with($file,'/')
+                || strpos($file,'..')!==false || strpos($file,'/')===0
                 || !isset($known[$file]) || !in_array($file,$active,true))continue;
             $full=realpath(WP_PLUGIN_DIR.'/'.$file);
-            if(!$full || !str_starts_with($full,$root.DIRECTORY_SEPARATOR)
+            if(!$full || strpos($full,$root.DIRECTORY_SEPARATOR)!==0
                 || !is_file($full) || !is_readable($full))continue;
             $version=trim((string)($known[$file]['Version']??''));
             $sha=hash_file('sha256',$full);

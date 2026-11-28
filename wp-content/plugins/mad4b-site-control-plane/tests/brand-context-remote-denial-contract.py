@@ -7,6 +7,11 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 AUTH = (ROOT / "includes/class-mad4b-scp-authorization.php").read_text(encoding="utf-8")
+OBSERVATION = (ROOT / "includes/trait-mad4b-scp-authorization-callback-observation.php").read_text(encoding="utf-8")
+if ("require_once __DIR__ . '/trait-mad4b-scp-authorization-callback-observation.php';" not in AUTH
+        or "use MAD4B_SCP_Authorization_Callback_Observation_Trait;" not in AUTH
+        or "trait MAD4B_SCP_Authorization_Callback_Observation_Trait {" not in OBSERVATION):
+    raise SystemExit("BRAND_CONTEXT: missing bound callback observation source")
 ABILITIES = (ROOT / "includes/class-mad4b-scp-abilities.php").read_text(encoding="utf-8")
 CONTEXT = (ROOT / "includes/class-mad4b-scp-context-authority.php").read_text(encoding="utf-8")
 RESILIENCE = (ROOT / "includes/class-mad4b-scp-connector-resilience.php").read_text(encoding="utf-8")
@@ -15,7 +20,7 @@ for marker in (
     "self::$remote_permission_denial_codes",
     "unset( self::$remote_permission_denial_codes[ $ability_name ] )",
 ):
-    if marker not in AUTH:
+    if marker not in OBSERVATION:
         raise SystemExit(f"BRAND_CONTEXT: missing request-scoped permission invariant: {marker}")
 for marker in (
     "inspect_exact_permission_denial_then_replan",
