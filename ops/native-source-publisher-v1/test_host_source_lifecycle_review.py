@@ -55,6 +55,37 @@ class LifecycleReview(unittest.TestCase):
                          'EXACT_COMPONENT_REVIEW_REVERIFIED')
         self.assertNotIn('faore-runtime',self.catalog['owners'])
 
+    def test_standing_owner_is_independent_of_release_head(self):
+        # Existing owner claims are stable across Git commits; each new plan
+        # still binds the exact source bytes and live preimage.
+        import copy
+        original_catalog=copy.deepcopy(self.catalog)
+        request={'contract':original.REQUEST,'owner_id':'native-test',
+                 'git_commit':self.commit,'files':[{'source':'old.py','target':'old.py',
+                 'expected_before_sha256':original.digest((self.target/'old.py').read_bytes())}]}
+        first=original.create_host_plan(request,self.catalog)
+        (self.repo/'old.py').write_text('print("next release")\n')
+        subprocess.run(['git','-C',str(self.repo),'add','old.py'],check=True)
+        subprocess.run(['git','-C',str(self.repo),'-c','user.name=Fixture',
+            '-c','user.email=fixture@example.invalid','commit','-qm','next release'],check=True)
+        head=subprocess.check_output(['git','-C',str(self.repo),'rev-parse','HEAD'],text=True).strip()
+        second=original.create_host_plan(dict(request,git_commit=head),self.catalog)
+        self.assertEqual(self.catalog,original_catalog)
+        self.assertEqual(first['owner_catalog_sha256'],second['owner_catalog_sha256'])
+        self.assertNotEqual(first['git_commit'],second['git_commit'])
+        self.assertNotEqual(first['files'][0]['source_sha256'],second['files'][0]['source_sha256'])
+        self.assertNotEqual(first['plan_sha256'],second['plan_sha256'])
+        for plan in (first,second):
+            original.verify_host_plan(plan,self.catalog)
+            self.assertFalse(plan['publication_authorized'])
+        revoked=copy.deepcopy(self.catalog)
+        revoked['owners']['native-test']['file_claims']=[{'source':'new.py','target':'new.py'}]
+        with self.assertRaisesRegex(original.HostSourceDenied,'HOST_SOURCE_FILE_UNCLAIMED'):
+            original.create_host_plan(dict(request,git_commit=head),revoked)
+        with self.assertRaisesRegex(original.HostSourceDenied,'HOST_SOURCE_PREIMAGE_CHANGED'):
+            (self.target/'old.py').write_text('print("unexpected live change")\n')
+            original.verify_host_plan(second,self.catalog)
+
     def test_existing_claim_replace(self):
         r=self.inspect(self.row('old.py'));self.assertEqual(r['files'][0]['action'],'REPLACE');self.assertEqual(r['files'][0]['blockers'],[]);self.assertFalse(r['publication_authorized'])
     def test_absence_not_fake_sha(self):
