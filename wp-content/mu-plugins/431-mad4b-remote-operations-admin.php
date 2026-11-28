@@ -335,7 +335,7 @@ final class MAD4B_Remote_Operations_Admin_V145 {
         echo '<div id="m-status" class="m-feedback" role="status" aria-live="polite">Reading the original WordPress grants and Broker records…</div>';
         echo '<p><button type="button" class="button button-secondary" id="m-refresh">Refresh original readback</button></p>';
         echo '<div class="m-grid">';
-        echo '<section class="m-card"><h2>1 · Authority and hosting</h2><div id="m-authority">Loading…</div></section>';
+        echo '<section class="m-card"><h2>1 · Global host write authority</h2><div id="m-authority">Loading…</div></section>';
         echo '<section class="m-card"><h2>2 · Approve a scoped operation</h2>';
         echo '<p class="m-muted">This creates an Original305 scope record, not a signed host authorization. The original endpoint may reject missing identity or transport proofs.</p>';
         echo '<label for="m-transport">Registered target</label><select id="m-transport"></select>';
@@ -389,6 +389,18 @@ function table(target,headers) {
  headers.forEach(h=>headerRow.append(t("th",h)));thead.append(headerRow);
  const body=t("tbody");table.append(thead,body);host.append(table);return body;
 }
+function grantBlocker(transport,mode){
+ if(!transport||!permittedCompany(transport.company))return "Select an enrolled company transport.";
+ if(mode==="one_time")return "";
+ if(mode!=="persistent")return "Select a valid grant mode.";
+ return transport.state==="PENDING_INDEPENDENT_SSH_VERIFICATION"?"":"Persistent scope requires a transport pending independent SSH verification.";
+}
+function updateGrantControls(){
+ const transport=state.data?.transports.find(x=>x.id===el("m-transport").value);
+ const blocker=grantBlocker(transport,el("m-mode").value);
+ el("m-grant").disabled=state.busy||Boolean(blocker);
+ el("m-grant-note").textContent=blocker||"Original305 records the requested maintenance.shell scope for this company.";
+}
 function draw() {
  const d=state.data;
  const v=d.v3;
@@ -409,9 +421,8 @@ function draw() {
      site.site_uuid===x.site_uuid&&site.site_host_identity_verified===true));
  options.forEach(x=>{const o=t("option",x.company+" · "+x.environment+" · "+x.host+" · "+x.state);o.value=x.id;existing.append(o);});
  const empty=options.length===0;
- el("m-grant").disabled=empty;
  if(empty){const o=t("option","No enrolled transport available");o.value="";existing.append(o);}
- el("m-grant-note").textContent=empty?"Register a transport using Original305 before issuing a grant.":"Grant issuance uses the original endpoint; a grant does not itself authorize an SSH write.";
+ updateGrantControls();
  const hosts=table("m-hosts",["Company / environment","Verified SSH host","Site identity","Write authority"]);
  (d.external_hosts||[]).forEach(x=>{
    const rowValue=row(hosts,[x.company+" / "+x.environment,x.host,
@@ -478,10 +489,9 @@ async function submitGrant(){
  const d=state.data;
  const transport=d.transports.find(x=>x.id===el("m-transport").value);
  const mode=el("m-mode").value,reason=el("m-reason").value.trim();
- if(!transport||!permittedCompany(transport.company)||!["one_time","persistent"].includes(mode))return status("Invalid scoped transport",true);
+ const blocker=grantBlocker(transport,mode);
+ if(blocker)return status(blocker,true);
  if(reason.length<10||reason.length>240)return status("Reason must contain 10–240 characters",true);
- if(mode==="persistent"&&transport.state!=="PENDING_INDEPENDENT_SSH_VERIFICATION")
-   return status("Persistent grant requires an existing transport pending independent verification, per Original305.",true);
  if(!window.confirm("Submit a "+mode+" Original305 grant for "+transport.company+" / "+transport.environment+" on "+transport.host+"? This is NOT approval to execute a host command."))return;
  const payload={operation:"maintenance.shell",host_id:transport.host,host_principal:transport.principal,grant_mode:mode,reason};
  if(mode==="persistent")payload.transport_id=transport.id;
@@ -492,7 +502,7 @@ async function submitGrant(){
    const result=await original(url,"POST",payload);
    status("Original305 response: "+(result.state||"submitted")+"; grant ID: "+(result.grant_id||"not returned")+". Host execution is still separate.");
  }catch(e){status("Original305 rejected the grant: "+e.message,true);}
- finally {state.busy=false;await refresh();}
+ finally {state.busy=false;updateGrantControls();await refresh();}
 }
 async function dispatch(x,button){
  if(state.busy||!x.dispatch_candidate||x.actor_id!==cfg.actor||!permittedCompany(x.company))return;
@@ -523,6 +533,8 @@ async function inspectJob(x,kind,button){
  finally {state.busy=false;button.disabled=false;}
 }
 el("m-refresh").addEventListener("click",refresh);
+el("m-mode").addEventListener("change",updateGrantControls);
+el("m-transport").addEventListener("change",updateGrantControls);
 el("m-grant").addEventListener("click",submitGrant);
 refresh();
 })();
