@@ -140,7 +140,18 @@ def main():
         "provider_readback_recorded",
     ]:
         require(marker in reversible, f"reversible mutation safety marker missing: {marker}")
-    require("callback" not in reversible.split("$rollback = array(", 1)[1].split("$rollback_json", 1)[0], "rollback envelope must not persist callbacks")
+    # The original encoder was extracted into a dedicated method. Check the
+    # actual encoded envelope and its optional scalar evidence, not the old
+    # inline array syntax. Never permit persisted executable callback metadata.
+    require("public static function encode_rollback_envelope(" in reversible, "rollback encoder missing")
+    encoder = reversible.split("public static function encode_rollback_envelope(", 1)[1].split("public static function observe_scalar_storage_preimage(", 1)[0]
+    require("$rollback=[" in encoder and "$json=wp_json_encode($rollback," in encoder, "rollback envelope encoding missing")
+    envelope = encoder.split("$rollback=[", 1)[1].split("];", 1)[0]
+    for key in ("contract", "adapter_id", "ability", "restore_contract", "target", "state"):
+        require("'" + key + "'=>" in envelope, "rollback envelope missing " + key)
+    require("callback" not in encoder and "call_user_func" not in encoder, "rollback encoder must not persist callbacks")
+    require("$rollback+['storage_preimage'=>$evidence]" in encoder and "self::MAX_ROLLBACK_BYTES" in encoder, "bounded optional preimage contract missing")
+    require("self::encode_rollback_envelope( $adapter, $ability_name, $before )" in reversible, "execution must use original rollback encoder")
     require("MAD4B_SCP_Reversible_Adapter_Mutations::undo" in overrides, "central undo must dispatch certified adapter rollback")
 
     contracts = {
