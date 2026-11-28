@@ -58,6 +58,19 @@ $rv=['contract'=>'mad4b.release-version-observation.v1','source_commit'=>$sha,
  'candidate'=>['state'=>'VERIFIED_UNSIGNED_BUILD','source_commit'=>$sha,'version'=>'0.4.130','archive_sha256'=>str_repeat('d',64)]];
 $v=$c::validate_release_versions($rv,$req,$sha,$now);
 ck($v['source_versions']['company_manager']==='0.4.5'&&$v['candidate']['state']==='VERIFIED_UNSIGNED_BUILD','exact source and unsigned build separate');
+$identity=['contract'=>'mad4b.local-package-identity-observation.v1','source_commit_sha'=>$sha,
+ 'version'=>'0.4.130','archive_sha256'=>str_repeat('d',64),'size_bytes'=>100,'source_blob_matches'=>2,
+ 'build_fingerprint'=>str_repeat('b',64),'package_manifest_digest'=>str_repeat('e',64),
+ 'observation_only'=>true,'authorizing'=>false,'release_certified'=>false];
+$rv['candidate']['package_identity']=$identity;
+$v=$c::validate_release_versions($rv,$req,$sha,$now);
+ck($v['candidate']['package_identity']===$identity,'exact package identity readback');
+foreach(['source_commit_sha'=>str_repeat('c',40),'archive_sha256'=>str_repeat('c',64),
+ 'version'=>'0.4.131','size_bytes'=>0,'source_blob_matches'=>0,'authorizing'=>true,'release_certified'=>true] as $key=>$value){
+ $bad=$rv;$bad['candidate']['package_identity'][$key]=$value;
+ $v=$c::validate_release_versions($bad,$req,$sha,$now);
+ ck(!isset($v['candidate']['package_identity']),'invalid package identity omitted: '.$key);
+}
 $v=$c::validate_release_versions($rv,$req,str_repeat('c',40),$now);
 ck(!$v['source_versions']&&$v['candidate']['state']==='NO_VERIFIED_BUILD_FOR_SELECTED_COMMIT','different head never inherits versions');
 $bad=$rv;$bad['candidate']['source_commit']=str_repeat('e',40);

@@ -112,6 +112,24 @@ class ReleaseVersionTests(unittest.TestCase):
     r=w.release_version_observation({'repo':'/fixture'},'request',head,100)
    self.assertEqual(r['candidate']['state'],state)
 
+ def test_identity_projection_remains_observation_only(self):
+  import json
+  from types import SimpleNamespace
+  head='a'*40
+  identity={'contract':'mad4b.local-package-identity-observation.v1','source_commit_sha':head,
+       'version':'0.4.130','archive_sha256':'b'*64,'size_bytes':100,'source_blob_matches':2,
+       'build_fingerprint':'c'*64,'package_manifest_digest':'d'*64,'observation_only':True,
+       'authorizing':False,'release_certified':False}
+  row={'contract':'mad4b.selected-release-artifact-review.v1','state':'VERIFIED_UNSIGNED_BUILD',
+       'selected_commit':head,'observation_only':True,'release_certified':False,'write_authorized':False,
+       'eligible_to_install_on_site':False,'artifact_sha256':'b'*64}
+  for change in ({},{'source_commit_sha':'c'*40},{'archive_sha256':'c'*64},{'authorizing':True},{'size_bytes':0}):
+   row['package_identity']=dict(identity,**change)
+   with patch.object(w.Path,'lstat',return_value=SimpleNamespace(st_mode=0o100750,st_uid=0)),patch.object(w.pre,'command',return_value=b'* Version: 0.4.130'),patch.object(w,'run',return_value=json.dumps(row).encode()):
+    r=w.release_version_observation({'repo':'/fixture'},'request',head,100)
+   self.assertEqual(r['candidate'].get('package_identity'),identity if not change else None)
+   self.assertFalse(r['authorizing'])
+
 class QualificationEventTests(unittest.TestCase):
  def test_waiting_exact_package_stable_event(self):
   head='a'*40

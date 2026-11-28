@@ -561,7 +561,23 @@ final class MAD4B_Release_Source_Admission {
             &&($c['source_commit']??'')===$head&&isset($empty['source_versions']['control_plane'])
             &&($c['version']??null)===$empty['source_versions']['control_plane']
             &&is_string($c['archive_sha256']??null)&&preg_match('/^[a-f0-9]{64}$/D',$c['archive_sha256']))
+        {
             $empty['candidate']=array_intersect_key($c,array_flip(array('state','source_commit','version','archive_sha256')));
+            $i=$c['package_identity']??null;
+            if(is_array($i)&&($i['contract']??'')==='mad4b.local-package-identity-observation.v1'
+                &&($i['source_commit_sha']??'')===$head&&($i['version']??'')===$c['version']
+                &&($i['archive_sha256']??'')===$c['archive_sha256']
+                &&($i['observation_only']??null)===true&&($i['authorizing']??null)===false
+                &&($i['release_certified']??null)===false
+                &&is_int($i['size_bytes']??null)&&$i['size_bytes']>0&&$i['size_bytes']<=24*1024*1024
+                &&is_int($i['source_blob_matches']??null)&&$i['source_blob_matches']>0
+                &&is_string($i['build_fingerprint']??null)&&preg_match('/^[a-f0-9]{64}$/D',$i['build_fingerprint'])
+                &&is_string($i['package_manifest_digest']??null)&&preg_match('/^[a-f0-9]{64}$/D',$i['package_manifest_digest']))
+                $empty['candidate']['package_identity']=array_intersect_key($i,array_flip(array(
+                    'contract','source_commit_sha','version','archive_sha256','size_bytes',
+                    'source_blob_matches','build_fingerprint','package_manifest_digest',
+                    'observation_only','authorizing','release_certified')));
+        }
         return $empty;
     }
     private static function release_versions($req,$head) {
@@ -570,6 +586,15 @@ final class MAD4B_Release_Source_Admission {
             ||filegroup($path)!==33||(fileperms($path)&0777)!==0640)
             return array('source_versions'=>array(),'candidate'=>array('state'=>'NO_VERIFIED_BUILD_FOR_SELECTED_COMMIT'));
         return self::validate_release_versions(json_decode((string)file_get_contents($path),true),$req,$head,time());
+    }
+    /** Request-bound package identity for read-only Plugin Update diagnostics. */
+    public static function selected_package_observation($head) {
+        if(!self::can_read()||!is_string($head)||!preg_match('/^[a-f0-9]{40}$/D',$head))return null;
+        $req=self::request();
+        if(($req['type']??'')!=='local_integration')return null;
+        $row=self::release_versions($req,$head);
+        if(self::request()!==$req)return null;
+        return $row['candidate']['package_identity']??null;
     }
     /** One display contract for server render, REST and the existing Ability. */
     public static function presentation_status() {

@@ -102,6 +102,18 @@ final class MAD4B_SCP_Package_Route_Resolver {
                     $local_observation['report_matches_selection']=$matches_pin
                         && $o['state']==='CURRENT_SOURCE_REPORT'
                         && hash_equals($comparison,$local_observation['report_commit']);
+                    if($local_observation['report_matches_selection']
+                        && is_callable([$selector,'selected_package_observation'])) {
+                        $package=$selector::selected_package_observation($comparison);
+                        if(is_array($package)
+                            && ($package['contract']??null)==='mad4b.local-package-identity-observation.v1'
+                            && ($package['source_commit_sha']??null)===$comparison
+                            && ($package['authorizing']??null)===false
+                            && ($package['observation_only']??null)===true
+                            && ($package['release_certified']??null)===false
+                            && $selector::request()===$request)
+                            $local_observation['package_identity']=$package;
+                    }
                 }
             }
         }

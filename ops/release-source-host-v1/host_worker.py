@@ -298,6 +298,23 @@ def release_version_observation(config, request_sha, head, now):
             and 'control_plane' in versions):
             candidate={'state':'VERIFIED_UNSIGNED_BUILD','version':versions['control_plane'],
                        'source_commit':head,'archive_sha256':row['artifact_sha256']}
+            identity=row.get('package_identity')
+            if (isinstance(identity,dict)
+                and identity.get('contract')=='mad4b.local-package-identity-observation.v1'
+                and identity.get('source_commit_sha')==head
+                and identity.get('version')==candidate['version']
+                and identity.get('archive_sha256')==candidate['archive_sha256']
+                and identity.get('observation_only') is True
+                and identity.get('authorizing') is False
+                and identity.get('release_certified') is False
+                and type(identity.get('size_bytes')) is int and 0<identity['size_bytes']<=24*1024*1024
+                and type(identity.get('source_blob_matches')) is int and identity['source_blob_matches']>0
+                and all(isinstance(identity.get(k),str) and re.fullmatch('[a-f0-9]{64}',identity[k])
+                        for k in ('build_fingerprint','package_manifest_digest'))):
+                keys=('contract','source_commit_sha','version','archive_sha256','size_bytes',
+                      'source_blob_matches','build_fingerprint','package_manifest_digest',
+                      'observation_only','authorizing','release_certified')
+                candidate['package_identity']={k:identity[k] for k in keys}
     except (WorkerBlocked,OSError,ValueError,AttributeError,subprocess.SubprocessError):
         pass
     return {'contract':'mad4b.release-version-observation.v1','request_sha':request_sha,

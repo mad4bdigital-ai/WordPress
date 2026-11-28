@@ -20,6 +20,11 @@ class MAD4B_Release_Source_Admission {
  static function request(){return ['contract'=>'mad4b.release-source-request.v1','authorizing'=>false,'type'=>'local_integration','reference'=>'integration'];}
  static function validate_selection($t,$r){return ['type'=>$t,'reference'=>$r];}
  static function can_read(){return true;}
+ static function selected_package_observation($head){return [
+   'contract'=>'mad4b.local-package-identity-observation.v1','source_commit_sha'=>$GLOBALS['package_head']??$head,
+   'version'=>'0.4.130','archive_sha256'=>str_repeat('b',64),'build_fingerprint'=>str_repeat('c',64),
+   'package_manifest_digest'=>str_repeat('d',64),'size_bytes'=>100,'source_blob_matches'=>2,
+   'observation_only'=>true,'authorizing'=>$GLOBALS['package_authorizing']??false,'release_certified'=>false];}
  static function dynamic_source_status(){return ['authorizing'=>false,'state'=>'CURRENT_SOURCE_REPORT','current_head'=>str_repeat('a',40),'report_source_sha'=>str_repeat('a',40)];}
 }
 require MAD4B_SCP_DIR.'includes/class-mad4b-scp-self-update.php';
@@ -31,6 +36,14 @@ ck($n['source_observation']['source']['local_observation']['report_matches_selec
 ck(!$n['source_observation_authorizing']&&!$r['authorizing']&&!$n['ready'],'observation is not installation admission');
 ck($n['manifest_error']==='mad4b_self_update_local_package_manifest_required','missing verified manifest explicit');
 ck(empty($GLOBALS['cache_reads'])&&!$r['outbound_network_performed'],'no GitHub cache or network');
+ck($n['source_observation']['source']['local_observation']['package_identity']['source_commit_sha']===str_repeat('a',40),'exact local package identity displayed');
+$GLOBALS['package_head']=str_repeat('f',40);
+$n=MAD4B_SCP_Self_Update::cached_status()['native_wordpress_update'];
+ck(!isset($n['source_observation']['source']['local_observation']['package_identity']),'stale package identity excluded');
+unset($GLOBALS['package_head']);$GLOBALS['package_authorizing']=true;
+$n=MAD4B_SCP_Self_Update::cached_status()['native_wordpress_update'];
+ck(!isset($n['source_observation']['source']['local_observation']['package_identity']),'authorizing package claim excluded');
+unset($GLOBALS['package_authorizing']);
 $GLOBALS['env']='production';
 $r=MAD4B_SCP_Self_Update::cached_status();$n=$r['native_wordpress_update'];
 ck($n['release_channel_entrypoint']==='pointer_first'&&$n['pointer_url']!==''&&$n['source_observation']===null,'unchanged production fixed release status');
