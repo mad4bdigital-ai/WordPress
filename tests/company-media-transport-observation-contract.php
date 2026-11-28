@@ -13,7 +13,13 @@ if(true){class MAD4B_SCP_Delegation_Mode {
  public static function native_write_abilities(){return self::$names;}
 }}
 if(true){class MAD4B_SCP_Capability_Descriptor_Registry {
- public static $mode='delegated_user';public static $throw=false;
+ public static $mode='delegated_user';public static $throw=false;public static $invalid='';
+ public static function binding($name,$consumer){
+  if(self::$throw)throw new Exception('fixture');
+  return ['ability_name'=>$name,'authorizing'=>$name===self::$invalid,
+   'authority_revalidation_required'=>true,'authority_snapshot_is_grant'=>false,
+   'descriptor_sha256'=>str_repeat('a',64),'execution_lane'=>'write'];
+ }
  public static function native_principal_observation($name){
   if(self::$throw)throw new Exception('fixture');
   return ['provider'=>'wordpress_native_principal','scope'=>'local_wordpress_only',
@@ -50,3 +56,14 @@ MAD4B_SCP_Delegation_Mode::$names=['media/update-metadata'];
 ck($c::media_transport_snapshot()['adapters']['post_featured_image']['independent_native_route']['ability']===null,'removed native ability disappears');
 MAD4B_SCP_Delegation_Mode::$names=['media/set-featured'];MAD4B_SCP_Capability_Descriptor_Registry::$throw=true;
 ck($c::media_transport_snapshot()['adapters']['post_featured_image']['independent_native_route']['ability']===null,'descriptor error cannot invent route');
+
+MAD4B_SCP_Capability_Descriptor_Registry::$throw=false;
+$r=$c::media_transport_snapshot()['original_capabilities'];
+ck(count($r['abilities'])===4,'original acquisition and review abilities discovered separately');
+ck($r['abilities']['media/remote-import-apply']['role']==='library_acquisition','import not association');
+ck(!$r['execution_authorized']&&!$r['signed_review_substitution'],'canonical descriptor not approval');
+MAD4B_SCP_Capability_Descriptor_Registry::$invalid='media/remote-import-apply';
+$r=$c::media_transport_snapshot()['original_capabilities'];
+ck(!isset($r['abilities']['media/remote-import-apply']),'authorizing descriptor rejected');
+MAD4B_SCP_Capability_Descriptor_Registry::$throw=true;
+ck($c::media_transport_snapshot()['original_capabilities']['abilities']===[],'descriptor errors do not invent operations');

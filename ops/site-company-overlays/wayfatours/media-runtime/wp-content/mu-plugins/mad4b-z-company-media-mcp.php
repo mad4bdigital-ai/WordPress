@@ -199,11 +199,42 @@ final class MAD4B_Company_Media_MCP_V1 {
             'original_permission_and_input_schema_required'=>true,
             'expected_thumbnail_id_cas_required'=>true]);
     }
+    /** Existing governed acquisition and context-review abilities are separate
+     * from the signed association ledger. Observe canonical bindings only. */
+    private static function original_media_capabilities():array {
+        $result=['state'=>'descriptor_unavailable','abilities'=>[],
+            'observation_only'=>true,'execution_authorized'=>false,'signed_review_substitution'=>false];
+        $registry='MAD4B_SCP_Capability_Descriptor_Registry';
+        if(!is_callable([$registry,'binding'])||!function_exists('wp_has_ability'))return $result;
+        $names=['media/remote-import-plan'=>'acquisition_plan',
+            'media/remote-import-apply'=>'library_acquisition',
+            'media/remote-provenance-get'=>'acquisition_provenance',
+            'mad4b/context-ai-review'=>'context_asset_review'];
+        foreach($names as $name=>$role){
+            try{
+                if(!wp_has_ability($name))continue;
+                $row=$registry::binding($name,'company-media-catalog');
+                if(!is_array($row)||($row['ability_name']??null)!==$name
+                    ||($row['authorizing']??null)!==false
+                    ||($row['authority_revalidation_required']??null)!==true
+                    ||($row['authority_snapshot_is_grant']??null)!==false
+                    ||!is_string($row['descriptor_sha256']??null)
+                    ||!preg_match('/^[a-f0-9]{64}$/D',$row['descriptor_sha256']))continue;
+                $result['abilities'][$name]=['role'=>$role,'descriptor_sha256'=>$row['descriptor_sha256'],
+                    'execution_lane'=>$row['execution_lane']??'none',
+                    'authority_revalidation_required'=>true,'signed_review_substitution'=>false,
+                    'execution_authorized'=>false];
+            }catch(Throwable $e){continue;}
+        }
+        $result['state']='observed';
+        return $result;
+    }
     /** Observe the existing router; never substitute a binding for request authority. */
     public static function media_transport_snapshot():array {
         $result=['state'=>'router_unavailable','adapters'=>[],'count'=>0,
             'observation_only'=>true,'execution_authorized'=>false,
-            'native_transport'=>self::native_media_transport_snapshot()];
+            'native_transport'=>self::native_media_transport_snapshot(),
+            'original_capabilities'=>self::original_media_capabilities()];
         if(!class_exists('MAD4B_Universal_Media_Apply_V1',false)
             ||!is_callable(['MAD4B_Universal_Media_Apply_V1','adapters']))return $result;
         try{$rows=MAD4B_Universal_Media_Apply_V1::adapters();}catch(Throwable $e){return array_replace($result,['state'=>'router_observation_failed']);}
