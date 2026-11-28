@@ -20,6 +20,10 @@ on:
       - 'wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/qa27-candidate-upload-plan-rc118-runtime.php'
+      - 'tests/original318-host-v83/**'
+      - 'deploy/host-authority/v83/**'
+      - 'deploy/host-authority/v81/**'
+      - 'wp-content/plugins/mad4b-platform/modules/authority/318-mad4b-native-host-exact-grant.php'
       - '.github/workflows/mad4b-company-reconcile-host-observer.yml'
       - 'docs/runtime/company-reconcile-inventory-safe-windows-20261117.md'
   workflow_dispatch:
@@ -70,3 +74,8 @@ jobs:
           php wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php
           php wp-content/plugins/mad4b-site-control-plane/tests/qa27-candidate-upload-plan-rc118-runtime.php
           python3 wp-content/plugins/mad4b-site-control-plane/tests/release-candidate-identity-contract.py
+      - name: Original318 V83 independent readback regressions (CI only)
+        run: |
+          php -l wp-content/plugins/mad4b-platform/modules/authority/318-mad4b-native-host-exact-grant.php
+          php tests/original318-host-v83/test_signed_anchor_current_readback.php
+          python3 tests/original318-host-v83/test_independent_revision_reader.py
