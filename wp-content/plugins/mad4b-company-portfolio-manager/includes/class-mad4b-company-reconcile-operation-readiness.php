@@ -291,8 +291,16 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
  /** Advisory catalog diagnostics; not a grant or a repair command. */
  public static function native_catalog_review(array $routes):array {
   $out=['state'=>'TARGET_OBSERVATION_REQUIRED','groups'=>[],'read_only'=>true,'authorizing'=>false];
-  if(($routes['state']??null)!=='TARGET_PROVIDER_OBSERVED'||($routes['authorizing']??null)!==false
-   ||!is_array($routes['operations']??null))return $out;
+  if(($routes['authorizing']??null)!==false||!is_array($routes['operations']??null))return $out;
+  $dependencies=['TARGET_PROVIDER_NOT_LOADED'=>'REVIEW_ORIGINAL_PROVIDER_LOADING',
+   'TARGET_ABILITY_REGISTRY_UNAVAILABLE'=>'REVIEW_TARGET_REGISTRY_AVAILABILITY',
+   'TARGET_PROVIDER_OBSERVATION_INCOMPLETE'=>'REFRESH_TARGET_PROVIDER_OBSERVATION',
+   'TARGET_NATIVE_ABILITY_INVENTORY_EMPTY'=>'REVIEW_ORIGINAL_ABILITY_DECLARATION'];
+  $state=$routes['state']??null;
+  if(is_string($state)&&isset($dependencies[$state])){
+   $out['state']=$dependencies[$state];return $out;
+  }
+  if($state!=='TARGET_PROVIDER_OBSERVED')return $out;
   $out['state']='TARGET_CATALOG_REVIEW';
   $groups=[];
   foreach($routes['operations'] as $row){

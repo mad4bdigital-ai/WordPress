@@ -250,11 +250,18 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
  /** Exact Ability names are not equivalent to broad native-host intents. */
  public static function native_operation_routes(?array $inventory):array {
   $i=self::native_inventory_projection($inventory);
-  if($i===null)return ['state'=>'TARGET_PROVIDER_NOT_OBSERVED','operations'=>[],'operation_count'=>0,'authorizing'=>false];
+  $empty=['operations'=>[],'operation_count'=>0,'candidate_count'=>0,'write_catalog_observed'=>false,
+   'mounted_count'=>0,'registered_not_mounted_count'=>0,'authorizing'=>false];
+  if($i===null)return ['state'=>'TARGET_PROVIDER_NOT_OBSERVED']+$empty;
+  if(($i['provider_loaded']??null)===false)return ['state'=>'TARGET_PROVIDER_NOT_LOADED']+$empty;
+  if(($i['registry_available']??null)===false)return ['state'=>'TARGET_ABILITY_REGISTRY_UNAVAILABLE']+$empty;
+  if(($i['provider_loaded']??null)!==true||($i['registry_available']??null)!==true)
+   return ['state'=>'TARGET_PROVIDER_OBSERVATION_INCOMPLETE']+$empty;
   $registered=array_unique($i['registered_abilities']);
   $missing=array_unique($i['unobserved_abilities']);
   $names=array_values(array_unique(array_merge($registered,$missing)));
   sort($names,SORT_STRING);
+  if(!$names)return ['state'=>'TARGET_NATIVE_ABILITY_INVENTORY_EMPTY']+$empty;
   $rows=[];
   foreach($names as $name){
    $present=in_array($name,$registered,true)&&!in_array($name,$missing,true);

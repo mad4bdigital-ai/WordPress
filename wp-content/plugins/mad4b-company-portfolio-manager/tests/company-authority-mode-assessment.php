@@ -201,3 +201,14 @@ $inactive=$rc::native_catalog_review($c::native_operation_routes(array_replace($
 ck($inactive['groups']['REVIEW_TARGET_PRINCIPAL_MODE']===['media/set-featured','seo/update-meta'],'inactive mode review remains separate');
 $fleet=$rc::fleet_observation('example','production');
 ck($fleet['targets'][0]['assessment']['native_catalog_review']===$review,'original fleet assessment retains exact catalog review');
+
+foreach([
+ [['provider_loaded'=>false,'registered_abilities'=>[],'unobserved_abilities'=>[]],'TARGET_PROVIDER_NOT_LOADED','REVIEW_ORIGINAL_PROVIDER_LOADING'],
+ [['registry_available'=>false],'TARGET_ABILITY_REGISTRY_UNAVAILABLE','REVIEW_TARGET_REGISTRY_AVAILABILITY'],
+ [['provider_loaded'=>null],'TARGET_PROVIDER_OBSERVATION_INCOMPLETE','REFRESH_TARGET_PROVIDER_OBSERVATION'],
+ [['registered_abilities'=>[],'unobserved_abilities'=>[]],'TARGET_NATIVE_ABILITY_INVENTORY_EMPTY','REVIEW_ORIGINAL_ABILITY_DECLARATION']
+] as [$change,$state,$dependency]){
+ $routes=$c::native_operation_routes(array_replace($catalogInventory,$change));
+ ck($routes['state']===$state&&$routes['candidate_count']===0&&!$routes['authorizing'],'distinct provider dependency '.$state);
+ ck($rc::native_catalog_review($routes)['state']===$dependency,'distinct reconciliation dependency '.$dependency);
+}
