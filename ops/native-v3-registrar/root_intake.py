@@ -127,7 +127,11 @@ def main():
         result={'scope':SCOPE,'owner_state':owner['state'],'authorization_conferred':False,
                 'registration_written':False,'job_dispatched':False}
         if a.action=='bootstrap-prepare':
-            proof=json.loads(root_blob(INTAKE.parent/'owner-device-proof.json',16384))
+            proof_path=INTAKE.parent/'owner-device-proof.json'
+            # A missing proof is not a file-permission failure. Keep the
+            # existing protected-file and signature checks for every proof.
+            need(proof_path.exists() or proof_path.is_symlink(),'OWNER_DEVICE_PROOF_MISSING')
+            proof=json.loads(root_blob(proof_path,16384))
             result.update(prepare_owner_registration(proof,pins,current,int(time.time())))
         elif current is not None:
             result.update(state='EXISTING_REGISTRATION_REVIEW',registration_sha256=digest(current))

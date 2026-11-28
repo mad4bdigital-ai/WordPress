@@ -39,6 +39,18 @@ class RouteBoundary(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'fixture';p.write_text('{}');p.chmod(0o644)
             with self.assertRaisesRegex(Exception,'FIRSTPARTY_ROOT_SOURCE_NOT_PRIVATE'):r.root_blob(p)
+    def test_bootstrap_prepare_distinguishes_missing_and_nonprivate_proof(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            intake=Path(d)/'provider-registration.json'
+            proof=intake.parent/'owner-device-proof.json'
+            with patch.object(sys,'argv',['root_intake','bootstrap-prepare']),patch.object(r,'firstparty_pins',return_value={}),patch.object(r,'load_history',return_value=[]),patch.object(r,'INTAKE',intake),patch.object(r,'prepare_owner_registration') as prepare,patch.object(r,'register') as register:
+                with self.assertRaisesRegex(ValueError,'OWNER_DEVICE_PROOF_MISSING'):
+                    r.main()
+                proof.write_text('{}');proof.chmod(0o644)
+                with self.assertRaisesRegex(ValueError,'FIRSTPARTY_ROOT_SOURCE_NOT_PRIVATE'):
+                    r.main()
+                prepare.assert_not_called();register.assert_not_called()
     def test_adaptive_read_adapter_exact_destination(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
