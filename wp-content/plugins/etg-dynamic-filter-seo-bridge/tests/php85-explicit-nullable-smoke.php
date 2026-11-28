@@ -38,6 +38,46 @@ if ( ! is_array( $manifest ) || 'etg.dfsb.installed-content-manifest.v1' !== ( $
     || 'sha256' !== ( $manifest['algorithm'] ?? '' ) || ! isset( $manifest['files'] ) || ! is_array( $manifest['files'] ) ) {
     throw new RuntimeException( 'ETG source manifest missing or invalid' );
 }
+// Repository CI can verify a separately reviewed source-only successor.
+// The installed-content manifest is preserved and remains the default.
+if ( ($argv[1] ?? '') === '--candidate' ) {
+    $candidate_path = dirname($root, 3) . '/ops/etg-dfsb-source-candidate/semantic-acceptance-v1.json';
+    $candidate = json_decode((string) file_get_contents($candidate_path), true);
+    if (!is_array($candidate) || ($candidate['contract'] ?? '') !== 'etg.dfsb.source-candidate.v1'
+        || ($candidate['source_only'] ?? null) !== true
+        || ($candidate['authorizing'] ?? null) !== false
+        || ($candidate['installed_parity_verified'] ?? null) !== false
+        || ($candidate['deployment_authorized'] ?? null) !== false
+        || !hash_equals($candidate['historical_manifest_sha256'], hash_file('sha256', $manifest_path))) {
+        throw new RuntimeException('ETG source-only candidate provenance invalid');
+    }
+    $expected = $manifest['files'];
+    $changed = array();
+    foreach ($candidate['changes'] as $row) {
+        $relative = $row['path'];
+        if (!isset($expected[$relative]) || isset($changed[$relative])
+            || !hash_equals($expected[$relative], $row['previous_sha256'])
+            || !preg_match('/^[a-f0-9]{64}$/D', $row['sha256'])) {
+            throw new RuntimeException('ETG source candidate transition invalid');
+        }
+        $expected[$relative] = $row['sha256'];
+        $changed[$relative] = true;
+    }
+    if (array_keys($changed) !== array('includes/Acceptance/LiveAcceptanceProvider.php','includes/Acceptance/VerdictReducer.php')
+        || $candidate['files'] !== $expected) {
+        throw new RuntimeException('ETG source candidate scope drift');
+    }
+    foreach ($expected as $relative => $digest) {
+        $file = $root . '/' . $relative;
+        if (!is_file($file) || is_link($file) || !hash_equals($digest, hash_file('sha256', $file))) {
+            throw new RuntimeException('ETG source candidate integrity drift: ' . $relative);
+        }
+    }
+    $manifest['files'] = $expected;
+    echo "PASS ETG source-only candidate closure: " . count($expected) . " files; no installed parity or release authority\n";
+} elseif (isset($argv[1])) {
+    throw new RuntimeException('Unknown ETG source verification mode');
+}
 $checked = 0;
 foreach ( $cases as $relative => $parameters ) {
     $file = $root . '/' . $relative;
