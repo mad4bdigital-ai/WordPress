@@ -82,6 +82,45 @@ def version_decision(before,after,changed):
     proposed=next_version(version)
     return ('PATCH_OR_RC_INCREMENT_PROPOSED',proposed) if proposed else ('VERSION_SCHEME_REVIEW_REQUIRED',None)
 
+def incremental_review(rows, dependencies):
+    """Separate source changes from compatibility review; never admit a release."""
+    by_name={r['plugin']:r for r in rows}
+    changed={n for n,r in by_name.items() if r['changed']}
+    consumers={}
+    for edge in dependencies['edges']:
+        provider,consumer=edge['provider'],edge['consumer']
+        if provider in by_name and consumer in by_name:
+            consumers.setdefault(provider,set()).add(consumer)
+    # Include observed class consumers, without claiming that lexical references
+    # are hard dependencies or that the observed graph is complete.
+    for ref in dependencies['plugin_class_observation']['references']:
+        consumer=ref['consumer']
+        for path in ref['declaration_paths']:
+            if path.startswith(PREFIX):
+                provider=path[len(PREFIX):].split('/')[0]
+                if provider in by_name and consumer in by_name:
+                    consumers.setdefault(provider,set()).add(consumer)
+    affected=set(changed)
+    pending=list(changed)
+    while pending:
+        for consumer in consumers.get(pending.pop(),set()):
+            if consumer not in affected:
+                affected.add(consumer)
+                pending.append(consumer)
+    blockers={r['consumer'] for r in dependencies['unresolved']}
+    blockers.update(dependencies['cycle_or_cycle_dependent_components'])
+    return {
+        'contract':'mad4b.incremental-component-source-review.v1',
+        'changed_source_components':sorted(changed),
+        'unchanged_dependency_review_components':sorted(affected-changed),
+        'unchanged_outside_observed_impact':sorted(set(by_name)-affected),
+        'observed_dependency_issue_components':sorted(blockers),
+        'scope':'source_comparison_only',
+        'live_compatibility_verified':False,
+        'existing_release_admission_required':True,
+        'release_authorized':False,
+    }
+
 def prepare(repo,baseline,commit):
     old=discover(repo,baseline);new=discover(repo,commit)
     try:git_bytes(repo,'merge-base','--is-ancestor',baseline,commit)
@@ -108,7 +147,7 @@ def prepare(repo,baseline,commit):
     except SourceReviewError:adapter=None
     from runtime_release_dependencies import graph
     dependencies=graph(repo,commit,rows)
-    identity={'baseline_commit':baseline,'source_commit':commit,'components':rows,'mcp_adapter_archive_sha256':hashlib.sha256(adapter).hexdigest() if adapter else None,'dependency_observation':dependencies}
+    identity={'baseline_commit':baseline,'source_commit':commit,'components':rows,'mcp_adapter_archive_sha256':hashlib.sha256(adapter).hexdigest() if adapter else None,'dependency_observation':dependencies,'incremental_review':incremental_review(rows,dependencies)}
     return {'contract':'mad4b.runtime-release-set-component-review.v1','baseline_certified':False,**identity,'candidate_set_sha256':digest(identity),
       'discovery_scope':'all canonical plugin directories; source candidates only, first-party ownership and admission not inferred',
       'dependency_scope':dependencies['coverage'],

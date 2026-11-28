@@ -92,6 +92,31 @@ class ReleaseReview(unittest.TestCase):
   self.assertEqual(r['seo-filter-bridge']['source_version'],'1.0.0')
   self.assertEqual(r['commerce-composition']['entry_path'],'wp-content/plugins/commerce-composition/composition.php')
   self.assertFalse(r['seo-filter-bridge']['ownership_verified'])
+ def test_incremental_source_impact_not_a_deployment_plan(self):
+  self.plugin('mad4b-core','1.0.0',body='class MAD4B_Fixture {}')
+  self.plugin('mad4b-addon','1.0.0',dep='mad4b-core')
+  self.plugin('mad4b-consumer','1.0.0',dep='mad4b-addon')
+  self.plugin('mad4b-optional','1.0.0',body='MAD4B_Fixture::read();')
+  self.plugin('mad4b-independent','1.0.0')
+  a=self.commit()
+  self.plugin('mad4b-core','1.0.0',body='class MAD4B_Fixture { /* changed */ }')
+  b=self.commit();r=prepare(self.repo,a,b);i=r['incremental_review']
+  self.assertEqual(i['changed_source_components'],['mad4b-core'])
+  self.assertEqual(i['unchanged_dependency_review_components'],['mad4b-addon','mad4b-consumer','mad4b-optional'])
+  self.assertEqual(i['unchanged_outside_observed_impact'],['mad4b-independent'])
+  self.assertFalse(i['live_compatibility_verified'])
+  self.assertTrue(i['existing_release_admission_required'])
+  self.assertFalse(i['release_authorized'])
+  self.assertFalse(r['installation_authorized'])
+  self.assertEqual(prepare(self.repo,b,b)['incremental_review']['changed_source_components'],[])
+ def test_incremental_cycles_terminate_and_remain_visible(self):
+  self.plugin('mad4b-a','1.0.0',dep='mad4b-b')
+  self.plugin('mad4b-b','1.0.0',dep='mad4b-a')
+  a=self.commit();self.plugin('mad4b-a','1.0.0',dep='mad4b-b',body='// delta')
+  b=self.commit();i=prepare(self.repo,a,b)['incremental_review']
+  self.assertEqual(i['changed_source_components'],['mad4b-a'])
+  self.assertEqual(i['unchanged_dependency_review_components'],['mad4b-b'])
+  self.assertEqual(i['observed_dependency_issue_components'],['mad4b-a','mad4b-b'])
  def test_scheme(self):
   self.assertIsNone(next_version('0.1.0-dev'));self.assertEqual(next_version('1.0.0'),'1.0.1')
   self.assertEqual(next_version('0.4.0-rc.129'),'0.4.130')
