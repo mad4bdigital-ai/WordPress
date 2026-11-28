@@ -123,6 +123,37 @@ class DecisionReadbackTests(unittest.TestCase):
                 verify_role_history(rows, self.pins, self.catalog, self.site,
                                     principal, self.args[3], binding, 3, head)
 
+    def test_revoking_one_admin_does_not_change_other_admin_history(self):
+        # Synthetic signed fixtures only: two independently bound accounts
+        # with the same role and exact site. No actual assignment or grant.
+        role = self.args[3]
+        def history_for(principal, binding, actions):
+            rows = []
+            prior = "0"*64
+            for revision, action in enumerate(actions):
+                request = management_request(self.catalog, self.site, principal,
+                                             role, action, revision, binding)
+                decision = self.signed(request, revision+1,
+                    "ACTIVE" if action == "assign" else "REVOKED", prior)
+                rows.append({"request": request, "decision": decision})
+                prior = digest(decision)
+            return rows, prior
+        a, a_head = history_for("operator-a", "a"*64, ("assign", "revoke"))
+        b, b_head = history_for("operator-b", "b"*64, ("assign",))
+        def replay(rows, head, principal, binding):
+            return verify_role_history(rows, self.pins, self.catalog, self.site,
+                principal, role, binding, len(rows), head)
+        before_a = replay(a[:1], digest(a[0]["decision"]), "operator-a", "a"*64)
+        before_b = replay(b, b_head, "operator-b", "b"*64)
+        self.assertEqual(before_a["reported_role_state"], "ACTIVE")
+        self.assertEqual(before_b["reported_role_state"], "ACTIVE")
+        self.assertEqual(replay(a, a_head, "operator-a", "a"*64)
+                         ["reported_role_state"], "REVOKED")
+        self.assertEqual(replay(b, b_head, "operator-b", "b"*64), before_b)
+        with self.assertRaises(ValueError):
+            replay(a, a_head, "operator-b", "b"*64)
+        self.assertFalse(before_b["execution_authorized"])
+
     def test_history_cannot_cross_host_or_environment(self):
         rows = self.history()
         for site in (dict(self.site, host_id="other-host"),
