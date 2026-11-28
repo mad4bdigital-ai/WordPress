@@ -23,10 +23,13 @@ final class MAD4B_Licensed_Media_Source_V1 {
   if($keys!==$required||($asset['contract']??'')!==self::CONTRACT)
    return self::err('manifest_schema_invalid');
   if(($target['kind']??'')!=='post'||($target['type']??'')!=='tours-and-activities'
-   ||get_post_status((int)$target['id'])!=='publish')return self::err('tour_target_not_published');
+   ||!is_int($target['id']??null)||$target['id']<1||get_post_type($target['id'])!=='tours-and-activities'
+   ||get_post_status($target['id'])!=='publish')return self::err('tour_target_not_published');
   $site=class_exists('MAD4B_SCP_Site_Profile',false)?MAD4B_SCP_Site_Profile::status():[];
-  if(!is_array($site)||empty($site['site_uuid'])
-    ||!hash_equals((string)$site['site_uuid'],(string)$asset['site_uuid'])
+  if(!is_array($site)||empty($site['configured'])||empty($site['authority_ready'])
+    ||empty($site['same_origin_clone_protection'])||!empty($site['mutation_pending_audit'])
+    ||!is_string($site['site_uuid']??null)||$site['site_uuid']===''
+    ||!is_string($asset['site_uuid'])||!hash_equals($site['site_uuid'],$asset['site_uuid'])
     ||empty($site['origin_match'])||empty($site['environment_match'])
     ||empty($site['deployment_binding_match']))return self::err('site_identity_not_bound');
   $sha=$asset['sha256'];$file=$asset['local_filename'];
@@ -65,6 +68,8 @@ final class MAD4B_Licensed_Media_Source_V1 {
   $trid=apply_filters('wpml_element_trid',null,(int)$target['id'],'post_tours-and-activities');
   $family=$trid?apply_filters('wpml_get_element_translations',[],$trid,'post_tours-and-activities'):[];
   if(!isset($family['en'],$family['es'])||(int)$family['en']->element_id!==(int)$target['id']
+    ||(int)$family['es']->element_id<1||(int)$family['es']->element_id===$target['id']
+    ||get_post_type((int)$family['es']->element_id)!=='tours-and-activities'
     ||get_post_status((int)$family['es']->element_id)!=='publish')return self::err('wpml_en_es_family_not_verified');
   $gallery=(string)get_post_meta((int)$target['id'],'gallery',true);
   if(!is_string($asset['expected_gallery_sha256'])
@@ -74,6 +79,7 @@ final class MAD4B_Licensed_Media_Source_V1 {
    'source_sha256'=>$sha,'original_file'=>$path,'source_page'=>$asset['source_url'],
    'license_label'=>$license,'original_dimensions'=>[$info[0],$info[1]],
    'source_tour_id'=>(int)$target['id'],'spanish_tour_id'=>(int)$family['es']->element_id,
+   'observation_only'=>true,'execution_authorized'=>false,'signed_request_required'=>true,
    'rights_review_approval'=>false,'image_imported'=>false,'tour_hero_changed'=>false];
  }
  private static function approved_actor():array|WP_Error {

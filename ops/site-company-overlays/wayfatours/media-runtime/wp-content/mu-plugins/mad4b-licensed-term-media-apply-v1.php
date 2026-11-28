@@ -16,11 +16,16 @@ final class MAD4B_Licensed_Term_Media_Apply_V1 {
   $keys=array_keys($request);sort($keys);sort($expected);
   if($keys!==$expected||($request['contract']??'')!==self::CONTRACT)return self::fail('licensed_term_media_schema_invalid');
   $status=class_exists('MAD4B_SCP_Site_Profile',false)?MAD4B_SCP_Site_Profile::status():[];
-  if(!is_array($status)||!hash_equals((string)($status['site_uuid']??''),(string)$request['site_uuid']))return self::fail('licensed_term_media_site_identity_mismatch');
-  $taxonomy=(string)$request['taxonomy'];$id=$request['term_id'];
+  if(!is_array($status)||empty($status['configured'])||empty($status['authority_ready'])
+   ||empty($status['deployment_binding_match'])||empty($status['origin_match'])||empty($status['environment_match'])
+   ||empty($status['same_origin_clone_protection'])||!empty($status['mutation_pending_audit'])
+   ||!is_string($status['site_uuid']??null)||$status['site_uuid']===''
+   ||!is_string($request['site_uuid'])||!hash_equals($status['site_uuid'],$request['site_uuid']))return self::fail('licensed_term_media_site_identity_mismatch');
+  $taxonomy=$request['taxonomy'];$id=$request['term_id'];
+  if(!is_string($taxonomy)||!preg_match('/^[a-zA-Z0-9_-]{2,80}$/D',$taxonomy))return self::fail('licensed_term_media_term_not_public');
   if(!is_int($id)||$id<1||!taxonomy_exists($taxonomy)||!is_taxonomy_viewable($taxonomy))return self::fail('licensed_term_media_term_not_public');
   $term=get_term($id,$taxonomy);
-  if(!$term instanceof WP_Term)return self::fail('licensed_term_media_term_not_found');
+  if(!$term instanceof WP_Term||($term->taxonomy??null)!==$taxonomy||(int)($term->term_id??0)!==$id)return self::fail('licensed_term_media_term_not_found');
   if((string)get_term_meta($id,'featured_image',true)!==(string)$request['expected_featured_image'])return self::fail('licensed_term_media_preimage_drift');
   $sha=(string)$request['sha256'];$filename=(string)$request['local_filename'];
   if(!preg_match('/^[a-f0-9]{64}$/D',$sha)||!preg_match('/^[a-f0-9]{64}\\.jpe?g$/D',$filename)||!str_starts_with($filename,$sha))return self::fail('licensed_term_media_file_identity_invalid');
@@ -38,6 +43,7 @@ final class MAD4B_Licensed_Term_Media_Apply_V1 {
   return ['state'=>'asset_preflight_valid_approval_unverified','site_uuid'=>$request['site_uuid'],'taxonomy'=>$taxonomy,'term_id'=>$id,
    'original_image'=>(string)$request['expected_featured_image'],'sha256'=>$sha,'image_size'=>[$info[0],$info[1]],
    'source_file'=>$file,'license_label'=>$request['license_label'],'review_reference'=>$request['approval_reference'],
+   'observation_only'=>true,'execution_authorized'=>false,'rights_verified'=>false,
    'write_executed'=>false,'human_approval_verified'=>false,'execution_requires_signed_host_operation'=>true];
  }
  public static function execute(array $request):array|WP_Error {
