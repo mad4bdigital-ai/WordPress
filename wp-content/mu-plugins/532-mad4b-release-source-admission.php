@@ -268,10 +268,28 @@ final class MAD4B_Release_Source_Admission {
     private static function evidence_file() {return self::dir().'attestation.json';}
     /** A signed qualification is necessary, NEVER sufficient, for code deployment. */
     public static function check($expected_source_sha='') {
+        $request=self::request();
+        $e=null;$receipt_sha='';
+        $out=self::verify_source_binding($expected_source_sha,$request,$e,$receipt_sha);
+        if(empty($out['signed_source_binding_verified']))return $out;
+        // Only the private signature verifier can supply the expected inventory.
+        // The caller cannot substitute a preimage, proof or provider result.
+        $out=self::check_target_inventory($out,$e,$receipt_sha);
+        if(!empty($out['preflight_ready']) && self::request()!==$request) {
+            $out['preflight_ready']=false;
+            $out['signed_source_binding_verified']=false;
+            $out['target_inventory_verified']=false;
+            unset($out['receipt_sha256'],$out['expires_at']);
+            $out['blockers'][]='source_request_changed_during_preflight';
+        }
+        return $out;
+    }
+    /** Verify the enrolled source proof without reading the mutable target tree. */
+    private static function verify_source_binding($expected_source_sha,array $request,&$e,&$receipt_sha) {
+        $e=null;$receipt_sha='';
         $out=array('contract'=>self::CONTRACT,'preflight_ready'=>false,'authorizing'=>false,
                    'grant_created'=>false,'release_approved'=>false,'blockers'=>array(),
                    'source_sha'=>'','signed_source_binding_verified'=>false,'target_inventory_verified'=>false);
-        $request=self::request();
         if(($request['contract']??'')!=='mad4b.release-source-request.v1'
            || !isset($request['type'],$request['reference']) || empty($request['site_uuid'])) {
             $out['blockers'][]='source_not_selected';return $out;
@@ -335,7 +353,8 @@ final class MAD4B_Release_Source_Admission {
         // Source identity and target inventory are distinct observations.
         // Neither observation alone authorizes release.
         $out['signed_source_binding_verified']=true;
-        return self::check_target_inventory($out,$e,hash('sha256',$raw));
+        $receipt_sha=hash('sha256',$raw);
+        return $out;
     }
     private static function check_target_inventory(array $out,array $e,$receipt_sha) {
         $current=self::current_site_inventory();
@@ -351,6 +370,10 @@ final class MAD4B_Release_Source_Admission {
             $out['blockers'][]='target_inventory_changed_after_preflight';return $out;
         }
         $out['target_inventory_verified']=true;
+        if((int)($e['expires_at']??0)<=time()) {
+            $out['blockers'][]='source_preflight_expired_during_inventory';
+            return $out;
+        }
         $out['preflight_ready']=true;
         $out['receipt_sha256']=$receipt_sha;
         $out['expires_at']=(int)$e['expires_at'];

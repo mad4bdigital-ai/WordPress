@@ -113,6 +113,11 @@ try {
     $e=['target_inventory_sha256'=>$inventory['sha256'],'expires_at'=>time()+60];
     $valid=$phase->invoke(null,$out,$e,str_repeat('e',64));
     ck($valid['target_inventory_verified']&&!$valid['authorizing'],'exact target inventory observation remains nonauthorizing');
+    $expired=$phase->invoke(null,$out,array_replace($e,['expires_at'=>time()-1]),str_repeat('e',64));
+    ck($expired['target_inventory_verified']&&!$expired['preflight_ready']
+       &&$expired['blockers']===['source_preflight_expired_during_inventory'],'expired source proof cannot become target admission');
+    $source=new ReflectionMethod($c,'verify_source_binding');
+    ck($source->isPrivate(),'source evidence verifier is not a caller admission surface');
     file_put_contents($plugin.'/main.php','fixture-v2');
     $drift=$phase->invoke(null,$out,$e,str_repeat('e',64));
     ck($drift['signed_source_binding_verified']&&!$drift['target_inventory_verified']&&!$drift['preflight_ready']
