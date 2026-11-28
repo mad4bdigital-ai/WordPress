@@ -477,6 +477,64 @@ class IsolatedHostTransactionTests(unittest.TestCase):
             signer.assert_not_called()
         self.assertFalse((self.receipts/(self.nonce+'.host-313-signed.json')).exists())
 
+    def finalizer_fixture_call(self, finalizer):
+        return finalizer.finalize_signed_host_postimage(
+            self.plan,original_job=self.original306,
+            original_pending=dict(self.pending306,nonce=self.nonce),
+            original312_signed_proof=self.signed312,
+            signed_master_approval=self.master,signed_broker_grant=self.broker,
+            receipt_root=self.receipts,nonce=self.nonce)
+
+    def test_finalizer_denies_false_or_misbound_original312_after_apply(self):
+        import original_313_host_source_finalizer as finalizer
+        self.execute()
+        for change in ({'original_312_verified':False},
+                       {'execution_authorized':True},
+                       {'host312_signed_nonce':'f'*32},
+                       {'job_id':'b'*32}):
+            with self.subTest(change=change), \
+                 mock.patch.object(t.publisher,'checked_policy',return_value={'receipt_dir':str(self.receipts)}), \
+                 mock.patch.object(t.publisher,'verify_original_host312_proof',return_value=dict(self.signed_fixture_receipt,**change)), \
+                 mock.patch.object(finalizer,'original313_signer') as signer:
+                with self.assertRaisesRegex(finalizer.Host313FinalizeDenied,'HOST313_GENUINE_ORIGINAL312_AND_NONCE_REQUIRED'):
+                    self.finalizer_fixture_call(finalizer)
+                signer.assert_not_called()
+
+    def test_finalizer_denies_missing_master_or_broker_after_apply(self):
+        import original_313_host_source_finalizer as finalizer
+        self.execute()
+        for field in ('master_approval_verified','broker_release_grant_verified'):
+            approval={'master_approval_verified':True,'broker_release_grant_verified':True,'execution_authorized':False}
+            approval[field]=False
+            with self.subTest(field=field), \
+                 mock.patch.object(t.publisher,'checked_policy',return_value={'receipt_dir':str(self.receipts)}), \
+                 mock.patch.object(t.publisher,'verify_original_host_master_and_broker',return_value=approval), \
+                 mock.patch.object(finalizer,'original313_signer') as signer:
+                with self.assertRaisesRegex(finalizer.Host313FinalizeDenied,'HOST313_MASTER_ADMIN_AND_BROKER_SIGNATURES_REQUIRED'):
+                    self.finalizer_fixture_call(finalizer)
+                signer.assert_not_called()
+
+    def test_finalizer_does_not_sign_changed_actual_postimage(self):
+        import original_313_host_source_finalizer as finalizer
+        self.execute()
+        (self.targetroot/'first.py').write_text('print("changed after apply")')
+        with mock.patch.object(t.publisher,'checked_policy',return_value={'receipt_dir':str(self.receipts)}), \
+             mock.patch.object(finalizer,'original313_signer') as signer:
+            with self.assertRaises(rb.HostReadbackDenied):
+                self.finalizer_fixture_call(finalizer)
+            signer.assert_not_called()
+        self.assertFalse((self.receipts/(self.nonce+'.host-313-signed.json')).exists())
+
+    def test_finalizer_does_not_sign_changed_plan_identity(self):
+        import original_313_host_source_finalizer as finalizer
+        self.execute()
+        self.plan['git_commit']='f'*40
+        with mock.patch.object(t.publisher,'checked_policy',return_value={'receipt_dir':str(self.receipts)}), \
+             mock.patch.object(finalizer,'original313_signer') as signer:
+            with self.assertRaises(h.HostSourceDenied):
+                self.finalizer_fixture_call(finalizer)
+            signer.assert_not_called()
+
     def test_postimage_rejects_rehashed_wrong_plan_contract(self):
         self.execute()
         changed=copy.deepcopy(self.plan)

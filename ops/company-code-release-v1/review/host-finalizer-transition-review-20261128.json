@@ -1,0 +1,34 @@
+{
+  "contract": "mad4b.host-finalizer-transition-review.v1",
+  "source_commit": "d7f26d3f993e8c4237c772164bc6d4ef3d9a8e05",
+  "operation": "host.source.release",
+  "installed_version": 8,
+  "candidate_version": 12,
+  "installed_manifest_sha256": "be9457e6ea2a93f7b6ccc1083e9c68aa2cc9cd29832a7754ea23503570c248bc",
+  "candidate_manifest_sha256": "c080203f7a175d8b183658bdf1b77eb2c35584eabae7a7d3ff79fc3b25d45973",
+  "installed_finalizer": {
+    "path": "native-source-publisher-v1/original_313_host_source_finalizer.py",
+    "sha256": "55015922f37aab52a5b4eee355b6f00bba5427c9c67a22beee8b218e4cd6fe1f"
+  },
+  "candidate_finalizer": {
+    "path": "native-source-publisher-v1/original_313_host_source_finalizer.py",
+    "sha256": "3b9e56fac899440421b58185340ec0246e15b9429af45711bef447e4bc8c69b5"
+  },
+  "nondependency_changed_fields": [
+    "finalizer"
+  ],
+  "change_commit": "2e7f3926af6819fa7ef4c80e7bed0f6f68cbde52",
+  "semantic_change": "Post-apply identity validation replaces preimage validation at the finalizer entrypoint; independent original postimage readback remains mandatory.",
+  "isolated_transaction_tests": {
+    "total": 41,
+    "passed": 41,
+    "new_negative_tests": 4,
+    "signer_called_on_rejection": false
+  },
+  "review_state": "TECHNICAL_SOURCE_TESTS_PASS_SEPARATE_FINALIZER_ADMISSION_REQUIRED",
+  "historical_receipt_compatibility_verified": false,
+  "original_upgrade_approved": false,
+  "original313_live_signing_test_performed": false,
+  "registry_changed": false,
+  "deployment_authorized": false
+}
