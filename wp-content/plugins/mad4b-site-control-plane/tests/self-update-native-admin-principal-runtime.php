@@ -1,7 +1,7 @@
 <?php
 /** Isolated native admin attribution regression, no update execution. */
 define('ABSPATH',__DIR__);
-class WP_Error { public function __construct(public string $code,public string $message='',public array $data=[]){} }
+class WP_Error { public $code;public $message;public $data;public function __construct($code,$message='',$data=[]){$this->code=$code;$this->message=$message;$this->data=$data;} }
 function is_admin(){return $GLOBALS['admin'];}
 function get_current_user_id(){return $GLOBALS['uid'];}
 function current_user_can($cap){return $cap==='update_plugins' && $GLOBALS['cap'];}
