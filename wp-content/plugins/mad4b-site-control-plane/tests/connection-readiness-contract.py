@@ -373,7 +373,11 @@ for marker in (
     "'runtime_integrity_transport_file_count' => 4",
     "'version_only_repair_authority_allowed' => false",
     "'runtime_integrity_gate_blocked'",
-    "verified_bearer_client_is( self::CHATGPT_CLIENT_ID )",
+    "self::verified_reconnect_client()",
+    "MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_trusted_chatgpt_client_id()",
+    "if ( '' === $client ) return $result;",
+    "if ( 'DELETE' === $method && ! hash_equals( self::CHATGPT_CLIENT_ID, $client ) ) return $result;",
+    "if ( ! self::readonly_transport_request( $body ) ) return $result;",
     "'canonical_adapter_session_store_used_for_repair' => true",
     "'repair_uses_custom_lock' => false",
     "'empty_only_session_meta_repair_allowed' => false",
@@ -399,6 +403,24 @@ for marker in (
     "'/mcp/mad4b-chatgpt'",
 ):
     require(reconnect, marker, 'mcp-session-continuity')
+
+# Verify the full trust chain: the reconnect helper delegates identity to
+# the original verified OAuth resource bridge, not request-supplied metadata.
+oauth = read('includes/class-mad4b-scp-oauth-resource-bridge.php')
+trusted_client = oauth.split('public static function verified_bearer_trusted_chatgpt_client_id()', 1)[1].split('public static function reset_verified_bearer_context(', 1)[0]
+for marker in (
+    "self::verified_bearer_active()",
+    "self::$verified_context['client_id']",
+    "MAD4B_SCP_Local_OAuth_Server::trusted_chatgpt_client_id( $id )",
+    "return self::verified_bearer_client_is( $id ) ? $id : '';",
+):
+    require(trusted_client, marker, 'mcp-reconnect-verified-client-chain')
+client_helper = reconnect.split('private static function verified_reconnect_client()', 1)[1].split('public static function repair_or_forget_session(', 1)[0]
+require(client_helper, 'verified_bearer_active()', 'mcp-reconnect-verified-client-chain')
+require(client_helper, 'verified_bearer_trusted_chatgpt_client_id()', 'mcp-reconnect-verified-client-chain')
+for marker in ('get_header(', 'get_param(', '$_REQUEST', '$_POST'):
+    forbid(client_helper, marker, 'mcp-reconnect-no-unverified-client-input')
+
 for forbidden in (
     "return PHP_INT_MAX",
     "'blind_mutation_replay_after_transport_reinitialize' => true",
