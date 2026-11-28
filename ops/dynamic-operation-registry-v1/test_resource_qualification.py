@@ -33,6 +33,19 @@ class Qualify(unittest.TestCase):
         with self.assertRaisesRegex(RegistryDenied,"PROVIDER_NOT_ENROLLED"):self.reg.resolve(c["operation_id"])
         with self.assertRaises(RegistryDenied):self.reg.qualify_resource_candidate(dict(c,execution_enabled=True))
         with self.assertRaises(RegistryDenied):self.reg.qualify_resource_candidate(dict(c,target_scope="wordpress"))
+    def test_policy_scope_review_candidate_is_discovery_only(self):
+        c=dict(self.c,operation_id="company.code.release.scope.review",resource_kind="protected_configuration",target_scope="host",plan_contract="mad4b.company-code-release.scope-review.v1")
+        self.assertFalse(self.reg.qualify_resource_candidate(c)["execution_authorized"])
+        with self.assertRaisesRegex(RegistryDenied,"PROVIDER_NOT_ENROLLED"):self.reg.resolve(c["operation_id"])
+        with self.assertRaises(RegistryDenied):self.reg.qualify_resource_candidate(dict(c,execution_enabled=True))
+    def test_policy_scope_review_context_requires_non_authorizing_evidence(self):
+        from catalog_observation import _candidate_context_matches
+        c=dict(self.c,operation_id="company.code.release.scope.review")
+        plan={"contract":"mad4b.company-code-release.scope-review.v1","policy_sha256":c["context_sha256"],"state":"OWNER_POLICY_REVIEW_REQUIRED","read_only":True,"authorizing":False,"policy_changed":False,"release_authorized":False}
+        self.assertTrue(_candidate_context_matches(c,plan))
+        self.assertFalse(_candidate_context_matches(c,dict(plan,policy_sha256="d"*64)))
+        for flag in ("authorizing","policy_changed","release_authorized"):
+            self.assertFalse(_candidate_context_matches(c,dict(plan,**{flag:True})))
     def test_rejects_execution(self):
         with self.assertRaises(RegistryDenied):self.reg.qualify_resource_candidate(dict(self.c,execution_enabled=True))
     def test_rejects_embedded_command(self):

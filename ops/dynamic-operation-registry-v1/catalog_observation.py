@@ -288,6 +288,12 @@ def resource_evidence_event(review,registry,development_head,previous=None):
 def _candidate_context_matches(candidate,plan):
     if candidate['resource_kind']=='database_backup':
         return plan.get('target_sha256')==candidate['context_sha256']
+    if candidate['operation_id']=='company.code.release.scope.review':
+        return (plan.get('contract')=='mad4b.company-code-release.scope-review.v1'
+                and plan.get('policy_sha256')==candidate['context_sha256']
+                and plan.get('state') in ('OWNER_POLICY_REVIEW_REQUIRED','ALREADY_IN_SCOPE')
+                and plan.get('read_only') is True
+                and all(plan.get(k) is False for k in ('authorizing','policy_changed','release_authorized')))
     if candidate['operation_id']=='guard.baseline.transition':
         body=dict(plan); declared=body.pop('review_sha256',None)
         return (declared==candidate['context_sha256']==manifest_digest(body)
