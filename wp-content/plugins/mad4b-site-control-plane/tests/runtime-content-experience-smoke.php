@@ -815,6 +815,43 @@ try {
 	$replay = MAD4B_SCP_Content_Experience_Runtime::operation_apply( 'ci-trip', 'create', array_merge( $create_input, array( 'plan_sha256' => $create_plan['plan_sha256'] ) ) );
 	$check( ! is_wp_error( $replay ) && ! empty( $replay['idempotent_replay'] ) && $post_id === (int) $replay['post_id'], 'Create idempotent replay did not resolve exact prior result.' );
 
+	// Existing-post media binding must hand off a partial update to the
+	// original runtime without altering the featured image or unrelated fields.
+	$binding_before = get_post( $post_id );
+	$binding_old_gallery = get_post_meta( $post_id, 'ci_gallery', true );
+	$binding_old_usage = get_post_meta( $post_id, 'ci_gallery_usage', true );
+	$binding_old_csv = get_post_meta( $post_id, 'ci_gallery_csv', true );
+	$binding_old_featured = (int) get_post_thumbnail_id( $post_id );
+	$binding_old_price = get_post_meta( $post_id, 'ci_price', true );
+	$binding_items = array();
+	foreach ( array_reverse( $binding_old_usage ) as $usage_item ) {
+		$binding_items[] = array(
+			'attachment_id' => (int) $usage_item['attachment_id'], 'binding_role' => 'gallery',
+			'target_field' => 'ci_gallery', 'usage_field' => 'ci_gallery_usage', 'usage' => $usage_item,
+		);
+	}
+	$partial_binding = MAD4B_SCP_Content_Experience_Profiles::media_binding_plan( array(
+		'profile_slug' => 'ci-trip', 'post_id' => $post_id,
+		'expected_modified_gmt' => $binding_before->post_modified_gmt, 'items' => $binding_items,
+	) );
+	$check( ! is_wp_error( $partial_binding ) && empty( $partial_binding['mutation_performed'] ), 'Existing-post media binding plan failed.' );
+	$binding_input = $partial_binding['content_input_fragment'];
+	$check( ! isset( $binding_input['featured_media_id'] ) && ! isset( $binding_input['meta']['ci_gallery_csv'] ), 'Partial binding must not change unrelated media fields.' );
+	$binding_update_plan = MAD4B_SCP_Content_Experience_Runtime::operation_plan( 'ci-trip', 'update', $binding_input );
+	$check( ! is_wp_error( $binding_update_plan ), 'Original update planner rejected the exact binding handoff.' );
+	$binding_input['plan_sha256'] = $binding_update_plan['plan_sha256'];
+	$binding_snapshot = MAD4B_SCP_Content_Experience_Runtime::capture_reversible_state( 'ci-trip', 'update', $binding_input );
+	$check( ! is_wp_error( $binding_snapshot ), 'Media update snapshot capture failed.' );
+	$binding_result = MAD4B_SCP_Content_Experience_Runtime::operation_apply( 'ci-trip', 'update', $binding_input );
+	$check( ! is_wp_error( $binding_result ) && ! empty( $binding_result['verified'] ), 'Media binding update did not verify.' );
+	$check( array_reverse( $binding_old_gallery ) === get_post_meta( $post_id, 'ci_gallery', true ), 'Partial gallery update lost ordering.' );
+	$check( array_reverse( array_column( $binding_old_usage, 'attachment_id' ) ) === array_column( get_post_meta( $post_id, 'ci_gallery_usage', true ), 'attachment_id' ), 'Partial gallery update lost rights association.' );
+	$check( $binding_old_featured === (int) get_post_thumbnail_id( $post_id ) && $binding_old_csv === get_post_meta( $post_id, 'ci_gallery_csv', true ) && $binding_old_price === get_post_meta( $post_id, 'ci_price', true ), 'Partial media update changed unrelated state.' );
+	$binding_restore = MAD4B_SCP_Content_Experience_Runtime::restore_reversible_state( $binding_snapshot['target'], $binding_snapshot['state'] );
+	$check( true === $binding_restore && $binding_old_gallery === get_post_meta( $post_id, 'ci_gallery', true ) && $binding_old_usage === get_post_meta( $post_id, 'ci_gallery_usage', true ), 'Partial media rollback did not restore exact gallery and usage.' );
+	$check( $binding_old_featured === (int) get_post_thumbnail_id( $post_id ) && $binding_old_csv === get_post_meta( $post_id, 'ci_gallery_csv', true ) && $binding_old_price === get_post_meta( $post_id, 'ci_price', true ), 'Partial media rollback changed unrelated state.' );
+	echo "mad4b.content-experience.partial-media-binding.runtime: PASS\n";
+
 	// Target-level lock denies concurrent mutation before the second writer can revalidate.
 	$current = get_post( $post_id );
 	$locked_input = array( 'post_id' => $post_id, 'expected_modified_gmt' => $current->post_modified_gmt, 'post_excerpt' => 'locked-change' );
