@@ -2118,6 +2118,24 @@ def release_admission_doctor(
         state["state"] = "HOLD_GIT_PLAN_OR_TARGET_DRIFT"
     elif not state["original_runtime_binding_verified"]:
         state["state"] = "HOLD_ORIGINAL_RUNTIME_BINDING_DRIFT"
+    # Scope the legacy HOLD and its prerequisites to the actual release
+    # executor. A native user session is a separate authority context, not
+    # evidence of a signed Broker grant or of a supported deployment route.
+    state["authority_contexts"] = {
+        "native_user_release": {
+            "state": "EXECUTION_PROVIDER_NOT_VERIFIED",
+            "user_session_verified": False,
+            "operation_authorized": False,
+            "broker_enrollment_diagnostic_applicable": False,
+        },
+        "independent_broker_release": {
+            "state": state["state"],
+            "blockers": list(state["blockers"]),
+            "operation_authorized": False,
+        },
+        "automatic_route_switch_allowed": False,
+        "authorizing": False,
+    }
     return state
 
 def parse_json(file: Path, max_size: int = 2_000_000) -> dict:

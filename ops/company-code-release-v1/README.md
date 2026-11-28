@@ -341,3 +341,24 @@ contracts, and the helper policy JSON. It reports exact before/after hashes
 and generated index separately, retaining old manifest files via versioned
 candidate names. It is read-only qualification, not an installer or authority
 grant.
+
+
+## Native user authority boundary (release policy review)
+
+The intended user-inherited model uses the authenticated user's actual native
+permissions in the originating channel, never a caller-supplied identity.
+Direct OS administration and WordPress administration are distinct contexts.
+A WordPress user is not a host principal; an unattended root worker does not
+prove an authenticated user's delegation. Native permission checks and
+transport restrictions continue to apply.
+
+The admission doctor now labels the existing HOLD as independent Broker
+release readiness and reports native-user release provider availability
+separately. A missing Broker enrollment is not a diagnosis of Linux account
+permissions. The native-user release provider has not been verified for this
+executor; neither lane is authorized by this diagnostic. No fallback from
+a refused Broker operation is permitted. Existing Apply and Rollback grant
+verification, target scope, source/preimage, locking, backup and independent
+readback remain unchanged. Any future native-user publication integration
+requires a verified original entrypoint with equivalent operation-level
+authorization and transaction guarantees.

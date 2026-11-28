@@ -1972,6 +1972,26 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertIn("PINNED_HOST_RELEASE_POLICY_NOT_ENROLLED",
                       report["blockers"])
 
+    def test_admission_doctor_separates_native_user_from_broker_authority(self):
+        report = release.release_admission_doctor(
+            self.plan, self.policy,
+            fixed_policy_path=self.repo / "absent-policy.json",
+            runtime_check=lambda plan, policy: None
+        )
+        contexts = report["authority_contexts"]
+        native = contexts["native_user_release"]
+        broker = contexts["independent_broker_release"]
+        self.assertEqual(native["state"], "EXECUTION_PROVIDER_NOT_VERIFIED")
+        self.assertFalse(native["broker_enrollment_diagnostic_applicable"])
+        self.assertFalse(native["user_session_verified"])
+        self.assertFalse(native["operation_authorized"])
+        self.assertEqual(broker["state"], report["state"])
+        self.assertEqual(broker["blockers"], report["blockers"])
+        self.assertFalse(broker["operation_authorized"])
+        self.assertFalse(contexts["automatic_route_switch_allowed"])
+        self.assertFalse(contexts["authorizing"])
+        self.assertFalse(report["production_execution_authorized"])
+
     def test_admission_doctor_exposes_preimage_drift_without_write(self):
         self.target.write_text("<?php echo 'OTHER';\n")
         report = release.release_admission_doctor(
