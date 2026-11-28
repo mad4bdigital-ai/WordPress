@@ -121,6 +121,61 @@
   "source_commit_sha": "d7f26d3f993e8c4237c772164bc6d4ef3d9a8e05",
   "supplemental_local_observations": {
     "authorizing": false,
+    "bootstrap_delta_regressions": {
+      "assertions_passed": 73,
+      "authorizing": false,
+      "network_disabled": true,
+      "original_gate_results_changed": false,
+      "php_version": "8.3.37",
+      "read_only_mount": true,
+      "runner_image": "sha256:9e2a4e9b1704c05cc469fddbf9b0f0f205e2bb13efd249bbad177289ebdc5c7c",
+      "source_commit_sha": "d7f26d3f993e8c4237c772164bc6d4ef3d9a8e05",
+      "state": "PASS",
+      "tests": [
+        {
+          "assertions_passed": 14,
+          "path": "wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php",
+          "sha256": "936e224f4d56bfdd21ce742601647be34a51c82430354f0ad736fe50fa8fb73b",
+          "state": "PASS"
+        },
+        {
+          "assertions_passed": 6,
+          "path": "wp-content/plugins/mad4b-site-control-plane/tests/fluent-native-abilities-lifecycle-runtime.php",
+          "sha256": "51fc49632d6e03c26d91def5d00bf7cb86f1677204de6b55fac76c3ef3c06e57",
+          "state": "PASS"
+        },
+        {
+          "assertions_passed": 6,
+          "path": "wp-content/plugins/mad4b-site-control-plane/tests/fluent-native-platform-forwarder-runtime.php",
+          "sha256": "586bc6f0f093908be49142e4b07136ea3fe23b11ab337958ebf3a067681cb549",
+          "state": "PASS"
+        },
+        {
+          "assertions_passed": 6,
+          "path": "wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php",
+          "sha256": "7b0a6353ed7f31691f76d0c6750a48403b5421532b17a06826f10c5e0c028b97",
+          "state": "PASS"
+        },
+        {
+          "assertions_passed": 12,
+          "path": "wp-content/plugins/mad4b-site-control-plane/tests/provider-readiness-owned-catalog-runtime.php",
+          "sha256": "e8e75f4df7f769dbfad03afc8fb1e398d6c7766dfdae4c636bd6c3082551d981",
+          "state": "PASS"
+        },
+        {
+          "assertions_passed": 16,
+          "path": "wp-content/plugins/mad4b-site-control-plane/tests/readiness-event-observation-runtime.php",
+          "sha256": "5ca161b88f8cd0b28871baacdf68629d5becb27f541df41864255cc590dd5e25",
+          "state": "PASS"
+        },
+        {
+          "assertions_passed": 13,
+          "path": "wp-content/plugins/mad4b-site-control-plane/tests/native-host-source-legacy-review-runtime.php",
+          "sha256": "5ba033c7e5a3a9143962bdb6bba56164b5a8e9fe3e98b50e9ca4c6e1b10a6a28",
+          "state": "PASS"
+        }
+      ]
+    },
     "isolated_zip_runtime": {
       "archive_sha256": "9a4253baf008f867cce0f5591839e33700ffab8b783d34f3d27249f6c0771637",
       "exit_code": 0,
