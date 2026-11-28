@@ -580,6 +580,61 @@ def observe_release_reconciliation(company='',environment='', *, runner=subproce
     except (ImportError,RuntimeError,OSError,ValueError,TypeError,AttributeError,IndexError,subprocess.TimeoutExpired):
         return deferred
 
+def existing_authority_workers(*,now=None, runner=subprocess.run, keeper=None, recovery=None):
+    """Observe the original workers; neither start them nor duplicate their issuer paths."""
+    import stat
+    now=now or datetime.datetime.now(datetime.timezone.utc)
+    keeper=keeper or BASE/'bin/mad4b-original312-adaptive-keeper.py'
+    recovery=recovery or BASE/'reports/company-original-authority-auto-recovery-current.json'
+    out={'contract':'mad4b.company-reconcile.existing-authority-workers.v1',
+         'original312':{'state':'NOT_OBSERVED'},
+         'original305':{'state':'NOT_OBSERVED','scopes':{}},
+         'read_only':True,'authorizing':False,'worker_started':False,'retry_denied_mutation':False}
+    def trusted(p,limit):
+        st=p.lstat()
+        return not p.is_symlink() and stat.S_ISREG(st.st_mode) and st.st_uid==0 and not st.st_mode&0o022 and 0<st.st_size<=limit
+    try:
+        if trusted(keeper,100000):
+            proc=runner([sys.executable,str(keeper),'--check-only'],capture_output=True,text=True,timeout=8,check=False)
+            d=json.loads(proc.stdout.strip().splitlines()[-1]) if proc.returncode==0 else {}
+            if (d.get('contract')=='mad4b.original312.adaptive-renewal.v1'
+                and d.get('state') in ('REFRESH_REQUIRED_REPORT_MISSING','REGISTRY_REDISCOVERY_DUE',
+                   'NO_ELIGIBLE_EXACT_SCOPES','REFRESH_DUE','SIGNATURES_STILL_FRESH')
+                and type(d.get('refresh_due')) is bool and d.get('jobs_created')==0
+                and d.get('grants_created')==0 and d.get('tenant_mutated') is False):
+                out['original312']={k:d.get(k) for k in ('state','refresh_due','eligible_scopes','nearest_expiry_seconds','report_age_seconds')}
+                out['original312']['original_timer']='mad4b-company-original312-adaptive-renew.timer'
+                out['original312']['next_action']='EXISTING_ORIGINAL_TIMER_REVALIDATES_ADMISSION'
+    except (OSError,ValueError,IndexError,TypeError,AttributeError,subprocess.TimeoutExpired):
+        pass
+    try:
+        if trusted(recovery,100000):
+            d=json.loads(recovery.read_text())
+            stamp=datetime.datetime.fromisoformat(d['observed_utc'].replace('Z','+00:00'))
+            targets=d.get('targets')
+            if (d.get('contract')=='mad4b.original-authority-auto-recovery.v1'
+                and d.get('state')=='AUTOMATIC_ORIGINAL_AUTHORITY_CYCLE_COMPLETE'
+                and d.get('native_job_dispatched') is False and d.get('production_content_mutated') is False
+                and d.get('no_owner_impersonation') is True and d.get('no_new_host_scope_issued') is True
+                and stamp.tzinfo is not None and 0<=(now-stamp).total_seconds()<=1800
+                and isinstance(targets,dict) and len(targets)==d.get('target_count') and len(targets)<=40):
+                scopes={}
+                for key,row in targets.items():
+                    state=row.get('state')
+                    if (not re.fullmatch(r'[a-z][a-z0-9-]{2,47}:(staging|production)',key)
+                        or not isinstance(state,str) or not re.fullmatch(r'[A-Z0-9_]{3,100}',state)
+                        or row.get('native_job_executed') is not False or row.get('production_content_mutated') is not False):
+                        raise ValueError('invalid recovery scope')
+                    scopes[key]={'state':state,'scope_label_only':True,'exact_site_uuid_not_proven_by_this_report':True,
+                        'pending_issuer_hold':state=='AMBIGUOUS_PREVIOUS_ISSUER_ATTEMPT_HOLD',
+                        'next_action':('ORIGINAL_INDEPENDENT_ISSUER_READBACK_REQUIRED' if state=='AMBIGUOUS_PREVIOUS_ISSUER_ATTEMPT_HOLD'
+                                       else 'EXISTING_ORIGINAL_RECOVERY_TIMER_REVALIDATES_ADMISSION')}
+                out['original305']={'state':'RECENT_WORKER_OBSERVATION','observed_utc':d['observed_utc'],'scopes':scopes,
+                    'original_timer':'mad4b-company-original-authority-auto-recovery.timer'}
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):
+        pass
+    return out
+
 def main():
     a=argparse.ArgumentParser()
     a.add_argument('--status',action='store_true')
@@ -740,6 +795,7 @@ def main():
        'plugin_observation_scope_discovery':plugin_scopes,
        'external_native_principal_publication':external_publication,
        'release_reconciliation':release_reconciliation,
+       'existing_authority_workers':existing_authority_workers(),
        'plugin_package_preflight':package_results,
        'live_semantic_discovery':semantic,
        'writes_to_tenant':False,'creates_jobs':False,'grants_permissions':False}

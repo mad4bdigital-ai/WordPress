@@ -1,4 +1,4 @@
-import importlib.util,json,pathlib,subprocess,time,unittest
+import datetime,importlib.util,json,pathlib,subprocess,tempfile,time,unittest
 from types import SimpleNamespace
 spec=importlib.util.spec_from_file_location('refresh',pathlib.Path(__file__).resolve().parents[1]/'company-reconcile-inventory-refresh-v1.py')
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
@@ -51,4 +51,29 @@ class FleetTests(unittest.TestCase):
     def test_invalid_selector(self):
         r,c=self.run_fixture(self.fixture(),('example',''))
         self.assertEqual(r['state'],'DEFERRED');self.assertEqual(c,[])
+    def test_original_worker_observation(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=pathlib.Path(td);keeper=root/'keeper.py';keeper.write_text('# fixture')
+            recovery=root/'recovery.json';now=datetime.datetime.now(datetime.timezone.utc)
+            report={'contract':'mad4b.original-authority-auto-recovery.v1','state':'AUTOMATIC_ORIGINAL_AUTHORITY_CYCLE_COMPLETE',
+              'observed_utc':now.isoformat(),'target_count':1,'native_job_dispatched':False,
+              'production_content_mutated':False,'no_owner_impersonation':True,'no_new_host_scope_issued':True,
+              'targets':{'example:production':{'state':'AMBIGUOUS_PREVIOUS_ISSUER_ATTEMPT_HOLD',
+                'native_job_executed':False,'production_content_mutated':False}}}
+            recovery.write_text(json.dumps(report));calls=[]
+            def runner(cmd,**kw):
+                calls.append(cmd);return SimpleNamespace(returncode=0,stdout=json.dumps({
+                  'contract':'mad4b.original312.adaptive-renewal.v1','state':'REFRESH_DUE','refresh_due':True,
+                  'eligible_scopes':2,'jobs_created':0,'grants_created':0,'tenant_mutated':False}))
+            r=m.existing_authority_workers(now=now,runner=runner,keeper=keeper,recovery=recovery)
+            self.assertEqual(calls[0][-1],'--check-only');self.assertEqual(len(calls),1)
+            self.assertEqual(r['original312']['state'],'REFRESH_DUE')
+            hold=r['original305']['scopes']['example:production']
+            self.assertTrue(hold['pending_issuer_hold']);self.assertTrue(hold['exact_site_uuid_not_proven_by_this_report'])
+            self.assertFalse(r['worker_started']);self.assertFalse(r['authorizing'])
+            report['observed_utc']=(now-datetime.timedelta(hours=1)).isoformat();recovery.write_text(json.dumps(report))
+            self.assertEqual(m.existing_authority_workers(now=now,runner=runner,keeper=keeper,recovery=recovery)['original305']['state'],'NOT_OBSERVED')
+            keeper.chmod(0o666);calls.clear()
+            self.assertEqual(m.existing_authority_workers(now=now,runner=runner,keeper=keeper,recovery=recovery)['original312']['state'],'NOT_OBSERVED')
+            self.assertEqual(calls,[])
 if __name__=='__main__':unittest.main()
