@@ -3,6 +3,7 @@
 This is exact-head CI only, never an authority or publication certificate.
 """
 from pathlib import Path
+import hashlib
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,24 +51,109 @@ def verify(original: str, facade: str, scan: str, recon: str) -> None:
     assert "public static function render(" in facade
     assert "public static function run_scheduled(" not in facade
 
+# Keep the original extraction proof and the exact subsequent change history
+# separate. These immutable source checkpoints are not publication evidence.
+SPLIT = "542e5115479552019f4cbce8dce456b77b0da5c9"
+SUCCESSOR = "555272929a259d9e12d9a10d7dc32d5fb5f03298"
+CHAINS = {
+    SOURCE: (
+        "7df661262c7b6592a86557babfdffab6e44cf64e",
+        "371126c829322a6bd36898a2223ed94e546456f7",
+        (
+            "711b3945ff7814c28c8ba6e4bb1f9dc1201deb4e",
+            "0624b06bd33d6c7a4a28fac813af0f5ac43f43e5",
+            "5cf589e0f37de0529daa98ecb7df969f9bca7678",
+            "472976b6ae19b52ecfb285e1383aabb80a7c5b02",
+        ),
+    ),
+    SCAN: (
+        "2b27f89094fd7823a9c6ba08d1e4b1c2be1a87e4",
+        "d6305fb675f7962c38763790063be25fbab4352e",
+        ("c8020ff562166960c864e2dfc7be83bdee7824b7",),
+    ),
+    RECON: (
+        "0b66fe0e32d59befc91051d7fea3d9f72fb9022a",
+        "23f4d0b27726d2afadb0c294ebd759a60dc00cd6",
+        (
+            "107f06e08f56c2db36b443426f34d4ec0d9c05c5",
+            "c8020ff562166960c864e2dfc7be83bdee7824b7",
+        ),
+    ),
+}
+
+
+def git_source(ref, path):
+    return subprocess.check_output(["git", "show", ref + ":" + path], cwd=ROOT)
+
+
+def blob_identity(data):
+    return hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
+
+
+def verify_successor(path, current, historical):
+    initial_blob, final_blob, commits = CHAINS[path]
+    assert blob_identity(historical) == initial_blob, "Original extraction blob mismatch"
+    prior = historical
+    for commit in commits:
+        # A complete, exact first-parent transition for this file is required.
+        subprocess.run(["git", "merge-base", "--is-ancestor", commit, SUCCESSOR],
+                       cwd=ROOT, check=True)
+        assert git_source(commit + "^", path) == prior, "Unaccounted predecessor source: " + path
+        next_source = git_source(commit, path)
+        assert next_source != prior, "Empty source transition: " + path
+        prior = next_source
+    assert blob_identity(prior) == final_blob, "Pinned successor blob mismatch"
+    assert git_source(SUCCESSOR, path) == prior, "Unaccounted historical successor bytes"
+    assert current == prior, "Unreviewed current source bytes: " + path
+    assert len(current.decode("utf-8").splitlines()) <= 900, "Readiness source budget exceeded"
+
+
 def main() -> None:
     original = subprocess.check_output(["git", "show", BASE + ":" + SOURCE], cwd=ROOT, text=True)
     facade = (ROOT / SOURCE).read_text(encoding="utf-8")
     scan = (ROOT / SCAN).read_text(encoding="utf-8")
     recon = (ROOT / RECON).read_text(encoding="utf-8")
-    verify(original, facade, scan, recon)
+    historic = tuple(git_source(SPLIT, p) for p in (SOURCE, SCAN, RECON))
+    hf, hs, hr = (data.decode("utf-8") for data in historic)
+    verify(original, hf, hs, hr)
     for altered in (
-        (facade.replace(NEW_REQUIRE, ""), scan, recon),
-        (facade.replace(NEW_USE, ""), scan, recon),
-        (facade, scan.replace("public static function rules(", "public static function unrelated(", 1), recon),
-        (facade, scan, recon.replace("public static function reconcile(", "public static function disabled(", 1)),
+        (hf.replace(NEW_REQUIRE, ""), hs, hr),
+        (hf.replace(NEW_USE, ""), hs, hr),
+        (hf, hs.replace("public static function rules(", "public static function unrelated(", 1), hr),
+        (hf, hs, hr.replace("public static function reconcile(", "public static function disabled(", 1)),
     ):
         try:
             verify(original, *altered)
         except AssertionError:
             continue
         raise AssertionError("Source tampering accepted by Readiness trait parity")
-    print("CONTENT_READINESS_BYTE_PARITY: PASS exact 2 traits, bound facade, 900-line budgets, negative cases")
+    # Reject every unaccounted current byte, independently of historic parity.
+    for path, historical in zip((SOURCE, SCAN, RECON), historic):
+        current_path = ROOT / path
+        assert current_path.is_file() and not current_path.is_symlink()
+        current = current_path.read_bytes()
+        verify_successor(path, current, historical)
+        try:
+            verify_successor(path, current + b"\n", historical)
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError("Current readiness source tampering accepted")
+    assert NEW_REQUIRE in facade and NEW_USE in facade
+    # Exercise the exact existing isolated fixtures for all six source commits.
+    fixtures = (
+        "content-readiness/provider-scoped-reconciliation.php",
+        "content-readiness/provider-closure-scope-contract.php",
+        "content-readiness/dynamic-cost-link-contract.php",
+        "content-readiness/export-review-url-runtime.php",
+        "readiness-summary-severity-runtime.php",
+    )
+    fixture_root = ROOT / "wp-content/plugins/mad4b-site-control-plane/tests"
+    for fixture in fixtures:
+        target = fixture_root / fixture
+        assert target.is_file() and not target.is_symlink()
+        subprocess.run(["php", str(target)], cwd=ROOT, check=True, timeout=90)
+    print("CONTENT_READINESS_BYTE_PARITY: PASS exact 2 original traits, 6 pinned successor commits, 900-line budgets, negative cases and 5 runtime fixtures")
 
 if __name__ == "__main__":
     main()
