@@ -15,6 +15,22 @@ function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function current_user_can( $capability ) { return 'manage_options' === $capability; }
 function admin_url( $path = '' ) { return 'https://staging.client.test/wp-admin/' . ltrim( (string) $path, '/' ); }
 function add_action( $hook, $callback = null, $priority = 10, $accepted_args = 1 ) {}
+function get_current_user_id() { return 1; }
+class MAD4B_SCP_Site_Profile {
+    public static $enrolled = true;
+    public static function user_is_enrolled($id) { return self::$enrolled && $id === 1; }
+}
+class MAD4B_SCP_AI_Approval {
+    const ABILITY = 'mad4b/approval-ai-decide';
+    public static $allowed = true;
+    public static $calls = 0;
+    public static function delegation_status($ability,$input) {
+        self::$calls++;
+        if ($ability !== self::ABILITY) throw new RuntimeException('Wrong decision ability');
+        return array('allowed'=>self::$allowed,'blockers'=>self::$allowed?array():array('fixture_denied'));
+    }
+}
+
 
 class MAD4B_SCP_Adapter_Base {
     protected function schema( $properties, $required = array() ) { return array( 'type' => 'object', 'properties' => $properties, 'required' => $required ); }
@@ -160,5 +176,27 @@ $stale['build_fingerprint'] = str_repeat( 'f', 64 );
 MAD4B_SCP_Approval_Tickets::$binding = $stale;
 $result = $adapter->handoff( array( 'ticket_id' => $ticket_id ) );
 mad4b_handoff_assert( empty( $result['candidate_binding_exact'] ), 'Stale build fingerprint must fail closed.' );
+
+$preflight_input = array('ticket_id'=>$ticket_id,'decision'=>'approve',
+    'expected_payload_sha256'=>str_repeat('a',64),'expected_classification_sha256'=>str_repeat('b',64),
+    'operation_input'=>array());
+MAD4B_SCP_Approval_Tickets::$ticket = array('ability_name'=>'elementor/update-widget-settings','provider'=>'elementor','status'=>'pending');
+$before_ticket = MAD4B_SCP_Approval_Tickets::$ticket;
+$preflight = MAD4B_SCP_Approval_Handoff_Adapter::ai_preflight($preflight_input);
+mad4b_handoff_assert(is_array($preflight) && $preflight['eligible_at_observation'] === true
+    && $preflight['next_ability'] === MAD4B_SCP_AI_Approval::ABILITY, 'Eligible preflight must identify original decision ability.');
+foreach (array('authorizing','mutation_performed','execution_authorized','decision_recorded') as $key)
+    mad4b_handoff_assert($preflight[$key] === false, 'Preflight must not authorize or mutate: '.$key);
+mad4b_handoff_assert($preflight['read_only'] === true && $preflight['requires_original_decision_revalidation'] === true, 'Preflight requires independent revalidation.');
+mad4b_handoff_assert(MAD4B_SCP_Approval_Tickets::$ticket === $before_ticket, 'Preflight changed the ticket.');
+MAD4B_SCP_AI_Approval::$allowed=false;
+$denied=MAD4B_SCP_Approval_Handoff_Adapter::ai_preflight($preflight_input);
+mad4b_handoff_assert(!$denied['eligible_at_observation'] && $denied['next_ability']==='', 'Denied preflight must not offer decision ability.');
+MAD4B_SCP_Approval_Tickets::$ticket['ability_name']='mad4b/original305-incident-review';
+$calls=MAD4B_SCP_AI_Approval::$calls;
+$incident=MAD4B_SCP_Approval_Handoff_Adapter::ai_preflight($preflight_input);
+mad4b_handoff_assert(!$incident['eligible_at_observation'] && $incident['independent_incident_review_required'] && MAD4B_SCP_AI_Approval::$calls===$calls,'Incident must not enter AI delegation preflight.');
+MAD4B_SCP_Site_Profile::$enrolled=false;
+mad4b_handoff_assert(is_wp_error(MAD4B_SCP_Approval_Handoff_Adapter::ai_preflight($preflight_input)), 'Unenrolled caller must be denied.');
 
 echo "mad4b.approval-handoff.runtime.v1: PASS\n";

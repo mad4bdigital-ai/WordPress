@@ -46,10 +46,10 @@ release=(root/'MAD4B-RUNTIME-BUILD.txt').read_text()
 plugin=(root/'mad4b-site-control-plane.php').read_text()
 readme=(root/'README.md').read_text()
 versions=[
-    re.search(r"(?m)^ \* Version: (0\.4\.0-rc\.\d+)$",plugin),
-    re.search(r"define\( 'MAD4B_SCP_VERSION', '(0\.4\.0-rc\.\d+)' \)",plugin),
-    re.search(r"(?m)^release=(0\.4\.0-rc\.\d+)$",release),
-    re.search(r"Current plugin version: \*\*(0\.4\.0-rc\.\d+)\*\*\.",readme)
+    re.search(r"(?m)^ \* Version: (0\.4\.(?:0-rc\.\d+|[1-9]\d*))$",plugin),
+    re.search(r"define\( 'MAD4B_SCP_VERSION', '(0\.4\.(?:0-rc\.\d+|[1-9]\d*))' \)",plugin),
+    re.search(r"(?m)^release=(0\.4\.(?:0-rc\.\d+|[1-9]\d*))$",release),
+    re.search(r"Current plugin version: \*\*(0\.4\.(?:0-rc\.\d+|[1-9]\d*))\*\*\.",readme)
 ]
 if not all(versions) or len({x.group(1) for x in versions}) != 1:
     raise SystemExit("FAIL release_version_consistency")
