@@ -137,6 +137,40 @@ class TourHighlightsReviewedSource(unittest.TestCase):
                          (meta['historical_bytes'],meta['historical_sha256']))
         return historic
 
+    def test_bootstrap_successor_ancestry_is_exact_without_release_admission(self):
+        # Diagnostic provenance only. Do NOT substitute this for the separate
+        # reviewed source/production-readiness requirement or historical tests.
+        base = '405132eddaa873e68bbdc0128eaedc60027d0f00'
+        successor = '736d2e098e3f0b9a1a28160c5b3bad60ea2dd8a4'
+        commits = (
+            '267f60940f6ebb3168a73938486c8a8050fc5784',
+            '43cebdb4ecd57b4c7fc46883afa90dfd57e36218',
+            'b13a221da52848f2bf938471ba8481be5ed77176',
+            '052573fbd13a9deafb537c6b00eba3722fd1d52b',
+            '84a5af038a9dbc96a7c3803c451123c95aebe89e',
+            '05e9f4aabdc80a4485d1f5f7450f869c5524abac',
+            '814d60e59233f60177e180f69678dca8ae34d952',
+            successor,
+        )
+        prior = self.git_source(base, MAIN)
+        self.assertEqual(hashlib.sha256(prior).hexdigest(),
+                         'ff793c17e6271e230af30d3ca36efaf3e77160d322a90711dc36d026d0e541a4')
+        # The historical public-kernel proof is still checked unchanged.
+        self.remove_exact_reviewed_public_kernel_successor(prior)
+        for commit in commits:
+            subprocess.run(['git','merge-base','--is-ancestor',commit,successor],
+                           cwd=ROOT,check=True)
+            self.assertEqual(self.git_source(commit+'^',MAIN),prior,
+                             'Unaccounted bootstrap predecessor '+commit)
+            after=self.git_source(commit,MAIN)
+            self.assertNotEqual(prior,after)
+            prior=after
+        blob=hashlib.sha1(b'blob '+str(len(prior)).encode('ascii')+b'\0'+prior).hexdigest()
+        self.assertEqual(blob,'28395025ebca1cbf121aba60ac716023c06b786b')
+        self.assertEqual((ROOT/MAIN).read_bytes(),prior)
+        # No source admission is asserted here; the original exact-reviewed
+        # current-source tests and release gates remain independently enforced.
+
     def test_new_kernel_addition_is_exact_and_fails_on_mutation(self):
         source=(ROOT/MAIN).read_bytes()
         restored=self.remove_exact_reviewed_public_kernel_successor(source)

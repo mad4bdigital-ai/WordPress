@@ -33,19 +33,20 @@ class MAD4B_Authority_Enrollment_Read_Interface{static function permission(){ret
 class MAD4B_Host_V3_Owner_Console{const SITE='fixture';static function status_data(){return ['site_identity_verified'=>$GLOBALS['identity'],'company'=>$GLOBALS['company']??'mad4b-central','environment'=>$GLOBALS['environment']??'staging','site_uuid'=>$GLOBALS['site']??self::SITE];}}
 require dirname(__DIR__).'/includes/class-mad4b-central-bootstrap-request.php';
 $c=MAD4B_Central_Bootstrap_Request::class;
+function fixture_contains($value,$needle){return strpos($value,$needle)!==false;}
 function ck($ok,$m){if(!$ok)throw new Exception($m);echo "PASS $m\n";}
 function render(){ob_start();($GLOBALS['footer'])();return ob_get_clean();}
 $GLOBALS['admin']=true;$GLOBALS['enrolled']=true;$GLOBALS['identity']=true;$GLOBALS['writes']=0;$GLOBALS['inserts']=0;$_GET['page']='mad4b-host-v3-owner-review';
 ck($c::local_status()['state']==='LOCAL_REQUEST_NOT_RECORDED','missing foundational request');
-ck(str_contains(render(),'Record central enrollment request'),'action displayed independently of delegation');
-ck(str_contains(render(),'mad4b-central-enrollment-panel')&&str_contains(render(),"human.querySelector('h2')")&&str_contains(render(),"insertAdjacentElement('afterend',panel)"),'request has actual Host Authority placement');
+ck(fixture_contains(render(),'Record central enrollment request'),'action displayed independently of delegation');
+ck(fixture_contains(render(),'mad4b-central-enrollment-panel')&&fixture_contains(render(),"human.querySelector('h2')")&&fixture_contains(render(),"insertAdjacentElement('afterend',panel)"),'request has actual Host Authority placement');
 ck($GLOBALS['writes']===0,'read and render no writes');
 ck(is_wp_error($c::submit(['site_uuid'=>'other'])),'scope override denied');
 $r=$c::submit();ck($r['state']==='REQUEST_RECORDED_LOCALLY'&&!$r['authorization_conferred'],'exact request only');
 ck($c::submit()===$r&&$GLOBALS['writes']===1,'idempotent request');
-ck(!str_contains(render(),'<form')&&str_contains(render(),'Do not submit again'),'recorded request no duplicate action');
+ck(!fixture_contains(render(),'<form')&&fixture_contains(render(),'Do not submit again'),'recorded request no duplicate action');
 $GLOBALS['saved']=['unexpected'=>true];ck(is_wp_error($c::local_status())&&is_wp_error($c::submit()),'conflict refused');
-unset($GLOBALS['saved']);$GLOBALS['identity']=false;ck(is_wp_error($c::submit())&&!str_contains(render(),'<form'),'unverified identity refused');
+unset($GLOBALS['saved']);$GLOBALS['identity']=false;ck(is_wp_error($c::submit())&&!fixture_contains(render(),'<form'),'unverified identity refused');
 $GLOBALS['identity']=true;$GLOBALS['admin']=false;ck(is_wp_error($c::submit())&&render()==='','nonadministrator refused');
 $GLOBALS['admin']=true;$GLOBALS['enrolled']=false;ck(is_wp_error($c::submit())&&render()==='','original permission refused');
 ck($GLOBALS['writes']===1,'no extra writes');
@@ -69,7 +70,9 @@ foreach([new FixtureRequest(['company'=>'anotherco']),new FixtureRequest([],'{}'
     ck(is_wp_error(call_user_func($route['callback'],$bad)),'REST rejects scope body and files');
 }
 ck(is_wp_error(call_user_func($ability['execute_callback'],['environment'=>'production'])),'ability rejects scope override');
-try{$cli([],['environment'=>'production']);throw new LogicException('CLI override accepted');}catch(RuntimeException $e){ck(true,'CLI rejects scope override');}
+$cli_denied=false;
+try{$cli([],['environment'=>'production']);}catch(RuntimeException $e){$cli_denied=true;}
+ck($cli_denied,'CLI rejects scope override');
 foreach(['company'=>'anotherco','environment'=>'production','site'=>'foreign'] as $field=>$value){
     $GLOBALS[$field]=$value;
     ck(is_wp_error($c::local_status())&&is_wp_error($c::submit()),'exact identity rejects '.$field.' drift');
@@ -82,3 +85,5 @@ unset($GLOBALS['saved']);$GLOBALS['race_value']=$r['request'];
 ck($c::submit()===$r&&$GLOBALS['writes']===1,'concurrent identical insert is recovered by exact readback');
 unset($GLOBALS['saved']);$GLOBALS['race_value']=['unexpected'=>true];
 ck(is_wp_error($c::submit())&&$GLOBALS['saved']===['unexpected'=>true]&&$GLOBALS['writes']===1,'concurrent conflicting insert is not overwritten');
+
+echo "CENTRAL_BOOTSTRAP_LOCAL_REQUEST_CONTRACT: PASS\n";

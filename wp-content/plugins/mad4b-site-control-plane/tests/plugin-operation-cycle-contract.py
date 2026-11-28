@@ -23,6 +23,7 @@ for name, marker in (
     ("enrollment-guided-write-handoff-runtime.php", "MAD4B_ENROLLMENT_GUIDED_WRITE_HANDOFF: PASS"),
     # Handoff only references the original decision; it must not register or execute it.
     ("approval-handoff-runtime.php", "mad4b.approval-handoff.runtime.v1: PASS"),
+    ("central-bootstrap-request-local-state.php", "CENTRAL_BOOTSTRAP_LOCAL_REQUEST_CONTRACT: PASS"),
 ):
     test = HERE / name
     if test.is_symlink() or test.resolve().parent != HERE:
