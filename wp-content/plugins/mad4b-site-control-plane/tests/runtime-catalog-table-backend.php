@@ -127,8 +127,13 @@ try {
 	$shadow = $lease_store->flush();
 	$check( ! is_wp_error( $shadow ) && $lease_store->expires( 'lease' ) === $exact_expiry, 'Shadow replacement did not preserve exact expiry.', $shadow );
 } finally {
-	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t['catalog_generations']} WHERE storage_scope_sha256=%s", $lease_scope ) );
-	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t['catalog_heads']} WHERE storage_scope_sha256=%s", $lease_scope ) );
+	// Retire this isolated fixture via its exact head, including its payloads.
+	// Raw generation deletion would strand unexpired objects for the next Redis test.
+	$fixture_head = $lease_store->head();
+	if ( ! is_wp_error( $fixture_head ) && ! empty( $fixture_head['generation_id'] ) ) {
+		$fixture_retired = $lease_store->retire_scope( $fixture_head['generation_id'], (int) $fixture_head['fencing_token'], true );
+		$check( ! is_wp_error( $fixture_retired ) && 0 === (int) $fixture_retired['generation_count'], 'Exact fixture retirement failed.', $fixture_retired );
+	}
 }
 
 // Verify publication over more than two insert batches and the final short batch.
@@ -141,8 +146,13 @@ try {
 	$batch_rows = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t['catalog_generations']} WHERE storage_scope_sha256=%s AND generation_id=%s", $batch_scope, $batch_head['generation_id'] ) );
 	$check( 205 === $batch_rows && array( 'fixture'=>'batch-publication' ) === $batch_store->get( 'batch-204' ), 'Batched generation publication omitted rows.', $batch_rows );
 } finally {
-	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t['catalog_generations']} WHERE storage_scope_sha256=%s", $batch_scope ) );
-	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t['catalog_heads']} WHERE storage_scope_sha256=%s", $batch_scope ) );
+	// Retire this isolated fixture via its exact head, including its payloads.
+	// Raw generation deletion would strand unexpired objects for the next Redis test.
+	$fixture_head = $batch_store->head();
+	if ( ! is_wp_error( $fixture_head ) && ! empty( $fixture_head['generation_id'] ) ) {
+		$fixture_retired = $batch_store->retire_scope( $fixture_head['generation_id'], (int) $fixture_head['fencing_token'], true );
+		$check( ! is_wp_error( $fixture_retired ) && 0 === (int) $fixture_retired['generation_count'], 'Exact fixture retirement failed.', $fixture_retired );
+	}
 }
 
 // Disposable fixture: more than one GC batch; preserve current, previous and future rows.
@@ -167,6 +177,9 @@ try {
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t['catalog_heads']} WHERE storage_scope_sha256=%s", $gc_scope ) );
 }
 
+
+$fixture_cleanup = MAD4B_SCP_Catalog_Table_Backend::status( $scope_a );
+$check( 0 === (int) $fixture_cleanup['orphan_bytes'] && 0 === (int) $fixture_cleanup['generation_count'], 'Disposable table fixtures must leave no orphan bytes for the subsequent Redis test.', $fixture_cleanup );
 
 $projection_after = array(
 	'binding' => MAD4B_SCP_ChatGPT_Tool_Projection::current_binding(),
