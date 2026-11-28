@@ -2,6 +2,18 @@
 /** Full admin surface smoke: real disposable WordPress, never live certification. */
 if ( ! defined( 'ABSPATH' ) || ! current_user_can( 'manage_options' ) ) throw new RuntimeException( 'Disposable administrator WordPress required.' );
 require_once ABSPATH . 'wp-admin/includes/admin.php';
+// This disposable test exercises both administrator and company-operations
+// routes. An administrator role alone need not carry the company capability.
+$fixture_actor = wp_get_current_user();
+$fixture_company_cap = 'mad4b_manage_company_operations';
+$fixture_added_cap = ! current_user_can( $fixture_company_cap );
+$fixture_previous_caps = $fixture_actor->caps;
+if ( $fixture_added_cap ) $fixture_actor->add_cap( $fixture_company_cap );
+register_shutdown_function( static function () use ( $fixture_actor, $fixture_company_cap, $fixture_added_cap, $fixture_previous_caps ) {
+    if ( ! $fixture_added_cap ) return;
+    if ( array_key_exists( $fixture_company_cap, $fixture_previous_caps ) ) $fixture_actor->add_cap( $fixture_company_cap, $fixture_previous_caps[$fixture_company_cap] );
+    else $fixture_actor->remove_cap( $fixture_company_cap );
+} );
 set_current_screen( 'dashboard' );
 $GLOBALS['menu'] = array(); $GLOBALS['submenu'] = array(); $GLOBALS['admin_page_hooks'] = array(); $GLOBALS['_registered_pages'] = array();
 do_action( 'admin_menu' );
@@ -58,7 +70,7 @@ $adapter_manifest_tabs = $nav_definitions['mad4b-adapter-coverage'][4] ?? array(
 $check( $adapter_manifest_tabs === $pages['mad4b-adapter-coverage'][2],
     'Provider Coverage tab manifest and disposable WordPress render cases must match exactly.' );
 $workspaces = MAD4B_SCP_Admin_Workspace::inventory();
-$check( ! array_diff( array_keys( $routes ), array_keys( $workspaces ) ) && ! array_diff( array_keys( $workspaces ), array_keys( $routes ) ), 'Every registered page is discoverable in the workspace directory.' );
+$check( ! array_diff( array_keys( $routes ), array_keys( $workspaces ) ) && ! array_diff( array_keys( $workspaces ), array_keys( $routes ) ), 'Every registered page is discoverable for the authorized disposable actor. Missing: ' . implode( ', ', array_diff( array_keys( $routes ), array_keys( $workspaces ) ) ) );
 foreach ( $workspaces as $slug => $workspace ) {
 	$_GET = array( 'page' => $slug );
 	$check( $slug === MAD4B_SCP_Admin_Workspace::current_page(), 'Workspace exact route and capability: ' . $slug );
