@@ -1,0 +1,39 @@
+"""Read-only review of an exact existing policy scope request."""
+import hashlib
+import json
+import re
+from pathlib import PurePosixPath
+
+def sha(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+def require(condition, code):
+    if not condition:
+        raise ValueError(code)
+
+def review_scope(request, policy_bytes, candidate_bytes, live_bytes):
+    require(request.get("status") == "pending_review", "REQUEST_NOT_PENDING")
+    require(request.get("operation") == "company.code.release", "OPERATION_MISMATCH")
+    require(request.get("requested_scope_duration") == "standing", "SCOPE_DURATION_MISMATCH")
+    require(request.get("policy_path") == "/etc/mad4b/company-code-release-policy.json", "POLICY_PATH_MISMATCH")
+    require(sha(policy_bytes) == request.get("expected_policy_sha256"), "POLICY_PREIMAGE_DRIFT")
+    policy = json.loads(policy_bytes)
+    require(policy.get("contract") == "mad4b.company-code-release-policy.v1", "POLICY_CONTRACT_INVALID")
+    scope = request.get("scope")
+    target = policy.get("targets", {}).get(scope)
+    require(isinstance(target, dict), "TARGET_NOT_ENROLLED")
+    require(target.get("site_uuid") == request.get("site_uuid") and target.get("origin") == request.get("origin"), "TARGET_IDENTITY_MISMATCH")
+    path = request.get("requested_addition")
+    require(isinstance(path, str) and path == str(PurePosixPath(path)) and ".." not in PurePosixPath(path).parts and not path.startswith("/") and "*" not in path, "INVALID_EXACT_PATH")
+    require(isinstance(target.get("allowed_targets"), list), "INVALID_EXISTING_SCOPE")
+    require(re.fullmatch(r"[a-f0-9]{40}", request.get("initial_release_commit", "")) is not None, "INVALID_COMMIT")
+    require(sha(candidate_bytes) == request.get("candidate_sha256"), "CANDIDATE_DRIFT")
+    require(sha(live_bytes) == request.get("expected_live_sha256"), "LIVE_PREIMAGE_DRIFT")
+    already = path in target["allowed_targets"]
+    return {"contract": "mad4b.company-code-release.scope-review.v1",
+            "state": "ALREADY_IN_SCOPE" if already else "OWNER_POLICY_REVIEW_REQUIRED",
+            "scope": scope, "requested_path": path, "existing_count": len(target["allowed_targets"]),
+            "policy_sha256": sha(policy_bytes), "candidate_sha256": sha(candidate_bytes),
+            "live_sha256": sha(live_bytes), "source_commit": request["initial_release_commit"],
+            "read_only": True, "authorizing": False, "policy_changed": False,
+            "release_authorized": False}
