@@ -2708,8 +2708,17 @@ final class MAD4B_SCP_Self_Update {
 	}
 
 	private static function download_governed_release_to_protected_storage( array $manifest ) {
+		// A streamed transfer is bounded by the exact reviewed manifest size,
+		// plus one sentinel byte to detect an oversized response. Never accept
+		// a caller URL or use the transport budget as an authorization.
+		$expected_size = $manifest['size_bytes'] ?? null;
+		if ( ! is_int( $expected_size ) || $expected_size < 1 || $expected_size > self::MAX_UPLOAD_BYTES )
+			return new WP_Error( 'mad4b_self_update_manifest_size_invalid', 'Update package size is outside the bounded self-update budget.' );
 		$tmp = self::temp_archive_path();
 		if ( is_wp_error( $tmp ) ) return $tmp;
+		$available = @disk_free_space( dirname( $tmp ) );
+		if ( false !== $available && $available < $expected_size + 1 )
+			return new WP_Error( 'mad4b_self_update_native_storage_insufficient', 'Protected staging storage cannot hold the exact release archive.' );
 
 		$response = wp_safe_remote_get(
 			$manifest['package_url'],
@@ -2718,7 +2727,7 @@ final class MAD4B_SCP_Self_Update {
 				'redirection' => 3,
 				'stream' => true,
 				'filename' => $tmp,
-				'limit_response_size' => self::MAX_UPLOAD_BYTES + 1,
+				'limit_response_size' => $expected_size + 1,
 				'user-agent' => 'MAD4B-Site-Control-Plane/' . MAD4B_SCP_VERSION,
 				'headers' => array( 'Accept' => 'application/zip' ),
 			)
@@ -2732,8 +2741,9 @@ final class MAD4B_SCP_Self_Update {
 			return new WP_Error( 'mad4b_self_update_native_download_http_error', 'Governed Control Plane release returned a non-200 response.' );
 		}
 
+		clearstatcache( true, $tmp );
 		$size = @filesize( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-		if ( false === $size || (int) $size !== (int) $manifest['size_bytes'] || (int) $size > self::MAX_UPLOAD_BYTES ) {
+		if ( false === $size || $size !== $expected_size ) {
 			@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 			return new WP_Error( 'mad4b_self_update_native_size_mismatch', 'Downloaded governed release size does not match the exact manifest.' );
 		}
