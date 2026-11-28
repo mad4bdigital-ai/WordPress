@@ -35,6 +35,19 @@ $db->rows=[['status'=>'held','amount'=>'7'],['status'=>'held','amount'=>'8']];
 ck($c::outbox_observation()['event_outbox']===null,'duplicate status rejected');
 $db->rows=[['status'=>'total','amount'=>'7']];
 ck($c::outbox_observation()['event_outbox']===null,'reserved total rejected');
+// Every malformed aggregate stays unknown, rather than a false zero or partial count.
+foreach([null,-1,'-1','1.5',true,1.5,'1000000001','99999999999'] as $amount){
+    $db->rows=[['status'=>'held','amount'=>$amount]];
+    ck($c::outbox_observation()['event_outbox']===null,'invalid count type or bound '.var_export($amount,true));
+}
+$db->rows=[['status'=>'held','amount'=>1000000000],['status'=>'delivered','amount'=>1]];
+ck($c::outbox_observation()['event_outbox']===null,'aggregate overflow rejected');
+foreach(['','HELD','unknown status','abcdefghijklmnopq'] as $status){
+    $db->rows=[['status'=>$status,'amount'=>1]];
+    ck($c::outbox_observation()['event_outbox']===null,'invalid status rejected '.$status);
+}
+$db->rows=[['status'=>'queued','amount'=>'3'],['status'=>'held','amount'=>0]];
+ck($c::outbox_observation()['event_outbox']===['total'=>3,'held'=>0,'delivered'=>0,'queued'=>3],'future valid status counted without changing default fields');
 $db->rows=[];$GLOBALS['capture']=true;
 ck($c::outbox_observation()['event_capture_hook_registered'],'actual capture hook observed');
 $n=$c::OBSERVATION_ABILITY;
@@ -48,3 +61,6 @@ $GLOBALS['read']=false;ck($call([]) instanceof WP_Error,'original read permissio
 $GLOBALS['read']=true;$GLOBALS['admin']=false;ck($call([]) instanceof WP_Error,'original readiness permission required');
 $GLOBALS['admin']=true;ck($call(['send'=>true]) instanceof WP_Error,'no execution input admitted');
 ck($call([])['external_mail_locked'],'authorized observation only');
+
+$GLOBALS['abilities'][$n]=(object)[];
+ck(!$c::registration_matches(),'replaced native registration loses ownership');
