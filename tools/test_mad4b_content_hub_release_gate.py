@@ -20,6 +20,10 @@ class ContentHubVerdictTests(unittest.TestCase):
 
     def test_original_plugin_source_is_runtime_component(self):
         self.assertIn("'ops/mad4b-governed-task-context-v1/',", self.verdict)
+        self.assertIn("'wp-content/plugins/mad4b-content-hub/',", self.verdict)
+        self.assertIn("'wp-content/plugins/mad4b-content-hub/**'", self.workflow)
+        self.assertIn('SOURCE = Path("wp-content/plugins/mad4b-content-hub")', self.script)
+        self.assertIn("verify_exact_git_source(args.repo, args.source_sha)", self.script)
         self.assertIn("content_hub_required = any(", self.verdict)
         self.assertIn("'content_hub_artifact_required': content_hub_required", self.verdict)
 

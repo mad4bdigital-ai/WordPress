@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 CATALOG = ROOT / "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-write-catalog.php"
-INGRESS = ROOT / "ops/mad4b-governed-task-context-v1/plugin/includes/class-mad4b-hub-queue-site-health-enqueue.php"
+INGRESS = ROOT / "wp-content/plugins/mad4b-content-hub/includes/class-mad4b-hub-queue-site-health-enqueue.php"
 HOST = ROOT / "ops/mad4b-governed-task-context-v1/host/native_queue_authority.py"
 GRANTS = ROOT / "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-grant-reconciliation.php"
 

@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'ops/mad4b-governed-task-context-v1/**'
+      - 'wp-content/plugins/mad4b-content-hub/**'
       - 'tools/mad4b_content_hub_package.py'
       - 'tools/test_mad4b_content_hub_package.py'
       - 'tools/test_mad4b_content_hub_release_gate.py'
@@ -14,6 +15,7 @@ on:
       - master
     paths:
       - 'ops/mad4b-governed-task-context-v1/**'
+      - 'wp-content/plugins/mad4b-content-hub/**'
       - 'tools/mad4b_content_hub_package.py'
       - 'tools/test_mad4b_content_hub_package.py'
       - 'tools/test_mad4b_content_hub_release_gate.py'
@@ -67,6 +69,12 @@ jobs:
           php "$src/plugin/tests/vps-wpcli-queue-authority-contract.php"
           php "$src/plugin/tests/bulk-ability-registration-contract.php"
           php "$src/plugin/tests/site-health-ingress-contract.php"
+          hub='wp-content/plugins/mad4b-content-hub'
+          while IFS= read -r -d '' f; do php -l "$f" >/dev/null; done < <(find "$hub" -type f -name '*.php' -print0)
+          # The company-owned catalog fixture requires a real WordPress site; keep it separate.
+          for test in vps-wpcli-fallback-contract.php vps-wpcli-queue-authority-contract.php bulk-ability-registration-contract.php site-health-ingress-contract.php canonical-release-contract-runtime.php chatgpt-client-executor-default-runtime.php company-responsibility-rights-runtime.php workflow-continuity-contract-runtime.php; do
+            php "$hub/tests/$test"
+          done
           python3 tests/mad4b_content_hub_queue_write_catalog_contract.py
           python3 wp-content/plugins/mad4b-site-control-plane/tests/content-hub-site-health-write-catalog-contract.py
           python3 -m py_compile "$src/host/native_queue_authority.py"

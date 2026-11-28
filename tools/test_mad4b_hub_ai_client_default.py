@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-INC = ROOT / "ops/mad4b-governed-task-context-v1/plugin/includes"
+INC = ROOT / "wp-content/plugins/mad4b-content-hub/includes"
 
 
 class ChatGPTMCPDefaultTests(unittest.TestCase):

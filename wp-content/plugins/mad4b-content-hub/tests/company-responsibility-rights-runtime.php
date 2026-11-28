@@ -11,7 +11,7 @@ function get_option($name,$default=false) {
     return $default;
 }
 require dirname(__DIR__) . '/includes/class-mad4b-hub-usage-rights.php';
-require dirname(__DIR__) . '/../mad4b-jetengine-hub-addon/includes/class-mad4b-hub-jetengine-consumer-runtime.php';
+require dirname(__DIR__) . '/../mad4b-jetengine/modules/hub/legacy/includes/class-mad4b-hub-jetengine-consumer-runtime.php';
 function check($actual,$expected,$case) {
     if ($actual !== $expected) throw new RuntimeException($case . ' failed');
 }

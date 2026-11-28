@@ -7,6 +7,16 @@ class WP_Error {
     public function get_error_code(){return $this->code;}
 }
 function is_wp_error($x){return $x instanceof WP_Error;}
+function absint($v){return abs((int)$v);}
+function get_post_type($id){return $id===17?'attachment':false;}
+function wp_attachment_is_image($id){return $id===17;}
+function get_attached_file($id,$unfiltered=false){return $id===17?$GLOBALS['fixture_image']:false;}
+function wp_get_attachment_image_src($id,$size){return $id===17?['https://fixture.invalid/image.png',1,1]:false;}
+$GLOBALS['fixture_image']=tempnam(sys_get_temp_dir(),'mad4b-image-');
+file_put_contents($GLOBALS['fixture_image'],base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aHFkAAAAASUVORK5CYII='));
+register_shutdown_function(function(){unlink($GLOBALS['fixture_image']);});
+require dirname(__DIR__,2).'/mad4b-content-creation-control/class-mad4b-editorial-featured-image-gate.php';
+
 function current_user_can($cap){return true;}
 function sanitize_key($x){return preg_replace('/[^a-z0-9_-]/','',strtolower((string)$x));}
 function sanitize_text_field($x){return trim((string)$x);}
@@ -71,6 +81,7 @@ $input=array(
     'draft_artifact_id'=>'dddddddd-dddd-dddd-dddd-dddddddddddd',
     'final_qa_artifact_id'=>'ffffffff-ffff-ffff-ffff-ffffffffffff',
     'title'=>'Synthetic QA-qualified external content example',
+    'featured_media_id'=>17,
     'rights'=>array('origin'=>'external_reference','external_media'=>true),
 );
 $result=MAD4B_Hub_Release_Gate::evaluate($input);
@@ -80,6 +91,13 @@ check($result['normalized']['rights_state'],'not_verified','not_verified_allowed
 check($result['normalized']['external_media'],true,'external_media_allowed');
 check($result['provenance']['rights_handling'],'company_responsibility','company_rights');
 check($result['wordpress_post_created'],false,'no_post');
+check($result['normalized']['featured_media_id'],17,'featured_image_bound');
+$bad=$input;$bad['featured_media_id']=0;
+$r=MAD4B_Hub_Release_Gate::evaluate($bad);
+check($r->get_error_code(),'mad4b_hub_release_featured_image_required','missing_image_denied');
+$bad=$input;$bad['featured_media_id']=18;
+$r=MAD4B_Hub_Release_Gate::evaluate($bad);
+check($r->get_error_code(),'mad4b_hub_release_featured_image_required','non_image_denied');
 $bad=$input;$bad['expected_version_sha256']=str_repeat('e',64);
 $r=MAD4B_Hub_Release_Gate::evaluate($bad);
 check($r->get_error_code(),'mad4b_hub_release_stale_research_version','stale');
