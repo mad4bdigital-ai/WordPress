@@ -99,7 +99,7 @@ g7_assert( ! is_wp_error( $baseline ), 'sealed managed baseline' );
 $observe = static fn($base,$resource='post:7',$field='title')=>MAD4B_SCP_Ownership_Reconciliation::observe_managed_scalar_baseline($base,g7_binding(),$resource,str_repeat('f',64),$field);
 $observed = $observe($baseline);
 g7_assert($observed['state']==='SEALED_MANAGED_SCALAR_BASELINE_OBSERVED'&&$observed['baseline_state_sha256']===hash('sha256',wp_json_encode(['exists'=>true,'value'=>'previous'],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)),'sealed baseline projects exact scalar state digest');
-g7_assert(!$observed['desired_value_verified']&&!$observed['native_target_mapping_verified']&&!$observed['authorizing']&&!str_contains(serialize($observed),'previous'),'baseline observation remains redacted and nonauthorizing');
+g7_assert(!$observed['desired_value_verified']&&!$observed['native_target_mapping_verified']&&!$observed['authorizing']&&false===strpos(serialize($observed),'previous'),'baseline observation remains redacted and nonauthorizing');
 g7_assert($observe($baseline)===$observed,'baseline observation stable');
 g7_assert($observe($baseline,'post:8')['state']==='MANAGED_BASELINE_TARGET_MISMATCH','foreign resource refused');
 $altered=$baseline;$altered['fields']['title']='changed';

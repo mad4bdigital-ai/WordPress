@@ -1,6 +1,14 @@
 <?php
 /** Generic adaptive condition engine: isolated synthetic runtime, zero real side effects. */
 define('ABSPATH', '/');
+// This hermetic fixture does not load WordPress compat.php on PHP 7.4.
+if (!function_exists('array_is_list')) {
+    function array_is_list(array $values): bool {
+        $index = 0;
+        foreach ($values as $key => $value) if ($key !== $index++) return false;
+        return true;
+    }
+}
 class WP_Error {
 	private $code;
 	public function __construct($code,$message=''){$this->code=$code;}
