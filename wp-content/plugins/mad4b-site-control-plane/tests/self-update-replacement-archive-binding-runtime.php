@@ -1,10 +1,11 @@
 <?php
 /** Isolated filesystem-only boundary tests; never runs the upgrader. */
 define('ABSPATH',__DIR__);
-class WP_Error {function __construct(public $code,public $message='',public $data=[]){}}
+class WP_Error {public $code;public $message;public $data;function __construct($code,$message='',$data=[]){$this->code=$code;$this->message=$message;$this->data=$data;}}
 function is_wp_error($v){return $v instanceof WP_Error;}
 require dirname(__DIR__).'/includes/class-mad4b-scp-self-update.php';
 $m=new ReflectionMethod(MAD4B_SCP_Self_Update::class,'replacement_archive_binding');
+if(PHP_VERSION_ID<80100)$m->setAccessible(true);
 function ck($v,$m){if(!$v)throw new RuntimeException($m);echo "PASS $m\n";}
 $path=tempnam(sys_get_temp_dir(),'mad4b-archive-binding-');
 try{

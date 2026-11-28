@@ -2,7 +2,7 @@
 define('ABSPATH',__DIR__.'/');
 define('MAD4B_SCP_DIR',dirname(__DIR__).'/');
 define('MAD4B_SCP_FILE',MAD4B_SCP_DIR.'mad4b-site-control-plane.php');
-class WP_Error {function __construct(private $code,$msg='',$data=null){}function get_error_code(){return $this->code;}}
+class WP_Error {private $code;function __construct($code,$msg='',$data=null){$this->code=$code;}function get_error_code(){return $this->code;}}
 function is_wp_error($x){return $x instanceof WP_Error;}
 function wp_get_environment_type(){return $GLOBALS['env']??'staging';}
 function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower($v));}

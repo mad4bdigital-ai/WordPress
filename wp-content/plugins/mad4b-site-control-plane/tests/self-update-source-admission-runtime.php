@@ -2,11 +2,13 @@
 /** Isolated source-boundary test, with no WordPress boot or install. */
 define('ABSPATH',__DIR__);
 class WP_Error {
-    function __construct(public string $code,public string $message='',public array $data=[]){}
+    public $code;public $message;public $data;
+    function __construct($code,$message='',$data=[]){$this->code=$code;$this->message=$message;$this->data=$data;}
 }
 function is_wp_error($r){return $r instanceof WP_Error;}
 require dirname(__DIR__).'/includes/class-mad4b-scp-self-update.php';
 $m=new ReflectionMethod(MAD4B_SCP_Self_Update::class,'replacement_source_admission');
+if(PHP_VERSION_ID<80100)$m->setAccessible(true);
 function ck($v,$m){if(!$v)throw new RuntimeException($m);echo 'PASS '.$m.PHP_EOL;}
 $sha=str_repeat('a',40);
 $r=$m->invoke(null,['source_commit_sha'=>$sha]);
