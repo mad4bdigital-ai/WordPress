@@ -92,6 +92,29 @@ $check(
 wp_cache_delete( MAD4B_SCP_Catalog_Object_Store::DIRECTORY, 'options' );
 wp_cache_delete( 'notoptions', 'options' );
 
+// Disposable fixture: more than one GC batch; preserve current, previous and future rows.
+$gc_scope = hash( 'sha256', wp_generate_uuid4() );
+$gc_current = hash( 'sha256', $gc_scope . '|current' );
+$gc_previous = hash( 'sha256', $gc_scope . '|previous' );
+$gc_old = hash( 'sha256', $gc_scope . '|old' );
+$gc_object = hash( 'sha256', $gc_scope . '|object' );
+try {
+	$check( 1 === $wpdb->query( $wpdb->prepare( "INSERT INTO {$t['catalog_heads']} (storage_scope_sha256,generation_id,directory_sha256,fencing_token,previous_generation_id,published_at,expires_at,updated_at) VALUES (%s,%s,%s,2,%s,UTC_TIMESTAMP(),UTC_TIMESTAMP(),UTC_TIMESTAMP())", $gc_scope, $gc_current, $gc_current, $gc_previous ) ), 'GC fixture head insert failed.' );
+	$values = array();
+	for ( $i = 0; $i < 501; ++$i ) $values[] = $wpdb->prepare( "(%s,%s,%s,%s,UTC_TIMESTAMP()-INTERVAL 1 DAY,UTC_TIMESTAMP())", $gc_old, $gc_scope, hash( 'sha256', $gc_scope . $i ), $gc_object );
+	foreach ( array( $gc_current, $gc_previous ) as $generation ) $values[] = $wpdb->prepare( "(%s,%s,%s,%s,UTC_TIMESTAMP()-INTERVAL 1 DAY,UTC_TIMESTAMP())", $generation, $gc_scope, hash( 'sha256', $generation ), $gc_object );
+	$values[] = $wpdb->prepare( "(%s,%s,%s,%s,UTC_TIMESTAMP()+INTERVAL 1 DAY,UTC_TIMESTAMP())", $gc_old, $gc_scope, hash( 'sha256', $gc_scope . '|future' ), $gc_object );
+	$check( 504 === $wpdb->query( "INSERT INTO {$t['catalog_generations']} (generation_id,storage_scope_sha256,object_key_sha256,object_sha256,object_expires_at,created_at) VALUES " . implode( ',', $values ) ), 'GC fixture generation insert failed.' );
+	$gc = MAD4B_SCP_Catalog_Table_Backend::collect_expired();
+	$check( ! is_wp_error( $gc ) && $gc['generation_rows_deleted'] >= 501, 'GC did not drain more than one batch.', $gc );
+	$remaining = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t['catalog_generations']} WHERE storage_scope_sha256=%s", $gc_scope ) );
+	$check( 3 === $remaining, 'GC failed to retain current, previous and unexpired rows.', $remaining );
+} finally {
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t['catalog_generations']} WHERE storage_scope_sha256=%s", $gc_scope ) );
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t['catalog_heads']} WHERE storage_scope_sha256=%s", $gc_scope ) );
+}
+
+
 $projection_after = array(
 	'binding' => MAD4B_SCP_ChatGPT_Tool_Projection::current_binding(),
 	'abilities' => MAD4B_SCP_ChatGPT_Tool_Projection::projected_ability_names(),

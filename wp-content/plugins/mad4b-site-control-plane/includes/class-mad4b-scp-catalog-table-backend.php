@@ -423,22 +423,22 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 
 	public static function collect_expired() {
 		global $wpdb;
-		if ( ! self::ready() ) return;
+		if ( ! self::ready() ) return array( 'state'=>'schema_unready', 'generation_rows_deleted'=>0, 'objects_deleted'=>0 );
 		$t = MAD4B_SCP_Schema::tables();
-		// Never delete the generation referenced by any current head.
-		$wpdb->query(
-			"DELETE FROM {$t['catalog_generations']}
+		// Bounded catch-up; protect current and immediate previous heads.
+		$deadline = microtime( true ) + 10;
+		$queries = array(
+			'generation_rows_deleted' => "DELETE FROM {$t['catalog_generations']}
 			 WHERE id IN (
 				SELECT id FROM (
 					SELECT g.id FROM {$t['catalog_generations']} g
-					LEFT JOIN {$t['catalog_heads']} h ON h.generation_id=g.generation_id AND h.storage_scope_sha256=g.storage_scope_sha256
+					LEFT JOIN {$t['catalog_heads']} h ON h.storage_scope_sha256=g.storage_scope_sha256
+						AND (h.generation_id=g.generation_id OR h.previous_generation_id=g.generation_id)
 					WHERE h.storage_scope_sha256 IS NULL AND g.object_expires_at<UTC_TIMESTAMP()
 					ORDER BY g.id LIMIT 500
 				) expired_generation_rows
-			)"
-		);
-		$wpdb->query(
-			"DELETE FROM {$t['catalog_objects']}
+			)",
+			'objects_deleted' => "DELETE FROM {$t['catalog_objects']}
 			 WHERE object_sha256 IN (
 				SELECT object_sha256 FROM (
 					SELECT o.object_sha256 FROM {$t['catalog_objects']} o
@@ -446,8 +446,20 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 					WHERE g.object_sha256 IS NULL AND o.retain_until<UTC_TIMESTAMP()
 					ORDER BY o.object_sha256 LIMIT 500
 				) expired_object_rows
-			)"
+			)",
 		);
+		$result = array( 'state'=>'complete', 'generation_rows_deleted'=>0, 'objects_deleted'=>0 );
+		foreach ( $queries as $kind => $sql ) {
+			$drained = false;
+			for ( $batch = 0; $batch < 20 && microtime( true ) < $deadline; ++$batch ) {
+				$count = $wpdb->query( $sql );
+				if ( false === $count ) return new WP_Error( 'mad4b_catalog_table_gc_failed', 'Catalog garbage collection failed.', array( 'phase'=>$kind, 'progress'=>$result, 'authorizing'=>false ) );
+				$result[$kind] += (int) $count;
+				if ( (int) $count < 500 ) { $drained = true; break; }
+			}
+			if ( ! $drained ) $result['state'] = 'bounded_more_work_possible';
+		}
+		return $result;
 	}
 
 	private static function key_sha( $key ) { return hash( 'sha256', 'mad4b.catalog-key.v1|' . (string)$key ); }

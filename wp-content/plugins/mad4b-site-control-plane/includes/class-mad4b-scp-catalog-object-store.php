@@ -206,7 +206,10 @@ final class MAD4B_SCP_Catalog_Object_Store {
 
 	public static function collect_expired() {
 		$store = new self(); $store->flush();
-		if ( class_exists( 'MAD4B_SCP_Catalog_Table_Backend' ) ) MAD4B_SCP_Catalog_Table_Backend::collect_expired();
+		if ( class_exists( 'MAD4B_SCP_Catalog_Table_Backend' ) ) {
+			$gc = MAD4B_SCP_Catalog_Table_Backend::collect_expired();
+			if ( is_wp_error( $gc ) ) throw new RuntimeException( $gc->get_error_code() );
+		}
 		global $wpdb;
 		if ( ! method_exists( $wpdb, 'get_col' ) ) return;
 		$cursor = (string) get_option( self::GC_CURSOR, '' );
