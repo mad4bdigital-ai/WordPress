@@ -2377,6 +2377,24 @@ final class MAD4B_SCP_Self_Update {
         return true;
     }
 
+    /** Confirm the protected package is still the exact reviewed archive. */
+    private static function replacement_archive_binding( $path, array $target, array $verified ) {
+        $digest = $target['archive_sha256'] ?? null;
+        $size = $target['size_bytes'] ?? null;
+        if ( ! is_string( $digest ) || ! preg_match( '/^[a-f0-9]{64}$/D', $digest )
+            || ! is_int( $size ) || $size < 1 || $size > self::MAX_UPLOAD_BYTES
+            || ! is_string( $verified['archive_sha256'] ?? null )
+            || ! hash_equals( $digest, $verified['archive_sha256'] ) )
+            return new WP_Error( 'mad4b_self_update_replacement_archive_identity_invalid', 'Exact reviewed archive identity is required.', array( 'filesystem_replacement_attempted' => false ) );
+        clearstatcache( true, $path );
+        if ( ! is_file( $path ) || is_link( $path ) || ! is_readable( $path ) || filesize( $path ) !== $size )
+            return new WP_Error( 'mad4b_self_update_replacement_archive_changed', 'Protected archive changed before replacement.', array( 'filesystem_replacement_attempted' => false ) );
+        $current = hash_file( 'sha256', $path );
+        if ( ! is_string( $current ) || ! hash_equals( $digest, $current ) )
+            return new WP_Error( 'mad4b_self_update_replacement_archive_changed', 'Protected archive digest changed before replacement.', array( 'filesystem_replacement_attempted' => false ) );
+        return true;
+    }
+
 	private static function apply_verified_archive( $path, array $target, $channel, $plan_sha256, array $verified_archive, $bootstrap_candidate_drift = false, $native_user_id = null ) {
         $principal_admission = self::replacement_principal_admission( $channel, $native_user_id );
         if ( is_wp_error( $principal_admission ) ) return $principal_admission;
@@ -2569,6 +2587,14 @@ final class MAD4B_SCP_Self_Update {
 				self::audit( $channel, $target, false, array( 'failure_phase' => 'pre_replacement_principal', 'failure_code' => $principal_admission->get_error_code(), 'filesystem_replacement_attempted' => false ) );
 				return $principal_admission;
 			}
+
+            $archive_binding = self::replacement_archive_binding( $path, $target, $verified_archive );
+            if ( is_wp_error( $archive_binding ) ) {
+                if ( ! empty( $continuation ) && class_exists( 'MAD4B_SCP_Post_Update_Continuation' ) )
+                    MAD4B_SCP_Post_Update_Continuation::cancel( 'replacement_archive_changed', isset( $continuation['target_identity'] ) ? $continuation['target_identity'] : array() );
+                self::audit( $channel, $target, false, array( 'failure_phase' => 'pre_replacement_archive_binding', 'failure_code' => $archive_binding->get_error_code(), 'filesystem_replacement_attempted' => false ) );
+                return $archive_binding;
+            }
 
 			self::$managed_apply = true;
 			$skin = new Automatic_Upgrader_Skin();

@@ -1090,3 +1090,4 @@ source_gate_start = self_update.index("private static function replacement_sourc
 source_gate_end = self_update.index("private static function apply_verified_archive(", source_gate_start)
 assert "MAD4B_Release_Source_Admission::require_for_release" in self_update[source_gate_start:source_gate_end]
 assert "true !== $proof" in self_update[source_gate_start:source_gate_end]
+assert managed_apply.index("self::replacement_archive_binding( $path, $target, $verified_archive )") < managed_apply.index("$upgrader->install(")
