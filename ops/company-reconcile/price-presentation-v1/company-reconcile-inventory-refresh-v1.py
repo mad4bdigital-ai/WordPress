@@ -2,7 +2,7 @@
 """Refresh passive Company Reconcile file inventories from enrolled bindings.
 Does not request execution, create Jobs/Grants, or change tenant files.
 """
-import argparse,contextlib,datetime,fcntl,importlib.util,json,os,pathlib,re,subprocess,sys,time
+import argparse,ast,contextlib,datetime,fcntl,importlib.util,json,os,pathlib,re,subprocess,sys,time
 BASE=pathlib.Path('/opt/mad4b-company-provisioning')
 BINDING_POLICY=BASE/'policies/company-fx-distribution-v1.json'
 REGISTRY_ADAPTER=BASE/'bin/company-mode-price-policy-reconcile.py'
@@ -476,8 +476,28 @@ def refresh_lifecycle_evidence(*, now=None):
                 'end_to_end_accepted_count':0,'site_mutated':False}
 
 
+def readback_interfaces(path=None):
+    # Never probe an unknown executable with flags: older publishers ignore
+    # argv and can publish the default scope instead of the requested one.
+    path=TARGET_READBACK if path is None else pathlib.Path(path)
+    try:
+        if path.is_symlink() or not path.is_file() or not 0<path.stat().st_size<=128*1024:
+            return frozenset()
+        tree=ast.parse(path.read_bytes())
+        rows=[n.value for n in tree.body if isinstance(n,ast.Assign)
+              and any(isinstance(t,ast.Name) and t.id=='READBACK_INTERFACE_V1' for t in n.targets)]
+        if len(rows)!=1:return frozenset()
+        values=ast.literal_eval(rows[0])
+        allowed={'scoped_readback','scope_discovery','external_observations'}
+        if not isinstance(values,tuple) or not all(isinstance(v,str) for v in values):
+            return frozenset()
+        if len(set(values))!=len(values) or not set(values)<=allowed:return frozenset()
+        return frozenset(values)
+    except (OSError,ValueError,SyntaxError,TypeError,AttributeError):
+        return frozenset()
+
 def discover_plugin_readback_scopes():
-    if not TARGET_READBACK.is_file():
+    if 'scope_discovery' not in readback_interfaces():
         return None
     try:
         proc=subprocess.run([sys.executable,str(TARGET_READBACK),'--list-scopes'],
@@ -501,8 +521,10 @@ def discover_plugin_readback_scopes():
 def collect_plugin_readbacks(pairs):
 
     results=[]
-    if not TARGET_READBACK.is_file():
-        return results
+    if 'scoped_readback' not in readback_interfaces():
+        return [{'company':c,'environment':e,'state':'READBACK_INTERFACE_NOT_OBSERVED',
+                 'signed_313_produced':False,'target_mutated':False}
+                for c,e in pairs if e in ('production','staging')]
     # Bound the additional fleet scan so the existing scheduler stays responsive.
     deadline=time.monotonic()+180
     for company,env in pairs:
@@ -533,6 +555,23 @@ def collect_plugin_readbacks(pairs):
             pass
         results.append(row)
     return results
+
+def observe_external_publication(*, runner=None):
+    deferred={'state':'EXTERNAL_OBSERVATIONS_DEFERRED','authorizing':False}
+    if 'external_observations' not in readback_interfaces():
+        return {**deferred,'reason':'READBACK_INTERFACE_NOT_OBSERVED'}
+    runner=subprocess.run if runner is None else runner
+    try:
+        proc=runner([sys.executable,str(TARGET_READBACK),'--publish-external-observations'],
+            capture_output=True,text=True,timeout=60,check=False)
+        data=json.loads(proc.stdout.strip().splitlines()[-1]) if proc.returncode==0 else {}
+        if (isinstance(data,dict) and data.get('state')=='EXTERNAL_OBSERVATIONS_PUBLISHED'
+            and data.get('tenant_mutated') is False and data.get('authorizing') is False
+            and type(data.get('accepted')) is int and 0<=data['accepted']<=30):
+            return data
+    except (subprocess.TimeoutExpired,ValueError,IndexError,OSError,AttributeError,TypeError):
+        pass
+    return deferred
 
 def observe_release_reconciliation(company='',environment='', *, runner=subprocess.run, resolve=None):
     # One bounded central WP-CLI observation under the existing scheduler.
@@ -719,17 +758,8 @@ def main():
         plugin_results.extend({'company':r['company'],'environment':r['environment'],
             'state':'HOST_BINDING_NOT_OBSERVED','signed_313_produced':False,'target_mutated':False}
             for r in scoped if r['state']=='HOST_BINDING_NOT_OBSERVED')
-    external_publication={'state':'EXTERNAL_OBSERVATIONS_DEFERRED','authorizing':False}
-    if not (args.company or args.environment) and TARGET_READBACK.is_file():
-        try:
-            proc=subprocess.run([sys.executable,str(TARGET_READBACK),'--publish-external-observations'],
-                capture_output=True,text=True,timeout=60,check=False)
-            data=json.loads(proc.stdout.strip().splitlines()[-1]) if proc.returncode==0 else {}
-            if (data.get('state')=='EXTERNAL_OBSERVATIONS_PUBLISHED'
-                and data.get('tenant_mutated') is False and data.get('authorizing') is False):
-                external_publication=data
-        except (subprocess.TimeoutExpired,ValueError,IndexError,OSError,AttributeError):
-            pass
+    external_publication=observe_external_publication() if not (args.company or args.environment) else {
+        'state':'EXTERNAL_OBSERVATIONS_DEFERRED','authorizing':False}
     package_results=[]
     if ('wayfatours','production') in pairs and PACKAGE_PREFLIGHT.is_file():
         try:

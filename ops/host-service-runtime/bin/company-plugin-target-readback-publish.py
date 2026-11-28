@@ -10,6 +10,9 @@ from pathlib import Path
 from central_staging_container import resolve_container
 
 SOURCE=Path('/opt/mad4b-company-provisioning/bin/company-plugin-target-readback.py')
+# Declarative interface for passive mixed-version discovery. Not an authority.
+READBACK_INTERFACE_V1=('scoped_readback','scope_discovery','external_observations')
+
 def load_target_reader():
     spec=importlib.util.spec_from_file_location('scoped_wpcli_inventory',SOURCE)
     module=importlib.util.module_from_spec(spec)

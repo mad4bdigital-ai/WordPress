@@ -43,6 +43,37 @@ class ScopedReadbackTests(unittest.TestCase):
         self.assertEqual(PUBLISH.select_observation(['--company','fixture-company','--environment','staging'],
             load_reader=lambda:reader),('local',record))
         reader.inspect.assert_called_once_with('fixture-company','staging')
+    def test_legacy_publisher_not_executed_with_new_flags(self):
+        from unittest.mock import Mock
+        with patch.object(REFRESH,'readback_interfaces',return_value=frozenset()), patch.object(REFRESH.subprocess,'run') as run:
+            self.assertIsNone(REFRESH.discover_plugin_readback_scopes())
+            self.assertEqual(REFRESH.collect_plugin_readbacks([('fixture-company','staging')])[0]['state'],'READBACK_INTERFACE_NOT_OBSERVED')
+            self.assertEqual(REFRESH.observe_external_publication()['reason'],'READBACK_INTERFACE_NOT_OBSERVED')
+            run.assert_not_called()
+    def test_declared_interface_read_without_execution(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            p=pathlib.Path(td)/'publisher.py'
+            p.write_text('raise RuntimeError("must not execute")')
+            self.assertEqual(REFRESH.readback_interfaces(p),frozenset())
+            p.write_text('READBACK_INTERFACE_V1=("external_observations",)\nraise RuntimeError("must not execute")')
+            self.assertEqual(REFRESH.readback_interfaces(p),frozenset({'external_observations'}))
+            p.write_text('READBACK_INTERFACE_V1=("external_observations","external_observations")')
+            self.assertEqual(REFRESH.readback_interfaces(p),frozenset())
+        self.assertEqual(REFRESH.readback_interfaces(ROOT/'ops/host-service-runtime/bin/company-plugin-target-readback-publish.py'),frozenset(PUBLISH.READBACK_INTERFACE_V1))
+    def test_external_only_interface_independent_of_local(self):
+        from unittest.mock import Mock
+        reply={'state':'EXTERNAL_OBSERVATIONS_PUBLISHED','accepted':2,'tenant_mutated':False,'authorizing':False}
+        run=Mock(return_value=subprocess.CompletedProcess([],0,json.dumps(reply),''))
+        with patch.object(REFRESH,'readback_interfaces',return_value=frozenset({'external_observations'})):
+            self.assertIsNone(REFRESH.discover_plugin_readback_scopes())
+            self.assertEqual(REFRESH.observe_external_publication(runner=run),reply)
+            run.assert_called_once()
+            for bad in [dict(reply,authorizing=True),dict(reply,accepted=-1),dict(reply,accepted=True),[]]:
+                run.return_value=subprocess.CompletedProcess([],0,json.dumps(bad),'')
+                self.assertEqual(REFRESH.observe_external_publication(runner=run)['state'],'EXTERNAL_OBSERVATIONS_DEFERRED')
+            run.side_effect=subprocess.TimeoutExpired('fixture',60)
+            self.assertEqual(REFRESH.observe_external_publication(runner=run)['state'],'EXTERNAL_OBSERVATIONS_DEFERRED')
     def test_explicit_scope_and_legacy(self):
         self.assertEqual(READ.scope_args([]), ('wayfatours','production'))
         self.assertEqual(READ.scope_args(['--company','fixture-company','--environment','staging']), ('fixture-company','staging'))
@@ -80,7 +111,7 @@ class ScopedReadbackTests(unittest.TestCase):
             subprocess.CompletedProcess([],0,json.dumps({'state':'SCOPED_TARGET_READBACK_PUBLISHED','company':'first-company','environment':'production','tenant_mutated':False,'original_313_certified':False}), ''),
             subprocess.CompletedProcess([],0,json.dumps({'state':'SCOPED_TARGET_READBACK_PUBLISHED','company':'first-company','environment':'production','tenant_mutated':False,'original_313_certified':False}), ''),
         ]
-        with patch.object(REFRESH,'TARGET_READBACK',types.SimpleNamespace(is_file=lambda:True)), patch.object(REFRESH.subprocess,'run',side_effect=replies) as run:
+        with patch.object(REFRESH,'readback_interfaces',return_value=frozenset(PUBLISH.READBACK_INTERFACE_V1)), patch.object(REFRESH.subprocess,'run',side_effect=replies) as run:
             rows=REFRESH.collect_plugin_readbacks(pairs)
         self.assertEqual([x['state'] for x in rows],['LIVE_WPCLI_INVENTORY_PUBLISHED','READBACK_DEFERRED'])
         self.assertEqual(run.call_args_list[1].args[0][-4:],['--company','second-company','--environment','staging'])
@@ -100,20 +131,20 @@ class ScopedReadbackTests(unittest.TestCase):
     def test_refresh_discovery_rejects_duplicate_scopes(self):
         row={'company':'first-company','environment':'production','state':'HOST_BINDING_MATCHED'}
         data={'state':'SCOPED_OBSERVATION_DISCOVERY','read_only':True,'authorizing':False,'targets':[row,row]}
-        with patch.object(REFRESH,'TARGET_READBACK',types.SimpleNamespace(is_file=lambda:True)),patch.object(REFRESH.subprocess,'run',return_value=subprocess.CompletedProcess([],0,json.dumps(data),'')):
+        with patch.object(REFRESH,'readback_interfaces',return_value=frozenset(PUBLISH.READBACK_INTERFACE_V1)),patch.object(REFRESH.subprocess,'run',return_value=subprocess.CompletedProcess([],0,json.dumps(data),'')):
             self.assertIsNone(REFRESH.discover_plugin_readback_scopes())
 
     def test_refresh_discovery_accepts_independent_scopes(self):
         rows=[{'company':'first-company','environment':'production','state':'HOST_BINDING_MATCHED'},
               {'company':'second-company','environment':'staging','state':'HOST_BINDING_NOT_OBSERVED'}]
         data={'state':'SCOPED_OBSERVATION_DISCOVERY','read_only':True,'authorizing':False,'targets':rows}
-        with patch.object(REFRESH,'TARGET_READBACK',types.SimpleNamespace(is_file=lambda:True)),patch.object(REFRESH.subprocess,'run',return_value=subprocess.CompletedProcess([],0,json.dumps(data),'')):
+        with patch.object(REFRESH,'readback_interfaces',return_value=frozenset(PUBLISH.READBACK_INTERFACE_V1)),patch.object(REFRESH.subprocess,'run',return_value=subprocess.CompletedProcess([],0,json.dumps(data),'')):
             self.assertEqual(REFRESH.discover_plugin_readback_scopes(),rows)
 
     def test_refresh_isolates_failed_scope(self):
         pairs=[('first-company','production'),('second-company','staging')]
         replies=[subprocess.TimeoutExpired('fixture',85), subprocess.CompletedProcess([],0,json.dumps({'state':'SCOPED_TARGET_READBACK_PUBLISHED','company':'second-company','environment':'staging','tenant_mutated':False,'original_313_certified':False}), '')]
-        with patch.object(REFRESH,'TARGET_READBACK',types.SimpleNamespace(is_file=lambda:True)), patch.object(REFRESH.subprocess,'run',side_effect=replies):
+        with patch.object(REFRESH,'readback_interfaces',return_value=frozenset(PUBLISH.READBACK_INTERFACE_V1)), patch.object(REFRESH.subprocess,'run',side_effect=replies):
             rows=REFRESH.collect_plugin_readbacks(pairs)
         self.assertEqual([x['state'] for x in rows],['READBACK_DEFERRED','LIVE_WPCLI_INVENTORY_PUBLISHED'])
 
