@@ -90,7 +90,12 @@ class ScopedReadbackTests(unittest.TestCase):
             self.assertIsNone(REFRESH.discover_plugin_readback_scopes())
             self.assertEqual(REFRESH.observe_external_publication(runner=run),reply)
             run.assert_called_once()
-            for bad in [dict(reply,authorizing=True),dict(reply,accepted=-1),dict(reply,accepted=True),[]]:
+            provider_reply=dict(reply,accepted=0,provider_accepted=3)
+            run.return_value=subprocess.CompletedProcess([],0,json.dumps(provider_reply),'')
+            self.assertEqual(REFRESH.observe_external_publication(runner=run),provider_reply)
+            for bad in [dict(reply,authorizing=True),dict(reply,accepted=-1),dict(reply,accepted=True),
+                        dict(reply,provider_accepted=-1),dict(reply,provider_accepted=True),
+                        dict(reply,provider_accepted=31),dict(reply,provider_accepted="3"),[]]:
                 run.return_value=subprocess.CompletedProcess([],0,json.dumps(bad),'')
                 self.assertEqual(REFRESH.observe_external_publication(runner=run)['state'],'EXTERNAL_OBSERVATIONS_DEFERRED')
             run.side_effect=subprocess.TimeoutExpired('fixture',60)

@@ -567,7 +567,9 @@ def observe_external_publication(*, runner=None):
         data=json.loads(proc.stdout.strip().splitlines()[-1]) if proc.returncode==0 else {}
         if (isinstance(data,dict) and data.get('state')=='EXTERNAL_OBSERVATIONS_PUBLISHED'
             and data.get('tenant_mutated') is False and data.get('authorizing') is False
-            and type(data.get('accepted')) is int and 0<=data['accepted']<=30):
+            and type(data.get('accepted')) is int and 0<=data['accepted']<=30
+            and ('provider_accepted' not in data or (type(data['provider_accepted']) is int
+                 and 0<=data['provider_accepted']<=30))):
             return data
     except (subprocess.TimeoutExpired,ValueError,IndexError,OSError,AttributeError,TypeError):
         pass
