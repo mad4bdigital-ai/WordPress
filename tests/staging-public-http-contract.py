@@ -143,4 +143,37 @@ for invalid in (targets, [dict(identities[0], environment="production")],
         pass
     else:
         raise AssertionError("Invalid readiness inventory was accepted")
+# Test all four environments using the original operations suite offline.
+import runpy
+operations = runpy.run_path(str(root / "wp-content/plugins/mad4b-site-control-plane/tests/are-staging-operations-http-contract.py"))
+env_targets = [{"id": env, "origin": "https://" + env + ".example.org", "environment": env}
+               for env in ("local", "development", "staging", "production")]
+seen = []
+def operation_fixture(target, method, path, headers, body):
+    seen.append((target["environment"], method, path))
+    site = target["origin"]
+    if path == "/wp-json/mcp/mad4b-chatgpt":
+        return 401, b'{"error":"mad4b_oauth_bearer_required"}', {
+            "WWW-Authenticate": 'Bearer resource_metadata="' + site + '/.well-known/oauth-protected-resource/wp-json/mcp/mad4b-chatgpt"'}
+    if "oauth-protected-resource" in path:
+        return 200, json.dumps({"resource": site + "/wp-json/mcp/mad4b-chatgpt",
+                                "authorization_servers": [site], "scopes_supported": ["mad4b:read"]}).encode(), {}
+    return 200, b"[]", {}
+with contextlib.redirect_stdout(io.StringIO()):
+    assert operations["main"]("", operation_fixture) == [] and not seen
+    env_records = operations["main"](json.dumps(env_targets), operation_fixture)
+assert len(env_records) == 4
+assert len([row for row in seen if row[1] == "POST"]) == 4
+assert all(row[0] == "staging" for row in seen if row[1] == "POST")
+assert all(not row["site_acceptance_certified"] and not row["authority_granted"] for row in env_records)
+assert len([row for row in seen if row[0] == "production"]) == 7
+before = len(seen)
+try:
+    operations["main"](json.dumps(env_targets + [{"id":"unknown","origin":"https://unknown.example.org","environment":"unknown"}]), operation_fixture)
+except ValueError:
+    pass
+else:
+    raise AssertionError("Unknown environment accepted")
+assert len(seen) == before
+print("ENVIRONMENT_OPERATIONS_SCOPE: PASS (four environments; negative POST Staging only)")
 print("CONFIGURED_STAGING_HTTP: PASS (three business fixtures; no default targets; scoped public GET)")

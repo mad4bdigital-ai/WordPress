@@ -20,9 +20,9 @@ MAX_REQUESTS = 20
 DEFAULT_ROUTES = (("homepage", "/"), ("rest_root", "/wp-json/"), ("robots", "/robots.txt"))
 
 
-def validate_targets(value):
+def validate_targets(value, *, environments=('staging',)):
     if not isinstance(value, list) or len(value) > MAX_TARGETS:
-        raise ValueError("Expected at most five explicitly approved Staging targets")
+        raise ValueError("Expected at most five explicitly approved targets")
     ids, origins, result, total = set(), set(), [], 0
     for item in value:
         if not isinstance(item, dict) or set(item) - {"id", "origin", "environment", "routes"}:
@@ -30,8 +30,8 @@ def validate_targets(value):
         ident, origin = item.get("id"), item.get("origin")
         if not isinstance(ident, str) or not re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", ident) or ident in ids:
             raise ValueError("Unique safe target ID required")
-        if item.get("environment") != "staging" or not isinstance(origin, str):
-            raise ValueError("Explicit Staging identity required")
+        if item.get("environment") not in environments or not isinstance(origin, str):
+            raise ValueError("Explicit supported environment identity required")
         u = urllib.parse.urlsplit(origin)
         if (u.scheme != "https" or not u.hostname or u.netloc != u.hostname
                 or u.path or u.query or u.fragment or origin != "https://" + u.hostname
@@ -57,9 +57,18 @@ def validate_targets(value):
         if total > MAX_REQUESTS:
             raise ValueError("Request budget exceeded")
         ids.add(ident); origins.add(origin)
-        result.append({"id": ident, "origin": origin, "environment": "staging", "routes": clean})
+        result.append({"id": ident, "origin": origin, "environment": item["environment"], "routes": clean})
     return result
 
+
+def environment_operations_targets(raw):
+    """Read-only projection of configured environment identities, not enrollment."""
+    if not isinstance(raw, str) or len(raw) > 16384:
+        raise ValueError("Target configuration exceeds size limit")
+    data = json.loads(raw or "[]")
+    if not isinstance(data, list) or any(not isinstance(row, dict) or "routes" in row for row in data):
+        raise ValueError("Operations inventory requires explicit environment identities only")
+    return validate_targets(data, environments=("local", "development", "staging", "production"))
 
 def readiness_matrix(raw):
     """Resolve explicitly configured targets for the fixed REST/OAuth suite.
