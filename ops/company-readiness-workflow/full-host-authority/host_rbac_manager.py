@@ -82,3 +82,78 @@ def verify_request(request, catalog, site, principal, role, action, revision,
     return {"state": "EXACT_REQUEST_VERIFIED", "request_sha256": expected["request_sha256"],
             "authorizing": False, "role_assignment_changed": False,
             "execution_authorized": False}
+
+
+DECISION_CONTRACT = "mad4b.host-rbac-management-decision.v1"
+DECISION_DOMAIN = b"MAD4B_HOST_RBAC_MANAGEMENT_DECISION_V1\n"
+DECISION_FIELDS = {"contract", "request_sha256", "revision", "prior_sha256",
+                   "state", "signatures"}
+
+
+def decision_message(decision):
+    return DECISION_DOMAIN + json.dumps(
+        {k: v for k, v in decision.items() if k != "signatures"},
+        sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+
+
+def verify_decision_readback(request, decision, previous, trusted_pins,
+                             catalog, site, principal, role, action, revision,
+                             principal_binding_sha256):
+    """Verify a decision from an already enrolled issuer and independent verifier.
+
+    The caller must obtain pins and prior journal head from authenticated,
+    independently verified original authority sources. This candidate is not
+    a trust-pin loader or an authority issuer, and has no live entrypoint.
+    """
+    import base64
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    verify_request(request, catalog, site, principal, role, action, revision,
+                   principal_binding_sha256)
+    require(type(decision) is dict and set(decision) == DECISION_FIELDS
+            and decision["contract"] == DECISION_CONTRACT,
+            "ROLE_DECISION_CONTRACT_INVALID")
+    require(decision["request_sha256"] == request["request_sha256"],
+            "ROLE_DECISION_REQUEST_MISMATCH")
+    require(type(decision["revision"]) is int
+            and decision["revision"] == revision + 1, "ROLE_DECISION_REVISION_MISMATCH")
+    if previous is None:
+        require(revision == 0 and action == "assign", "ROLE_GENESIS_INVALID")
+        prior = "0" * 64
+    else:
+        # The prior record must already have been verified against its own
+        # request and the trusted journal; this function does not load a journal.
+        require(type(previous) is dict and set(previous) == {"revision", "decision_sha256",
+                "principal_binding_sha256", "scope_sha256", "state"}
+                and previous["revision"] == revision,
+                "ROLE_PREVIOUS_RECORD_INVALID")
+        scope = {k: request[k] for k in ("company", "environment", "site_uuid",
+                 "canonical_origin", "host_id", "principal", "role")}
+        require(previous["scope_sha256"] == digest(scope)
+                and previous["principal_binding_sha256"] == principal_binding_sha256,
+                "ROLE_PREVIOUS_SCOPE_MISMATCH")
+        require(previous["state"] == ("ACTIVE" if action == "revoke" else "REVOKED"),
+                "ROLE_TRANSITION_INVALID")
+        prior = previous["decision_sha256"]
+        require(isinstance(prior, str) and SHA.fullmatch(prior), "ROLE_PREVIOUS_DIGEST_INVALID")
+    require(decision["prior_sha256"] == prior, "ROLE_DECISION_PREIMAGE_MISMATCH")
+    require(decision["state"] == ("ACTIVE" if action == "assign" else "REVOKED"),
+            "ROLE_DECISION_STATE_MISMATCH")
+    roles = {"management_issuer", "original313"}
+    require(type(trusted_pins) is dict and set(trusted_pins) == roles
+            and all(type(key) is bytes and len(key) == 32 for key in trusted_pins.values())
+            and len(set(trusted_pins.values())) == 2, "ROLE_TRUST_PINS_INVALID")
+    require(type(decision["signatures"]) is dict and set(decision["signatures"]) == roles,
+            "ROLE_DECISION_SIGNATURE_SET_INVALID")
+    for name in roles:
+        try:
+            sig = base64.b64decode(decision["signatures"][name], validate=True)
+            Ed25519PublicKey.from_public_bytes(trusted_pins[name]).verify(sig, decision_message(decision))
+        except Exception as exc:
+            raise ValueError("ROLE_DECISION_SIGNATURE_INVALID") from exc
+    return {"contract": "mad4b.host-rbac-decision-readback.v1",
+            "state": "SIGNED_DECISION_MATCHED",
+            "decision_sha256": digest(decision),
+            "decision_revision": decision["revision"],
+            "reported_role_state": decision["state"],
+            "read_only": True, "authorizing": False,
+            "role_assignment_changed": False, "execution_authorized": False}
