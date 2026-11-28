@@ -198,6 +198,25 @@ if($solutions!==null){
   $seen[$row['solution_id']]=true;
  }
 }
+// Optional bounded observation. An older target or missing verified profile
+// digest is unknown, never a stale carry-forward or a blocker for plugin inventory.
+$compat=$input['provider_compatibility_inventory']??null;
+$compat_epoch=$input['provider_compatibility_observed_epoch']??null;
+if($compat!==null){
+ $reader='MAD4B_Company_Reconcile_Operation_Readiness_V1';
+ if(!is_callable([$reader,'provider_evidence_projection'])||!is_int($compat_epoch)
+    ||$compat_epoch>time()||time()-$compat_epoch>3600||!is_array($compat)
+    ||strlen(wp_json_encode($compat))>65536){$compat=null;}
+ else{
+  $projection=$reader::provider_evidence_projection($target,$compat);
+  if(($projection['state']??null)!=='EXACT_TARGET_PROVIDER_INVENTORY_OBSERVED')$compat=null;
+  else{
+   $compat=array_intersect_key($compat,array_flip(['contract','read_only','authorizing','observation_scope','catalog_digest','provider_count','providers']));
+   $compat['observation_scope']=array_intersect_key($compat['observation_scope'],array_flip(['contract','state','environment','site_uuid','canonical_origin','profile_digest','read_only','authorizing','central_identity_verified','mutation_performed']));
+   foreach($compat['providers'] as $id=>$row)$compat['providers'][$id]=array_intersect_key($row,array_flip(['provider_id','available','compatibility_state','exact_runtime_certified']));
+  }
+ }
+}
 $records=get_option('mad4b_company_plugin_target_inventory_readback_v1',[]);
 if(!is_array($records))WP_CLI::error('READBACK_STORE_INVALID');
 $external_observation=$records[$key]['external_native_principal_observation']??null;
@@ -205,6 +224,7 @@ $records[$key]=[
  'contract'=>$input['contract'],'company'=>$input['company'],
  'environment'=>$input['environment'],'site_uuid'=>$input['site_uuid'],
  'canonical_origin'=>$input['canonical_origin'],'plan_hash'=>$input['plan_hash'],
+ 'provider_compatibility_inventory'=>$compat,'provider_compatibility_observed_epoch'=>$compat!==null?$compat_epoch:null,
  'managed_solution_inventory'=>$solutions,'managed_solution_observed_epoch'=>$solutions!==null?$solution_epoch:null,
  'native_principal_inventory'=>$input['native_principal_inventory']??null,
  'native_principal_observed_epoch'=>$input['native_principal_observed_epoch']??null,
@@ -217,7 +237,9 @@ if(is_array($external_observation))$records[$key]['external_native_principal_obs
 update_option('mad4b_company_plugin_target_inventory_readback_v1',$records,false);
 $check=get_option('mad4b_company_plugin_target_inventory_readback_v1',[]);
 if(($check[$key]['plan_hash']??null)!==$input['plan_hash']
- ||($check[$key]['site_uuid']??null)!==$input['site_uuid'])
+ ||($check[$key]['site_uuid']??null)!==$input['site_uuid']
+ ||($check[$key]['provider_compatibility_inventory']??null)!==$compat
+ ||($check[$key]['provider_compatibility_observed_epoch']??null)!==($compat!==null?$compat_epoch:null))
  WP_CLI::error('READBACK_STORAGE_READ_AFTER_WRITE_FAILED');
 echo wp_json_encode(['state'=>'SCOPED_TARGET_READBACK_PUBLISHED',
  'company'=>$company,'environment'=>$environment,'site_uuid'=>$input['site_uuid'],'plan_hash'=>$input['plan_hash'],

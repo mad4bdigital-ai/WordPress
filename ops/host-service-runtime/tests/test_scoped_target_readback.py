@@ -104,6 +104,15 @@ class ScopedReadbackTests(unittest.TestCase):
         self.assertEqual(result['managed_solution_observed_epoch'],123)
         self.assertIn('managed_solution_inventory',cli.call_args_list[1].args[0][-1])
         self.assertFalse(result['production_mutated'])
+        self.assertIsNone(result['provider_compatibility_inventory'])
+        self.assertIsNone(result['provider_compatibility_observed_epoch'])
+        compat={'contract':'mad4b.provider-compatibility-certification.v1','providers':{}}
+        target.update(provider_compatibility_inventory=compat,provider_compatibility_observed_epoch=456)
+        with patch.object(READ,'cli',side_effect=[plan,target]) as cli, patch.object(READ,'runtime_provider',return_value=provider):
+            result=READ.inspect('fixture-company','staging')
+        self.assertEqual(result['provider_compatibility_inventory'],compat)
+        self.assertEqual(result['provider_compatibility_observed_epoch'],456)
+        self.assertIn('provider_compatibility_inventory',cli.call_args_list[1].args[0][-1])
 
     def test_refresh_uses_exact_scope_and_does_not_relabel_reply(self):
         pairs=[('first-company','production'),('second-company','staging')]

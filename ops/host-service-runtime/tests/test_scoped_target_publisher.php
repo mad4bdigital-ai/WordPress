@@ -81,3 +81,27 @@ foreach([['managed_solution_observed_epoch'=>time()-3601],['managed_solution_inv
 }
 $run($b);
 ck($GLOBALS['fixture_options'][$store]['second-company:staging']['managed_solution_inventory']===null,'old runtime clears stale solution observation');
+
+/* Reuse the production reducer, not a second test-only policy. */
+define('ABSPATH',__DIR__);
+function add_action(...$args){}
+require dirname(__DIR__,3).'/wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-operation-readiness.php';
+$digest=str_repeat('d',64);
+$GLOBALS['fixture_targets']['second-company:staging']['identity_evidence']=['profile_digest'=>$digest];
+$compat=['contract'=>'mad4b.provider-compatibility-certification.v1','read_only'=>true,'authorizing'=>false,
+ 'catalog_digest'=>str_repeat('e',64),'provider_count'=>1,
+ 'providers'=>['fixture'=>['provider_id'=>'fixture','available'=>true,'compatibility_state'=>'compatible_unattested','exact_runtime_certified'=>false]],
+ 'observation_scope'=>['contract'=>'mad4b.provider-observation-scope.v1','state'=>'EXACT_PROFILE_OBSERVED',
+ 'environment'=>$b['environment'],'site_uuid'=>$b['site_uuid'],'canonical_origin'=>$b['canonical_origin'],
+ 'profile_digest'=>$digest,'read_only'=>true,'authorizing'=>false,'mutation_performed'=>false]];
+$record=$b+['provider_compatibility_inventory'=>$compat,'provider_compatibility_observed_epoch'=>time()];
+$run($record);
+ck($GLOBALS['fixture_options'][$store]['second-company:staging']['provider_compatibility_inventory']===$compat,'provider observation stored under exact original scope');
+foreach([['provider_compatibility_observed_epoch'=>time()-3601],
+ ['provider_compatibility_inventory'=>array_replace($compat,['authorizing'=>true])],
+ ['provider_compatibility_inventory'=>array_replace($compat,['observation_scope'=>array_replace($compat['observation_scope'],['profile_digest'=>str_repeat('f',64)])])]] as $bad){
+ $run(array_replace($record,$bad));
+ ck($GLOBALS['fixture_options'][$store]['second-company:staging']['provider_compatibility_inventory']===null,'invalid provider observation deferred without blocking original inventory');
+}
+$run($record);$run($b);
+ck($GLOBALS['fixture_options'][$store]['second-company:staging']['provider_compatibility_inventory']===null,'old runtime clears stale provider observation');

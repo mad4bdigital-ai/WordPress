@@ -44,7 +44,24 @@ $reader="MAD4B_Authority_Enrollment_Read_Interface";
 $native=is_callable([$reader,"native_provider_inventory"])?$reader::native_provider_inventory():null;
 $artifact="MAD4B_SCP_Provider_Installed_Artifact";
 $solutions=is_callable([$artifact,"managed_solution_inventory"])?$artifact::managed_solution_inventory():null;
-echo wp_json_encode(["managed_solution_inventory"=>$solutions,"managed_solution_observed_epoch"=>time(),"native_principal_inventory"=>$native,"native_principal_observed_epoch"=>time(),"origin"=>untrailingslashit(home_url("/")),"site_uuid"=>$p["site_uuid"]??null,
+$compat=null;$engine="MAD4B_SCP_Provider_Compatibility_Certification";
+try{
+ if(is_callable([$engine,"inventory"])){
+  $raw=$engine::inventory();
+  if(is_array($raw)&&($raw["contract"]??null)==="mad4b.provider-compatibility-certification.v1"
+   &&($raw["read_only"]??null)===true&&($raw["authorizing"]??null)===false
+   &&($raw["observation_scope"]["state"]??null)==="EXACT_PROFILE_OBSERVED"
+   &&is_array($raw["providers"]??null)&&count($raw["providers"])<=128
+   &&($raw["provider_count"]??null)===count($raw["providers"])){
+   $compat=array_intersect_key($raw,array_flip(["contract","read_only","authorizing","observation_scope","catalog_digest","provider_count","providers"]));
+   foreach($compat["providers"] as $id=>$row){
+    if(!is_array($row)){$compat=null;break;}
+    $compat["providers"][$id]=array_intersect_key($row,array_flip(["provider_id","available","compatibility_state","exact_runtime_certified"]));
+   }
+  }
+ }
+}catch(Throwable $e){$compat=null;}
+echo wp_json_encode(["provider_compatibility_inventory"=>$compat,"provider_compatibility_observed_epoch"=>$compat!==null?time():null,"managed_solution_inventory"=>$solutions,"managed_solution_observed_epoch"=>time(),"native_principal_inventory"=>$native,"native_principal_observed_epoch"=>time(),"origin"=>untrailingslashit(home_url("/")),"site_uuid"=>$p["site_uuid"]??null,
 "environment"=>$p["environment"]??null,"configured"=>$p["configured"]??false,
 "origin_match"=>$p["origin_match"]??false,"deployment_binding_match"=>$p["deployment_binding_match"]??false,
 "environment_match"=>$p["environment_match"]??false,
@@ -129,6 +146,7 @@ def inspect(company='wayfatours',environment='production'):
       'company':company,'environment':environment,'site_uuid':plan['site_uuid'],
       'canonical_origin':plan['origin'],'plan_hash':plan['plan_hash'],
       'coolify_runtime_verified':True,'target_identity_verified':True,
+      'provider_compatibility_inventory':target.get('provider_compatibility_inventory'),'provider_compatibility_observed_epoch':target.get('provider_compatibility_observed_epoch'),
       'managed_solution_inventory':target.get('managed_solution_inventory'),'managed_solution_observed_epoch':target.get('managed_solution_observed_epoch'),
       'native_principal_inventory':target.get('native_principal_inventory'),'native_principal_observed_epoch':target.get('native_principal_observed_epoch'),
       'plugins':entries,'install_missing_count':sum(x['state']=='MISSING' for x in entries),
