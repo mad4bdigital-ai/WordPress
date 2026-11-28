@@ -270,7 +270,7 @@ final class MAD4B_Release_Source_Admission {
     public static function check($expected_source_sha='') {
         $out=array('contract'=>self::CONTRACT,'preflight_ready'=>false,'authorizing'=>false,
                    'grant_created'=>false,'release_approved'=>false,'blockers'=>array(),
-                   'source_sha'=>'','target_inventory_verified'=>false);
+                   'source_sha'=>'','signed_source_binding_verified'=>false,'target_inventory_verified'=>false);
         $request=self::request();
         if(($request['contract']??'')!=='mad4b.release-source-request.v1'
            || !isset($request['type'],$request['reference']) || empty($request['site_uuid'])) {
@@ -332,6 +332,12 @@ final class MAD4B_Release_Source_Admission {
         if($expected_source_sha!==''&&!hash_equals((string)$expected_source_sha,(string)$e['source_sha'])) {
             $out['blockers'][]='selected_source_sha_mismatch';return $out;
         }
+        // Source identity and target inventory are distinct observations.
+        // Neither observation alone authorizes release.
+        $out['signed_source_binding_verified']=true;
+        return self::check_target_inventory($out,$e,hash('sha256',$raw));
+    }
+    private static function check_target_inventory(array $out,array $e,$receipt_sha) {
         $current=self::current_site_inventory();
         if(is_wp_error($current)) {
             $out['blockers'][]='target_inventory_read_failed';
@@ -346,7 +352,7 @@ final class MAD4B_Release_Source_Admission {
         }
         $out['target_inventory_verified']=true;
         $out['preflight_ready']=true;
-        $out['receipt_sha256']=hash('sha256',$raw);
+        $out['receipt_sha256']=$receipt_sha;
         $out['expires_at']=(int)$e['expires_at'];
         return $out;
     }

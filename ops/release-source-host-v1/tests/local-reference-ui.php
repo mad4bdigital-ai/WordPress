@@ -11,6 +11,7 @@ foreach(['fix/fixture@HEAD','fix/fixture@abc','../bad@'.$sha,'fix/fixture@'.$sha
 ck(is_wp_error($c::validate_selection('github_candidate',$ref)),'legacy GitHub branch semantics preserved');
 $GLOBALS['fixture']=['contract'=>'mad4b.release-source-request.v1','type'=>'local_integration','reference'=>$ref,'site_uuid'=>'fixture','profile_digest'=>'fixture-profile'];
 $r=$c::check($sha);ck(!$r['preflight_ready']&&!$r['authorizing']&&$r['blockers']===['historical_source_comparison_only'],'historical reference never passes signed preflight');
+ck(!$r['signed_source_binding_verified']&&!$r['target_inventory_verified'],'historical source has neither verified binding nor inventory');
 $catalog=['contract'=>'mad4b.local-source-branch-catalog.v1','observation_only'=>true,'authorizing'=>false,'observed_at'=>time(),'branches'=>[['reference'=>$ref,'head'=>$sha]]];ck($c::validate_branch_catalog($catalog,time())['branches']===[],'branch catalog cannot contain historical selectors');
 
 function wp_json_encode($v,$f=0){return json_encode($v,$f);}
