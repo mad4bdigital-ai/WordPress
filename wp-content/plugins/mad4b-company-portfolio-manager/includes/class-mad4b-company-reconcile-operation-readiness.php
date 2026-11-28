@@ -8,6 +8,43 @@ if(!class_exists('MAD4B_Company_Reconcile_Operation_Readiness_V1',false)){
 final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
  const CONTRACT='mad4b.company-reconcile.operation-readiness.v1';
  const OPERATIONS=['content.write','operations.write','strategy.write','commerce.write','plugin.install'];
+ /** The baseline remains visible during provider outages. Only the original
+  * registered WordPress executor can extend it, never a transport or UI name. */
+ public static function operation_catalog():array {
+  $ops=self::OPERATIONS;
+  $registry='MAD4B_Original_Native_Operation_Providers_V1';
+  $executor='MAD4B_Company_Native_Write_Executor_V1';
+  if(!is_callable([$registry,'discover'])||!is_callable([$registry,'profile'])
+    ||!is_callable([$executor,'supported_operation']))return $ops;
+  try{$found=$registry::discover();}catch(Throwable $e){return $ops;}
+  if(!is_array($found)||($found['contract']??null)!=='mad4b.original-native-operation-providers.v1'
+    ||($found['state']??null)!=='DISCOVERY_ONLY'||($found['authority_issued']??null)!==false
+    ||($found['execution_performed']??null)!==false||!is_array($found['operations']??null)
+    ||count($found['operations'])>128||($found['provider_count']??null)!==count($found['operations']))return $ops;
+  $seen=[];$extra=[];
+  foreach($found['operations'] as $row){
+   $op=$row['operation']??null;
+   if(!is_string($op)||!preg_match('/^[a-z][a-z0-9._-]{2,119}$/D',$op))continue;
+   if(isset($seen[$op])){unset($extra[$op]);continue;}
+   $seen[$op]=true;
+   if(in_array($op,$ops,true)||in_array($op,['maintenance.shell','company.remote.wpcli.full'],true)
+     ||($row['registration_verified']??null)!==true)continue;
+   try{$profile=$registry::profile($op);
+    if(!is_array($profile)||($profile['operation']??null)!==$op
+      ||($profile['authority_family']??null)!=='original_305'
+      ||($profile['target_scope']??null)!=='wordpress'
+      ||($profile['command_format']??null)!=='wpcli.argv.json.v1'
+      ||!is_string($profile['evidence_contract']??null)
+      ||$profile['evidence_contract']==='original_305_claim')continue;
+    foreach(['provider','authority_family','target_scope','command_format','evidence_contract'] as $key)
+     if(($row[$key]??null)!==($profile[$key]??null))continue 2;
+    if($executor::supported_operation($op)!==true)continue;
+   }catch(Throwable $e){continue;}
+   $extra[$op]=true;
+  }
+  ksort($extra,SORT_STRING);
+  return array_merge($ops,array_keys($extra));
+ }
  public static function inspect(string $company,string $environment,string $expectedSite='') {
   if(!class_exists('MAD4B_Company_Portfolio_Manager_V1',false)||
    !MAD4B_Company_Portfolio_Manager_V1::staging())
@@ -27,7 +64,8 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
   if($expectedSite!==''&&!hash_equals($uuid,$expectedSite))
    return new WP_Error('target_uuid_mismatch','Exact Site UUID does not match',['status'=>409]);
   $result=[];$ready=0;
-  foreach(self::OPERATIONS as $op){
+  $operations=self::operation_catalog();
+  foreach($operations as $op){
    $status=class_exists('MAD4B_Company_Native_Write_Executor_V1',false)
     ?MAD4B_Company_Native_Write_Executor_V1::preflight_status($company,$environment,$op)
     :['state'=>'ORIGINAL_HOST_PROVIDER_UNAVAILABLE','site_uuid'=>$uuid,'canonical_origin'=>$site['canonical_origin']??null,
@@ -150,7 +188,7 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
    ];
   }
   // Dynamic Original 313 is a separate provider family from the five
-  // WP-CLI 312 lanes. Discover it from the enrolled central verifier rather
+  // baseline and dynamically registered WP-CLI 312 lanes. Discover it from the enrolled central verifier rather
   // than inferring dispatch from a similarly named operation.
   $dynamicOperations=[];
   if(class_exists('MAD4B_Dynamic_WP_313_Readback_V1',false)){
@@ -194,12 +232,12 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
    'canonical_origin'=>$site['canonical_origin']??null,
    'collected_at_utc'=>gmdate('c'),
    'operations'=>$result,'ready_operation_count'=>$ready,
-   'operation_count'=>count(self::OPERATIONS),
+   'operation_count'=>count($operations),
    'dynamic_operations'=>$dynamicOperations,
    'dynamic_operation_count'=>count($dynamicOperations),
-   'total_discovered_operation_count'=>count(self::OPERATIONS)+count($dynamicOperations),
+   'total_discovered_operation_count'=>count($operations)+count($dynamicOperations),
    'dynamic_313_is_not_a_312_capability'=>true,
-   'state'=>$ready===count(self::OPERATIONS)?'ALL_OPERATIONS_PREFLIGHT_READY':'PARTIAL_OPERATION_READINESS',
+   'state'=>$ready===count($operations)?'ALL_OPERATIONS_PREFLIGHT_READY':'PARTIAL_OPERATION_READINESS',
    'one_blocked_provider_does_not_block_other_ready_operations'=>true,
    'execution_authorized_by_this_report'=>false,
    'target_provider_receipts_verified'=>false,

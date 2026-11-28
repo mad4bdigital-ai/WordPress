@@ -90,6 +90,7 @@ ck($readiness['operation_count']===5&&$readiness['native_wordpress_route_count']
 
 if(true){
 class MAD4B_Company_Native_Write_Executor_V1 {
+ static function supported_operation($intent){return $intent==='example.resource.write';}
  static function preflight_status($company,$environment,$intent){
   $t=$GLOBALS['fixture_operation_target'];
   $row=['contract'=>'mad4b.company-native-write-preflight.v1','company_code'=>$company,
@@ -132,3 +133,40 @@ ck($f['targets'][0]['state']==='ORIGINAL_PREFLIGHT_OBSERVED'&&$f['targets'][0]['
 ck(!$f['authorizing']&&!$f['mutation_performed']&&$f['read_only'],'fleet never executes repairs or grants');
 ck(MAD4B_Company_Reconcile_Operation_Readiness_V1::fleet_observation('example','staging')['targets']===[],'no cross-environment fallback');
 ck(MAD4B_Company_Reconcile_Operation_Readiness_V1::fleet_observation('example','production')['targets'][0]['site_uuid']===$remote['site_uuid'],'explicit fleet scope preserved');
+
+if(true){
+class MAD4B_Original_Native_Operation_Providers_V1 {
+ static $rows=[];
+ static function profile($op){
+  foreach(self::$rows as $r)if(($r['operation']??null)===$op)return $r;
+  return null;
+ }
+ static function discover(){
+  return ['contract'=>'mad4b.original-native-operation-providers.v1','state'=>'DISCOVERY_ONLY',
+   'provider_count'=>count(self::$rows),'operations'=>self::$rows,
+   'authority_issued'=>false,'execution_performed'=>false];
+ }
+}
+}
+$registry=MAD4B_Original_Native_Operation_Providers_V1::class;
+$example=['operation'=>'example.resource.write','provider'=>'example.provider','authority_family'=>'original_305',
+ 'target_scope'=>'wordpress','command_format'=>'wpcli.argv.json.v1','evidence_contract'=>'example.evidence.v1',
+ 'registration_verified'=>true];
+$registry::$rows=[$example,array_replace($example,['operation'=>'host.source.release','target_scope'=>'host']),
+ array_replace($example,['operation'=>'company.remote.wpcli.full','evidence_contract'=>'original_305_claim']),
+ array_replace($example,['operation'=>'unsupported.resource.write'])];
+$readiness=MAD4B_Company_Reconcile_Operation_Readiness_V1::inspect('example','production',$remote['site_uuid']);
+ck($readiness['operation_count']===6&&$readiness['operations'][5]['operation']==='example.resource.write',
+ 'dynamic original provider enters same exact preflight');
+ck($readiness['operations'][5]['can_submit_governed_exact_job']===true&&!$readiness['execution_authorized_by_this_report'],
+ 'discovered operation uses original readiness without dispatch');
+foreach([['registration_verified'=>false],['target_scope'=>'host'],['command_format'=>'maintenance.shell.text.v1'],
+ ['authority_family'=>'certified_operation'],['evidence_contract'=>'original_305_claim']] as $change){
+ $registry::$rows=[array_replace($example,$change)];
+ ck(count(MAD4B_Company_Reconcile_Operation_Readiness_V1::operation_catalog())===5,
+ 'invalid extra provider excluded '.array_key_first($change));
+}
+$registry::$rows=[$example,$example,$example];
+ck(count(MAD4B_Company_Reconcile_Operation_Readiness_V1::operation_catalog())===5,'duplicate cannot resurrect ambiguous operation');
+$registry::$rows=[];
+ck(count(MAD4B_Company_Reconcile_Operation_Readiness_V1::operation_catalog())===5,'baseline survives empty discovery');
