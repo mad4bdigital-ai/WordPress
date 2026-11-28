@@ -40,12 +40,22 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
         }
         $management=$loaded&&defined($provider.'::PAGE_SLUG')&&is_callable([$provider,'page'])?constant($provider.'::PAGE_SLUG'):null;
         $catalog=null;
-        if($loaded&&$registry&&is_callable(['MAD4B_SCP_Servers','live_write_provider_snapshot'])){
+        // Eligibility can change until both registration phases finish.
+        // A CLI or Admin request without REST initialization cannot prove
+        // negative mount evidence; do not initialize REST merely to observe it.
+        $registration_settled=function_exists('did_action')&&function_exists('doing_action')
+            &&did_action('wp_abilities_api_init')>0&&did_action('rest_api_init')>0
+            &&!doing_action('wp_abilities_api_init')&&!doing_action('rest_api_init');
+        if($loaded&&$registry&&$registration_settled&&is_callable(['MAD4B_SCP_Servers','live_write_provider_snapshot'])){
             try{$snapshot=MAD4B_SCP_Servers::live_write_provider_snapshot();if(is_array($snapshot))$catalog=$snapshot;}catch(Throwable $e){$catalog=null;}
         }
         $mounted=array();$not_mounted=array();
         if($catalog!==null)foreach($registered as $name){
-            if(is_string($catalog[$name]??null)&&$catalog[$name]!=='')$mounted[$name]=$catalog[$name];else $not_mounted[]=$name;
+            if(!array_key_exists($name,$catalog)){$not_mounted[]=$name;continue;}
+            if(!is_string($catalog[$name])||!preg_match('~^[a-zA-Z0-9_.:/-]{1,160}$~D',$catalog[$name])){
+                $catalog=null;$mounted=array();$not_mounted=array();break;
+            }
+            $mounted[$name]=$catalog[$name];
         }
         return array('contract'=>'mad4b.native-wordpress-principal-inventory.v1','management_page_slug'=>$management,'scope'=>'local_wordpress_only','provider_loaded'=>$loaded,'registry_available'=>$registry,
             'principal_mode'=>$loaded?$provider::selected_mode():null,'registered_abilities'=>$registered,'unobserved_abilities'=>$missing,
