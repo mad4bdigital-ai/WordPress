@@ -42,6 +42,11 @@ registration_assert( $registry->get( 'provider-behavioral-recertification' ) ===
 $recert_names = $recert->ability_names();
 registration_assert( $recert_names['write'] === array('mad4b/provider-behavioral-recertify')
     && !$recert_names['read'] && !$recert_names['content'] && !$recert_names['admin'], 'Only original governed wrapper is projected' );
+registration_assert( true !== $recert->mutation_ability_runtime_eligibility('mad4b/provider-behavioral-recertify'),
+    'Registration alone cannot qualify recertification for current exact grants' );
+registration_assert( false === $recert->mutation_ability_runtime_eligibility('mad4b/unrelated'),
+    'Recertification adapter cannot qualify an unrelated ability' );
+
 
 registration_assert( in_array( 'mad4b/adapter-candidates', $registry->ability_names( 'read' ), true ),
     'Quarantined candidate inventory is discoverable via the canonical read plane' );

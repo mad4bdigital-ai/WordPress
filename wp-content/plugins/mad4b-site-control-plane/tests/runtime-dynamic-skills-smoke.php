@@ -274,6 +274,23 @@ foreach ( array( 'mad4b/skill-create', 'mad4b/skill-update', 'mad4b/skill-delete
 // Agent Grants: otherwise the next WordPress request will have a different
 // runtime mounted-Ability fingerprint and report stale grants.
 
+// Registered recertification stays visible for diagnostics, but a historical
+// retirement-only pair must not enter the generic current Grant inventory.
+$recert_ability = MAD4B_SCP_Provider_Behavioral_Recertification::ABILITY;
+$recert_policy = MAD4B_SCP_Staging_Write_Grant_Reconciliation::allowed_ability_providers();
+if ( ! wp_has_ability($recert_ability) || ! in_array($recert_ability, MAD4B_SCP_Servers::external_write_tools(), true) )
+    $fail('Original behavioral recertification discovery was lost.');
+if ( ! isset($recert_policy[$recert_ability]) ) {
+    if ( in_array($recert_ability, MAD4B_SCP_Staging_Write_Authority::write_tools(), true) )
+        $fail('Unreviewed recertification entered current exact Grant inventory.');
+    $recert_blocked = false;
+    foreach ( MAD4B_SCP_Servers::blocked_write_tools() as $row ) {
+        if ( ($row['ability'] ?? '') === $recert_ability
+             && ($row['runtime_eligibility_code'] ?? '') === 'mad4b_recertification_source_grant_policy_not_reviewed' )
+            $recert_blocked = true;
+    }
+    if ( ! $recert_blocked ) $fail('Recertification source policy blocker is not observable.');
+}
 $write_reconciliation = MAD4B_SCP_Staging_Write_Authority::reconcile();
 if ( empty( $write_reconciliation['ready'] ) || 'ready' !== $write_reconciliation['state'] ) {
     // Read-only CI diagnostic. Do not change the closed grant policy to make
