@@ -64,7 +64,7 @@
   },
   "dependencies": [
     "original maintenance or enrolled owner publication route for exact four files",
-    "verify central consumer runtime supports provider_evidence_projection",
+    "reconcile Central consumer: provider_evidence_projection and remote_provider_compatibility_readback are absent in live runtime",
     "verify existing external report producer invokes qualified collector",
     "recheck exact live preimages and scheduler locks immediately before deployment",
     "independent postimage and readback verification"
@@ -95,13 +95,35 @@
         "target": "company-reconcile-inventory-refresh-v1.py"
       }
     ],
-    "state": "BASELINES_VERIFIED_REVIEW_ADAPTER_CANDIDATE",
+    "state": "EXACT_STANDING_REVIEW_VERIFIED",
     "original_v1_root_admitted": false,
     "original_v2_same_source_baseline_complete": false,
     "independent_enrollment_required": true,
     "owner_enrolled": false,
     "publication_authorized": false,
     "execution_authorized": false,
-    "notes": "All four live preimages matched. The recovery archive is separately identified by commit and derived hash-bound path. The original V2 review can consume this evidence once the source adapter is qualified. No enrollment or publication authority inferred."
+    "notes": "Original V2 review executed from exact qualified Git source on the live host, matching all four preimages and candidate bytes. This is an advisory proposal, not enrollment or publication permission.",
+    "observed_review": {
+      "review_implementation_commit": "4b70f15cc7dea6858066f20b18031185d34daf81",
+      "ci_run_id": 46186079722,
+      "ci_python_tests_passed": 78,
+      "coordinated_evidence_sha256": "6de3dd17f4bba3bb6ef096ebd285aa787778e23fa0336a5680883d6c21ef0a18",
+      "owner_proposal_sha256": "f25290bb10190b30dd13d03e21aede0bea9b73166acc1bfbf7040e1f5be077d7",
+      "release_review_sha256": "f095f370de7a86db71145be26e034450fbef39a2fd71b51fabf4b0631138a7de",
+      "canonical_owner_catalog_sha256": "06109284daa49520c523dce6f60279a1998d0cc7f95870df76e0ac84ec86ef8c",
+      "matched_members": 4,
+      "read_only": true,
+      "owner_enrolled": false,
+      "publication_authorized": false,
+      "execution_authorized": false
+    }
+  },
+  "central_runtime_observation": {
+    "origin": "https://tours.dev.mad4b.com",
+    "provider_inventory_callable": true,
+    "provider_evidence_projection_callable": false,
+    "remote_provider_compatibility_readback_callable": false,
+    "state": "CENTRAL_CONSUMER_SOURCE_RECONCILIATION_REQUIRED",
+    "mutation_performed": false
   }
 }
