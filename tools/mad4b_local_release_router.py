@@ -301,12 +301,52 @@ def development_observation(repo):
         return {'development_head':None,'development_branch':None,'current_source_receipt_commit':None,
                 'development_observation_state':'ORIGINAL_SOURCE_OBSERVATION_UNAVAILABLE'}
 
+def package_identity_observation(source, commit, version, artifact):
+    """Project the canonical receipt only after the original byte verifier ran.
+
+    The result is technical evidence, never a signed release manifest or grant.
+    """
+    receipt=source.get('receipt')
+    review=source.get('git_package_byte_review')
+    ensure(isinstance(receipt,dict) and isinstance(review,dict),
+           'verified_package_identity_unavailable')
+    ensure(receipt.get('contract')=='mad4b.deterministic-control-plane-package.v1'
+           and review.get('contract')=='mad4b.local-git-archive-byte-review.v1'
+           and review.get('observation_only') is True
+           and review.get('release_authorized') is False
+           and review.get('deployment_performed') is False,
+           'verified_package_identity_contract_invalid')
+    ensure(re.fullmatch(r'[a-f0-9]{40}',commit or '') is not None
+           and re.fullmatch(r'[a-f0-9]{64}',artifact or '') is not None
+           and isinstance(version,str) and 0<len(version)<=64
+           and receipt.get('source_commit_sha')==review.get('source_commit_sha')==commit
+           and receipt.get('archive_sha256')==review.get('archive_sha256')==artifact
+           and receipt.get('control_plane_version')==version,
+           'verified_package_identity_mismatch')
+    size=receipt.get('archive_bytes')
+    count=review.get('source_blob_matches')
+    ensure(type(size) is int and 0<size<=MAX_BYTES
+           and type(count) is int and count>0
+           and receipt.get('manifest_file_count')==count
+           and all(isinstance(receipt.get(k),str) and re.fullmatch(r'[a-f0-9]{64}',receipt[k])
+                   for k in ('build_fingerprint','package_manifest_digest')),
+           'verified_package_identity_fields_invalid')
+    return {'contract':'mad4b.local-package-identity-observation.v1',
+            'version':version,'source_commit_sha':commit,'archive_sha256':artifact,
+            'size_bytes':size,'build_fingerprint':receipt['build_fingerprint'],
+            'package_manifest_digest':receipt['package_manifest_digest'],
+            'source_blob_matches':count,'observation_only':True,
+            'release_certified':False,'authorizing':False}
+
+
 def verified_snapshot_review(index_path: Path) -> dict:
     source, repo = _verified_snapshot_source(index_path)
     commit, root = source['commit'], source['repo']
     return {'contract': 'mad4b.local-release-snapshot-review.v1', 'state': 'VERIFIED_UNSIGNED_SNAPSHOT',
             'selected_commit': commit, **development_observation(repo),
             'artifact_sha256': source['report']['archive_sha256'], 'snapshot_path': str(root),
+            'package_identity': package_identity_observation(source,commit,
+                committed_version(repo,commit),source['report']['archive_sha256']),
             'observation_only': True, 'eligible_to_stage_in_private_host_directory': False,
             'eligible_to_install_on_site': False, 'release_certified': False, 'write_authorized': False,
             'blockers': BLOCKERS}
@@ -532,7 +572,7 @@ def artifact_review(commit):
             try:
                 old=verified_snapshot_review(DEFAULT_INDEX)
                 candidates[old['artifact_sha256']]={'archive_sha256':old['artifact_sha256'],
-                    'record_kind':'locked_snapshot'}
+                    'record_kind':'locked_snapshot','package_identity':old['package_identity']}
                 result['historical_snapshot_state']='VERIFIED'
             except (RouteBlocked,OSError,ValueError,KeyError,subprocess.SubprocessError):
                 result['historical_snapshot_state']='HISTORICAL_SNAPSHOT_UNAVAILABLE'
@@ -562,7 +602,8 @@ def artifact_review(commit):
                     ensure(header_version(z.read(CONTROL_PLANE_ENTRY.removeprefix('wp-content/plugins/')).decode('utf-8'))==version,
                            'registered_archive_version_mismatch')
                 candidates[digest]={'archive_sha256':digest,'record_kind':'exact_registry',
-                    'allowed_target':source.get('allowed_target'),'allowed_site_uuid':source.get('allowed_site_uuid')}
+                    'allowed_target':source.get('allowed_target'),'allowed_site_uuid':source.get('allowed_site_uuid'),
+                    'package_identity':package_identity_observation(source,commit,version,digest)}
             except (RouteBlocked,OSError,ValueError,KeyError,TypeError,zipfile.BadZipFile,subprocess.SubprocessError):
                 continue
     except (RouteBlocked,OSError):
@@ -570,7 +611,8 @@ def artifact_review(commit):
     result['source_reference_comparison']=historical_reference_comparison(repo,commit,references)
     result['artifacts']=list(candidates.values())
     if len(candidates)==1:
-        result.update(state='VERIFIED_UNSIGNED_BUILD',artifact_sha256=next(iter(candidates)))
+        result.update(state='VERIFIED_UNSIGNED_BUILD',artifact_sha256=next(iter(candidates)),
+                      package_identity=next(iter(candidates.values()))['package_identity'])
     elif len(candidates)>1:
         result['state']='MULTIPLE_VERIFIED_ARTIFACTS_REVIEW_REQUIRED'
     return result

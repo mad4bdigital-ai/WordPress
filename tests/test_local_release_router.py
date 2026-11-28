@@ -435,6 +435,50 @@ class SelectedSourceRouterTests(unittest.TestCase):
 if __name__ == '__main__':
     unittest.main(verbosity=2)
 
+def package_identity_fixture(commit='a'*40,digest='c'*64):
+    return {'receipt':{'contract':'mad4b.deterministic-control-plane-package.v1',
+                        'source_commit_sha':commit,'archive_sha256':digest,
+                        'control_plane_version':'0.4.130','archive_bytes':100,
+                        'manifest_file_count':2,'build_fingerprint':'d'*64,
+                        'package_manifest_digest':'e'*64},
+            'git_package_byte_review':{'contract':'mad4b.local-git-archive-byte-review.v1',
+                         'source_commit_sha':commit,'archive_sha256':digest,
+                         'source_blob_matches':2,'observation_only':True,
+                         'release_authorized':False,'deployment_performed':False}}
+
+
+class PackageIdentityObservationTests(unittest.TestCase):
+    def test_exact_identity_is_observation_only(self):
+        result=router.package_identity_observation(package_identity_fixture(),'a'*40,'0.4.130','c'*64)
+        self.assertEqual(result['source_blob_matches'],2)
+        self.assertEqual(result['size_bytes'],100)
+        self.assertEqual(result['package_manifest_digest'],'e'*64)
+        self.assertFalse(result['authorizing'])
+        self.assertFalse(result['release_certified'])
+
+    def test_reject_mismatched_or_unverified_identity(self):
+        for section,key,value in (
+            ('receipt','source_commit_sha','b'*40),
+            ('receipt','archive_sha256','b'*64),
+            ('receipt','control_plane_version','0.4.131'),
+            ('receipt','archive_bytes',0),
+            ('receipt','archive_bytes',router.MAX_BYTES+1),
+            ('receipt','build_fingerprint','invalid'),
+            ('receipt','manifest_file_count',3),
+            ('git_package_byte_review','source_blob_matches',0),
+            ('git_package_byte_review','release_authorized',True),
+            ('git_package_byte_review','observation_only',False),
+            ('git_package_byte_review','deployment_performed',True),
+        ):
+            with self.subTest(section=section,key=key):
+                fixture=package_identity_fixture()
+                fixture[section][key]=value
+                with self.assertRaises(router.RouteBlocked):
+                    router.package_identity_observation(fixture,'a'*40,'0.4.130','c'*64)
+        with self.assertRaises(router.RouteBlocked):
+            router.package_identity_observation({},'a'*40,'0.4.130','c'*64)
+
+
 class UnifiedArtifactObservationTests(unittest.TestCase):
     def test_current_head_does_not_require_historical_snapshot(self):
         with tempfile.TemporaryDirectory() as d:
@@ -455,11 +499,13 @@ class UnifiedArtifactObservationTests(unittest.TestCase):
             f=registry/(sha+'.json');f.write_text(json.dumps({'source_commit_sha':'a'*40,'archive_sha256':sha}));f.chmod(0o600)
             z=root/'fixture.zip'
             with zipfile.ZipFile(z,'w') as out:out.writestr('mad4b-site-control-plane/mad4b-site-control-plane.php','/*\n * Version: 0.4.130\n */')
-            with mock.patch.object(router,'DEFAULT_INDEX',index),mock.patch.object(router,'EXACT_INDEX',registry),mock.patch.object(router,'canonical_repo',return_value=root),mock.patch.object(router,'committed_version',return_value='0.4.130'),mock.patch.object(router,'exact_candidate',return_value={'archive':z,'allowed_target':'fixture:staging'}) as verify,mock.patch.object(router,'private_stage') as stage:
+            with mock.patch.object(router,'DEFAULT_INDEX',index),mock.patch.object(router,'EXACT_INDEX',registry),mock.patch.object(router,'canonical_repo',return_value=root),mock.patch.object(router,'committed_version',return_value='0.4.130'),mock.patch.object(router,'exact_candidate',return_value={'archive':z,'allowed_target':'fixture:staging',**package_identity_fixture()}) as verify,mock.patch.object(router,'private_stage') as stage:
                 result=router.artifact_review('a'*40)
             verify.assert_called_once_with('a'*40,sha);stage.assert_not_called()
             self.assertEqual(result['state'],'VERIFIED_UNSIGNED_BUILD')
             self.assertEqual(result['artifact_sha256'],sha)
+            self.assertEqual(result['package_identity']['archive_sha256'],sha)
+            self.assertFalse(result['package_identity']['authorizing'])
             self.assertFalse(result['release_certified'])
     def test_historical_missing_snapshot_is_descriptive_not_authority(self):
         with tempfile.TemporaryDirectory() as d:
