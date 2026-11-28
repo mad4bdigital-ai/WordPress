@@ -31,7 +31,13 @@ class DynamicSourceManifest(unittest.TestCase):
   self.assertEqual({x['path'] for x in manifest['dependencies']},{
     'native-source-publisher-v1/native_source_publisher.py',
     'company-code-release-v1/company_code_release.py',
-    'executor-time-cas-v1/preclaim.py'})
+    'executor-time-cas-v1/preclaim.py',
+    'native-source-publisher-v1/native_host_source_ownership.py',
+    'native-source-publisher-v1/native_host_source_transaction.py',
+    'native-source-publisher-v1/native_host_source_readback.py',
+    'native-source-publisher-v1/native_host_source_final_receipt.py',
+    'native-source-publisher-v1/host_source_activation_doctor.py',
+  })
   self.assertEqual(manifest['preclaim']['path'],
                    'native-source-publisher-v1/original_306_preclaim.py')
   self.assertEqual(manifest['finalizer']['path'],

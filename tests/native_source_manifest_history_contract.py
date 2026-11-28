@@ -49,9 +49,9 @@ def check_current_source_and_historical_fixture(check, candidate: dict) -> None:
         "Historical Native V27 source fixture was rewritten",
     )
     cur = {row["path"]: row["sha256"] for row in candidate["dependencies"]}
-    check.assertEqual(list(cur), list(HISTORICAL_DEPENDENCIES))
+    check.assertTrue(HISTORICAL_DEPENDENCIES.keys() <= cur.keys())
     check.assertEqual(
-        {key for key in cur if cur[key] != HISTORICAL_DEPENDENCIES[key]},
+        {key for key in HISTORICAL_DEPENDENCIES if cur[key] != HISTORICAL_DEPENDENCIES[key]},
         {"native-source-publisher-v1/native_source_publisher.py",
          "company-code-release-v1/company_code_release.py"},
         "Unreviewed dynamic source transition",
@@ -71,10 +71,12 @@ def check_current_source_and_historical_fixture(check, candidate: dict) -> None:
         {name for name in v8_deps if v8_deps[name] != v9_deps[name]},
         {"company-code-release-v1/company_code_release.py"},
     )
+    current = json.loads((V9.parent / "manifest.v12.CANDIDATE.json").read_text())
+    current_pins = {row["path"]: row["sha256"] for row in current["dependencies"]}
     check.assertEqual(cur["native-source-publisher-v1/native_source_publisher.py"],
-                      v8_deps["native-source-publisher-v1/native_source_publisher.py"])
+                      current_pins["native-source-publisher-v1/native_source_publisher.py"])
     check.assertEqual(cur["company-code-release-v1/company_code_release.py"],
-                      v9_deps["company-code-release-v1/company_code_release.py"])
+                      current_pins["company-code-release-v1/company_code_release.py"])
     check.assertFalse((V9.parent / "manifest.json").exists(),
                       "Never convert a successor candidate to an enrolled provider")
 

@@ -68,6 +68,15 @@ def build(definition: dict | None = None) -> dict:
       "evidence":(CATALOG/"evidence-schema.json",
         "dynamic-operation-registry-v1/providers/"+definition["operation_id"]+"/evidence-schema.json"),
     }
+    host_modules = (
+        "native_host_source_ownership",
+        "native_host_source_transaction",
+        "native_host_source_readback",
+        "native_host_source_final_receipt",
+        "host_source_activation_doctor",
+    )
+    for name in host_modules:
+        files[name] = (FOLDER / (name + ".py"), "native-source-publisher-v1/" + name + ".py")
     for path,relative in files.values():
         if not path.is_file() or path.is_symlink() or not 1<=path.stat().st_size<=2_000_000:
             raise ValueError("SOURCE_CANDIDATE_COMPONENT_INVALID:"+relative)
@@ -102,6 +111,7 @@ def build(definition: dict | None = None) -> dict:
             {"path":files["core"][1],"sha256":sha(files["core"][0])},
             {"path":files["original305_reader"][1],
              "sha256":sha(files["original305_reader"][0])},
+            *({"path":files[name][1],"sha256":sha(files[name][0])} for name in host_modules),
         ],
     }
 
