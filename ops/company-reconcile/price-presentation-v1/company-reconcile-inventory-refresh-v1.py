@@ -2,7 +2,7 @@
 """Refresh passive Company Reconcile file inventories from enrolled bindings.
 Does not request execution, create Jobs/Grants, or change tenant files.
 """
-import argparse,contextlib,datetime,fcntl,importlib.util,json,os,pathlib,subprocess,sys,time
+import argparse,contextlib,datetime,fcntl,importlib.util,json,os,pathlib,re,subprocess,sys,time
 BASE=pathlib.Path('/opt/mad4b-company-provisioning')
 BINDING_POLICY=BASE/'policies/company-fx-distribution-v1.json'
 REGISTRY_ADAPTER=BASE/'bin/company-mode-price-policy-reconcile.py'
@@ -534,6 +534,52 @@ def collect_plugin_readbacks(pairs):
         results.append(row)
     return results
 
+def observe_release_reconciliation(company='',environment='', *, runner=subprocess.run, resolve=None):
+    # One bounded central WP-CLI observation under the existing scheduler.
+    # No dispatch, publication, grant creation or retries of failed mutations.
+    deferred={'contract':'mad4b.company-release-reconciliation-fleet.v1','state':'DEFERRED',
+        'observed_epoch':None,'targets':[],'read_only':True,'authorizing':False,'mutation_performed':False}
+    if (company or environment) and (not re.fullmatch(r'[a-z][a-z0-9-]{2,47}',company)
+        or environment not in ('production','staging')):
+        return deferred
+    try:
+        if resolve is None:
+            from central_staging_container import resolve_container
+            resolve=resolve_container
+        cmd=['docker','exec','-u','33:33',resolve(),'/usr/local/bin/wp','--path=/var/www/html',
+            '--skip-themes','mad4b','company-reconcile-operations-fleet']
+        if company:cmd.extend([company,environment])
+        p=runner(cmd,capture_output=True,text=True,timeout=40,check=False)
+        if p.returncode!=0:return deferred
+        d=json.loads(p.stdout.strip().splitlines()[-1]);rows=d.get('targets')
+        epoch=d.get('observed_epoch')
+        if (d.get('contract')!=deferred['contract'] or d.get('state')!='FLEET_OBSERVATION_COMPLETE'
+            or d.get('read_only') is not True or d.get('authorizing') is not False
+            or d.get('mutation_performed') is not False or type(epoch) is not int
+            or not 0<=time.time()-epoch<=120 or not isinstance(rows,list) or not 0<len(rows)<=40):
+            return deferred
+        seen=set()
+        for row in rows:
+            c,e=row.get('company'),row.get('environment');key=(c,e)
+            if (not isinstance(c,str) or not re.fullmatch(r'[a-z][a-z0-9-]{2,47}',c)
+                or e not in ('production','staging') or key in seen
+                or (company and key!=(company,environment))
+                or not isinstance(row.get('site_uuid'),str)
+                or not re.fullmatch(r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}',row['site_uuid'])
+                or not isinstance(row.get('canonical_origin'),str) or not row['canonical_origin'].startswith('https://')):
+                return deferred
+            seen.add(key);a=row.get('assessment')
+            if row.get('state')=='ORIGINAL_PREFLIGHT_OBSERVED':
+                if (not isinstance(a,dict) or a.get('contract')!='mad4b.company-release-reconciliation.v1'
+                    or a.get('authorizing') is not False or a.get('execution_authorized') is not False
+                    or a.get('mutation_performed') is not False or a.get('automatic_retry_after_denial') is not False):
+                    return deferred
+            elif row.get('state') not in ('DEFERRED_BUDGET','ORIGINAL_PREFLIGHT_DEFERRED') or a is not None:
+                return deferred
+        return d
+    except (ImportError,RuntimeError,OSError,ValueError,TypeError,AttributeError,IndexError,subprocess.TimeoutExpired):
+        return deferred
+
 def main():
     a=argparse.ArgumentParser()
     a.add_argument('--status',action='store_true')
@@ -686,12 +732,14 @@ def main():
             semantic={'state':'LIVE_SEMANTIC_DISCOVERY_DEFERRED',
                       'reason':'WPCLI_BUSY_OR_INVALID_JSON','read_only':True,
                       'writes_to_tenant':False,'ready_for_auto_apply':False}
+    release_reconciliation=observe_release_reconciliation(args.company,args.environment)
     report={'contract':'mad4b.company-reconcile-inventory-refresh.v1',
        'refreshed_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),
        'source':'company-fx-distribution enrolled bindings','results':results,
        'plugin_target_readbacks':plugin_results,
        'plugin_observation_scope_discovery':plugin_scopes,
        'external_native_principal_publication':external_publication,
+       'release_reconciliation':release_reconciliation,
        'plugin_package_preflight':package_results,
        'live_semantic_discovery':semantic,
        'writes_to_tenant':False,'creates_jobs':False,'grants_permissions':False}

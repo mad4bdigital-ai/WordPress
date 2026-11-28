@@ -249,6 +249,53 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
    'automatic_retry_after_denial'=>false,'execution_authorized'=>false,'authorizing'=>false,
    'mutation_performed'=>false];
  }
+ /** Bounded fleet observation for the existing host inventory worker. */
+ public static function fleet_observation(string $company='',string $environment=''):array {
+  $out=['contract'=>'mad4b.company-release-reconciliation-fleet.v1','state'=>'DEFERRED',
+   'observed_epoch'=>time(),'targets'=>[],'read_only'=>true,'authorizing'=>false,'mutation_performed'=>false];
+  if(!class_exists('MAD4B_Company_Portfolio_Manager_V1',false)
+   ||!MAD4B_Company_Portfolio_Manager_V1::staging()
+   ||!is_callable(['MAD4B_Company_Environment_Registry_V2','discover']))return $out;
+  if(($company!==''||$environment!=='')&&(!preg_match('/^[a-z][a-z0-9-]{2,47}$/D',$company)
+    ||!in_array($environment,['production','staging'],true)))return $out;
+  $scopes=[];
+  foreach(MAD4B_Company_Environment_Registry_V2::discover() as $c=>$entry){
+   foreach(($entry['environments']??[]) as $e=>$t){
+    if(!is_string($c)||!preg_match('/^[a-z][a-z0-9-]{2,47}$/D',$c)||!in_array($e,['production','staging'],true)
+     ||!is_array($t)||($t['company_id']??null)!==$c||($t['environment']??null)!==$e
+     ||!wp_is_uuid((string)($t['site_uuid']??''))||empty($t['canonical_origin'])
+     ||($company!==''&&($c!==$company||$e!==$environment)))continue;
+    $scopes[$c.':'.$e]=[$c,$e,$t['site_uuid'],$t['canonical_origin']];
+   }
+  }
+  if(count($scopes)>40||!$scopes)return $out;
+  ksort($scopes);$scopes=array_values($scopes);
+  // Rotate independent scopes; no per-site CLI boot or unbounded fleet sweep.
+  $offset=intdiv(time(),900)%count($scopes);
+  $scopes=array_merge(array_slice($scopes,$offset),array_slice($scopes,0,$offset));
+  $deadline=microtime(true)+20;$checked=0;
+  foreach($scopes as [$c,$e,$uuid,$origin]){
+   $row=['company'=>$c,'environment'=>$e,'site_uuid'=>$uuid,'canonical_origin'=>$origin,
+    'state'=>'DEFERRED_BUDGET','assessment'=>null];
+   if(microtime(true)<$deadline&&$checked<8){
+    $checked++;
+    try{$r=self::inspect($c,$e,$uuid);}catch(Throwable $ex){$r=null;}
+    if(is_array($r)&&($r['contract']??null)===self::CONTRACT&&($r['company_code']??null)===$c
+     &&($r['environment']??null)===$e&&($r['site_uuid']??null)===$uuid&&($r['canonical_origin']??null)===$origin
+     &&($r['execution_authorized_by_this_report']??null)===false&&($r['mutation_performed']??null)===false){
+     $a=$r['release_reconciliation']??null;
+     if(is_array($a)&&($a['contract']??null)==='mad4b.company-release-reconciliation.v1'
+       &&($a['authorizing']??null)===false&&($a['execution_authorized']??null)===false&&($a['mutation_performed']??null)===false){
+      $row['state']='ORIGINAL_PREFLIGHT_OBSERVED';$row['assessment']=$a;
+     }
+    }
+    if($row['assessment']===null)$row['state']='ORIGINAL_PREFLIGHT_DEFERRED';
+   }
+   $out['targets'][]=$row;
+  }
+  $out['state']='FLEET_OBSERVATION_COMPLETE';$out['observed_epoch']=time();
+  return $out;
+ }
  public static function routes():void {
   if(!class_exists('MAD4B_Company_Portfolio_Manager_V1',false)||
    !MAD4B_Company_Portfolio_Manager_V1::staging())return;
@@ -268,12 +315,17 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
  }
  public static function boot():void {
   add_action('rest_api_init',[__CLASS__,'routes'],95);
-  if(defined('WP_CLI')&&WP_CLI&&class_exists('WP_CLI'))
+  if(defined('WP_CLI')&&WP_CLI&&class_exists('WP_CLI')){
+   WP_CLI::add_command('mad4b company-reconcile-operations-fleet',static function($args,$assoc){
+    if($assoc||!in_array(count($args),[0,2],true))WP_CLI::error('EXACT_OPTIONAL_COMPANY_ENVIRONMENT_REQUIRED');
+    WP_CLI::line(wp_json_encode(self::fleet_observation((string)($args[0]??''),(string)($args[1]??'')),JSON_UNESCAPED_SLASHES));
+   });
    WP_CLI::add_command('mad4b company-reconcile-operations',static function($args){
     $r=self::inspect((string)($args[0]??''),(string)($args[1]??''),(string)($args[2]??''));
     if(is_wp_error($r))WP_CLI::error($r->get_error_code());
     WP_CLI::line(wp_json_encode($r,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES));
    });
+  }
  }
 }
 }

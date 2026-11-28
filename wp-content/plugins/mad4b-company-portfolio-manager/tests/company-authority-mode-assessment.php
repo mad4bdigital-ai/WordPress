@@ -78,6 +78,7 @@ ck($x['native_operation_routes']['candidate_count']===1,'route uses exact remote
 class MAD4B_Company_Portfolio_Manager_V1{static function staging(){return true;}}
 class MAD4B_Company_Environment_Registry_V2{
  static function target($c,$e){return $GLOBALS['fixture_operation_target'];}
+ static function discover(){return ['example'=>['environments'=>['production'=>$GLOBALS['fixture_operation_target'],'staging'=>array_replace($GLOBALS['fixture_operation_target'],['environment'=>'wrong'])]]];}
 }
 function wp_is_uuid($s){return (bool)preg_match('/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D',$s);}
 function is_wp_error($r){return $r instanceof WP_Error;}
@@ -124,3 +125,10 @@ MAD4B_SCP_Live_Acceptance_Observer::$ready=true;
 $g=MAD4B_Company_Reconcile_Operation_Readiness_V1::release_reconciliation($r['operations'],[['operation'=>'host.source.release','next_step'=>'VERIFY_SIGNED_EXACT_HOST_RELEASE_ADMISSION']]);
 ck($g['source_package']['state']==='EXACT_BUILD_OBSERVED'&&$g['protected_release_operations'][0]['standing_wordpress_delegation_is_not_host_release_grant'],'central source parity is not host grant');
 ck(!$g['authorizing']&&!$g['execution_authorized']&&!$g['automatic_retry_after_denial']&&$g['new_artifact_admission_still_required'],'no implicit authorization or retry');
+
+$f=MAD4B_Company_Reconcile_Operation_Readiness_V1::fleet_observation();
+ck($f['state']==='FLEET_OBSERVATION_COMPLETE'&&count($f['targets'])===1,'fleet uses exact original registry scope only');
+ck($f['targets'][0]['state']==='ORIGINAL_PREFLIGHT_OBSERVED'&&$f['targets'][0]['assessment']['exact_existing_delegations_verified']===2,'fleet reuses existing preflight assessment');
+ck(!$f['authorizing']&&!$f['mutation_performed']&&$f['read_only'],'fleet never executes repairs or grants');
+ck(MAD4B_Company_Reconcile_Operation_Readiness_V1::fleet_observation('example','staging')['targets']===[],'no cross-environment fallback');
+ck(MAD4B_Company_Reconcile_Operation_Readiness_V1::fleet_observation('example','production')['targets'][0]['site_uuid']===$remote['site_uuid'],'explicit fleet scope preserved');
