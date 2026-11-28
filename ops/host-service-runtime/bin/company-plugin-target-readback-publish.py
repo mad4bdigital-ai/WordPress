@@ -10,12 +10,12 @@ from pathlib import Path
 from central_staging_container import resolve_container
 
 SOURCE=Path('/opt/mad4b-company-provisioning/bin/company-plugin-target-readback.py')
-spec=importlib.util.spec_from_file_location('scoped_wpcli_inventory',SOURCE)
-module=importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
-if sys.argv[1:]==['--list-scopes']:
-    print(json.dumps(module.observation_scopes(),sort_keys=True))
-    raise SystemExit(0)
+def load_target_reader():
+    spec=importlib.util.spec_from_file_location('scoped_wpcli_inventory',SOURCE)
+    module=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
 def external_observations(path=Path('/opt/mad4b-company-provisioning/reports/company-native-external-enrollment-diagnostics-current.json')):
     st=path.lstat()
     if path.is_symlink() or not stat.S_ISREG(st.st_mode) or st.st_uid!=0 or st.st_mode&0o022 or not 128<=st.st_size<=90000:
@@ -46,17 +46,26 @@ def external_observations(path=Path('/opt/mad4b-company-provisioning/reports/com
             observations.append(obs)
     return {'contract':'mad4b.external-native-principal-observations.v1','observations':observations}
 
-external=sys.argv[1:]==['--publish-external-observations']
-if external:
-    record=external_observations()
-else:
-    company,environment=module.scope_args()
+def select_observation(argv, *, load_reader=load_target_reader, read_external=external_observations):
+    # External SSH observations already carry exact site evidence and do not
+    # need the Coolify plugin reader. Keep their release dependencies separate.
+    if argv==['--publish-external-observations']:
+        return 'external',read_external()
+    module=load_reader()
+    if argv==['--list-scopes']:
+        if not callable(getattr(module,'observation_scopes',None)):
+            raise RuntimeError('SCOPED_TARGET_READER_VERSION_UNSUPPORTED')
+        return 'discovery',module.observation_scopes()
+    if not all(callable(getattr(module,name,None)) for name in ('scope_args','inspect')):
+        raise RuntimeError('SCOPED_TARGET_READER_VERSION_UNSUPPORTED')
+    company,environment=module.scope_args(argv)
     record=module.inspect(company,environment)
-if not external and (record.get('production_mutated') is not False or record.get('original_305_issued') is not False):
-    raise SystemExit('READ_ONLY_INVENTORY_REQUIRED')
-if not external and (record.get('target_identity_verified') is not True or record.get('coolify_runtime_verified') is not True):
-    raise SystemExit('EXACT_TARGET_IDENTITY_NOT_VERIFIED')
-data=json.dumps(record,sort_keys=True,separators=(',',':'))
+    if record.get('production_mutated') is not False or record.get('original_305_issued') is not False:
+        raise RuntimeError('READ_ONLY_INVENTORY_REQUIRED')
+    if record.get('target_identity_verified') is not True or record.get('coolify_runtime_verified') is not True:
+        raise RuntimeError('EXACT_TARGET_IDENTITY_NOT_VERIFIED')
+    return 'local',record
+
 code=r'''
 if (untrailingslashit(home_url('/'))!=='https://tours.dev.mad4b.com')
     WP_CLI::error('CENTRAL_ORIGIN_MISMATCH');
@@ -212,13 +221,23 @@ echo wp_json_encode(['state'=>'SCOPED_TARGET_READBACK_PUBLISHED',
  'missing'=>$input['install_missing_count'],'inactive'=>$input['activation_needed_count'],
  'original_313_certified'=>false,'tenant_mutated'=>false]);
 '''
-args=['docker','exec','-u','33:33','-e','MAD4B_PLUGIN_TARGET_READBACK='+data,
- resolve_container(),'/usr/local/bin/wp','--path=/var/www/html',
- '--skip-themes','eval',code]
-completed=subprocess.run(args,capture_output=True,text=True,timeout=55)
-if completed.returncode:
-    raise SystemExit('CENTRAL_WPCLI_READBACK_PUBLISH_FAILED:'+completed.stderr[-180:])
-response=json.loads(completed.stdout.strip().splitlines()[-1])
-if response.get('state')!=('EXTERNAL_OBSERVATIONS_PUBLISHED' if external else 'SCOPED_TARGET_READBACK_PUBLISHED'):
-    raise SystemExit('CENTRAL_READBACK_UNEXPECTED')
-print(json.dumps(response,ensure_ascii=False,sort_keys=True))
+def main(argv=None):
+    mode,record=select_observation(sys.argv[1:] if argv is None else argv)
+    if mode=='discovery':
+        print(json.dumps(record,sort_keys=True))
+        return
+    external=mode=='external'
+    data=json.dumps(record,sort_keys=True,separators=(',',':'))
+    args=['docker','exec','-u','33:33','-e','MAD4B_PLUGIN_TARGET_READBACK='+data,
+     resolve_container(),'/usr/local/bin/wp','--path=/var/www/html',
+     '--skip-themes','eval',code]
+    completed=subprocess.run(args,capture_output=True,text=True,timeout=55)
+    if completed.returncode:
+        raise SystemExit('CENTRAL_WPCLI_READBACK_PUBLISH_FAILED:'+completed.stderr[-180:])
+    response=json.loads(completed.stdout.strip().splitlines()[-1])
+    if response.get('state')!=('EXTERNAL_OBSERVATIONS_PUBLISHED' if external else 'SCOPED_TARGET_READBACK_PUBLISHED'):
+        raise SystemExit('CENTRAL_READBACK_UNEXPECTED')
+    print(json.dumps(response,ensure_ascii=False,sort_keys=True))
+
+if __name__=='__main__':
+    main()

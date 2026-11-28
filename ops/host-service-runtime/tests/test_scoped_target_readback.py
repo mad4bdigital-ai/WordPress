@@ -17,9 +17,32 @@ def load(name, path):
 
 with patch.dict(sys.modules, {'central_staging_container': types.SimpleNamespace(resolve_container=lambda: 'central-fixture')}):
     READ = load('readback_fixture', ROOT/'ops/host-service-runtime/bin/company-plugin-target-readback.py')
+with patch.dict(sys.modules, {'central_staging_container': types.SimpleNamespace(resolve_container=lambda: 'central-fixture')}):
+    PUBLISH = load('publisher_fixture', ROOT/'ops/host-service-runtime/bin/company-plugin-target-readback-publish.py')
 REFRESH = load('refresh_fixture', ROOT/'ops/company-reconcile/price-presentation-v1/company-reconcile-inventory-refresh-v1.py')
 
 class ScopedReadbackTests(unittest.TestCase):
+    def test_external_publisher_independent_of_legacy_or_missing_local_reader(self):
+        from unittest.mock import Mock
+        loader=Mock(side_effect=AssertionError('local reader must not load'))
+        record={'contract':'mad4b.external-native-principal-observations.v1','observations':[]}
+        self.assertEqual(PUBLISH.select_observation(['--publish-external-observations'],
+            load_reader=loader,read_external=lambda:record),('external',record))
+        loader.assert_not_called()
+    def test_old_local_reader_never_invoked_for_scoped_discovery_or_publish(self):
+        from unittest.mock import Mock
+        old=types.SimpleNamespace(inspect=Mock())
+        for argv in (['--list-scopes'],['--company','fixture-company','--environment','staging'],[]):
+            with self.assertRaisesRegex(RuntimeError,'SCOPED_TARGET_READER_VERSION_UNSUPPORTED'):
+                PUBLISH.select_observation(argv,load_reader=lambda:old)
+        old.inspect.assert_not_called()
+    def test_new_local_reader_preserves_exact_scope(self):
+        from unittest.mock import Mock
+        record={'production_mutated':False,'original_305_issued':False,'target_identity_verified':True,'coolify_runtime_verified':True}
+        reader=types.SimpleNamespace(scope_args=READ.scope_args,inspect=Mock(return_value=record))
+        self.assertEqual(PUBLISH.select_observation(['--company','fixture-company','--environment','staging'],
+            load_reader=lambda:reader),('local',record))
+        reader.inspect.assert_called_once_with('fixture-company','staging')
     def test_explicit_scope_and_legacy(self):
         self.assertEqual(READ.scope_args([]), ('wayfatours','production'))
         self.assertEqual(READ.scope_args(['--company','fixture-company','--environment','staging']), ('fixture-company','staging'))
