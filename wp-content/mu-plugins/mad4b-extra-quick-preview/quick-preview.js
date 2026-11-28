@@ -190,9 +190,9 @@
      currentTransportGroup=group;currentParent=parent;
      const active=create('transport');
      const card=transportLink.closest('.jet-listing-grid__item[data-post-id]');
-     const name=button.getAttribute('data-mad4b-extra-preview-title');
-   if(name?.trim())active.title.textContent=name.trim().slice(0,130);
-   active.iframe.src=url.href;active.d.showModal();
+     const name=card?.querySelector('.elementor-heading-title, .jet-listing-dynamic-field__content')?.textContent;
+     if(name?.trim())active.title.textContent=name.trim().slice(0,130);
+     active.iframe.src=url.href;active.d.showModal();
      sendTransportState();return;
    }
    let button=event.target.closest?.('.shared-extra-feature-carousel [data-mad4b-extra-preview-url]');
@@ -227,8 +227,9 @@
    const native=card?.querySelector('[data-extra-actions][data-parent-tour]');
    currentExtra=Number(button.getAttribute('data-mad4b-extra-preview')||0);
    currentParent=Number(native?.dataset.parentTour||0);
-   const name=card?.querySelector('.jet-listing-dynamic-field__content, .elementor-heading-title');
-   if(name?.textContent?.trim())active.title.textContent=name.textContent.trim().slice(0,130);
+   // Use the source-owned translated tour title, never a listing badge.
+   const name=button.getAttribute('data-mad4b-extra-preview-title');
+   if(name?.trim())active.title.textContent=name.trim().slice(0,130);
    active.iframe.src=url.href;
    active.d.showModal();
  },true);

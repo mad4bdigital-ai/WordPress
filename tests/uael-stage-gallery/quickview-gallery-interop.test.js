@@ -37,7 +37,8 @@ assert.equal(parentMessages.at(-1).payload.open,false);
 assert.equal(body.classList.contains('mad4b-extra-quickview-gallery-active'),false);
 
 const parentEvents={};const elements=[];
-const sourceWindow={};
+const transportMessages=[];
+const sourceWindow={postMessage:(payload,origin)=>transportMessages.push({payload,origin})};
 function makeElement(tag){
  const listeners={},out={tagName:tag.toUpperCase(),className:'',classList:classes(),open:false,
   contentWindow:tag==='iframe'?sourceWindow:undefined,
@@ -79,4 +80,24 @@ message(sourceWindow,origin,true);
 assert.equal(dialog.classList.contains('mad4b-extra-quick-preview-gallery-active'),true);
 message(sourceWindow,origin,false);
 assert.equal(dialog.classList.contains('mad4b-extra-quick-preview-gallery-active'),false);
-console.log('PASS: iframe gallery state, same-origin/source validation, native title, reopen without nested chrome (14 checks)');
+// Switching to the Transport branch must not read the Extra button's
+// lexical binding before it is initialized.
+const transportCard={dataset:{postId:'86'},querySelector:selector=>selector.includes('heading-title')?{textContent:'Cairo airport transfer'}:null};
+const transportLink={dataset:{
+ mad4bTransportPreviewUrl:origin+'/transfer/?mad4b_transport_quickview=1',
+ mad4bTransportPreviewParent:'60623',mad4bTransportPreviewId:'86',
+ mad4bTransportPreviewGroup:'transport-vehicles'
+},closest:selector=>selector.includes('jet-listing-grid__item')?transportCard:null};
+parentEvents.click({target:{closest:selector=>selector.includes('data-mad4b-transport-preview-url')?transportLink:null},
+ button:0,preventDefault(){},stopPropagation(){}});
+const transportDialog=elements.filter(x=>x.tagName==='DIALOG').at(-1);
+const transportTitle=elements.filter(x=>x.tagName==='STRONG').at(-1);
+assert.equal(dialog.open,false);
+assert.equal(transportDialog.open,true);
+assert.equal(transportTitle.textContent,'Cairo airport transfer');
+assert.equal(transportMessages.at(-1).payload.type,'mad4b-transport-preview-state');
+assert.equal(transportMessages.at(-1).payload.transportId,86);
+assert.equal(transportMessages.at(-1).payload.parentTourId,60623);
+message(sourceWindow,origin,true);
+assert.equal(transportDialog.classList.contains('mad4b-extra-quick-preview-gallery-active'),false);
+console.log('PASS: original Extra title, iframe gallery source/origin checks and Transport quickview branch');
