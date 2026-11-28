@@ -73,5 +73,3 @@ The unsigned DFSB source CI also produces a review-only qualification record fro
 ## Legacy package retirement and shared data
 
 Never invoke WordPress uninstall for the historical ETG package during DFSB source transition: its existing uninstall policy can remove shared historical options. Keep the historical release immutable. The neutral package also preserves all shared storage if the historical directory remains installed (including an inactive or incomplete rollback copy), or if the plugin root cannot be observed. This is a retention safeguard, not permission to deactivate, delete, or install either package. Archive the historical files only after independent replacement acceptance and an authorized lifecycle operation, preserving shared option keys and historical signed receipts.
-
-Source reconciliation note (2026-11-26): the safeguard and isolated test are recovered from `a4daa57000`. The CI invocation remains pending reconciliation with staged parallel workflow edits; the original commit is not yet an ancestor of integration. No installed plugin or shared option was changed.
