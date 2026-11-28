@@ -71,6 +71,11 @@ $check(
 	$table_status
 );
 
+$allocation = $table_status['allocated_storage'] ?? array();
+$check( 'object_payload_bytes_only' === $table_status['capacity_basis'] && ! empty( $allocation['estimated'] ) && 'available' === $allocation['state'], 'Physical allocation evidence is missing or misclassified.', $allocation );
+$check( 3 === count( $allocation['tables'] ) && isset( $allocation['tables']['catalog_generations'] ), 'Generation allocation was not measured.', $allocation );
+$check( $allocation['allocated_bytes'] === $allocation['data_bytes'] + $allocation['index_bytes'] && $allocation['allocated_bytes'] === array_sum( array_column( $allocation['tables'], 'allocated_bytes' ) ), 'Physical allocation totals do not reconcile.', $allocation );
+
 $rollback = MAD4B_SCP_Catalog_Backend_Controller::rollback( $scope_a );
 $check( ! is_wp_error( $rollback ) && 'options' === $rollback['authority_backend'] && empty( $rollback['dual_authority'] ), 'Bounded catalog rollback failed.', $rollback );
 $cutover_receipt = isset( $rollback['cutover'] ) && is_array( $rollback['cutover'] ) ? $rollback['cutover'] : array();

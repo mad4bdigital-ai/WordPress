@@ -293,6 +293,33 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 		return max( 1048576, (int) apply_filters( 'mad4b_scp_catalog_storage_capacity_bytes', 134217728 ) );
 	}
 
+	/** Engine-reported estimates; payload capacity remains a separate contract. */
+	private static function allocated_storage( array $tables ) {
+		global $wpdb;
+		$names = array_intersect_key( $tables, array_flip( array( 'catalog_objects', 'catalog_generations', 'catalog_heads' ) ) );
+		$report = array( 'state'=>'unavailable', 'estimated'=>true, 'data_bytes'=>null, 'index_bytes'=>null, 'allocated_bytes'=>null, 'tables'=>array() );
+		if ( 3 !== count( $names ) ) return $report;
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT TABLE_NAME AS table_name, DATA_LENGTH AS data_bytes, INDEX_LENGTH AS index_bytes, TABLE_ROWS AS estimated_rows
+			 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN (%s,%s,%s)",
+			array_values( $names )
+		), ARRAY_A );
+		if ( ! is_array( $rows ) ) return $report;
+		$roles = array_flip( $names );
+		$data = 0; $indexes = 0;
+		foreach ( $rows as $row ) {
+			$name = $row['table_name'] ?? '';
+			if ( ! isset( $roles[ $name ] ) || ! is_numeric( $row['data_bytes'] ?? null ) || ! is_numeric( $row['index_bytes'] ?? null ) ) continue;
+			$d = max( 0, (int)$row['data_bytes'] ); $i = max( 0, (int)$row['index_bytes'] );
+			$report['tables'][ $roles[ $name ] ] = array( 'data_bytes'=>$d, 'index_bytes'=>$i, 'allocated_bytes'=>$d+$i, 'estimated_rows'=>is_numeric( $row['estimated_rows'] ?? null ) ? (int)$row['estimated_rows'] : null );
+			$data += $d; $indexes += $i;
+		}
+		if ( 3 !== count( $report['tables'] ) ) { $report['state'] = empty( $report['tables'] ) ? 'unavailable' : 'partial'; return $report; }
+		$report['state'] = 'available';
+		$report['data_bytes'] = $data; $report['index_bytes'] = $indexes; $report['allocated_bytes'] = $data+$indexes;
+		return $report;
+	}
+
 	public static function status( $scope = '' ) {
 		global $wpdb;
 		$scope = 1 === preg_match( '/^[a-f0-9]{64}$/D', (string)$scope ) ? (string)$scope : hash( 'sha256', 'mad4b.catalog-table.default-scope.v1' );
@@ -324,6 +351,8 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 			'referenced_bytes'=>$referenced,'head_reachable_bytes'=>$head_reachable,
 			'retained_generation_bytes'=>max(0,$referenced-$head_reachable),'orphan_bytes'=>max(0,$physical-$referenced),
 			'capacity_bytes'=>self::capacity(),'capacity_remaining_bytes'=>max(0,self::capacity()-$physical),
+			'capacity_basis'=>'object_payload_bytes_only',
+			'allocated_storage'=>self::allocated_storage( $t ),
 			'generation_count'=>is_numeric($generations)?(int)$generations:0,'head'=>is_wp_error($head)?array():$head,'authorizing'=>false
 		);
 	}
