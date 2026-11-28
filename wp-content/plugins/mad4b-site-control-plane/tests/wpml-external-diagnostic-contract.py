@@ -93,10 +93,14 @@ def main() -> int:
 
     gate = DEPLOYMENT_GATE.read_text(encoding="utf-8")
     for marker in (
-        "name: MAD4B ETG Deployment Readiness",
+        "name: MAD4B Environment Deployment Readiness",
         "workflow_dispatch:",
         "workflow_call:",
-        "ETG exact runtime deployment gate",
+        "Environment exact runtime deployment gate",
+        "MAD4B_ENVIRONMENT_OPERATIONS_TARGETS_JSON",
+        "deployment_target",
+        "target_environment",
+        "production_mutation_authorized",
         "build-provenance:source_commit_sha_mismatch",
         "runtime_identity_match",
         "wpml_contract_compatible",
