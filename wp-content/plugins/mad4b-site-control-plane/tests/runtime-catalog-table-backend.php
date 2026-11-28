@@ -125,6 +125,20 @@ try {
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t['catalog_heads']} WHERE storage_scope_sha256=%s", $lease_scope ) );
 }
 
+// Verify publication over more than two insert batches and the final short batch.
+$batch_scope = hash( 'sha256', wp_generate_uuid4() );
+$batch_store = new MAD4B_SCP_Catalog_Table_Backend( $batch_scope );
+try {
+	for ( $i = 0; $i < 205; ++$i ) $batch_store->put( 'batch-' . $i, array( 'fixture'=>'batch-publication' ), 3600 );
+	$batch_head = $batch_store->flush();
+	$check( ! is_wp_error( $batch_head ), 'Batched generation publication failed.', $batch_head );
+	$batch_rows = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t['catalog_generations']} WHERE storage_scope_sha256=%s AND generation_id=%s", $batch_scope, $batch_head['generation_id'] ) );
+	$check( 205 === $batch_rows && array( 'fixture'=>'batch-publication' ) === $batch_store->get( 'batch-204' ), 'Batched generation publication omitted rows.', $batch_rows );
+} finally {
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t['catalog_generations']} WHERE storage_scope_sha256=%s", $batch_scope ) );
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t['catalog_heads']} WHERE storage_scope_sha256=%s", $batch_scope ) );
+}
+
 // Disposable fixture: more than one GC batch; preserve current, previous and future rows.
 $gc_scope = hash( 'sha256', wp_generate_uuid4() );
 $gc_current = hash( 'sha256', $gc_scope . '|current' );

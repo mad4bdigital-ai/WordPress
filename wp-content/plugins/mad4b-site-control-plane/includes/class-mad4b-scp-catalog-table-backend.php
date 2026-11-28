@@ -237,14 +237,18 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 			}
 			$next_fence = $expected_fence + 1;
 			$generation_id = hash( 'sha256', self::DIRECTORY_DOMAIN . '|' . $this->scope . '|' . $directory_sha . '|' . $next_fence );
-			foreach ( $directory as $object_key_sha => $entry ) {
-				$ok = $wpdb->query( $wpdb->prepare(
-					"INSERT INTO {$t['catalog_generations']}
+			// Fixed-width hashes keep each statement small. Publish batches under
+			// the original transaction and advance the head only after every row.
+			foreach ( array_chunk( $directory, 100, true ) as $batch ) {
+				$values = array();
+				foreach ( $batch as $object_key_sha => $entry ) {
+					$values[] = $wpdb->prepare( "(%s,%s,%s,%s,FROM_UNIXTIME(%d),UTC_TIMESTAMP())",
+						$generation_id, $this->scope, $object_key_sha, $entry['object_sha256'], (int)$entry['expires'] );
+				}
+				$ok = $wpdb->query( "INSERT INTO {$t['catalog_generations']}
 					 (generation_id,storage_scope_sha256,object_key_sha256,object_sha256,object_expires_at,created_at)
-					 VALUES (%s,%s,%s,%s,FROM_UNIXTIME(%d),UTC_TIMESTAMP())",
-					$generation_id, $this->scope, $object_key_sha, $entry['object_sha256'], (int)$entry['expires']
-				) );
-				if ( 1 !== (int) $ok ) throw new RuntimeException( 'catalog_table_generation_write_failed' );
+					 VALUES " . implode( ',', $values ) );
+				if ( count( $batch ) !== $ok ) throw new RuntimeException( 'catalog_table_generation_write_failed' );
 			}
 			$head_expiry = empty( $directory ) ? time() + 60 : max( array_map( static function( $entry ){ return (int)$entry['expires']; }, $directory ) );
 			$ok = $wpdb->query( $wpdb->prepare(
@@ -471,7 +475,6 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 		if ( ! self::ready() ) return array( 'state'=>'schema_unready', 'generation_rows_deleted'=>0, 'objects_deleted'=>0 );
 		$t = MAD4B_SCP_Schema::tables();
 		// Bounded catch-up; protect current and immediate previous heads.
-		$deadline = microtime( true ) + 10;
 		$queries = array(
 			'generation_rows_deleted' => "DELETE FROM {$t['catalog_generations']}
 			 WHERE id IN (
@@ -489,12 +492,15 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 					SELECT o.object_sha256 FROM {$t['catalog_objects']} o
 					LEFT JOIN {$t['catalog_generations']} g ON g.object_sha256=o.object_sha256
 					WHERE g.object_sha256 IS NULL AND o.retain_until<UTC_TIMESTAMP()
-					ORDER BY o.object_sha256 LIMIT 500
+					ORDER BY o.retain_until,o.object_sha256 LIMIT 500
 				) expired_object_rows
 			)",
 		);
 		$result = array( 'state'=>'complete', 'generation_rows_deleted'=>0, 'objects_deleted'=>0 );
 		foreach ( $queries as $kind => $sql ) {
+			// Give both phases a time budget so generation backlog cannot
+			// indefinitely starve unreferenced payload cleanup.
+			$deadline = microtime( true ) + 5;
 			$drained = false;
 			for ( $batch = 0; $batch < 20 && microtime( true ) < $deadline; ++$batch ) {
 				$count = $wpdb->query( $sql );
