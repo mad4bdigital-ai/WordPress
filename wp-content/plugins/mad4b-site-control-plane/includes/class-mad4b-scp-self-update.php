@@ -1760,6 +1760,7 @@ final class MAD4B_SCP_Self_Update {
 		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) wp_die( 'POST required.', '', array( 'response' => 405 ) );
 		if ( ! is_admin() || ! current_user_can( 'update_plugins' ) ) wp_die( esc_html__( 'You are not allowed to update plugins.', 'mad4b-site-control-plane' ), '', array( 'response' => 403 ) );
 		check_admin_referer( 'mad4b_control_plane_native_update' );
+		$native_user_id = get_current_user_id();
 		if ( ! self::environment_allowed( false ) ) wp_die( esc_html__( 'MAD4B self-update is not enabled for this environment.', 'mad4b-site-control-plane' ), '', array( 'response' => 403 ) );
 
 		$manifest = self::fetch_manifest( true );
@@ -1807,8 +1808,7 @@ final class MAD4B_SCP_Self_Update {
 			}
 		}
 
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		$tmp = download_url( $manifest['package_url'], 30 );
+		$tmp = self::download_governed_release_to_protected_storage( $manifest );
 		if ( is_wp_error( $tmp ) ) {
 			self::persist_update_attempt( 'download_error', $manifest, $tmp->get_error_code() );
 			self::redirect_native_result( 'download_error', $tmp->get_error_code() );
@@ -1819,6 +1819,15 @@ final class MAD4B_SCP_Self_Update {
 			@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 			self::persist_update_attempt( 'verify_error', $manifest, $verified->get_error_code() );
 			self::redirect_native_result( 'verify_error', $verified->get_error_code() );
+		}
+
+		// Reconfirm the same native administrator before the shared installer.
+		// The independent Agent authorization lane is not used or altered here.
+		if ( ! self::native_admin_update_principal_matches( $native_user_id ) ) {
+			@unlink( $tmp );
+			$details = array( 'filesystem_replacement_attempted' => false );
+			self::persist_update_attempt( 'apply_error', $manifest, 'mad4b_self_update_native_admin_changed', $details );
+			self::redirect_native_result( 'apply_error', 'mad4b_self_update_native_admin_changed', $details );
 		}
 
 		self::persist_update_attempt( 'applying', $manifest, '', array(), $bootstrap_mode ? 'wordpress_admin_candidate_drift_bootstrap' : 'wordpress_admin_plugin_update' );
@@ -1848,6 +1857,15 @@ final class MAD4B_SCP_Self_Update {
 		$final_state = $bootstrap_mode ? 'bootstrap_success' : 'success';
 		self::persist_update_attempt( $final_state, $manifest, '', array(), $bootstrap_mode ? 'wordpress_admin_candidate_drift_bootstrap' : 'wordpress_admin_plugin_update' );
 		self::redirect_native_result( $final_state, '' );
+	}
+
+	/** Recheck request attribution; never mint a principal or bypass source trust. */
+	private static function native_admin_update_principal_matches( $expected_user_id ) {
+		return is_int( $expected_user_id ) && $expected_user_id > 0
+			&& 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' )
+			&& is_admin() && get_current_user_id() === $expected_user_id
+			&& current_user_can( 'update_plugins' )
+			&& self::environment_allowed( false );
 	}
 
     public static function native_host_setup_notice() {

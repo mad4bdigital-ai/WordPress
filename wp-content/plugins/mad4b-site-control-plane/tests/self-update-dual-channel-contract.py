@@ -65,7 +65,7 @@ required_self_update = [
     "'ui_state' =>",
     "'ui_blockers' =>",
     "handle_native_update",
-    "download_url",
+    "download_governed_release_to_protected_storage",
     "wp_safe_redirect",
     "mad4b-site-control-plane-update-channel",
     "mad4b.control-plane-update-pointer.v1",
@@ -292,9 +292,12 @@ for marker in (
 # downloading the release, then persist a bounded outcome for every terminal
 # state so a rolled-back build can still explain the previous attempt.
 preflight_index = local_handler.find("self::maintenance_preflight( 'wordpress_admin_plugin_update_preflight' )")
-download_index = local_handler.find("download_url( $manifest['package_url'], 30 )")
+download_index = local_handler.find("self::download_governed_release_to_protected_storage( $manifest )")
 if min(preflight_index, download_index) < 0 or preflight_index >= download_index:
     raise SystemExit("native wp-admin update must run read-only maintenance preflight before package download")
+principal_index = local_handler.find("self::native_admin_update_principal_matches( $native_user_id )")
+if not download_index < principal_index < local_handler.find("self::apply_verified_archive("):
+    raise SystemExit("native admin must be rechecked after download and before shared installer")
 for marker in (
     "self::persist_update_attempt( 'manifest_error'",
     "self::persist_update_attempt( $lineage['state'], $manifest, $reason )",
