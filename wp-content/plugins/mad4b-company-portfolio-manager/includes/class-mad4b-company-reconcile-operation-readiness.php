@@ -222,6 +222,19 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
    ?MAD4B_Company_Reconcile_Work_Plan_V1::authority_mode_assessment($company,$environment,$site):null;
   $nativeRoutes=$authority['native_operation_routes']??['state'=>'TARGET_PROVIDER_NOT_OBSERVED','operations'=>[],'operation_count'=>0,'authorizing'=>false];
   $providerEvidence=self::local_provider_evidence($site);
+  $providerEvidence['source']=$providerEvidence['state']==='EXACT_TARGET_PROVIDER_INVENTORY_OBSERVED'
+   ?'EXACT_LOCAL_RUNTIME':null;
+  if($providerEvidence['source']===null&&is_callable(['MAD4B_Company_Reconcile_Work_Plan_V1','remote_provider_compatibility_readback'])){
+   $readback=MAD4B_Company_Reconcile_Work_Plan_V1::remote_provider_compatibility_readback($company,$environment,$site);
+   if(is_array($readback)){
+    $projected=self::provider_evidence_projection($site,$readback['inventory']);
+    if($projected['state']==='EXACT_TARGET_PROVIDER_INVENTORY_OBSERVED'){
+     $providerEvidence=$projected;
+     $providerEvidence['source']=$readback['source'];
+     $providerEvidence['observed_epoch']=$readback['observed_epoch'];
+    }
+   }
+  }
   return [
    'release_reconciliation'=>self::release_reconciliation($result,$dynamicOperations,$nativeRoutes,$providerEvidence),
    'native_wordpress_routes'=>$nativeRoutes,

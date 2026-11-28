@@ -304,6 +304,18 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    ||($row['native_313_certified']??null)!==false||($row['production_mutated']??null)!==false)return null;
   return $row;
  }
+ /** Optional provider inventory on the existing exact host readback.
+  * No new store, remote request, credential, or signed receipt is created. */
+ public static function remote_provider_compatibility_readback(string $company,string $environment,array $target):?array {
+  $row=self::exact_host_readback($company,$environment,$target);
+  if($row===null)return null;
+  $epoch=$row['provider_compatibility_observed_epoch']??null;
+  $inventory=$row['provider_compatibility_inventory']??null;
+  if(!is_int($epoch)||$epoch>time()||time()-$epoch>3600||!is_array($inventory)
+   ||($inventory['contract']??null)!=='mad4b.provider-compatibility-certification.v1'
+   ||($inventory['read_only']??null)!==true||($inventory['authorizing']??null)!==false)return null;
+  return ['inventory'=>$inventory,'observed_epoch'=>$epoch,'source'=>'FRESH_HOST_WPCLI_UNSIGNED'];
+ }
  private static function remote_native_inventory(string $company,string $environment,array $target):?array {
   $row=self::exact_host_readback($company,$environment,$target);
   if($row===null)return null;

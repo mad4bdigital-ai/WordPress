@@ -84,6 +84,39 @@ function wp_is_uuid($s){return (bool)preg_match('/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-
 function is_wp_error($r){return $r instanceof WP_Error;}
 $GLOBALS['fixture_operation_target']=$remote+['company_id'=>'example'];
 require dirname(__DIR__).'/includes/class-mad4b-company-reconcile-operation-readiness.php';
+$remoteDigest=str_repeat('d',64);
+$remoteBound=$remote+['identity_evidence'=>['profile_digest'=>$remoteDigest]];
+$remoteInventory=['contract'=>'mad4b.provider-compatibility-certification.v1',
+ 'read_only'=>true,'authorizing'=>false,'catalog_digest'=>str_repeat('c',64),
+ 'provider_count'=>1,'providers'=>['example'=>['provider_id'=>'example','available'=>true,
+ 'compatibility_state'=>'compatible_unattested','exact_runtime_certified'=>false]],
+ 'observation_scope'=>['contract'=>'mad4b.provider-observation-scope.v1',
+ 'state'=>'EXACT_PROFILE_OBSERVED','environment'=>'production','site_uuid'=>$remote['site_uuid'],
+ 'canonical_origin'=>$remote['canonical_origin'],'profile_digest'=>$remoteDigest,
+ 'read_only'=>true,'authorizing'=>false,'mutation_performed'=>false]];
+$providerRow=array_replace($row,['provider_compatibility_observed_epoch'=>time(),
+ 'provider_compatibility_inventory'=>$remoteInventory]);
+$originalStore=$GLOBALS['authority_fixture_options'][$store];
+$originalTarget=$GLOBALS['fixture_operation_target'];
+$GLOBALS['fixture_operation_target']=$remoteBound+['company_id'=>'example'];
+$GLOBALS['authority_fixture_options'][$store]=['example:production'=>$providerRow];
+$readerClass=MAD4B_Company_Reconcile_Operation_Readiness_V1::class;
+$remoteReport=$readerClass::inspect('example','production',$remote['site_uuid']);
+$observed=$remoteReport['release_reconciliation']['provider_compatibility_observation'];
+ck($observed['source']==='FRESH_HOST_WPCLI_UNSIGNED'&&$observed['provider_count']===1
+ &&!$observed['certification_issued']&&!$observed['execution_authorized'],'original remote provider readback correlated in reconciliation');
+foreach([['provider_compatibility_observed_epoch'=>time()-3601],
+ ['provider_compatibility_observed_epoch'=>time()+60],['plan_hash'=>str_repeat('f',64)],
+ ['site_uuid'=>'other'],['native_313_certified'=>true],
+ ['provider_compatibility_inventory'=>array_replace($remoteInventory,['authorizing'=>true])],
+ ['provider_compatibility_inventory'=>array_replace($remoteInventory,['observation_scope'=>array_replace($remoteInventory['observation_scope'],['profile_digest'=>str_repeat('e',64)])])]] as $bad){
+ $GLOBALS['authority_fixture_options'][$store]=['example:production'=>array_replace($providerRow,$bad)];
+ $report=$readerClass::inspect('example','production',$remote['site_uuid']);
+ ck($report['release_reconciliation']['provider_compatibility_observation']['provider_count']===0,'reject remote provider mismatch '.array_key_first($bad));
+}
+$GLOBALS['authority_fixture_options'][$store]=$originalStore;
+$GLOBALS['fixture_operation_target']=$originalTarget;
+
 $reader=MAD4B_Company_Reconcile_Operation_Readiness_V1::class;
 foreach(['local','development','staging','production'] as $env){
  $targetProvider=['environment'=>$env,'site_uuid'=>'11111111-1111-4111-8111-111111111111',
