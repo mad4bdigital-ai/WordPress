@@ -840,6 +840,24 @@ try {
 	$binding_update_plan = MAD4B_SCP_Content_Experience_Runtime::operation_plan( 'ci-trip', 'update', $binding_input );
 	$check( ! is_wp_error( $binding_update_plan ), 'Original update planner rejected the exact binding handoff.' );
 	$check( hash_equals( $binding_input['expected_remote_media_state_sha256'], $binding_update_plan['remote_media_state']['remote_state_sha256'] ), 'Binding and original update planner disagree on effective remote media state.' );
+	// A meta-only intervening change can leave post_modified_gmt untouched.
+	// The desired gallery state remains identical, but its actual preimage must differ.
+	$check( ! empty( $binding_update_plan['current_reversible_state_sha256'] ), 'Existing-post plan omitted reversible preimage.' );
+	$binding_modified_before = get_post( $post_id )->post_modified_gmt;
+	update_post_meta( $post_id, 'ci_gallery', array_reverse( $binding_old_gallery ) );
+	update_post_meta( $post_id, 'ci_gallery_usage', array_reverse( $binding_old_usage ) );
+	$check( $binding_modified_before === get_post( $post_id )->post_modified_gmt, 'Meta-only fixture unexpectedly changed core modified time.' );
+	$changed_binding_plan = MAD4B_SCP_Content_Experience_Runtime::operation_plan( 'ci-trip', 'update', $binding_input );
+	$check( ! is_wp_error( $changed_binding_plan ), 'Changed gallery preimage did not produce a fresh plan.' );
+	$check( $binding_update_plan['effective_media_state_sha256'] === $changed_binding_plan['effective_media_state_sha256'], 'Meta-only fixture changed the desired media state.' );
+	$check( $binding_update_plan['current_reversible_state_sha256'] !== $changed_binding_plan['current_reversible_state_sha256'] && $binding_update_plan['plan_sha256'] !== $changed_binding_plan['plan_sha256'], 'Meta-only drift failed to invalidate exact plan digest.' );
+	$stale_input = array_merge( $binding_input, array( 'plan_sha256' => $binding_update_plan['plan_sha256'] ) );
+	$stale_capture = MAD4B_SCP_Content_Experience_Runtime::capture_reversible_state( 'ci-trip', 'update', $stale_input );
+	$check( is_wp_error( $stale_capture ) && 'mad4b_content_experience_operation_plan_drift' === $stale_capture->get_error_code(), 'Meta-only drift did not reject old reversible capture.' );
+	update_post_meta( $post_id, 'ci_gallery', $binding_old_gallery );
+	update_post_meta( $post_id, 'ci_gallery_usage', $binding_old_usage );
+	$restored_binding_plan = MAD4B_SCP_Content_Experience_Runtime::operation_plan( 'ci-trip', 'update', $binding_input );
+	$check( ! is_wp_error( $restored_binding_plan ) && $binding_update_plan['plan_sha256'] === $restored_binding_plan['plan_sha256'], 'Exact gallery preimage restoration did not restore deterministic plan.' );
 	$binding_input['plan_sha256'] = $binding_update_plan['plan_sha256'];
 	$binding_snapshot = MAD4B_SCP_Content_Experience_Runtime::capture_reversible_state( 'ci-trip', 'update', $binding_input );
 	$check( ! is_wp_error( $binding_snapshot ), 'Media update snapshot capture failed.' );

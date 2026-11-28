@@ -221,6 +221,18 @@ final class MAD4B_SCP_Content_Experience_Runtime {
 			'normalized_input' => $normalized,
 			'mutation_performed' => false,
 		);
+		// Desired normalized/effective values alone cannot detect meta-only or
+		// taxonomy changes within the same WordPress modified-time second.
+		// Bind the original reversible preimage for every existing-post plan.
+		// Keep create bindings stable for exact idempotent create replays.
+		if ( $post ) {
+			$preimage = self::snapshot_post_for_plan( $profile, $plan, (int) $post->ID );
+			if ( is_wp_error( $preimage ) ) return $preimage;
+			if ( empty( $preimage['exists'] ) ) return new WP_Error( 'mad4b_content_experience_post_drift', 'Target disappeared during planning.' );
+			$preimage_json = wp_json_encode( $preimage, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+			if ( false === $preimage_json ) return new WP_Error( 'mad4b_content_experience_preimage_unavailable', 'Unable to encode the exact reversible preimage.' );
+			$plan['current_reversible_state_sha256'] = hash( 'sha256', $preimage_json );
+		}
 		$plan['plan_sha256'] = hash( 'sha256', wp_json_encode( $plan, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
 		if ( 'create' === $operation ) {
 			$plan['creation_binding'] = hash( 'sha256', $plan['plan_sha256'] . '|' . $profile['slug'] . '|' . $profile['revision'] );
