@@ -46,8 +46,10 @@ for marker in required_transport:
 
 required_dispatch = [
     "$target_entered = false;",
-    "$execute_target = static function () use ( $ability, $params, $ability_name, $actual_schema_sha256, &$target_entered )",
+    "$execute_target = static function () use ( $ability, $params, $ability_name, $actual_schema_sha256, &$target_entered, &$committed_evidence )",
     "MAD4B_SCP_Authorization::begin_execution_callback_observation( $ability_name );",
+    "$committed_evidence = null;",
+    "MAD4B_SCP_Authorization::take_execution_callback_evidence($ability_name,$result)",
     "MAD4B_SCP_Authorization::execution_callback_started( $ability_name )",
     "MAD4B_SCP_Authorization::clear_execution_callback_observation( $ability_name )",
     "if ( ! $target_entered ) {",

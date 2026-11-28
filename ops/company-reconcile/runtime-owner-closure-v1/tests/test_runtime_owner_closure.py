@@ -119,7 +119,7 @@ class CompanyRuntimeOwnerClosureTests(unittest.TestCase):
                 self.assertTrue(nextfile.is_relative_to(COM.resolve()))
                 queue.append(nextfile)
         # Validate BOTH historical dependency graph and current additive
-        # source. Four reviewed read-only Presentation modules were introduced
+        # source. Six additive Presentation modules are present
         # after the immutable 23-node Commerce ancestor.
         historical_seen=set()
         historical_queue=['wp-content/plugins/mad4b-commerce/mad4b-commerce.php']
@@ -139,10 +139,12 @@ class CompanyRuntimeOwnerClosureTests(unittest.TestCase):
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-rate-runtime-owner-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/shared-tour-card-price-recovery-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-pricing-bridge-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-listing-policy-v1.php',
         }
         self.assertEqual(current_seen-historical_seen,expected_additive)
         self.assertFalse(historical_seen-current_seen)
-        self.assertEqual(len(seen),27)
+        self.assertEqual(len(seen),29)
         bootstrap=(COM/'mad4b-commerce.php').read_text()
         historical_bootstrap=historic_git_blob(
             'wp-content/plugins/mad4b-commerce/mad4b-commerce.php').decode()
