@@ -426,14 +426,38 @@ def native_principal_observation(site,central,remote,*,now=None):
         if (not isinstance(values,list) or len(values)>1000
             or any(not isinstance(v,str) or not re.fullmatch(r"[a-z0-9_-]+/[a-z0-9_-]+",v) for v in values)):
             return None
+    projected={k:inventory[k] for k in (
+        "contract","scope","provider_loaded","registry_available","principal_mode",
+        "registered_abilities","unobserved_abilities","registration_complete",
+        "execution_ready","authorization_conferred") if k in inventory}
+    # Catalog metadata is optional, observational and never a dispatch decision.
+    projected.update(write_catalog_observed=False,mounted_write_providers={},
+                     registered_not_mounted=[])
+    if inventory.get("write_catalog_observed") is True:
+        mounted=inventory.get("mounted_write_providers")
+        unmounted=inventory.get("registered_not_mounted")
+        # PHP encodes an empty associative array as [].
+        if mounted==[]:
+            mounted={}
+        registered=set(inventory["registered_abilities"])
+        missing=set(inventory["unobserved_abilities"])
+        if (isinstance(mounted,dict) and len(mounted)<=1000
+            and isinstance(unmounted,list) and len(unmounted)<=1000
+            and all(isinstance(k,str) and k in registered and k not in missing
+                    and isinstance(v,str) and re.fullmatch(r"[a-zA-Z0-9_.:/-]{1,160}",v)
+                    for k,v in mounted.items())
+            and all(isinstance(k,str) and k in registered and k not in missing
+                    for k in unmounted)
+            and len(set(unmounted))==len(unmounted)
+            and not set(mounted).intersection(unmounted)
+            and set(mounted).union(unmounted)==registered):
+            projected.update(write_catalog_observed=True,
+                mounted_write_providers=mounted,registered_not_mounted=unmounted)
     return {"contract":"mad4b.native-principal-runtime-observation.v1",
         "company":site["company_id"],"environment":site["environment"],
         "site_uuid":central["site_uuid"],"canonical_origin":site["origin"],
         "observed_epoch":epoch,"transport":"pinned_ssh_wpcli",
-        "inventory":{k:inventory[k] for k in (
-            "contract","scope","provider_loaded","registry_available","principal_mode",
-            "registered_abilities","unobserved_abilities","registration_complete",
-            "execution_ready","authorization_conferred") if k in inventory},
+        "inventory":projected,
         "read_only":True,"authorizing":False}
 
 def run(*,persist=True,remote_reader=None,source_routes=None,

@@ -87,6 +87,39 @@ class ReadonlyIdentity(unittest.TestCase):
             {"native_principal_observed_epoch":1100},{"observed_only":False},
             {"native_principal_inventory":dict(r["native_principal_inventory"],authorization_conferred=True)}):
             self.assertIsNone(mod["native_principal_observation"](row,c,dict(r,**change),now=1000))
+    def test_catalog_observation_roundtrip(self):
+        row,c,r=fixture()
+        base=dict(contract="mad4b.native-wordpress-principal-inventory.v1",
+            scope="local_wordpress_only",registered_abilities=["seo/update-meta","media/set-featured"],
+            unobserved_abilities=[],execution_ready=False,authorization_conferred=False)
+        r.update(observed_only=True,native_principal_observed_epoch=1000)
+        def observe(inventory):
+            result=mod["native_principal_observation"](row,c,
+                dict(r,native_principal_inventory=inventory),now=1000)
+            self.assertFalse(result["authorizing"])
+            self.assertFalse(result["inventory"]["execution_ready"])
+            return result["inventory"]
+        self.assertFalse(observe(base)["write_catalog_observed"])
+        complete=dict(base,write_catalog_observed=True,
+            mounted_write_providers={"seo/update-meta":"seo-adapter"},
+            registered_not_mounted=["media/set-featured"])
+        self.assertTrue(observe(complete)["write_catalog_observed"])
+        self.assertEqual(observe(complete)["mounted_write_providers"],{"seo/update-meta":"seo-adapter"})
+        self.assertEqual(observe(complete)["registered_not_mounted"],["media/set-featured"])
+        empty=dict(base,write_catalog_observed=True,mounted_write_providers=[],
+            registered_not_mounted=base["registered_abilities"])
+        self.assertTrue(observe(empty)["write_catalog_observed"])
+        for bad in ({"registered_not_mounted":[]},{"registered_not_mounted":["seo/update-meta"]},
+            {"mounted_write_providers":{"foreign/ability":"core"}},
+            {"mounted_write_providers":{"seo/update-meta":True}},
+            {"unobserved_abilities":["seo/update-meta"]},
+            {"registered_not_mounted":[{}]},
+            {"registered_not_mounted":["media/set-featured","media/set-featured"]}):
+            with self.subTest(bad=bad):
+                i=observe(dict(complete,**bad))
+                self.assertFalse(i["write_catalog_observed"])
+                self.assertEqual(i["mounted_write_providers"],{})
+                self.assertEqual(i["registered_not_mounted"],[])
     def test_original_readonly_contract_unchanged(self):
         src=SOURCE.read_text()
         self.assertIn("'write_authorized_by_readback'=>false",src)
