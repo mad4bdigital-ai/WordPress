@@ -342,14 +342,13 @@ def process(site, config, force=False):
         # Do not overwrite a prior receipt or remove its attestation here.
         return {'site':site,'state':'DEFERRED','reason':'central_source_reader_busy',
                 'signed':False,'authorizing':False}
+    except subprocess.TimeoutExpired:
+        # A timed-out request is not a verified current selection.
+        return {'site':site,'state':'DEFERRED','reason':'central_source_reader_timeout',
+                'signed':False,'authorizing':False}
     if state is None:
         return {'site':site,'state':'UNSELECTED','signed':False}
     request=state['request'];request_sha=pre.digest(pre.canonical(request))
-    # A discovery failure cannot change admission or dispatch behavior.
-    try:
-        publish_branch_catalog(container,branch_catalog(config))
-    except (WorkerBlocked,pre.Blocked,OSError,ValueError,subprocess.SubprocessError):
-        pass
 
     records=Path(config['reports_dir'])
     records.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -359,6 +358,12 @@ def process(site, config, force=False):
     head=observe_local_source(request,config)
     if head is not None:
         publish(container,config,source_observation(request,request_sha,head,previous,now),'source-observation.json')
+    # Current selection is the critical observation. Optional branch
+    # discovery must not consume the first available publication window.
+    try:
+        publish_branch_catalog(container,branch_catalog(config))
+    except (WorkerBlocked,pre.Blocked,OSError,ValueError,subprocess.SubprocessError):
+        pass
     if not update_target_matches(request,head):
         return {'site':site,'state':('UPDATE_TARGET_CHANGED_NEW_REQUEST_REQUIRED' if head is not None
                                      else 'AWAITING_CURRENT_SOURCE_OBSERVATION'),

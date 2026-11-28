@@ -166,3 +166,25 @@ class LocalUpdateTargetTests(unittest.TestCase):
    self.assertFalse(publish.call_args.args[2]['report_current'])
    remove.assert_not_called()
    run.assert_not_called()
+
+class SourcePublicationPriorityTests(unittest.TestCase):
+ def test_timeout_defers_without_replacing_current_evidence(self):
+  import subprocess
+  with patch.object(w,'request_for',side_effect=subprocess.TimeoutExpired('wp',35)),patch.object(w,'remove_attestation') as remove,patch.object(w,'publish') as publish:
+   row=w.process('toursdev',{})
+   self.assertEqual(row['state'],'DEFERRED')
+   self.assertEqual(row['reason'],'central_source_reader_timeout')
+   self.assertFalse(row['authorizing'])
+   publish.assert_not_called()
+   remove.assert_not_called()
+ def test_current_head_published_before_optional_discovery(self):
+  import tempfile
+  calls=[]
+  req={'type':'local_integration','reference':'fix/actual','purpose':'local_technical_review','target_commit':'a'*40}
+  def record(*args):calls.append(args[-1])
+  def busy(*args):calls.append('catalog');raise w.WorkerBlocked('command_failed:docker:75')
+  with tempfile.TemporaryDirectory() as td,patch.object(w,'request_for',return_value={'request':req}),patch.object(w,'observe_local_source',return_value='b'*40),patch.object(w,'publish',side_effect=record),patch.object(w,'branch_catalog',return_value={}),patch.object(w,'publish_branch_catalog',side_effect=busy):
+   row=w.process('toursdev',{'reports_dir':td})
+  self.assertEqual(calls,['source-observation.json','catalog'])
+  self.assertEqual(row['state'],'UPDATE_TARGET_CHANGED_NEW_REQUEST_REQUIRED')
+  self.assertFalse(row['authorizing'])
