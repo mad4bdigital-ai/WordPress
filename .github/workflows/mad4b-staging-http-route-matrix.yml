@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/mad4b-staging-http-route-matrix.yml'
+      - 'tools/staging-public-http-smoke.py'
+      - 'tests/staging-public-http-contract.py'
   workflow_dispatch:
 
 permissions:
@@ -17,15 +19,27 @@ jobs:
   bounded-readonly-probe:
     name: Configured company public routes (no mutation / no acceptance)
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify configured target and public transport contracts
+        run: python3 tests/staging-public-http-contract.py
       - name: Inspect fixed public routes and discovered same-origin HTML pages
+        env:
+          ROUTE_MATRIX_TARGETS_JSON: ${{ vars.MAD4B_STAGING_HTTP_ROUTE_MATRIX_TARGETS_JSON }}
         shell: bash
         run: |
           python3 - <<'PY'
-          import json, ssl, socket, time, urllib.parse as up, urllib.request as ur, urllib.error as ue, re
+          import json, ssl, socket, time, urllib.parse as up, re, os, runpy
           from pathlib import Path
-          SITES = {'ETG': 'staging.egypttourgates.com', 'ARE': 'staging.allroyalegypt.com'}
+          shared = runpy.run_path('tools/staging-public-http-smoke.py')
+          configured = shared['readiness_matrix'](os.environ.get('ROUTE_MATRIX_TARGETS_JSON', ''))
+          SITES = {row['id']: row['host'] for row in configured}
+          public_endpoint = shared['public_endpoint']
+          PinnedHTTPSConnection = shared['PinnedHTTPSConnection']
           PATHS = [
             ('home', '/'), ('home_query', '/?mad4b_http_matrix=1'),
             ('rest', '/wp-json/'),
@@ -35,35 +49,36 @@ jobs:
             ('feed', '/feed/'), ('login', '/wp-login.php'),
             ('wpml_rest', '/wp-json/wpml/v1/rest/status?test_get_parameter=1')
           ]
-          class NoRedirect(ur.HTTPRedirectHandler):
-              def redirect_request(self, req, fp, code, msg, headers, newurl):
-                  return None
-          http = ur.build_opener(NoRedirect, ur.HTTPSHandler(context=ssl.create_default_context()))
           def safe(host, value):
               if not isinstance(value, str) or len(value) > 1800: return None
               u = up.urlsplit(value)
               try:
                   if u.scheme != 'https' or u.hostname != host or u.port not in (None,443) or u.username or u.password or u.fragment: return None
               except ValueError: return None
-              if not u.path.startswith('/') or u.path.startswith('//') or '\\' in u.path or re.search('%2f|%5c|%0[ad]', u.path, re.I): return None
+              if not u.path.startswith('/') or '//' in u.path or '\\' in u.path or re.search('%2f|%5c|%0[ad]|%2e|%25', u.path, re.I): return None
+              if any(part in ('.', '..') for part in u.path.split('/')) or any(ord(c) < 32 or ord(c) == 127 for c in value): return None
               if u.query or u.path.startswith(('/wp-', '/cgi-bin/', '/.well-known/')) or u.path.endswith('.php'): return None
               return u.path
-          assert safe(SITES['ETG'], 'https://staging.egypttourgates.com/about/') == '/about/'
-          for target in ('http://staging.egypttourgates.com/', 'https://evil.com/', 'https://staging.egypttourgates.com.evil.net/', 'https://x:y@staging.egypttourgates.com/', 'https://staging.egypttourgates.com:8888/'):
-              assert safe(SITES['ETG'],target) is None
+          # Hermetic path checks run even when no live targets are configured.
+          fixture_host = 'shop.example.org'
+          assert safe(fixture_host, 'https://shop.example.org/about/') == '/about/'
+          for target in ('http://shop.example.org/', 'https://foreign.example.net/', 'https://shop.example.org.foreign.example.net/', 'https://x:y@shop.example.org/', 'https://shop.example.org:8888/', 'https://shop.example.org/one/../two', 'https://shop.example.org/%2e%2e/wp-admin/', 'https://shop.example.org/about/?action=edit', 'https://shop.example.org/wp-admin/'):
+              assert safe(fixture_host,target) is None
           def get(host, key, path):
               began = time.monotonic()
               code, body, hdr, error = 0, b'', {}, ''
+              client = None
               try:
-                  req = ur.Request('https://' + host + path, method='GET', headers={'User-Agent':'MAD4B-Public-HTTP-Matrix/1.0', 'Cache-Control':'no-cache, no-store', 'Accept':'text/html,application/json;q=0.8'})
-                  try:
-                      with http.open(req, timeout=8) as res:
-                          code, hdr, body = res.status, dict(res.headers.items()), res.read(65536)
-                  except ue.HTTPError as exc:
-                      code, hdr, body = exc.code, dict(exc.headers.items()), exc.read(65536)
-              except Exception as exc:
-                  err = exc.reason if isinstance(exc, ue.URLError) else exc
+                  client = PinnedHTTPSConnection(host, public_endpoint(host))
+                  client.timeout = 8
+                  client.request('GET', path, headers={'User-Agent':'MAD4B-Public-HTTP-Matrix/1.0', 'Cache-Control':'no-cache, no-store', 'Accept':'text/html,application/json;q=0.8'})
+                  res = client.getresponse()
+                  code, hdr, body = res.status, dict(res.getheaders()), res.read(65536)
+              except Exception as err:
                   error = ('dns' if isinstance(err,socket.gaierror) else 'tls' if isinstance(err,ssl.SSLError) else 'timeout' if isinstance(err,(socket.timeout,TimeoutError)) else 'tcp' if isinstance(err,ConnectionRefusedError) else 'transport')
+              finally:
+                  if client is not None:
+                      client.close()
               low = {k.lower():v for k,v in hdr.items()}
               challenge = bool(re.search('hcdn-cgi/jschallenge|Checking your browser before accessing',body[:2048].decode('utf-8','ignore'),re.I))
               def cache_class(header):
@@ -79,7 +94,7 @@ jobs:
                   'cdn_request_id_present':'x-hcdn-request-id' in low}}
               print(f"{host} {key}: HTTP {code} ({row['elapsed_ms']} ms) error={error} challenge={challenge} hcdn={row['cache']['hcdn']} litespeed={row['cache']['litespeed']}",flush=True)
               return row,body
-          report = {'contract':'mad4b.staging-http-public-route-matrix.v1','read_only':True,'mutation_performed':False,'site_acceptance_certified':False,'browser_certified':False,'sites':{}}
+          report = {'contract':'mad4b.staging-http-public-route-matrix.v1','read_only':True,'mutation_performed':False,'site_acceptance_certified':False,'browser_certified':False,'target_configuration_state':'configured' if SITES else 'not_configured','sites':{}}
           for label,host in SITES.items():
               rows, pages, posts = [], [], []
               for key,path in PATHS:
@@ -100,7 +115,10 @@ jobs:
               for i,path in enumerate(posts):rows.append(get(host,f'public_post_{i+1}',path)[0])
               report['sites'][label] = {'host':host,'requests':len(rows),'discovered_html_pages_tested':len(pages),'discovered_posts_tested':len(posts),'rows':rows}
           Path('staging-http-matrix.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
-          print('READONLY_MATRIX_RECORDED: no page or transport state was automatically certified.')
+          if not SITES:
+              print('::warning::NOT_CONFIGURED: no approved route matrix targets; zero network requests.')
+          else:
+              print('READONLY_MATRIX_RECORDED: no page or transport state was automatically certified.')
           PY
       - name: Preserve sanitized status and timings
         if: always()
