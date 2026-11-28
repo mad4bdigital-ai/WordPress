@@ -70,3 +70,42 @@ binding is reported separately when legacy scope identity is incomplete.
 This observation does not fill missing authorization fields, certify live
 runtime identity, override conflicting evidence, or enable SQL. Existing
 exact-scope enforcement is unchanged.
+
+### Multi-administrator onboarding: current provider handoff
+
+Use the existing RBAC role catalog and history verifier; do not create a
+second owner registry. Local account observation is inventory only:
+
+```sh
+python3 host_admin_observation.py root kvmadmin
+python3 host_admin_readiness.py root kvmadmin
+```
+
+The account names are example nominations, not a hard-coded trust list.
+A full sudo rule does not authenticate the current actor or establish an
+original principal binding. A single foundational owner registration is
+distinct from multiple independently assigned administrator roles.
+
+The current manager profile requests only release-scope review, verify,
+and apply; it is not a general-purpose host or tenant administrator grant.
+Both profiles remain candidates.
+
+Acceptance for the existing management-provider integration:
+
+| Requirement | Evidence needed |
+| --- | --- |
+| Foundational owner | Existing Registrar verifies active registration |
+| Principal binding | Original authenticated provider identifies exact account and host |
+| Management provider | Original catalog and independently verified enrollment |
+| Role assignment | Existing exact request and verified signed decision history |
+| Revocation | Independently verified current history head and revoked role state |
+| Tenant isolation | Original site binding matches company, environment, UUID, origin and host |
+| Runtime enforcement | Original admission checks remain effective for each operation |
+| Release acceptance | Reviewed artifact, staging readback and rollback evidence |
+
+As observed on 2026-11-28, the installed V3 intent catalog lists eight
+operations, including owner enrollment and persistent authority lifecycle,
+but no host RBAC assignment or principal registration operation. The
+existing readback helpers cannot issue these records. This is a provider
+commissioning dependency, not an account-permission or sudo issue.
+No source-only test or Linux account observation satisfies it.
