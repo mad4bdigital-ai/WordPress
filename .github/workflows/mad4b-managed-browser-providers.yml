@@ -104,7 +104,7 @@ jobs:
           grep -Fq 'plan.challenge' "$driver"
 
   live:
-    name: Live ETG managed browser acceptance
+    name: Live configured-site managed browser acceptance
     needs: contract
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.live == true }}
     runs-on: ubuntu-latest

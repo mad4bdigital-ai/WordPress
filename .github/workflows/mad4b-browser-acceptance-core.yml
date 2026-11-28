@@ -85,7 +85,7 @@ jobs:
         run: php wp-content/plugins/mad4b-site-control-plane/tests/browser-acceptance-core-contract.php
 
   observer-js:
-    name: ETG Browser Observer JS contract
+    name: Bridge Browser Observer JS contract
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -100,7 +100,7 @@ jobs:
         run: node wp-content/plugins/etg-dynamic-filter-seo-bridge/tests/alpha13-browser-acceptance-observer-smoke.js
 
   exact-etg-runtime:
-    name: Exact ETG Browser Acceptance Provider runtime
+    name: Exact Bridge Browser Acceptance Provider runtime
     runs-on: ubuntu-latest
     services:
       mysql:
@@ -124,7 +124,7 @@ jobs:
           fetch-depth: 1
       - name: Verify exact PR head checkout
         run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-      - name: Bind Browser Acceptance to exact current ETG subtree
+      - name: Bind Browser Acceptance to exact current bridge subtree
         shell: bash
         run: |
           set -euo pipefail
@@ -186,7 +186,7 @@ jobs:
           echo "eaff579f54079b72063c4ee67e607228eeb5d7eaff4cb13e889a262a1d3ca7a3  $out" | sha256sum --check --strict
           unzip -tqq "$out"
 
-      - name: Install exact providers, ETG and MAD4B Control Plane
+      - name: Install exact providers, bridge and MAD4B Control Plane
         shell: bash
         run: |
           set -euo pipefail
@@ -203,7 +203,7 @@ jobs:
           php /tmp/wp-cli.phar plugin activate jet-smart-filters --path="$WP_PATH"
           php /tmp/wp-cli.phar plugin activate etg-dynamic-filter-seo-bridge --path="$WP_PATH"
           php /tmp/wp-cli.phar plugin activate mad4b-site-control-plane --path="$WP_PATH"
-      - name: Complete exact ETG guarded full boot
+      - name: Complete exact bridge guarded full boot
         shell: bash
         run: |
           set -euo pipefail
@@ -258,7 +258,7 @@ jobs:
             if ( empty( $status["boot_ok"] ) ) throw new RuntimeException( "ETG Safe Boot did not close to boot_ok: " . wp_json_encode( $status ) );
             echo "etg-safe-boot=PASS\n";
           ' --path="$WP_PATH" --user=mad4b-ci-admin
-      - name: Prove exact Elementor ETG structural helper runtime
+      - name: Prove exact Elementor bridge structural helper runtime
         shell: bash
         run: |
           set -euo pipefail
@@ -266,7 +266,7 @@ jobs:
             "$GITHUB_WORKSPACE/wp-content/plugins/mad4b-site-control-plane/tests/runtime-elementor-etg-structural-primitives.php" \
             --path=/tmp/mad4b-browser-acceptance-wordpress --user=mad4b-ci-admin
 
-      - name: Prove generic Browser Acceptance Core discovers and safely projects exact ETG provider
+      - name: Prove generic Browser Acceptance Core discovers and safely projects exact bridge provider
         shell: bash
         run: |
           set -euo pipefail
