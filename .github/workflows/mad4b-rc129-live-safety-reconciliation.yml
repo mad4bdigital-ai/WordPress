@@ -55,6 +55,8 @@ jobs:
           # Exact, no-network, root-owned filesystem fixtures. The test must
           # never sign an actual package or load live WordPress state.
           sudo -n python3 ops/release-source-host-v1/tests/test_postcommit_manifest.py
+          python3 -m unittest discover -s ops/release-source-host-v1/tests -p test_source_refresh_observation.py -v
+          python3 -m unittest discover -s ops/release-source-host-v1/tests -p test_central_source_identity.py -v
       - name: Ensure pinned central issuer RSA public key is unchanged from both installed sites
         run: python3 tests/test_central_release_issuer_anchor_source.py
       - name: Guard live-shared public singular document kernel (OFF by default)

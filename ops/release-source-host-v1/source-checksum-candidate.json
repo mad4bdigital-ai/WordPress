@@ -1,0 +1,16 @@
+{
+  "contract": "mad4b.host-source-checksum-candidate.v1",
+  "source_head": "537da7a88e0de01423046584d27e0ed071995c49",
+  "prior_worker_source": "3988b245e90c38e9e1b900bf46cfbac55e957237",
+  "worker_change_commit": "24de8b58f1e1d4ba2dec7c31a6519dbc6c97f106",
+  "prior_checksum_path": "history/3988b245e90c38e9e1b900bf46cfbac55e957237.SHA256SUMS",
+  "prior_checksum_sha256": "7724cd2c72bb4747624c54723699c05ebdbfac101fff1b17bc438ca4227704a0",
+  "candidate_checksum_sha256": "66042803cd12f9d350484258af0eb0b445ebe490246f60c990932a408361f20f",
+  "changed_paths": [
+    "host_worker.py"
+  ],
+  "source_only": true,
+  "live_parity_verified": false,
+  "authorizing": false,
+  "deployment_authorized": false
+}

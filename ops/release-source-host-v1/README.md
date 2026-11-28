@@ -76,3 +76,7 @@ release qualification are required before changing live policy. The old
 path-based policy and signed rollback behavior remain unchanged until then.
 
 Local selection accepts an exact branch HEAD or `branch@<40 lowercase hex commit>` for historical comparison. The original resolver verifies exact commit object type and ancestry against the selected branch, before and after the archive. Shallow history that cannot establish ancestry fails closed. Historical comparisons are not signed, cannot be CLI-selected as a canonical release, and do not advance the canonical development identity or incremental branch cache. The pinned comparison rechecks branch membership after the scan but permits the branch to advance; advisory incremental hashes occupy a separate bounded cache slot per site. Restore the branch HEAD selection after comparison. Existing GitHub source contracts are unchanged.
+
+
+## 2026-11-28 integration source checksum candidate
+The current SHA256SUMS verifies repository source only; it is not a new observation of the installed Host service. The preceding checksum file is preserved byte-for-byte under history/3988b245e90c38e9e1b900bf46cfbac55e957237.SHA256SUMS. The sole drift is the observation-only local package identity projection in host_worker.py (commit 24de8b58f1e1d4ba2dec7c31a6519dbc6c97f106). CI checks the current source closure and exercises source refresh/identity regression tests. Live enrollment, installed registry hashes and signed release authorization remain independent; no Host service was changed.
