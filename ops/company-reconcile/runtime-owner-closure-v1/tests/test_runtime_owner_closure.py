@@ -118,6 +118,49 @@ class CompanyRuntimeOwnerClosureTests(unittest.TestCase):
                 nextfile=(f.parent/dep).resolve()
                 self.assertTrue(nextfile.is_relative_to(COM.resolve()))
                 queue.append(nextfile)
+        # The original UI modules are now loaded by the capability contract
+        # (23a5755fe5), not direct literal includes. Execute only its read-only
+        # load-plan method, in independent PHP processes for every mode.
+        # Resolve the exact declared relative paths within the same plugin.
+        contract=COM/'modules/presentation/company-runtime-capability-contract-v1.php'
+        self.assertIn(contract.resolve(),seen)
+        probe=r'''
+define('ABSPATH', __DIR__);
+define('MAD4B_PRESENTATION_RUNTIME_ENABLED', $argv[2]==='presentation'||$argv[2]==='conflict');
+define('MAD4B_COMMERCE_RUNTIME_ENABLED', $argv[2]==='commerce'||$argv[2]==='conflict');
+require $argv[1];
+echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_load_plan(), JSON_THROW_ON_ERROR);
+'''
+        plans={}
+        for mode in ('presentation','commerce','disabled','conflict'):
+            plans[mode]=json.loads(subprocess.check_output(
+                ['php','-r',probe,str(contract),mode],cwd=ROOT,timeout=15))
+        expected_currency={'file':'pricing-header-switcher.php','priority':15,
+                           'symbols':['pricing_render_currency_header'],'shortcode':'pricing_header_switcher'}
+        expected_price={'file':'local-tour-public-price-v1.php','priority':25,
+                        'symbols':['shared_lab_tour_price_resolve','shared_lab_tour_price_resolve_uncached'],
+                        'shortcode':'etg_dynamic_tour_price'}
+        self.assertEqual(plans['presentation'],[expected_currency,expected_price])
+        self.assertEqual(plans['commerce'],[expected_currency])
+        self.assertEqual(plans['disabled'],[])
+        self.assertEqual(plans['conflict'],[])
+        contract_source=contract.read_text()
+        self.assertIn("dirname(__DIR__) . '/commerce/' . $provider['file']",contract_source)
+        self.assertIn('require_once $file',contract_source)
+        for row in plans['presentation']:
+            self.assertEqual(Path(row['file']).name,row['file'])
+            provider=(COM/'modules/commerce'/row['file']).resolve()
+            self.assertTrue(provider.is_relative_to(COM.resolve()))
+            queue.append(provider)
+        while queue:
+            f=queue.pop().resolve()
+            if f in seen:continue
+            seen.add(f)
+            self.assertTrue(f.is_file(),str(f))
+            for dep in pat.findall(f.read_text()):
+                nextfile=(f.parent/dep).resolve()
+                self.assertTrue(nextfile.is_relative_to(COM.resolve()))
+                queue.append(nextfile)
         # Validate BOTH historical dependency graph and current additive
         # source. Six additive Presentation modules are present
         # after the immutable 23-node Commerce ancestor.
@@ -157,6 +200,8 @@ class CompanyRuntimeOwnerClosureTests(unittest.TestCase):
         self.assertIn('362-mad4b-booking-pickup-fields.php',bootstrap)
         self.assertIn('company-booking-v2-readonly-bootstrap-v1.php',bootstrap)
         self.assertIn('native-rate-runtime-owner-v1.php',bootstrap)
+        self.assertIn('::load_presentation_ui(15)',bootstrap)
+        self.assertIn('::load_presentation_ui(25)',bootstrap)
         self.assertTrue((COM/'modules/commerce/362-mad4b-booking-pickup-fields.php').is_file())
         self.assertEqual(hashlib.sha256((COM/'modules/commerce/tour-component-structured-price-tags.php').read_bytes()).hexdigest(),
                          '4e4ef66c60846d8a58365e4b7abbcd08d7314bd1af084df357be17e2ddce78a7')

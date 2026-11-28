@@ -12,6 +12,7 @@ on:
       # Keep navigation cache-busting and portable release assets from drifting.
       - 'ops/destination-demand-ranking/**'
       - 'ops/company-reconcile/runtime-owner-closure-v1/**'
+      - 'wp-content/plugins/mad4b-commerce/**'
       - 'tests/destination-demand-ranking/**'
       - 'wp-content/mu-plugins/mad4b-navigation-lazy-listings.php'
       - 'wp-content/mu-plugins/mad4b-navigation-lazy-listings/**'
