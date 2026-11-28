@@ -4,6 +4,8 @@ This is exact-head CI only, never an authority or publication certificate.
 """
 from pathlib import Path
 import hashlib
+import os
+import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -108,6 +110,23 @@ def verify_successor(path, current, historical):
     assert len(current.decode("utf-8").splitlines()) <= 900, "Readiness source budget exceeded"
 
 
+def cost_fixture_php():
+    # The original cost MU source uses match/union types and array_is_list.
+    # The control-plane parity job remains PHP 7.4; run only the distinct
+    # cost-source fixture with an installed compatible runtime. Never skip it.
+    override = os.environ.get("MAD4B_TEST_COST_PHP_BIN")
+    candidates = [override] if override else ["php", "php8.5", "php8.4", "php8.3", "php8.2", "php8.1"]
+    for candidate in candidates:
+        binary = shutil.which(candidate)
+        if not binary:
+            continue
+        probe = subprocess.run([binary, "-r", "echo PHP_VERSION_ID;"], capture_output=True,
+                               text=True, timeout=10, check=False)
+        if probe.returncode == 0 and probe.stdout.isdecimal() and int(probe.stdout) >= 80100:
+            return binary
+    raise AssertionError("Original cost MU fixture requires an installed PHP >= 8.1 runtime")
+
+
 def main() -> None:
     original = subprocess.check_output(["git", "show", BASE + ":" + SOURCE], cwd=ROOT, text=True)
     facade = (ROOT / SOURCE).read_text(encoding="utf-8")
@@ -154,6 +173,7 @@ def main() -> None:
         assert target.is_file() and not target.is_symlink()
         command = ["php", str(target)]
         if fixture == "content-readiness/dynamic-cost-link-contract.php":
+            command[0] = cost_fixture_php()
             command.extend([str(fixture_root.parent), str(ROOT / "wp-content/mu-plugins")])
         subprocess.run(command, cwd=ROOT, check=True, timeout=90)
     print("CONTENT_READINESS_BYTE_PARITY: PASS exact 2 original traits, 6 pinned successor commits, 900-line budgets, negative cases and 5 runtime fixtures")

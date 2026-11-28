@@ -1,6 +1,8 @@
 <?php
 /** Isolated CSV export; no WordPress database or actual edit. */
 define('ABSPATH', __DIR__);
+// Standalone fixture: mirror the WordPress compatibility function on PHP 7.4.
+if (!function_exists('str_starts_with')) {function str_starts_with($haystack,$needle){return $needle==='' || strpos($haystack,$needle)===0;}}
 function current_user_can($cap){return $cap==='edit_others_posts';}
 function check_admin_referer($action){if($action!=='mad4b_readiness_export')throw new RuntimeException('Unexpected nonce');}
 function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower($v));}

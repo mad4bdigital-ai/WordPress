@@ -1,6 +1,8 @@
 <?php
 // No WordPress database or live mutation.
 define('ABSPATH','/isolated/');
+// Standalone fixture: mirror the WordPress compatibility function on PHP 7.4.
+if (!function_exists('str_starts_with')) {function str_starts_with($haystack,$needle){return $needle==='' || strpos($haystack,$needle)===0;}}
 require dirname(__DIR__,2).'/includes/class-mad4b-scp-content-readiness-alerts.php';
 $m=new ReflectionMethod('MAD4B_SCP_Content_Readiness_Alerts','rule_enabled_for');
 if (PHP_VERSION_ID < 80100) $m->setAccessible(true);
