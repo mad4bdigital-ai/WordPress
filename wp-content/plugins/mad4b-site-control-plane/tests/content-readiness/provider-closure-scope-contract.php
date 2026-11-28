@@ -3,6 +3,7 @@
 define('ABSPATH','/isolated/');
 require dirname(__DIR__,2).'/includes/class-mad4b-scp-content-readiness-alerts.php';
 $m=new ReflectionMethod('MAD4B_SCP_Content_Readiness_Alerts','rule_enabled_for');
+if (PHP_VERSION_ID < 80100) $m->setAccessible(true);
 function ck($v,$label){if(!$v)throw new RuntimeException($label);echo "PASS $label\n";}
 foreach([[],['complete'=>true],['coverage_complete'=>true]] as $scope){
     ck($m->invoke(null,['source'=>'mad4b-dynamic-cost-readiness'],$scope)===false,'generic scan cannot close dynamic cost issue');

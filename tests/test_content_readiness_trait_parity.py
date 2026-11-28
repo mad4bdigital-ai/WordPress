@@ -152,7 +152,10 @@ def main() -> None:
     for fixture in fixtures:
         target = fixture_root / fixture
         assert target.is_file() and not target.is_symlink()
-        subprocess.run(["php", str(target)], cwd=ROOT, check=True, timeout=90)
+        command = ["php", str(target)]
+        if fixture == "content-readiness/dynamic-cost-link-contract.php":
+            command.extend([str(fixture_root.parent), str(ROOT / "wp-content/mu-plugins")])
+        subprocess.run(command, cwd=ROOT, check=True, timeout=90)
     print("CONTENT_READINESS_BYTE_PARITY: PASS exact 2 original traits, 6 pinned successor commits, 900-line budgets, negative cases and 5 runtime fixtures")
 
 if __name__ == "__main__":
