@@ -33,6 +33,25 @@ $GLOBALS['signed']=true;
 ck($c::operational_health()['status']==='good','fresh independent agreement healthy');
 $s=$c::read_status();
 ck(!$s['host_release_authorized']&&!$s['incident_closed']&&!$s['ticket_review_route_available'],'health never confers authority');
+// A fresh snapshot must not contradict its own independent lease readback.
+$baseline=$GLOBALS['obs'];
+foreach(['SIGNED_LEASE_ABSENT','SIGNED_LEASE_EXPIRED_OR_UNADMITTED','WPCLI_READ_FAILED','WPCLI_OUTPUT_INVALID'] as $state){
+    $GLOBALS['obs']=$baseline;
+    $GLOBALS['obs']['wordpress_readback_state']=$state;
+    $GLOBALS['obs']['wordpress_readback_available']=in_array($state,['SIGNED_LEASE_ABSENT','SIGNED_LEASE_EXPIRED_OR_UNADMITTED'],true);
+    ck(!$c::status()['observation']['fresh']&&$c::operational_health()['status']==='critical','admitted flag contradicts '.$state);
+}
+$GLOBALS['obs']=$baseline;
+$GLOBALS['obs']['signed_readiness_admitted']=false;
+ck(!$c::status()['observation']['fresh'],'current lease contradicts unadmitted flag');
+foreach(['SIGNED_LEASE_ABSENT','SIGNED_LEASE_EXPIRED_OR_UNADMITTED'] as $state){
+    $GLOBALS['obs']=$baseline;
+    $GLOBALS['obs']['signed_readiness_admitted']=false;
+    $GLOBALS['obs']['wordpress_readback_state']=$state;
+    $GLOBALS['obs']['state']='NO_CURRENT_SIGNED_READINESS';
+    ck($c::status()['observation']['fresh']&&$c::operational_health()['code']==='ORIGINAL305_SIGNED_READINESS_NOT_ACTIVE','consistent negative telemetry retained '.$state);
+}
+$GLOBALS['obs']=$baseline;
 $GLOBALS['obs']['legacy_hold_present']=true;
 ck($c::operational_health()['code']==='ORIGINAL305_HISTORICAL_HOLD','hold preserved');
 $GLOBALS['obs']['expires_epoch']=time()-1;
