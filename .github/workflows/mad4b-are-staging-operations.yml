@@ -1,4 +1,4 @@
-name: MAD4B ARE Staging Operations Acceptance
+name: MAD4B Company Staging Operations Acceptance
 
 on:
   workflow_dispatch:

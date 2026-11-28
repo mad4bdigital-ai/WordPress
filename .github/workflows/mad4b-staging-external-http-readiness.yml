@@ -1,4 +1,4 @@
-name: MAD4B ETG ARE Staging External HTTP Readiness
+name: MAD4B Company Staging External HTTP Readiness
 
 on:
   pull_request:

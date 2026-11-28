@@ -1,4 +1,4 @@
-name: MAD4B ETG Deployment Readiness
+name: MAD4B Company Staging Deployment Readiness
 
 on:
   pull_request:
@@ -7,13 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       expected_sha:
-        description: Exact repository commit expected to be deployed on ETG Staging
+        description: Exact repository commit expected on the configured Staging target
         required: false
         type: string
   workflow_call:
     inputs:
       expected_sha:
-        description: Exact repository commit expected to be deployed on ETG Staging
+        description: Exact repository commit expected on the configured Staging target
         required: false
         type: string
 
@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   contract:
-    name: ETG deployment gate contract
+    name: Company deployment gate contract
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -52,7 +52,7 @@ jobs:
               'workflow_dispatch:',
               'workflow_call:',
               "if: github.event_name != 'pull_request'",
-              'ETG exact runtime deployment gate',
+              'Company exact runtime deployment gate',
               'build-provenance:source_commit_sha_mismatch',
               'runtime_identity_match',
               'wpml_contract_compatible',
@@ -60,7 +60,7 @@ jobs:
           ]
           for marker in required:
               if marker not in source:
-                  raise SystemExit(f'ETG deployment gate contract missing: {marker}')
+                  raise SystemExit(f'Company deployment gate contract missing: {marker}')
 
           if '\n  push:' in source:
               raise SystemExit('ETG deployment readiness must not run on every master push')
@@ -69,7 +69,7 @@ jobs:
           PY
 
   exact-runtime:
-    name: ETG exact runtime deployment gate
+    name: Company exact runtime deployment gate
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -96,7 +96,7 @@ jobs:
           gh api             -H "Accept: application/vnd.github.raw+json"             "repos/$GITHUB_REPOSITORY/contents/wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt?ref=$EXPECTED_SHA"             > "$out/expected-runtime-build.txt"
           test -s "$out/expected-runtime-build.txt"
 
-      - name: Capture ETG deployment evidence
+      - name: Capture target deployment evidence
         shell: bash
         run: |
           set -euo pipefail
@@ -132,7 +132,7 @@ jobs:
           capture rest-index "$ETG_ORIGIN/wp-json/"
           capture wpml "$ETG_ORIGIN/wp-json/wpml/v1/rest/status"
 
-      - name: Enforce exact ETG deployment readiness
+      - name: Enforce exact target deployment readiness
         shell: bash
         run: |
           set -euo pipefail
@@ -268,7 +268,7 @@ jobs:
               raise SystemExit('ETG deployment readiness blocked: ' + '; '.join(failures))
           PY
 
-      - name: Upload ETG deployment readiness evidence
+      - name: Upload target deployment readiness evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:

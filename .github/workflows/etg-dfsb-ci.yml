@@ -1,4 +1,4 @@
-name: ETG DFSB Operational CI
+name: Dynamic Filter SEO Bridge Operational CI
 
 on:
   pull_request:
@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       certification_reason:
-        description: 'Why this exact ETG source is being re-certified'
+        description: 'Why this exact bridge source is being re-certified'
         required: true
         default: 'manual exact-source recertification'
         type: string
@@ -319,7 +319,7 @@ jobs:
           git diff --check "$MERGE_BASE...HEAD"
           ! find .github -maxdepth 1 -type f \( -name 'etg-op-payload*' -o -name '*payload.part-*' -o -name '*materializer*' -o -name '*probe*' \) -print -quit | grep -q .
 
-      - name: Detect installable ETG source changes
+      - name: Detect installable bridge source changes
         id: etg-installable
         if: github.event_name == 'pull_request'
         shell: bash

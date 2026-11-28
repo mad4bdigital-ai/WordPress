@@ -6,7 +6,7 @@ on:
       - 'tools/check_plugin_site_neutrality.py'
       - 'tools/staging-public-http-smoke.py'
       - 'tests/staging-public-http-contract.py'
-      - '.github/workflows/mad4b-site-neutrality.yml'
+      - '.github/workflows/**'
   workflow_dispatch:
 permissions:
   contents: read

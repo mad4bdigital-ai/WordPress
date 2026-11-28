@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   bounded-readonly-probe:
-    name: ETG and ARE public routes (no mutation / no acceptance)
+    name: Configured company public routes (no mutation / no acceptance)
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
