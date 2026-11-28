@@ -24,10 +24,15 @@ final class MAD4B_Company_Site_Operations_V1 {
     private static $authority_registration=null;
     const CATALOG_ABILITY='mad4b/company-remote-catalog';
     private static $catalog_registration=null;
+    const RECONCILE_ABILITY='mad4b/company-release-reconciliation';
+    private static $reconcile_registration=null;
     public static function registered_read_abilities():array {
         $names=self::registration_matches()?[self::ABILITY]:[];
         if(self::central()&&is_object(self::$catalog_registration)&&function_exists('wp_get_ability')
             &&wp_get_ability(self::CATALOG_ABILITY)===self::$catalog_registration)$names[]=self::CATALOG_ABILITY;
+        if(self::central()&&is_object(self::$reconcile_registration)&&function_exists('wp_get_ability')
+            &&wp_get_ability(self::RECONCILE_ABILITY)===self::$reconcile_registration
+            &&is_callable(['MAD4B_Company_Reconcile_Operation_Readiness_V1','inspect']))$names[]=self::RECONCILE_ABILITY;
         return $names;
     }
     /** Exact-site descriptive snapshot, never an executable dispatcher. */
@@ -276,6 +281,16 @@ final class MAD4B_Company_Site_Operations_V1 {
             'remote_caller_role'=>'owner','production_policy'=>'deny','human_decision_required'=>false];
         return $rows;
     }
+    public static function release_reconciliation_inspection($input=[]){
+        if(!self::authority_read_permission())return self::deny('release_reconciliation_read_denied');
+        if(!is_array($input)||array_diff(array_keys($input),['company','environment','expected_site_uuid'])
+            ||!is_string($input['company']??null)||!is_string($input['environment']??null)
+            ||!is_string($input['expected_site_uuid']??null)||!wp_is_uuid($input['expected_site_uuid']))
+            return self::deny('release_reconciliation_input_invalid');
+        if(!is_callable(['MAD4B_Company_Reconcile_Operation_Readiness_V1','inspect']))
+            return self::deny('release_reconciliation_provider_unavailable');
+        return MAD4B_Company_Reconcile_Operation_Readiness_V1::inspect($input['company'],$input['environment'],$input['expected_site_uuid']);
+    }
     public static function project_remote_catalog($rows){
         if(!is_array($rows))return $rows;
         if(in_array(self::CATALOG_ABILITY,self::registered_read_abilities(),true)&&!isset($rows['company_remote_catalog'])){
@@ -288,6 +303,16 @@ final class MAD4B_Company_Site_Operations_V1 {
                 'authority_surface'=>'mad4b-read','executor'=>'wordpress_native',
                 'remote_mode'=>'exact_site_catalog_receipt_read_only','remote_caller_role'=>'owner',
                 'production_policy'=>'deny','human_decision_required'=>false];
+        }
+        if(in_array(self::RECONCILE_ABILITY,self::registered_read_abilities(),true)&&!array_key_exists('company_release_reconciliation',$rows)){
+            $rows['company_release_reconciliation']=['feature_id'=>'company-release-reconciliation',
+                'capability_tags'=>['company','release','reconciliation','authority','provider','readback'],
+                'provider'=>'mad4b-company-portfolio-manager','registrar_id'=>'mad4b-company-portfolio-manager',
+                'source_plugin'=>'mad4b-company-portfolio-manager','trust_class'=>'informational',
+                'remote_ability'=>self::RECONCILE_ABILITY,'status_ability'=>self::RECONCILE_ABILITY,
+                'local_surface'=>'wp-admin:Company Manager/Start Reconcile','authority_surface'=>'mad4b-read',
+                'executor'=>'wordpress_native','remote_mode'=>'exact_site_original_preflight_read_only',
+                'remote_caller_role'=>'owner','production_policy'=>'deny','human_decision_required'=>false];
         }
         return $rows;
     }
@@ -694,6 +719,23 @@ final class MAD4B_Company_Site_Operations_V1 {
                     'offset'=>['type'=>'integer','minimum'=>0,'maximum'=>2500],'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>100],
                     'expected_evidence_sha256'=>['type'=>'string','pattern'=>'^[a-f0-9]{64}$']],
                     'required'=>['company','environment'],'additionalProperties'=>false],
+                'output_schema'=>['type'=>'object','additionalProperties'=>true],
+                'meta'=>['public'=>false,'show_in_rest'=>false,'mcp'=>['public'=>false,'type'=>'tool','surface'=>'read'],
+                    'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]]
+            ]);
+        }
+        if(function_exists('wp_has_ability')&&!wp_has_ability(self::RECONCILE_ABILITY)
+            &&is_callable(['MAD4B_Company_Reconcile_Operation_Readiness_V1','inspect'])){
+            self::$reconcile_registration=wp_register_ability(self::RECONCILE_ABILITY,[
+                'label'=>'Company Release Reconciliation',
+                'description'=>'Inspect exact-site original readiness, existing delegation reuse, central package integrity and protected release prerequisites. Does not approve or execute.',
+                'category'=>'mad4b-read','permission_callback'=>[__CLASS__,'authority_read_permission'],
+                'execute_callback'=>[__CLASS__,'release_reconciliation_inspection'],
+                'input_schema'=>['type'=>'object','properties'=>[
+                    'company'=>['type'=>'string','maxLength'=>48],
+                    'environment'=>['type'=>'string','enum'=>['staging','production']],
+                    'expected_site_uuid'=>['type'=>'string','format'=>'uuid']],
+                    'required'=>['company','environment','expected_site_uuid'],'additionalProperties'=>false],
                 'output_schema'=>['type'=>'object','additionalProperties'=>true],
                 'meta'=>['public'=>false,'show_in_rest'=>false,'mcp'=>['public'=>false,'type'=>'tool','surface'=>'read'],
                     'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]]

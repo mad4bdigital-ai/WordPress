@@ -138,5 +138,27 @@ $GLOBALS['store']=[$cr];
 $r=$c::catalog_inspection($input);
 $event=array_values(array_filter($r['alert_routes'],static fn($v)=>$v['family']==='readiness_event'))[0];
 ck($event['ability']==='mad4b/readiness-event-observation'&&$event['state']==='ORIGINAL_PROVIDER_REVIEW_ENTRYPOINT'&&!$event['execution_authorized'],'new native event observation discovered');
+$rn=$c::RECONCILE_ABILITY;
+ck(!in_array($rn,$c::registered_read_abilities(),true),'no reconciliation ability without original readiness provider');
+if(true){
+ class MAD4B_Company_Reconcile_Operation_Readiness_V1{
+  static function inspect($company,$env,$uuid){return ['company_code'=>$company,'environment'=>$env,'site_uuid'=>$uuid,'execution_authorized_by_this_report'=>false];}
+ }
+}
+$GLOBALS['abilities'][$rn]=(object)[];
+$c::abilities();
+ck(!in_array($rn,$c::registered_read_abilities(),true),'foreign reconciliation registration rejected');
+unset($GLOBALS['abilities'][$rn]);$c::abilities();
+ck(in_array($rn,FixtureCatalog::names('mad4b-read'),true)&&!in_array($rn,FixtureCatalog::names('mad4b-write'),true),'original reconciliation read surface only');
+$projection=$c::project_remote_catalog([]);
+ck($projection['company_release_reconciliation']['trust_class']==='informational','reconciliation dynamically projected');
+ck($c::project_remote_catalog(['company_release_reconciliation'=>['foreign'=>true]])['company_release_reconciliation']===['foreign'=>true],'existing catalog entry preserved');
+$ri=$input+['expected_site_uuid'=>$cp['site_uuid']];
+MAD4B_SCP_Policy::$allowed=false;
+ck($c::release_reconciliation_inspection($ri) instanceof WP_Error,'reconciliation requires original read permission');
+MAD4B_SCP_Policy::$allowed=true;
+ck($c::release_reconciliation_inspection($input) instanceof WP_Error,'exact site UUID required');
+ck($c::release_reconciliation_inspection($ri+['grant'=>true]) instanceof WP_Error,'reject caller-supplied grant');
+ck($c::release_reconciliation_inspection($ri)===['company_code'=>'fixture-company','environment'=>'production','site_uuid'=>$cp['site_uuid'],'execution_authorized_by_this_report'=>false],'reuse exact original readiness callback');
 MAD4B_Company_Portfolio_Manager_V1::$central=false;
 ck(!$c::registration_matches()&&$c::project_authority_operation([])===[],'central scope retained');
