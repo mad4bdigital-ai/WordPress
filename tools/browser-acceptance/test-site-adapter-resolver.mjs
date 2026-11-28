@@ -232,3 +232,19 @@ for(const forged of [
 ]) assert.throws(()=>assertSiteResultBound(plan,forged),
   /site_browser_(pass_observation_receipt_invalid|result_binding_mismatch)/);
 console.log("MAD4B_SITE_ADAPTER_RESOLVER: PASS");
+
+// All environments share the configured target binding. Production may only
+// use the reviewed passive declarative driver; neither a mismatched origin
+// nor a different MCP resource can receive the configured bearer.
+const { assertConfiguredBrowserTarget } = await import("./site-adapter-resolver.mjs");
+for (const environment of ["local", "development", "staging", "production"]) {
+  const siteOrigin = "https://" + environment + ".example.org";
+  const target = { resource: siteOrigin + "/wp-json/mcp/mad4b-chatgpt", siteOrigin, environment };
+  assert.equal(assertConfiguredBrowserTarget(target), true);
+  assert.equal(assertConfiguredBrowserTarget({ ...target, selection: { siteOrigin, siteProviderContract: "mad4b.capability-browser-provider.v1" } }), true);
+  assert.throws(() => assertConfiguredBrowserTarget({ ...target, resource: "https://foreign.example.org/wp-json/mcp/mad4b-chatgpt" }), /target_resource_mismatch/);
+  assert.throws(() => assertConfiguredBrowserTarget({ ...target, selection: { siteOrigin: "https://foreign.example.org" } }), /target_origin_mismatch/);
+  if (environment === "production")
+    assert.throws(() => assertConfiguredBrowserTarget({ ...target, selection: { siteOrigin, siteProviderContract: "etg.dfsb.browser-acceptance-provider.v2" } }), /production_passive_driver_required/);
+}
+console.log("ENVIRONMENT_BROWSER_TARGET: PASS");

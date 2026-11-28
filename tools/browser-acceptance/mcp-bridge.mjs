@@ -28,6 +28,7 @@ async function postRpc({ resource, accessToken, sessionId = "", payload, fetchIm
 
   const response = await fetchImpl(resource, {
     method: "POST",
+    redirect: "error",
     headers,
     body: JSON.stringify(payload)
   });

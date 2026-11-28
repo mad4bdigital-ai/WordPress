@@ -86,6 +86,7 @@ const session = await createMad4bMcpSession({
 });
 assert.equal(session.sessionId, "session-123");
 assert.equal(calls[0].options.headers.Authorization, "Bearer short-lived-token");
+assert.equal(calls[0].options.redirect, "error");
 assert.equal(calls[2].options.headers["Mcp-Session-Id"], "session-123");
 
 const livePlan = await requestBrowserPlan(session, { providerId: "etg-dfsb", profileId: "tours" });
