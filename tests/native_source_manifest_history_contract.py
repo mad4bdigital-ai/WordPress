@@ -71,7 +71,33 @@ def check_current_source_and_historical_fixture(check, candidate: dict) -> None:
         {name for name in v8_deps if v8_deps[name] != v9_deps[name]},
         {"company-code-release-v1/company_code_release.py"},
     )
-    current = json.loads((V9.parent / "manifest.v12.CANDIDATE.json").read_text())
+    # V12 remains historical; V13 is the jointly reviewed dependency-only
+    # successor, not an enrolled manifest. Check the exact predecessor and
+    # successor bytes and the scoped transition before accepting current pins.
+    v12_path = V9.parent / "manifest.v12.CANDIDATE.json"
+    v13_path = V9.parent / "manifest.v13.CANDIDATE.json"
+    receipt = json.loads((OPS / "dynamic-operation-registry-v1/joint-source-candidate-v11-v13.json").read_bytes())
+    check.assertTrue(receipt["source_only"])
+    for key in ("authorizing", "registry_changed", "deployment_authorized", "installed_by_first_party"):
+        check.assertFalse(receipt[key])
+    transition = next(row for row in receipt["provider_transitions"] if row["operation"] == "host.source.release")
+    check.assertEqual((transition["previous_version"], transition["candidate_version"]), (12, 13))
+    check.assertEqual(sha256(v12_path.read_bytes()), transition["previous_manifest_sha256"])
+    check.assertEqual(sha256(v13_path.read_bytes()), transition["candidate_manifest_sha256"])
+    v12, current = (json.loads(path.read_bytes()) for path in (v12_path, v13_path))
+    check.assertEqual((v12["version"], current["version"]), (12, 13))
+    check.assertEqual(
+        {k: v for k, v in v12.items() if k not in ("version", "dependencies")},
+        {k: v for k, v in current.items() if k not in ("version", "dependencies")},
+    )
+    old_pins = {row["path"]: row["sha256"] for row in v12["dependencies"]}
+    new_pins = {row["path"]: row["sha256"] for row in current["dependencies"]}
+    check.assertEqual(set(old_pins), set(new_pins))
+    check.assertEqual(
+        {name for name in old_pins if old_pins[name] != new_pins[name]},
+        {"company-code-release-v1/company_code_release.py",
+         "native-source-publisher-v1/native_host_source_ownership.py"},
+    )
     current_pins = {row["path"]: row["sha256"] for row in current["dependencies"]}
     check.assertEqual(cur["native-source-publisher-v1/native_source_publisher.py"],
                       current_pins["native-source-publisher-v1/native_source_publisher.py"])
