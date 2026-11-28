@@ -52,23 +52,30 @@ final class MAD4B_SCP_Package_Route_Resolver {
         );
     }
 
+    /** Shared source-selection observation, not immutable source proof. */
+    public static function source_selection($request):array {
+        $source='unobserved';$reference='';$selection_valid=false;
+        $selector='MAD4B_Release_Source_Admission';
+        if(is_callable([$selector,'validate_selection']) && is_array($request)
+            && ($request['contract']??'')==='mad4b.release-source-request.v1'
+            && ($request['authorizing']??null)===false
+            && is_string($request['type']??null) && is_string($request['reference']??null)) {
+            $valid=$selector::validate_selection($request['type'],$request['reference']);
+            if(is_array($valid)) {
+                $source=$valid['type'];$reference=$valid['reference'];$selection_valid=true;
+            }
+        }
+        return ['kind'=>$source,'reference'=>$reference,'selection_valid'=>$selection_valid];
+    }
+
     /** Observe source selection separately from installed provider capabilities.
      * No route switching, certificate substitution or write admission occurs here.
      */
     public static function release_dimensions($environment):array {
-        $source='unobserved';$reference='';$selection_valid=false;
         $selector='MAD4B_Release_Source_Admission';
-        if(is_callable([$selector,'request']) && is_callable([$selector,'validate_selection'])) {
-            $request=$selector::request();
-            if(is_array($request) && ($request['contract']??'')==='mad4b.release-source-request.v1'
-                && ($request['authorizing']??null)===false
-                && is_string($request['type']??null) && is_string($request['reference']??null)) {
-                $valid=$selector::validate_selection($request['type'],$request['reference']);
-                if(is_array($valid)) {
-                    $source=$valid['type'];$reference=$valid['reference'];$selection_valid=true;
-                }
-            }
-        }
+        $request=is_callable([$selector,'request'])?$selector::request():null;
+        $selection=self::source_selection($request);
+        $source=$selection['kind'];$reference=$selection['reference'];$selection_valid=$selection['selection_valid'];
         // Reuse the existing request-bound Host observation, not a caller SHA.
         // A pinned comparison remains nonauthorizing even when both hashes match.
         $local_observation=null;

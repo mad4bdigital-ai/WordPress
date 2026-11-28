@@ -88,6 +88,32 @@ expect_build( $full['build_route_preferred'] === 'external_trusted_runner' &&
     $full['mcp_execution_available'] === false,
     'Independent native test execution still requires external runner' );
 
+/* Actual central selection must constrain native build preference. */
+class BuildSourceFixture {
+    public static $kind='local_integration';
+    public static $reference='fixture/main';
+    public static function request(){return array('contract'=>'mad4b.release-source-request.v1','authorizing'=>false,'type'=>self::$kind,'reference'=>self::$reference);}
+    public static function validate_selection($kind,$ref){return in_array($kind,array('local_integration','github_master','live_toursdev'),true)?array('type'=>$kind,'reference'=>$ref):false;}
+}
+class_alias('BuildSourceFixture','MAD4B_Release_Source_Admission');
+$selected=$class::plan(array('expected_head'=>$sha,'profile'=>'build-only'));
+expect_build($selected['build_route_preferred']==='external_trusted_runner' && !$selected['native_source_compatible'] &&
+    !$selected['mcp_execution_available'] && !$selected['release_certified'],'local selection must not choose GitHub builder');
+expect_build($class::discover()['source_only_build_route']==='external_trusted_runner','discovery matches local plan');
+BuildSourceFixture::$reference='fixture/other';
+$changed_source=$class::plan(array('expected_head'=>$sha,'profile'=>'build-only'));
+expect_build($changed_source['plan_sha256']!==$selected['plan_sha256'],'selected reference change invalidates plan');
+BuildSourceFixture::$kind='live_toursdev';BuildSourceFixture::$reference='';
+expect_build(!$class::plan(array('expected_head'=>$sha))['native_source_compatible'],'live source not compatible with GitHub builder');
+BuildSourceFixture::$kind='unknown';
+expect_build(!$class::plan(array('expected_head'=>$sha))['native_source_compatible'],'invalid selection cannot choose native builder');
+BuildSourceFixture::$kind='github_master';
+$github=$class::plan(array('expected_head'=>$sha,'profile'=>'build-only'));
+expect_build($github['native_source_compatible'] && $github['build_route_preferred']==='wordpress_native_bounded_build_only'
+    && !$github['release_certified'] && !$github['production_authorized'],'explicit GitHub selection preserves original route without authority');
+expect_build($github['plan_sha256']!==$selected['plan_sha256'],'source kind bound in plan hash');
+echo "PASS: source-compatible standalone build routing and exact selection binding\n";
+
 /* Real Ed25519 verification: synthetic Staging lease, no WordPress mutation. */
 if (!function_exists('sodium_crypto_sign_keypair')) {
     fwrite(STDERR, "BLOCKED: sodium extension required for signed build receipt tests\n");
