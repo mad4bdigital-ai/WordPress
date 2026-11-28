@@ -14,6 +14,9 @@ on:
       - 'wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/fluent-native-abilities-lifecycle-runtime.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/readiness-event-observation-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-event-automation.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/provider-readiness-owned-catalog-runtime.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/native-host-source-legacy-review-runtime.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php'
@@ -70,6 +73,7 @@ jobs:
         run: |
           php wp-content/plugins/mad4b-site-control-plane/tests/fluent-native-abilities-lifecycle-runtime.php
           php wp-content/plugins/mad4b-site-control-plane/tests/readiness-event-observation-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php
           php wp-content/plugins/mad4b-site-control-plane/tests/provider-readiness-owned-catalog-runtime.php
           php wp-content/plugins/mad4b-site-control-plane/tests/native-host-source-legacy-review-runtime.php
           php wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php
