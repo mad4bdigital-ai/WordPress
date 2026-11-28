@@ -41,10 +41,7 @@ final class MAD4B_Universal_Media_Apply_V1 {
    'term_registered_composite'=>['MAD4B_Composite_Media_Adapter_V1','run'],
   ];
   if(isset($builtins['licensed_tour_source_image']))$owners['licensed_tour_source_image']=['MAD4B_Licensed_Media_Source_V1','run'];
-  $bound=false;
-  if(class_exists('MAD4B_SCP_Host_Agent_Bridge',false)&&is_callable(['MAD4B_SCP_Host_Agent_Bridge','binding_ready'])){
-   try{$bound=MAD4B_SCP_Host_Agent_Bridge::binding_ready()===true;}catch(Throwable $e){}
-  }
+  $bound=self::signed_transport_binding_observed();
   foreach($all as $name=>&$row){
    if(!is_array($row))continue;
    $owner=$owners[$name]??null;
@@ -152,8 +149,18 @@ final class MAD4B_Universal_Media_Apply_V1 {
  private static function approval_key(array $asset):string {
   return self::REVIEW_OPTION.hash('sha256',wp_json_encode($asset,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
  }
+ /** Observe the original transport binding; never grant an active request. */
+ public static function signed_transport_binding_observed():bool {
+  if(!class_exists('MAD4B_SCP_Host_Agent_Bridge',false)||!is_callable(['MAD4B_SCP_Host_Agent_Bridge','binding_ready']))return false;
+  try{return MAD4B_SCP_Host_Agent_Bridge::binding_ready()===true;}catch(Throwable $e){return false;}
+ }
+ /** Recheck the original request proof on each call; no fallback actor. */
+ public static function signed_transport_request_active():bool {
+  if(!class_exists('MAD4B_SCP_Host_Agent_Bridge',false)||!is_callable(['MAD4B_SCP_Host_Agent_Bridge','active']))return false;
+  try{return MAD4B_SCP_Host_Agent_Bridge::active()===true;}catch(Throwable $e){return false;}
+ }
  private static function signed_ai():array|WP_Error {
-  if(!class_exists('MAD4B_SCP_Host_Agent_Bridge',false)||!MAD4B_SCP_Host_Agent_Bridge::active())
+  if(!self::signed_transport_request_active())
    return self::err('mad4b_media_signed_host_required');
   $policy=class_exists('MAD4B_SCP_Context_Authority',false)
       ?MAD4B_SCP_Context_Authority::ai_review_policy_status():[];
@@ -526,7 +533,7 @@ final class MAD4B_Universal_Media_Apply_V1 {
       'execution_authorized'=>false];
    }
    if((int)($payload['canonical_post_id']??0)!==$id||($payload['action']??'')!==$action)return self::err('mad4b_unified_media_payload_target_mismatch');
-   if(!class_exists('MAD4B_SCP_Host_Agent_Bridge',false)||!MAD4B_SCP_Host_Agent_Bridge::active())return self::err('mad4b_unified_media_signed_host_required');
+   if(!self::signed_transport_request_active())return self::err('mad4b_unified_media_signed_host_required');
    return MAD4B_Tour_Media_Association_V1::execute($payload);
   }
   // Custom JetEngine storage adapters are registered by exact name but
@@ -545,9 +552,8 @@ final class MAD4B_Universal_Media_Apply_V1 {
 add_filter('mad4b/term_media/signed_transport_registered',static function($ready){
  if($ready)return true;
  if(!class_exists('MAD4B_Licensed_Term_Media_Apply_V1',false)
-  ||!class_exists('MAD4B_SCP_Host_Agent_Bridge',false)
   ||!class_exists('MAD4B_SCP_Context_Authority',false)
-  ||!MAD4B_SCP_Host_Agent_Bridge::binding_ready())return false;
+  ||!MAD4B_Universal_Media_Apply_V1::signed_transport_binding_observed())return false;
  $review=MAD4B_SCP_Context_Authority::ai_review_policy_status();
  return is_array($review)&&($review['ready']??false)===true
    &&($review['mode']??'')==='ai_only';

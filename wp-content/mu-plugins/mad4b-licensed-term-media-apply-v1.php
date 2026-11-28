@@ -47,7 +47,7 @@ final class MAD4B_Licensed_Term_Media_Apply_V1 {
    'write_executed'=>false,'human_approval_verified'=>false,'execution_requires_signed_host_operation'=>true];
  }
  public static function execute(array $request):array|WP_Error {
-  if(!class_exists('MAD4B_SCP_Host_Agent_Bridge',false)||!MAD4B_SCP_Host_Agent_Bridge::active())return self::fail('licensed_term_media_signed_host_required');
+  if(!class_exists('MAD4B_Universal_Media_Apply_V1',false)||!is_callable(['MAD4B_Universal_Media_Apply_V1','signed_transport_request_active'])||!MAD4B_Universal_Media_Apply_V1::signed_transport_request_active())return self::fail('licensed_term_media_signed_host_required');
   $v=self::validate($request);if(is_wp_error($v))return $v;
   // This method MUST NOT be exposed through generic REST, an unauthenticated
   // AJAX handler, or a user-controllable WP-CLI entrypoint.

@@ -70,7 +70,7 @@ final class MAD4B_Tour_Media_Association_V1 {
             'write_executed'=>false,'rights_verified'=>false];
     }
     public static function execute(array $body){
-        if(!class_exists('MAD4B_SCP_Host_Agent_Bridge',false)||!MAD4B_SCP_Host_Agent_Bridge::active())return self::error('mad4b_media_associate_signed_host_required');
+        if(!class_exists('MAD4B_Universal_Media_Apply_V1',false)||!is_callable(['MAD4B_Universal_Media_Apply_V1','signed_transport_request_active'])||!MAD4B_Universal_Media_Apply_V1::signed_transport_request_active())return self::error('mad4b_media_associate_signed_host_required');
         $keys=array_keys($body);sort($keys);
         $required=['contract','site_uuid','canonical_post_id','expected_state_sha256','action','items','review'];sort($required);
         if($keys!==$required||($body['contract']??'')!==self::CONTRACT)return self::error('mad4b_media_associate_invalid_schema');

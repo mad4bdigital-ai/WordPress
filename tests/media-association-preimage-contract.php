@@ -16,6 +16,8 @@ function add_post_meta($id,$key,$value,$unique=false){if(!$unique||$GLOBALS['row
 function delete_post_meta($id,$key,$prev=''){if($GLOBALS['rows']!==[$prev])return false;$GLOBALS['rows']=[];return true;}
 function check($v,$label){if(!$v)throw new RuntimeException($label);echo 'PASS '.$label.PHP_EOL;}
 $prefix=($argv[1]??'')==='overlay'?'ops/site-company-overlays/wayfatours/media-runtime/':'';
+function add_filter(...$a){}
+require dirname(__DIR__).'/'.$prefix.'wp-content/mu-plugins/mad4b-unified-media-apply.php';
 require dirname(__DIR__).'/'.$prefix.'wp-content/mu-plugins/mad4b-media-association-v1.php';
 $c=MAD4B_Tour_Media_Association_V1::class;
 $GLOBALS['files']=[];$items=[];

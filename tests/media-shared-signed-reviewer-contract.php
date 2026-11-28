@@ -11,7 +11,7 @@ $c=MAD4B_Universal_Media_Apply_V1::class;$m=new ReflectionMethod(MAD4B_Composite
 ck($c::signed_media_reviewer()->code==='mad4b_media_signed_host_required','missing signed provider denied');
 ck($m->invoke(null)->code==='mad4b_composite_signed_host_required','composite missing provider denied');
 if(true){class MAD4B_SCP_Context_Authority{static $p=[];static function ai_review_policy_status(){return self::$p;}}}
-if(true){class MAD4B_SCP_Host_Agent_Bridge{static $active=false,$agent=[],$site=[];static function active(){return self::$active;}static function agent(){return self::$agent;}static function site(){return self::$site;}}}
+if(true){class MAD4B_SCP_Host_Agent_Bridge{static $active=false,$agent=[],$site=[],$bound=true,$throws=false;static function binding_ready(){return self::$bound;}static function active(){if(self::$throws)throw new RuntimeException('fixture');return self::$active;}static function agent(){return self::$agent;}static function site(){return self::$site;}}}
 $h=MAD4B_SCP_Host_Agent_Bridge::class;$p=MAD4B_SCP_Context_Authority::class;
 $h::$active=true;$h::$agent=['public_id'=>'agent'];$h::$site=['site_uuid'=>'site'];$p::$p=['ready'=>true,'mode'=>'ai_only','ai_agent_public_id'=>'agent'];
 $r=$c::signed_media_reviewer();$a=$m->invoke(null);
@@ -29,3 +29,8 @@ $h::$agent=['public_id'=>'agent'];$p::$p['ai_agent_public_id']='agent';$h::$site
 ck(is_wp_error($c::signed_media_reviewer())&&is_wp_error($m->invoke(null)),'missing site denied');
 $h::$site=['site_uuid'=>'site'];$h::$active=false;
 ck($c::signed_media_reviewer()->code==='mad4b_media_signed_host_required'&&$m->invoke(null)->code==='mad4b_composite_signed_host_required','request revocation rechecked');
+
+ck($c::signed_transport_binding_observed()&&!$c::signed_transport_request_active(),'binding never implies active request');
+$h::$active=true;ck($c::signed_transport_request_active(),'original active request observed');
+$h::$throws=true;ck(!$c::signed_transport_request_active(),'provider exception fails closed');
+$h::$throws=false;$h::$active=false;$h::$bound=false;ck(!$c::signed_transport_binding_observed()&&!$c::signed_transport_request_active(),'revoked binding and inactive request remain separate');
