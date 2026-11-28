@@ -32,8 +32,16 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 
 	public function put( $key, $value, $ttl, $minimum_expires = 0 ) {
 		$ttl = max( 1, (int) $ttl );
-		$expires = max( time() + $ttl, max( 0, (int) $minimum_expires ) );
-		$this->pending[ (string) $key ] = array( 'value'=>$value, 'expires'=>$expires );
+		$minimum_expires = max( 0, (int) $minimum_expires );
+		$now = time();
+		$expires = max( $now + $ttl, $minimum_expires );
+		$reuse_floor = max( $now + (int) floor( $ttl / 2 ), $minimum_expires );
+		$key = (string) $key;
+		if ( isset( $this->pending[ $key ] ) && $this->pending[ $key ]['value'] === $value ) {
+			$expires = max( $expires, $this->pending[ $key ]['expires'] );
+			$reuse_floor = max( $reuse_floor, $this->pending[ $key ]['reuse_floor'] ?? 0 );
+		}
+		$this->pending[ $key ] = array( 'value'=>$value, 'expires'=>$expires, 'reuse_floor'=>$reuse_floor );
 	}
 
 	public function replace_directory( array $entries ) {
@@ -208,7 +216,15 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 				if ( ! hash_equals( $payload_sha, (string)$existing['payload_sha256'] ) || ! hash_equals( $wire_generation, (string)$existing['wire_generation'] ) || $bytes !== (int)$existing['payload_bytes'] ) {
 					throw new RuntimeException( 'catalog_table_object_collision' );
 				}
-				$directory[ self::key_sha( $key ) ] = array( 'object_sha256'=>$object_sha, 'expires'=>$expires );
+				$key_sha = self::key_sha( $key );
+				// Same lease-reuse contract as the options store. Evaluate under
+				// the scope head lock; shadow replacement must preserve exact expiry.
+				if ( ! $this->replace && isset( $entry['reuse_floor'], $directory[ $key_sha ] )
+					&& hash_equals( $directory[ $key_sha ]['object_sha256'], $object_sha ) ) {
+					if ( $directory[ $key_sha ]['expires'] >= (int) $entry['reuse_floor'] ) continue;
+					$expires = max( $expires, $directory[ $key_sha ]['expires'] );
+				}
+				$directory[ $key_sha ] = array( 'object_sha256'=>$object_sha, 'expires'=>$expires );
 				++$this->metrics['writes'];
 			}
 			ksort( $directory, SORT_STRING );

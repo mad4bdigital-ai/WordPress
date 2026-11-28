@@ -92,6 +92,34 @@ $check(
 wp_cache_delete( MAD4B_SCP_Catalog_Object_Store::DIRECTORY, 'options' );
 wp_cache_delete( 'notoptions', 'options' );
 
+// Reusing a valid identical lease must keep immutable generation and fence.
+$lease_scope = hash( 'sha256', wp_generate_uuid4() );
+$lease_store = new MAD4B_SCP_Catalog_Table_Backend( $lease_scope );
+$lease_value = array( 'fixture'=>'lease-reuse' );
+try {
+	$lease_store->put( 'lease', $lease_value, 3600 );
+	$first = $lease_store->flush();
+	$check( ! is_wp_error( $first ), 'Initial lease publication failed.', $first );
+	$expiry = $lease_store->expires( 'lease' );
+	$lease_store->put( 'lease', $lease_value, 5400 );
+	$second = $lease_store->flush();
+	$check( ! is_wp_error( $second ) && $first['generation_id'] === $second['generation_id'] && (int)$first['fencing_token'] === (int)$second['fencing_token'] && $expiry === $lease_store->expires( 'lease' ), 'Identical valid lease created a new generation.', $second );
+	$minimum = $expiry + 7200;
+	$lease_store->put( 'lease', $lease_value, 3600, $minimum );
+	$third = $lease_store->flush();
+	$check( ! is_wp_error( $third ) && $third['generation_id'] !== $second['generation_id'] && $lease_store->expires( 'lease' ) >= $minimum, 'Explicit minimum expiry was not honored.', $third );
+	$lease_store->put( 'lease', array( 'fixture'=>'changed' ), 3600 );
+	$fourth = $lease_store->flush();
+	$check( ! is_wp_error( $fourth ) && $fourth['generation_id'] !== $third['generation_id'], 'Changed payload failed to advance generation.', $fourth );
+	$exact_expiry = time() + 1234;
+	$lease_store->replace_directory( array( 'lease'=>array( 'value'=>array( 'fixture'=>'changed' ), 'expires'=>$exact_expiry ) ) );
+	$shadow = $lease_store->flush();
+	$check( ! is_wp_error( $shadow ) && $lease_store->expires( 'lease' ) === $exact_expiry, 'Shadow replacement did not preserve exact expiry.', $shadow );
+} finally {
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t['catalog_generations']} WHERE storage_scope_sha256=%s", $lease_scope ) );
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$t['catalog_heads']} WHERE storage_scope_sha256=%s", $lease_scope ) );
+}
+
 // Disposable fixture: more than one GC batch; preserve current, previous and future rows.
 $gc_scope = hash( 'sha256', wp_generate_uuid4() );
 $gc_current = hash( 'sha256', $gc_scope . '|current' );
