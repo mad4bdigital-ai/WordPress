@@ -33,6 +33,10 @@ def observe():
         raise read.SourceReadError('repository_policy_mismatch')
     identity,files,_=pre.source_identity('local_integration',ref,repo,policy,Path(config['toursdev']))
     head=identity['immutable_git_sha']
+    if request.get('purpose')=='local_technical_review':
+        target=request.get('target_commit')
+        if not isinstance(target,str) or not read.SHA.fullmatch(target) or target!=head:
+            raise read.SourceReadError('local_update_target_changed_new_request_required')
     # Use the sanitized Git reader as an independent confirmation.
     current=read.git(repo,'rev-parse','--verify','refs/heads/'+ref+'^{commit}').decode().strip()
     if current!=head or not read.SHA.fullmatch(head):

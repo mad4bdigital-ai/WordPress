@@ -64,3 +64,16 @@ $v=$c::validate_release_versions($bad,$req,$sha,$now);
 ck($v['source_versions']['control_plane']==='0.4.130'&&$v['candidate']['state']==='NO_VERIFIED_BUILD_FOR_SELECTED_COMMIT','old build cannot hide current source version');
 ck(!$c::validate_release_versions($rv,$req,$sha,$now+661)['source_versions'],'expired version evidence denied');
 $bad=$rv;$bad['authorizing']=true;ck(!$c::validate_release_versions($bad,$req,$sha,$now)['source_versions'],'authorizing observation denied');
+
+$obs=['state'=>'CURRENT_SOURCE_REPORT','current_head'=>$sha,'authorizing'=>false];
+$prepare=$c::local_update_request($selection,$next,$obs);
+ck($prepare['purpose']==='local_technical_review'&&$prepare['target_commit']===$sha&&!$prepare['authorizing'],'exact nonauthorizing local update intent');
+ck($c::local_update_request($prepare,$next,$obs)===$prepare,'duplicate update intent is idempotent');
+ck(is_wp_error($c::local_update_request($selection,$next,['state'=>'AWAITING_CURRENT_SOURCE_OBSERVATION'])),'missing live observation cannot create update intent');
+ck(is_wp_error($c::local_update_request($selection,array_replace($next,['reference'=>'fix/other']),$obs)),'different branch requires separate selection');
+ck($c::local_update_status($prepare,'',[])['state']==='AWAITING_CURRENT_SOURCE_OBSERVATION','unavailable current head never inherits report');
+ck($c::local_update_status($prepare,str_repeat('c',40),[])['state']==='SOURCE_CHANGED_NEW_REQUEST_REQUIRED','changed head never rebinds update intent');
+$u=$c::local_update_status($prepare,$sha,[]);
+ck($u['state']==='AWAITING_EXACT_BUILD'&&!$u['execution_dispatched']&&!$u['release_certified'],'local intent awaits exact build without dispatch');
+$u=$c::local_update_status($prepare,$sha,['state'=>'VERIFIED_UNSIGNED_BUILD','source_commit'=>$sha]);
+ck($u['state']==='AWAITING_TECHNICAL_QUALIFICATION'&&!$u['authorizing'],'unsigned build not qualified');

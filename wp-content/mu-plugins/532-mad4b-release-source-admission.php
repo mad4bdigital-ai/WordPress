@@ -68,6 +68,39 @@ final class MAD4B_Release_Source_Admission {
             return self::validate_selection($kind,$ref.'@'.$commit);
         return new WP_Error('mad4b_release_source_mode_invalid','Choose a branch and an exact 40-character commit for pinned comparison.');
     }
+    /** Exact local update preparation intent, not an execution or install grant. */
+    public static function local_update_request($current,$next,$observation) {
+        if(($current['type']??'')!=='local_integration'||($next['type']??'')!=='local_integration'
+           ||($current['reference']??null)!==($next['reference']??null)
+           ||strpos((string)($next['reference']??''),'@')!==false
+           ||($current['authorizing']??null)!==false||($next['authorizing']??null)!==false
+           ||!in_array($observation['state']??'',array('CURRENT_SOURCE_REPORT','SOURCE_PREFLIGHT_REFRESH_REQUIRED'),true)
+           ||($observation['authorizing']??null)!==false
+           ||!preg_match('/^[a-f0-9]{40}$/D',(string)($observation['current_head']??'')))
+            return new WP_Error('mad4b_local_update_current_source_required','Select the local branch and refresh its current source observation first.');
+        foreach(array('site_uuid','profile_digest','requested_by','contract') as $key)
+            if(!isset($current[$key],$next[$key])||$current[$key]!==$next[$key])
+                return new WP_Error('mad4b_local_update_identity_changed','Source request identity changed.');
+        $next['purpose']='local_technical_review';
+        $next['target_commit']=$observation['current_head'];
+        if(($current['purpose']??'')===$next['purpose']&&($current['target_commit']??'')===$next['target_commit'])
+            return $current;
+        return $next;
+    }
+    public static function local_update_status($req,$head,$candidate) {
+        $out=array('state'=>'NOT_REQUESTED','target_commit'=>'','mode'=>'local_native_tests',
+            'github_pr_required_for_local_tests'=>false,'deployment_mode'=>'on_demand',
+            'execution_dispatched'=>false,'release_certified'=>false,'authorizing'=>false);
+        if(($req['purpose']??'')!=='local_technical_review'||($req['type']??'')!=='local_integration'
+            ||($req['authorizing']??null)!==false||strpos((string)($req['reference']??''),'@')!==false
+            ||!preg_match('/^[a-f0-9]{40}$/D',(string)($req['target_commit']??'')))return $out;
+        $out['target_commit']=$req['target_commit'];
+        $out['state']=!$head?'AWAITING_CURRENT_SOURCE_OBSERVATION':
+            ($head!==$out['target_commit']?'SOURCE_CHANGED_NEW_REQUEST_REQUIRED':
+            ((($candidate['state']??'')==='VERIFIED_UNSIGNED_BUILD'&&($candidate['source_commit']??'')===$head)
+                ?'AWAITING_TECHNICAL_QUALIFICATION':'AWAITING_EXACT_BUILD'));
+        return $out;
+    }
     public static function handle_request() {
         if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||!self::can_read() || !current_user_can('update_plugins')
            || !class_exists('MAD4B_SCP_Site_Profile')
@@ -92,7 +125,10 @@ final class MAD4B_Release_Source_Admission {
         $v['authorizing']=false;
         $current=self::request();
         $refresh=isset($_POST['refresh_preflight']) && $_POST['refresh_preflight']==='1';
-        $next=self::selection_request($current,$v,$refresh);
+        $prepare=isset($_POST['request_local_update']) && $_POST['request_local_update']==='1';
+        $next=$prepare?self::local_update_request($current,$v,self::dynamic_source_status()):
+            self::selection_request($current,$v,$refresh);
+        if(is_wp_error($next))wp_die(esc_html($next->get_error_message()),'',array('response'=>409));
         if($next!==$current)update_option(self::OPTION,$next,false);
         wp_safe_redirect(admin_url('admin.php?page=mad4b-runtime-components&tab=maintenance#mad4b-release-source-selector'));
         exit;
@@ -533,12 +569,14 @@ final class MAD4B_Release_Source_Admission {
             $conflicts=$h['conflicts']??null;$ready=!empty($signed['preflight_ready']);
             $blockers=$signed['blockers']??array();
         }
+        $versions=self::release_versions($r,$head);
         return array('contract'=>'mad4b.release-source-presentation.v1','source_type'=>$type,
             'source_reference'=>$ref,'current_head'=>$head,'report_source_sha'=>$report,
             'source_state'=>$state,'host_reconciliation'=>$host,'conflicts'=>$conflicts,
             'signed_current_preflight'=>$ready,'blockers'=>$blockers,
             'authorizing'=>false,'observation_only'=>true,'branch_catalog'=>self::local_branch_catalog(),
-            'last_report'=>self::last_report(),'release_versions'=>self::release_versions($r,$head),
+            'last_report'=>self::last_report(),'release_versions'=>$versions,
+            'local_update'=>self::local_update_status($r,$head,$versions['candidate']),
             'incremental_review'=>self::component_observation('incremental',$r,$head),
             'component_review'=>self::component_observation('reconciliation',$r,$head,$conflicts,self::host_report_status()['plan_sha']??''));
     }
@@ -580,6 +618,8 @@ final class MAD4B_Release_Source_Admission {
         foreach($catalog['branches'] as $branch)echo '<option value="'.esc_attr($branch['reference']).'" data-head="'.esc_attr($branch['head']).'" label="'.esc_attr(substr($branch['head'],0,10)).'"></option>';
         echo '</datalist><p class="description" data-source-branch-feedback>'.esc_html($catalog['state']==='CURRENT_BRANCH_CATALOG'?count($catalog['branches']).' local branches discovered.':'Branch discovery unavailable; enter an exact branch manually.').'</p>';
         if(current_user_can('update_plugins'))echo '<button type="submit" class="button button-primary">Select source</button> <button type="submit" name="refresh_preflight" value="1" class="button button-secondary">Request fresh reconciliation</button>';
+        if(current_user_can('update_plugins')&&$type==='local_integration'&&!$pinned)
+            echo '<button type="submit" name="request_local_update" value="1" class="button button-secondary">Request local update preparation</button><p class="description">Records an exact source request for local tests; does not dispatch a build or authorize installation.</p>';
         echo '</form>';
         $view=self::presentation_status();
         echo '<div data-mad4b-source-status data-url="'.esc_url(rest_url('mad4b-source-preflight/v1/status')).'" data-nonce="'.esc_attr(wp_create_nonce('wp_rest')).'">';
@@ -596,6 +636,9 @@ final class MAD4B_Release_Source_Admission {
         self::status_field('Selected source Company Manager version','source_company_manager_version',$versions['source_versions']['company_manager']??'Unavailable');
         $candidate=$versions['candidate'];
         self::status_field('Selected source built candidate (not certified)','candidate_version',($candidate['state']==='VERIFIED_UNSIGNED_BUILD')?$candidate['version'].' · '.$candidate['state']:'No verified build for selected commit');
+        self::status_field('Local technical update request','local_update_state',$view['local_update']['state']);
+        self::status_field('Update request commit','local_update_commit',$view['local_update']['target_commit']?:'Not requested');
+        self::status_field('Technical review policy','local_update_policy','Local native tests; on-demand deployment under original admission');
         self::status_field('Last recorded report','last_report',self::last_report_text($view['last_report']));
         self::status_field('Source synchronization','source_state',$view['source_state']);
         self::status_field('Host reconciliation','host_reconciliation',$view['host_reconciliation']);
@@ -606,7 +649,7 @@ final class MAD4B_Release_Source_Admission {
         self::status_field('Current site differences by component','reconciliation_components',self::component_text($view['component_review']));
 
         echo '<p><button type="button" class="button button-secondary" data-source-refresh>Refresh status</button> <span role="status" aria-live="polite" data-source-feedback>Status display refreshes while this page is visible; Host evidence is refreshed separately.</span></p></div>';
-        wp_enqueue_script('mad4b-source-preflight-ui',plugin_dir_url(__FILE__).'mad4b-source-preflight-ui.js',array(),'1.1.4',true);
+        wp_enqueue_script('mad4b-source-preflight-ui',plugin_dir_url(__FILE__).'mad4b-source-preflight-ui.js',array(),'1.1.5',true);
         echo '<p><em>This screen does not approve or execute a release. Original signed package, owner, grant and rollback gates remain mandatory.</em></p></section>';
     }
 }

@@ -56,6 +56,9 @@
             candidate_version: view.release_versions?.candidate?.state === 'VERIFIED_UNSIGNED_BUILD' &&
                 view.release_versions.candidate.source_commit === view.current_head ?
                 view.release_versions.candidate.version + ' · VERIFIED_UNSIGNED_BUILD' : 'No verified build for selected commit',
+            local_update_state: view.local_update?.authorizing === false && view.local_update?.execution_dispatched === false &&
+                ['NOT_REQUESTED','AWAITING_CURRENT_SOURCE_OBSERVATION','SOURCE_CHANGED_NEW_REQUEST_REQUIRED','AWAITING_EXACT_BUILD','AWAITING_TECHNICAL_QUALIFICATION'].includes(view.local_update.state) ? view.local_update.state : 'Unavailable',
+            local_update_commit: view.local_update?.authorizing === false && /^[a-f0-9]{40}$/.test(view.local_update.target_commit) ? view.local_update.target_commit : 'Not requested',
             source_state: view.source_state,
             host_reconciliation: view.host_reconciliation,
             conflicts: current && Number.isSafeInteger(view.conflicts) && view.conflicts >= 0 ?
@@ -167,7 +170,7 @@
             } catch (_) {
                 lastFields = null;
                 updateBranches(null);
-                write({development_head: unavailable, current_head: unavailable, report_source_sha: unavailable, last_report: unavailable, source_state: unavailable,
+                write({local_update_state: unavailable, local_update_commit: unavailable, development_head: unavailable, current_head: unavailable, report_source_sha: unavailable, last_report: unavailable, source_state: unavailable,
                     host_reconciliation: unavailable, conflicts: unavailable,
                     signed_current_preflight: 'NOT VERIFIED', blockers: unavailable, incremental_components: unavailable, reconciliation_components: unavailable});
                 message(paused ? 'Access expired. Reload the page to restore access.' : 'Status unavailable. Refresh or wait for the next check.');
