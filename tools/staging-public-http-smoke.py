@@ -2,6 +2,7 @@
 """Explicitly configured public HTTPS GET observations; no default sites or acceptance claims."""
 import argparse
 import http.client
+import hashlib
 import ipaddress
 import json
 import os
@@ -69,6 +70,59 @@ def environment_operations_targets(raw):
     if not isinstance(data, list) or any(not isinstance(row, dict) or "routes" in row for row in data):
         raise ValueError("Operations inventory requires explicit environment identities only")
     return validate_targets(data, environments=("local", "development", "staging", "production"))
+
+def registry_operations_inventory(payload):
+    """Project the ORIGINAL admin-only V2 REST readback into reviewable batches.
+
+    A readback is input evidence, not authenticated by this pure converter.
+    No request is sent; no credentials, profile digests or grants are exported.
+    The caller must independently approve targets before a live probe.
+    """
+    if (not isinstance(payload, dict)
+            or payload.get("contract") != "mad4b.company.environment-registry.v2"
+            or payload.get("live") is not True
+            or not isinstance(payload.get("companies"), dict)):
+        raise ValueError("Original live Company Environment Registry V2 readback required")
+    candidates, excluded, origins = [], [], set()
+    for company, entry in sorted(payload["companies"].items()):
+        if (not isinstance(company, str) or not re.fullmatch(r"[a-z][a-z0-9-]{2,47}", company)
+                or not isinstance(entry, dict) or entry.get("company_id") != company
+                or not isinstance(entry.get("environments"), dict)):
+            raise ValueError("Invalid company registry binding")
+        for env, row in sorted(entry["environments"].items()):
+            if (env not in ("local", "development", "staging", "production")
+                    or not isinstance(row, dict) or row.get("company_id") != company
+                    or row.get("environment") != env):
+                raise ValueError("Invalid environment registry binding")
+            ident = "site-" + hashlib.sha256((company + ":" + env).encode()).hexdigest()[:24]
+            origin = row.get("canonical_origin")
+            # Validate even excluded entries so a malformed registry never
+            # silently yields a partial set of otherwise plausible targets.
+            target = {"id": ident, "origin": origin, "environment": env}
+            validate_targets([target], environments=("local", "development", "staging", "production"))
+            if origin in origins:
+                raise ValueError("Canonical origin appears under multiple environment identities")
+            origins.add(origin)
+            evidence = row.get("identity_evidence")
+            caps = row.get("capabilities")
+            identity = caps.get("identity.read") if isinstance(caps, dict) else None
+            uuid = row.get("site_uuid")
+            if (not isinstance(evidence, dict) or not isinstance(identity, dict)
+                    or identity.get("candidate_available") is not True
+                    or not isinstance(uuid, str)
+                    or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", uuid, re.I)):
+                excluded.append({"id": ident, "environment": env, "reason": "identity_candidate_missing"})
+                continue
+            candidates.append(target)
+    batches = [candidates[i:i + MAX_TARGETS] for i in range(0, len(candidates), MAX_TARGETS)]
+    for batch in batches:
+        environment_operations_targets(json.dumps(batch))
+    return {"contract": "mad4b.environment-operations-inventory-projection.v1",
+            "source_contract": payload["contract"], "candidate_count": len(candidates),
+            "target_batches": batches, "excluded": excluded,
+            "source_authentication_verified": False, "review_required": True,
+            "authorizing": False, "site_acceptance_certified": False,
+            "network_requests_performed": False, "mutation_performed": False}
 
 def readiness_matrix(raw):
     """Resolve explicitly configured targets for the fixed REST/OAuth suite.
@@ -258,7 +312,15 @@ def main(targets, output_dir="."):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", default=".")
+    parser.add_argument("--project-registry-readback", type=Path,
+                        help="Offline projection of original admin-only V2 REST JSON; no probes")
     args = parser.parse_args()
+    if args.project_registry_readback is not None:
+        raw = args.project_registry_readback.read_bytes()
+        if len(raw) > 2_000_000:
+            raise SystemExit("Registry readback exceeds size limit")
+        print(json.dumps(registry_operations_inventory(json.loads(raw)), indent=2))
+        sys.exit(0)
     raw = (os.environ.get("MAD4B_STAGING_PUBLIC_PROBE_TARGETS_JSON") or "[]")
     if len(raw) > 16384:
         raise SystemExit("Target configuration exceeds size limit")

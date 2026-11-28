@@ -175,5 +175,47 @@ except ValueError:
 else:
     raise AssertionError("Unknown environment accepted")
 assert len(seen) == before
+# Original Company Environment Registry V2 shape, independent of company names.
+registry = {"contract": "mad4b.company.environment-registry.v2", "live": True, "companies": {}}
+for index in range(3):
+    company = "fixture-" + str(index)
+    rows = {}
+    for env in ("local", "development", "staging", "production"):
+        rows[env] = {"company_id": company, "environment": env,
+                     "canonical_origin": "https://" + company + "-" + env + ".example.org",
+                     "site_uuid": "12345678-1234-1234-1234-123456789abc",
+                     "identity_evidence": {"source": "fixture", "profile_digest": "never-export-this"},
+                     "capabilities": {"identity.read": {"candidate_available": True, "execute_authorized": False}}}
+    registry["companies"][company] = {"company_id": company, "environments": rows}
+registry["companies"]["fixture-2"]["environments"]["local"]["site_uuid"] = None
+projected = mod.registry_operations_inventory(registry)
+assert projected["candidate_count"] == 11
+assert [len(batch) for batch in projected["target_batches"]] == [5, 5, 1]
+assert len(projected["excluded"]) == 1
+assert projected["review_required"] is True
+assert all(projected[key] is False for key in ("source_authentication_verified", "authorizing",
+                                              "site_acceptance_certified", "network_requests_performed",
+                                              "mutation_performed"))
+assert "never-export-this" not in json.dumps(projected)
+for batch in projected["target_batches"]:
+    assert len(mod.environment_operations_targets(json.dumps(batch))) == len(batch)
+for kind in ("binding", "duplicate", "bad-origin", "snapshot"):
+    bad = copy.deepcopy(registry)
+    row = bad["companies"]["fixture-0"]["environments"]["staging"]
+    if kind == "binding":
+        row["environment"] = "production"
+    elif kind == "duplicate":
+        row["canonical_origin"] = bad["companies"]["fixture-0"]["environments"]["production"]["canonical_origin"]
+    elif kind == "bad-origin":
+        row["canonical_origin"] = "https://user@example.org"
+    else:
+        bad["live"] = False
+    try:
+        mod.registry_operations_inventory(bad)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Invalid original registry projection: " + kind)
+print("ORIGINAL_ENVIRONMENT_REGISTRY_PROJECTION: PASS (bounded batches; no authority or network)")
 print("ENVIRONMENT_OPERATIONS_SCOPE: PASS (four environments; negative POST Staging only)")
 print("CONFIGURED_STAGING_HTTP: PASS (three business fixtures; no default targets; scoped public GET)")
