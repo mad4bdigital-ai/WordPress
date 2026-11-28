@@ -118,5 +118,29 @@
     }
   ],
   "review_registry_modified": false,
-  "source_commit_sha": "d7f26d3f993e8c4237c772164bc6d4ef3d9a8e05"
+  "source_commit_sha": "d7f26d3f993e8c4237c772164bc6d4ef3d9a8e05",
+  "supplemental_local_observations": {
+    "authorizing": false,
+    "isolated_zip_runtime": {
+      "archive_sha256": "9a4253baf008f867cce0f5591839e33700ffab8b783d34f3d27249f6c0771637",
+      "exit_code": 0,
+      "network_disabled": true,
+      "php_version_family": "8.3",
+      "read_only_mount": true,
+      "runner_image": "sha256:9e2a4e9b1704c05cc469fddbf9b0f0f205e2bb13efd249bbad177289ebdc5c7c",
+      "state": "PASS",
+      "verifier_sha256": "066aaa0f624f15d54965a5f7057dbacbfe0c36fbc690eb67218a308e118152c2"
+    },
+    "mandatory_gate_reuse_authorized": false,
+    "original_gate_results_changed": false,
+    "php74_syntax": {
+      "all_paths_and_sha256_equal": true,
+      "files_checked": 1693,
+      "fresh_execution_on_target_head": false,
+      "log_sha256": "0d5f9bf5b49e1a5c3b28ce195ab69cdb5ea7670d205148fa150b7a9f9ef2ec73",
+      "php_version": "7.4.33",
+      "runner_currently_available": false,
+      "state": "PASS_OBSERVED_ON_IDENTICAL_PHP_BYTES"
+    }
+  }
 }
