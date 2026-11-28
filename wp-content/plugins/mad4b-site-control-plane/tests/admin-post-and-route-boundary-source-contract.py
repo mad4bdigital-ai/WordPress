@@ -59,7 +59,7 @@ if "revision_guard( $expected, $stored )" not in browser:
 
 runtime = source("class-mad4b-scp-runtime-components-admin-ui.php")
 for token in ("$stale_release_pointer", "$missing_release_target",
-              "Certified runtime update target is missing or incomplete.",
+              "Certified Stable runtime target is missing or incomplete.",
               "version_compare( $target_version, $current_version, '<' )"):
     if token not in runtime:
         raise AssertionError("ADMIN_BOUNDARY_UPDATE_ADMISSION_MISSING:" + token)

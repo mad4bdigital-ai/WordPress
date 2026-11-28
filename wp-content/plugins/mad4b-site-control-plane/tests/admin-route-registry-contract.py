@@ -63,8 +63,8 @@ for marker in (
     if marker not in notice:
         raise SystemExit('FAIL admin environment notice lost a safety guard: ' + marker)
 
-# Reviewed native WordPress Admin pages outside the central MAD4B route
-# redirect registry. Their menu capabilities are enforced by WordPress itself.
+# Reviewed role-scoped WordPress Admin pages. Some use the central registry;
+# all retain native WordPress menu capabilities and module-specific guards.
 # A distinct positive contract is required for each role-/environment-scoped
 # module; this list cannot be populated from the files under test.
 native_menu_guards = {
@@ -83,17 +83,21 @@ native_menu_guards = {
         "if(!self::can())wp_die('Not authorized');",
     ),
     'class-mad4b-scp-readiness-scopes.php': (
-        "add_action('admin_menu',array(__CLASS__,'menu'),35);",
+        "MAD4B_SCP_Admin_Route_Registry::schedule_submenu(array(__CLASS__,'menu'),35);",
+        "!MAD4B_SCP_Admin_Route_Registry::register(self::PAGE,MAD4B_SCP_Readiness_Integrations::CAP))return;",
         "add_submenu_page('mad4b-company','Content Work Scopes','Content Work Scopes',",
         "MAD4B_SCP_Readiness_Integrations::CAP,self::PAGE",
         "if(!self::can_manage())wp_die('Forbidden',403);",
         "'permission_callback'=>array(__CLASS__,'can_manage')",
     ),
     'class-mad4b-scp-readiness-integrations.php': (
-        "add_action('admin_menu',array(__CLASS__,'company_menu'),34);",
-        "add_submenu_page('mad4b-company','Content Readiness','Content Readiness',self::CAP",
-        "add_submenu_page('mad4b-company','Content Follow-up','Content Follow-up',self::CAP",
-        "add_submenu_page('mad4b-company','Completeness & SEO','Completeness & SEO',self::CAP",
+        "MAD4B_SCP_Admin_Route_Registry::schedule_submenu(array(__CLASS__,'company_menu'),34);",
+        "'MAD4B_SCP_Content_Readiness_Alerts'=>'Content Readiness'",
+        "'MAD4B_SCP_Readiness_Workflow_Options'=>'Content Follow-up'",
+        "'MAD4B_SCP_Content_Completeness'=>'Completeness & SEO'",
+        "if(!class_exists($provider,false)||!defined($provider.'::PAGE')||!is_callable(array($provider,'render')))continue;",
+        "$page=constant($provider.'::PAGE');",
+        "if(MAD4B_SCP_Admin_Route_Registry::register($page,self::CAP))\n                add_submenu_page('mad4b-company',$label,$label,self::CAP,$page,array($provider,'render'));",
         "const CAP='mad4b_manage_company_operations';",
         "return current_user_can('manage_options') || current_user_can(self::CAP);",
     ),
@@ -167,6 +171,8 @@ for path in (root / 'includes').rglob('*.php'):
         for marker in native_menu_guards[path.name]:
             if marker not in source:
                 raise SystemExit(f'FAIL native role/menu/parent-order guard: {path.name}: {marker}')
+        if path.name in ('class-mad4b-scp-readiness-integrations.php', 'class-mad4b-scp-readiness-scopes.php') and re.search(r"add_action\(\s*['\"]admin_menu['\"]", source):
+            raise SystemExit(f'FAIL role-scoped submenu bypasses registry: {path.name}')
         checked_native.add(path.name)
         checked += 1
         continue

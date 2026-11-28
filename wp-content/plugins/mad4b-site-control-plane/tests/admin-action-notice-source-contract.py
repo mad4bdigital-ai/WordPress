@@ -64,7 +64,7 @@ verify(
     "class-mad4b-scp-runtime-components-admin-ui.php",
     "stale_release_pointer",
     "version_compare( $target_version, $current_version, '<' )",
-    "Update channel points to an older Control Plane release.",
+    "Stable update channel points to an older Control Plane release.",
 )
 verify(
     "class-mad4b-scp-runtime-components-admin-ui.php",
