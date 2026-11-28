@@ -4,7 +4,7 @@
   "providers": [
     {
       "manifest": "dynamic-operation-registry-v1/providers/company.code.release/manifest.json",
-      "sha256": "369ff4f2449c73113463ce16aef9352a904a17757b2cb1e1bac73784684aa3a1"
+      "sha256": "b66fbe8d4b9b0cbdae77fb0f6563410511b7715da2f544a40da2eec864a2d3d7"
     }
   ],
   "source_preview_only": true,

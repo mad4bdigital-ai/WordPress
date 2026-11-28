@@ -690,7 +690,7 @@ SOURCE_IDENTITY_MODE = "canonical_host_v1"
 
 # Provider-local, exact helper closure. Do not resolve an external mutable
 # helper or a same-named module from another provider's sys.modules.
-CANONICAL_HELPER_PINS = {'canonical_source_read.py': 'ae4d4d66ad84641b9f2bfcb3e5b02de97b751cf9c17f944ca311ea426ac59b24', 'source_preflight.py': '9bb7d5b250e1b1cc1a7701017d0debb4196674342391facd29c550d693e8c45d', 'host_worker.py': '4a38a8e7ca35518f2abf2dbe5f035b59400702728244486c89f527a372d97478', 'central_source_identity.py': '7d240da6270f86f530208c5b8bac9b8a3712265bef9c7c862e712c48ed96ae7f', 'policy.json': '4a127da07b7ae65221b0b952952285c5d1cd02dfc9192abdb88669dd26b54838'}
+CANONICAL_HELPER_PINS = {'canonical_source_read.py': 'ae4d4d66ad84641b9f2bfcb3e5b02de97b751cf9c17f944ca311ea426ac59b24', 'source_preflight.py': '9bb7d5b250e1b1cc1a7701017d0debb4196674342391facd29c550d693e8c45d', 'host_worker.py': '245a30c02bcce44e476091521cd1c5f5c5e6b9e462819303905872ded89c2301', 'central_source_identity.py': '4d7aa01d6fe2c0e7df20a355366a78ca555559781428a60ce0c05b1d404e6df9', 'policy.json': '4a127da07b7ae65221b0b952952285c5d1cd02dfc9192abdb88669dd26b54838'}
 
 def canonical_source_module(name):
     import builtins

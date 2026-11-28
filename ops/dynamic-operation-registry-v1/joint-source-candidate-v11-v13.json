@@ -1,0 +1,39 @@
+{
+  "contract": "mad4b.joint-provider-source-candidate.v1",
+  "source_head": "a6ada85568d2c313126286919dfb036b4462cd9b",
+  "source_only": true,
+  "authorizing": false,
+  "registry_changed": false,
+  "deployment_authorized": false,
+  "installed_by_first_party": false,
+  "independent_enrollment_required": true,
+  "provider_transitions": [
+    {
+      "operation": "company.code.release",
+      "previous_version": 10,
+      "candidate_version": 11,
+      "previous_manifest": "dynamic-operation-registry-v1/providers/company.code.release/manifest.v10.HISTORICAL.json",
+      "previous_manifest_sha256": "369ff4f2449c73113463ce16aef9352a904a17757b2cb1e1bac73784684aa3a1",
+      "candidate_manifest": "dynamic-operation-registry-v1/providers/company.code.release/manifest.json",
+      "candidate_manifest_sha256": "b66fbe8d4b9b0cbdae77fb0f6563410511b7715da2f544a40da2eec864a2d3d7"
+    },
+    {
+      "operation": "host.source.release",
+      "previous_version": 12,
+      "candidate_version": 13,
+      "previous_manifest": "dynamic-operation-registry-v1/providers/host.source.release/manifest.v12.CANDIDATE.json",
+      "previous_manifest_sha256": "c080203f7a175d8b183658bdf1b77eb2c35584eabae7a7d3ff79fc3b25d45973",
+      "candidate_manifest": "dynamic-operation-registry-v1/providers/host.source.release/manifest.v13.CANDIDATE.json",
+      "candidate_manifest_sha256": "c9563af744afb02dfe2c99198ba80006cb020d15b3c2d1282577f5c0f329c2a5"
+    }
+  ],
+  "checked_unique_components": 39,
+  "changed_component_paths": [
+    "company-code-release-v1/company_code_release.py",
+    "release-source-host-v1/host_worker.py",
+    "release-source-host-v1/central_source_identity.py",
+    "native-source-publisher-v1/native_host_source_ownership.py"
+  ],
+  "shared_core_sha256": "61e00c11254fed40ed3bdf4a783956e8015dc189d45bfc68af0958c87f5db921",
+  "runtime_acceptance": "pending"
+}

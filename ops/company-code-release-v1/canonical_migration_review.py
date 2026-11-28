@@ -23,7 +23,7 @@ def closure(manifest,read):
     return [{'path':name,'matches':sha(read(name))==r['sha256']} for name,r in zip(names,rows)]
 # Preserve prior manifest files: only the projected index refers to the
 # new version-specific manifests. This helper never writes the live registry.
-HOST_MANIFEST='dynamic-operation-registry-v1/providers/host.source.release/manifest.v12.CANDIDATE.json'
+HOST_MANIFEST='dynamic-operation-registry-v1/providers/host.source.release/manifest.v13.CANDIDATE.json'
 
 def manifest_refs(manifest):
     rows=[manifest[k] for k in ('handler','verifier','preclaim','finalizer','evidence') if k in manifest]
