@@ -61,6 +61,22 @@ def validate_targets(value):
     return result
 
 
+def readiness_matrix(raw):
+    """Resolve explicitly configured targets for the fixed REST/OAuth suite.
+
+    This purpose-specific inventory does not inherit arbitrary public routes.
+    Validation happens before any DNS or HTTP request.
+    """
+    if not isinstance(raw, str) or len(raw) > 16384:
+        raise ValueError("Target configuration exceeds size limit")
+    data = json.loads(raw or "[]")
+    if not isinstance(data, list) or any(not isinstance(row, dict) or "routes" in row for row in data):
+        raise ValueError("Readiness inventory must contain only explicit site identities")
+    targets = validate_targets(data)
+    return [{"id": row["id"], "host": urllib.parse.urlsplit(row["origin"]).hostname}
+            for row in targets]
+
+
 def public_endpoint(host):
     rows = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
     addresses = [row[4][0] for row in rows]

@@ -124,4 +124,23 @@ with contextlib.redirect_stdout(io.StringIO()):
     bounded = mod.fetch("catalog", "/products/", target=targets[0])
 assert bounded['body_scan_complete'] is False and bounded['body_scan_bytes'] == mod.MAX_BODY
 assert bounded['json_inspection_state'] == 'deferred_body_budget'
+# The fixed REST/OAuth readiness suite has its own explicitly scoped target
+# inventory; it shares the same origin validator but never borrows routes.
+assert mod.readiness_matrix("") == []
+assert mod.readiness_matrix("[]") == []
+identities = [{k: v for k, v in target.items() if k != "routes"} for target in targets]
+assert mod.readiness_matrix(json.dumps(identities)) == [
+    {"id": "retail", "host": "shop.example.org"},
+    {"id": "education", "host": "learn.example.net"},
+    {"id": "services", "host": "practice.example.com"},
+]
+for invalid in (targets, [dict(identities[0], environment="production")],
+                [dict(identities[0], origin="https://user@shop.example.org")],
+                [identities[0], identities[0]], {"id": "not-a-list"}):
+    try:
+        mod.readiness_matrix(json.dumps(invalid))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Invalid readiness inventory was accepted")
 print("CONFIGURED_STAGING_HTTP: PASS (three business fixtures; no default targets; scoped public GET)")
