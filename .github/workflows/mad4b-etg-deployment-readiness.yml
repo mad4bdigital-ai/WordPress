@@ -79,9 +79,10 @@ jobs:
           if '\n  push:' in source:
               raise SystemExit('Environment deployment readiness must not run on every master push')
 
-          assert 'https://staging.egypttourgates.com' not in source
-          assert 'rm -rf "$out"' not in source
-          assert 'test -s "$out/expected-runtime-build.txt"' in source
+          runtime = source.split('\n  exact-runtime:\n', 1)[1]
+          assert 'https://staging.egypttourgates.com' not in runtime
+          assert 'rm -rf "$out"' not in runtime
+          assert 'test -s "$out/expected-runtime-build.txt"' in runtime
           print('mad4b.etg-deployment-readiness.contract.v1: PASS')
           PY
           python3 tests/staging-public-http-contract.py

@@ -90,6 +90,26 @@ require_once dirname( __DIR__ ) . '/includes/class-mad4b-scp-provider-compatibil
 function expect_true($condition,$message){ if(!$condition){fwrite(STDERR,"FAIL: $message\n");exit(1);} }
 function expect_same($expected,$actual,$message){ if($expected!==$actual){fwrite(STDERR,"FAIL: $message expected=".var_export($expected,true)." actual=".var_export($actual,true)."\n");exit(1);} }
 
+// All four environment labels use the same evidence correlation contract.
+// The observation never creates a central identity proof or write authority.
+foreach (array('local','development','staging','production') as $env) {
+    $resolution=array('effective_environment'=>$env,'profile_environment_authoritative'=>true);
+    $profile=array('configured_environment'=>$env,'origin_match'=>true,'environment_match'=>true,
+        'site_uuid'=>'12345678-1234-1234-1234-123456789abc','profile_digest'=>str_repeat('a',64),
+        'canonical_origin'=>'https://'.$env.'.example.org');
+    $scope=MAD4B_SCP_Provider_Compatibility_Certification::observation_scope($resolution,$profile);
+    expect_same('EXACT_PROFILE_OBSERVED',$scope['state'],'provider evidence binds exact environment');
+    expect_same($env,$scope['environment'],'environment not rewritten');
+    expect_same(false,$scope['authorizing'],'provider observation never authorizes');
+    expect_same(false,$scope['central_identity_verified'],'local observation is not central identity proof');
+    $profile['environment_match']=false;
+    $invalid=MAD4B_SCP_Provider_Compatibility_Certification::observation_scope($resolution,$profile);
+    expect_same('IDENTITY_UNRESOLVED',$invalid['state'],'mismatch must defer correlation');
+    expect_same(null,$invalid['site_uuid'],'unbound UUID must not be projected');
+}
+$unknown=MAD4B_SCP_Provider_Compatibility_Certification::observation_scope(array(),array());
+expect_same('IDENTITY_UNRESOLVED',$unknown['state'],'no default environment');
+expect_same($unknown,MAD4B_SCP_Provider_Compatibility_Certification::inventory()['observation_scope'],'inventory projects scope without inventing identity');
 $candidate_graph=MAD4B_SCP_Provider_Compatibility_Certification::runtime_candidate_graph();
 expect_same('mad4b.provider-runtime-candidate-graph.v1',$candidate_graph['contract'],'runtime candidate graph contract drifted');
 expect_same('registered_runtime_adapter_ability_maps',$candidate_graph['discovery_source'],'candidate discovery must come from live adapter maps');

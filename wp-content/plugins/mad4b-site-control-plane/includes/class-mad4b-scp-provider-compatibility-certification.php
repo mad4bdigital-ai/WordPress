@@ -163,6 +163,32 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
 		) );
 	}
 
+    /** Environment binding for evidence correlation only; never an activation decision. */
+    public static function observation_scope( array $resolution, array $profile ) {
+        $environment = $resolution['effective_environment'] ?? '';
+        $uuid = $profile['site_uuid'] ?? '';
+        $digest = $profile['profile_digest'] ?? '';
+        $origin = $profile['canonical_origin'] ?? '';
+        $bound = in_array( $environment, array( 'local', 'development', 'staging', 'production' ), true )
+            && ( $profile['configured_environment'] ?? '' ) === $environment
+            && true === ( $profile['origin_match'] ?? false )
+            && true === ( $profile['environment_match'] ?? false )
+            && true === ( $resolution['profile_environment_authoritative'] ?? false )
+            && is_string( $uuid ) && preg_match( '/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D', $uuid )
+            && is_string( $digest ) && preg_match( '/^[a-f0-9]{64}$/D', $digest )
+            && is_string( $origin ) && '' !== $origin;
+        return array(
+            'contract' => 'mad4b.provider-observation-scope.v1',
+            'state' => $bound ? 'EXACT_PROFILE_OBSERVED' : 'IDENTITY_UNRESOLVED',
+            'environment' => $bound ? $environment : null,
+            'site_uuid' => $bound ? $uuid : null,
+            'canonical_origin' => $bound ? $origin : null,
+            'profile_digest' => $bound ? $digest : null,
+            'read_only' => true, 'authorizing' => false,
+            'central_identity_verified' => false, 'mutation_performed' => false,
+        );
+    }
+
 	public static function inventory() {
 		$items = array();
 		$registry = self::adapter_registry();
@@ -178,6 +204,10 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
 			'contract' => self::CONTRACT,
 			'catalog_contract' => isset( $catalog['contract'] ) ? (string) $catalog['contract'] : '',
 			'catalog_digest' => self::stable_digest( $catalog ),
+            'observation_scope' => self::observation_scope(
+                is_callable( array( 'MAD4B_SCP_Environment', 'resolution' ) ) ? MAD4B_SCP_Environment::resolution() : array(),
+                is_callable( array( 'MAD4B_SCP_Site_Profile', 'status' ) ) ? MAD4B_SCP_Site_Profile::status() : array()
+            ),
 			'policy_overlay_role' => 'reviewed_semantic_risk_reversibility_and_certification_policy',
 			'runtime_candidate_graph' => $candidate_graph,
 			'unclassified_runtime_candidate_count' => isset( $candidate_graph['unclassified_count'] ) ? (int) $candidate_graph['unclassified_count'] : 0,
