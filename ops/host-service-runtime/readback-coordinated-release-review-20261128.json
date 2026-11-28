@@ -124,6 +124,32 @@
     "provider_evidence_projection_callable": false,
     "remote_provider_compatibility_readback_callable": false,
     "state": "CENTRAL_CONSUMER_SOURCE_RECONCILIATION_REQUIRED",
-    "mutation_performed": false
+    "mutation_performed": false,
+    "live_versions": {
+      "company_portfolio_manager": "0.4.3-company-addon",
+      "site_control_plane": "0.4.0-rc.128"
+    },
+    "candidate_source_commit": "5763405d1d5732a88baec1273cce4978924bf18b",
+    "exact_live_preimages": [
+      {
+        "source": "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-operation-readiness.php",
+        "live_baseline_commit": "71be4d37045d1aff035e2c6e9d151f20b3af7e03",
+        "live_sha256": "d98692cab4253635495a8f0a285163adc4a4315669fa3526a596b68187a74fb0",
+        "candidate_sha256": "380e4e2cc75989921b5b69a9638ecda78af97e572a374153e1665321c60b23cc"
+      },
+      {
+        "source": "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-work-plan.php",
+        "live_baseline_commit": "71be4d37045d1aff035e2c6e9d151f20b3af7e03",
+        "live_sha256": "a574e9521e83c3531034686e65f701d9be1f8f0280aae7739ce31ea0deeab4db",
+        "candidate_sha256": "8673a85a746ec3419e193161307fd4f83c3d6abecc8e36b6eda21310fb05e8df"
+      },
+      {
+        "source": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-compatibility-certification.php",
+        "live_baseline_commit": "31af0e3280883d77954caafbc659705a625ccd63",
+        "live_sha256": "373c0f5cbd072c71f20f5d3ae9236f8c2e22cb3197afc85ac41499688507b41e",
+        "candidate_sha256": "6a98d37c8f1e552005200ebd5deae25ec1f2bd2776985b35c6a381a30b729e2f"
+      }
+    ],
+    "release_scope_note": "Exact source/preimage identification only; component release dependency closure and existing deployment admission must still be verified. No selective live patch is authorized by this review."
   }
 }

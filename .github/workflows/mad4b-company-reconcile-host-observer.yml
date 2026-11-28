@@ -8,6 +8,9 @@ on:
       - 'ops/native-source-publisher-v1/test_host_source_lifecycle_review.py'
       - 'wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-work-plan.php'
       - 'wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-operation-readiness.php'
+      - 'wp-content/plugins/mad4b-company-portfolio-manager/tests/company-authority-mode-assessment.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-compatibility-certification.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/provider-compatibility-engine-contract.php'
       - '.github/workflows/mad4b-company-reconcile-host-observer.yml'
       - 'docs/runtime/company-reconcile-inventory-safe-windows-20261117.md'
   workflow_dispatch:
@@ -40,3 +43,10 @@ jobs:
           PY
       - name: Standing owner review and recovered baseline regression
         run: python3 -m unittest discover -s ops/native-source-publisher-v1 -p 'test_host_source_lifecycle_review.py' -v
+      - name: Exact central consumer and provider producer regression
+        run: |
+          php -l wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-operation-readiness.php
+          php -l wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-work-plan.php
+          php -l wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-compatibility-certification.php
+          php wp-content/plugins/mad4b-company-portfolio-manager/tests/company-authority-mode-assessment.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/provider-compatibility-engine-contract.php

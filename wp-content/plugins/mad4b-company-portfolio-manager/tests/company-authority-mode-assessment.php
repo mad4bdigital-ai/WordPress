@@ -114,6 +114,28 @@ foreach([['provider_compatibility_observed_epoch'=>time()-3601],
  $report=$readerClass::inspect('example','production',$remote['site_uuid']);
  ck($report['release_reconciliation']['provider_compatibility_observation']['provider_count']===0,'reject remote provider mismatch '.array_key_first($bad));
 }
+// Same original consumer must accept fresh external SSH evidence even
+// where no local Coolify plugin observation is available.
+$externalProvider=['contract'=>'mad4b.external-provider-compatibility-observation.v1',
+ 'company'=>'example','environment'=>'production','site_uuid'=>$remote['site_uuid'],
+ 'canonical_origin'=>$remote['canonical_origin'],'transport'=>'pinned_ssh_wpcli',
+ 'observed_epoch'=>time(),'read_only'=>true,'authorizing'=>false,'inventory'=>$remoteInventory];
+$GLOBALS['authority_fixture_options'][$store]=['example:production'=>['external_provider_compatibility_observation'=>$externalProvider]];
+$report=$readerClass::inspect('example','production',$remote['site_uuid']);
+$observed=$report['release_reconciliation']['provider_compatibility_observation'];
+ck($observed['source']==='FRESH_PINNED_SSH_WPCLI_UNSIGNED'&&$observed['provider_count']===1
+ &&!$observed['execution_authorized'],'external provider readback without local plugin observation');
+$GLOBALS['authority_fixture_options'][$store]=['example:production'=>array_replace($providerRow,[
+ 'provider_compatibility_observed_epoch'=>time()-30,'external_provider_compatibility_observation'=>$externalProvider])];
+ck($c::remote_provider_compatibility_readback('example','production',$remoteBound)['source']==='FRESH_PINNED_SSH_WPCLI_UNSIGNED','newer external provider evidence preferred');
+$GLOBALS['authority_fixture_options'][$store]=['example:production'=>array_replace($providerRow,[
+ 'provider_compatibility_observed_epoch'=>time(),'external_provider_compatibility_observation'=>array_replace($externalProvider,['observed_epoch'=>time()-30])])];
+ck($c::remote_provider_compatibility_readback('example','production',$remoteBound)['source']==='FRESH_HOST_WPCLI_UNSIGNED','newer local provider evidence preferred');
+foreach([['site_uuid'=>'other'],['transport'=>'other'],['authorizing'=>true],['observed_epoch'=>time()-3601],
+ ['inventory'=>array_replace($remoteInventory,['observation_scope'=>array_replace($remoteInventory['observation_scope'],['profile_digest'=>str_repeat('f',64)])])]] as $bad){
+ $GLOBALS['authority_fixture_options'][$store]=['example:production'=>['external_provider_compatibility_observation'=>array_replace($externalProvider,$bad)]];
+ ck($c::remote_provider_compatibility_readback('example','production',$remoteBound)===null,'reject external compatibility mismatch '.array_key_first($bad));
+}
 $GLOBALS['authority_fixture_options'][$store]=$originalStore;
 $GLOBALS['fixture_operation_target']=$originalTarget;
 
