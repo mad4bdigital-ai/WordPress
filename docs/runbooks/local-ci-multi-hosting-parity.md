@@ -94,3 +94,27 @@ python3 -m py_compile tools/mad4b-local-ci-parity.py
 ```
 
 The feature cannot claim end-to-end certification until these tests, actual matrix fixture execution and Hostinger Staging acceptance succeed on one immutable SHA. Do not update `master` or Production based only on this offline evidence.
+
+## Shared database-backed runtime acceptance (separate from offline parity)
+
+The original Runtime Integration workflow uses the installed plugin's
+`tests/runtime-integration-acceptance.php` for its two separate WP-CLI
+requests (baseline, then reversible). The same entrypoint is available to an
+independently provisioned local disposable WordPress fixture. It delegates
+to the original smoke tests, including Content Experience partial media
+binding, verification and rollback. It does not provision WordPress or
+supply any test-site enrollment authority outside that fixture.
+
+The fixture must be isolated from company databases, secrets, volumes and
+public routes by its provisioning owner. The suite additionally checks the
+explicit disposable marker, phase, CLI/staging environment, original CI
+origin, database name, fixture user, absence of an existing Site Profile,
+and that the tests and loaded plugin share the installed source tree.
+These checks are not proof of container isolation by themselves.
+
+The offline runner cannot substitute for this database-backed suite. A
+successful syntax or hermetic test does not prove the runtime acceptance
+marker. The baseline and reversible requests must both complete, including
+the partial-media-binding marker, on the same exact source and disposable
+database. If a fixture is unavailable, preserve the runtime gate as
+not executed; never direct these mutation fixtures at a hosted company.
