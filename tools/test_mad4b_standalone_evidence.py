@@ -33,6 +33,27 @@ class EvidencePolicyTests(unittest.TestCase):
             self.assertFalse(evidence["github_ci_certified"])
             self.assertFalse(evidence["production_authorized"])
 
+    def test_clean_git_head_alone_cannot_pass_exact_source_gate(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            archive = root / "candidate.zip"
+            archive.write_bytes(b"fixture")
+            receipt = root / "receipt.json"
+            receipt.write_text(json.dumps({"build_fingerprint":"a"*64, "package_manifest_digest":"b"*64}))
+            for reason, state in (("git_package_blob_mismatch:example.php", "FAIL"),
+                                  ("git_package_membership_mismatch", "FAIL"),
+                                  ("git_package_observation_unavailable", "BLOCKED")):
+                with self.subTest(reason=reason), patch.object(native.build, "source_identity"), \
+                     patch.object(native.build, "verify_zip"), \
+                     patch.object(native.build, "verify_git_package_bytes", side_effect=native.build.BuildBlocked(reason)), \
+                     patch.object(native, "check_command") as check:
+                    gates, notes = native.evidence(root, "c"*40, archive, receipt, "php")
+                    self.assertEqual(gates["exact_source_verification"], state)
+                    self.assertEqual(gates["canonical_package_receipt"], "PASS")
+                    self.assertEqual(notes["blocker"], reason)
+                    self.assertFalse(notes["trusted_signer_verified"])
+                    check.assert_not_called()
+
     def test_no_signature_or_deployment_capability(self):
         self.assertEqual(native.CONTRACT, "mad4b.standalone-native-evidence.v1")
         self.assertEqual(len(native.GATES), 6)
@@ -267,7 +288,7 @@ class AutomaticTechnicalReviewTests(unittest.TestCase):
             fixture.write_text("raise AssertionError('fixture failure')")
             archive=root/"candidate.zip";archive.write_bytes(b"fixture")
             receipt=root/"receipt.json";receipt.write_text(json.dumps({"build_fingerprint":"a"*64,"package_manifest_digest":"b"*64}))
-            with patch.object(native.build,"source_identity"),patch.object(native.build,"verify_zip"),patch.object(native.shutil,"which",return_value=None):
+            with patch.object(native.build,"source_identity"),patch.object(native.build,"verify_zip"),patch.object(native.build,"verify_git_package_bytes",return_value={"observation_only":True}),patch.object(native.shutil,"which",return_value=None):
                 gates,notes=native.evidence(root,"c"*40,archive,receipt,"missing")
             self.assertEqual(gates["g9_delivery_contract"],"FAIL")
             self.assertEqual(gates["php83_tree_syntax"],"BLOCKED")

@@ -264,7 +264,6 @@ def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
         "checks": []}
     try:
         build.source_identity(root, source)
-        results["exact_source_verification"] = "PASS"
     except build.BuildBlocked as exc:
         notes["blocker"] = str(exc)
         return results, notes
@@ -277,6 +276,14 @@ def evidence(root: Path, source: str, zip_path: Path, receipt_path: Path,
         notes["archive_sha256"] = build.sha(zip_path)
         notes["build_fingerprint"] = receipt["build_fingerprint"]
         notes["package_manifest_digest"] = receipt["package_manifest_digest"]
+        try:
+            notes["git_package_byte_review"] = build.verify_git_package_bytes(root, zip_path, source)
+        except build.BuildBlocked as exc:
+            if str(exc).startswith(("git_package_blob_mismatch:", "git_package_membership_mismatch",
+                                    "git_package_duplicate_member")):
+                results["exact_source_verification"] = "FAIL"
+            raise
+        results["exact_source_verification"] = "PASS"
         notes["local_build_evidence_reuse_review"] = build_evidence_reuse_review(root, source, zip_path, receipt)
     except (build.BuildBlocked, ValueError, KeyError, OSError, zipfile.BadZipFile) as exc:
         notes["blocker"] = type(exc).__name__ if not isinstance(exc, build.BuildBlocked) else str(exc)
