@@ -36,7 +36,7 @@ visible=false;observerCallback();
 assert.equal(parentMessages.at(-1).payload.open,false);
 assert.equal(body.classList.contains('mad4b-extra-quickview-gallery-active'),false);
 
-const parentEvents={};const elements=[];
+const parentEvents={};const parentMessageListeners=[];const elements=[];
 const transportMessages=[];
 const sourceWindow={postMessage:(payload,origin)=>transportMessages.push({payload,origin})};
 function makeElement(tag){
@@ -58,7 +58,7 @@ const parentDocument={body:{append(){}},createElement:makeElement,
  addEventListener:(name,fn)=>{parentEvents[name]=fn;},querySelectorAll:()=>[]};
 const origin='https://tours.dev.mad4b.com';
 const parentWindow={location:{origin,protocol:'https:'},
- addEventListener:(name,fn)=>{parentEvents['window-'+name]=fn;}};
+ addEventListener:(name,fn)=>{if(name==='message')parentMessageListeners.push(fn);else parentEvents['window-'+name]=fn;}};
 vm.runInNewContext(fs.readFileSync(path.join(src,'quick-preview.js'),'utf8'),
  {window:parentWindow,document:parentDocument,location:parentWindow.location,
   URL,Number,Promise,console});
@@ -68,8 +68,12 @@ const dialog=elements.find(x=>x.tagName==='DIALOG');
 assert.ok(dialog?.open);
 const title=elements.find(x=>x.tagName==='STRONG');
 assert.equal(title?.textContent,'Nubian Village & Felucca Sunset – 1 Day Tour from Aswan');
-const message=(source,where,open)=>parentEvents['window-message']({source,origin:where,
- data:{type:'mad4b-extra-preview-gallery-state',open}});
+// Real EventTarget retains both the Extra/Transport and Unit message handlers.
+assert.equal(parentMessageListeners.length,2,'both original message handlers are installed');
+const message=(source,where,open)=>{
+ const event={source,origin:where,data:{type:'mad4b-extra-preview-gallery-state',open}};
+ for(const listener of parentMessageListeners)listener(event);
+};
 message({},origin,true);
 assert.equal(dialog.classList.contains('mad4b-extra-quick-preview-gallery-active'),false,
  'Untrusted iframe cannot modify parent modal');
