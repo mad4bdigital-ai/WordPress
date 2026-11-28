@@ -68,6 +68,28 @@ class LocalReleaseRouterContract(unittest.TestCase):
                     router.private_stage('are', route, source)
 
 
+class RegisteredPackageSourceContract(unittest.TestCase):
+    def test_recompute_exact_source_not_report_claim(self):
+        source='a'*40; archive=Path('/fixture.zip'); repo=Path('/repo')
+        receipt={'git_package_byte_review':{'release_authorized':True}}
+        expected={'source_blob_matches':4,'observation_only':True,'release_authorized':False}
+        with mock.patch.object(router.canonical,'verify_zip') as manifest, mock.patch.object(router.canonical,'verify_git_package_bytes',return_value=expected) as git:
+            self.assertEqual(router.verify_registered_package_source(repo,archive,receipt,source),expected)
+            manifest.assert_called_once_with(archive,receipt,source)
+            git.assert_called_once_with(repo,archive,source)
+
+    def test_source_mismatch_refuses_registered_artifact(self):
+        with mock.patch.object(router.canonical,'verify_zip'), mock.patch.object(router.canonical,'verify_git_package_bytes',side_effect=router.canonical.BuildBlocked('git_package_blob_mismatch:example.php')):
+            with self.assertRaisesRegex(router.RouteBlocked,'registered_package_source_verification_failed:git_package_blob_mismatch'):
+                router.verify_registered_package_source(Path('/repo'),Path('/fixture.zip'),{},'a'*40)
+
+    def test_manifest_failure_never_reaches_git_observation(self):
+        with mock.patch.object(router.canonical,'verify_zip',side_effect=router.canonical.BuildBlocked('archive_hash_or_size_mismatch')),mock.patch.object(router.canonical,'verify_git_package_bytes') as git:
+            with self.assertRaises(router.RouteBlocked):
+                router.verify_registered_package_source(Path('/repo'),Path('/fixture.zip'),{},'a'*40)
+            git.assert_not_called()
+
+
 class SnapshotReviewContract(unittest.TestCase):
     def test_snapshot_cannot_accept_caller_index(self):
         with self.assertRaisesRegex(router.RouteBlocked, 'untrusted_source_index'):

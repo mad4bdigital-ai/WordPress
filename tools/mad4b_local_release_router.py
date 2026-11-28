@@ -193,6 +193,15 @@ def selected_source_status():
             'release_certified':False,'write_authorized':False,'authorizing':False}
 
 
+def verify_registered_package_source(repo: Path, archive: Path, receipt: dict, commit: str) -> dict:
+    """Recompute source evidence at the router boundary; never treat it as a grant."""
+    try:
+        canonical.verify_zip(archive, receipt, commit)
+        return canonical.verify_git_package_bytes(repo, archive, commit)
+    except canonical.BuildBlocked as exc:
+        raise RouteBlocked("registered_package_source_verification_failed:" + str(exc)) from exc
+
+
 def verify_candidate_package(root: Path, commit: str, data: dict) -> dict:
     # Shared artifact checks: both original routing and snapshot review use these.
     bundle = Path(data.get('canonical_build_dir', ''))
@@ -215,7 +224,7 @@ def verify_candidate_package(root: Path, commit: str, data: dict) -> dict:
     ensure(not report.get('staging_certified') and not report.get('publish_authorized'), 'unexpected_certification_claim')
     ensure(archive.stat().st_size == data.get('archive_bytes'), 'candidate_archive_bytes_changed')
     ensure(sha256(archive) == data.get('archive_sha256'), 'candidate_archive_sha_changed')
-    canonical.verify_zip(archive, receipt, commit)
+    source_review = verify_registered_package_source(root, archive, receipt, commit)
     with zipfile.ZipFile(archive) as z:
         ensure(z.testzip() is None, 'candidate_archive_crc_invalid')
         provenance = json.loads(z.read('mad4b-site-control-plane/MAD4B-BUILD-PROVENANCE.json'))
@@ -225,7 +234,7 @@ def verify_candidate_package(root: Path, commit: str, data: dict) -> dict:
                and header_version(z.read('mad4b-site-control-plane/mad4b-site-control-plane.php').decode('utf-8'))==expected_version,
                'artifact_version_not_exact_committed_source')
     return {'repo': root, 'commit': commit, 'bundle': bundle, 'archive': archive,
-            'report': report, 'receipt': receipt, 'index': data}
+            'report': report, 'receipt': receipt, 'index': data, 'git_package_byte_review':source_review}
 
 
 def require_locked_snapshot(repo: Path, root: Path, commit: str, index_path: Path) -> None:
@@ -443,8 +452,9 @@ def exact_candidate(commit, artifact):
            'registered_archive_untrusted')
     ensure(receipt['archive_sha256'] == artifact and sha256(archive) == artifact,
            'registered_archive_digest_mismatch')
-    canonical.verify_zip(archive, receipt, commit)
+    source_review = verify_registered_package_source(repo, archive, receipt, commit)
     return {'commit':commit, 'archive':archive, 'receipt':receipt, 'report':receipt,
+            'git_package_byte_review':source_review,
             'allowed_target':row.get('allowed_target'), 'allowed_site_uuid':row.get('allowed_site_uuid')}
 
 
@@ -693,6 +703,7 @@ def exact_install_plan(target, site_uuid, commit, artifact):
             'archive_bytes':source['archive'].stat().st_size, 'destination':destination,
             'target_certification_state':'NOT_EVALUATED',
             'authority':authority, 'native_executor':native, 'blockers':blockers, 'source_integrity_passed':True,
+            'git_package_byte_review':source.get('git_package_byte_review'),
             'eligible_to_install_on_site':bool(destination and authority['exact_grant_verified'] and not blockers),
             'eligible_to_stage_in_private_host_directory':bool(destination),
             'dispatch_performed':False, 'mutation_performed':False}
