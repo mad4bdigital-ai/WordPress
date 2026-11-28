@@ -230,6 +230,27 @@ foreach (array('mad4b/approval-ai-preflight'=>'/approval-handoff/ai/preflight','
     mad4b_handoff_assert(call_user_func($r['permission_callback']),'Enrolled administrator may inspect.');
 }
 mad4b_handoff_assert(!isset($adapter->registered[MAD4B_SCP_AI_Approval::ABILITY]),'Handoff must not register the original mutating decision.');
+// The decision identifier is a reference to the original owner, never a
+ // new ability of this adapter. Check every exported inventory and route.
+$decision_ability = 'mad4b/approval-ai-decide';
+mad4b_handoff_assert(MAD4B_SCP_AI_Approval::ABILITY === $decision_ability,'Original AI decision identity drift.');
+foreach ($names as $surface => $inventory) {
+    mad4b_handoff_assert(!in_array($decision_ability,$inventory,true),'Decision unexpectedly advertised by handoff on '.$surface);
+}
+mad4b_handoff_assert(!array_key_exists($decision_ability,$adapter->registered),'Handoff must not register a decision alias.');
+$expected_routes = array('mad4b-central/v1/approval-handoff/ai/preflight','mad4b-central/v1/approval-handoff/status');
+$actual_routes = array_keys($GLOBALS['fixture_routes']);
+sort($expected_routes);sort($actual_routes);
+mad4b_handoff_assert($actual_routes === $expected_routes,'Handoff must expose only its two inspection routes.');
+MAD4B_SCP_AI_Approval::$allowed=true;
+MAD4B_SCP_Approval_Tickets::$ticket=$before_ticket;
+$decision_reference=MAD4B_SCP_Approval_Handoff_Adapter::ai_preflight($preflight_input);
+mad4b_handoff_assert($decision_reference['next_ability']===$decision_ability
+    && $decision_reference['requires_original_decision_revalidation']===true
+    && $decision_reference['decision_recorded']===false
+    && $decision_reference['execution_authorized']===false
+    && MAD4B_SCP_Approval_Tickets::$ticket===$before_ticket,'Decision reference must not become a decision or execution grant.');
+MAD4B_SCP_AI_Approval::$allowed=false;
 MAD4B_SCP_Approval_Tickets::$ticket=$before_ticket;
 $calls=MAD4B_SCP_AI_Approval::$calls;
 $bad=$preflight_input;unset($bad['expected_payload_sha256']);
