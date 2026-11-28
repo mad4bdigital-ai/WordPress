@@ -16,6 +16,11 @@ final class MAD4B_Composite_Media_Adapter_V1 {
   if(!is_array($rows)||count($rows)!==1)return self::err('meta_missing_or_duplicate');
   return ['meta_id'=>(int)$rows[0]['meta_id'],'serialized'=>$rows[0]['meta_value'],'value'=>maybe_unserialize($rows[0]['meta_value'])];
  }
+ /** Confirm both row identity and exact stored bytes, including rollback. */
+ private static function exact_readback(array $target,string $field,int $meta_id,string $serialized):bool {
+  $row=self::read_raw($target,$field);
+  return !is_wp_error($row)&&$row['meta_id']===$meta_id&&$row['serialized']===$serialized;
+ }
  private static function actor():array|WP_Error {
   if(!class_exists('MAD4B_SCP_Host_Agent_Bridge',false)||!MAD4B_SCP_Host_Agent_Bridge::active()||!class_exists('MAD4B_SCP_Context_Authority',false))return self::err('signed_host_required');
   $policy=MAD4B_SCP_Context_Authority::ai_review_policy_status();
@@ -104,8 +109,7 @@ final class MAD4B_Composite_Media_Adapter_V1 {
    $count=$wpdb->query($wpdb->prepare("UPDATE {$table} SET meta_value=%s WHERE meta_id=%d AND BINARY meta_value=BINARY %s",$old,$raw['meta_id'],$before));
    if($count!==1)throw new RuntimeException('revoke_cas_failed');$changed=true;
    wp_cache_delete($target['id'],$target['kind']==='term'?'term_meta':'post_meta');
-   $verified=self::read_raw($target,$field);
-   if(is_wp_error($verified)||$verified['serialized']!==$old)throw new RuntimeException('revoke_readback_failed');
+   if(!self::exact_readback($target,$field,$raw['meta_id'],$old))throw new RuntimeException('revoke_readback_failed');
    $audit=MAD4B_SCP_Audit::record('mad4b/composite-media-restored',['identity_sha256'=>$identitySha,'site_uuid'=>$actor['site_uuid'],'meta_id'=>$raw['meta_id'],'receipt_sha256'=>$receiptSha]);
    if(is_wp_error($audit))throw new RuntimeException('revoke_audit_failed');
    $approval['status']='restored';$backup['state']='restored';$idx['status']='restored';
@@ -116,7 +120,7 @@ final class MAD4B_Composite_Media_Adapter_V1 {
    if($changed){
     $back=$wpdb->query($wpdb->prepare("UPDATE {$table} SET meta_value=%s WHERE meta_id=%d AND BINARY meta_value=BINARY %s",$before,$raw['meta_id'],$old));
     wp_cache_delete($target['id'],$target['kind']==='term'?'term_meta':'post_meta');
-    if($back!==1)return self::err('revoke_rollback_failed_manual_recovery');
+    if($back!==1||!self::exact_readback($target,$field,$raw['meta_id'],$before))return self::err('revoke_rollback_failed_manual_recovery');
    }
    foreach($savedLedger as $k=>$v){if(get_option($k,false)!==$v && !update_option($k,$v,false))return self::err('revoke_ledger_recovery_failed');}
    return self::err('revoke_failed_no_change');
@@ -160,8 +164,7 @@ final class MAD4B_Composite_Media_Adapter_V1 {
    if($count!==1)throw new RuntimeException('atomic_compare_swap_failed');
    $changed=true;
    wp_cache_delete($target['id'],$target['kind']==='term'?'term_meta':'post_meta');
-   $now=self::read_raw($target,$cx['field']);
-   if(is_wp_error($now)||!hash_equals(self::hash($cx['plan']['value']),self::hash($now['value'])))throw new RuntimeException('readback_failed');
+   if(!self::exact_readback($target,$cx['field'],$id,$new))throw new RuntimeException('readback_failed');
    $receipt=['site_uuid'=>$cx['actor']['site_uuid'],'target'=>$target,'adapter'=>$adapter,'identity_sha256'=>self::hash($cx['identity']),'old_sha256'=>$cx['plan']['old_sha256'],'new_sha256'=>$cx['plan']['new_sha256'],'meta_id'=>$id,'status'=>'applied_verified','rollback_preimage'=>$old];
    $audit=MAD4B_SCP_Audit::record('mad4b/composite-media-applied',['identity_sha256'=>$receipt['identity_sha256'],'site_uuid'=>$cx['actor']['site_uuid'],'meta_id'=>$id]);
    if(is_wp_error($audit))throw new RuntimeException('audit_failed');
@@ -177,7 +180,7 @@ final class MAD4B_Composite_Media_Adapter_V1 {
    if($changed){
     $reverted=$wpdb->query($wpdb->prepare("UPDATE {$table} SET meta_value=%s WHERE meta_id=%d AND BINARY meta_value=BINARY %s",$old,$id,$new));
     wp_cache_delete($target['id'],$target['kind']==='term'?'term_meta':'post_meta');
-    if($reverted!==1){$backup['state']='rollback_failed';update_option($backupKey,$backup,false);return self::err('rollback_failed_manual_recovery_required');}
+    if($reverted!==1||!self::exact_readback($target,$cx['field'],$id,$old)){$backup['state']='rollback_failed';update_option($backupKey,$backup,false);return self::err('rollback_failed_manual_recovery_required');}
    }
    // A metadata rollback must also return the review ledger to its approved
    // state, so the one-time approval is not falsely consumed by a failed apply.
