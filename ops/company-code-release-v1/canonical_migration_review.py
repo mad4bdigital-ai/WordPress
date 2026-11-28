@@ -30,11 +30,48 @@ def manifest_refs(manifest):
     rows+=list(manifest.get('hooks',{}).values())+manifest.get('dependencies',[])
     return rows
 
-def joint_registry_review(root,read_candidate):
+def reviewed_finalizer_delta(old,new,old_raw,new_raw,read_installed,read_candidate,review):
+    # This permits only an advisory projection of the already tested exact
+    # source delta. It is not an installer, acceptance ticket or authority.
+    require(isinstance(review,dict)
+            and review.get('contract')=='mad4b.host-finalizer-transition-review.v1'
+            and review.get('operation')=='host.source.release'
+            and old.get('operation_id')==new.get('operation_id')=='host.source.release'
+            and review.get('installed_version')==old.get('version')
+            and review.get('candidate_version')==new.get('version')
+            and review.get('installed_manifest_sha256')==sha(old_raw)
+            and review.get('candidate_manifest_sha256')==sha(new_raw)
+            and review.get('installed_finalizer')==old.get('finalizer')
+            and review.get('candidate_finalizer')==new.get('finalizer')
+            and review.get('nondependency_changed_fields')==['finalizer']
+            and review.get('original_upgrade_approved') is False
+            and review.get('deployment_authorized') is False,
+            'EXACT_FINALIZER_TRANSITION_REVIEW_REQUIRED')
+    require({k:v for k,v in old.items() if k not in ('version','dependencies','finalizer')}==
+            {k:v for k,v in new.items() if k not in ('version','dependencies','finalizer')},
+            'FINALIZER_TRANSITION_OTHER_CONTRACT_CHANGED')
+    previous=old['finalizer'];candidate=new['finalizer']
+    require(previous['path']==candidate['path'],'FINALIZER_PATH_CHANGED')
+    before=read_installed(previous['path']);after=read_candidate(candidate['path'])
+    require(sha(before)==previous['sha256'] and sha(after)==candidate['sha256'],
+            'FINALIZER_TRANSITION_COMPONENT_DRIFT')
+    removed=b'    owner.verify_host_plan(plan,catalog)\n'
+    replacement=(b'    # The transaction has already changed the live preimages. Verify plan\n'
+                 b'    # identity here; the mandatory independent readback below checks the\n'
+                 b'    # enrolled owner, original journal/preimages and actual postimages.\n'
+                 b'    owner.verify_host_plan_identity(plan)\n')
+    require(before.count(removed)==1 and before.replace(removed,replacement)==after,
+            'FINALIZER_TRANSITION_NOT_EXACT_PHASE_CORRECTION')
+    return {'state':'EXACT_FINALIZER_PHASE_CORRECTION_OBSERVED',
+            'before_sha256':previous['sha256'],'after_sha256':candidate['sha256'],
+            'historical_receipts_reinterpreted':False,'authorizing':False,
+            'independent_upgrade_admission_required':True}
+
+def joint_registry_review(root,read_candidate,*,technical_transition_review=None):
     original=Registry(root)
     read=lambda p:protected_file(root/bounded_relative(p),root,maximum=4_000_000)
     before=read('index.json');index=json.loads(before)
-    proposed={};new_rows=[];changes=[];operations=[]
+    proposed={};new_rows=[];changes=[];operations=[];transition=None
     candidates={OP:MANIFEST,'host.source.release':HOST_MANIFEST}
     def add(path,raw):
         path=bounded_relative(path)
@@ -46,9 +83,11 @@ def joint_registry_review(root,read_candidate):
         if op in candidates:
             raw=read_candidate(candidates[op]);new=json.loads(raw)
             require(new['version']>=old['version'],'PROVIDER_VERSION_REGRESSION')
-            require({k:v for k,v in old.items() if k not in ('version','dependencies')}==
-                    {k:v for k,v in new.items() if k not in ('version','dependencies')},
-                    'ORIGINAL_PROVIDER_CONTRACT_CHANGED:'+op)
+            stable={k:v for k,v in old.items() if k not in ('version','dependencies')}=={k:v for k,v in new.items() if k not in ('version','dependencies')}
+            if not stable:
+                require(op=='host.source.release' and technical_transition_review is not None,
+                        'ORIGINAL_PROVIDER_CONTRACT_CHANGED:'+op)
+                transition=reviewed_finalizer_delta(old,new,old_raw,raw,read,read_candidate,technical_transition_review)
             require(new['version']!=old['version'] or new==old,'PROVIDER_SAME_VERSION_DRIFT')
             dest=str(Path(candidates[op]).parent/('manifest.v'+str(new['version'])+'.json'))
             # Historical manifest bytes must not be replaced.
@@ -102,7 +141,8 @@ def joint_registry_review(root,read_candidate):
             'after_sha256':sha(raw),'action':'REPLACE' if old is not None else 'CREATE',
             'generated_index':path=='index.json'})
     require(read('index.json')==before,'REGISTRY_INDEX_DRIFT')
-    return {'state':'JOINT_REGISTRY_COMPATIBILITY_VERIFIED','operations':operations,
+    return {'state':'JOINT_REGISTRY_TECHNICAL_TRANSITION_REVIEW_ONLY' if transition else 'JOINT_REGISTRY_COMPATIBILITY_VERIFIED',
+            'finalizer_transition':transition,'operations':operations,
             'operation_count':len(operations),'changes':changes,'changed_count':len(changes),
             'index_before_sha256':sha(before),'index_candidate_sha256':sha(new_index),
             'helper_count':len(pins),'historical_manifests_preserved':True,

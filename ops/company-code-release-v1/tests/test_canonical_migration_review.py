@@ -33,4 +33,28 @@ class Review(unittest.TestCase):
   self.assertFalse(result['policy_changed']);self.assertFalse(result['authorizing'])
   identity['resolved_commit']='b'*40
   self.assertEqual(m.source_binding_projection(policy,identity,Path('canonical'))['central_selected_commit'],'b'*40)
+ def exact_transition(self):
+  before=b'    owner.verify_host_plan(plan,catalog)\n'
+  after=(b'    # The transaction has already changed the live preimages. Verify plan\n'
+         b'    # identity here; the mandatory independent readback below checks the\n'
+         b'    # enrolled owner, original journal/preimages and actual postimages.\n'
+         b'    owner.verify_host_plan_identity(plan)\n')
+  old={'operation_id':'host.source.release','version':8,'finalizer':{'path':'f.py','sha256':m.sha(before)},'dependencies':[],'command':{'format':'fixture'}}
+  new=dict(old,version=12,finalizer={'path':'f.py','sha256':m.sha(after)})
+  def raw(d):return json.dumps(d,sort_keys=True).encode()
+  review={'contract':'mad4b.host-finalizer-transition-review.v1','operation':'host.source.release','installed_version':8,'candidate_version':12,'installed_manifest_sha256':m.sha(raw(old)),'candidate_manifest_sha256':m.sha(raw(new)),'installed_finalizer':old['finalizer'],'candidate_finalizer':new['finalizer'],'nondependency_changed_fields':['finalizer'],'original_upgrade_approved':False,'deployment_authorized':False}
+  return old,new,raw(old),raw(new),lambda _:before,lambda _:after,review
+ def test_exact_finalizer_transition_is_advisory(self):
+  r=m.reviewed_finalizer_delta(*self.exact_transition())
+  self.assertFalse(r['authorizing']);self.assertTrue(r['independent_upgrade_admission_required']);self.assertFalse(r['historical_receipts_reinterpreted'])
+ def test_finalizer_review_rejects_stale_or_authorizing_report(self):
+  for k,v in [('candidate_manifest_sha256','f'*64),('original_upgrade_approved',True),('deployment_authorized',True)]:
+   args=list(self.exact_transition());args[-1][k]=v
+   with self.assertRaisesRegex(ValueError,'EXACT_FINALIZER_TRANSITION_REVIEW_REQUIRED'):m.reviewed_finalizer_delta(*args)
+ def test_finalizer_review_rejects_other_command_change(self):
+  args=list(self.exact_transition());args[1]['command']={'format':'other'};args[3]=json.dumps(args[1],sort_keys=True).encode();args[-1]['candidate_manifest_sha256']=m.sha(args[3])
+  with self.assertRaisesRegex(ValueError,'FINALIZER_TRANSITION_OTHER_CONTRACT_CHANGED'):m.reviewed_finalizer_delta(*args)
+ def test_finalizer_review_rejects_any_extra_source_change(self):
+  args=list(self.exact_transition());after=args[5]('f.py')+b'extra()\n';args[1]['finalizer']={'path':'f.py','sha256':m.sha(after)};args[3]=json.dumps(args[1],sort_keys=True).encode();args[5]=lambda _:after;args[-1]['candidate_finalizer']=args[1]['finalizer'];args[-1]['candidate_manifest_sha256']=m.sha(args[3])
+  with self.assertRaisesRegex(ValueError,'FINALIZER_TRANSITION_NOT_EXACT_PHASE_CORRECTION'):m.reviewed_finalizer_delta(*args)
 if __name__=='__main__':unittest.main()

@@ -1,0 +1,186 @@
+{
+  "state": "JOINT_REGISTRY_TECHNICAL_TRANSITION_REVIEW_ONLY",
+  "finalizer_transition": {
+    "state": "EXACT_FINALIZER_PHASE_CORRECTION_OBSERVED",
+    "before_sha256": "55015922f37aab52a5b4eee355b6f00bba5427c9c67a22beee8b218e4cd6fe1f",
+    "after_sha256": "3b9e56fac899440421b58185340ec0246e15b9429af45711bef447e4bc8c69b5",
+    "historical_receipts_reinterpreted": false,
+    "authorizing": false,
+    "independent_upgrade_admission_required": true
+  },
+  "operations": [
+    {
+      "operation": "company.code.release",
+      "installed_version": 4,
+      "candidate_version": 10,
+      "preserved": false
+    },
+    {
+      "operation": "plugin.license.activate",
+      "installed_version": 1,
+      "candidate_version": 1,
+      "preserved": true
+    },
+    {
+      "operation": "company.code.release.receipt.reconcile",
+      "installed_version": 1,
+      "candidate_version": 1,
+      "preserved": true
+    },
+    {
+      "operation": "host.source.release",
+      "installed_version": 8,
+      "candidate_version": 12,
+      "preserved": false
+    },
+    {
+      "operation": "company.host-authority.anchor.issue",
+      "installed_version": 85,
+      "candidate_version": 85,
+      "preserved": true
+    },
+    {
+      "operation": "company.host-authority.anchor.revoke",
+      "installed_version": 85,
+      "candidate_version": 85,
+      "preserved": true
+    }
+  ],
+  "operation_count": 6,
+  "changes": [
+    {
+      "path": "company-code-release-v1/company_code_release.py",
+      "before_sha256": "d922204de29a9a4380249094086d40cc0e7fbc5df947601103da7366112e7600",
+      "after_sha256": "a3963c32a0d10bb46bb975574dadcaeec6334406d604c55531510367ce6b2ff6",
+      "action": "REPLACE",
+      "generated_index": false
+    },
+    {
+      "path": "company-code-release-v1/company_lifecycle_broker.py",
+      "before_sha256": "93903d41e7669ca6904c23d496cdef9d67095456036ce0e4aff0e45c034a99e6",
+      "after_sha256": "1fb09ba2e8b9ecdd74124087bdb0f14a98d00684e3ccf54e851f12d7f8821ecf",
+      "action": "REPLACE",
+      "generated_index": false
+    },
+    {
+      "path": "dynamic-operation-registry-v1/providers/company.code.release/manifest.v10.json",
+      "before_sha256": null,
+      "after_sha256": "369ff4f2449c73113463ce16aef9352a904a17757b2cb1e1bac73784684aa3a1",
+      "action": "CREATE",
+      "generated_index": false
+    },
+    {
+      "path": "dynamic-operation-registry-v1/providers/host.source.release/manifest.v12.json",
+      "before_sha256": null,
+      "after_sha256": "c080203f7a175d8b183658bdf1b77eb2c35584eabae7a7d3ff79fc3b25d45973",
+      "action": "CREATE",
+      "generated_index": false
+    },
+    {
+      "path": "index.json",
+      "before_sha256": "b5a35ba0f2879cd1c002f8b7eaf260d8a34a4cd541ae8aae1c7199e0092c5f71",
+      "after_sha256": "83d87b7b86acdcac1c5a0fc42974b076d17a9c5f44e52db660e7c99e8f008931",
+      "action": "REPLACE",
+      "generated_index": true
+    },
+    {
+      "path": "native-source-publisher-v1/host_source_create_contract.py",
+      "before_sha256": null,
+      "after_sha256": "d099e7b050e287f59a22282d610ca2f4baa046c552540388b89ab79033d7a241",
+      "action": "CREATE",
+      "generated_index": false
+    },
+    {
+      "path": "native-source-publisher-v1/host_source_lifecycle_review.py",
+      "before_sha256": null,
+      "after_sha256": "70902ed72b97f4d02468bbdb2c340a0a37cd9a1c5592f3bed815ca22d1b45f07",
+      "action": "CREATE",
+      "generated_index": false
+    },
+    {
+      "path": "native-source-publisher-v1/native_host_source_ownership.py",
+      "before_sha256": "03f3f1d30e016d15b40d142c35bcbbbf68a0fd65c2117b8e353c51dc1e372d8a",
+      "after_sha256": "d40c0977b7233167482e25a0cff33f166f55471be41866cb58da51ad3ccf5964",
+      "action": "REPLACE",
+      "generated_index": false
+    },
+    {
+      "path": "native-source-publisher-v1/native_host_source_readback.py",
+      "before_sha256": "aab5e82d5a0da7a12b01bc5b7660f3e884efa9a824c80a16d1169c85b915cf39",
+      "after_sha256": "189853978f85b029c1412daf7f534a36e36ccf4a212be45f65beb19f69066ca8",
+      "action": "REPLACE",
+      "generated_index": false
+    },
+    {
+      "path": "native-source-publisher-v1/native_host_source_transaction.py",
+      "before_sha256": "cdc3795162bd5d444aff90d97b6c9e7d3e06d911be92dba02b69921e257f96d0",
+      "after_sha256": "d340a70bc5a530c4bdaecf30dab52033858a9c7d9c7f1ada3321234e5a09d479",
+      "action": "REPLACE",
+      "generated_index": false
+    },
+    {
+      "path": "native-source-publisher-v1/native_source_publisher.py",
+      "before_sha256": "32656d20a0729fd0c165a65b6b7d2ad51014a87e69c636fa568c5bfff51b7eae",
+      "after_sha256": "46ab13348b189171c53ffa29ea576149d50b5d80410838b9f16a19be0e77f708",
+      "action": "REPLACE",
+      "generated_index": false
+    },
+    {
+      "path": "native-source-publisher-v1/original_313_host_source_finalizer.py",
+      "before_sha256": "55015922f37aab52a5b4eee355b6f00bba5427c9c67a22beee8b218e4cd6fe1f",
+      "after_sha256": "3b9e56fac899440421b58185340ec0246e15b9429af45711bef447e4bc8c69b5",
+      "action": "REPLACE",
+      "generated_index": false
+    },
+    {
+      "path": "release-source-host-v1/canonical_source_read.py",
+      "before_sha256": null,
+      "after_sha256": "ae4d4d66ad84641b9f2bfcb3e5b02de97b751cf9c17f944ca311ea426ac59b24",
+      "action": "CREATE",
+      "generated_index": false
+    },
+    {
+      "path": "release-source-host-v1/central_source_identity.py",
+      "before_sha256": null,
+      "after_sha256": "7d240da6270f86f530208c5b8bac9b8a3712265bef9c7c862e712c48ed96ae7f",
+      "action": "CREATE",
+      "generated_index": false
+    },
+    {
+      "path": "release-source-host-v1/host_worker.py",
+      "before_sha256": null,
+      "after_sha256": "4a38a8e7ca35518f2abf2dbe5f035b59400702728244486c89f527a372d97478",
+      "action": "CREATE",
+      "generated_index": false
+    },
+    {
+      "path": "release-source-host-v1/policy.json",
+      "before_sha256": null,
+      "after_sha256": "4a127da07b7ae65221b0b952952285c5d1cd02dfc9192abdb88669dd26b54838",
+      "action": "CREATE",
+      "generated_index": false
+    },
+    {
+      "path": "release-source-host-v1/source_preflight.py",
+      "before_sha256": null,
+      "after_sha256": "9bb7d5b250e1b1cc1a7701017d0debb4196674342391facd29c550d693e8c45d",
+      "action": "CREATE",
+      "generated_index": false
+    }
+  ],
+  "changed_count": 17,
+  "index_before_sha256": "b5a35ba0f2879cd1c002f8b7eaf260d8a34a4cd541ae8aae1c7199e0092c5f71",
+  "index_candidate_sha256": "83d87b7b86acdcac1c5a0fc42974b076d17a9c5f44e52db660e7c99e8f008931",
+  "helper_count": 5,
+  "historical_manifests_preserved": true,
+  "authorizing": false,
+  "registry_changed": false,
+  "upgrade_authorized": false,
+  "contract": "mad4b.joint-minimal-upgrade-review.v1",
+  "source_commit": "c6b309931e5d5bbf2a8deb5353217f4362db2c96",
+  "historical_full_review": "DEFERRED_NOT_REQUIRED_FOR_TECHNICAL_PROJECTION",
+  "historical_receipt_recovery_provider_preserved": true,
+  "active_receipt_lifecycle_verified": false,
+  "tests_passed": 18,
+  "deployment_authorized": false
+}
