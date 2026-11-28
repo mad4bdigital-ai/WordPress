@@ -38,7 +38,14 @@ foreach($rows as $company=>$entry){
     'readback_required'=>($p['readback_required']??false)===true,
     'site_uuid'=>$p['site_uuid']??null,
     'canonical_origin'=>$p['canonical_origin']??null,
-    'blockers'=>$p['blockers']??[]];
+    'blockers'=>$p['blockers']??[],
+    'contract'=>$p['contract']??null,'company_id'=>$p['company_id']??null,
+    'environment'=>$p['environment']??null,'intent'=>$p['intent']??null,
+    'native_job_submission_ready'=>$p['native_job_submission_ready']??null,
+    'selected_submission_channel'=>$p['selected_submission_channel']??null,
+    'submission_blockers'=>$p['submission_blockers']??null,
+    'execution_blockers'=>$p['execution_blockers']??null,
+    'original_305_313_submission_is_execution_authority'=>$p['original_305_313_submission_is_execution_authority']??null];
   }
   $out[]=['company'=>$company,'environment'=>$env,
     'site_uuid'=>$site['site_uuid']??null,
@@ -116,11 +123,31 @@ def operation_decision(op,site,plan):
        and plan.get('remote_write_permitted') is True
        and plan.get('readback_required') is True
        and plan.get('site_uuid')==uuid and plan.get('canonical_origin')==origin)
+    # Preserve the original submission stage without granting execution.
+    submission_ready=(plan.get('contract')=='mad4b.company.execution-plan.v1'
+       and plan.get('company_id')==site.get('company')
+       and plan.get('environment')==site.get('environment')
+       and plan.get('intent')==op
+       and plan.get('site_uuid')==uuid and plan.get('canonical_origin')==origin
+       and plan.get('state')=='READY_FOR_EXACT_NATIVE_JOB_SUBMISSION'
+       and plan.get('native_job_submission_ready') is True
+       and plan.get('selected_submission_channel')=='original_native_wpcli_305_312_313'
+       and plan.get('submission_blockers')==[]
+       and plan.get('execution_allowed') is False
+       and plan.get('remote_write_permitted') is False
+       and plan.get('readback_required') is True
+       and plan.get('original_305_313_submission_is_execution_authority') is False)
     return {'state':'ORIGINAL_OPERATION_PLAN_ELIGIBLE_FURTHER_WORDPRESS_ADMISSION' if core_ready
-        else 'ORIGINAL_OPERATION_AUTHORITY_PENDING',
+        else ('ORIGINAL_JOB_SUBMISSION_PREFLIGHT_READY' if submission_ready
+              else 'ORIGINAL_OPERATION_AUTHORITY_PENDING'),
       'original_plan_state':plan.get('state'),
       'authority_source':'ORIGINAL_COMPANY_CORE_OPERATION_RESOLVER',
       'eligible_for_native_wordpress_operation':core_ready,
+      'original_job_submission_preflight_ready':submission_ready,
+      'submission_channel':plan['selected_submission_channel'] if submission_ready else None,
+      'submission_is_execution_authority':False,
+      'submission_blockers':plan['submission_blockers'] if isinstance(plan.get('submission_blockers'),list) else None,
+      'execution_blockers':plan['execution_blockers'] if isinstance(plan.get('execution_blockers'),list) else None,
       'independent_operation_apply_verified':False,
       'blockers':plan.get('blockers',[]) if isinstance(plan.get('blockers'),list) else ['original_plan_blockers_invalid']}
 def project(plans,grants,legacy):
