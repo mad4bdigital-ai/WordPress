@@ -7,7 +7,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "specs/007-content-intelligence-workflow-platform"
-EXPECTED = "c934e0a5a3ddc924db2c7adc2dc1241785ab49ee"
+EXPECTED = "5b4f38895bf03ead4525e542d553d7e9ff5e39dd"
+NOV18 = "c934e0a5a3ddc924db2c7adc2dc1241785ab49ee"
 ARCHIVED = "3785892316d3c395ad144500fdecc6836ed2c176"
 
 def agrees(capfab, feature, closure):
@@ -25,17 +26,19 @@ class Feature007CapabilityFabricParent(unittest.TestCase):
     def test_current_reviewed_parent_matches_all_three_mirrors(self):
         self.assertEqual(self.capfab["baseline_merge_commit"], EXPECTED)
         self.assertTrue(agrees(self.capfab, self.feature, self.closure))
-        review = self.capfab["current_repository_parent_review"]
-        self.assertEqual(review["reviewed_master_parent"], EXPECTED)
-        self.assertFalse(review["authorizing"])
-        self.assertFalse(review["production_authorized"])
-        self.assertFalse(review["live_acceptance_claimed"])
+        review = self.capfab["baseline_source_review"]
+        self.assertEqual(review["reconciled_repository_parent"], EXPECTED)
+        self.assertIs(review["authorizing"], False)
+        self.assertIn(EXPECTED, (DIR / "baseline-review-20261126-dfsb.md").read_text())
 
     def test_historical_review_preserved_as_history(self):
-        prior = self.capfab["baseline_source_review"]
+        review, prior = self.capfab["historical_repository_parent_reviews"]
         self.assertEqual(prior["reconciled_repository_parent"], ARCHIVED)
         self.assertIs(prior["authorizing"], False)
-        self.assertTrue(self.capfab["current_repository_parent_review"]["historic_phase37_review_retained"])
+        self.assertEqual(review["reviewed_master_parent"], NOV18)
+        self.assertTrue(review["historic_phase37_review_retained"])
+        for key in ("authorizing", "production_authorized", "live_acceptance_claimed"):
+            self.assertIs(review[key], False)
 
     def test_independent_negative_parent_drifts_denied(self):
         for changed in ("capfab", "feature", "closure"):

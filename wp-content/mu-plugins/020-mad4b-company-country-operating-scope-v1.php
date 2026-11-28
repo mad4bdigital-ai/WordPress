@@ -39,6 +39,21 @@ final class MAD4B_Company_Country_Operating_Scope_V1 {
         }
         return $value;
     }
+    /**
+     * Marketing attribution parameters are read-only presentation metadata,
+     * not a mutation of taxonomy parent rows. Permit their use only for the
+     * request-local *raw row memo* on public Tour detail GET. Every pricing,
+     * authorization, payment, date/filter and unknown query remains fresh.
+     */
+    private static function read_only_tracking_query():bool {
+        if (!empty($_POST) || !is_array($_GET) || count($_GET)>12) return false;
+        if (!$_GET) return empty($_SERVER['QUERY_STRING']);
+        foreach ($_GET as $name=>$value) {
+            if (!is_string($name) || !preg_match('/^(?:utm_[a-z0-9_]{1,60}|gclid|fbclid|msclkid)$/iD',$name)
+                || !is_string($value) || strlen($value)>256) return false;
+        }
+        return true;
+    }
     public static function canonical_country(int $term_id):int {
         if($term_id<1 || !taxonomy_exists('destinations'))return 0;
         // WPML's get_term() changes a canonical EN term into the *current*
@@ -47,16 +62,80 @@ final class MAD4B_Company_Country_Operating_Scope_V1 {
         // Resolve the input to canonical EN, then walk unfiltered native term
         // taxonomy parent IDs. Never use locale-mutated get_term()->parent.
         global $wpdb;
+        // The underlying taxonomy parent row is locale-independent by term_id;
+        // only the WPML canonical mapping is recalculated for each request.
+        // Memoize *rows*, never the eligibility/activation/country decision.
+        // Request-local only: no transients, object-cache persistence or writes.
+        // All private, administrative, write-capable or unknown contexts must
+        // still read the current DB state at every authorization decision.
+        static $public_get_parent_rows=[];
+        $safe_public_get =
+            (string)($_SERVER['REQUEST_METHOD']??'')==='GET'
+            && !is_admin()
+            && !(defined('WP_CLI')&&WP_CLI)
+            && !(defined('REST_REQUEST')&&REST_REQUEST)
+            && !(defined('DOING_AJAX')&&DOING_AJAX)
+            && !(defined('DOING_CRON')&&DOING_CRON)
+            && empty($_GET) && empty($_POST)
+            && empty($_SERVER['QUERY_STRING'])
+            // WPML can synthesize this locale hint *inside* PHP even when
+            // the browser sent no Cookie header. It is not a private session;
+            // a real inbound cookie, unknown synthetic cookie or malformed
+            // locale must still bypass the parent row memo entirely.
+            && (empty($_COOKIE) || (
+                is_array($_COOKIE) && count($_COOKIE)===1
+                && array_key_exists('wp-wpml_current_language',$_COOKIE)
+                && is_string($_COOKIE['wp-wpml_current_language'])
+                && preg_match('/^[a-z]{2}(?:[-_][a-z]{2})?$/iD',$_COOKIE['wp-wpml_current_language'])
+            ))
+            && empty($_SERVER['HTTP_COOKIE'])
+            && empty($_SERVER['HTTP_AUTHORIZATION'])
+            && empty($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])
+            && empty($_SERVER['PHP_AUTH_USER'])
+            && empty($_SERVER['HTTP_X_WP_NONCE'])
+            && !(function_exists('is_user_logged_in')&&is_user_logged_in());
+        // A normal public Tour URL can carry a logged-in editor session or a
+        // harmless/unknown visitor cookie. Those cookies cannot mutate the
+        // *taxonomy parent row* within this read-only HTML render. Reuse raw
+        // parent rows for this exact presentation context only; do not memoize
+        // the final country approval, public sale or publication decision.
+        // Safe analytics UTMs only may use the same raw parent row memo.
+        // This is NOT a public-cache bypass, user authorization or WPML
+        // cross-request cache. All POST/AJAX/REST/admin/CLI/cron and preview
+        // requests retain fresh parent-row reads for every decision.
+        $read_only_tour_display =
+            (string)($_SERVER['REQUEST_METHOD']??'')==='GET'
+            && !is_admin()
+            && !(defined('WP_CLI')&&WP_CLI)
+            && !(defined('REST_REQUEST')&&REST_REQUEST)
+            && !(defined('DOING_AJAX')&&DOING_AJAX)
+            && !(defined('DOING_CRON')&&DOING_CRON)
+            && self::read_only_tracking_query()
+            && function_exists('is_singular') && is_singular('tours-and-activities')
+            && !(function_exists('is_preview')&&is_preview())
+            && empty($_SERVER['HTTP_AUTHORIZATION'])
+            && empty($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])
+            && empty($_SERVER['PHP_AUTH_USER'])
+            && empty($_SERVER['HTTP_X_WP_NONCE']);
+        $memo_parent_rows = $safe_public_get || $read_only_tour_display;
         $en=(int)apply_filters('wpml_object_id',$term_id,'destinations',false,'en');
         $id=$en?:$term_id;
         $seen=[];
         for($n=0;$id>0 && $n<24;$n++){
             if(isset($seen[$id]))return 0;
             $seen[$id]=true;
-            $row=$wpdb->get_row($wpdb->prepare(
-                "SELECT term_id,parent FROM {$wpdb->term_taxonomy}
-                 WHERE taxonomy=%s AND term_id=%d LIMIT 1",
-                'destinations',$id),ARRAY_A);
+            // The fixed-capacity map is intentionally scoped to one PHP
+            // request. Even a cached negative row cannot authorize a sale.
+            if($memo_parent_rows && array_key_exists($id,$public_get_parent_rows)){
+                $row=$public_get_parent_rows[$id];
+            }else{
+                $row=$wpdb->get_row($wpdb->prepare(
+                    "SELECT term_id,parent FROM {$wpdb->term_taxonomy}
+                     WHERE taxonomy=%s AND term_id=%d LIMIT 1",
+                    'destinations',$id),ARRAY_A);
+                if($memo_parent_rows && count($public_get_parent_rows)<512)
+                    $public_get_parent_rows[$id]=$row;
+            }
             if(!is_array($row))return 0;
             // The metadata belongs to canonical term_id, not a translated
             // ancestor returned by WPML's get_term() interception.

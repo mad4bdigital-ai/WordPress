@@ -8141,6 +8141,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
+        "tests/dfsb-source-transition-readiness-regression.py",
         "tests/dfsb-read-adapter-original-hermetic.php"
       ],
       "owner_role": "MAD4B original first-party Adapter capability reviewer — CI only",
@@ -8663,262 +8664,6 @@
   "lifecycle": [],
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-connection-center.php",
-      "source_blob_sha": "ae0d9ab6ece76799d15f420c89aa68cced3e213b",
-      "control_ids": [
-        "GOVERNANCE-02",
-        "OAUTH-01",
-        "SECURITY-01",
-        "PROVIDERS-01",
-        "PLATFORM-01"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/provider-session-ttl-partial-context.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/provider-connection-center-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/provider-connection-source-contract.py"
-      ],
-      "owner_role": "MAD4B governed OAuth Provider Source reviewer — exact read-only plan and owner-consent denial",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "review_rationale": "Read-only OAuth plan tolerates a partial or older Google Drive Context provider without a PHP fatal error or an invented authorization-session lifetime. Owner consent initiation must deny when the original provider TTL is unavailable. Valid native provider TTL is preserved; no token, OAuth grant, Site Profile, Production authorization or provider source is changed.",
-      "coverage_reuse_rationale": "Original native consent/PKCE and Company Site Profile policies remain authoritative; fail-closed TTL projection and session planning add no new permissions.",
-      "execution_note": "Exact native PHP 7.4, 8.3 and 8.5 tests pass for missing and valid TTL, existing owner handoff and mutation denied. CI-only evidence is not Owner/Original313 release."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-drive-scan-continuation.php",
-      "source_blob_sha": "d440f529a5a022a266961872d2de16d97bf17074",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "SECURITY-01",
-        "SECURITY-02",
-        "MCP-01",
-        "PROVIDERS-01",
-        "RECOVERY-01",
-        "EXECUTION-01",
-        "PLATFORM-01"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/drive-scan-continuation-runtime.php"
-      ],
-      "owner_role": "Repository Google Drive scanner runtime compatibility reviewer; source-only",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "review_rationale": "Replace PHP 8 str_starts_with with equivalent literal-prefix strpos comparison for Google-native MIME, maintaining binary size gating, original sealed cursor/CAS, normalized-only inventory and no write readiness. Exact PHP 7.4, 8.3 and 8.5 source-only traversal regression tested.",
-      "coverage_reuse_rationale": "Native provider and operational scope/security controls unchanged; no new Provider, source ownership or execution capability.",
-      "execution_note": "Runtime source-only scan QA is not a Production, Original313 or human Owner approval."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-brand-context-builder.php",
-      "source_blob_sha": "bce973b8a6957e5c820253fc3b6ab4d4cf642a78",
-      "control_ids": [
-        "ADMIN-01",
-        "BROWSER-01",
-        "SECURITY-02"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/brand-asset-source-binding-hermetic.php"
-      ],
-      "owner_role": "MAD4B Context Authority source integrity reviewer — nonauthorizing source-only",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "review_rationale": "Consume Brand Core assets only when existing exact-content review is approved and dynamically enrolled site/source lineage is verified. Foreign explicit text claims are contradiction signals, never a required document title or creator metadata. Cheap review checks precede governed-source lookups.",
-      "coverage_reuse_rationale": "Reuse existing Operational Scope Guard, company Site Profile, Provider source lineage and reviewed hash controls; no new technical step for authors or production write authority.",
-      "execution_note": "PHP 8.3 and PHP 8.5 isolated source tests and current PR exact-head Actions required. This CI review is not a signed Original313/Owner certificate."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-authority.php",
-      "source_blob_sha": "3834ca0031f6a11bf0a306184a61628311c07b3a",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/brand-asset-source-binding-hermetic.php"
-      ],
-      "owner_role": "MAD4B Context Authority source integrity reviewer — nonauthorizing source-only",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "review_rationale": "Make original enrolled Site Profile and governed source registry the only Brand Core source ownership lineage. Read existing identifiers supplied by the connected provider; deny cross-company, cross-site, task attachments and missing lineage; document title is not an ownership certificate. Preserve exact existing authorized review identity and cryptographic content binding.",
-      "coverage_reuse_rationale": "Reuse existing Operational Scope Guard, company Site Profile, Provider source lineage and reviewed hash controls; no new technical step for authors or production write authority.",
-      "execution_note": "PHP 8.3 and PHP 8.5 isolated source tests and current PR exact-head Actions required. This CI review is not a signed Original313/Owner certificate."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-brand-context-builder.php",
-      "source_blob_sha": "433f145fd44819cbb7368320299d48892be42dcd",
-      "control_ids": [
-        "ADMIN-01",
-        "BROWSER-01",
-        "SECURITY-02"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/brand-context-owner-evidence-hermetic.php"
-      ],
-      "owner_role": "Repository Brand Core safety reviewer; source-only no Provider or release authority",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "review_rationale": "Do not accept previously approved brand assets if independent Context Authority is absent or a hermetic loader provides only an incomplete Context Authority class. Fail closed on missing owner proof while retaining the existing owned/foreign source policy.",
-      "coverage_reuse_rationale": "Existing governed Brand Context safety and browser/admin controls remain the authority; the exception guard grants no ownership or publication.",
-      "execution_note": "Run actual source-only PHP 8.3/8.5 hermetic negative tests; no Owner/Original313 certificate or live deployment."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "source_blob_sha": "5403ea6ecd7962c8cee51dc164bc9da0ecdbed04",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "tests/test_pr813_destination_additive_reconcile.py"
-      ],
-      "owner_role": "Repository source reviewer — PR813 exact early privacy and read-only reconciliation, no host grant",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "review_rationale": "Restore exact early private Orders/Bookings confidentiality guard before zero-touch exits and existing signed-evidence read-only company code comparison. Preserve every newer PR814 Original305/313, route, source review and delegated operation hook; no arbitrary executable source.",
-      "coverage_reuse_rationale": "Existing security, platform and governance controls enforce rights and read-only evidence checks; no new release Provider or production authorization.",
-      "execution_note": "Existing early private operations PHP regression and new additive checksum regression must pass CI. Original313 and owner approval stay independent."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-destination-quick-preview.css",
-      "source_blob_sha": "7e88c2d46150c68878ab74bdd8fc2924b27b9dcb",
-      "control_ids": [
-        "ADMIN-01",
-        "BROWSER-01",
-        "SECURITY-02"
-      ],
-      "regression_tests": [
-        "tests/test_pr813_destination_additive_reconcile.py"
-      ],
-      "owner_role": "Repository source reviewer — nonauthorizing native destination preview reconciliation",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "review_rationale": "View-only accessible Destination Quick Preview styling uses the original Elementor document and Brand Kit. Applies to existing Tour Journey UI and does not materialize a second Elementor template or media pipeline.",
-      "coverage_reuse_rationale": "Preserve existing UI/Browser/Platform controls and source review; this change creates no new WordPress Ability or release authority.",
-      "execution_note": "Exact commit CI tests and live authorized Elementor browser verification remain required; no Original313, owner certificate or deployment is granted."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-destination-quick-preview.js",
-      "source_blob_sha": "07f42eec80c7fa73705b2da7120769f2207317fa",
-      "control_ids": [
-        "ADMIN-01",
-        "BROWSER-01",
-        "SECURITY-02"
-      ],
-      "regression_tests": [
-        "tests/test_pr813_destination_additive_reconcile.py"
-      ],
-      "owner_role": "Repository source reviewer — nonauthorizing native destination preview reconciliation",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "review_rationale": "Source-only same-origin lazy iframe dialog for native Tour Destination cards. No cloned Elementor content, no extra option commerce action, no automatic new WordPress routes or owner privileges. Dynamic destination terms remain the sole data source.",
-      "coverage_reuse_rationale": "Preserve existing UI/Browser/Platform controls and source review; this change creates no new WordPress Ability or release authority.",
-      "execution_note": "Exact commit CI tests and live authorized Elementor browser verification remain required; no Original313, owner certificate or deployment is granted."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-highlights-presentation-v1.php",
-      "source_blob_sha": "20cb805e89789005ccddb2033efb10cc4adf8ad5",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "tests/test_pr813_destination_additive_reconcile.py"
-      ],
-      "owner_role": "Repository source reviewer — nonauthorizing native destination preview reconciliation",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "review_rationale": "Reviewed additive, read-only native Elementor/JetEngine destination Quick Preview enqueue. Preserves original Tour Highlights editorial source, WPML and review status. Requires new source-delta acceptance and cannot certify live destination templates.",
-      "coverage_reuse_rationale": "Preserve existing UI/Browser/Platform controls and source review; this change creates no new WordPress Ability or release authority.",
-      "execution_note": "Exact commit CI tests and live authorized Elementor browser verification remain required; no Original313, owner certificate or deployment is granted."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-highlights-v1.php",
-      "source_blob_sha": "91c2876d6da249edff3f9b7ce4ad913531a43789",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/native-plugin-management-menu-runtime.php",
-        "tests/native-tour-highlights/acceptance.php"
-      ],
-      "owner_role": "Repository source-review maintainer — CI-only early WordPress bootstrap lifecycle; no Host/Production delegation",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "coverage_reuse_rationale": "Existing site-neutral WordPress platform, zero-touch admin lifecycle and security controls cover the hook-registration timing guard. No new execution or authorization surface, no changes to registered hooks when native WordPress APIs are present.",
-      "review_rationale": "For the current content-addressed source, the lightweight Tour Highlights class loads before the native plugin-management fast path but must defer registering JetEngine/Elementor hooks when the WordPress hook APIs are absent in an isolated zero-touch inspection. Explicit positive fixture confirms all Elementor, JetEngine and editor hooks are still registered in normal WordPress, while plugin-management fixture proves no heavy boot or filter registration occurs without native hook APIs.",
-      "execution_note": "Hermetic PHP 8.3/8.5 positive and negative tests required; actual installed WordPress/Elementor lifecycle and independent Production/Original313 acceptance are not certified by this CI-only record."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-chatgpt-approval-bootstrap.php",
-      "source_blob_sha": "f286da0b8c59b5bc1545e70163929b1c40041184",
-      "review_rationale": "CI-only direct MCP materialization classification correction. Required transport names come from existing native chatgpt_direct_read_transport_tools and chatgpt_dispatch_transport_tools, while additional reviewed base conveniences, dynamic projections, profile controls and guarded direct step-ups are optional. Missing/malformed required DTOs still fail whole catalog; foreign tools cannot become optional by presence in a request. Both source-runtime negative fixtures assert the boundary; no OAuth client, permission callback, grant, approval or Production authority changes.",
-      "owner_role": "Repository code reviewer — source-only optional MCP catalog module extraction",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "control_ids": [
-        "MCP-01",
-        "PROVIDERS-01",
-        "SECURITY-01",
-        "EXECUTION-01",
-        "PLATFORM-01"
-      ],
-      "regression_tests": [
-        "tests/remote-execution/chatgpt-optional-catalog-smoke.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-optional-materialization-runtime.php"
-      ],
-      "coverage_reuse_rationale": "Same existing MCP, provider, security, execution and platform controls; requirement classification is now derived from original transport registry instead of treating every auxiliary base convenience as a required protocol tool.",
-      "execution_note": "Check the full disposable Local OAuth and dynamic projection HTTP matrix after exact-head CI. Catalog and Host authority remain separate; Original313 and Owner evidence not granted."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-mcp-catalog-diagnostics.php",
-      "source_blob_sha": "033c5e5f793bddbd6bf9807b62688374c3bfb982",
-      "review_rationale": "CI-only required MCP tool admission hardening. Missing or malformed required WordPress Ability/DTO now rejects the complete MCP catalog with a bounded exact blocker; reviewed optional direct projections can still be isolated. Both official packaged MCP Adapter and authenticated Local OAuth acceptance test the failure behavior. No WP permission, auth scope, owner consent, Host signature, Production deployment or mutations are created.",
-      "owner_role": "Repository source reviewer — CI-only adaptive catalog policy; no site rollout authority",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "control_ids": [
-        "MCP-01",
-        "PROVIDERS-01",
-        "EXECUTION-01",
-        "SECURITY-01",
-        "PLATFORM-01"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-official-required-preflight-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-local-oauth-chatgpt-http-smoke.php"
-      ],
-      "coverage_reuse_rationale": "Existing MCP, provider, execution, security and platform controls already require strict required-tool schema and unique wire identities; source change enforces the previously declared boundary more strictly.",
-      "execution_note": "Real packaged official Adapter PHP fixture and Local OAuth integration must run on exact HEAD; historical Source and Original Host proof remain separate gates."
-    },
     {
       "regression_tests": [
         "tests/native_runtime_diagnostics_contract.py"
@@ -11587,28 +11332,6 @@
       "coverage_reuse_rationale": "Existing MCP transport, redacted diagnostics, admin nonce, security, and review controls cover the current nonauthorizing source correction. Independent live acceptance remains required.",
       "review_rationale": "CI-only correction of exact Staging Enrollment registration evidence: endpoint diagnostic now reads the same capability_descriptor_evidence field written by server creation. Display retains bounded Ability/error codes and fail-closed registration; no route recovery or grants are inferred.",
       "execution_note": "Readiness Python runner invokes three fixed standalone PHP harnesses with strict nonzero exit/timeout failure; no PHPUnit runner, skip, lint-only proof, authorization or remote site requests."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-connection-status.php",
-      "source_blob_sha": "2b99c9bf0f0c6be2f21de5d54b9d7b071716076f",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01",
-        "MCP-01",
-        "ADMIN-01"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/local-transport-oauth-isolation-contract.py"
-      ],
-      "owner_role": "Repository CI source reviewer — no Owner/Production authorization",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "coverage_reuse_rationale": "Existing MCP transport, redacted diagnostics, admin nonce, security, and review controls cover the current nonauthorizing source correction. Independent live acceptance remains required.",
-      "review_rationale": "CI-only review of the exact native MCP registration-identity callback coverage: the expected mad4b-vps-local server now maps to the original WP-CLI-only can_vps_local_transport callback. The same-PR Local OAuth regression checks the exact callback and requires the existing isolated permission boundary; no HTTP/VPS-local tool exposure, grant, OAuth scope weakening or Production authority. Full Local OAuth WordPress integration and Original host evidence remain separately required.",
-      "execution_note": "Same-PR source contract checks exact server/callback identity; GitHub OAuth disposable WordPress runtime separately verifies registration and remains fail-closed on mismatched callback."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-runtime-diagnostics.php",
@@ -16871,6 +16594,373 @@
       "review_rationale": "Exact source review allows a core grant to be considered only for mad4b/hub-queue-site-health-enqueue when the Ability is registered on the correct central Staging site. No grant is issued merely because this provider pair appears; broad hub-bulk-enqueue remains outside the reviewed policy and Production is not enabled."
     },
     {
+      "owner_role": "Repository source review (CI-only technical coverage; independent release approval remains required)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "regression_tests": [
+        "tests/dfsb-source-transition-readiness-regression.py"
+      ],
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "720d1d196fa2ede4fb68a3aaad98152bb085560e",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "review_rationale": "Legacy retirement identifies the exact canonical replacement but leaves both historical candidate pins and package certification pending. Regression verifies original read-only deployment planning, absence of package authority and preservation of immutable release references."
+    },
+    {
+      "owner_role": "Repository source review (CI-only technical coverage; independent release approval remains required)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "regression_tests": [
+        "tests/dfsb-source-transition-readiness-regression.py"
+      ],
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-adapter.php",
+      "source_blob_sha": "212bc2bd3d7e25e7206b0f5935f85d65f9361b52",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "review_rationale": "Unmounted neutral read-adapter declaration reuses eleven original descriptor pairs without granting runtime admission. Isolated fixture checks 24 observed names, unchanged original callbacks and schemas, no writes, fail-closed evidence and no native policy activation."
+    },
+    {
+      "owner_role": "Repository source review (CI-only technical coverage; independent release approval remains required)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "regression_tests": [
+        "tests/dfsb-source-transition-readiness-regression.py"
+      ],
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-etg-dfsb-adapter.php",
+      "source_blob_sha": "e76fdad20383eac93990afb46447645839d7f3e0",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "review_rationale": "Original read adapter rejects uncertain or throwing WordPress ability metadata and accepts structural eligibility only for strict true. Isolated native fixture checks original behavior, descriptor parity and zero mutation authority."
+    },
+    {
+      "owner_role": "Repository source review (CI-only technical coverage; independent release approval remains required)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "regression_tests": [
+        "tests/dfsb-source-transition-readiness-regression.py"
+      ],
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cross-plugin-deployment.php",
+      "source_blob_sha": "77ac774917a6ca6f5623ef9fe41fb690d485a25a",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "review_rationale": "Read-only discovery projects the registered replacement source ID without altering selection, package planning, executor or authorization. Original deployment fixture checks both source identities and uncertified package denial."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "e23eb0ba8fa01cae2c894d7aff3af1b6ab75f9cc",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/dfsb-rc15-signed-review-source-pin.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "owner_role": "Repository source review (CI-only technical coverage; independent release approval remains required)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "review_rationale": "Reviewed candidate-only DFSB 0.4.16 exact source pin, reviewed native build contract and signed-review archive digest; deterministic rebuild matches signed artifact byte-for-byte. Same-PR native and standard builder regressions reject unknown contract, incorrect digest and forged receipt. Exact source-pin regression preserves legacy identity and prohibits certified provider, production promotion or deployment authority. Signed review evidence is not immutable publication or independent provider certification."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-connection-center.php",
+      "source_blob_sha": "ae0d9ab6ece76799d15f420c89aa68cced3e213b",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "SECURITY-01",
+        "PROVIDERS-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-session-ttl-partial-context.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-connection-center-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-connection-source-contract.py"
+      ],
+      "owner_role": "MAD4B governed OAuth Provider Source reviewer — exact read-only plan and owner-consent denial",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Read-only OAuth plan tolerates a partial or older Google Drive Context provider without a PHP fatal error or an invented authorization-session lifetime. Owner consent initiation must deny when the original provider TTL is unavailable. Valid native provider TTL is preserved; no token, OAuth grant, Site Profile, Production authorization or provider source is changed.",
+      "coverage_reuse_rationale": "Original native consent/PKCE and Company Site Profile policies remain authoritative; fail-closed TTL projection and session planning add no new permissions.",
+      "execution_note": "Exact native PHP 7.4, 8.3 and 8.5 tests pass for missing and valid TTL, existing owner handoff and mutation denied. CI-only evidence is not Owner/Original313 release."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-drive-scan-continuation.php",
+      "source_blob_sha": "d440f529a5a022a266961872d2de16d97bf17074",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "SECURITY-02",
+        "MCP-01",
+        "PROVIDERS-01",
+        "RECOVERY-01",
+        "EXECUTION-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/drive-scan-continuation-runtime.php"
+      ],
+      "owner_role": "Repository Google Drive scanner runtime compatibility reviewer; source-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Replace PHP 8 str_starts_with with equivalent literal-prefix strpos comparison for Google-native MIME, maintaining binary size gating, original sealed cursor/CAS, normalized-only inventory and no write readiness. Exact PHP 7.4, 8.3 and 8.5 source-only traversal regression tested.",
+      "coverage_reuse_rationale": "Native provider and operational scope/security controls unchanged; no new Provider, source ownership or execution capability.",
+      "execution_note": "Runtime source-only scan QA is not a Production, Original313 or human Owner approval."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-brand-context-builder.php",
+      "source_blob_sha": "bce973b8a6957e5c820253fc3b6ab4d4cf642a78",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/brand-asset-source-binding-hermetic.php"
+      ],
+      "owner_role": "MAD4B Context Authority source integrity reviewer — nonauthorizing source-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Consume Brand Core assets only when existing exact-content review is approved and dynamically enrolled site/source lineage is verified. Foreign explicit text claims are contradiction signals, never a required document title or creator metadata. Cheap review checks precede governed-source lookups.",
+      "coverage_reuse_rationale": "Reuse existing Operational Scope Guard, company Site Profile, Provider source lineage and reviewed hash controls; no new technical step for authors or production write authority.",
+      "execution_note": "PHP 8.3 and PHP 8.5 isolated source tests and current PR exact-head Actions required. This CI review is not a signed Original313/Owner certificate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-authority.php",
+      "source_blob_sha": "3834ca0031f6a11bf0a306184a61628311c07b3a",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/brand-asset-source-binding-hermetic.php"
+      ],
+      "owner_role": "MAD4B Context Authority source integrity reviewer — nonauthorizing source-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Make original enrolled Site Profile and governed source registry the only Brand Core source ownership lineage. Read existing identifiers supplied by the connected provider; deny cross-company, cross-site, task attachments and missing lineage; document title is not an ownership certificate. Preserve exact existing authorized review identity and cryptographic content binding.",
+      "coverage_reuse_rationale": "Reuse existing Operational Scope Guard, company Site Profile, Provider source lineage and reviewed hash controls; no new technical step for authors or production write authority.",
+      "execution_note": "PHP 8.3 and PHP 8.5 isolated source tests and current PR exact-head Actions required. This CI review is not a signed Original313/Owner certificate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-brand-context-builder.php",
+      "source_blob_sha": "433f145fd44819cbb7368320299d48892be42dcd",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/brand-context-owner-evidence-hermetic.php"
+      ],
+      "owner_role": "Repository Brand Core safety reviewer; source-only no Provider or release authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Do not accept previously approved brand assets if independent Context Authority is absent or a hermetic loader provides only an incomplete Context Authority class. Fail closed on missing owner proof while retaining the existing owned/foreign source policy.",
+      "coverage_reuse_rationale": "Existing governed Brand Context safety and browser/admin controls remain the authority; the exception guard grants no ownership or publication.",
+      "execution_note": "Run actual source-only PHP 8.3/8.5 hermetic negative tests; no Owner/Original313 certificate or live deployment."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "5403ea6ecd7962c8cee51dc164bc9da0ecdbed04",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_pr813_destination_additive_reconcile.py"
+      ],
+      "owner_role": "Repository source reviewer — PR813 exact early privacy and read-only reconciliation, no host grant",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Restore exact early private Orders/Bookings confidentiality guard before zero-touch exits and existing signed-evidence read-only company code comparison. Preserve every newer PR814 Original305/313, route, source review and delegated operation hook; no arbitrary executable source.",
+      "coverage_reuse_rationale": "Existing security, platform and governance controls enforce rights and read-only evidence checks; no new release Provider or production authorization.",
+      "execution_note": "Existing early private operations PHP regression and new additive checksum regression must pass CI. Original313 and owner approval stay independent."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-destination-quick-preview.css",
+      "source_blob_sha": "7e88c2d46150c68878ab74bdd8fc2924b27b9dcb",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "tests/test_pr813_destination_additive_reconcile.py"
+      ],
+      "owner_role": "Repository source reviewer — nonauthorizing native destination preview reconciliation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "View-only accessible Destination Quick Preview styling uses the original Elementor document and Brand Kit. Applies to existing Tour Journey UI and does not materialize a second Elementor template or media pipeline.",
+      "coverage_reuse_rationale": "Preserve existing UI/Browser/Platform controls and source review; this change creates no new WordPress Ability or release authority.",
+      "execution_note": "Exact commit CI tests and live authorized Elementor browser verification remain required; no Original313, owner certificate or deployment is granted."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-destination-quick-preview.js",
+      "source_blob_sha": "07f42eec80c7fa73705b2da7120769f2207317fa",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "tests/test_pr813_destination_additive_reconcile.py"
+      ],
+      "owner_role": "Repository source reviewer — nonauthorizing native destination preview reconciliation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Source-only same-origin lazy iframe dialog for native Tour Destination cards. No cloned Elementor content, no extra option commerce action, no automatic new WordPress routes or owner privileges. Dynamic destination terms remain the sole data source.",
+      "coverage_reuse_rationale": "Preserve existing UI/Browser/Platform controls and source review; this change creates no new WordPress Ability or release authority.",
+      "execution_note": "Exact commit CI tests and live authorized Elementor browser verification remain required; no Original313, owner certificate or deployment is granted."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-highlights-presentation-v1.php",
+      "source_blob_sha": "20cb805e89789005ccddb2033efb10cc4adf8ad5",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_pr813_destination_additive_reconcile.py"
+      ],
+      "owner_role": "Repository source reviewer — nonauthorizing native destination preview reconciliation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Reviewed additive, read-only native Elementor/JetEngine destination Quick Preview enqueue. Preserves original Tour Highlights editorial source, WPML and review status. Requires new source-delta acceptance and cannot certify live destination templates.",
+      "coverage_reuse_rationale": "Preserve existing UI/Browser/Platform controls and source review; this change creates no new WordPress Ability or release authority.",
+      "execution_note": "Exact commit CI tests and live authorized Elementor browser verification remain required; no Original313, owner certificate or deployment is granted."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-highlights-v1.php",
+      "source_blob_sha": "91c2876d6da249edff3f9b7ce4ad913531a43789",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-plugin-management-menu-runtime.php",
+        "tests/native-tour-highlights/acceptance.php"
+      ],
+      "owner_role": "Repository source-review maintainer — CI-only early WordPress bootstrap lifecycle; no Host/Production delegation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing site-neutral WordPress platform, zero-touch admin lifecycle and security controls cover the hook-registration timing guard. No new execution or authorization surface, no changes to registered hooks when native WordPress APIs are present.",
+      "review_rationale": "For the current content-addressed source, the lightweight Tour Highlights class loads before the native plugin-management fast path but must defer registering JetEngine/Elementor hooks when the WordPress hook APIs are absent in an isolated zero-touch inspection. Explicit positive fixture confirms all Elementor, JetEngine and editor hooks are still registered in normal WordPress, while plugin-management fixture proves no heavy boot or filter registration occurs without native hook APIs.",
+      "execution_note": "Hermetic PHP 8.3/8.5 positive and negative tests required; actual installed WordPress/Elementor lifecycle and independent Production/Original313 acceptance are not certified by this CI-only record."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-chatgpt-approval-bootstrap.php",
+      "source_blob_sha": "f286da0b8c59b5bc1545e70163929b1c40041184",
+      "review_rationale": "CI-only direct MCP materialization classification correction. Required transport names come from existing native chatgpt_direct_read_transport_tools and chatgpt_dispatch_transport_tools, while additional reviewed base conveniences, dynamic projections, profile controls and guarded direct step-ups are optional. Missing/malformed required DTOs still fail whole catalog; foreign tools cannot become optional by presence in a request. Both source-runtime negative fixtures assert the boundary; no OAuth client, permission callback, grant, approval or Production authority changes.",
+      "owner_role": "Repository code reviewer — source-only optional MCP catalog module extraction",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "SECURITY-01",
+        "EXECUTION-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "tests/remote-execution/chatgpt-optional-catalog-smoke.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-optional-materialization-runtime.php"
+      ],
+      "coverage_reuse_rationale": "Same existing MCP, provider, security, execution and platform controls; requirement classification is now derived from original transport registry instead of treating every auxiliary base convenience as a required protocol tool.",
+      "execution_note": "Check the full disposable Local OAuth and dynamic projection HTTP matrix after exact-head CI. Catalog and Host authority remain separate; Original313 and Owner evidence not granted."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-mcp-catalog-diagnostics.php",
+      "source_blob_sha": "033c5e5f793bddbd6bf9807b62688374c3bfb982",
+      "review_rationale": "CI-only required MCP tool admission hardening. Missing or malformed required WordPress Ability/DTO now rejects the complete MCP catalog with a bounded exact blocker; reviewed optional direct projections can still be isolated. Both official packaged MCP Adapter and authenticated Local OAuth acceptance test the failure behavior. No WP permission, auth scope, owner consent, Host signature, Production deployment or mutations are created.",
+      "owner_role": "Repository source reviewer — CI-only adaptive catalog policy; no site rollout authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-official-required-preflight-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-local-oauth-chatgpt-http-smoke.php"
+      ],
+      "coverage_reuse_rationale": "Existing MCP, provider, execution, security and platform controls already require strict required-tool schema and unique wire identities; source change enforces the previously declared boundary more strictly.",
+      "execution_note": "Real packaged official Adapter PHP fixture and Local OAuth integration must run on exact HEAD; historical Source and Original Host proof remain separate gates."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-connection-status.php",
+      "source_blob_sha": "2b99c9bf0f0c6be2f21de5d54b9d7b071716076f",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "ADMIN-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-transport-oauth-isolation-contract.py"
+      ],
+      "owner_role": "Repository CI source reviewer — no Owner/Production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP transport, redacted diagnostics, admin nonce, security, and review controls cover the current nonauthorizing source correction. Independent live acceptance remains required.",
+      "review_rationale": "CI-only review of the exact native MCP registration-identity callback coverage: the expected mad4b-vps-local server now maps to the original WP-CLI-only can_vps_local_transport callback. The same-PR Local OAuth regression checks the exact callback and requires the existing isolated permission boundary; no HTTP/VPS-local tool exposure, grant, OAuth scope weakening or Production authority. Full Local OAuth WordPress integration and Original host evidence remain separately required.",
+      "execution_note": "Same-PR source contract checks exact server/callback identity; GitHub OAuth disposable WordPress runtime separately verifies registration and remains fail-closed on mismatched callback."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/config/skill-seed-manifest.json",
       "source_blob_sha": "70800c6253779d484e9b711dfaccbc015c5e8e3b",
       "control_ids": [
@@ -20786,23 +20876,6 @@
       ],
       "owner_role": "MAD4B original first-party Adapter source reviewer — CI only",
       "review_rationale": "Original provider-neutral DFSB read-only compatibility class, not approved in current native Adapter Registration Policy, consumes only already-mounted first-party DFSB services. 35 PHP7.4/8.5 original source acceptance/negative checks verify read-only service identity, native EvidenceProvider annotations exact readonly=true destructive=false, error-shaped or throwing metadata denial, explicit structural safe_to_apply boolean, bounded profile and slot planning, and no SEO/Elementor side-channel writes. The original ETG Adapter remains the approved class; the neutral compatibility class has no separate runtime approval or implicit grant. SHA-1 Git source blob pinned; live original actor proof, site release and Production approval require independent evidence.",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-etg-dfsb-adapter.php",
-      "source_blob_sha": "e76fdad20383eac93990afb46447645839d7f3e0",
-      "control_ids": [
-        "MCP-01",
-        "PROVIDERS-01",
-        "EXECUTION-01"
-      ],
-      "regression_tests": [
-        "tests/dfsb-read-adapter-original-hermetic.php"
-      ],
-      "owner_role": "MAD4B original first-party Adapter source reviewer — CI only",
-      "review_rationale": "Approved existing original ETG Dynamic Filter SEO read-only Adapter was loaded before the provider-neutral compatibility class. A newly expanded 35-case native PHP7.4/8.5 source-backed test reproduces the original WP_Error Ability metadata PHP fatal and checks the patched exact readonly/destructive annotation, provider version, Profile safe_to_apply flag and no mutation/SEO publication. The original legacy contract and separate governed staging writer tests pass. First-party ETG class remains the only source-approved adapter; no new provider mount, permission, or Production trust is granted. SHA-1 Git source blob pinned; live original actor proof, site release and Production approval require independent evidence.",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
