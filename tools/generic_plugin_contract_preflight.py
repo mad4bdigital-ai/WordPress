@@ -46,6 +46,35 @@ def package_preflight(repo, plugin, commit, review_version=None, archive=None):
         require(archive==expected,"ARCHIVE_SOURCE_MISMATCH")
     return {**record,"archive_review_match":True,"stored_archive_compared":archive is not None}
 
+def component_contract_candidate(tx, gate, plugin, environment):
+    # Structural source observation only. Do not import or execute arbitrary
+    # code from the selected Git commit, and do not infer runtime admission.
+    def definition(tree,name):
+        return next((n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name==name),None)
+    def calls(node,name):
+        return node is not None and any(isinstance(n,ast.Call) and isinstance(n.func,ast.Name)
+                                       and n.func.id==name for n in ast.walk(node))
+    contracts=[n.value.value for n in gate.body if isinstance(n,ast.Assign)
+        and len(n.targets)==1 and isinstance(n.targets[0],ast.Name)
+        and n.targets[0].id=='COMPONENT_CONTRACT' and isinstance(n.value,ast.Constant)]
+    identity=definition(gate,'package_identity')
+    admit=definition(gate,'admit_package')
+    transact=definition(tx,'transact')
+    stage=definition(tx,'stage_package')
+    if (contracts!=['mad4b.site-code-atomic-install.plan.v2'] or identity is None
+        or not calls(admit,'package_identity') or not calls(admit,'original_admit')
+        or not calls(transact,'package_identity') or not calls(transact,'stage_package')
+        or not calls(stage,'archive_members')):
+        return None
+    if not isinstance(plugin,str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,79}',plugin):
+        return None
+    return {'contract':contracts[0],'state':'VERSIONED_COMPONENT_SOURCE_CANDIDATE',
+            'component':plugin,'group_id':plugin+'-package','path':'wp-content/plugins/'+plugin,
+            'environment_scope_matches':environment=='staging',
+            'source_structure_observed':True,'runtime_provider_registered':False,
+            'original_admission_verified':False,'authorizing':False}
+
+
 def observe_atomic_source_scope(repo, commit, plugin, environment):
     """Static evidence of the original implementation, not enrollment or admission."""
     observation = {"scope":"exact_git_source_only", "plugin":plugin, "environment":environment,
@@ -65,6 +94,9 @@ def observe_atomic_source_scope(repo, commit, plugin, environment):
                 and isinstance(n.left.func.value,ast.Name) and n.left.func.value.id=="plan"
                 and n.left.func.attr=="get" and len(n.left.args)==1
                 and isinstance(n.left.args[0],ast.Constant) and n.left.args[0].value=="environment"]
+        candidate=component_contract_candidate(tx,gate,plugin,environment)
+        if candidate is not None:
+            observation['versioned_component_candidate']=candidate
         if len(names)==1 and len(envs)==1:
             observation.update(source_scope_verified=True,declared_plugin=names[0],declared_environment=envs[0],
                                source_scope_matches=(plugin==names[0] and environment==envs[0]),
@@ -81,6 +113,11 @@ def contract_preflight(repo, plugin, commit, review_version, target, uuid, resol
     atomic_scope=observe_atomic_source_scope(repo,commit,plugin,target.split(":",1)[1])
     scope_blockers=(["ORIGINAL_ATOMIC_SOURCE_SCOPE_UNVERIFIED"] if not atomic_scope["source_scope_verified"] else
                     ([] if atomic_scope["source_scope_matches"] else ["ORIGINAL_ATOMIC_SOURCE_SCOPE_MISMATCH"]))
+    candidate=atomic_scope.get("versioned_component_candidate")
+    # Keep the legacy V1 mismatch intact. Surface the specific V2 enrollment
+    # requirement rather than mistaking technical compatibility for a grant.
+    if candidate and candidate["environment_scope_matches"]:
+        scope_blockers.append("ORIGINAL_ATOMIC_V2_PROVIDER_ADMISSION_NOT_VERIFIED")
     return {"contract":"mad4b.generic-plugin-install-preflight.v1",
             "state":"PACKAGE_REVIEW_MATCHED_NOT_ADMITTED",
             "package":package,"target":target,"site_uuid":uuid,"destination":destination,

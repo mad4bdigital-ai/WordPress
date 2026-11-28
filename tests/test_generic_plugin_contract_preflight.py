@@ -48,6 +48,31 @@ class GenericContractTests(GenericSourceReviewTests):
         self.assertFalse(observe_atomic_source_scope(self.repo,commit,"sample-plugin","staging")["source_scope_matches"])
         self.assertIn("ORIGINAL_ATOMIC_SOURCE_SCOPE_UNVERIFIED",contract_preflight(self.repo,"sample-plugin",self.commit,None,"sample-company:staging",UUID,dest())["blockers"])
 
+    def test_versioned_component_candidate_is_not_admission(self):
+        scope=self.repo/"ops/native-atomic-package-v1";scope.mkdir(parents=True)
+        actual=Path(__file__).resolve().parents[1]/"ops/native-atomic-package-v1"
+        for name in ("package_admission.py","package_transaction.py"):
+            (scope/name).write_bytes((actual/name).read_bytes())
+        commit=self.save()
+        row=contract_preflight(self.repo,"sample-plugin",commit,None,"sample-company:staging",UUID,dest())
+        candidate=row["atomic_source_scope"]["versioned_component_candidate"]
+        self.assertEqual(candidate["group_id"],"sample-plugin-package")
+        self.assertEqual(candidate["path"],"wp-content/plugins/sample-plugin")
+        self.assertTrue(candidate["environment_scope_matches"])
+        self.assertFalse(candidate["runtime_provider_registered"])
+        self.assertFalse(row["execution_authorized"])
+        self.assertIn("ORIGINAL_ATOMIC_SOURCE_SCOPE_MISMATCH",row["blockers"])
+        self.assertIn("ORIGINAL_ATOMIC_V2_PROVIDER_ADMISSION_NOT_VERIFIED",row["blockers"])
+        prod=contract_preflight(self.repo,"sample-plugin",commit,None,"sample-company:production",UUID,dest(env="production"))
+        self.assertFalse(prod["atomic_source_scope"]["versioned_component_candidate"]["environment_scope_matches"])
+        self.assertFalse(prod["execution_authorized"])
+        tx=scope/"package_transaction.py"
+        tx.write_text(tx.read_text().replace("plugin,group,path=package_identity(plan)","plugin,group,path=PLUGIN,'legacy','legacy'"))
+        broken=self.save()
+        row=contract_preflight(self.repo,"sample-plugin",broken,None,"sample-company:staging",UUID,dest())
+        self.assertNotIn("versioned_component_candidate",row["atomic_source_scope"])
+        self.assertFalse(row["execution_authorized"])
+
     def test_wrong_scope_rejected(self):
         with self.assertRaisesRegex(ContractError,"DESTINATION_SCOPE_MISMATCH"):
             contract_preflight(self.repo,"sample-plugin",self.commit,None,"other-company:staging",UUID,dest())
