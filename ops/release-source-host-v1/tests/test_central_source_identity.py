@@ -1,6 +1,8 @@
+import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import central_source_identity as s
 class Identity(unittest.TestCase):
  def test_dynamic_selection_non_authorizing(self):
