@@ -2,7 +2,7 @@
 import hashlib
 import json
 import re
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 def sha(raw):
     return hashlib.sha256(raw).hexdigest()
@@ -37,3 +37,28 @@ def review_scope(request, policy_bytes, candidate_bytes, live_bytes):
             "live_sha256": sha(live_bytes), "source_commit": request["initial_release_commit"],
             "read_only": True, "authorizing": False, "policy_changed": False,
             "release_authorized": False}
+
+
+def main(argv=None):
+    """Review explicitly supplied evidence files; no privileged write path."""
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("request", "policy", "candidate", "live"):
+        parser.add_argument("--" + name, required=True, type=Path)
+    args = parser.parse_args(argv)
+    try:
+        result = review_scope(json.loads(args.request.read_bytes()),
+                              args.policy.read_bytes(),
+                              args.candidate.read_bytes(),
+                              args.live.read_bytes())
+    except (OSError, ValueError, TypeError, AttributeError) as exc:
+        print(json.dumps({"state": "REVIEW_REJECTED",
+                          "reason": str(exc) if type(exc) is ValueError else type(exc).__name__,
+                          "read_only": True, "authorizing": False}))
+        return 2
+    print(json.dumps(result, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

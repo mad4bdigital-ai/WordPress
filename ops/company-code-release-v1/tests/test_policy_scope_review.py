@@ -1,6 +1,8 @@
 import json
 import sys
 import unittest
+import subprocess
+import tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from policy_scope_review import review_scope, sha
@@ -35,5 +37,20 @@ class ScopeReview(unittest.TestCase):
     def test_already_in_scope(self):
         self.request["requested_addition"] = "existing.php"
         self.assertEqual(self.run_review()["state"], "ALREADY_IN_SCOPE")
+    def test_cli_review_and_reject(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = {n: Path(tmp)/n for n in ("request", "policy", "candidate", "live")}
+            for n, raw in (("request", json.dumps(self.request).encode()), ("policy", self.raw), ("candidate", b"new"), ("live", b"old")):
+                paths[n].write_bytes(raw)
+            command = [sys.executable, "-B", str(Path(__file__).resolve().parents[1]/"policy_scope_review.py")]
+            for n, path in paths.items():
+                command += ["--"+n, str(path)]
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0)
+            self.assertFalse(json.loads(result.stdout)["authorizing"])
+            paths["live"].write_bytes(b"changed")
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(json.loads(result.stdout)["reason"], "LIVE_PREIMAGE_DRIFT")
 if __name__ == "__main__":
     unittest.main()
