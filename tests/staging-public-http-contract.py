@@ -217,5 +217,18 @@ for kind in ("binding", "duplicate", "bad-origin", "snapshot"):
     else:
         raise AssertionError("Invalid original registry projection: " + kind)
 print("ORIGINAL_ENVIRONMENT_REGISTRY_PROJECTION: PASS (bounded batches; no authority or network)")
+# Deployment checks consume one exact identity, not an arbitrary caller URL.
+for target in env_targets:
+    assert mod.deployment_target(json.dumps(env_targets), target["id"]) == target
+for raw, ident in (("", "staging"), (json.dumps(env_targets), ""),
+                   (json.dumps(env_targets), "unknown"),
+                   (json.dumps(env_targets), "https://production.example.org")):
+    try:
+        mod.deployment_target(raw, ident)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Invalid deployment target selection")
+print("ENVIRONMENT_DEPLOYMENT_TARGET: PASS (all four environments; exact configured identity)")
 print("ENVIRONMENT_OPERATIONS_SCOPE: PASS (four environments; negative POST Staging only)")
 print("CONFIGURED_STAGING_HTTP: PASS (three business fixtures; no default targets; scoped public GET)")

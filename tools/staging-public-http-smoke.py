@@ -124,6 +124,17 @@ def registry_operations_inventory(payload):
             "authorizing": False, "site_acceptance_certified": False,
             "network_requests_performed": False, "mutation_performed": False}
 
+def deployment_target(raw, target_id):
+    """Choose one exact configured identity for a read-only release observation."""
+    targets = environment_operations_targets(raw)
+    if not isinstance(target_id, str) or not target_id:
+        raise ValueError("Explicit deployment target ID required")
+    matches = [row for row in targets if row["id"] == target_id]
+    if len(matches) != 1:
+        raise ValueError("Deployment target is not in the configured inventory")
+    row = matches[0]
+    return {"id": row["id"], "origin": row["origin"], "environment": row["environment"]}
+
 def readiness_matrix(raw):
     """Resolve explicitly configured targets for the fixed REST/OAuth suite.
 
