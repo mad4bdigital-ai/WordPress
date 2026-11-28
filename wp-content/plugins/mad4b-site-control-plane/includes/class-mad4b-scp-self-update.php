@@ -820,6 +820,10 @@ final class MAD4B_SCP_Self_Update {
 		$current = self::installed_identity();
 		$manifest = self::cached_manifest();
 		$manifest_error = is_wp_error( $manifest ) ? $manifest->get_error_code() : '';
+        $local_route = self::staging_local_host_route_enabled();
+        $source_projection = $local_route
+            ? MAD4B_SCP_Package_Route_Resolver::release_dimensions( 'staging' )
+            : null;
 		$native_ready = ! is_wp_error( $manifest ) && self::environment_allowed( false );
 		$remote_ready = self::environment_allowed( true ) && current_user_can( 'update_plugins' );
 		$ui_state = self::native_update_ui_state( $manifest );
@@ -856,8 +860,10 @@ final class MAD4B_SCP_Self_Update {
 				'continuation_policy' => $continuation_projection,
 				'automatic_update_enabled' => (bool) $auto_update['effective_enabled'],
 				'automatic_update_observation' => $auto_update,
-				'pointer_url' => self::POINTER_URL,
-				'release_channel_entrypoint' => 'pointer_first',
+				'pointer_url' => $local_route ? '' : self::POINTER_URL,
+				'release_channel_entrypoint' => $local_route ? 'host_pinned_local_git' : 'pointer_first',
+                'source_observation' => $source_projection,
+                'source_observation_authorizing' => false,
 				'manifest_resolution' => is_wp_error( $manifest ) ? 'not_cached' : self::manifest_resolution( $manifest ),
 				'manifest_state' => is_wp_error( $manifest ) ? 'not_cached' : 'ready',
 				'manifest_error' => $manifest_error,
@@ -2902,7 +2908,22 @@ final class MAD4B_SCP_Self_Update {
 		return $manifest;
 	}
 
+    /** Do not interpret a fixed GitHub offer as the selected local source.
+     * A local source observation is not an authenticated package manifest.
+     * This read-only check does not grant an installation or alter admission.
+     */
+    private static function local_manifest_selection_error() {
+        if ( ! self::staging_local_host_route_enabled() ) return null;
+        if ( ! is_callable( array( 'MAD4B_Release_Source_Admission', 'request' ) ) ) return null;
+        $selection = MAD4B_SCP_Package_Route_Resolver::source_selection( MAD4B_Release_Source_Admission::request() );
+        if ( ! $selection['selection_valid'] || 'local_integration' !== $selection['kind'] ) return null;
+        return new WP_Error( 'mad4b_self_update_local_package_manifest_required',
+            'The selected Local Git source requires its own verified package manifest; a GitHub release is not a substitute.' );
+    }
+
 	private static function cached_manifest() {
+        $selection_error = self::local_manifest_selection_error();
+        if ( is_wp_error( $selection_error ) ) return $selection_error;
 		$pointer = get_transient( self::POINTER_TRANSIENT );
 		if ( is_array( $pointer ) ) {
 			$valid_pointer = self::validate_pointer( $pointer );
@@ -2932,6 +2953,8 @@ final class MAD4B_SCP_Self_Update {
 	}
 
 	private static function fetch_manifest( $force = false ) {
+        $selection_error = self::local_manifest_selection_error();
+        if ( is_wp_error( $selection_error ) ) return $selection_error;
 		if ( ! $force ) {
 			$cached = self::cached_manifest();
 			if ( ! is_wp_error( $cached ) ) return $cached;
