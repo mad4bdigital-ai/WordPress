@@ -692,12 +692,20 @@ final class MAD4B_SCP_Operational_Remediation {
 			if ( isset( $native_gates[ $gate_id ] ) && is_array( $native_gates[ $gate_id ] ) )
 				$owner = (string) ( $native_gates[ $gate_id ]['remediation_owner'] ?? $owner );
 			$paths = array();
+			if ( count( $action_ids ) > 32 ) $issues[] = 'remediation_gate_action_limit_exceeded:' . $gate_id;
+			$seen_paths = array();
 			foreach ( array_slice( $action_ids, 0, 32 ) as $id ) {
 				if ( ! is_string( $id ) || ! isset( $by_id[ $id ] ) ) {
 					$issues[] = 'missing_remediation_action_for_gate:' . $gate_id;
 					continue;
 				}
 				$action = $by_id[ $id ];
+				if ( isset( $seen_paths[ $id ] ) || ! is_array( $action['target_gates'] ?? null )
+					|| ! in_array( $gate_id, $action['target_gates'], true ) ) {
+					$issues[] = 'remediation_action_binding_conflict:' . $gate_id . ':' . $id;
+					continue;
+				}
+				$seen_paths[ $id ] = true;
 				$paths[] = array(
 					'action_id' => $id,
 					'kind' => (string) ( $action['kind'] ?? 'unknown' ),
@@ -776,8 +784,11 @@ final class MAD4B_SCP_Operational_Remediation {
 			|| empty( $plan['gate_coverage_complete'] ) || ! empty( $plan['plan_integrity_blockers'] )
 			|| ! empty( $plan['dispatch_allowed'] ) || ! empty( $plan['autonomous_mutation_authorized'] ) )
 			return self::denied( 'SITE_OR_PLAN_INTEGRITY_DENIED' );
+		if ( ! is_array( $plan['actions'] ?? null ) || ! is_array( $plan['blocking_gates'] ?? null )
+			|| count( $plan['actions'] ) > self::MAX_ACTIONS || count( $plan['blocking_gates'] ) > self::MAX_GATES )
+			return self::denied( 'remediation_inventory_limit_or_shape_invalid' );
 		$matching = array();
-		foreach ( array_slice( is_array( $plan['actions'] ?? null ) ? $plan['actions'] : array(), 0, self::MAX_ACTIONS ) as $row ) {
+		foreach ( $plan['actions'] as $row ) {
 			if ( is_array( $row ) && ( $row['action_id'] ?? '' ) === $id ) $matching[] = $row;
 		}
 		if ( count( $matching ) !== 1 ) return self::denied( 'ACTION_NOT_UNIQUELY_AVAILABLE' );
