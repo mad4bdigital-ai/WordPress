@@ -82,6 +82,26 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
             'proposed_mode'=>$mode,'proposed_source'=>$level,'effective_policy_changed'=>false,'activation_supported'=>false,
             'original_checks_preserved'=>true,'authorization_conferred'=>false,'automatic_fallback'=>false);
     }
+    /** Immutable, scoped policy review snapshot; never read by execution providers. */
+    public static function save_policy_review_snapshot(array $proposal){
+        $permission=self::permission();if($permission!==true)return $permission;
+        if(!current_user_can('manage_options'))return new WP_Error('mode_draft_denied','Administrative permission required.');
+        $identity=MAD4B_Host_V3_Owner_Console::status_data();
+        if(!is_array($identity)||($identity['site_identity_verified']??null)!==true||($identity['site_uuid']??null)!==MAD4B_Host_V3_Owner_Console::SITE||($identity['company']??null)!=='mad4b-central'||($identity['environment']??null)!=='staging')return new WP_Error('mode_draft_scope_invalid','Exact central review scope required.');
+        $preview=self::proposed_mode($proposal,'mad4b-central','staging');if(is_wp_error($preview))return $preview;
+        $companies=$proposal['companies']??array();$environments=$proposal['environments']??array();
+        if(count($companies)+count($environments)>500)return new WP_Error('mode_draft_scope_limit','Too many scope overrides.');
+        ksort($companies,SORT_STRING);ksort($environments,SORT_STRING);
+        $snapshot=array('contract'=>'mad4b.authority-policy-review-snapshot.v1','site_uuid'=>$identity['site_uuid'],
+            'proposal'=>array('central'=>$proposal['central'],'companies'=>$companies,'environments'=>$environments),
+            'state'=>'DRAFT_ONLY','authorization_conferred'=>false,'effective_policy_changed'=>false);
+        $snapshot['snapshot_sha256']=hash('sha256',wp_json_encode($snapshot,JSON_UNESCAPED_SLASHES));
+        $key='mad4b_authority_policy_review_snapshot_'.$snapshot['snapshot_sha256'];
+        // Insert only; simultaneous identical requests reuse the same immutable record.
+        add_option($key,$snapshot,'',false);
+        if(get_option($key)!==$snapshot)return new WP_Error('mode_draft_snapshot_conflict','Immutable draft readback differs.');
+        return $snapshot;
+    }
     const MODE_DRAFT_OPTION='mad4b_authority_mode_review_draft_v1';
     /** Store an administrative design draft only; no runtime reader consumes it. */
     public static function save_mode_draft($mode){

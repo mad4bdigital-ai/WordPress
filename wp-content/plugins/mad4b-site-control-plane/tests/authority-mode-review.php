@@ -52,3 +52,23 @@ $d=$c::save_mode_draft('wordpress_native');ck($d['state']==='DRAFT_ONLY'&&!$d['a
 ck($c::save_mode_draft('wordpress_native')===$d,'deterministic draft idempotence');
 $m=new ReflectionMethod($c,'saved_mode_draft');$m->setAccessible(true);ck($m->invoke(null,'fixture')===$d&&$m->invoke(null,'other')===null,'exact draft scope readback');
 $GLOBALS['draft_options'][$c::MODE_DRAFT_OPTION]['proposed_central_mode']='hybrid';ck($m->invoke(null,'fixture')===null,'tampered draft rejected');
+
+function add_option($k,$v,$deprecated='',$autoload=false){
+    if(array_key_exists($k,$GLOBALS['draft_options']))return false;
+    $GLOBALS['draft_options'][$k]=$v;return true;
+}
+$GLOBALS['draft_options']=[];$GLOBALS['draft_admin']=false;
+ck(is_wp_error($c::save_policy_review_snapshot($proposal))&&!$GLOBALS['draft_options'],'snapshot requires administrator');
+$GLOBALS['draft_admin']=true;$GLOBALS['draft_identity']=false;
+ck(is_wp_error($c::save_policy_review_snapshot($proposal))&&!$GLOBALS['draft_options'],'snapshot requires exact central identity');
+$GLOBALS['draft_identity']=true;
+ck(is_wp_error($c::save_policy_review_snapshot(['central'=>'hybrid','environments'=>['*:staging'=>'hybrid']]))&&!$GLOBALS['draft_options'],'snapshot rejects wildcard');
+$a=$c::save_policy_review_snapshot($proposal);
+ck($a['state']==='DRAFT_ONLY'&&!$a['effective_policy_changed']&&!$a['authorization_conferred'],'snapshot is not active policy');
+ck($a['proposal']===$proposal,'snapshot retains scoped overrides');
+ck($c::save_policy_review_snapshot(array_reverse($proposal,true))===$a&&count($GLOBALS['draft_options'])===1,'snapshot deterministic reuse');
+$b=$c::save_policy_review_snapshot(['central'=>'hybrid','companies'=>$proposal['companies'],'environments'=>$proposal['environments']]);
+ck($a['snapshot_sha256']!==$b['snapshot_sha256']&&count($GLOBALS['draft_options'])===2,'different draft cannot overwrite earlier snapshot');
+$key='mad4b_authority_policy_review_snapshot_'.$a['snapshot_sha256'];
+$GLOBALS['draft_options'][$key]['state']='TAMPERED';
+ck(is_wp_error($c::save_policy_review_snapshot($proposal))&&$GLOBALS['draft_options'][$key]['state']==='TAMPERED','snapshot conflict rejected without overwrite');
