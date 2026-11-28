@@ -1,0 +1,86 @@
+{
+  "company_manager": {
+    "archive_sha256": "cfca3289e2435b164a8b0e64a0ba113e6d3d0c32b880164160e79788bc7a4f5c",
+    "file_count": 98,
+    "plugin": "mad4b-company-portfolio-manager",
+    "preflight_state": "PACKAGE_REVIEW_MATCHED_NOT_ADMITTED",
+    "registration_verified": false
+  },
+  "contract": "mad4b.company-reconcile-coordinated-release-review.v1",
+  "execution_authorized": false,
+  "host_components": [
+    {
+      "candidate_compiles": true,
+      "candidate_sha256": "5287809521a2786a50825e95221ccb4e93580554e567d2a1800af00fe3bac108",
+      "existing_owner_claim": null,
+      "live_baseline_commit": "b7ce62047e1eb0eae76eeb8e7671c6fa93d6b2fa",
+      "live_path": "/opt/mad4b-company-provisioning/bin/company-reconcile-inventory-refresh-v1.py",
+      "live_sha256": "0ca43249133e08a7d515959f8a74348199889eecd33d32bdc3cf04e77e0b03d8",
+      "mode": 448,
+      "review_state": "EXACT_EXISTING_COMPONENT_UNENROLLED",
+      "source": "ops/company-reconcile/price-presentation-v1/company-reconcile-inventory-refresh-v1.py",
+      "source_matches_historical_live_bytes": true
+    },
+    {
+      "candidate_compiles": true,
+      "candidate_sha256": "baf8cd85efc1255715ffc734a1672c27dadcd6002945f5937fc28720c5052f2e",
+      "existing_owner_claim": null,
+      "live_baseline_commit": "adb957f52556ca5402dd22dfa774f6464bca62ab",
+      "live_path": "/opt/mad4b-company-provisioning/bin/company-plugin-target-readback.py",
+      "live_sha256": "54622041f2f7445b1bb8ba679bf05fe45477c9e7d0ceb90fe8744630ab085a0b",
+      "mode": 420,
+      "review_state": "EXACT_EXISTING_COMPONENT_UNENROLLED",
+      "source": "ops/host-service-runtime/bin/company-plugin-target-readback.py",
+      "source_matches_historical_live_bytes": true
+    },
+    {
+      "candidate_compiles": true,
+      "candidate_sha256": "280e646440ce8414efa908c6d8ee46ce624d36916301a0744e1f1908b44355ab",
+      "existing_owner_claim": null,
+      "live_baseline_commit": "adb957f52556ca5402dd22dfa774f6464bca62ab",
+      "live_path": "/opt/mad4b-company-provisioning/bin/company-plugin-target-readback-publish.py",
+      "live_sha256": "e062ca2e951062eab5fccb65238fbec90e8e98909c868d966d796b3906800425",
+      "mode": 420,
+      "review_state": "EXACT_EXISTING_COMPONENT_UNENROLLED",
+      "source": "ops/host-service-runtime/bin/company-plugin-target-readback-publish.py",
+      "source_matches_historical_live_bytes": true
+    },
+    {
+      "candidate_compiles": true,
+      "candidate_sha256": "8ed3c641efce620c2899affa0be255d7cad561c91bdfd28d35cb379bdf477d30",
+      "existing_owner_claim": null,
+      "live_baseline_commit": "c1cd59affc0b7451b58181f3b9a80f7a17cc8c17",
+      "live_path": "/opt/mad4b-company-provisioning/bin/company-native-external-enrollment-readback.py",
+      "live_sha256": "216175538e5c50e2183ce0475bfcc504f48fd9bc5ca587c302b162933f971c44",
+      "mode": 448,
+      "review_state": "EXACT_EXISTING_COMPONENT_UNENROLLED",
+      "source": "ops/unified-production-authority-v1/company-native-external-enrollment-readback.py",
+      "source_matches_historical_live_bytes": true
+    }
+  ],
+  "mutation_performed": false,
+  "observed_utc": "2026-11-28T01:04:13.372217+00:00",
+  "owner_catalog_sha256": "ebf4a4081e89d4784f9d6f5472bf69de6c2fece960198f2c82416cd80485b2a3",
+  "publication_authorized": false,
+  "read_only": true,
+  "required_admission": [
+    "ORIGINAL_RELEASE_REGISTRATION",
+    "ORIGINAL_HOST_OWNER_ENROLLMENT",
+    "ORIGINAL_EXACT_EXECUTION_AUTHORIZATION",
+    "INDEPENDENT_READBACK"
+  ],
+  "review_sha256": "48e64e3e4e28c39b7fb18758992854aa98b236f56933326838f9e8c92302de31",
+  "scheduler_observation": {
+    "existing_lock": "/run/lock/mad4b-central-wpcli-site.lock",
+    "lock_acquired": false,
+    "original_gate_retained": true,
+    "scheduler_sha256": "73176bb41a6064549ec76672d0c357e62a69f57a836c9ecbbc2516bfc1758969",
+    "service": "mad4b-company-reconcile-inventory-refresh.service"
+  },
+  "source_commit": "2cd2c699db35e4307626b728ef8c56025a996fea",
+  "target": {
+    "company": "tours-central",
+    "environment": "staging",
+    "site_uuid": "e5e64bca-ed62-48d2-b2b3-dff693cd702a"
+  }
+}
