@@ -3,7 +3,26 @@
 define('ABSPATH',__DIR__);
 function add_action(...$args){}
 function esc_html($v){return htmlspecialchars($v,ENT_QUOTES);}
-class MAD4B_SCP_Delegation_Mode{static $mode='delegated_user';static function selected_mode(){return self::$mode;}}
+class MAD4B_SCP_Delegation_Mode{
+    const PAGE_SLUG='fixture-principal';
+    static $mode='delegated_user';
+    static function selected_mode(){return self::$mode;}
+    static function native_write_abilities(){return ['fixture/native-one','fixture/native-two'];}
+    static function page(){}
+}
+class FixtureAbility {
+    private $name;
+    function __construct($name){$this->name=$name;}
+    function get_name(){return $this->name;}
+}
+function wp_get_ability($name){return $GLOBALS['fixture_abilities'][$name]??null;}
+function did_action($name){return $GLOBALS['fixture_phase'][$name]??0;}
+function doing_action($name){return ($GLOBALS['fixture_active']??null)===$name;}
+class MAD4B_SCP_Servers {
+    static $catalog=[];
+    static $calls=0;
+    static function live_write_provider_snapshot(){self::$calls++;return self::$catalog;}
+}
 require dirname(__DIR__).'/includes/class-mad4b-authority-enrollment-read-interface.php';
 function ck($ok,$label){if(!$ok)throw new Exception($label);echo "PASS $label\n";}
 $c=MAD4B_Authority_Enrollment_Read_Interface::class;
@@ -72,3 +91,25 @@ ck($a['snapshot_sha256']!==$b['snapshot_sha256']&&count($GLOBALS['draft_options'
 $key='mad4b_authority_policy_review_snapshot_'.$a['snapshot_sha256'];
 $GLOBALS['draft_options'][$key]['state']='TAMPERED';
 ck(is_wp_error($c::save_policy_review_snapshot($proposal))&&$GLOBALS['draft_options'][$key]['state']==='TAMPERED','snapshot conflict rejected without overwrite');
+
+ // Request-local inventory: do not initialize or infer an unsettled write catalog.
+$GLOBALS['fixture_abilities']=['fixture/native-one'=>new FixtureAbility('fixture/native-one')];
+$GLOBALS['fixture_phase']=['wp_abilities_api_init'=>1,'rest_api_init'=>0];
+$inv=$c::native_provider_inventory();
+ck($inv['registered_abilities']===['fixture/native-one']&&$inv['unobserved_abilities']===['fixture/native-two']&&!$inv['registration_complete'],'partial native registration distinguished');
+ck(!$inv['write_catalog_observed']&&MAD4B_SCP_Servers::$calls===0,'no catalog lookup before REST registration settles');
+$GLOBALS['fixture_abilities']['fixture/native-two']=new FixtureAbility('fixture/native-two');
+$GLOBALS['fixture_phase']['rest_api_init']=1;$GLOBALS['fixture_active']='rest_api_init';
+$inv=$c::native_provider_inventory();
+ck($inv['registration_complete']&&!$inv['write_catalog_observed']&&MAD4B_SCP_Servers::$calls===0,'active registration phase is not negative mount evidence');
+$GLOBALS['fixture_active']=null;
+MAD4B_SCP_Servers::$catalog=['fixture/native-one'=>'fixture-provider'];
+$inv=$c::native_provider_inventory();
+ck($inv['write_catalog_observed']&&$inv['mounted_write_providers']===['fixture/native-one'=>'fixture-provider']&&$inv['registered_not_mounted']===['fixture/native-two'],'settled exact catalog separates registered and mounted');
+ck(!$inv['execution_ready']&&!$inv['authorization_conferred'],'catalog inventory never confers authority');
+MAD4B_SCP_Servers::$catalog=['fixture/native-one'=>['unexpected']];
+$inv=$c::native_provider_inventory();
+ck(!$inv['write_catalog_observed']&&$inv['mounted_write_providers']===[]&&$inv['registered_not_mounted']===[],'invalid provider descriptor invalidates whole observation');
+$GLOBALS['fixture_abilities']['fixture/native-two']=new FixtureAbility('fixture/foreign');
+$inv=$c::native_provider_inventory();
+ck(!$inv['registration_complete']&&in_array('fixture/native-two',$inv['unobserved_abilities'],true),'foreign ability object rejected');
