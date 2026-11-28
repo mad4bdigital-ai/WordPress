@@ -77,3 +77,7 @@ $u=$c::local_update_status($prepare,$sha,[]);
 ck($u['state']==='AWAITING_EXACT_BUILD'&&!$u['execution_dispatched']&&!$u['release_certified'],'local intent awaits exact build without dispatch');
 $u=$c::local_update_status($prepare,$sha,['state'=>'VERIFIED_UNSIGNED_BUILD','source_commit'=>$sha]);
 ck($u['state']==='AWAITING_TECHNICAL_QUALIFICATION'&&!$u['authorizing'],'unsigned build not qualified');
+$refreshed=$c::selection_request($prepare,array_replace($next,['requested_at'=>300]),true);
+ck($refreshed['target_commit']===$sha&&$refreshed['purpose']==='local_technical_review'&&$refreshed['requested_at']===300,'refresh preserves exact requested update target');
+$other=$c::selection_request($prepare,array_replace($next,['reference'=>'fix/other']),true);
+ck(!isset($other['target_commit']),'changed selection does not transfer update intent');

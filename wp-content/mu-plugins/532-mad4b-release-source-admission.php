@@ -47,7 +47,7 @@ final class MAD4B_Release_Source_Admission {
     // Re-selecting the same nonauthorizing request is a read/reuse action.
     // An explicit refresh or changed source/identity creates a new request.
     public static function selection_request($current,$next,$refresh=false) {
-        if(!$refresh && is_array($current) && is_array($next)
+        if(is_array($current) && is_array($next)
            && is_int($current['requested_at']??null) && $current['requested_at']>0
            && $current['requested_at']<=($next['requested_at']??0)
            && ($current['contract']??null)==='mad4b.release-source-request.v1'
@@ -55,7 +55,15 @@ final class MAD4B_Release_Source_Admission {
             $same=true;
             foreach(array('type','reference','site_uuid','profile_digest','requested_by','contract','authorizing') as $k)
                 if(!array_key_exists($k,$current)||!array_key_exists($k,$next)||$current[$k]!==$next[$k]){$same=false;break;}
-            if($same)return $current;
+            if($same){
+                if(!$refresh)return $current;
+                // A fresh reconciliation is not cancellation or retargeting.
+                if(($current['purpose']??'')==='local_technical_review'
+                   && preg_match('/^[a-f0-9]{40}$/D',(string)($current['target_commit']??''))) {
+                    $next['purpose']=$current['purpose'];
+                    $next['target_commit']=$current['target_commit'];
+                }
+            }
         }
         return $next;
     }
@@ -314,6 +322,11 @@ final class MAD4B_Release_Source_Admission {
            ||(string)($e['source_reference']??'')!==(string)$request['reference']
            ||(int)($e['issued_at']??0)<(int)($request['requested_at']??0)-30) {
             $out['blockers'][]='signed_host_preflight_binding_invalid';return $out;
+        }
+        if(($request['purpose']??'')==='local_technical_review'
+           && (!preg_match('/^[a-f0-9]{40}$/D',(string)($request['target_commit']??''))
+               || ($request['target_commit']??'')!==$e['source_sha'])) {
+            $out['blockers'][]='local_update_target_changed_new_request_required';return $out;
         }
         $out['source_sha']=$e['source_sha'];
         if($expected_source_sha!==''&&!hash_equals((string)$expected_source_sha,(string)$e['source_sha'])) {

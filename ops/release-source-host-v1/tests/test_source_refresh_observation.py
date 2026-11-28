@@ -143,3 +143,26 @@ class SourceReaderDeferralTests(unittest.TestCase):
  def test_unrelated_failure_is_not_deferred(self):
   with patch.object(w,'request_for',side_effect=w.WorkerBlocked('command_failed:docker:1')):
    with self.assertRaises(w.WorkerBlocked):w.process('toursdev',{})
+
+class LocalUpdateTargetTests(unittest.TestCase):
+ def test_target_binding_and_report(self):
+  head='a'*40
+  req={'type':'local_integration','reference':'fix/actual','purpose':'local_technical_review','target_commit':head}
+  self.assertTrue(w.update_target_matches(req,head))
+  self.assertFalse(w.update_target_matches(req,'b'*40))
+  self.assertFalse(w.update_target_matches(req,None))
+  self.assertFalse(w.update_target_matches(dict(req,target_commit='HEAD'),head))
+  self.assertTrue(w.update_target_matches({'type':'local_integration'},head))
+  prev={'request_sha':'request','source_sha':'b'*40,'status':'NEEDS_RECONCILIATION','processed_at':100}
+  self.assertFalse(w.source_observation(req,'request','b'*40,prev,101)['report_current'])
+  self.assertIsNone(w.attest({'source':{'immutable_git_sha':'b'*40}},'toursdev',req,{}, {},None))
+ def test_moving_head_stops_preflight_before_existing_write_path(self):
+  import tempfile
+  req={'type':'local_integration','reference':'fix/actual','purpose':'local_technical_review','target_commit':'a'*40}
+  with tempfile.TemporaryDirectory() as td,patch.object(w,'request_for',return_value={'request':req}),patch.object(w,'branch_catalog',return_value={}),patch.object(w,'publish_branch_catalog'),patch.object(w,'observe_local_source',return_value='b'*40),patch.object(w,'publish') as publish,patch.object(w,'release_version_observation',return_value={}),patch.object(w,'publish_private_observation'),patch.object(w,'incremental_observation',return_value={}),patch.object(w,'remove_attestation') as remove,patch.object(w,'run') as run:
+   result=w.process('toursdev',{'reports_dir':td})
+   self.assertEqual(result['state'],'UPDATE_TARGET_CHANGED_NEW_REQUEST_REQUIRED')
+   self.assertFalse(result['authorizing'])
+   self.assertFalse(publish.call_args.args[2]['report_current'])
+   remove.assert_not_called()
+   run.assert_not_called()

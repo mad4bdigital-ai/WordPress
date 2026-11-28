@@ -91,6 +91,8 @@ def attest(report,site,request,site_data,config,key):
         return None
     status=report.get('preflight',{})
     source=report.get('source',{})
+    if not update_target_matches(request,source.get('immutable_git_sha')):
+        return None
     target=report.get('targets',{}).get(site,{})
     digest_status=source.get('package_manifest',{})
     if status.get('reconciliation_complete') is not True or status.get('status')!='READY_FOR_CERTIFICATION_REVIEW':
@@ -311,8 +313,16 @@ def reuse_previous(previous, request_sha, head, now, force=False):
     age=now-int(previous.get('processed_at',0))
     return 0<=age<(500 if previous.get('signed') else 1800)
 
+def update_target_matches(request, head):
+    if request.get('purpose')!='local_technical_review':
+        return True
+    target=request.get('target_commit')
+    return (request.get('type')=='local_integration' and '@' not in request.get('reference','')
+            and isinstance(target,str) and pre.SHA.fullmatch(target) is not None
+            and target==head)
+
 def source_observation(request, request_sha, head, previous, now):
-    current=(previous.get('request_sha')==request_sha
+    current=(update_target_matches(request,head) and previous.get('request_sha')==request_sha
              and previous.get('source_sha')==head
              and previous.get('status') in ('NEEDS_RECONCILIATION','NEEDS_PACKAGE_PROVENANCE','READY_FOR_CERTIFICATION_REVIEW')
              and 0<=now-int(previous.get('processed_at',0))<=1800)
@@ -349,6 +359,11 @@ def process(site, config, force=False):
     head=observe_local_source(request,config)
     if head is not None:
         publish(container,config,source_observation(request,request_sha,head,previous,now),'source-observation.json')
+    if not update_target_matches(request,head):
+        return {'site':site,'state':('UPDATE_TARGET_CHANGED_NEW_REQUEST_REQUIRED' if head is not None
+                                     else 'AWAITING_CURRENT_SOURCE_OBSERVATION'),
+                'signed':False,'authorizing':False}
+    if head is not None:
         try:
             publish_private_observation(container,release_version_observation(config,request_sha,head,now),'release-versions.json')
         except (WorkerBlocked,pre.Blocked,OSError,ValueError,subprocess.SubprocessError):
@@ -419,8 +434,8 @@ def main():
             result.append({'site':site,'state':'BLOCKED','error':str(exc),'signed':False})
     print(json.dumps({'contract':'mad4b.host-source-preflight-worker.v1','results':result,
                       'release_mutation_performed':False,'source_code_written':False},sort_keys=True))
-    if any(x.get('state')=='BLOCKED' for x in result):return 2
-    if any(x.get('state')=='DEFERRED' for x in result):return 75
+    if any(x.get('state') in ('BLOCKED','UPDATE_TARGET_CHANGED_NEW_REQUEST_REQUIRED') for x in result):return 2
+    if any(x.get('state') in ('DEFERRED','AWAITING_CURRENT_SOURCE_OBSERVATION') for x in result):return 75
     return 0
 
 if __name__=='__main__':raise SystemExit(main())
