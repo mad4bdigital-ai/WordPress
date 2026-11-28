@@ -457,7 +457,7 @@ final class MAD4B_SCP_Original305_Incident_Review {
             $wp_available !== in_array($wp_state, array('SIGNED_LEASE_CURRENT',
                 'SIGNED_LEASE_EXPIRED_OR_UNADMITTED','SIGNED_LEASE_ABSENT'), true) ||
             ($o['hold_evidence_consistency_verified'] ?? null) !== true ||
-            (!$wp_available && $o['signed_readiness_admitted']===true)) {
+            ($o['signed_readiness_admitted'] !== ($wp_state==='SIGNED_LEASE_CURRENT'))) {
             $empty['state']='AUTOMATED_OBSERVATION_EVIDENCE_INCOMPLETE';
             return $empty;
         }
