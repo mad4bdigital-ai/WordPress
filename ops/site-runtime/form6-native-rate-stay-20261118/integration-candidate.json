@@ -1,0 +1,25 @@
+{
+  "contract": "mad4b.site-runtime.form6-native-rate-stay-candidate.v1",
+  "source_commit": "af482e4dbc7de76869e3e259f58591b392cc18aa",
+  "historical_source_commit": "1305d37bdf8652860a6b7bff92ac40961b38973a",
+  "historical_manifest_sha256": "1c906f9bfd8481c2c399af9c4b7400957cb7690c9470cb57597b4f2850863f89",
+  "runtime_installed": false,
+  "live_parity_verified": false,
+  "github_merge_is_release": false,
+  "deployment_allowed_by_this_manifest": false,
+  "canonical_runtime_relative_paths": [
+    "wp-content/mu-plugins/listing-option-selection-assets/options.js",
+    "wp-content/mu-plugins/shared-product-core/assets/presentation-fluent-quote-v1.js",
+    "wp-content/mu-plugins/shared-product-core/assets/presentation-pricing-basis-v1.css"
+  ],
+  "files": {
+    "wp-content/mu-plugins/listing-option-selection-assets/options.js": "afef3b46d9ff16bc093fef053f4b59d88deb58489dcac121eb696143de9860d7",
+    "wp-content/mu-plugins/shared-product-core/assets/presentation-fluent-quote-v1.js": "1076cadc4a383fb0216d3feaa8588302cff0908fa3172bd7be9d4b640cad214e",
+    "wp-content/mu-plugins/shared-product-core/assets/presentation-pricing-basis-v1.css": "de5db62774124fbc8b1405855e6e64205c14591bafd5d5b8d880e2b8db2f6804"
+  },
+  "changed_paths": [
+    "wp-content/mu-plugins/shared-product-core/assets/presentation-fluent-quote-v1.js"
+  ],
+  "state": "source-only-candidate",
+  "runtime_acceptance": "pending"
+}
