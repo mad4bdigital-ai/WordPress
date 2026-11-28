@@ -1079,3 +1079,9 @@ if write_candidates_start < 0 or write_candidates_end < 0 or "'mad4b/runtime-rel
     raise SystemExit("runtime release-set normal apply is missing from governed write candidates")
 if "current_execution_readiness()" not in self_update or "current governed write authority is ready" not in self_update:
     raise SystemExit("wp-admin update notice does not re-check current write-authority truth before stale remediation guidance")
+
+# Native admin identity follows the request to the actual replacement boundary.
+assert "$bootstrap_mode,\n\t\t\t$native_user_id" in local_handler
+assert managed_apply.count("self::replacement_principal_admission( $channel, $native_user_id )") == 2
+assert managed_apply.rfind("self::replacement_principal_admission( $channel, $native_user_id )") < managed_apply.index("$upgrader->install(")
+assert "MAD4B_Release_Source_Admission::require_for_release" in managed_apply

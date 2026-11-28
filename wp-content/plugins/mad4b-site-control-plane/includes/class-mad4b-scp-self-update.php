@@ -1837,7 +1837,8 @@ final class MAD4B_SCP_Self_Update {
 			$bootstrap_mode ? 'wordpress_admin_candidate_drift_bootstrap' : 'wordpress_admin_plugin_update',
 			'',
 			$verified,
-			$bootstrap_mode
+			$bootstrap_mode,
+			$native_user_id
 		);
 		@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		if ( is_wp_error( $result ) ) {
@@ -1866,6 +1867,18 @@ final class MAD4B_SCP_Self_Update {
 			&& is_admin() && get_current_user_id() === $expected_user_id
 			&& current_user_can( 'update_plugins' )
 			&& self::environment_allowed( false );
+	}
+
+	/** Native request identity is accepted only on the two local admin channels. */
+	private static function replacement_principal_admission( $channel, $native_user_id ) {
+		$is_native = in_array( $channel, array( 'wordpress_admin_plugin_update', 'wordpress_admin_candidate_drift_bootstrap' ), true );
+		if ( $is_native && ! self::native_admin_update_principal_matches( $native_user_id ) ) {
+			return new WP_Error( 'mad4b_self_update_native_admin_changed', 'The original administrator is no longer eligible to replace the plugin.', array( 'filesystem_replacement_attempted' => false ) );
+		}
+		if ( ! $is_native && null !== $native_user_id ) {
+			return new WP_Error( 'mad4b_self_update_native_admin_channel_mismatch', 'Native administrator identity cannot authorize another update channel.', array( 'filesystem_replacement_attempted' => false ) );
+		}
+		return true;
 	}
 
     public static function native_host_setup_notice() {
@@ -2339,7 +2352,9 @@ final class MAD4B_SCP_Self_Update {
         }
     }
 
-	private static function apply_verified_archive( $path, array $target, $channel, $plan_sha256, array $verified_archive, $bootstrap_candidate_drift = false ) {
+	private static function apply_verified_archive( $path, array $target, $channel, $plan_sha256, array $verified_archive, $bootstrap_candidate_drift = false, $native_user_id = null ) {
+        $principal_admission = self::replacement_principal_admission( $channel, $native_user_id );
+        if ( is_wp_error( $principal_admission ) ) return $principal_admission;
         // This is the shared last admission point across native, uploaded,
         // bootstrap and Selected-HEAD update paths. No unsigned exception.
         $source_sha = (string) ( $target['source_commit_sha'] ?? '' );
@@ -2524,6 +2539,14 @@ final class MAD4B_SCP_Self_Update {
                 if ( is_wp_error( $runtime_access ) || ! $runtime_access ) return is_wp_error( $runtime_access )
                     ? $runtime_access : new WP_Error( 'mad4b_self_update_runtime_step_up_changed', 'Runtime step-up became ineligible before replacement.' );
             }
+
+			// Maintenance and continuation callbacks may have changed request identity.
+			$principal_admission = self::replacement_principal_admission( $channel, $native_user_id );
+			if ( is_wp_error( $principal_admission ) ) {
+				if ( ! empty( $continuation ) && class_exists( 'MAD4B_SCP_Post_Update_Continuation' ) ) MAD4B_SCP_Post_Update_Continuation::cancel( 'native_admin_changed', isset( $continuation['target_identity'] ) ? $continuation['target_identity'] : array() );
+				self::audit( $channel, $target, false, array( 'failure_phase' => 'pre_replacement_principal', 'failure_code' => $principal_admission->get_error_code(), 'filesystem_replacement_attempted' => false ) );
+				return $principal_admission;
+			}
 
 			self::$managed_apply = true;
 			$skin = new Automatic_Upgrader_Skin();
