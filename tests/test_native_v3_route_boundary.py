@@ -52,4 +52,25 @@ class RouteBoundary(unittest.TestCase):
             fake.plan.assert_called_once_with(target,'site.code.atomic.install',site_uuid=uuid)
             fake.plan.return_value={'destination':dict(dest,environment='staging')}
             with self.assertRaisesRegex(Exception,'OWNER_SITE_SCOPE_MISMATCH'):runtime.destination(target,uuid)
+    def test_bootstrap_handoff_reuses_local_request_without_authority(self):
+        uuid='e5e64bca-ed62-48d2-b2b3-dff693cd702a'
+        dest={'company_id':'tours-central','environment':'staging','site_uuid':uuid,'canonical_origin':'https://tours.dev.mad4b.com','binding_fingerprint':'a'*64}
+        request={'contract':'mad4b.central-bootstrap-request.v1','operation':'owner.identity.enroll','company':'mad4b-central','environment':'staging','site_uuid':uuid,'request_id':'1bd4c09666041a6ed01f03805cbf3a4812ad5c468aae496750f6926791618904'}
+        observed={'origin':dest['canonical_origin'],'environment':'staging','site_uuid':uuid,'request':request}
+        owner={'state':'OWNER_NOT_REGISTERED'}
+        result=r.bootstrap_handoff(dest,observed,owner,None,{},False)
+        self.assertEqual(result['state'],'LOCAL_REQUEST_OBSERVED_ISSUER_RESPONSE_REQUIRED')
+        self.assertFalse(result['repeat_local_request_required'])
+        for key in ('authorization_conferred','issuer_delivery_performed','issuer_receipt_verified','registration_written','job_dispatched'):
+            self.assertFalse(result[key])
+        with self.assertRaisesRegex(ValueError,'LOCAL_REQUEST_MISMATCH'):
+            r.bootstrap_handoff(dest,dict(observed,request=dict(request,request_id='b'*64)),owner,None,{},False)
+        with self.assertRaisesRegex(ValueError,'SITE_MISMATCH'):
+            r.bootstrap_handoff(dest,dict(observed,environment='production'),owner,None,{},False)
+        with self.assertRaisesRegex(ValueError,'ACTIVE_GENESIS_REQUIRED'):
+            r.bootstrap_handoff(dest,observed,owner,None,{},True,{})
+        out=io.StringIO()
+        with patch.object(sys,'argv',['root_intake','bootstrap-handoff']),patch.object(r,'firstparty_pins',return_value={}),patch.object(r,'load_history',return_value=[]),patch.object(r,'destination',return_value=dest),patch.object(r,'bootstrap_request_readback',return_value=observed),patch.object(r,'INTAKE',Path('/nonexistent-fixture-intake')),patch.object(r,'register') as register,contextlib.redirect_stdout(out):
+            r.main();register.assert_not_called()
+        self.assertEqual(json.loads(out.getvalue())['request_id'],request['request_id'])
 if __name__=='__main__':unittest.main()

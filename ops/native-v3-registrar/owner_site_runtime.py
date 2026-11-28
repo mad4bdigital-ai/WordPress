@@ -84,3 +84,31 @@ def original_intent_readback(dest,receipt_sha):
             mod.remote(route,'/usr/local/bin/wp --path='+shlex.quote(b['wp_root'])+' --skip-themes eval '+shlex.quote(php),timeout=timeout))
     else:raise ValueError('OWNER_SITE_READ_PROVIDER_UNAVAILABLE')
     return json.loads(raw.strip().splitlines()[-1])
+
+
+def bootstrap_request_readback(dest):
+    # Read only the original fixed option on the exact enrolled Central site.
+    need(dest.get('company_id')=='tours-central' and dest.get('environment')=='staging'
+         and dest.get('site_uuid')=='e5e64bca-ed62-48d2-b2b3-dff693cd702a'
+         and dest.get('provider')=='docker_wpcli','BOOTSTRAP_READ_SCOPE_INVALID')
+    sys.path.insert(0,str(T/'dynamic-site-binding-v1'))
+    import resolver
+    reg=resolver.registry()
+    rows=[b for b in reg['site_bindings'] if b['binding_id']==dest['binding_id']]
+    need(len(rows)==1,'OWNER_SITE_ROUTE_AMBIGUOUS')
+    b=rows[0]
+    anchor={k:b.get(k) for k in ('company_id','site_id','environment','site_uuid',
+        'canonical_origin','host_id','provider','provider_locator','wp_root')}
+    anchor['actual_host']=resolver.actual_host_anchor(b,reg['host_registry'])
+    need(resolver.sha(anchor)==dest['binding_fingerprint']
+         and all(b.get(k)==dest.get(k) for k in ('company_id','environment','site_uuid','canonical_origin','host_id','provider')),
+         'OWNER_SITE_ROUTE_CHANGED')
+    php=('$p=get_option("mad4b_scp_site_profile_v2",[]);'
+         'echo wp_json_encode(["origin"=>untrailingslashit(home_url()),'
+         '"environment"=>wp_get_environment_type(),"site_uuid"=>$p["site_uuid"]??null,'
+         '"request"=>get_option("mad4b_central_owner_enrollment_request_v1",false)]);')
+    cmd=['/usr/bin/docker','exec','-u','www-data',b['provider_locator'],
+         '/usr/local/bin/wp','--path='+b['wp_root'],'--skip-plugins','--skip-themes','eval',php]
+    raw=resolver.read_process(b['binding_id']+':bootstrap-request-readback',cmd,38)
+    need(raw.returncode==0,'BOOTSTRAP_REQUEST_READBACK_UNAVAILABLE')
+    return json.loads(raw.stdout.strip().splitlines()[-1])

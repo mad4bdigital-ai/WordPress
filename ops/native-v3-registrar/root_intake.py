@@ -5,7 +5,7 @@ from pathlib import Path
 from registrar import pub, load, load_history, register, need, protected
 from global_owner import identity, resolve_account, UUID
 from site_binding_store import current_binding, register_binding
-from owner_site_runtime import destination, observations, original_intent_readback
+from owner_site_runtime import destination, observations, original_intent_readback, bootstrap_request_readback
 from remote_intent import plan as intent_plan, verify_readback, OPERATIONS, EXISTING, sha
 from native_intent import native_target, verify as verify_native_intent
 from registrar import digest, validate
@@ -66,9 +66,42 @@ def firstparty_pins():
          'ORIGINAL_REGISTRY_PIN_MISMATCH')
     return pins
 
+def bootstrap_handoff(dest, observation, owner, current, pins, intake_present, signed_intake=None):
+    # A local WP request is a routing signal only. No owner signature, issuer
+    # receipt or grant can be derived from it.
+    need(dest.get('company_id')=='tours-central' and dest.get('environment')=='staging'
+         and dest.get('site_uuid')=='e5e64bca-ed62-48d2-b2b3-dff693cd702a'
+         and sha(dest.get('binding_fingerprint')),'BOOTSTRAP_HANDOFF_SCOPE_INVALID')
+    need(type(observation) is dict and observation.get('origin')==dest['canonical_origin']
+         and observation.get('environment')==dest['environment']
+         and observation.get('site_uuid')==dest['site_uuid'],'BOOTSTRAP_HANDOFF_SITE_MISMATCH')
+    expected={'contract':'mad4b.central-bootstrap-request.v1','operation':'owner.identity.enroll',
+              'company':'mad4b-central','environment':'staging','site_uuid':dest['site_uuid']}
+    expected['request_id']=hashlib.sha256(json.dumps(expected,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
+    recorded=observation.get('request') is not False
+    need(not recorded or observation['request']==expected,'BOOTSTRAP_LOCAL_REQUEST_MISMATCH')
+    active=current is not None and current['state']=='ACTIVE' and owner['state']=='OWNER_IDENTITY_VERIFIED'
+    verified=False
+    if intake_present and current is None:
+        need(signed_intake is not None and signed_intake.get('revision')==1
+             and signed_intake.get('state')=='ACTIVE','ACTIVE_GENESIS_REQUIRED')
+        validate(signed_intake,pins,SCOPE);verified=True
+    state=('EXISTING_REGISTRATION_REUSE_REQUIRED' if active else
+           'SIGNED_GENESIS_VERIFIED_NOT_REGISTERED' if verified else
+           'LOCAL_REQUEST_OBSERVED_ISSUER_RESPONSE_REQUIRED' if recorded else 'LOCAL_REQUEST_NOT_RECORDED')
+    return {'contract':'mad4b.original-v3.bootstrap-handoff-readback.v1','state':state,
+            'scope':SCOPE,'site_uuid':dest['site_uuid'],'binding_fingerprint':dest['binding_fingerprint'],
+            'request_id':expected['request_id'] if recorded else None,'local_request_observed':recorded,
+            'local_request_is_owner_signature':False,'issuer_receipt_verified':False,
+            'signed_intake_present':intake_present,'signed_genesis_verified':verified,
+            'registration_active':active,'registration_sha256':digest(current) if active else None,
+            'repeat_local_request_required':not recorded and not active and not verified,
+            'issuer_delivery_performed':False,'registration_written':False,'authorization_conferred':False,
+            'job_dispatched':False,'wordpress_changed':False}
+
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('action',choices=('status','bootstrap-preflight','bootstrap-prepare','bootstrap-reconcile','register','resolve-site','register-site','qualify-site','intent-catalog','intent-plan','verify-intent','native-intent-plan','verify-native-intent','hosted-signer-plan','register-hosted-certificate'))
+    parser.add_argument('action',choices=('status','bootstrap-preflight','bootstrap-prepare','bootstrap-reconcile','bootstrap-handoff','register','resolve-site','register-site','qualify-site','intent-catalog','intent-plan','verify-intent','native-intent-plan','verify-native-intent','hosted-signer-plan','register-hosted-certificate'))
     parser.add_argument('--target')
     parser.add_argument('--site-uuid')
     parser.add_argument('--operation')
@@ -79,6 +112,15 @@ def main():
     history=load_history(STORE,pins,SCOPE)
     current=history[-1] if history else None
     owner=identity(history[0] if history else None,current)
+    if a.action=='bootstrap-handoff':
+        need(all(value is None for value in (a.target,a.site_uuid,a.operation,a.review_digest,a.receipt_sha256)),
+             'UNEXPECTED_BOOTSTRAP_SELECTOR')
+        dest=destination('tours-central:staging','e5e64bca-ed62-48d2-b2b3-dff693cd702a')
+        observed=bootstrap_request_readback(dest)
+        present=INTAKE.exists()
+        signed=json.loads(root_blob(INTAKE,16384)) if present and current is None else None
+        result=bootstrap_handoff(dest,observed,owner,current,pins,present,signed)
+        print(json.dumps(result,sort_keys=True));return
     if a.action in ('bootstrap-preflight','bootstrap-prepare'):
         need(all(value is None for value in (a.target,a.site_uuid,a.operation,a.review_digest,a.receipt_sha256)),
              'UNEXPECTED_BOOTSTRAP_SELECTOR')
