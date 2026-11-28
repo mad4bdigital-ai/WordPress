@@ -20,8 +20,29 @@ with patch.dict(sys.modules, {'central_staging_container': types.SimpleNamespace
 with patch.dict(sys.modules, {'central_staging_container': types.SimpleNamespace(resolve_container=lambda: 'central-fixture')}):
     PUBLISH = load('publisher_fixture', ROOT/'ops/host-service-runtime/bin/company-plugin-target-readback-publish.py')
 REFRESH = load('refresh_fixture', ROOT/'ops/company-reconcile/price-presentation-v1/company-reconcile-inventory-refresh-v1.py')
+EXTERNAL = load('external_provider_fixture', ROOT/'ops/host-service-runtime/bin/company-native-external-enrollment-readback.py')
 
 class ScopedReadbackTests(unittest.TestCase):
+    def test_external_provider_observation_exact_identity_only(self):
+        site={'company_id':'fixture-company','environment':'staging','origin':'https://fixture.test'}
+        uuid='11111111-1111-4111-8111-111111111111'
+        central={'site_uuid':uuid,'profile_digest':'a'*64}
+        scope={'contract':'mad4b.provider-observation-scope.v1','state':'EXACT_PROFILE_OBSERVED',
+               'site_uuid':uuid,'canonical_origin':site['origin'],'environment':'staging',
+               'profile_digest':'a'*64,'read_only':True,'authorizing':False,'mutation_performed':False}
+        inv={'contract':'mad4b.provider-compatibility-certification.v1','read_only':True,'authorizing':False,
+             'providers':{},'provider_count':0,'catalog_digest':'b'*64,'observation_scope':scope}
+        remote={'site_profile_uuid':uuid,'site_profile_origin':site['origin'],'site_profile_environment':'staging',
+                'home':site['origin'],'siteurl':site['origin'],'wordpress_environment':'staging',
+                'provider_compatibility_inventory':inv,'provider_compatibility_observed_epoch':1000}
+        obs=EXTERNAL.provider_observation(site,central,remote,True,now=1001)
+        self.assertEqual(obs['transport'],'pinned_ssh_wpcli')
+        self.assertFalse(obs['authorizing'])
+        self.assertIsNone(EXTERNAL.provider_observation(site,central,remote,False,now=1001))
+        self.assertIsNone(EXTERNAL.provider_observation(site,central,remote,True,now=4601))
+        self.assertIsNone(EXTERNAL.provider_observation(site,dict(central,profile_digest=None),remote,True,now=1001))
+        self.assertIsNone(EXTERNAL.provider_observation(site,central,dict(remote,site_profile_uuid='other'),True,now=1001))
+        self.assertIsNone(EXTERNAL.provider_observation(site,central,dict(remote,provider_compatibility_inventory=None),True,now=1001))
     def test_external_publisher_independent_of_legacy_or_missing_local_reader(self):
         from unittest.mock import Mock
         loader=Mock(side_effect=AssertionError('local reader must not load'))

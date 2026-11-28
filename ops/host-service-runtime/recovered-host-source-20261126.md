@@ -11,3 +11,7 @@ Recovered from exact commit 69048403b434551021025e29605847fa2f6c9da7. Seven scri
 - `ops/host-service-runtime/bin/mad4b-execution-channel-preflight.py` — `ops/company-readiness-workflow/host-provisioning-runtime-v1/bin/mad4b-execution-channel-preflight.py`
 - `ops/host-service-runtime/policies/mad4b-execution-command-contract.v1.json` — `ops/company-readiness-workflow/host-provisioning-runtime-v1/policies/mad4b-execution-command-contract.v1.json`
 - `ops/host-service-runtime/tests/test_container_resolver.py` — `ops/company-readiness-workflow/host-provisioning-runtime-v1/tests/test_container_resolver.py`
+
+## External enrollment observation source recovery
+
+The installed read-only collector `/opt/mad4b-company-provisioning/bin/company-native-external-enrollment-readback.py` was inspected on 2026-11-28. Its pre-change SHA-256 was `216175538e5c50e2183ce0475bfcc504f48fd9bc5ca587c302b162933f971c44`. The source candidate at `ops/host-service-runtime/bin/company-native-external-enrollment-readback.py` retains its original pinned transport and scope checks, adding optional bounded provider observations only when the Central registry profile digest matches. Its existing Central and host binding configuration is unchanged. This is source recovery and a CI candidate, not deployment, new enrollment, or certification.

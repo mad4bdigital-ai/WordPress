@@ -307,14 +307,31 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
  /** Optional provider inventory on the existing exact host readback.
   * No new store, remote request, credential, or signed receipt is created. */
  public static function remote_provider_compatibility_readback(string $company,string $environment,array $target):?array {
+  $reader='MAD4B_Company_Reconcile_Operation_Readiness_V1';
+  if(!is_callable([$reader,'provider_evidence_projection']))return null;
   $row=self::exact_host_readback($company,$environment,$target);
-  if($row===null)return null;
-  $epoch=$row['provider_compatibility_observed_epoch']??null;
-  $inventory=$row['provider_compatibility_inventory']??null;
-  if(!is_int($epoch)||$epoch>time()||time()-$epoch>3600||!is_array($inventory)
-   ||($inventory['contract']??null)!=='mad4b.provider-compatibility-certification.v1'
-   ||($inventory['read_only']??null)!==true||($inventory['authorizing']??null)!==false)return null;
-  return ['inventory'=>$inventory,'observed_epoch'=>$epoch,'source'=>'FRESH_HOST_WPCLI_UNSIGNED'];
+  $candidates=[];
+  if($row!==null)$candidates[]=['inventory'=>$row['provider_compatibility_inventory']??null,
+   'observed_epoch'=>$row['provider_compatibility_observed_epoch']??null,'source'=>'FRESH_HOST_WPCLI_UNSIGNED'];
+  if(function_exists('get_option')){
+   $store=get_option('mad4b_company_plugin_target_inventory_readback_v1',[]);
+   $o=is_array($store)?($store[$company.':'.$environment]['external_provider_compatibility_observation']??null):null;
+   if(is_array($o)&&($o['contract']??null)==='mad4b.external-provider-compatibility-observation.v1'
+    &&($o['company']??null)===$company&&($o['environment']??null)===$environment
+    &&($o['site_uuid']??null)===($target['site_uuid']??null)
+    &&($o['canonical_origin']??null)===($target['canonical_origin']??null)
+    &&($o['transport']??null)==='pinned_ssh_wpcli'&&($o['read_only']??null)===true&&($o['authorizing']??null)===false)
+    $candidates[]=['inventory'=>$o['inventory']??null,'observed_epoch'=>$o['observed_epoch']??null,'source'=>'FRESH_PINNED_SSH_WPCLI_UNSIGNED'];
+  }
+  $best=null;
+  foreach($candidates as $candidate){
+   $epoch=$candidate['observed_epoch'];$inventory=$candidate['inventory'];
+   if(!is_int($epoch)||$epoch>time()||time()-$epoch>3600||!is_array($inventory))continue;
+   $projection=$reader::provider_evidence_projection($target,$inventory);
+   if(($projection['state']??null)!=='EXACT_TARGET_PROVIDER_INVENTORY_OBSERVED')continue;
+   if($best===null||$epoch>$best['observed_epoch'])$best=$candidate;
+  }
+  return $best;
  }
  private static function remote_native_inventory(string $company,string $environment,array $target):?array {
   $row=self::exact_host_readback($company,$environment,$target);

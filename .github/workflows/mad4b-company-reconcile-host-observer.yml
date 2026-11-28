@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'ops/company-reconcile-inventory-bounded-gate-v1/**'
+      - 'ops/host-service-runtime/**'
+      - 'wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-work-plan.php'
+      - 'wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-operation-readiness.php'
       - '.github/workflows/mad4b-company-reconcile-host-observer.yml'
       - 'docs/runtime/company-reconcile-inventory-safe-windows-20261117.md'
   workflow_dispatch:
@@ -24,3 +27,12 @@ jobs:
         run: |
           python3 -m unittest discover -s ops/company-reconcile-inventory-bounded-gate-v1 -p 'test_*.py' -v
           python3 -m py_compile ops/company-reconcile-inventory-bounded-gate-v1/*.py
+      - name: Existing host readback and external provider regression
+        run: |
+          python3 -m unittest discover -s ops/host-service-runtime/tests -p 'test_*.py' -v
+          python3 - <<'PY' | php ops/host-service-runtime/tests/test_scoped_target_publisher.php
+          import ast
+          from pathlib import Path
+          tree = ast.parse(Path('ops/host-service-runtime/bin/company-plugin-target-readback-publish.py').read_text())
+          print(next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'code' for t in n.targets)))
+          PY

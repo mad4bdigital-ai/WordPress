@@ -105,3 +105,18 @@ foreach([['provider_compatibility_observed_epoch'=>time()-3601],
 }
 $run($record);$run($b);
 ck($GLOBALS['fixture_options'][$store]['second-company:staging']['provider_compatibility_inventory']===null,'old runtime clears stale provider observation');
+
+$externalProvider=['contract'=>'mad4b.external-provider-compatibility-observation.v1','company'=>$b['company'],
+ 'environment'=>$b['environment'],'site_uuid'=>$b['site_uuid'],'canonical_origin'=>$b['canonical_origin'],
+ 'transport'=>'pinned_ssh_wpcli','observed_epoch'=>time(),'read_only'=>true,'authorizing'=>false,'inventory'=>$compat];
+$providerBatch=['contract'=>'mad4b.external-native-principal-observations.v1','observations'=>[],'provider_observations'=>[$externalProvider]];
+$reply=$run($providerBatch);
+ck($reply['provider_accepted']===1&&$reply['accepted']===0&&!$reply['authorizing'],'external provider publication independent of native principal');
+ck($run($providerBatch)['provider_accepted']===0,'external provider publication idempotent');
+$run($b);
+ck($GLOBALS['fixture_options'][$store]['second-company:staging']['external_provider_compatibility_observation']===$externalProvider,'local inventory preserves external provider observation');
+$before=$GLOBALS['fixture_options'][$store];
+foreach([['site_uuid'=>$a['site_uuid']],['observed_epoch'=>time()-3601],['authorizing'=>true]] as $bad){
+ try{$run(array_replace($providerBatch,['provider_observations'=>[array_replace($externalProvider,$bad)]]));throw new LogicException('mismatch accepted');}
+ catch(RuntimeException $e){ck($e->getMessage()==='EXTERNAL_PROVIDER_OBSERVATION_IDENTITY_MISMATCH'&&$GLOBALS['fixture_options'][$store]===$before,'reject external provider '.array_key_first($bad));}
+}
