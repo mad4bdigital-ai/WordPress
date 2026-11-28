@@ -143,15 +143,35 @@ if 'MAD4B_SCP_PRODUCTION_SELF_UPDATE_ENABLED' in guard:
 # do not restore nested forms inside WordPress's Plugins bulk-action form.
 runtime_update_admin = (root / "includes" / "class-mad4b-scp-runtime-components-admin-ui.php").read_text(encoding="utf-8")
 native_popup = (root / "includes" / "class-mad4b-scp-plugin-update-popup.php").read_text(encoding="utf-8")
-for marker in ("Check for updates", "mad4b_control_plane_refresh_update",
-               "wp_nonce_field( 'mad4b_control_plane_refresh_update' )"):
-    if marker not in runtime_update_admin:
-        raise SystemExit(f"missing runtime maintenance refresh UI invariant: {marker}")
-for marker in ("admin_footer-plugins.php", "plugin_action_links",
-               "mad4b_control_plane_refresh_update",
-               "wp_nonce_field( 'mad4b_control_plane_refresh_update' )"):
+# The Stable-channel wording is intentional: selected local/candidate source
+# review is separate. Check the bounded POST form, not an obsolete caption.
+for surface, start_marker, end_marker, caption in (
+    (runtime_update_admin, 'id="mad4b-self-update-check"', '</form></section>', 'Check Stable updates'),
+    (native_popup, 'Check official MAD4B release', '</button></form>', 'Check certified updates'),
+):
+    if start_marker not in surface or end_marker not in surface.split(start_marker, 1)[1]:
+        raise SystemExit("missing isolated certified refresh form")
+    refresh_form = surface.split(start_marker, 1)[1].split(end_marker, 1)[0]
+    for marker in ('<form', 'method="post"', "admin_url( 'admin-post.php' )",
+                   'name="action" value="mad4b_control_plane_refresh_update"',
+                   "wp_nonce_field( 'mad4b_control_plane_refresh_update' )",
+                   'type="submit"', caption):
+        if marker not in refresh_form:
+            raise SystemExit(f"missing certified refresh form invariant: {marker}")
+for marker in ("admin_footer-plugins.php", "plugin_action_links"):
     if marker not in native_popup:
         raise SystemExit(f"missing native Plugins popup refresh invariant: {marker}")
+refresh_handler = self_update.split("public static function handle_refresh_update()", 1)[1].split(
+    "public static function handle_native_update()", 1)[0]
+for marker in ("'POST' !==", "current_user_can( 'manage_options' )",
+               "current_user_can( 'update_plugins' )",
+               "check_admin_referer( 'mad4b_control_plane_refresh_update' )",
+               "self::fetch_manifest( true )", "self::native_release_state( $manifest, true )"):
+    if marker not in refresh_handler:
+        raise SystemExit(f"missing refresh handler invariant: {marker}")
+if ("apply_verified_archive" in refresh_handler or "upload_apply(" in refresh_handler
+        or "native_apply(" in refresh_handler):
+    raise SystemExit("refresh handler must not install a release")
 if "<form" in self_update.split("private static function native_update_action_link", 1)[1].split(
         "private static function native_update_ui_state", 1)[0]:
     raise SystemExit("nested form reintroduced in native Plugins action link")
