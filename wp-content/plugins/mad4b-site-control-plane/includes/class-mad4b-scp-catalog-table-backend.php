@@ -304,7 +304,7 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 		$report = array( 'state'=>'unavailable', 'estimated'=>true, 'data_bytes'=>null, 'index_bytes'=>null, 'allocated_bytes'=>null, 'tables'=>array() );
 		if ( 3 !== count( $names ) ) return $report;
 		$rows = $wpdb->get_results( $wpdb->prepare(
-			"SELECT TABLE_NAME AS table_name, DATA_LENGTH AS data_bytes, INDEX_LENGTH AS index_bytes, TABLE_ROWS AS estimated_rows
+			"SELECT TABLE_NAME AS table_name, DATA_LENGTH AS data_bytes, INDEX_LENGTH AS index_bytes, TABLE_ROWS AS estimated_rows, DATA_FREE AS free_bytes, ENGINE AS engine
 			 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN (%s,%s,%s)",
 			array_values( $names )
 		), ARRAY_A );
@@ -315,11 +315,23 @@ final class MAD4B_SCP_Catalog_Table_Backend {
 			$name = $row['table_name'] ?? '';
 			if ( ! isset( $roles[ $name ] ) || ! is_numeric( $row['data_bytes'] ?? null ) || ! is_numeric( $row['index_bytes'] ?? null ) ) continue;
 			$d = max( 0, (int)$row['data_bytes'] ); $i = max( 0, (int)$row['index_bytes'] );
-			$report['tables'][ $roles[ $name ] ] = array( 'data_bytes'=>$d, 'index_bytes'=>$i, 'allocated_bytes'=>$d+$i, 'estimated_rows'=>is_numeric( $row['estimated_rows'] ?? null ) ? (int)$row['estimated_rows'] : null );
+			$free = is_numeric( $row['free_bytes'] ?? null ) ? max( 0, (int)$row['free_bytes'] ) : null;
+			$report['tables'][ $roles[ $name ] ] = array( 'data_bytes'=>$d, 'index_bytes'=>$i, 'allocated_bytes'=>$d+$i, 'estimated_rows'=>is_numeric( $row['estimated_rows'] ?? null ) ? (int)$row['estimated_rows'] : null,
+				'engine'=>(string)( $row['engine'] ?? '' ), 'reported_free_bytes'=>$free,
+				'free_space_review_recommended'=>null !== $free && $free >= 67108864 && $free >= ( $d+$i ) / 3 );
+
 			$data += $d; $indexes += $i;
 		}
 		if ( 3 !== count( $report['tables'] ) ) { $report['state'] = empty( $report['tables'] ) ? 'unavailable' : 'partial'; return $report; }
 		$report['state'] = 'available';
+		// DATA_FREE may describe a shared tablespace. Never sum it or promise
+		// disk reclamation. Table rebuild is an explicit operator action only.
+		$report['maintenance'] = array(
+			'candidate_roles'=>array_keys( array_filter( $report['tables'], static function( $row ) { return ! empty( $row['free_space_review_recommended'] ); } ) ),
+			'free_bytes_are_reclaimable'=>false,
+			'automatic_rebuild'=>false,
+			'requires'=>array( 'garbage_collection_complete', 'fresh_verified_backup', 'tablespace_and_disk_capacity_check', 'maintenance_window', 'authorized_database_operator' ),
+		);
 		$report['data_bytes'] = $data; $report['index_bytes'] = $indexes; $report['allocated_bytes'] = $data+$indexes;
 		return $report;
 	}

@@ -75,6 +75,12 @@ $allocation = $table_status['allocated_storage'] ?? array();
 $check( 'object_payload_bytes_only' === $table_status['capacity_basis'] && ! empty( $allocation['estimated'] ) && 'available' === $allocation['state'], 'Physical allocation evidence is missing or misclassified.', $allocation );
 $check( 3 === count( $allocation['tables'] ) && isset( $allocation['tables']['catalog_generations'] ), 'Generation allocation was not measured.', $allocation );
 $check( $allocation['allocated_bytes'] === $allocation['data_bytes'] + $allocation['index_bytes'] && $allocation['allocated_bytes'] === array_sum( array_column( $allocation['tables'], 'allocated_bytes' ) ), 'Physical allocation totals do not reconcile.', $allocation );
+$check( false === $allocation['maintenance']['automatic_rebuild'] && false === $allocation['maintenance']['free_bytes_are_reclaimable'], 'Storage evidence must never authorize a rebuild or claim reclaimable bytes.', $allocation );
+foreach ( $allocation['tables'] as $role => $row ) {
+	$check( array_key_exists( 'reported_free_bytes', $row ) && isset( $row['engine'] ), 'Table free-space evidence missing.', $role );
+	$expected = null !== $row['reported_free_bytes'] && $row['reported_free_bytes'] >= 67108864 && $row['reported_free_bytes'] >= $row['allocated_bytes'] / 3;
+	$check( $expected === in_array( $role, $allocation['maintenance']['candidate_roles'], true ), 'Maintenance candidate classification differs from evidence.', $role );
+}
 
 $rollback = MAD4B_SCP_Catalog_Backend_Controller::rollback( $scope_a );
 $check( ! is_wp_error( $rollback ) && 'options' === $rollback['authority_backend'] && empty( $rollback['dual_authority'] ), 'Bounded catalog rollback failed.', $rollback );
