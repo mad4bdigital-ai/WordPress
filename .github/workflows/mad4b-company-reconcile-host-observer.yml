@@ -17,6 +17,9 @@ on:
       - 'wp-content/plugins/mad4b-site-control-plane/tests/provider-readiness-owned-catalog-runtime.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/native-host-source-legacy-review-runtime.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/authority-mode-review.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-authority-enrollment-read-interface.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-central-bootstrap-request.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/qa27-candidate-upload-plan-rc118-runtime.php'
@@ -70,6 +73,7 @@ jobs:
           php wp-content/plugins/mad4b-site-control-plane/tests/provider-readiness-owned-catalog-runtime.php
           php wp-content/plugins/mad4b-site-control-plane/tests/native-host-source-legacy-review-runtime.php
           php wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/authority-mode-review.php
           php wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php
           php wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php
           php wp-content/plugins/mad4b-site-control-plane/tests/qa27-candidate-upload-plan-rc118-runtime.php
