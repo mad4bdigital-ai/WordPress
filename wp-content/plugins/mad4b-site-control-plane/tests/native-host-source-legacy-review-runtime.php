@@ -26,3 +26,23 @@ ck($a['meta']['public']===false&&$a['meta']['show_in_rest']===false&&$a['meta'][
 ck(call_user_func($a['permission_callback'],$input)->get_error_code()==='mad4b_host_source_native_issuer_not_enrolled','valid ticket still denied execution');
 ck(call_user_func($a['execute_callback'],$input)->get_error_code()==='mad4b_host_source_native_issuer_not_enrolled','direct callback also denied');
 $prior=$a;$c::register_ability();ck($GLOBALS['abilities'][$c::ABILITY]===$prior,'existing registration not replaced');
+
+ // Exact validation is distinct from authority; even well-shaped alternate
+ // inputs are only review candidates and never executable by this provider.
+$reordered=array_reverse($input,true);
+ck($c::request_input($reordered)===$reordered,'canonical fields accepted independently of input order');
+foreach($input as $field=>$value){
+    $missing=$input;unset($missing[$field]);
+    ck($c::request_input($missing) instanceof WP_Error,'reject missing '.$field);
+    $typed=$input;$typed[$field]=array($value);
+    ck($c::request_input($typed) instanceof WP_Error,'reject non-string '.$field);
+}
+foreach(['owner_id'=>'!','host_scope'=>'host:../foreign','git_commit'=>str_repeat('A',40),'plan_sha256'=>str_repeat('c',64)."\n"] as $field=>$value){
+    $bad=$input;$bad[$field]=$value;
+    ck($c::request_input($bad) instanceof WP_Error,'reject malformed exact identity '.$field);
+}
+ck($a['input_schema']['additionalProperties']===false&&$a['input_schema']['required']===$c::OPERATION_INPUT,'descriptor preserves exact legacy fields');
+foreach([$input,$reordered,[],null] as $candidate){
+    ck($c::can_execute($candidate)->get_error_code()==='mad4b_host_source_native_issuer_not_enrolled','permission never grants host release');
+    ck($c::execute($candidate)->get_error_code()==='mad4b_host_source_native_issuer_not_enrolled','direct execution remains denied');
+}
