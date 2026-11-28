@@ -111,7 +111,11 @@ jobs:
             alpha13-deep-audit-smoke.php \
             evidence-triage-pagination-smoke.php \
             configuration-studio-smoke.php; do
-              php "$PLUGIN/tests/$test_file"
+              if [[ "$test_file" == 'build-identity-smoke.php' ]]; then
+                php "$PLUGIN/tests/$test_file" --candidate
+              else
+                php "$PLUGIN/tests/$test_file"
+              fi
           done
 
   browser-contract:

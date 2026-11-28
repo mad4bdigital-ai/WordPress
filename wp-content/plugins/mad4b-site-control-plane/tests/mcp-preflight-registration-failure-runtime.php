@@ -8,7 +8,7 @@ function sanitize_key( $v ) { return strtolower( $v ); }
 function wp_json_encode( $v ) { return json_encode( $v ); }
 function wp_has_ability( $name ) { return false; }
 function wp_get_ability( $name ) { return new FixtureAbility(); }
-class FixtureAbility { function get_input_schema() { return array( 'type' => 'object' ); } function get_output_schema() { return array( 'type' => 'object' ); } }
+class FixtureAbility { function get_input_schema() { return array( 'type' => 'object' ); } function get_output_schema() { return array( 'type' => 'object' ); } function get_label() { return 'Fixture ability'; } function get_description() { return 'Read-only test description'; } }
 eval( 'namespace WP\\MCP\\Domain\\Tools; class RegisterAbilityAsMcpTool { public static $result = null; static function build( $a ) { return self::$result ?? new \\WP_Error(); } } class McpToolValidator { public static $result = true; static function validate_tool_dto( $dto ) { return self::$result; } }' );
 class FixtureTool { function getName() { return 'mad4b-broken'; } function toArray() { return array( 'inputSchema' => array( 'type' => 'object', 'properties' => (object) array() ) ); } function get_adapter_meta() { return array( 'ability' => 'mad4b/broken' ); } }
 class FixtureServer { function get_tools() { return array(); } function get_mcp_tool( $name ) { throw new RuntimeException( 'Failed tool was mounted' ); } }
