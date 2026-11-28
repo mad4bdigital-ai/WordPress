@@ -247,6 +247,11 @@ if(!class_exists('MAD4B_Universal_Media_Apply_V1',false)) {
 final class MAD4B_Universal_Media_Apply_V1 {
  const CONTRACT='mad4b.media.apply.v1';
  public static function adapters():array {
+  // Observe the optional signed provider once per catalog generation.
+  $bound=false;
+  if(class_exists('MAD4B_SCP_Host_Agent_Bridge',false)&&is_callable(['MAD4B_SCP_Host_Agent_Bridge','binding_ready'])){
+   try{$bound=MAD4B_SCP_Host_Agent_Bridge::binding_ready()===true;}catch(Throwable $e){}
+  }
   $builtins=[
    'tour_association'=>['target_kind'=>'post','types'=>['tours-and-activities'],'storage'=>'_mad4b_tour_media_association_v1','signed_write'=>true],
    'term_featured_image'=>['target_kind'=>'term','types'=>'registered_public','storage'=>'featured_image','signed_write'=>true],
@@ -268,8 +273,13 @@ final class MAD4B_Universal_Media_Apply_V1 {
      &&!empty($sourceSite['deployment_binding_match'])
      &&!empty($sourcePolicy['ready'])
      &&($sourcePolicy['mode']??'')==='ai_only'
-     &&class_exists('MAD4B_SCP_Host_Agent_Bridge',false)
-     &&MAD4B_SCP_Host_Agent_Bridge::binding_ready();
+     &&$bound;
+   $sourceDependencies=is_callable(['MAD4B_Media_Attribution_Registry_V1','credit_record'])
+     &&is_callable(['MAD4B_Media_Attribution_Registry_V1','upsert_credit'])
+     &&is_callable(['MAD4B_Media_Attribution_Registry_V1','restore_credit'])
+     &&is_callable(['MAD4B_SCP_Distributed_Lock','catalog_name'])
+     &&is_callable(['MAD4B_SCP_Distributed_Lock','acquire'])
+     &&is_callable(['MAD4B_SCP_Distributed_Lock','release']);
    $builtins['licensed_tour_source_image']=[
     'target_kind'=>'post','types'=>['tours-and-activities'],
     'storage'=>'media_library_and_native_credits',
@@ -301,15 +311,12 @@ final class MAD4B_Universal_Media_Apply_V1 {
    'term_registered_composite'=>['MAD4B_Composite_Media_Adapter_V1','run'],
   ];
   if(isset($builtins['licensed_tour_source_image']))$owners['licensed_tour_source_image']=['MAD4B_Licensed_Media_Source_V1','run'];
-  $bound=false;
-  if(class_exists('MAD4B_SCP_Host_Agent_Bridge',false)&&is_callable(['MAD4B_SCP_Host_Agent_Bridge','binding_ready'])){
-   try{$bound=MAD4B_SCP_Host_Agent_Bridge::binding_ready()===true;}catch(Throwable $e){}
-  }
   foreach($all as $name=>&$row){
    if(!is_array($row))continue;
    $owner=$owners[$name]??null;
    $declared=isset($builtins[$name])&&($builtins[$name]['signed_write']??false)===true&&($row['signed_write']??false)===true;
    $present=is_array($owner)&&class_exists($owner[0],false)&&is_callable($owner);
+   if($name==='licensed_tour_source_image')$present=$present&&!empty($sourceDependencies);
    $row['signed_write_declared']=$declared;
    $row['signed_transport_ready']=$declared&&$present&&$bound;
    $row['signed_write']=$row['signed_transport_ready'];
