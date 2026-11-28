@@ -2358,16 +2358,32 @@ final class MAD4B_SCP_Self_Update {
         }
     }
 
+    /**
+     * Source trust boundary, independent of the request principal and installer.
+     * The enrolled source verifier remains the only admitted provider; neither
+     * a WordPress user nor a local build receipt substitutes for its proof.
+     * A future provider must be separately qualified before it can be used.
+     */
+    private static function replacement_source_admission( array $target ) {
+        $sha = $target['source_commit_sha'] ?? '';
+        if ( ! is_string( $sha ) || ! preg_match( '/^[a-f0-9]{40}$/D', $sha ) )
+            return new WP_Error( 'mad4b_self_update_target_source_invalid', 'Exact source commit is required.' );
+        if ( ! is_callable( array( 'MAD4B_Release_Source_Admission', 'require_for_release' ) ) )
+            return new WP_Error( 'mad4b_release_preflight_verifier_missing', 'Signed Host source preflight is required.' );
+        $proof = MAD4B_Release_Source_Admission::require_for_release( $sha );
+        if ( is_wp_error( $proof ) ) return $proof;
+        if ( true !== $proof )
+            return new WP_Error( 'mad4b_release_source_preflight_required', 'The original source verifier did not admit this release.' );
+        return true;
+    }
+
 	private static function apply_verified_archive( $path, array $target, $channel, $plan_sha256, array $verified_archive, $bootstrap_candidate_drift = false, $native_user_id = null ) {
         $principal_admission = self::replacement_principal_admission( $channel, $native_user_id );
         if ( is_wp_error( $principal_admission ) ) return $principal_admission;
-        // This is the shared last admission point across native, uploaded,
-        // bootstrap and Selected-HEAD update paths. No unsigned exception.
-        $source_sha = (string) ( $target['source_commit_sha'] ?? '' );
-        $host_admission = class_exists( 'MAD4B_Release_Source_Admission' )
-            ? MAD4B_Release_Source_Admission::require_for_release( $source_sha )
-            : new WP_Error( 'mad4b_release_preflight_verifier_missing', 'Signed Host source preflight is required.' );
-        if ( is_wp_error( $host_admission ) ) return $host_admission;
+        // Package-source admission is separate from actor admission.
+        // All existing channels still require the original source proof.
+        $source_admission = self::replacement_source_admission( $target );
+        if ( is_wp_error( $source_admission ) ) return $source_admission;
         // The same fail-closed check applies to Native, upload, bootstrap,
         // cron recovery and Selected-HEAD: never silently replace new guards.
         $monotonic_archive = self::reviewed_archive_no_regression( $path );
