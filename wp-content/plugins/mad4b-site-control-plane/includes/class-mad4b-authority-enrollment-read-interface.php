@@ -39,8 +39,17 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
             if(is_object($ability)&&is_callable([$ability,'get_name'])&&$ability->get_name()===$name)$registered[]=$name;else $missing[]=$name;
         }
         $management=$loaded&&defined($provider.'::PAGE_SLUG')&&is_callable([$provider,'page'])?constant($provider.'::PAGE_SLUG'):null;
+        $catalog=null;
+        if($loaded&&$registry&&is_callable(['MAD4B_SCP_Servers','live_write_provider_snapshot'])){
+            try{$snapshot=MAD4B_SCP_Servers::live_write_provider_snapshot();if(is_array($snapshot))$catalog=$snapshot;}catch(Throwable $e){$catalog=null;}
+        }
+        $mounted=array();$not_mounted=array();
+        if($catalog!==null)foreach($registered as $name){
+            if(is_string($catalog[$name]??null)&&$catalog[$name]!=='')$mounted[$name]=$catalog[$name];else $not_mounted[]=$name;
+        }
         return array('contract'=>'mad4b.native-wordpress-principal-inventory.v1','management_page_slug'=>$management,'scope'=>'local_wordpress_only','provider_loaded'=>$loaded,'registry_available'=>$registry,
             'principal_mode'=>$loaded?$provider::selected_mode():null,'registered_abilities'=>$registered,'unobserved_abilities'=>$missing,
+            'write_catalog_observed'=>$catalog!==null,'mounted_write_providers'=>$mounted,'registered_not_mounted'=>$not_mounted,
             'registration_complete'=>$loaded&&$registry&&count($declared)>0&&!$missing,'execution_ready'=>false,'authorization_conferred'=>false);
     }
     /** Recovery requirements are distinct from the normal execution policy. */
@@ -258,6 +267,14 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
             foreach($inventory['unobserved_abilities'] as $name)echo '<li>'.esc_html($name).' — Not observed</li>';
             echo '</ul><p>Registration is local to this site. Exact actor and operation permissions still apply.</p></details>';
         }
+        if($inventory['write_catalog_observed']){
+            echo '<p>Write catalog: '.esc_html((string)count($inventory['mounted_write_providers'])).' mounted / '.esc_html((string)count($inventory['registered_abilities'])).' registered.</p>';
+            if($inventory['registered_not_mounted']){
+                echo '<details><summary>Registered but not mounted</summary><ul>';
+                foreach($inventory['registered_not_mounted'] as $name)echo '<li>'.esc_html($name).'</li>';
+                echo '</ul></details>';
+            }
+        }else echo '<p>Write catalog observation unavailable.</p>';
         echo '<p>Native WordPress provider: '.esc_html((string)count($inventory['registered_abilities'])).' registered / '.esc_html((string)(count($inventory['registered_abilities'])+count($inventory['unobserved_abilities']))).' declared. Registration is not execution permission.</p><p>Observed MCP principal mode: '.esc_html($review['observed_mcp_principal_mode']??'Unavailable').'. No mode activation or automatic fallback is available here.</p></section>';
     }
     private static function mode_draft_panel(array $r){

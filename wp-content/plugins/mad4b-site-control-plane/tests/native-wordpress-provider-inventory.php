@@ -20,3 +20,17 @@ ck($c::authority_mode_review()['native_provider_inventory']===$r,'shared review 
 
 ck($r['management_page_slug']===MAD4B_SCP_Delegation_Mode::PAGE_SLUG,'reuse original management page');
 ck($r['scope']==='local_wordpress_only','local provider inventory is not fleet authorization');
+
+ck(!$r['write_catalog_observed']&&!$r['registered_not_mounted'],'unavailable catalog is not a negative observation');
+if(!class_exists("MAD4B_SCP_Servers",false)){class MAD4B_SCP_Servers{
+    static $snapshot=array();static $fail=false;
+    static function live_write_provider_snapshot(){if(self::$fail)throw new RuntimeException('fixture unavailable');return self::$snapshot;}
+}}
+MAD4B_SCP_Servers::$snapshot=[$names[0]=>'core',$names[2]=>'core','mad4b/unreviewed-fixture'=>'core'];
+$r=$c::native_provider_inventory();
+ck($r['write_catalog_observed']&&$r['mounted_write_providers']===[$names[2]=>'core'],'only registered reviewed abilities in mounted projection');
+ck($r['registered_not_mounted']===array_slice($names,3),'registered unmounted separated');
+ck(!$r['execution_ready']&&!$r['authorization_conferred'],'mounted is not execution authority');
+MAD4B_SCP_Servers::$fail=true;
+$r=$c::native_provider_inventory();
+ck(!$r['write_catalog_observed']&&!$r['registered_not_mounted']&&!$r['mounted_write_providers'],'catalog error remains unknown');
