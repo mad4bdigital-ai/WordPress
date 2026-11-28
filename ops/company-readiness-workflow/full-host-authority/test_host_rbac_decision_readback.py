@@ -3,7 +3,7 @@ import unittest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from host_rbac_manager import (management_request, verify_decision_readback,
-                               decision_message, digest, DECISION_CONTRACT)
+                               decision_message, digest, DECISION_CONTRACT, verify_role_history)
 from full_host_authority import CATALOG_CONTRACT
 
 
@@ -71,6 +71,48 @@ class DecisionReadbackTests(unittest.TestCase):
         req = management_request(*self.args)
         with self.assertRaisesRegex(ValueError, "ROLE_DECISION_REVISION_MISMATCH"):
             self.verify(req, self.signed(req, 2, "ACTIVE"))
+
+    def history(self):
+        rows = []
+        prior = "0"*64
+        for index, action in enumerate(("assign", "revoke", "assign")):
+            args = (*self.args[:4], action, index, self.args[-1])
+            request = management_request(*args)
+            decision = self.signed(request, index+1,
+                                   "ACTIVE" if action == "assign" else "REVOKED", prior)
+            rows.append({"request": request, "decision": decision})
+            prior = digest(decision)
+        return rows
+
+    def replay(self, rows, revision, head):
+        return verify_role_history(rows, self.pins, *self.args[:4],
+                                   self.args[-1], revision, head)
+
+    def test_history_assign_revoke_reassign(self):
+        rows = self.history()
+        for i, state in enumerate(("ACTIVE", "REVOKED", "ACTIVE"), 1):
+            result = self.replay(rows[:i], i, digest(rows[i-1]["decision"]))
+            self.assertEqual(result["reported_role_state"], state)
+            self.assertFalse(result["execution_authorized"])
+
+    def test_history_empty(self):
+        self.assertEqual(self.replay([], 0, "0"*64)["reported_role_state"], "UNASSIGNED")
+
+    def test_history_truncation(self):
+        rows = self.history()
+        with self.assertRaisesRegex(ValueError, "ROLE_HISTORY_LENGTH_MISMATCH"):
+            self.replay(rows[:1], 3, digest(rows[-1]["decision"]))
+
+    def test_history_wrong_head(self):
+        rows = self.history()
+        with self.assertRaisesRegex(ValueError, "ROLE_HISTORY_HEAD_MISMATCH"):
+            self.replay(rows, 3, "b"*64)
+
+    def test_history_replay_or_reorder(self):
+        rows = self.history()
+        for invalid in ([rows[0], rows[0], rows[2]], [rows[1], rows[0], rows[2]]):
+            with self.assertRaises(ValueError):
+                self.replay(invalid, 3, digest(rows[-1]["decision"]))
 
     def test_wrong_request(self):
         req = management_request(*self.args)

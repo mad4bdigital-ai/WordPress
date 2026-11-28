@@ -157,3 +157,42 @@ def verify_decision_readback(request, decision, previous, trusted_pins,
             "reported_role_state": decision["state"],
             "read_only": True, "authorizing": False,
             "role_assignment_changed": False, "execution_authorized": False}
+
+
+def verify_role_history(entries, trusted_pins, catalog, site, principal, role,
+                        principal_binding_sha256, expected_revision,
+                        expected_decision_sha256):
+    """Rebuild a decision history against an independently observed journal head.
+
+    Inputs must come from the original authenticated source, not a chat
+    caller or a role being assigned. No persistent role is created here.
+    """
+    require(type(entries) is list and type(expected_revision) is int
+            and 0 <= expected_revision <= 4096
+            and len(entries) == expected_revision, "ROLE_HISTORY_LENGTH_MISMATCH")
+    require(isinstance(expected_decision_sha256, str)
+            and SHA.fullmatch(expected_decision_sha256), "ROLE_HISTORY_HEAD_INVALID")
+    previous = None
+    for index, entry in enumerate(entries):
+        require(type(entry) is dict and set(entry) == {"request", "decision"}
+                and type(entry["request"]) is dict, "ROLE_HISTORY_ENTRY_INVALID")
+        action = "assign" if index % 2 == 0 else "revoke"
+        request, decision = entry["request"], entry["decision"]
+        verified = verify_decision_readback(
+            request, decision, previous, trusted_pins, catalog, site,
+            principal, role, action, index, principal_binding_sha256)
+        scope = {k: request[k] for k in ("company", "environment", "site_uuid",
+                 "canonical_origin", "host_id", "principal", "role")}
+        previous = {"revision": verified["decision_revision"],
+                    "decision_sha256": verified["decision_sha256"],
+                    "principal_binding_sha256": principal_binding_sha256,
+                    "scope_sha256": digest(scope),
+                    "state": verified["reported_role_state"]}
+    head = previous["decision_sha256"] if previous else "0" * 64
+    require(head == expected_decision_sha256, "ROLE_HISTORY_HEAD_MISMATCH")
+    return {"contract": "mad4b.host-rbac-history-readback.v1",
+            "state": "EXACT_HISTORY_VERIFIED",
+            "revision": expected_revision, "decision_sha256": head,
+            "reported_role_state": previous["state"] if previous else "UNASSIGNED",
+            "read_only": True, "authorizing": False,
+            "role_assignment_changed": False, "execution_authorized": False}
