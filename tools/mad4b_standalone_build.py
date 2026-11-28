@@ -179,6 +179,56 @@ def verify_zip(archive: Path, receipt: dict, source: str) -> None:
                 "computed_manifest_digest_mismatch")
 
 
+def verify_git_package_bytes(root: Path, archive: Path, source: str) -> dict:
+    """Compare archive bytes to the exact committed plugin tree, not its own claims.
+
+    Technical source observation only: no signer, grant or installation authority.
+    """
+    require(SHA40.fullmatch(source) is not None, "invalid_exact_source_sha")
+    try:
+        fmt = command(["git", "rev-parse", "--show-object-format"], root, 15)
+        require(fmt.returncode == 0 and fmt.stdout.strip() == "sha1", "git_object_format_unsupported")
+        tree = command(["git", "rev-parse", source + "^{tree}"], root, 15)
+        require(tree.returncode == 0 and SHA40.fullmatch(tree.stdout.strip()) is not None,
+                "git_source_tree_unavailable")
+        prefix = PLUGIN.as_posix() + "/"
+        listing = subprocess.run(["git", "ls-tree", "-r", "-z", source, "--", prefix],
+                                 cwd=root, capture_output=True, timeout=25, check=False)
+        require(listing.returncode == 0, "git_source_tree_unavailable")
+        expected = {}
+        for entry in filter(None, listing.stdout.split(bytes([0]))):
+            metadata, raw_path = entry.split(bytes([9]), 1)
+            mode, kind, oid = metadata.decode("ascii").split()
+            path = raw_path.decode("utf-8")
+            require(path.startswith(prefix), "git_source_tree_path_invalid")
+            rel = path[len(prefix):]
+            if rel.startswith("tests/") or rel == "MAD4B-BUILD-PROVENANCE.json":
+                continue
+            require(kind == "blob" and mode in ("100644", "100755")
+                    and SHA40.fullmatch(oid) is not None and rel not in expected,
+                    "git_source_tree_entry_invalid")
+            expected[rel] = oid
+        require(bool(expected), "git_source_tree_empty")
+        with zipfile.ZipFile(archive) as z:
+            wrapper = "mad4b-site-control-plane/"
+            names = z.namelist()
+            require(len(names) == len(set(names)), "git_package_duplicate_member")
+            require(set(names) == {wrapper + rel for rel in expected}
+                    | {wrapper + "MAD4B-BUILD-PROVENANCE.json"},
+                    "git_package_membership_mismatch")
+            for rel, oid in expected.items():
+                raw = z.read(wrapper + rel)
+                blob = hashlib.sha1(b"blob " + str(len(raw)).encode("ascii") + bytes([0]) + raw).hexdigest()
+                require(blob == oid, "git_package_blob_mismatch:" + rel)
+    except (OSError, ValueError, UnicodeError, subprocess.TimeoutExpired, zipfile.BadZipFile) as exc:
+        raise BuildBlocked("git_package_observation_unavailable") from exc
+    return {"contract": "mad4b.local-git-archive-byte-review.v1",
+            "source_commit_sha": source, "git_tree": tree.stdout.strip(),
+            "source_blob_matches": len(expected), "archive_sha256": sha(archive),
+            "observation_only": True, "release_authorized": False,
+            "deployment_performed": False}
+
+
 class PHPBuildEnvironment:
     """Exact source subtree, isolated and read-only. Never mount the VPS or Git metadata."""
     def __init__(self, root: Path, php: str):
@@ -311,6 +361,7 @@ def build(root: Path, output: Path, source: str, adapter: Path,
                 "canonical_builder_failed")
         receipt = json.loads(receipt_file.read_text(encoding="utf-8"))
         verify_zip(archive, receipt, source)
+        git_byte_review = verify_git_package_bytes(root, archive, source)
         require(archive.stat().st_size <= MAX_STAGING_PACKAGE_BYTES,
                 "package_exceeds_staging_upload_limit")
     source_identity(root, source)
@@ -322,6 +373,7 @@ def build(root: Path, output: Path, source: str, adapter: Path,
               "package_manifest_digest": receipt["package_manifest_digest"],
               "certified_adapter_version": version, "certified_adapter_sha256": adapter_sha,
               "canonical_package_receipt": receipt_file.name,
+              "git_package_byte_review": git_byte_review,
               "php83_syntax_gate": syntax_check,
               "tests": native_checks(root, php, environment, syntax_check) if run_tests else
                   {"checks": [], "local_tests_passed": False, "release_certified": False},
@@ -349,6 +401,7 @@ def resume_unsigned_build(root, output, source, adapter):
             and archive.stat().st_size <= MAX_STAGING_PACKAGE_BYTES, "resume_artifact_budget_exceeded")
     receipt = json.loads(receipt_path.read_text())
     verify_zip(archive, receipt, source)
+    verify_git_package_bytes(root, archive, source)
     prior = build_evidence_reuse_review(root, source, archive, receipt)
     require(prior["state"] == "EXACT_LOCAL_BUILD_OBSERVATIONS_MATCHED", "resume_build_observation_invalid")
     report = json.loads(report_path.read_text())

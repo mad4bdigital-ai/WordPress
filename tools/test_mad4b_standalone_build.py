@@ -117,6 +117,39 @@ class StandalonePackageTests(unittest.TestCase):
         self.assertEqual(run("git", "status", "--porcelain", cwd=self.root), "")
         self.assertTrue((self.out / "CANONICAL-PACKAGE-RECEIPT.json").is_file())
 
+    def test_git_byte_review_is_non_authorizing(self):
+        result = builder.build(self.root, self.out, self.head, self.adapter)
+        review = result["git_package_byte_review"]
+        self.assertEqual(review["source_blob_matches"], 4)
+        self.assertTrue(review["observation_only"])
+        self.assertFalse(review["release_authorized"])
+        self.assertFalse(review["deployment_performed"])
+
+    def test_self_consistent_wrong_source_archive_is_rejected(self):
+        stage = self.temp_root / "modified"
+        shutil.copytree(self.root / builder.PLUGIN, stage)
+        shutil.rmtree(stage / "tests")
+        (stage / "includes/example.php").write_text("<?php return false;")
+        archive = self.temp_root / "wrong.zip"
+        receipt = self.temp_root / "receipt.json"
+        version, digest = builder.certified_adapter(self.root, self.adapter)
+        subprocess.run([sys.executable, str(self.root / builder.CANONICAL_BUILDER),
+                        "--root", str(stage), "--output-zip", str(archive),
+                        "--version", "0.4.0-rc.96", "--source-sha", self.head,
+                        "--adapter-version", version, "--adapter-sha", digest,
+                        "--receipt-output", str(receipt)], check=True, capture_output=True)
+        builder.verify_zip(archive, json.loads(receipt.read_text()), self.head)
+        with self.assertRaisesRegex(builder.BuildBlocked, "git_package_blob_mismatch:includes/example.php"):
+            builder.verify_git_package_bytes(self.root, archive, self.head)
+
+    def test_git_byte_review_detects_extra_or_missing_member(self):
+        result = builder.build(self.root, self.out, self.head, self.adapter)
+        archive = self.out / result["zip_filename"]
+        with zipfile.ZipFile(archive, "a") as z:
+            z.writestr("mad4b-site-control-plane/untracked.php", "<?php")
+        with self.assertRaisesRegex(builder.BuildBlocked, "git_package_membership_mismatch"):
+            builder.verify_git_package_bytes(self.root, archive, self.head)
+
     def test_wrong_head_rejected(self):
         with self.assertRaisesRegex(builder.BuildBlocked, "source_head_mismatch"):
             builder.build(self.root, self.out, "f" * 40, self.adapter)
