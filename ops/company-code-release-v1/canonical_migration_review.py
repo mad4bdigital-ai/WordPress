@@ -67,12 +67,34 @@ def reviewed_finalizer_delta(old,new,old_raw,new_raw,read_installed,read_candida
             'historical_receipts_reinterpreted':False,'authorizing':False,
             'independent_upgrade_admission_required':True}
 
-def joint_registry_review(root,read_candidate,*,technical_transition_review=None):
+def selected_candidates(index,read_candidate,paths):
+    # Selection is explicit; never choose the largest version or silently
+    # adopt a new operation. The enrolled registry supplies operation identity.
+    require(isinstance(paths,(list,tuple)) and 0<len(paths)<=128,
+            'EXACT_CANDIDATE_SELECTION_REQUIRED')
+    enrolled={str(Path(row['manifest']).parent) for row in index['providers']}
+    result={}
+    for path in paths:
+        rel=bounded_relative(path)
+        require(str(Path(rel).parent) in enrolled and Path(rel).name.startswith('manifest') and Path(rel).suffix=='.json',
+                'CANDIDATE_PROVIDER_NOT_ENROLLED:'+rel)
+        raw=read_candidate(rel);doc=json.loads(raw)
+        op=doc.get('operation_id')
+        require(isinstance(op,str) and op not in result and
+                str(Path(rel).parent).rsplit('/',1)[-1]==op,
+                'CANDIDATE_OPERATION_IDENTITY_CONFLICT')
+        result[op]=(rel,raw)
+    return result
+
+def joint_registry_review(root,read_candidate,*,technical_transition_review=None,candidate_paths=None,expected_index_sha256=None):
     original=Registry(root)
     read=lambda p:protected_file(root/bounded_relative(p),root,maximum=4_000_000)
     before=read('index.json');index=json.loads(before)
     proposed={};new_rows=[];changes=[];operations=[];transition=None
-    candidates={OP:MANIFEST,'host.source.release':HOST_MANIFEST}
+    require(expected_index_sha256 is None or sha(before)==expected_index_sha256,
+            'CURRENT_REGISTRY_INDEX_CAS_DRIFT')
+    candidates=selected_candidates(index,read_candidate,
+        [MANIFEST,HOST_MANIFEST] if candidate_paths is None else candidate_paths)
     def add(path,raw):
         path=bounded_relative(path)
         require(path not in proposed or proposed[path]==raw,'SHARED_COMPONENT_CONFLICT:'+path)
@@ -81,7 +103,7 @@ def joint_registry_review(root,read_candidate,*,technical_transition_review=None
         old_raw=read(row['manifest']);require(sha(old_raw)==row['sha256'],'INDEX_MANIFEST_DRIFT')
         old=json.loads(old_raw);op=old['operation_id']
         if op in candidates:
-            raw=read_candidate(candidates[op]);new=json.loads(raw)
+            candidate_path,raw=candidates[op];new=json.loads(raw)
             require(new['version']>=old['version'],'PROVIDER_VERSION_REGRESSION')
             stable={k:v for k,v in old.items() if k not in ('version','dependencies')}=={k:v for k,v in new.items() if k not in ('version','dependencies')}
             if not stable:
@@ -89,7 +111,7 @@ def joint_registry_review(root,read_candidate,*,technical_transition_review=None
                         'ORIGINAL_PROVIDER_CONTRACT_CHANGED:'+op)
                 transition=reviewed_finalizer_delta(old,new,old_raw,raw,read,read_candidate,technical_transition_review)
             require(new['version']!=old['version'] or new==old,'PROVIDER_SAME_VERSION_DRIFT')
-            dest=str(Path(candidates[op]).parent/('manifest.v'+str(new['version'])+'.json'))
+            dest=str(Path(candidate_path).parent/('manifest.v'+str(new['version'])+'.json'))
             # Historical manifest bytes must not be replaced.
             if (root/dest).exists() or (root/dest).is_symlink():
                 require(read(dest)==raw,'VERSIONED_MANIFEST_CONFLICT:'+dest)
@@ -105,17 +127,22 @@ def joint_registry_review(root,read_candidate,*,technical_transition_review=None
         operations.append({'operation':op,'installed_version':old['version'],
                            'candidate_version':new['version'],'preserved':op not in candidates})
     require(set(candidates)<=set(original.manifests),'REQUIRED_PROVIDER_ABSENT')
-    # The engine validates this JSON policy in addition to Python dependencies.
-    tree=ast.parse(proposed['company-code-release-v1/company_code_release.py'])
-    nodes=[n for n in tree.body if isinstance(n,ast.Assign)
-           and any(isinstance(x,ast.Name) and x.id=='CANONICAL_HELPER_PINS' for x in n.targets)]
-    require(len(nodes)==1,'CANONICAL_HELPER_PINS_ABSENT')
-    pins=ast.literal_eval(nodes[0].value)
-    require(isinstance(pins,dict) and len(pins)<=16,'CANONICAL_HELPER_PINS_INVALID')
-    for name,digest in pins.items():
-        require(isinstance(name,str) and Path(name).name==name,'CANONICAL_HELPER_PATH_INVALID')
-        path='release-source-host-v1/'+name;raw=read_candidate(path)
-        require(sha(raw)==digest,'CANONICAL_HELPER_DRIFT:'+path);add(path,raw)
+    # Preserve the original Company helper closure when this core is selected
+    # or consumed by a selected provider. Unrelated upgrades need not import it.
+    pins={}
+    core='company-code-release-v1/company_code_release.py'
+    if any(core==ref['path'] for _,raw in candidates.values()
+           for ref in manifest_refs(json.loads(raw))):
+        tree=ast.parse(proposed[core])
+        nodes=[n for n in tree.body if isinstance(n,ast.Assign)
+               and any(isinstance(x,ast.Name) and x.id=='CANONICAL_HELPER_PINS' for x in n.targets)]
+        require(len(nodes)==1,'CANONICAL_HELPER_PINS_ABSENT')
+        pins=ast.literal_eval(nodes[0].value)
+        require(isinstance(pins,dict) and len(pins)<=16,'CANONICAL_HELPER_PINS_INVALID')
+        for name,digest in pins.items():
+            require(isinstance(name,str) and Path(name).name==name,'CANONICAL_HELPER_PATH_INVALID')
+            path='release-source-host-v1/'+name;raw=read_candidate(path)
+            require(sha(raw)==digest,'CANONICAL_HELPER_DRIFT:'+path);add(path,raw)
     next_index=dict(index,providers=new_rows)
     new_index=json.dumps(next_index,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()
     add('index.json',new_index)
@@ -141,7 +168,16 @@ def joint_registry_review(root,read_candidate,*,technical_transition_review=None
             'after_sha256':sha(raw),'action':'REPLACE' if old is not None else 'CREATE',
             'generated_index':path=='index.json'})
     require(read('index.json')==before,'REGISTRY_INDEX_DRIFT')
-    return {'state':'JOINT_REGISTRY_TECHNICAL_TRANSITION_REVIEW_ONLY' if transition else 'JOINT_REGISTRY_COMPATIBILITY_VERIFIED',
+    # The projection binds actual observed preimages, not a historical index.
+    selection=[{'operation':op,'manifest':rel,'sha256':sha(raw)}
+               for op,(rel,raw) in sorted(candidates.items())]
+    for row in selection:
+        require(sha(read_candidate(row['manifest']))==row['sha256'],'CANDIDATE_SELECTION_DRIFT')
+    plan={'index_before_sha256':sha(before),'index_candidate_sha256':sha(new_index),
+          'selection':selection,'changes':changes}
+    plan_sha=sha(json.dumps(plan,sort_keys=True,separators=(',',':')).encode())
+    return {'plan_sha256':plan_sha,'candidate_selection':selection,
+            'state':'JOINT_REGISTRY_TECHNICAL_TRANSITION_REVIEW_ONLY' if transition else 'JOINT_REGISTRY_COMPATIBILITY_VERIFIED',
             'finalizer_transition':transition,'operations':operations,
             'operation_count':len(operations),'changes':changes,'changed_count':len(changes),
             'index_before_sha256':sha(before),'index_candidate_sha256':sha(new_index),
@@ -210,5 +246,40 @@ def review(identity):
     binding=source_binding_projection(policy,identity,repo)
     return {'joint_registry_review':joint,'source_binding':binding,'historical_plans_verified':len(plans)-unresolved,'historical_plans_unresolved':unresolved,'contract':'mad4b.company-code-release.canonical-migration-review.v1','source_commit':head,'integration_ref':ref,'source_git_root':policy['source_git_root'],'canonical_repository':str(repo),'installed_provider_version':live['version'],'candidate_provider_version':candidate['version'],'installed_components':l,'candidate_components':c,'historical_plans':plans,'historical_source_blobs_verified':sum(r['files_verified'] for r in plans),'blockers':['ORIGINAL_PROVIDER_UPGRADE_AND_INDEPENDENT_QUALIFICATION_REQUIRED','HISTORICAL_PLAN_LIFECYCLE_AND_ROLLBACK_REVIEW_REQUIRED']+(['SOURCE_MANIFEST_COMPONENT_DRIFT'] if not all(r['matches'] for r in c) else [])+(['ENROLLED_PROVIDER_COMPONENT_DRIFT'] if not all(r['matches'] for r in l) else [])+(['HISTORICAL_SOURCE_OBJECTS_UNVERIFIED'] if unresolved else []),'authorizing':False,'migration_ready':False,'historical_worktree_retirement_authorized':False,'release_executed':False}
 
+def project_selected(identity,paths,*,expected_index_sha256=None,transition_review_path=None):
+    # Same canonical source reader as the original migration review, with
+    # explicit selection rather than an implicit newest version.
+    repo=source.repository();ref=identity['integration_ref'];head=identity['resolved_commit']
+    require(identity.get('contract')=='mad4b.canonical-source-identity.v1' and
+            identity.get('authorizing') is False and identity.get('repository_path')==str(repo),
+            'SOURCE_IDENTITY_INVALID')
+    require(source.git(repo,'rev-parse','--verify',ref+'^{commit}').decode().strip()==head,'SOURCE_REF_DRIFT')
+    read=lambda p:source.pinned_blob(repo,head,'ops/'+bounded_relative(p),ref=ref)
+    transition=None
+    if transition_review_path is not None:
+        rel=bounded_relative(transition_review_path)
+        require(rel.startswith('company-code-release-v1/review/') and rel.endswith('.json'),
+                'SOURCE_TRANSITION_REVIEW_PATH_INVALID')
+        transition=json.loads(read(rel))
+    result=joint_registry_review(REGISTRY,read,candidate_paths=paths,
+        expected_index_sha256=expected_index_sha256,technical_transition_review=transition)
+    require(source.git(repo,'rev-parse','--verify',ref+'^{commit}').decode().strip()==head,'SOURCE_REF_DRIFT')
+    return dict(result,source_commit=head,integration_ref=ref,
+                historical_full_review='NOT_REQUESTED',execution_authorized=False)
+
 if __name__=='__main__':
-    print(json.dumps(review(json.load(sys.stdin)),sort_keys=True,indent=2))
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--candidate',action='append',help='Exact selected source manifest, relative to ops/')
+    parser.add_argument('--expected-index-sha256')
+    parser.add_argument('--transition-review')
+    args=parser.parse_args()
+    identity=json.load(sys.stdin)
+    if args.candidate:
+        result=project_selected(identity,args.candidate,expected_index_sha256=args.expected_index_sha256,
+                                transition_review_path=args.transition_review)
+    else:
+        if args.expected_index_sha256 or args.transition_review:
+            parser.error('Explicit candidate selection required')
+        result=review(identity)
+    print(json.dumps(result,sort_keys=True,indent=2))

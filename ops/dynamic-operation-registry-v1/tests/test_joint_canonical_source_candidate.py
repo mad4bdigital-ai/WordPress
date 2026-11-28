@@ -69,6 +69,7 @@ class JointCanonicalSourceCandidate(unittest.TestCase):
 
  def test_joint_migration_projection_keeps_original_index_and_manifests(self):
   sys.path.insert(0,str(OPS/'company-code-release-v1'))
+  sys.path.insert(0,str(OPS/'company-code-release-v1'))
   import canonical_migration_review as migration
   # The fixture already has the two new versions; a repeat must preserve
   # all existing manifests and only project versioned names and helper JSON.
@@ -86,6 +87,7 @@ class JointCanonicalSourceCandidate(unittest.TestCase):
 
  def test_joint_migration_rejects_candidate_helper_drift(self):
   sys.path.insert(0,str(OPS/'company-code-release-v1'))
+  sys.path.insert(0,str(OPS/'company-code-release-v1'))
   import canonical_migration_review as migration
   def read(path):
    return b'wrong' if path=='release-source-host-v1/policy.json' else (OPS/path).read_bytes()
@@ -93,6 +95,7 @@ class JointCanonicalSourceCandidate(unittest.TestCase):
    migration.joint_registry_review(self.root,read)
 
  def test_changed_finalizer_not_admitted_as_dependency_only_upgrade(self):
+  sys.path.insert(0,str(OPS/'company-code-release-v1'))
   sys.path.insert(0,str(OPS/'company-code-release-v1'))
   import canonical_migration_review as migration
   def read(path):
@@ -107,10 +110,38 @@ class JointCanonicalSourceCandidate(unittest.TestCase):
 
  def test_joint_migration_rejects_versioned_manifest_conflict(self):
   sys.path.insert(0,str(OPS/'company-code-release-v1'))
+  sys.path.insert(0,str(OPS/'company-code-release-v1'))
   import canonical_migration_review as migration
   p=self.root/'dynamic-operation-registry-v1/providers/company.code.release/manifest.v10.json'
   p.write_text('{}');p.chmod(0o600)
   with self.assertRaisesRegex(ValueError,'VERSIONED_MANIFEST_CONFLICT'):
    migration.joint_registry_review(self.root,lambda p:(OPS/p).read_bytes())
+
+ def test_explicit_candidate_selection_and_current_index_cas(self):
+  sys.path.insert(0,str(OPS/'company-code-release-v1'))
+  import canonical_migration_review as migration
+  read=lambda p:(OPS/p).read_bytes()
+  current=r.sha((self.root/'index.json').read_bytes())
+  first=migration.joint_registry_review(self.root,read,candidate_paths=[COMPANY,HOST],expected_index_sha256=current)
+  second=migration.joint_registry_review(self.root,read,candidate_paths=[HOST,COMPANY],expected_index_sha256=current)
+  self.assertEqual(first['plan_sha256'],second['plan_sha256'])
+  self.assertEqual(len(first['candidate_selection']),2)
+  self.assertFalse(first['upgrade_authorized'])
+  with self.assertRaisesRegex(ValueError,'CURRENT_REGISTRY_INDEX_CAS_DRIFT'):
+   migration.joint_registry_review(self.root,read,candidate_paths=[COMPANY,HOST],expected_index_sha256='f'*64)
+ def test_explicit_single_selection_preserves_other_provider(self):
+  sys.path.insert(0,str(OPS/'company-code-release-v1'))
+  import canonical_migration_review as migration
+  report=migration.joint_registry_review(self.root,lambda p:(OPS/p).read_bytes(),candidate_paths=[COMPANY])
+  self.assertEqual(len(report['candidate_selection']),1)
+  self.assertTrue(next(x for x in report['operations'] if x['operation']=='host.source.release')['preserved'])
+ def test_unknown_and_duplicate_selection_rejected(self):
+  sys.path.insert(0,str(OPS/'company-code-release-v1'))
+  import canonical_migration_review as migration
+  read=lambda p:(OPS/p).read_bytes()
+  with self.assertRaisesRegex(ValueError,'CANDIDATE_PROVIDER_NOT_ENROLLED'):
+   migration.joint_registry_review(self.root,read,candidate_paths=['dynamic-operation-registry-v1/providers/unknown/manifest.json'])
+  with self.assertRaisesRegex(ValueError,'CANDIDATE_OPERATION_IDENTITY_CONFLICT'):
+   migration.joint_registry_review(self.root,read,candidate_paths=[COMPANY,COMPANY])
 
 if __name__=='__main__':unittest.main()
