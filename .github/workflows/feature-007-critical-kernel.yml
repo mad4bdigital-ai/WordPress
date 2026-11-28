@@ -391,6 +391,8 @@ jobs:
           $s=str_replace("localhost","127.0.0.1",$s);
           file_put_contents($p,$s);
           '
+          mkdir -p "$RUNNER_TEMP/mad4b-schema-mu-plugins"
+          wp config set WPMU_PLUGIN_DIR "$RUNNER_TEMP/mad4b-schema-mu-plugins" --type=constant --allow-root
           wp core install             --allow-root             --url=http://mad4b-schema.test             --title='MAD4B Schema Migration'             --admin_user=admin             --admin_password='mad4b-schema-ci-only'             --admin_email=ci@example.invalid             --skip-email
 
       - name: Prove real MariaDB schema v6 to v9 migration
