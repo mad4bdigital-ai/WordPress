@@ -4,6 +4,8 @@ on:
     paths:
       - 'ops/company-reconcile-inventory-bounded-gate-v1/**'
       - 'ops/host-service-runtime/**'
+      - 'ops/native-source-publisher-v1/native_host_source_ownership.py'
+      - 'ops/native-source-publisher-v1/test_host_source_lifecycle_review.py'
       - 'wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-work-plan.php'
       - 'wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-operation-readiness.php'
       - '.github/workflows/mad4b-company-reconcile-host-observer.yml'
@@ -36,3 +38,5 @@ jobs:
           tree = ast.parse(Path('ops/host-service-runtime/bin/company-plugin-target-readback-publish.py').read_text())
           print(next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'code' for t in n.targets)))
           PY
+      - name: Standing owner review and recovered baseline regression
+        run: python3 -m unittest discover -s ops/native-source-publisher-v1 -p 'test_host_source_lifecycle_review.py' -v

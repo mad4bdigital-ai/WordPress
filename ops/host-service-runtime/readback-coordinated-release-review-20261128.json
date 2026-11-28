@@ -17,9 +17,10 @@
       "candidate_sha256": "70d73744f4a88022b05fdab7698afde3f4e25504bdd41052bbbfa59dad519dd1",
       "observed_mode": "0700",
       "action": "REPLACE",
-      "live_baseline_commit": null,
-      "live_baseline_state": "RECOVERED_LIVE_PREIMAGE_ARCHIVE_PENDING_VERIFICATION",
-      "live_baseline_archive": "ops/host-service-runtime/history/company-native-external-enrollment-readback.216175538e5c50e2.py"
+      "live_baseline_commit": "015e47da4e9a351fd0524d8d96570a395b7fa052",
+      "live_baseline_state": "RECOVERED_EXACT_LIVE_BYTES_MATCHED",
+      "live_baseline_archive": "ops/host-service-runtime/history/company-native-external-enrollment-readback.216175538e5c50e2.py",
+      "live_baseline_kind": "recovered_exact_live_bytes"
     },
     {
       "source": "ops/host-service-runtime/bin/company-plugin-target-readback.py",
@@ -94,13 +95,13 @@
         "target": "company-reconcile-inventory-refresh-v1.py"
       }
     ],
-    "state": "PARTIAL_BASELINE_VERIFIED",
+    "state": "BASELINES_VERIFIED_REVIEW_ADAPTER_CANDIDATE",
     "original_v1_root_admitted": false,
     "original_v2_same_source_baseline_complete": false,
     "independent_enrollment_required": true,
     "owner_enrolled": false,
     "publication_authorized": false,
     "execution_authorized": false,
-    "notes": "Three original historical blobs matched exact installed bytes; fourth is a newly recovered archive, not a historical commit at its canonical source path. Existing standing review requires exact original source-path baseline. No catalog modification or authority inferred."
+    "notes": "All four live preimages matched. The recovery archive is separately identified by commit and derived hash-bound path. The original V2 review can consume this evidence once the source adapter is qualified. No enrollment or publication authority inferred."
   }
 }

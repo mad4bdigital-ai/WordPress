@@ -268,6 +268,22 @@ OWNERSHIP_REVIEW='mad4b.native-host-standing-owner-review.v2'
 RELEASE_REVIEW='mad4b.native-host-standing-release-review.v2'
 COORDINATED_REVIEW='mad4b.company-reconcile-coordinated-release-review.v1'
 
+def standing_baseline_bytes(repo, row, source, live_digest):
+    """A recovered baseline proves bytes, not historical publication authority."""
+    archive=row.get('live_baseline_archive')
+    if archive is None:
+        return git_blob(repo,row.get('live_baseline_commit'),source)
+    # The recovery archive is adjacent to the canonical runtime directory.
+    # Its name is derived, not a free-form path supplied by an operator.
+    p=PurePosixPath(source)
+    if (p.parent!=PurePosixPath('ops/host-service-runtime/bin')
+        or not SHA.fullmatch(live_digest)
+        or archive!=str(p.parent.parent/'history'/(p.stem+'.'+live_digest[:16]+p.suffix))
+        or row.get('live_baseline_kind')!='recovered_exact_live_bytes'
+        or not COMMIT.fullmatch(str(row.get('live_baseline_commit','')))):
+        deny('HOST_STANDING_RECOVERED_BASELINE_INVALID')
+    return git_blob(repo,row['live_baseline_commit'],archive)
+
 def proposed_provisioning_owner(catalog, evidence, *, owner_id, scope):
     catalog_data_validate(catalog)
     if (not isinstance(evidence,dict) or evidence.get('contract')!=COORDINATED_REVIEW
@@ -312,7 +328,7 @@ def proposed_provisioning_owner(catalog, evidence, *, owner_id, scope):
         if path.stat().st_size>MAX_BYTES:deny('HOST_STANDING_LIVE_FILE_TOO_LARGE')
         current=digest(path.read_bytes())
         if (current!=row.get('live_sha256')
-            or current!=digest(git_blob(repo,row.get('live_baseline_commit'),src))
+            or current!=digest(standing_baseline_bytes(repo,row,src,current))
             or digest(git_blob(repo,evidence.get('source_commit'),src))!=row.get('candidate_sha256')):
             deny('HOST_STANDING_REVIEW_PREIMAGE_OR_SOURCE_DRIFT')
         compile(git_blob(repo,evidence['source_commit'],src),src,'exec',dont_inherit=True)

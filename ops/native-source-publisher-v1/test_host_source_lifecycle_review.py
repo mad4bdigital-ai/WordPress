@@ -419,6 +419,37 @@ class LifecycleReview(unittest.TestCase):
         (target/'fixture.py').write_text('# unexpected\n')
         with self.assertRaisesRegex(original.HostSourceDenied,'PREIMAGE_OR_SOURCE_DRIFT'):
             original.proposed_provisioning_owner(self.catalog,e,owner_id='provisioning-fixture',scope='host:test-host')
+    def test_standing_recovered_baseline_is_exact_and_non_authorizing(self):
+        target,file,commit,e=self.standing_provisioning_fixture()
+        row=e['host_components'][0]
+        source='ops/host-service-runtime/bin/fixture.py'
+        path=self.repo/source;path.parent.mkdir(parents=True)
+        path.write_bytes(file.read_bytes())
+        archive='ops/host-service-runtime/history/fixture.'+row['live_sha256'][:16]+'.py'
+        old=self.repo/archive;old.parent.mkdir(parents=True)
+        old.write_bytes((target/'fixture.py').read_bytes())
+        head=commit('recover live preimage and canonical candidate')
+        row.update(source=source,live_baseline_commit=head,live_baseline_archive=archive,
+                   live_baseline_kind='recovered_exact_live_bytes')
+        e['source_commit']=head
+        def seal():
+            e['review_sha256']=original.digest(original.canon({k:v for k,v in e.items() if k!='review_sha256'}))
+        seal()
+        p=original.proposed_provisioning_owner(self.catalog,e,owner_id='provisioning-fixture',scope='host:test-host')
+        self.assertEqual(p['file_claims'],[{'source':source,'target':'fixture.py'}])
+        self.assertFalse(p['owner_enrolled']);self.assertFalse(p['publication_authorized'])
+        self.assertTrue(p['independent_enrollment_required'])
+        self.assertFalse(original.standing_provisioning_release_review(self.catalog,p,e,head)['execution_authorized'])
+        for bad in ('ops/provisioning/fixture.py',source,archive.replace(row['live_sha256'][:16],'0'*16)):
+            row['live_baseline_archive']=bad;seal()
+            with self.assertRaisesRegex(original.HostSourceDenied,'RECOVERED_BASELINE_INVALID'):
+                original.proposed_provisioning_owner(self.catalog,e,owner_id='provisioning-fixture',scope='host:test-host')
+        row['live_baseline_archive']=archive
+        old.write_text('# unrelated bytes\n')
+        row['live_baseline_commit']=commit('incorrect archive bytes');seal()
+        with self.assertRaisesRegex(original.HostSourceDenied,'PREIMAGE_OR_SOURCE_DRIFT'):
+            original.proposed_provisioning_owner(self.catalog,e,owner_id='provisioning-fixture',scope='host:test-host')
+        self.assertEqual((target/'fixture.py').read_text(),'# before\n')
     def test_standing_provisioning_proposal_is_not_v1_catalog(self):
         target,file,commit,e=self.standing_provisioning_fixture()
         p=original.proposed_provisioning_owner(self.catalog,e,owner_id='provisioning-fixture',scope='host:test-host')
