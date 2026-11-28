@@ -82,3 +82,34 @@ $refreshed=$c::selection_request($prepare,array_replace($next,['requested_at'=>3
 ck($refreshed['target_commit']===$sha&&$refreshed['purpose']==='local_technical_review'&&$refreshed['requested_at']===300,'refresh preserves exact requested update target');
 $other=$c::selection_request($prepare,array_replace($next,['reference'=>'fix/other']),true);
 ck(!isset($other['target_commit']),'changed selection does not transfer update intent');
+
+// Exercise only the private inventory observation in a disposable fixture.
+// No signature or authorization is created, and no installer is invoked.
+$base=sys_get_temp_dir().'/mad4b-inventory-phase-'.bin2hex(random_bytes(8));
+define('WP_CONTENT_DIR',$base);
+$plugin=$base.'/plugins/mad4b-site-control-plane';
+mkdir($plugin,0700,true);
+file_put_contents($plugin.'/main.php','fixture-v1');
+try {
+    $inventory=$c::current_site_inventory();
+    ck(!is_wp_error($inventory),'disposable target inventory readable');
+    $phase=new ReflectionMethod($c,'check_target_inventory');
+    $phase->setAccessible(true);
+    $out=['signed_source_binding_verified'=>true,'target_inventory_verified'=>false,
+        'preflight_ready'=>false,'authorizing'=>false,'blockers'=>[]];
+    $e=['target_inventory_sha256'=>$inventory['sha256'],'expires_at'=>time()+60];
+    $valid=$phase->invoke(null,$out,$e,str_repeat('e',64));
+    ck($valid['target_inventory_verified']&&!$valid['authorizing'],'exact target inventory observation remains nonauthorizing');
+    file_put_contents($plugin.'/main.php','fixture-v2');
+    $drift=$phase->invoke(null,$out,$e,str_repeat('e',64));
+    ck($drift['signed_source_binding_verified']&&!$drift['target_inventory_verified']&&!$drift['preflight_ready']
+       && $drift['blockers']===['target_inventory_changed_after_preflight'],'target drift distinguished from source binding');
+    $GLOBALS['fixture']=['contract'=>'mad4b.release-source-request.v1','type'=>'local_integration',
+        'reference'=>'fix/fixture','site_uuid'=>'fixture','profile_digest'=>'fixture-profile'];
+    $missing=$c::check($sha);
+    ck(!$missing['preflight_ready']&&!$missing['signed_source_binding_verified']
+       && !$missing['target_inventory_verified']&&$missing['blockers']===['signed_host_preflight_missing'],
+       'missing source proof never becomes target admission');
+} finally {
+    unlink($plugin.'/main.php');rmdir($plugin);rmdir(dirname($plugin));rmdir($base);
+}

@@ -361,7 +361,9 @@ final class MAD4B_Release_Source_Admission {
         return !empty($result['preflight_ready']) ? true
             : new WP_Error('mad4b_release_source_preflight_required',
                 'A fresh, exact, signed Host reconciliation preflight must qualify the selected source and target before code release.',
-                array('blockers'=>$result['blockers'],'source_sha'=>$result['source_sha']));
+                array('blockers'=>$result['blockers'],'source_sha'=>$result['source_sha'],
+                      'signed_source_binding_verified'=>$result['signed_source_binding_verified'],
+                      'target_inventory_verified'=>$result['target_inventory_verified']));
     }
     public static function register_ability() {
         if(!function_exists('wp_register_ability')||wp_has_ability(self::ABILITY))return;
