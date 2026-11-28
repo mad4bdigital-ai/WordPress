@@ -14,10 +14,15 @@ foreach(array('delegated_user','independent_nhi') as $mode){
     ck($r['current_host_policy_unchanged']&&$r['protected_host_operations_use_original_policy'],'host policy preserved');
     foreach(array('automatic_fallback','activation_supported','authorization_conferred','dispatch_attempted') as $key)ck($r[$key]===false,$key);
     ck($r['modes'][1]['state']==='DESIGN_REVIEW_ONLY'&&$r['modes'][2]['state']==='DESIGN_REVIEW_ONLY','no false readiness');
+    $recovery=$r['administrative_recovery'];
+    ck($recovery['state']==='INDEPENDENT_RECOVERY_PROVIDER_NOT_VERIFIED'&&$recovery['normal_execution_policy_preserved'],'recovery separate from normal execution');
+    ck(!$recovery['activation_supported']&&!$recovery['authorization_conferred'],'recovery review cannot authorize');
+    ck(in_array('independent_policy_admission',$recovery['requirements'],true)&&in_array('backup_and_rollback',$recovery['requirements'],true),'recovery prerequisites exposed');
 }
 $m=new ReflectionMethod($c,'mode_review_panel');$m->setAccessible(true);ob_start();$m->invoke(null,$r);$html=ob_get_clean();
 ck(strpos($html,'Authority Mode')!==false&&strpos($html,'wordpress_native')!==false&&strpos($html,'hybrid')!==false,'render modes');
 ck(strpos($html,'<form')===false&&strpos($html,'No mode activation')!==false,'read-only panel');
+ck(strpos($html,'Administrative Recovery')!==false&&strpos($html,'Recovery activation is not available')!==false,'recovery status rendered');
 
 class WP_Error{public $code; public $message; public function __construct($code,$message){$this->code=$code;$this->message=$message;}}
 $proposal=['central'=>'independent','companies'=>['exampleco'=>'hybrid'],'environments'=>['exampleco:staging'=>'wordpress_native']];

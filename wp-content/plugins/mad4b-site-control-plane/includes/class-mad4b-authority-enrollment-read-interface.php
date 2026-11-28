@@ -43,9 +43,19 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
             'principal_mode'=>$loaded?$provider::selected_mode():null,'registered_abilities'=>$registered,'unobserved_abilities'=>$missing,
             'registration_complete'=>$loaded&&$registry&&count($declared)>0&&!$missing,'execution_ready'=>false,'authorization_conferred'=>false);
     }
+    /** Recovery requirements are distinct from the normal execution policy. */
+    public static function administrative_recovery_review():array{
+        return array('contract'=>'mad4b.administrative-recovery-review.v1',
+            'state'=>'INDEPENDENT_RECOVERY_PROVIDER_NOT_VERIFIED',
+            'requirements'=>array('authenticated_administrator','independent_policy_admission',
+                'exact_component_scope','backup_and_rollback','independent_audit_readback'),
+            'normal_execution_policy_preserved'=>true,'activation_supported'=>false,
+            'authorization_conferred'=>false);
+    }
     public static function authority_mode_review(){
         $principal = class_exists('MAD4B_SCP_Delegation_Mode',false) ? MAD4B_SCP_Delegation_Mode::selected_mode() : null;
         return array('contract'=>'mad4b.authority-mode-review.v1','observed_mcp_principal_mode'=>$principal,'native_provider_inventory'=>self::native_provider_inventory(),
+            'administrative_recovery'=>self::administrative_recovery_review(),
             'current_host_policy_unchanged'=>true,'modes'=>array(
                 array('id'=>'independent','state'=>'EXISTING_HOST_AUTHORITY'),
                 array('id'=>'wordpress_native','state'=>'DESIGN_REVIEW_ONLY'),
@@ -215,6 +225,10 @@ final class MAD4B_Authority_Enrollment_Read_Interface {
         foreach($review['modes'] as $mode)echo '<tr><th scope="row">'.esc_html($mode['id']).'</th><td>'.esc_html($mode['state']).'</td></tr>';
         $inventory=$review['native_provider_inventory'];
         echo '</tbody></table>';
+        $recovery=$review['administrative_recovery'];
+        echo '<h3>Administrative Recovery</h3><p>'.esc_html($recovery['state']).'. Normal execution policy remains unchanged.</p><ul>';
+        foreach($recovery['requirements'] as $requirement)echo '<li>'.esc_html($requirement).'</li>';
+        echo '</ul><p>Recovery activation is not available in this review interface.</p>';
         if(!empty($inventory['management_page_slug'])&&current_user_can('manage_options')){
             echo '<p><a href="'.esc_url(admin_url('admin.php?page='.$inventory['management_page_slug'])).'">Manage original WordPress principal mode</a></p>';
         }
