@@ -186,3 +186,18 @@ ck(!$c::native_operation_routes($inventory)['write_catalog_observed'],'legacy in
 $GLOBALS['authority_fixture_options'][$store]=['example:production'=>['external_native_principal_observation'=>array_replace($ext,['inventory'=>$catalogInventory])]];
 $r=$c::authority_mode_assessment('example','production',$remote);
 ck($r['native_operation_routes']['mounted_count']===1&&!$r['authorizing'],'exact remote catalog observation preserved');
+
+$readiness=MAD4B_Company_Reconcile_Operation_Readiness_V1::inspect('example','production',$remote['site_uuid']);
+$review=$readiness['release_reconciliation']['native_catalog_review'];
+ck($review['groups']['CATALOG_MOUNT_OBSERVED']===['seo/update-meta'],'mounted catalog evidence reaches original reconciliation');
+ck($review['groups']['REVIEW_ORIGINAL_CATALOG_ELIGIBILITY']===['media/set-featured'],'unmounted is eligibility review not automatic repair');
+ck($review['read_only']&&!$review['authorizing'],'catalog review remains advisory');
+$rc=MAD4B_Company_Reconcile_Operation_Readiness_V1::class;
+ck($rc::native_catalog_review([])['state']==='TARGET_OBSERVATION_REQUIRED','missing evidence requests observation');
+$legacy=$rc::native_catalog_review($c::native_operation_routes($native));
+ck($legacy['groups']['REFRESH_TARGET_CATALOG_OBSERVATION']===['media/set-featured'],'legacy catalog requests observation');
+ck($legacy['groups']['REVIEW_ORIGINAL_REGISTRATION']===['mad4b/content-job-create','seo/update-meta'],'missing and conflicting registration separated');
+$inactive=$rc::native_catalog_review($c::native_operation_routes(array_replace($catalogInventory,['principal_mode'=>'independent_nhi'])));
+ck($inactive['groups']['REVIEW_TARGET_PRINCIPAL_MODE']===['media/set-featured','seo/update-meta'],'inactive mode review remains separate');
+$fleet=$rc::fleet_observation('example','production');
+ck($fleet['targets'][0]['assessment']['native_catalog_review']===$review,'original fleet assessment retains exact catalog review');

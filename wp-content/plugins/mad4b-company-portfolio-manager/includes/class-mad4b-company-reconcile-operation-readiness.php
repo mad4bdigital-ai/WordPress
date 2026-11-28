@@ -222,7 +222,7 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
    ?MAD4B_Company_Reconcile_Work_Plan_V1::authority_mode_assessment($company,$environment,$site):null;
   $nativeRoutes=$authority['native_operation_routes']??['state'=>'TARGET_PROVIDER_NOT_OBSERVED','operations'=>[],'operation_count'=>0,'authorizing'=>false];
   return [
-   'release_reconciliation'=>self::release_reconciliation($result,$dynamicOperations),
+   'release_reconciliation'=>self::release_reconciliation($result,$dynamicOperations,$nativeRoutes),
    'native_wordpress_routes'=>$nativeRoutes,
    'native_wordpress_route_count'=>$nativeRoutes['operation_count'],
    'native_wordpress_observation'=>$authority['target_native_provider_observation']??'NOT_OBSERVED_FOR_EXACT_TARGET',
@@ -248,7 +248,7 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
  /** Group fresh original preflight decisions by repair dependency. Standing
   * authority is reused only for the exact intent, never for a different
   * release, new artifact or independently protected Host operation. */
- public static function release_reconciliation(array $operations,array $dynamic=[]):array {
+ public static function release_reconciliation(array $operations,array $dynamic=[],array $nativeRoutes=[]):array {
   $source='MAD4B_SCP_Live_Acceptance_Observer';
   $package=null;
   if(is_callable([$source,'build_provenance_status'])){
@@ -282,10 +282,34 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
   return ['contract'=>'mad4b.company-release-reconciliation.v1','source_package'=>$package,
    'source_package_scope'=>'central_runtime_only','protected_release_operations'=>$protected,
    'ordinary_operation_groups'=>$groups,'exact_existing_delegations_verified'=>$reuse,
+   'native_catalog_review'=>self::native_catalog_review($nativeRoutes),
    'reuse_valid_delegations_before_owner_review'=>true,'new_artifact_admission_still_required'=>true,
    'protected_release_does_not_block_ordinary_operations'=>true,
    'automatic_retry_after_denial'=>false,'execution_authorized'=>false,'authorizing'=>false,
    'mutation_performed'=>false];
+ }
+ /** Advisory catalog diagnostics; not a grant or a repair command. */
+ public static function native_catalog_review(array $routes):array {
+  $out=['state'=>'TARGET_OBSERVATION_REQUIRED','groups'=>[],'read_only'=>true,'authorizing'=>false];
+  if(($routes['state']??null)!=='TARGET_PROVIDER_OBSERVED'||($routes['authorizing']??null)!==false
+   ||!is_array($routes['operations']??null))return $out;
+  $out['state']='TARGET_CATALOG_REVIEW';
+  $groups=[];
+  foreach($routes['operations'] as $row){
+   if(!is_array($row)||($row['execution_authorized']??null)!==false
+    ||!is_string($row['ability_name']??null))continue;
+   $name=$row['ability_name'];
+   if(($row['state']??null)==='TARGET_ABILITY_NOT_OBSERVED')$group='REVIEW_ORIGINAL_REGISTRATION';
+   elseif(($row['state']??null)==='TARGET_NATIVE_MODE_NOT_OBSERVED_ACTIVE')$group='REVIEW_TARGET_PRINCIPAL_MODE';
+   elseif(($routes['write_catalog_observed']??null)!==true)$group='REFRESH_TARGET_CATALOG_OBSERVATION';
+   elseif(($row['write_catalog_state']??null)==='REGISTERED_NOT_MOUNTED')$group='REVIEW_ORIGINAL_CATALOG_ELIGIBILITY';
+   elseif(($row['write_catalog_state']??null)==='MOUNTED')$group='CATALOG_MOUNT_OBSERVED';
+   else $group='REFRESH_TARGET_CATALOG_OBSERVATION';
+   $groups[$group][]=$name;
+  }
+  ksort($groups,SORT_STRING);
+  $out['groups']=$groups;
+  return $out;
  }
  /** Bounded fleet observation for the existing host inventory worker. */
  public static function fleet_observation(string $company='',string $environment=''):array {
