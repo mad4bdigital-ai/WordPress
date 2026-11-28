@@ -170,3 +170,19 @@ $registry::$rows=[$example,$example,$example];
 ck(count(MAD4B_Company_Reconcile_Operation_Readiness_V1::operation_catalog())===5,'duplicate cannot resurrect ambiguous operation');
 $registry::$rows=[];
 ck(count(MAD4B_Company_Reconcile_Operation_Readiness_V1::operation_catalog())===5,'baseline survives empty discovery');
+
+$catalogInventory=array_replace($native,['registered_abilities'=>['media/set-featured','seo/update-meta'],
+ 'unobserved_abilities'=>[],'write_catalog_observed'=>true,'mounted_write_providers'=>['seo/update-meta'=>'seo-adapter'],
+ 'registered_not_mounted'=>['media/set-featured']]);
+$r=$c::native_operation_routes($catalogInventory);
+ck($r['write_catalog_observed']&&$r['mounted_count']===1&&$r['registered_not_mounted_count']===1,'exact catalog partition');
+ck($r['candidate_count']===2&&!$r['authorizing'],'catalog observation does not alter route policy');
+ck($r['operations'][0]['write_catalog_state']==='REGISTERED_NOT_MOUNTED'&&$r['operations'][1]['mounted_provider']==='seo-adapter','catalog state per ability');
+foreach([['registered_not_mounted'=>[]],['registered_not_mounted'=>['seo/update-meta']],['mounted_write_providers'=>['foreign/ability'=>'core']],['mounted_write_providers'=>['seo/update-meta'=>true]],['unobserved_abilities'=>['seo/update-meta']]] as $bad){
+ $r=$c::native_operation_routes(array_replace($catalogInventory,$bad));
+ ck(!$r['write_catalog_observed']&&$r['mounted_count']===0&&$r['registered_not_mounted_count']===0,'malformed optional evidence remains unknown');
+}
+ck(!$c::native_operation_routes($inventory)['write_catalog_observed'],'legacy inventory remains unknown');
+$GLOBALS['authority_fixture_options'][$store]=['example:production'=>['external_native_principal_observation'=>array_replace($ext,['inventory'=>$catalogInventory])]];
+$r=$c::authority_mode_assessment('example','production',$remote);
+ck($r['native_operation_routes']['mounted_count']===1&&!$r['authorizing'],'exact remote catalog observation preserved');

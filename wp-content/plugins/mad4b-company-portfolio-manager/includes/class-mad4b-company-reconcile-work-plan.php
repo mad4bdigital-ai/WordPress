@@ -260,7 +260,11 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    $present=in_array($name,$registered,true)&&!in_array($name,$missing,true);
    $candidate=$present&&($i['provider_loaded']??null)===true&&($i['registry_available']??null)===true
     &&($i['principal_mode']??null)==='delegated_user';
+   $catalogState='NOT_OBSERVED';
+   if($present&&($i['write_catalog_observed']??false)===true)
+    $catalogState=isset($i['mounted_write_providers'][$name])?'MOUNTED':'REGISTERED_NOT_MOUNTED';
    $rows[]=['ability_name'=>$name,'provider'=>'wordpress_native_principal',
+    'write_catalog_state'=>$catalogState,'mounted_provider'=>$catalogState==='MOUNTED'?$i['mounted_write_providers'][$name]:null,
     'state'=>$candidate?'TARGET_NATIVE_PROVIDER_CANDIDATE':(!$present?'TARGET_ABILITY_NOT_OBSERVED':'TARGET_NATIVE_MODE_NOT_OBSERVED_ACTIVE'),
     'route_candidate'=>$candidate?'exact_target_wordpress_ability':null,
     'target_actor_revalidation_required'=>true,'target_operation_permission_required'=>true,
@@ -269,6 +273,9 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
   }
   return ['state'=>'TARGET_PROVIDER_OBSERVED','operations'=>$rows,'operation_count'=>count($rows),
    'candidate_count'=>count(array_filter($rows,static fn($r)=>$r['route_candidate']!==null)),
+   'write_catalog_observed'=>($i['write_catalog_observed']??false)===true,
+   'mounted_count'=>count(array_filter($rows,static fn($r)=>$r['write_catalog_state']==='MOUNTED')),
+   'registered_not_mounted_count'=>count(array_filter($rows,static fn($r)=>$r['write_catalog_state']==='REGISTERED_NOT_MOUNTED')),
    'authorizing'=>false];
  }
  /** Reuse the existing host-published inventory, never an execution receipt. */
@@ -320,8 +327,32 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    if(!is_array($i[$k]??null)||!array_is_list($i[$k])||count($i[$k])>1000)return null;
    foreach($i[$k] as $name)if(!is_string($name)||!preg_match('~^[a-z0-9_-]+/[a-z0-9_-]+$~D',$name))return null;
   }
-  return array_intersect_key($i,array_flip(['contract','scope','provider_loaded','registry_available','principal_mode',
+  $out=array_intersect_key($i,array_flip(['contract','scope','provider_loaded','registry_available','principal_mode',
    'registered_abilities','unobserved_abilities','registration_complete','execution_ready','authorization_conferred']));
+  $out['write_catalog_observed']=false;
+  $out['mounted_write_providers']=[];
+  $out['registered_not_mounted']=[];
+  // Optional additive observation: older runtimes remain unknown, not absent.
+  if(($i['write_catalog_observed']??null)!==true)return $out;
+  $mounted=$i['mounted_write_providers']??null;$unmounted=$i['registered_not_mounted']??null;
+  if(!is_array($mounted)||!is_array($unmounted)||!array_is_list($unmounted)
+   ||count($mounted)>1000||count($unmounted)>1000)return $out;
+  $seen=[];
+  foreach($mounted as $name=>$provider){
+   if(!is_string($name)||!in_array($name,$i['registered_abilities'],true)
+    ||in_array($name,$i['unobserved_abilities'],true)||!is_string($provider)
+    ||!preg_match('~^[a-zA-Z0-9_.:/-]{1,160}$~D',$provider))return $out;
+   $seen[$name]=true;
+  }
+  foreach($unmounted as $name){
+   if(!is_string($name)||isset($seen[$name])||!in_array($name,$i['registered_abilities'],true)
+    ||in_array($name,$i['unobserved_abilities'],true))return $out;
+   $seen[$name]=true;
+  }
+  if(count($seen)!==count(array_unique($i['registered_abilities'])))return $out;
+  $out['write_catalog_observed']=true;
+  $out['mounted_write_providers']=$mounted;$out['registered_not_mounted']=$unmounted;
+  return $out;
  }
  /** Read the existing exact-site host observation. No remote call from Admin. */
  public static function managed_solution_observation(string $company,string $environment,?array $target):array {
@@ -738,7 +769,7 @@ final class MAD4B_Company_Reconcile_Work_Plan_V1 {
    .'+" · "+String(r.depth_audit?.dependency_wave_count||0)+" diagnostic waves"'
    .'+" · "+String(r.depth_audit?.incident_scenarios_without_named_probe||0)+" incident probes undeclared";'
    .'box.appendChild(summary);'
-   .'const ar=r.authority_mode_assessment;if(ar){const a=document.createElement("p");a.textContent="Authority Mode: "+String(ar.effective_policy||"Not verified for exact target")+" · Provider: "+String(ar.provider_readiness)+" · Delegation: "+String(ar.delegation_status);box.appendChild(a);const n=document.createElement("p");const local=ar.central_native_provider_inventory;const target=ar.target_native_provider_inventory;n.textContent="Native WordPress provider · Central: "+(local?String(local.registered_abilities?.length||0)+" registered":"Unavailable")+" · Exact target: "+(target?String(target.registered_abilities?.length||0)+" registered":"Not observed");box.appendChild(n);}'
+   .'const ar=r.authority_mode_assessment;if(ar){const a=document.createElement("p");a.textContent="Authority Mode: "+String(ar.effective_policy||"Not verified for exact target")+" · Provider: "+String(ar.provider_readiness)+" · Delegation: "+String(ar.delegation_status);box.appendChild(a);const n=document.createElement("p");const local=ar.central_native_provider_inventory;const target=ar.target_native_provider_inventory;n.textContent="Native WordPress provider · Central: "+(local?String(local.registered_abilities?.length||0)+" registered":"Unavailable")+" · Exact target: "+(target?String(target.registered_abilities?.length||0)+" registered":"Not observed");box.appendChild(n);const routes=ar.native_operation_routes;if(routes){const m=document.createElement("p");m.textContent="Exact target write catalog: "+(routes.write_catalog_observed?String(routes.mounted_count)+" mounted · "+String(routes.registered_not_mounted_count)+" registered not mounted":"Not observed");box.appendChild(m);}}'
    .'const rr=r.release_reconciliation;if(rr){const p=document.createElement("p");p.textContent="Release reconciliation · "+String(rr.source_package?.state||"Source observation unavailable")+" · "+String(rr.exact_existing_delegations_verified||0)+" exact existing delegations verified";box.appendChild(p);const ul=document.createElement("ul");for(const [action,ops] of Object.entries(rr.ordinary_operation_groups||{})){const li=document.createElement("li");li.textContent=action+": "+ops.join(", ");ul.appendChild(li)}box.appendChild(ul);}'
    .'const so=r.managed_solution_observation;if(so){const p=document.createElement("p");p.textContent="Managed solutions: "+String(so.state)+" · "+String((so.solutions||[]).length)+" observed · Runtime acceptance not verified";box.appendChild(p);'
    .'if((so.solutions||[]).length){const t=document.createElement("table");t.className="widefat striped";const h=document.createElement("tr");'
