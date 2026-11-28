@@ -42,7 +42,7 @@ ck($c::review_preflight(new RequestFixture(['incident_request'=>$plan,'grant'=>t
 $ctx=['contract'=>'mad4b.original305.current-incident-review-context.v1','state'=>'CURRENT_INCIDENT_CONTEXT_READY_FOR_INDEPENDENT_REVIEW',
       'registry_sha256'=>$plan['registry_sha256'],'legacy_hold_sha256'=>$plan['legacy_hold_sha256'],
       'roles_verified'=>['original305','original312','original313'],'current_registry_provenance_verified'=>true,
-      'historical_transition_documented'=>true];
+      'historical_transition_documented'=>true,'supervisor_sha256'=>str_repeat('c',64),'service_unit_sha256'=>str_repeat('d',64)];
 foreach(['historical_transition_signature_verified','review_request_issued','incident_closed','automatic_retry_allowed','host_release_authorized','mutation_performed'] as $k)$ctx[$k]=false;
 $GLOBALS['obs']=['contract'=>'mad4b.original305-diagnostic-snapshot.v1','observation_epoch'=>time(),'expires_epoch'=>time()+900,
                  'state'=>'ORIGINAL_REGISTRY_CHANGED_HOLD','legacy_hold_present'=>true,'timer_enabled'=>true,
@@ -77,10 +77,11 @@ ck($r['native_browser_authority_required']===true && $r['independent_master_revi
 
 $GLOBALS['obs']['original_v8_registry_exact']=false;
 $GLOBALS['obs']['state']='ORIGINAL_REGISTRY_CHANGED_HOLD';
+function context_digest($ctx){ksort($ctx,SORT_STRING);return hash('sha256',wp_json_encode($ctx,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));}
 $h=['contract'=>'mad4b.original305.independent-review-evidence-handoff.v1','state'=>'READY_FOR_INDEPENDENT_ASSESSMENT_NOT_ADMISSION',
 'hold_sha256'=>$ctx['legacy_hold_sha256'],'historical_index_sha256'=>str_repeat('e',64),'current_index_sha256'=>$ctx['registry_sha256'],
 'supervisor_sha256'=>str_repeat('c',64),'service_unit_sha256'=>str_repeat('d',64),
-'dossier_sha256'=>str_repeat('1',64),'context_sha256'=>str_repeat('2',64),'recurrent_review_sha256'=>str_repeat('3',64),
+'dossier_sha256'=>str_repeat('1',64),'context_sha256'=>context_digest($ctx),'recurrent_review_sha256'=>str_repeat('3',64),
 'required_disposition'=>['PRE_GENESIS_EVIDENCE_ACCEPTANCE','UNKNOWN_HISTORICAL_ATTEMPT_DISPOSITION','ORIGINAL_TICKET_ADMISSION','INDEPENDENT_MASTER_SIGNATURE']];
 foreach(['historical_transition_signature_verified','exact_failed_attempt_nonce_available','ticket_created','review_request_issued','incident_closed','automatic_retry_allowed','host_release_authorized','authorizing','mutation_performed'] as $k)$h[$k]=false;
 function seal_handoff($h){unset($h['handoff_sha256']);ksort($h);$h['handoff_sha256']=hash('sha256',wp_json_encode($h,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));return $h;}
@@ -96,6 +97,13 @@ $bad=seal_handoff(array_replace($h,['authorizing'=>true]));
 ck($c::review_preflight(request_for($bad))->code==='mad4b_original305_evidence_authority_invalid','authority claim rejected even with valid digest');
 $bad=seal_handoff(array_replace($h,['current_index_sha256'=>str_repeat('f',64)]));
 ck($c::review_preflight(request_for($bad))['current_context_matches_handoff']===false,'different registry not matched');
+foreach(['supervisor_sha256','service_unit_sha256','context_sha256'] as $field){
+    $bad=seal_handoff(array_replace($h,[$field=>str_repeat('f',64)]));
+    ck($c::review_preflight(request_for($bad))['current_context_matches_handoff']===false,'different '.$field.' not matched');
+}
+unset($GLOBALS['obs']['current_incident_context']['supervisor_sha256']);
+ck($c::review_preflight(request_for($h))['current_context_matches_handoff']===false,'legacy observation without runtime digest not matched');
+$GLOBALS['obs']['current_incident_context']=$ctx;
 $GLOBALS['obs']['expires_epoch']=time()-1;
 ck($c::review_preflight(request_for($h))['current_context_matches_handoff']===false,'expired observation cannot match current evidence');
 $GLOBALS['enrolled']=false;

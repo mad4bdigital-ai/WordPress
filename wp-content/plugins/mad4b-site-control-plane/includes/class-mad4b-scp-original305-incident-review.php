@@ -215,7 +215,11 @@ final class MAD4B_SCP_Original305_Incident_Review {
         $matched=($obs['fresh']??false)===true&&($obs['legacy_hold_present']??false)===true&&
             ($obs['wordpress_readback_available']??false)===true&&is_array($ctx)&&
             hash_equals($ctx['legacy_hold_sha256'],$handoff['hold_sha256'])&&
-            hash_equals($ctx['registry_sha256'],$handoff['current_index_sha256']);
+            hash_equals($ctx['registry_sha256'],$handoff['current_index_sha256'])&&
+            isset($ctx['supervisor_sha256'],$ctx['service_unit_sha256'],$ctx['context_sha256'])&&
+            hash_equals($ctx['supervisor_sha256'],$handoff['supervisor_sha256'])&&
+            hash_equals($ctx['service_unit_sha256'],$handoff['service_unit_sha256'])&&
+            hash_equals($ctx['context_sha256'],$handoff['context_sha256']);
         $candidate=is_callable(array('MAD4B_SCP_Approval_Decision_Admin','current_candidate'))?MAD4B_SCP_Approval_Decision_Admin::current_candidate():array();
         $blockers=array();
         if(!$matched)$blockers[]='CURRENT_INCIDENT_CONTEXT_NOT_MATCHED';
@@ -405,11 +409,23 @@ final class MAD4B_SCP_Original305_Incident_Review {
             'automatic_retry_allowed','host_release_authorized','mutation_performed') as $key) {
             if(($c[$key]??null)!==false)return null;
         }
-        return array('state'=>$c['state'],'registry_sha256'=>$c['registry_sha256'],
+        $runtime=array();
+        foreach(array('supervisor_sha256','service_unit_sha256') as $key) {
+            if(!is_string($c[$key]??null)||!preg_match('/^[a-f0-9]{64}$/D',$c[$key])) {
+                $runtime=array();break;
+            }
+            $runtime[$key]=$c[$key];
+        }
+        if(count($runtime)===2) {
+            $canonical=$c;ksort($canonical,SORT_STRING);
+            $raw=wp_json_encode($canonical,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+            if(is_string($raw))$runtime['context_sha256']=hash('sha256',$raw);
+        }
+        return array_merge(array('state'=>$c['state'],'registry_sha256'=>$c['registry_sha256'],
             'legacy_hold_sha256'=>$c['legacy_hold_sha256'],'roles_verified'=>$c['roles_verified'],
             'current_registry_provenance_verified'=>true,'historical_transition_documented'=>true,
             'historical_transition_signature_verified'=>false,'review_request_issued'=>false,
-            'incident_closed'=>false,'automatic_retry_allowed'=>false,'host_release_authorized'=>false);
+            'incident_closed'=>false,'automatic_retry_allowed'=>false,'host_release_authorized'=>false),$runtime);
     }
 
     /** Host observations are display-only telemetry, never an approval source. */
