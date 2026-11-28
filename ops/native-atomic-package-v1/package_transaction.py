@@ -5,7 +5,7 @@ The private staging parent must be on the same filesystem as the plugin.
 from __future__ import annotations
 import ctypes,hashlib,json,os,stat,zipfile,fcntl
 from pathlib import Path,PurePosixPath
-from package_admission import require,canonical_digest
+from package_admission import require,canonical_digest,package_identity,COMPONENT_CONTRACT
 PLUGIN='mad4b-site-control-plane'
 MAX_UNPACK=128*1024*1024
 MAX_FILES=5000
@@ -64,12 +64,12 @@ def review_archive(archive, expected_sha, plugin):
             'archive_layout_verified':True,'execution_authorized':False,'mutation_performed':False}
 
 
-def stage_package(archive,stage,expected_sha,preimage):
+def stage_package(archive,stage,expected_sha,preimage,*,plugin=PLUGIN):
     require(digest(archive)==expected_sha,'PACKAGE_ARCHIVE_DRIFT')
     stage.mkdir(mode=0o700)
     desired={}
     with zipfile.ZipFile(archive) as z:
-        for entry,rel in archive_members(z.infolist(),PLUGIN):
+        for entry,rel in archive_members(z.infolist(),plugin):
             dest=stage/rel;dest.parent.mkdir(parents=True,exist_ok=True)
             mode=preimage.get(rel,{}).get('mode',0o644)
             require(type(mode) is int and mode>=0 and mode<=0o777,'PACKAGE_FILE_MODE_INVALID')
@@ -98,7 +98,8 @@ def record(path,obj):
 
 def transact(*,live,private,archive,plan,preimage,admit,health):
     """No dispatch here. The exact admitted job must call this under its broker reservation."""
-    require(live.name==PLUGIN and live.resolve()==live and live.is_dir()
+    plugin,group,path=package_identity(plan)
+    require(live.name==plugin and live.resolve()==live and live.is_dir()
             and private.resolve()==private and private.is_dir()
             and not private.stat().st_mode&0o077 and not private.is_relative_to(live)
             and not live.is_relative_to(private),'PACKAGE_TRANSACTION_PATH_INVALID')
@@ -110,13 +111,17 @@ def transact(*,live,private,archive,plan,preimage,admit,health):
         require(not any(private.glob('*.intent.json')),'PACKAGE_PRIOR_INTENT_RECONCILE_REQUIRED')
         require(inventory(live)==preimage,'PACKAGE_LIVE_PREIMAGE_DRIFT')
         stage=private/'exchange'
-        desired=stage_package(archive,stage,plan['artifact_sha256'],preimage)
+        desired=stage_package(archive,stage,plan['artifact_sha256'],preimage,plugin=plugin)
         require(len(desired)==plan['candidate_files'],'PACKAGE_CANDIDATE_COUNT')
         # Preserve live root mode; runtime ownership/ACLs must be checked by the registered host adapter.
         stage.chmod(stat.S_IMODE(live.stat().st_mode))
         receipt=admit()
         require(receipt.get('state')=='EXACT_PACKAGE_ADMITTED' and receipt.get('plan_sha256')==plan['plan_sha256'],
                 'PACKAGE_ORIGINAL_ADMISSION_REQUIRED')
+        if plan.get('contract')==COMPONENT_CONTRACT:
+            require(receipt.get('package_contract')==COMPONENT_CONTRACT and receipt.get('plugin')==plugin
+                and receipt.get('group_id')==group and receipt.get('plugin_path')==path,
+                'PACKAGE_COMPONENT_ADMISSION_MISMATCH')
         require(inventory(live)==preimage and inventory(stage)==desired,'PACKAGE_COMMIT_CAS_FAILED')
         journal={'plan_sha256':plan['plan_sha256'],'operation_id':receipt['operation_id'],
                  'preimage_digest':canonical_digest(preimage),'postimage_digest':canonical_digest(desired)}

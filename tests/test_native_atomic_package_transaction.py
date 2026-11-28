@@ -56,3 +56,26 @@ class Tx(unittest.TestCase):
         self.plan['artifact_sha256']=digest(self.archive)
         with self.assertRaisesRegex(ValueError,'ZIP_PATH_INVALID'):self.run_tx()
         self.assertEqual(inventory(self.live),self.before)
+
+    def bind_v2(self):
+        plugin='mad4b-company-portfolio-manager'
+        target=self.root/plugin;self.live.rename(target);self.live=target
+        with zipfile.ZipFile(self.archive,'w') as z:
+            z.writestr(plugin+'/a.php',b'new');z.writestr(plugin+'/b.php',b'new b')
+        self.plan.update(contract='mad4b.site-code-atomic-install.plan.v2',plugin=plugin,artifact_sha256=digest(self.archive))
+        return {'state':'EXACT_PACKAGE_ADMITTED','plan_sha256':'a'*64,'operation_id':'b'*32,
+            'package_contract':'mad4b.site-code-atomic-install.plan.v2','plugin':plugin,
+            'group_id':plugin+'-package','plugin_path':'wp-content/plugins/'+plugin}
+    def test_v2_exact_atomic_exchange(self):
+        receipt=self.bind_v2()
+        self.assertEqual(self.run_tx(admit=lambda:receipt)['files_verified'],2)
+        self.assertEqual(inventory(self.private/'exchange'),self.before)
+    def test_v2_wrong_component_receipt_no_write(self):
+        receipt=self.bind_v2();receipt['plugin']='mad4b-site-control-plane'
+        with self.assertRaisesRegex(ValueError,'PACKAGE_COMPONENT_ADMISSION_MISMATCH'):self.run_tx(admit=lambda:receipt)
+        self.assertEqual(inventory(self.live),self.before)
+        self.assertFalse((self.private/'install.intent.json').exists())
+    def test_v2_rollback(self):
+        receipt=self.bind_v2()
+        with self.assertRaisesRegex(ValueError,'HEALTH_FAILED'):self.run_tx(health=lambda:False,admit=lambda:receipt)
+        self.assertEqual(inventory(self.live),self.before)

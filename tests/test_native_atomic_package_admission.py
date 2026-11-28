@@ -47,3 +47,27 @@ class Admission(unittest.TestCase):
     def test_bad_original_admission(self):
         with self.assertRaisesRegex(ValueError,'ORIGINAL_V3_EXACT_ADMISSION_REQUIRED'):
             admit_package(self.p,self.s,self.e,now=100,original_admit=lambda **_: {})
+
+    def bind_v2(self,plugin='mad4b-company-portfolio-manager'):
+        self.p.update(contract='mad4b.site-code-atomic-install.plan.v2',plugin=plugin)
+        self.p['plan_sha256']=canonical_digest({k:v for k,v in self.p.items() if k!='plan_sha256'})
+        self.s['plan'].update(package_plan=copy.deepcopy(self.p),group_id=plugin+'-package',paths=['wp-content/plugins/'+plugin])
+    def test_v2_exact_component(self):
+        self.bind_v2();r=self.admit()
+        self.assertEqual(r['plugin'],'mad4b-company-portfolio-manager')
+        self.assertEqual(r['package_contract'],'mad4b.site-code-atomic-install.plan.v2')
+    def test_v2_requires_original_admission(self):
+        self.bind_v2()
+        with self.assertRaisesRegex(ValueError,'ORIGINAL_V3_EXACT_ADMISSION_REQUIRED'):
+            admit_package(self.p,self.s,self.e,now=100,original_admit=lambda **_: {})
+    def test_v2_other_path_denied(self):
+        self.bind_v2();self.s['plan']['paths']=['wp-content/plugins/mad4b-site-control-plane']
+        with self.assertRaisesRegex(ValueError,'SIGNED_PACKAGE_PLAN_NOT_EXACT'):self.admit()
+    def test_v2_invalid_component(self):
+        self.bind_v2('../outside')
+        with self.assertRaisesRegex(ValueError,'PACKAGE_COMPONENT_INVALID'):self.admit()
+    def test_v1_cannot_reuse_grant_for_other_component(self):
+        self.bind_v2();self.p['contract']='mad4b.site-code-atomic-install.plan.v1'
+        self.p['plan_sha256']=canonical_digest({k:v for k,v in self.p.items() if k!='plan_sha256'})
+        self.s['plan']['package_plan']=copy.deepcopy(self.p)
+        with self.assertRaisesRegex(ValueError,'PACKAGE_LEGACY_COMPONENT_MISMATCH'):self.admit()

@@ -9,11 +9,29 @@ def canonical_digest(doc):
 def require(ok,reason):
     if not ok: raise ValueError(reason)
 
+LEGACY_PLUGIN='mad4b-site-control-plane'
+LEGACY_CONTRACT='mad4b.site-code-atomic-install.plan.v1'
+COMPONENT_CONTRACT='mad4b.site-code-atomic-install.plan.v2'
+
+def package_identity(plan):
+    # V1 is permanently confined to the original component. V2 binds the
+    # component in the exact signed body and is not a migration of V1 grants.
+    require(type(plan) is dict,'PACKAGE_PLAN_SCOPE_INVALID')
+    contract=plan.get('contract',LEGACY_CONTRACT)
+    if contract==LEGACY_CONTRACT:
+        require('plugin' not in plan or plan['plugin']==LEGACY_PLUGIN,'PACKAGE_LEGACY_COMPONENT_MISMATCH')
+        plugin=LEGACY_PLUGIN
+    else:
+        require(contract==COMPONENT_CONTRACT,'PACKAGE_PLAN_SCOPE_INVALID')
+        plugin=plan.get('plugin')
+        require(isinstance(plugin,str) and re.fullmatch(r'[a-z0-9][a-z0-9-]{1,79}',plugin),'PACKAGE_COMPONENT_INVALID')
+    return plugin,plugin+'-package','wp-content/plugins/'+plugin
+
 def admit_package(plan, signed_plan, evidence, *, original_admit, now):
     """Trusted caller supplies original verifier and evidence from enrolled stores.
     No caller-supplied keys or booleans may enter a remote dispatch interface.
     """
-    require(type(plan) is dict and plan.get('contract')=='mad4b.site-code-atomic-install.plan.v1'
+    require(type(plan) is dict and plan.get('contract') in (LEGACY_CONTRACT,COMPONENT_CONTRACT)
             and plan.get('operation_id')=='site.code.atomic.install'
             and plan.get('environment')=='staging','PACKAGE_PLAN_SCOPE_INVALID')
     require(plan.get('plan_sha256')==canonical_digest({k:v for k,v in plan.items() if k!='plan_sha256'}),
@@ -22,6 +40,7 @@ def admit_package(plan, signed_plan, evidence, *, original_admit, now):
                 'preimage_receipt_sha256','binding_fingerprint','request_id'):
         require(isinstance(plan.get(key),str) and re.fullmatch('[a-f0-9]{64}',plan[key]),'PACKAGE_PLAN_FIELD_INVALID')
     require(type(signed_plan) is dict and type(signed_plan.get('plan')) is dict,'SIGNED_PACKAGE_PLAN_REQUIRED')
+    plugin,group,path=package_identity(plan)
     inner=signed_plan['plan']
     require(inner.get('package_plan')==plan
             and inner.get('source_commit_sha')==plan['source_commit_sha']
@@ -30,8 +49,8 @@ def admit_package(plan, signed_plan, evidence, *, original_admit, now):
             and inner.get('initial_current_sha256')==plan['preimage_manifest_sha256']
             and inner.get('previous',{}).get('backup_bundle_sha256')==plan['preimage_archive_sha256']
             and inner.get('previous',{}).get('snapshot_sha256')==plan['preimage_manifest_sha256']
-            and inner.get('group_id')=='mad4b-site-control-plane-package'
-            and inner.get('paths')==['wp-content/plugins/mad4b-site-control-plane'],
+            and inner.get('group_id')==group
+            and inner.get('paths')==[path],
             'SIGNED_PACKAGE_PLAN_NOT_EXACT')
     binding=evidence['binding']
     require((binding.company,binding.environment,binding.site_uuid,binding.host_id)==
@@ -46,5 +65,8 @@ def admit_package(plan, signed_plan, evidence, *, original_admit, now):
             and result.get('mutation_performed') is False
             and result.get('operation_id')==signed_plan.get('operation_id'),
             'ORIGINAL_V3_EXACT_ADMISSION_REQUIRED')
-    return {'state':'EXACT_PACKAGE_ADMITTED','plan_sha256':plan['plan_sha256'],
+    receipt={'state':'EXACT_PACKAGE_ADMITTED','plan_sha256':plan['plan_sha256'],
             'operation_id':result['operation_id'],'mutation_performed':False}
+    if plan['contract']==COMPONENT_CONTRACT:
+        receipt.update(plugin=plugin,group_id=group,plugin_path=path,package_contract=COMPONENT_CONTRACT)
+    return receipt
