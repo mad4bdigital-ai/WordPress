@@ -158,10 +158,18 @@ final class MAD4B_Universal_Media_Apply_V1 {
   $policy=class_exists('MAD4B_SCP_Context_Authority',false)
       ?MAD4B_SCP_Context_Authority::ai_review_policy_status():[];
   $agent=MAD4B_SCP_Host_Agent_Bridge::agent();
+  $site=MAD4B_SCP_Host_Agent_Bridge::site();
   if(!is_array($policy)||!($policy['ready']??false)||($policy['mode']??'')!=='ai_only'
-      ||!is_array($agent)||!hash_equals((string)($policy['ai_agent_public_id']??''),(string)($agent['public_id']??'')))
+      ||!is_array($agent)||!is_string($agent['public_id']??null)||$agent['public_id']===''
+      ||!is_array($site)||!is_string($site['site_uuid']??null)||$site['site_uuid']===''
+      ||!hash_equals((string)($policy['ai_agent_public_id']??''),$agent['public_id']))
    return self::err('mad4b_media_ai_reviewer_not_delegated');
-  return ['agent_public_id'=>$agent['public_id'],'site_uuid'=>MAD4B_SCP_Host_Agent_Bridge::site()['site_uuid']];
+  return ['agent_public_id'=>$agent['public_id'],'site_uuid'=>$site['site_uuid']];
+ }
+ /** Shared original signed-reviewer gate. No identity is accepted from caller
+  * input, and the result alone does not authorize any adapter mutation. */
+ public static function signed_media_reviewer():array|WP_Error {
+  return self::signed_ai();
  }
  private static function review_term(array $payload,array $target):array|WP_Error {
   $keys=array_keys($payload);sort($keys);$expected=['asset','review'];sort($expected);

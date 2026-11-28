@@ -33,4 +33,4 @@ foreach(['post','term'] as $kind){
 }
 $source=file_get_contents(dirname(__DIR__).'/'.$prefix.'wp-content/mu-plugins/mad4b-composite-media-adapter.php');
 ck(substr_count($source,'self::exact_readback(')===5,'preflight apply revoke and both rollback paths verify exact bytes');
-ck(str_contains($source,"MAD4B_SCP_Host_Agent_Bridge::active()"),'signed admission retained');
+ck(str_contains($source,"MAD4B_Universal_Media_Apply_V1::signed_media_reviewer()"),'shared original signed admission retained');

@@ -22,11 +22,14 @@ final class MAD4B_Composite_Media_Adapter_V1 {
   return !is_wp_error($row)&&$row['meta_id']===$meta_id&&$row['serialized']===$serialized;
  }
  private static function actor():array|WP_Error {
-  if(!class_exists('MAD4B_SCP_Host_Agent_Bridge',false)||!MAD4B_SCP_Host_Agent_Bridge::active()||!class_exists('MAD4B_SCP_Context_Authority',false))return self::err('signed_host_required');
-  $policy=MAD4B_SCP_Context_Authority::ai_review_policy_status();
-  $agent=MAD4B_SCP_Host_Agent_Bridge::agent();$site=MAD4B_SCP_Host_Agent_Bridge::site();
-  if(!is_array($policy)||!($policy['ready']??false)||($policy['mode']??'')!=='ai_only'||!is_array($agent)||!is_array($site)||!hash_equals((string)($policy['ai_agent_public_id']??''),(string)($agent['public_id']??'')))return self::err('ai_delegate_unavailable');
-  return ['site_uuid'=>$site['site_uuid'],'agent_public_id'=>$agent['public_id']];
+  if(!class_exists('MAD4B_Universal_Media_Apply_V1',false)
+    ||!is_callable(['MAD4B_Universal_Media_Apply_V1','signed_media_reviewer'])
+    ||!class_exists('MAD4B_SCP_Context_Authority',false))return self::err('signed_host_required');
+  $actor=MAD4B_Universal_Media_Apply_V1::signed_media_reviewer();
+  if(is_wp_error($actor))return self::err($actor->get_error_code()==='mad4b_media_signed_host_required'?'signed_host_required':'ai_delegate_unavailable');
+  if(!is_array($actor)||!is_string($actor['site_uuid']??null)||$actor['site_uuid']===''
+   ||!is_string($actor['agent_public_id']??null)||$actor['agent_public_id']==='')return self::err('ai_delegate_unavailable');
+  return ['site_uuid'=>$actor['site_uuid'],'agent_public_id'=>$actor['agent_public_id']];
  }
  /** Observation is not a mutation principal. Verify exact site and public target. */
  private static function observation_site(array $target):array|WP_Error {
