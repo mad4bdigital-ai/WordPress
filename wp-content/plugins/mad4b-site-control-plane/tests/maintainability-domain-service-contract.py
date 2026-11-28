@@ -69,4 +69,37 @@ for marker in ("public static function permission_result(", "is_wp_error( $resul
  if marker not in decision_graph:
   raise SystemExit("AUTHORIZATION_DECISION_GRAPH_TRUTH_MISSING:"+marker)
 
+# Preserve exact existing registry implementation, not a new admission decision.
+import hashlib
+import subprocess
+registry_path="wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-registry.php"
+predecessor=subprocess.check_output(["git","show","07f06b2efd41e1ef4f519effd8077f17ee13c8ab:"+registry_path],cwd=root.parents[2])
+assert hashlib.sha1(b"blob "+str(len(predecessor)).encode()+b"\x00"+predecessor).hexdigest()=="e960217373534fe9cec815a5480ccfdf2212b8b2", "RESOURCE_REGISTRY_PREDECESSOR_BLOB_MISMATCH"
+original=predecessor.decode("utf-8")
+start="\t/** Observe already registered row-store objects."
+end="\tprivate static function observe() {"
+guard="if ( ! defined( 'ABSPATH' ) ) { exit; }\n"
+cls="final class MAD4B_SCP_Resource_Registry {\n"
+req="require_once __DIR__ . '/trait-mad4b-scp-resource-provider-observation.php';\n"
+use="\tuse MAD4B_SCP_Resource_Provider_Observation_Trait;\n"
+header="<?php\nif ( ! defined( 'ABSPATH' ) ) { exit; }\n\n/** Native provider discovery and passive storage/effect observation. */\ntrait MAD4B_SCP_Resource_Provider_Observation_Trait {\n"
+def check_resource_extraction(facade, trait):
+ assert all(original.count(anchor)==1 for anchor in (start,end,guard,cls))
+ block=original[original.index(start):original.index(end)]
+ assert trait==header+block+"}\n", "RESOURCE_PROVIDER_OBSERVATION_BYTE_DRIFT"
+ expected=original.replace(block,"",1).replace(guard,guard+req,1).replace(cls,cls+use,1)
+ assert facade==expected, "RESOURCE_REGISTRY_FACADE_BYTE_DRIFT"
+ assert max(len(facade.splitlines()),len(trait.splitlines()))<=int(policy["size_budgets"]["new_php_domain_service_max_lines"])
+registry=(root/"includes/class-mad4b-scp-resource-registry.php").read_text(encoding="utf-8")
+observation=(root/"includes/trait-mad4b-scp-resource-provider-observation.php").read_text(encoding="utf-8")
+check_resource_extraction(registry,observation)
+for bad_facade,bad_trait in ((registry.replace(req,""),observation),(registry.replace(use,""),observation),(registry,observation+"\n"),(registry,observation.replace("'authorizing'=>false","'authorizing'=>true",1))):
+ assert (bad_facade,bad_trait)!=(registry,observation)
+ try:
+  check_resource_extraction(bad_facade,bad_trait)
+ except AssertionError:
+  continue
+ raise AssertionError("RESOURCE_REGISTRY_MUTATION_NOT_DETECTED")
+print("RESOURCE_REGISTRY_PROVIDER_OBSERVATION_BYTE_PARITY: PASS")
+
 print("mad4b.maintainability-domain-service-decomposition.v1: PASS")
