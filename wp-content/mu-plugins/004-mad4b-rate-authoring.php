@@ -4,9 +4,16 @@ defined('ABSPATH')||exit;
 final class MAD4B_Native_Rate_Authoring {
  private static function policy_ready():bool {
   $policy=WPMU_PLUGIN_DIR.'/shared-product-core/pricing/rate-authoring-policy.php';
-  if(!is_readable($policy))return false;
+  if(!is_file($policy)||!is_readable($policy))return false;
   require_once $policy;
   return function_exists('mad4b_rate_authoring_enabled');
+ }
+ public static function boot():void {
+  // Preserve the original eager policy availability, without a fatal require on incomplete installations.
+  self::policy_ready();
+  add_action('plugins_loaded',[self::class,'load'],35);
+  add_action('admin_menu',[self::class,'menu'],95);
+  add_action('admin_notices',[self::class,'notice']);
  }
  private static function modules():array {
   $modules=['adapters/tour-program-source-contract-v1.php','pricing/accommodation-assignment.php','pricing/rate-generation.php','pricing/rate-source-batch.php','adapters/tour-rate-seed-bridge-v1.php'];
@@ -46,6 +53,4 @@ final class MAD4B_Native_Rate_Authoring {
   });
  }
 }
-add_action('plugins_loaded',[MAD4B_Native_Rate_Authoring::class,'load'],35);
-add_action('admin_menu',[MAD4B_Native_Rate_Authoring::class,'menu'],95);
-add_action('admin_notices',[MAD4B_Native_Rate_Authoring::class,'notice']);
+MAD4B_Native_Rate_Authoring::boot();

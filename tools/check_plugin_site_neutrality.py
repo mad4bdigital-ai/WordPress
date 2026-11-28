@@ -59,6 +59,10 @@ def self_test(policy):
     ]
     for path, source, expected in cases:
         assert any(e.startswith(expected) for e in inspect(path, source, policy)), expected
+    central = "includes/class-mad4b-scp-company-code-release-readiness.php"
+    assert not inspect(central, "\'https://tours.dev.mad4b.com\'", policy)
+    assert any(e.startswith("UNREVIEWED_LITERAL_HOST") for e in inspect(central, "\'https://unreviewed-central.example.com\'", policy))
+    assert any(e.startswith("UNREVIEWED_LITERAL_HOST") for e in inspect(generic, "\'https://tours.dev.mad4b.com\'", policy))
     path = next(iter(policy["reviewed_literal_endpoints"]))
     assert inspect(path, "'https://new-tenant.biz'", policy)
     business_path = next(iter(policy["reviewed_business_models"]))

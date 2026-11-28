@@ -2,6 +2,10 @@
   "contract": "mad4b.site-neutrality-policy.v1",
   "authorizing": false,
   "reviewed_literal_endpoints": {
+    "includes/class-mad4b-scp-company-code-release-readiness.php": {
+      "hosts": ["tours.dev.mad4b.com"],
+      "rationale": "Canonical first-party Central installed-source identity displayed only in the non-authorizing Company Code Release readiness report. Not a tenant origin default, network destination, or release grant."
+    },
     "includes/class-mad4b-scp-live-acceptance-finalizer.php": {
       "hosts": [
         "chatgpt.com"
