@@ -178,6 +178,27 @@ final class MAD4B_Company_Media_MCP_V1 {
             return $result;
         }catch(Throwable $e){return array_replace($result,['state'=>'native_catalog_observation_failed','abilities'=>[],'count'=>0]);}
     }
+    /** Exact independent native operation references, not signed adapter aliases.
+     * Consumers must invoke the original registered Ability with its own schema
+     * and permission checks; this projection neither executes nor grants access.
+     */
+    private static function native_route_for_adapter(string $name,array $native):array {
+        $route=['state'=>'no_exact_native_route_observed','ability'=>null,
+            'execution_authorized'=>false,'signed_review_substitution'=>false];
+        if($name!=='post_featured_image')return $route;
+        $ability='media/set-featured';
+        $row=$native['abilities'][$ability]??null;
+        if(($native['state']??null)!=='observed'||!is_array($row)
+            ||($row['provider']??null)!=='wordpress_native_principal'
+            ||($row['scope']??null)!=='local_wordpress_only'
+            ||($row['actor_and_operation_revalidation_required']??null)!==true
+            ||($row['execution_authorized']??null)!==false)return $route;
+        return array_replace($route,['state'=>'independent_native_ability_observed',
+            'ability'=>$ability,'scope'=>'local_wordpress_only',
+            'principal_mode'=>$row['principal_mode'],
+            'original_permission_and_input_schema_required'=>true,
+            'expected_thumbnail_id_cas_required'=>true]);
+    }
     /** Observe the existing router; never substitute a binding for request authority. */
     public static function media_transport_snapshot():array {
         $result=['state'=>'router_unavailable','adapters'=>[],'count'=>0,
@@ -196,6 +217,7 @@ final class MAD4B_Company_Media_MCP_V1 {
                 'declared'=>($row['signed_write_declared']??$row['signed_write']??null)===true,
                 'binding_observed'=>$observed&&$row['signed_transport_ready']===true&&$state==='binding_observed_request_proof_required',
                 'state'=>$observed&&in_array($state,$allowed,true)?$state:'transport_not_observed',
+                'independent_native_route'=>self::native_route_for_adapter($name,$result['native_transport']),
                 'execution_authorized'=>false];
         }
         $result['count']=count($result['adapters']);$result['state']='observed';
