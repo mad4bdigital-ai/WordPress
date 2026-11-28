@@ -150,10 +150,39 @@ final class MAD4B_Company_Media_MCP_V1 {
                 'meta'=>self::ability_meta(true),
             ]);
     }
+    /** Discover separately registered native media abilities from the canonical
+     * descriptor registry. These are not aliases for signed review/apply. */
+    private static function native_media_transport_snapshot():array {
+        $result=['state'=>'native_catalog_unavailable','abilities'=>[],'count'=>0,
+            'observation_only'=>true,'execution_authorized'=>false,'signed_review_substitution'=>false];
+        $mode='MAD4B_SCP_Delegation_Mode';$registry='MAD4B_SCP_Capability_Descriptor_Registry';
+        if(!is_callable([$mode,'native_write_abilities'])||
+            !is_callable([$registry,'native_principal_observation'])||!function_exists('wp_has_ability'))return $result;
+        try{
+            $names=$mode::native_write_abilities();
+            if(!is_array($names))return $result;
+            foreach($names as $name){
+                if(!is_string($name)||!preg_match('~^media/[a-z0-9][a-z0-9_-]*$~D',$name)||!wp_has_ability($name))continue;
+                $row=$registry::native_principal_observation($name);
+                if(!is_array($row)||($row['provider']??null)!=='wordpress_native_principal'
+                    ||($row['scope']??null)!=='local_wordpress_only'
+                    ||($row['actor_and_operation_revalidation_required']??null)!==true
+                    ||($row['authorizing']??null)!==false)continue;
+                $result['abilities'][$name]=[
+                    'provider'=>'wordpress_native_principal',
+                    'principal_mode'=>($row['principal_mode']??null)==='delegated_user'?'delegated_user':'not_delegated_user',
+                    'scope'=>'local_wordpress_only','actor_and_operation_revalidation_required'=>true,
+                    'execution_authorized'=>false,'signed_review_substitution'=>false];
+            }
+            ksort($result['abilities']);$result['count']=count($result['abilities']);$result['state']='observed';
+            return $result;
+        }catch(Throwable $e){return array_replace($result,['state'=>'native_catalog_observation_failed','abilities'=>[],'count'=>0]);}
+    }
     /** Observe the existing router; never substitute a binding for request authority. */
     public static function media_transport_snapshot():array {
         $result=['state'=>'router_unavailable','adapters'=>[],'count'=>0,
-            'observation_only'=>true,'execution_authorized'=>false];
+            'observation_only'=>true,'execution_authorized'=>false,
+            'native_transport'=>self::native_media_transport_snapshot()];
         if(!class_exists('MAD4B_Universal_Media_Apply_V1',false)
             ||!is_callable(['MAD4B_Universal_Media_Apply_V1','adapters']))return $result;
         try{$rows=MAD4B_Universal_Media_Apply_V1::adapters();}catch(Throwable $e){return array_replace($result,['state'=>'router_observation_failed']);}
