@@ -12,10 +12,15 @@ class WP_Error {
 
 function sanitize_key( $value ) { return strtolower( preg_replace( '/[^a-z0-9_\-]/i', '', (string) $value ) ); }
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
-function current_user_can( $capability ) { return 'manage_options' === $capability; }
+$GLOBALS['fixture_admin'] = true;
+$GLOBALS['fixture_user'] = 1;
+function current_user_can( $capability ) { return $GLOBALS['fixture_admin'] && 'manage_options' === $capability; }
+function rest_url( $path ) { return 'https://staging.client.test/wp-json/' . $path; }
+class WP_REST_Server { const CREATABLE = 'POST'; const READABLE = 'GET'; }
+function register_rest_route( $namespace, $route, $definition ) { $GLOBALS['fixture_routes'][$namespace.$route] = $definition; }
 function admin_url( $path = '' ) { return 'https://staging.client.test/wp-admin/' . ltrim( (string) $path, '/' ); }
 function add_action( $hook, $callback = null, $priority = 10, $accepted_args = 1 ) {}
-function get_current_user_id() { return 1; }
+function get_current_user_id() { return $GLOBALS['fixture_user']; }
 class MAD4B_SCP_Site_Profile {
     public static $enrolled = true;
     public static function user_is_enrolled($id) { return self::$enrolled && $id === 1; }
@@ -24,6 +29,7 @@ class MAD4B_SCP_AI_Approval {
     const ABILITY = 'mad4b/approval-ai-decide';
     public static $allowed = true;
     public static $calls = 0;
+    public static function dashboard_projection() { return array('read_only'=>true); }
     public static function delegation_status($ability,$input) {
         self::$calls++;
         if ($ability !== self::ABILITY) throw new RuntimeException('Wrong decision ability');
@@ -34,7 +40,8 @@ class MAD4B_SCP_AI_Approval {
 
 class MAD4B_SCP_Adapter_Base {
     protected function schema( $properties, $required = array() ) { return array( 'type' => 'object', 'properties' => $properties, 'required' => $required ); }
-    protected function add_ability() {}
+    public $registered = array();
+    protected function add_ability($name, $label, $method, $permission, $schema) { $this->registered[$name] = array('method'=>$method,'permission'=>$permission,'schema'=>$schema); }
 }
 
 class MAD4B_SCP_Approval_Tickets {
@@ -62,6 +69,11 @@ class MAD4B_SCP_Servers {
     public static function provider_for_ability( $server, $ability ) {
         return 'mad4b-write' === $server && 'elementor/update-widget-settings' === $ability ? 'elementor' : null;
     }
+}
+
+class MAD4B_SCP_Original305_Incident_Review {
+    public static $projection = array();
+    public static function status() { return self::$projection; }
 }
 
 class MAD4B_SCP_Staging_Write_Authority {
@@ -199,4 +211,56 @@ mad4b_handoff_assert(!$incident['eligible_at_observation'] && $incident['indepen
 MAD4B_SCP_Site_Profile::$enrolled=false;
 mad4b_handoff_assert(is_wp_error(MAD4B_SCP_Approval_Handoff_Adapter::ai_preflight($preflight_input)), 'Unenrolled caller must be denied.');
 
+// Shared REST/MCP route and permission boundary. No real ticket decision.
+MAD4B_SCP_Site_Profile::$enrolled=true;
+$adapter->register_abilities();
+MAD4B_SCP_Approval_Handoff_Adapter::register_remote_routes();
+foreach (array('mad4b/approval-ai-preflight'=>'/approval-handoff/ai/preflight','mad4b/approval-remote-status'=>'/approval-handoff/status') as $ability=>$route) {
+    $a=$adapter->registered[$ability];
+    $r=$GLOBALS['fixture_routes']['mad4b-central/v1'.$route];
+    mad4b_handoff_assert(in_array($ability,$names['read'],true) && !in_array($ability,$names['admin'],true),'Read-only ability classification changed.');
+    mad4b_handoff_assert($a['permission']===$r['permission_callback'] && $a['method']===$r['callback'][1],'REST/MCP permission or handler drift.');
+    $GLOBALS['fixture_user']=0;
+    mad4b_handoff_assert(!call_user_func($a['permission']),'Anonymous request must be denied.');
+    $GLOBALS['fixture_user']=1;$GLOBALS['fixture_admin']=false;
+    mad4b_handoff_assert(!call_user_func($r['permission_callback']),'Nonadministrator must be denied.');
+    $GLOBALS['fixture_admin']=true;MAD4B_SCP_Site_Profile::$enrolled=false;
+    mad4b_handoff_assert(!call_user_func($a['permission']),'Unenrolled admin must be denied.');
+    MAD4B_SCP_Site_Profile::$enrolled=true;
+    mad4b_handoff_assert(call_user_func($r['permission_callback']),'Enrolled administrator may inspect.');
+}
+mad4b_handoff_assert(!isset($adapter->registered[MAD4B_SCP_AI_Approval::ABILITY]),'Handoff must not register the original mutating decision.');
+MAD4B_SCP_Approval_Tickets::$ticket=$before_ticket;
+$calls=MAD4B_SCP_AI_Approval::$calls;
+$bad=$preflight_input;unset($bad['expected_payload_sha256']);
+$extra=$preflight_input;$extra['authorizing']=true;
+$invalid_digest=$preflight_input;$invalid_digest['expected_classification_sha256']='bad';
+foreach(array($bad,$extra,$invalid_digest) as $invalid) {
+    $r=MAD4B_SCP_Approval_Handoff_Adapter::ai_preflight($invalid);
+    mad4b_handoff_assert(is_wp_error($r) && $r->get_error_code()==='mad4b_ai_preflight_invalid','Malformed input must fail before delegation lookup.');
+}
+mad4b_handoff_assert(MAD4B_SCP_AI_Approval::$calls===$calls,'Invalid input reached decision delegation.');
+MAD4B_SCP_Approval_Tickets::$ticket['provider']='mad4b-original305-incident';
+$r=MAD4B_SCP_Approval_Handoff_Adapter::ai_preflight($preflight_input);
+mad4b_handoff_assert($r['independent_incident_review_required'] && !$r['eligible_at_observation'] && MAD4B_SCP_AI_Approval::$calls===$calls,'Incident provider alias must also remain independent.');
+MAD4B_SCP_Approval_Decision_Admin::$candidate['profile_ready']=true;
+$observations=array(
+    array(array(),'ORIGINAL305_OBSERVATION_UNAVAILABLE',null),
+    array(array('observation'=>array('fresh'=>true,'legacy_hold_present'=>true)),'ORIGINAL305_INDEPENDENT_INCIDENT_REVIEW_REQUIRED',true),
+    array(array('observation'=>array('fresh'=>true,'legacy_hold_present'=>false,'signed_readiness_admitted'=>true)),'ORIGINAL305_SIGNED_READINESS_NOT_OBSERVED',false),
+    array(array('observation'=>array('fresh'=>true,'legacy_hold_present'=>false,'signed_readiness_admitted'=>true),'wordpress_original_signed_readiness_admitted'=>true),'',false)
+);
+foreach($observations as $case) {
+    MAD4B_SCP_Original305_Incident_Review::$projection=$case[0];
+    $r=MAD4B_SCP_Approval_Handoff_Adapter::remote_status();
+    mad4b_handoff_assert($r['original305']['hold_present']===$case[2],'Unknown HOLD state must not collapse to false.');
+    mad4b_handoff_assert($case[1]==='' ? empty($r['blockers']) : in_array($case[1],$r['blockers'],true),'Original305 status blocker mismatch.');
+    foreach(array('authorizing','mutation_performed','decision_exposed','signature_issued','execution_authorized') as $key)
+        mad4b_handoff_assert($r[$key]===false,'Status must remain non-authorizing: '.$key);
+}
+MAD4B_SCP_Approval_Decision_Admin::$candidate['environment']='production';
+$r=MAD4B_SCP_Approval_Handoff_Adapter::remote_status();
+mad4b_handoff_assert(in_array('ENVIRONMENT_SPECIFIC_AUTHORITY_REVIEW_REQUIRED',$r['blockers'],true) && !$r['execution_authorized'],'Production may not inherit Staging authority.');
+MAD4B_SCP_Site_Profile::$enrolled=false;
+mad4b_handoff_assert(is_wp_error(MAD4B_SCP_Approval_Handoff_Adapter::remote_status()),'Remote status must enforce enrolled administrator.');
 echo "mad4b.approval-handoff.runtime.v1: PASS\n";
