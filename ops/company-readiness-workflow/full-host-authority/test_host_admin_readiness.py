@@ -18,6 +18,25 @@ class ReadinessTests(unittest.TestCase):
             self.assertEqual(row["mad4b_role_state"],"NOT_VERIFIED")
             self.assertIn("ORIGINAL_PRINCIPAL_BINDING_NOT_VERIFIED",row["blockers"])
             self.assertFalse(row["role_assignment_changed"])
+    def test_native_account_and_agent_binding_are_separate(self):
+        result=review(self.observation(),role_catalog())
+        for row in result["accounts"]:
+            native=row["native_account_review"]
+            agent=row["mad4b_agent_binding_review"]
+            self.assertEqual(native["state"],"ADMIN_RULE_OBSERVED")
+            self.assertEqual(native["blockers"],[])
+            self.assertFalse(native["caller_authenticated"])
+            self.assertFalse(native["operation_authorized"])
+            self.assertEqual(agent["state"],"NOT_VERIFIED")
+            self.assertIn("ORIGINAL_PRINCIPAL_BINDING_NOT_VERIFIED",agent["blockers"])
+            self.assertFalse(agent["operation_authorized"])
+    def test_unprivileged_account_not_promoted_by_review(self):
+        result=review(observe(["ordinary"],lambda n:SimpleNamespace(pw_uid=1000,pw_shell="/bin/bash"),
+            lambda *a,**k:SimpleNamespace(returncode=0,stdout="(root) /usr/bin/id")),role_catalog())
+        native=result["accounts"][0]["native_account_review"]
+        self.assertEqual(native["state"],"ADMIN_RULE_NOT_OBSERVED")
+        self.assertIn("FULL_LINUX_ADMIN_RULE_NOT_OBSERVED",native["blockers"])
+        self.assertFalse(native["operation_authorized"])
     def test_missing_account(self):
         def missing(name):
             raise KeyError(name)

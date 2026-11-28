@@ -30,11 +30,24 @@ def review(observation, catalog):
             blockers.append("LOCAL_ACCOUNT_NOT_FOUND")
         elif observed not in ("UID_ZERO", "FULL_SUDO_RULE_OBSERVED"):
             blockers.append("FULL_LINUX_ADMIN_RULE_NOT_OBSERVED")
-        blockers.extend(("ORIGINAL_PRINCIPAL_BINDING_NOT_VERIFIED",
-                         "ORIGINAL_RBAC_MANAGEMENT_PROVIDER_NOT_VERIFIED",
-                         "INDEPENDENT_ROLE_HISTORY_NOT_VERIFIED"))
+        native_account_blockers = list(blockers)
+        agent_binding_blockers = ["ORIGINAL_PRINCIPAL_BINDING_NOT_VERIFIED",
+                                  "ORIGINAL_RBAC_MANAGEMENT_PROVIDER_NOT_VERIFIED",
+                                  "INDEPENDENT_ROLE_HISTORY_NOT_VERIFIED"]
+        # An observed account permission is not proof of the current caller.
+        # Separate native account diagnostics from autonomous principal readiness.
+        blockers.extend(agent_binding_blockers)
         rows.append({"account": row["account"], "account_present": present,
                      "linux_admin_observation": observed,
+                     "native_account_review": {
+                         "state": "ADMIN_RULE_OBSERVED" if not native_account_blockers else "ADMIN_RULE_NOT_OBSERVED",
+                         "blockers": native_account_blockers,
+                         "caller_authenticated": False,
+                         "operation_authorized": False},
+                     "mad4b_agent_binding_review": {
+                         "state": "NOT_VERIFIED",
+                         "blockers": agent_binding_blockers,
+                         "operation_authorized": False},
                      "mad4b_role_state": "NOT_VERIFIED",
                      "blockers": blockers, "role_assignment_changed": False})
     return {"contract": "mad4b.local-admin-rbac-readiness.v1",

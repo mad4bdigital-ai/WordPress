@@ -109,3 +109,27 @@ but no host RBAC assignment or principal registration operation. The
 existing readback helpers cannot issue these records. This is a provider
 commissioning dependency, not an account-permission or sudo issue.
 No source-only test or Linux account observation satisfies it.
+
+### User-inherited authority: native session versus autonomous agent
+
+A verified native WordPress user session is the default principal model for
+supported WordPress operations (delegated_user in the existing Control Plane
+delegation mode). Native object permissions, exact site binding, existing
+transport restrictions and release-specific safeguards remain in force.
+A caller-supplied user ID or an independently authenticated agent is not a
+native session. A WordPress administrator is not a Linux administrator.
+
+For direct host administration, Linux authenticates the session and enforces
+the executing identity's actual OS permissions, including command-specific
+sudo restrictions. Account inventory and a UID-zero service process alone
+do not prove delegation from a human operator. Host RBAC readiness describes
+the independent MAD4B principal/provider path, not an extra Linux login
+requirement. Its diagnostic output now separates native account evidence
+from MAD4B agent binding evidence; legacy blockers remain compatible.
+
+An unattended worker or a remote API must have its own verified execution
+context and scoped authority. Do not convert the local UID, a catalog entry,
+or a readiness report into a remote execution grant. Host source publication
+keeps its existing exact scope, immutable source, preimage, backup, rollback,
+audit and admission checks. No live policy, catalog or protected executor is
+changed by this read-only review.
