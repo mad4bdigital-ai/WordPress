@@ -22,6 +22,17 @@ $GLOBALS['files']=[];$items=[];
 try{
  foreach(range(11,14) as $id){$p=tempnam(sys_get_temp_dir(),'mad4b-assoc-');file_put_contents($p,(string)$id);$GLOBALS['files'][$id]=$p;$items[]=['attachment_id'=>$id,'sha256'=>hash_file('sha256',$p)];}
  $old=['old'=>true];
+ MAD4B_SCP_Host_Agent_Bridge::$active=false;
+ $GLOBALS['rows']=[];$GLOBALS['wrote']=false;$GLOBALS['break_readback']=false;
+ $r=$c::preflight(7);
+ check(is_array($r)&&$r['association_state']==='empty'&&$r['expected_state_sha256']===$c::state_sha256(7),'native read without legacy bridge');
+ check(!$r['execution_authorized']&&$r['signed_request_required']&&!$r['write_executed']&&!$GLOBALS['wrote'],'read never grants signed mutation');
+ $GLOBALS['rows']=[$old];$r=$c::preflight(7);
+ check($r['association_state']==='existing_association_unverified'&&$r['expected_state_sha256']===$c::state_sha256(7),'exact existing unverified preimage');
+ $GLOBALS['rows']=[$old,$old];$r=$c::preflight(7);
+ check($r instanceof WP_Error&&$r->code==='mad4b_media_associate_preimage_invalid','duplicate preimage refused before dispatch');
+ $r=$c::preflight(999);check($r instanceof WP_Error,'wrong post refused');
+ MAD4B_SCP_Host_Agent_Bridge::$active=true;
  foreach([
  ['new success',[],false,false,false,true,null],
  ['existing success',[$old],false,false,false,true,null],

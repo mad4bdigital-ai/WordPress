@@ -798,7 +798,14 @@ final class MAD4B_Universal_Media_Apply_V1 {
   }
   if($adapter==='tour_association') {
    if(!class_exists('MAD4B_Tour_Media_Association_V1',false))return self::err('mad4b_unified_media_tour_adapter_not_installed');
-   if($action==='preflight')return ['status'=>'supported','write_executed'=>false,'target'=>$check['target'],'adapter'=>$adapter];
+   if($action==='preflight'){
+    if(!is_callable(['MAD4B_Tour_Media_Association_V1','preflight']))return self::err('mad4b_unified_media_tour_preflight_provider_unavailable');
+    $state=MAD4B_Tour_Media_Association_V1::preflight($id);
+    if(is_wp_error($state))return $state;
+    return ['status'=>'association_state_observed','write_executed'=>false,'target'=>$check['target'],
+      'adapter'=>$adapter,'preflight'=>$state,'signed_transport_binding_observed'=>$check['signed_write_supported'],
+      'execution_authorized'=>false];
+   }
    if((int)($payload['canonical_post_id']??0)!==$id||($payload['action']??'')!==$action)return self::err('mad4b_unified_media_payload_target_mismatch');
    if(!class_exists('MAD4B_SCP_Host_Agent_Bridge',false)||!MAD4B_SCP_Host_Agent_Bridge::active())return self::err('mad4b_unified_media_signed_host_required');
    return MAD4B_Tour_Media_Association_V1::execute($payload);

@@ -51,6 +51,24 @@ final class MAD4B_Tour_Media_Association_V1 {
         }
         return array_keys($ids);
     }
+    /** Read the canonical association state without manufacturing a signed actor. */
+    public static function preflight(int $id){
+        $site=self::status();
+        if(!$site||$id<1||get_post_type($id)!=='tours-and-activities'||get_post_status($id)!=='publish')return self::error('mad4b_media_associate_site_tour_mismatch');
+        $family=self::family($id);$source=(string)apply_filters('wpml_default_language','en');
+        if(!$family||($family[$source]??0)!==$id)return self::error('mad4b_media_associate_not_canonical');
+        $rows=get_post_meta($id,self::SLOT,false);
+        if(!is_array($rows)||count($rows)>1||(count($rows)===1&&(!is_array($rows[0])||!$rows[0])))return self::error('mad4b_media_associate_preimage_invalid');
+        $hash=hash('sha256',wp_json_encode($rows[0]??null,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+        $verified=$rows?self::verified_ids($id,$family):[];
+        if(get_post_meta($id,self::SLOT,false)!==$rows||self::family($id)!==$family)return self::error('mad4b_media_associate_state_drift');
+        $state=!$rows?'empty':($verified?'verified_existing_association':'existing_association_unverified');
+        return ['contract'=>self::CONTRACT,'status'=>'association_state_observed','association_state'=>$state,
+            'site_uuid'=>$site['site_uuid'],'canonical_post_id'=>$id,'wpml_family'=>$family,
+            'expected_state_sha256'=>$hash,'verified_attachment_count'=>count($verified),
+            'observation_only'=>true,'signed_request_required'=>true,'execution_authorized'=>false,
+            'write_executed'=>false,'rights_verified'=>false];
+    }
     public static function execute(array $body){
         if(!class_exists('MAD4B_SCP_Host_Agent_Bridge',false)||!MAD4B_SCP_Host_Agent_Bridge::active())return self::error('mad4b_media_associate_signed_host_required');
         $keys=array_keys($body);sort($keys);
