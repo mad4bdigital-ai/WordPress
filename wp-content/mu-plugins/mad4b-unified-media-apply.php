@@ -146,6 +146,8 @@ final class MAD4B_Licensed_Media_Source_V1 {
     ||(int)($receipt['expires_at']??0)<=time()
     ||!hash_equals((string)$actor['site_uuid'],(string)($receipt['site_uuid']??''))
     ||!hash_equals((string)$actor['agent_public_id'],(string)($receipt['agent_public_id']??''))
+    ||($receipt['contract']??'')!==self::CONTRACT
+    ||!hash_equals(substr($key,strlen(self::REVIEW_PREFIX)),(string)($receipt['scope_sha256']??''))
     ||!hash_equals((string)$asset['sha256'],(string)($receipt['asset_sha256']??'')))
    return self::err('fresh_signed_source_review_required');
   if(!class_exists('MAD4B_Media_Attribution_Registry_V1',false)
@@ -156,7 +158,7 @@ final class MAD4B_Licensed_Media_Source_V1 {
   $created=0;$created_es=0;$raw_path='';$credit_key='licensed_'.substr($asset['sha256'],0,16);
   $oldcredit=null;$credit_changed=false;$result=null;
   try {
-   if(get_option($key,[])!==$receipt)throw new RuntimeException('approval_used_or_changed');
+   if(get_option($key,[])!==$receipt||(int)($receipt['expires_at']??0)<=time())throw new RuntimeException('approval_used_or_changed');
    $oldcredit=MAD4B_Media_Attribution_Registry_V1::credit_record($credit_key);
    if($oldcredit && ((string)$oldcredit['source_sha256']!==$asset['sha256']
      ||(string)$oldcredit['author']!==$asset['author']))throw new RuntimeException('existing_rights_credit_conflict');
@@ -478,6 +480,19 @@ final class MAD4B_Universal_Media_Apply_V1 {
   return ['status'=>'review_approved_signed','approval_sha256'=>$approved['approval_sha256'],
    'agent_public_id'=>$actor['agent_public_id'],'expires_at'=>$approved['expires_at'],'write_executed'=>false];
  }
+ /** Confirm the bytes actually being uploaded, not only the preflight path. */
+ private static function reviewed_asset_bytes_match($bytes,string $sha):bool {
+  return is_string($bytes)&&preg_match('/^[a-f0-9]{64}$/D',$sha)===1
+   &&hash_equals($sha,hash('sha256',$bytes));
+ }
+ private static function term_review_matches(array $approved,array $asset,array $actor,string $key):bool {
+  return ($approved['contract']??'')==='mad4b.media.reviewed-asset.v1'
+   &&($approved['status']??'')==='approved'&&(int)($approved['expires_at']??0)>time()
+   &&hash_equals((string)($approved['agent_public_id']??''),(string)$actor['agent_public_id'])
+   &&hash_equals((string)($approved['site_uuid']??''),(string)$actor['site_uuid'])
+   &&hash_equals((string)($approved['asset_sha256']??''),(string)$asset['sha256'])
+   &&hash_equals((string)($approved['asset_contract_sha256']??''),substr($key,strlen(self::REVIEW_OPTION)));
+ }
  private static function apply_term(array $asset,array $target):array|WP_Error {
   if((int)($asset['term_id']??0)!==$target['id']||($asset['taxonomy']??'')!==$target['type'])
    return self::err('mad4b_media_apply_target_mismatch');
@@ -485,10 +500,7 @@ final class MAD4B_Universal_Media_Apply_V1 {
   if(is_wp_error($validation))return $validation;
   $actor=self::signed_ai();if(is_wp_error($actor))return $actor;
   $key=self::approval_key($asset);$approved=get_option($key,[]);
-  if(!is_array($approved)||($approved['status']??'')!=='approved'||(int)($approved['expires_at']??0)<=time()
-     ||!hash_equals((string)($approved['agent_public_id']??''),(string)$actor['agent_public_id'])
-     ||!hash_equals((string)($approved['site_uuid']??''),(string)$actor['site_uuid'])
-     ||!hash_equals((string)($approved['asset_sha256']??''),(string)$asset['sha256']))
+  if(!is_array($approved)||!self::term_review_matches($approved,$asset,$actor,$key))
    return self::err('mad4b_media_apply_approved_review_missing');
   if(!class_exists('MAD4B_Media_Attribution_Registry_V1',false))
    return self::err('mad4b_media_attribution_registry_missing');
@@ -504,6 +516,7 @@ final class MAD4B_Universal_Media_Apply_V1 {
   $created=0;$upload_path='';$changed=[];$credits_before=null;$credit_key='';
   $credits_updated=false;$result=null;
   try{
+   if(get_option($key,[])!==$approved||!self::term_review_matches($approved,$asset,$actor,$key))throw new Exception('approval_used_or_changed');
    $attachment_ids=get_posts(['post_type'=>'attachment','post_status'=>'inherit','posts_per_page'=>3,'fields'=>'ids',
     'meta_query'=>[['key'=>'_mad4b_verified_source_sha256','value'=>$asset['sha256']]],'suppress_filters'=>true]);
    $aid=0;
@@ -511,7 +524,7 @@ final class MAD4B_Universal_Media_Apply_V1 {
     if(is_file((string)$f)&&hash_equals($asset['sha256'],hash_file('sha256',$f))){$aid=(int)$candidate;break;}}
    if(!$aid){
     $bytes=file_get_contents($validation['source_file']);
-    if(!is_string($bytes))throw new Exception('asset_read_failed');
+    if(!self::reviewed_asset_bytes_match($bytes,$asset['sha256']))throw new Exception('asset_read_or_digest_failed');
     $file=wp_upload_bits(sanitize_file_name($asset['subject']).'-licensed-'.substr($asset['sha256'],0,12).'.jpg',null,$bytes);
     if(!empty($file['error']))throw new Exception('media_upload_failed');
     $upload_path=$file['file'];
@@ -530,7 +543,9 @@ final class MAD4B_Universal_Media_Apply_V1 {
     update_post_meta($aid,'_mad4b_creator',$asset['author']);
    }
    $url=wp_get_attachment_url($aid);
-   if(!is_string($url)||!str_starts_with($url,home_url('/'))||!is_file((string)get_attached_file($aid)))
+   $attached_file=get_attached_file($aid);
+   if(!is_string($url)||!str_starts_with($url,home_url('/'))||!is_file((string)$attached_file)
+      ||!hash_equals($asset['sha256'],(string)hash_file('sha256',$attached_file)))
      throw new Exception('attachment_readback_invalid');
    foreach($ids as $tid){
     if((string)get_term_meta($tid,'featured_image',true)!==$previous[$tid])throw new Exception('concurrent_term_change');
