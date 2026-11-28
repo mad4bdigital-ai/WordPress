@@ -78,6 +78,23 @@ try{
    throw new Exception('missing_managed_profile_denial_'.$flag);
   MAD4B_SCP_Site_Profile::$$flag=true;
  }
+ // GitHub source identity does not substitute for the installed admission provider.
+ $p=$check('remote_verified_without_preflight_denied',$input,false);
+ if(!in_array('signed_source_reconciliation_preflight_required',$p['blockers'],true))
+  throw new Exception('missing_source_preflight_blocker');
+ // Test double for the admission boundary only, never a real signed proof.
+ // The provider is absent above; here model an exact-source eligible response.
+ class MAD4B_Release_Source_Admission {
+  public static $admitted_source='';
+  public static function check($source){
+   return ['preflight_ready'=>self::$admitted_source!==''&&hash_equals(self::$admitted_source,$source)];
+  }
+ }
+ MAD4B_Release_Source_Admission::$admitted_source=str_repeat('9',40);
+ $p=$check('preflight_for_other_commit_denied',$input,false);
+ if(!in_array('signed_source_reconciliation_preflight_required',$p['blockers'],true))
+  throw new Exception('other_commit_admission_accepted');
+ MAD4B_Release_Source_Admission::$admitted_source=$sha;
  $plan=$check('remote_verified_staging_exact_match',$input,true);
  $unauthorized=MAD4B_SCP_Self_Update::upload_apply(array_merge($input,[
   'expected_plan_sha256'=>$plan['plan_sha256'],

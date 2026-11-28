@@ -11,6 +11,15 @@ on:
       - 'wp-content/plugins/mad4b-company-portfolio-manager/tests/company-authority-mode-assessment.php'
       - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-compatibility-certification.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/provider-compatibility-engine-contract.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/fluent-native-abilities-lifecycle-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/readiness-event-observation-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/provider-readiness-owned-catalog-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/native-host-source-legacy-review-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/qa27-candidate-upload-plan-rc118-runtime.php'
       - '.github/workflows/mad4b-company-reconcile-host-observer.yml'
       - 'docs/runtime/company-reconcile-inventory-safe-windows-20261117.md'
   workflow_dispatch:
@@ -50,3 +59,14 @@ jobs:
           php -l wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-compatibility-certification.php
           php wp-content/plugins/mad4b-company-portfolio-manager/tests/company-authority-mode-assessment.php
           php wp-content/plugins/mad4b-site-control-plane/tests/provider-compatibility-engine-contract.php
+      - name: Bootstrap successor focused regressions (CI only)
+        run: |
+          php wp-content/plugins/mad4b-site-control-plane/tests/fluent-native-abilities-lifecycle-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/readiness-event-observation-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/provider-readiness-owned-catalog-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/native-host-source-legacy-review-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/original305-independent-review-boundary.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/original305-read-provider-runtime.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/qa27-candidate-upload-plan-rc118-runtime.php
+          python3 wp-content/plugins/mad4b-site-control-plane/tests/release-candidate-identity-contract.py
