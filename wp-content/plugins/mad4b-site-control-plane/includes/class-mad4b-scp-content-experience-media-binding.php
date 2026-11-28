@@ -60,6 +60,18 @@ final class MAD4B_SCP_Content_Experience_Media_Binding {
 		$profile = MAD4B_SCP_Content_Experience_Profiles::profile( $slug );
 		if ( is_wp_error( $profile ) ) return $profile;
 		if ( empty( $profile['enabled'] ) ) return new WP_Error( 'mad4b_content_experience_media_binding_profile_disabled', 'Media binding requires an enabled Content Experience profile.' );
+		// Optional existing-post context for a partial update. This remains a
+		// planner; the original update plan/apply boundary owns authorization.
+		$post = null;
+		if ( array_key_exists( 'post_id', $input ) || array_key_exists( 'expected_modified_gmt', $input ) ) {
+			$id = $input['post_id'] ?? null;
+			$expected = $input['expected_modified_gmt'] ?? null;
+			if ( ! is_int( $id ) || $id < 1 || ! is_string( $expected ) || '' === $expected ) return new WP_Error( 'mad4b_media_binding_update_identity_required', 'Existing-post binding requires an exact post ID and modification time.' );
+			$post = get_post( $id );
+			if ( ! $post || (string) $post->post_type !== (string) $profile['post_type'] || ! current_user_can( 'read_post', $id ) || ! current_user_can( 'edit_post', $id ) ) return new WP_Error( 'mad4b_media_binding_update_target_denied', 'Target does not belong to the profile or is not accessible for editing.' );
+			if ( ! hash_equals( (string) $post->post_modified_gmt, $expected ) ) return new WP_Error( 'mad4b_media_binding_update_target_drift', 'Target changed since readback.' );
+		}
+
 		$manifest_sha256 = isset( $input['manifest_sha256'] ) ? strtolower( trim( (string) $input['manifest_sha256'] ) ) : '';
 		$manifest_item_count = isset( $input['manifest_item_count'] ) ? (int) $input['manifest_item_count'] : 0;
 		$manifest_receipt = null;
@@ -169,11 +181,24 @@ final class MAD4B_SCP_Content_Experience_Media_Binding {
 		}
 		$usage_guard = MAD4B_SCP_Content_Experience_Media::validate_usage_bindings( $specs, $storage_projection );
 		if ( is_wp_error( $usage_guard ) ) return $usage_guard;
-		$remote_state = MAD4B_SCP_Remote_Media_Rights::state_evidence( $featured_id, $specs, $storage_projection );
+		$effective_meta = $storage_projection;
+		$effective_featured = $featured_id;
+		if ( $post ) {
+			$effective_meta = MAD4B_SCP_Content_Experience_Media::effective_meta_state( (int) $post->ID, $specs, $storage_projection );
+			if ( is_wp_error( $effective_meta ) ) return $effective_meta;
+			if ( ! $featured_id ) $effective_featured = (int) get_post_thumbnail_id( $post->ID );
+		}
+		$remote_state = MAD4B_SCP_Remote_Media_Rights::state_evidence( $effective_featured, $specs, $effective_meta );
 		if ( is_wp_error( $remote_state ) ) return $remote_state;
 
 		$binding_state_sha256 = self::state_sha256( $profile, $featured_id, $storage_projection, $manifest_sha256 );
 		$fragment = array();
+		if ( $post ) {
+			$current = get_post( $post->ID );
+			if ( ! $current || (string) $current->post_type !== (string) $profile['post_type'] || ! hash_equals( $expected, (string) $current->post_modified_gmt ) ) return new WP_Error( 'mad4b_media_binding_update_target_drift', 'Target changed while building the binding plan.' );
+			$fragment['post_id'] = (int) $post->ID;
+			$fragment['expected_modified_gmt'] = $expected;
+		}
 		if ( $featured_id > 0 ) $fragment['featured_media_id'] = $featured_id;
 		if ( $meta ) $fragment['meta'] = $meta;
 		$fragment['expected_remote_media_state_sha256'] = (string) $remote_state['remote_state_sha256'];

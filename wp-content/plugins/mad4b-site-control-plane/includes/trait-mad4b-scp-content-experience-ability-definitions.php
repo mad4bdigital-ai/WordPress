@@ -432,6 +432,8 @@ trait MAD4B_SCP_Content_Experience_Ability_Definitions {
 				'name' => self::MEDIA_BINDING_PLAN_ABILITY, 'label' => 'Plan Content Experience Media Binding', 'callback' => array( __CLASS__, 'media_binding_plan' ), 'permission' => $read,
 				'schema' => self::schema( array(
 					'profile_slug' => array( 'type' => 'string', 'minLength' => 2, 'maxLength' => 48 ),
+					'post_id' => array( 'type' => 'integer', 'minimum' => 1 ),
+					'expected_modified_gmt' => array( 'type' => 'string', 'minLength' => 19, 'maxLength' => 19 ),
 					'manifest_sha256' => self::sha_schema(),
 					'manifest_item_count' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 50 ),
 					'items' => array(
