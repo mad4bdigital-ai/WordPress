@@ -259,3 +259,91 @@ def status()->dict:
     except HostSourceDenied as exc:
         return {'state':'HOLD__'+str(exc),'owner_count':0,
                 'publication_authorized':False}
+
+
+# V2 standing ownership REVIEW. Not a catalog accepted by V1 or a signed
+# publisher. Keep the proposed owner claims independent of a release commit.
+PROVISIONING_BIN=Path('/opt/mad4b-company-provisioning/bin')
+OWNERSHIP_REVIEW='mad4b.native-host-standing-owner-review.v2'
+RELEASE_REVIEW='mad4b.native-host-standing-release-review.v2'
+COORDINATED_REVIEW='mad4b.company-reconcile-coordinated-release-review.v1'
+
+def proposed_provisioning_owner(catalog, evidence, *, owner_id, scope):
+    catalog_data_validate(catalog)
+    if (not isinstance(evidence,dict) or evidence.get('contract')!=COORDINATED_REVIEW
+        or evidence.get('read_only') is not True or evidence.get('publication_authorized') is not False
+        or evidence.get('execution_authorized') is not False or evidence.get('mutation_performed') is not False
+        or evidence.get('review_sha256')!=digest(canon({k:v for k,v in evidence.items() if k!='review_sha256'}))):
+        deny('HOST_STANDING_REVIEW_EVIDENCE_INVALID')
+    if not isinstance(owner_id,str) or not ID.fullmatch(owner_id) or owner_id in catalog['owners']:
+        deny('HOST_STANDING_OWNER_ID_COLLISION_OR_INVALID')
+    if not isinstance(scope,str) or scope not in {o['scope'] for o in catalog['owners'].values()}:
+        deny('HOST_STANDING_OWNER_SCOPE_INVALID')
+    catalog_sha=digest(canon(catalog))
+    if evidence.get('owner_catalog_sha256')!=catalog_sha:
+        # Historical review records the original on-disk byte digest.
+        # Accept that form only against the actual pinned catalog.
+        root_owned(CATALOG,file=True)
+        raw=CATALOG.read_bytes()
+        if len(raw)>100000 or json.loads(raw)!=catalog or digest(raw)!=evidence.get('owner_catalog_sha256'):
+            deny('HOST_STANDING_ORIGINAL_CATALOG_DRIFT')
+    # The reviewed scheduler lock is reused, never a caller-selected lock.
+    lock='/run/lock/mad4b-central-wpcli-site.lock'
+    scheduler=evidence.get('scheduler_observation',{})
+    if scheduler.get('existing_lock')!=lock or scheduler.get('original_gate_retained') is not True:
+        deny('HOST_STANDING_SCHEDULER_REVIEW_REQUIRED')
+    rows=evidence.get('host_components')
+    if not isinstance(rows,list) or not 1<=len(rows)<=MAX_FILES:
+        deny('HOST_STANDING_REVIEW_MEMBERS_INVALID')
+    root_owned(PROVISIONING_BIN,file=False)
+    repo=Path(catalog['git_root'])
+    root_owned(repo,file=False)
+    claimed={str(Path(o['target_root'])/f['target']) for o in catalog['owners'].values() for f in o['file_claims']}
+    claims=[];seen=set()
+    for row in rows:
+        if not isinstance(row,dict):deny('HOST_STANDING_REVIEW_MEMBER_INVALID')
+        src=safe_relative(row.get('source'))
+        path=Path(row.get('live_path',''))
+        target=path.name
+        if (not src.startswith('ops/') or Path(src).suffix!='.py' or path!=PROVISIONING_BIN/target
+            or not re.fullmatch(r'[a-zA-Z0-9_-]+\.py',target) or target in seen or str(path) in claimed):
+            deny('HOST_STANDING_REVIEW_PATH_OR_CLAIM_INVALID')
+        root_owned(path,file=True)
+        if path.stat().st_size>MAX_BYTES:deny('HOST_STANDING_LIVE_FILE_TOO_LARGE')
+        current=digest(path.read_bytes())
+        if (current!=row.get('live_sha256')
+            or current!=digest(git_blob(repo,row.get('live_baseline_commit'),src))
+            or digest(git_blob(repo,evidence.get('source_commit'),src))!=row.get('candidate_sha256')):
+            deny('HOST_STANDING_REVIEW_PREIMAGE_OR_SOURCE_DRIFT')
+        compile(git_blob(repo,evidence['source_commit'],src),src,'exec',dont_inherit=True)
+        claims.append({'source':src,'target':target});seen.add(target)
+    proposal={'contract':OWNERSHIP_REVIEW,'owner_id':owner_id,'scope':scope,
+              'target_root':str(PROVISIONING_BIN),'git_root':str(repo),
+              'file_claims':sorted(claims,key=lambda r:r['target']),'locks':[lock],
+              'original_catalog_sha256':digest(canon(catalog)),
+              'independent_enrollment_required':True,'owner_enrolled':False,
+              'publication_authorized':False,'execution_authorized':False}
+    proposal['review_sha256']=digest(canon(proposal))
+    return proposal
+
+def standing_provisioning_release_review(catalog,proposal,evidence,commit):
+    # Re-derive the proposed identity from the original reviewed evidence.
+    # Neither a proposal nor a later release review enters the V1 publisher.
+    if not isinstance(proposal,dict) or proposal!=proposed_provisioning_owner(
+            catalog,evidence,owner_id=proposal.get('owner_id'),scope=proposal.get('scope')):
+        deny('HOST_STANDING_PROPOSAL_DRIFT')
+    repo=Path(catalog['git_root']);files=[]
+    for claim in proposal['file_claims']:
+        raw=git_blob(repo,commit,claim['source'])
+        compile(raw,claim['source'],'exec',dont_inherit=True)
+        live=PROVISIONING_BIN/claim['target']
+        root_owned(live,file=True)
+        before=digest(live.read_bytes())
+        files.append({**claim,'source_sha256':digest(raw),'expected_before_sha256':before,'changed':before!=digest(raw)})
+    plan={'contract':RELEASE_REVIEW,'owner_review_sha256':proposal['review_sha256'],
+          'owner_id':proposal['owner_id'],'git_commit':commit,'files':files,
+          'original_catalog_sha256':proposal['original_catalog_sha256'],
+          'original_lock_paths':proposal['locks'],'owner_enrolled':False,
+          'publication_authorized':False,'execution_authorized':False}
+    plan['review_sha256']=digest(canon(plan))
+    return plan

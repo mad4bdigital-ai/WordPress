@@ -374,3 +374,54 @@ class LifecycleReview(unittest.TestCase):
         root,sha=self.router_fixture(effect='write')
         with self.assertRaisesRegex(ValueError,'DATABASE_ROUTER_MANIFEST_CONTRACT_INVALID'):
             components.component_catalog(self.catalog,sha,components.DATABASE_ROUTER_COMPONENT)
+
+    def standing_provisioning_fixture(self):
+        target=self.base/'provisioning-bin';target.mkdir()
+        patcher=patch.object(original,'PROVISIONING_BIN',target);patcher.start();self.addCleanup(patcher.stop)
+        source='ops/provisioning/fixture.py'
+        file=self.repo/source;file.parent.mkdir(parents=True)
+        file.write_text('# before\n');(target/'fixture.py').write_bytes(file.read_bytes())
+        def commit(message):
+            subprocess.run(['git','-C',str(self.repo),'add','.'],check=True)
+            subprocess.run(['git','-C',str(self.repo),'-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm',message],check=True)
+            return subprocess.check_output(['git','-C',str(self.repo),'rev-parse','HEAD'],text=True).strip()
+        base=commit('provisioning baseline')
+        file.write_text('# candidate\n');candidate=commit('provisioning candidate')
+        evidence={'contract':original.COORDINATED_REVIEW,'source_commit':candidate,
+            'owner_catalog_sha256':original.digest(original.canon(self.catalog)),
+            'read_only':True,'publication_authorized':False,'execution_authorized':False,'mutation_performed':False,
+            'scheduler_observation':{'existing_lock':'/run/lock/mad4b-central-wpcli-site.lock','original_gate_retained':True},
+            'host_components':[{'source':source,'live_path':str(target/'fixture.py'),'live_baseline_commit':base,
+                'live_sha256':original.digest((target/'fixture.py').read_bytes()),'candidate_sha256':original.digest(file.read_bytes())}]}
+        evidence['review_sha256']=original.digest(original.canon(evidence))
+        return target,file,commit,evidence
+    def test_standing_provisioning_proposal_reusable_across_heads(self):
+        target,file,commit,e=self.standing_provisioning_fixture()
+        p=original.proposed_provisioning_owner(self.catalog,e,owner_id='provisioning-fixture',scope='host:test-host')
+        a=original.standing_provisioning_release_review(self.catalog,p,e,e['source_commit'])
+        file.write_text('# next version\n');head=commit('next release')
+        b=original.standing_provisioning_release_review(self.catalog,p,e,head)
+        self.assertEqual(a['owner_review_sha256'],b['owner_review_sha256'])
+        self.assertNotEqual(a['review_sha256'],b['review_sha256'])
+        self.assertNotEqual(a['files'][0]['source_sha256'],b['files'][0]['source_sha256'])
+        self.assertFalse(b['owner_enrolled']);self.assertFalse(b['execution_authorized'])
+        self.assertNotIn('provisioning-fixture',self.catalog['owners'])
+        with self.assertRaises(original.HostSourceDenied):original.verify_host_plan_identity(b)
+        self.assertEqual((target/'fixture.py').read_text(),'# before\n')
+    def test_standing_provisioning_drift_and_unclaimed_path(self):
+        target,file,commit,e=self.standing_provisioning_fixture()
+        e['host_components'][0]['live_path']=str(self.target/'old.py')
+        e['review_sha256']=original.digest(original.canon({k:v for k,v in e.items() if k!='review_sha256'}))
+        with self.assertRaisesRegex(original.HostSourceDenied,'PATH_OR_CLAIM'):
+            original.proposed_provisioning_owner(self.catalog,e,owner_id='provisioning-fixture',scope='host:test-host')
+        e['host_components'][0]['live_path']=str(target/'fixture.py')
+        e['review_sha256']=original.digest(original.canon({k:v for k,v in e.items() if k!='review_sha256'}))
+        (target/'fixture.py').write_text('# unexpected\n')
+        with self.assertRaisesRegex(original.HostSourceDenied,'PREIMAGE_OR_SOURCE_DRIFT'):
+            original.proposed_provisioning_owner(self.catalog,e,owner_id='provisioning-fixture',scope='host:test-host')
+    def test_standing_provisioning_proposal_is_not_v1_catalog(self):
+        target,file,commit,e=self.standing_provisioning_fixture()
+        p=original.proposed_provisioning_owner(self.catalog,e,owner_id='provisioning-fixture',scope='host:test-host')
+        with self.assertRaises(original.HostSourceDenied):original.catalog_data_validate(p)
+        with self.assertRaisesRegex(original.HostSourceDenied,'OWNER_SCOPE'):
+            original.proposed_provisioning_owner(self.catalog,e,owner_id='provisioning-fixture',scope='host:other-host')
