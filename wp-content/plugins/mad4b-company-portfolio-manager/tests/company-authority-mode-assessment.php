@@ -84,6 +84,27 @@ function wp_is_uuid($s){return (bool)preg_match('/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-
 function is_wp_error($r){return $r instanceof WP_Error;}
 $GLOBALS['fixture_operation_target']=$remote+['company_id'=>'example'];
 require dirname(__DIR__).'/includes/class-mad4b-company-reconcile-operation-readiness.php';
+$reader=MAD4B_Company_Reconcile_Operation_Readiness_V1::class;
+foreach(['local','development','staging','production'] as $env){
+ $targetProvider=['environment'=>$env,'site_uuid'=>'11111111-1111-4111-8111-111111111111',
+  'canonical_origin'=>'https://'.$env.'.example.org','identity_evidence'=>['profile_digest'=>str_repeat('a',64)]];
+ $scope=['contract'=>'mad4b.provider-observation-scope.v1','state'=>'EXACT_PROFILE_OBSERVED',
+  'environment'=>$env,'site_uuid'=>$targetProvider['site_uuid'],'canonical_origin'=>$targetProvider['canonical_origin'],
+  'profile_digest'=>str_repeat('a',64),'read_only'=>true,'authorizing'=>false,'mutation_performed'=>false];
+ $inv=['contract'=>'mad4b.provider-compatibility-certification.v1','read_only'=>true,'authorizing'=>false,
+  'observation_scope'=>$scope,'catalog_digest'=>str_repeat('b',64),'provider_count'=>1,
+  'providers'=>['example'=>['provider_id'=>'example','available'=>true,'compatibility_state'=>'compatible_unattested','exact_runtime_certified'=>false]]];
+ $projection=$reader::provider_evidence_projection($targetProvider,$inv);
+ ck($projection['state']==='EXACT_TARGET_PROVIDER_INVENTORY_OBSERVED'&&$projection['provider_count']===1,'provider inventory correlates '.$env);
+ ck(!$projection['certification_issued']&&!$projection['execution_authorized']&&$projection['providers'][0]['next_action']==='REVIEW_ORIGINAL_PROVIDER_COMPATIBILITY','advisory remediation only');
+ foreach(['environment'=>'unknown','canonical_origin'=>'https://other.example.org','site_uuid'=>'other','profile_digest'=>str_repeat('c',64),'authorizing'=>true] as $key=>$value){
+  $bad=array_replace($inv,['observation_scope'=>array_replace($scope,[$key=>$value])]);
+  ck($reader::provider_evidence_projection($targetProvider,$bad)['provider_count']===0,'reject provider observation mismatch '.$key);
+ }
+ $release=$reader::release_reconciliation([],[],[],$projection);
+ ck($release['provider_compatibility_observation']===$projection&&!$release['execution_authorized'],'existing reconciliation projects advisory evidence');
+}
+
 $readiness=MAD4B_Company_Reconcile_Operation_Readiness_V1::inspect('example','production',$remote['site_uuid']);
 ck($readiness['ready_operation_count']===0&&$readiness['native_wordpress_routes']['candidate_count']===1,'missing host executor does not hide native route candidates');
 ck($readiness['operation_count']===5&&$readiness['native_wordpress_route_count']===3&&!$readiness['execution_authorized_by_this_report'],'separate original host and native ability matrices');

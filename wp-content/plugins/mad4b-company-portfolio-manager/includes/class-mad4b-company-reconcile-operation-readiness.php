@@ -221,8 +221,9 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
   $authority=class_exists('MAD4B_Company_Reconcile_Work_Plan_V1',false)
    ?MAD4B_Company_Reconcile_Work_Plan_V1::authority_mode_assessment($company,$environment,$site):null;
   $nativeRoutes=$authority['native_operation_routes']??['state'=>'TARGET_PROVIDER_NOT_OBSERVED','operations'=>[],'operation_count'=>0,'authorizing'=>false];
+  $providerEvidence=self::local_provider_evidence($site);
   return [
-   'release_reconciliation'=>self::release_reconciliation($result,$dynamicOperations,$nativeRoutes),
+   'release_reconciliation'=>self::release_reconciliation($result,$dynamicOperations,$nativeRoutes,$providerEvidence),
    'native_wordpress_routes'=>$nativeRoutes,
    'native_wordpress_route_count'=>$nativeRoutes['operation_count'],
    'native_wordpress_observation'=>$authority['target_native_provider_observation']??'NOT_OBSERVED_FOR_EXACT_TARGET',
@@ -248,7 +249,7 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
  /** Group fresh original preflight decisions by repair dependency. Standing
   * authority is reused only for the exact intent, never for a different
   * release, new artifact or independently protected Host operation. */
- public static function release_reconciliation(array $operations,array $dynamic=[],array $nativeRoutes=[]):array {
+ public static function release_reconciliation(array $operations,array $dynamic=[],array $nativeRoutes=[],?array $providerEvidence=null):array {
   $source='MAD4B_SCP_Live_Acceptance_Observer';
   $package=null;
   if(is_callable([$source,'build_provenance_status'])){
@@ -283,10 +284,65 @@ final class MAD4B_Company_Reconcile_Operation_Readiness_V1 {
    'source_package_scope'=>'central_runtime_only','protected_release_operations'=>$protected,
    'ordinary_operation_groups'=>$groups,'exact_existing_delegations_verified'=>$reuse,
    'native_catalog_review'=>self::native_catalog_review($nativeRoutes),
+   'provider_compatibility_observation'=>$providerEvidence??self::provider_evidence_projection([],null),
    'reuse_valid_delegations_before_owner_review'=>true,'new_artifact_admission_still_required'=>true,
    'protected_release_does_not_block_ordinary_operations'=>true,
    'automatic_retry_after_denial'=>false,'execution_authorized'=>false,'authorizing'=>false,
    'mutation_performed'=>false];
+ }
+ /** Only observe the exact local target. Never inherit Central evidence remotely. */
+ private static function local_provider_evidence(array $target):array {
+  $profile='MAD4B_SCP_Site_Profile';
+  $provider='MAD4B_SCP_Provider_Compatibility_Certification';
+  if(!is_callable([$profile,'origin_enrolled'])||!is_callable([$profile,'site_uuid'])
+   ||!is_callable([$profile,'current_origin'])||!is_callable([$profile,'current_environment'])
+   ||!is_callable([$provider,'inventory'])||$profile::origin_enrolled()!==true
+   ||$profile::site_uuid()!==($target['site_uuid']??null)
+   ||$profile::current_origin()!==($target['canonical_origin']??null)
+   ||$profile::current_environment()!==($target['environment']??null))
+   return self::provider_evidence_projection($target,null);
+  try{$inventory=$provider::inventory();}catch(Throwable $e){$inventory=null;}
+  return self::provider_evidence_projection($target,is_array($inventory)?$inventory:null);
+ }
+ /** Pure evidence reducer; no authority, certification or remote execution. */
+ public static function provider_evidence_projection(array $target,?array $inventory):array {
+  $out=['contract'=>'mad4b.company-provider-reconciliation-observation.v1',
+   'state'=>'EXACT_TARGET_PROVIDER_OBSERVATION_REQUIRED','providers'=>[],
+   'provider_count'=>0,'catalog_digest'=>null,'read_only'=>true,'authorizing'=>false,
+   'certification_issued'=>false,'execution_authorized'=>false,'mutation_performed'=>false];
+  $scope=$inventory['observation_scope']??null;
+  $digest=$target['identity_evidence']['profile_digest']??null;
+  if(!is_array($inventory)||($inventory['contract']??null)!=='mad4b.provider-compatibility-certification.v1'
+   ||($inventory['read_only']??null)!==true||($inventory['authorizing']??null)!==false
+   ||!is_array($scope)||($scope['contract']??null)!=='mad4b.provider-observation-scope.v1'
+   ||($scope['state']??null)!=='EXACT_PROFILE_OBSERVED'||($scope['authorizing']??null)!==false
+   ||($scope['read_only']??null)!==true||($scope['mutation_performed']??null)!==false
+   ||!in_array($target['environment']??null,['local','development','staging','production'],true)
+   ||!is_string($digest)||!preg_match('/^[a-f0-9]{64}$/D',$digest)
+   ||($scope['profile_digest']??null)!==$digest
+   ||empty($target['site_uuid'])||empty($target['canonical_origin'])
+   ||($scope['site_uuid']??null)!==$target['site_uuid']
+   ||($scope['canonical_origin']??null)!==$target['canonical_origin']
+   ||($scope['environment']??null)!==$target['environment']
+   ||!is_string($inventory['catalog_digest']??null)||!preg_match('/^[a-f0-9]{64}$/D',$inventory['catalog_digest'])
+   ||!is_array($inventory['providers']??null)||count($inventory['providers'])>128
+   ||($inventory['provider_count']??null)!==count($inventory['providers']))return $out;
+  $rows=[];
+  foreach($inventory['providers'] as $id=>$p){
+   if(!is_string($id)||!preg_match('/^[a-z0-9_-]{1,64}$/D',$id)||!is_array($p)
+    ||($p['provider_id']??null)!==$id||!is_bool($p['available']??null)
+    ||!is_string($p['compatibility_state']??null)||!preg_match('/^[a-z0-9_]{1,64}$/D',$p['compatibility_state'])
+    ||!is_bool($p['exact_runtime_certified']??null))return $out;
+   $rows[]=['provider_id'=>$id,'available'=>$p['available'],
+    'compatibility_state'=>$p['compatibility_state'],'exact_runtime_certified_observed'=>$p['exact_runtime_certified'],
+    'next_action'=>!$p['available']?'INSPECT_TARGET_PROVIDER_AVAILABILITY':
+     (!$p['exact_runtime_certified']?'REVIEW_ORIGINAL_PROVIDER_COMPATIBILITY':'REOBSERVE_ON_ARTIFACT_OR_PROFILE_CHANGE'),
+    'execution_authorized'=>false];
+  }
+  $out['state']='EXACT_TARGET_PROVIDER_INVENTORY_OBSERVED';
+  $out['providers']=$rows;$out['provider_count']=count($rows);
+  $out['catalog_digest']=$inventory['catalog_digest'];
+  return $out;
  }
  /** Advisory catalog diagnostics; not a grant or a repair command. */
  public static function native_catalog_review(array $routes):array {
