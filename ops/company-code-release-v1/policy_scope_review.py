@@ -39,18 +39,42 @@ def review_scope(request, policy_bytes, candidate_bytes, live_bytes):
             "release_authorized": False}
 
 
+
+def verify_scope_change(request, before_bytes, after_bytes, candidate_bytes, live_bytes):
+    """Verify an externally performed exact policy change; never perform it."""
+    from copy import deepcopy
+    review = review_scope(request, before_bytes, candidate_bytes, live_bytes)
+    require(review["state"] == "OWNER_POLICY_REVIEW_REQUIRED", "SCOPE_ALREADY_PRESENT_BEFORE_CHANGE")
+    before = json.loads(before_bytes)
+    after = json.loads(after_bytes)
+    expected = deepcopy(before)
+    expected["targets"][review["scope"]]["allowed_targets"].append(review["requested_path"])
+    require(after == expected, "UNEXPECTED_POLICY_DELTA")
+    return {"contract": "mad4b.company-code-release.scope-verify.v1",
+            "state": "EXACT_SCOPE_CHANGE_OBSERVED",
+            "scope": review["scope"], "requested_path": review["requested_path"],
+            "before_sha256": sha(before_bytes), "after_sha256": sha(after_bytes),
+            "read_only": True, "authorizing": False,
+            "approval_verified": False, "release_authorized": False,
+            "mutation_performed": False}
+
+
 def main(argv=None):
     """Review explicitly supplied evidence files; no privileged write path."""
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("request", "policy", "candidate", "live"):
         parser.add_argument("--" + name, required=True, type=Path)
+    parser.add_argument("--after-policy", type=Path, help="Verify an externally changed policy against the original evidence")
     args = parser.parse_args(argv)
     try:
-        result = review_scope(json.loads(args.request.read_bytes()),
-                              args.policy.read_bytes(),
-                              args.candidate.read_bytes(),
-                              args.live.read_bytes())
+        request = json.loads(args.request.read_bytes())
+        before, candidate, live = (args.policy.read_bytes(),
+                                   args.candidate.read_bytes(), args.live.read_bytes())
+        if args.after_policy is None:
+            result = review_scope(request, before, candidate, live)
+        else:
+            result = verify_scope_change(request, before, args.after_policy.read_bytes(), candidate, live)
     except (OSError, ValueError, TypeError, AttributeError) as exc:
         print(json.dumps({"state": "REVIEW_REJECTED",
                           "reason": str(exc) if type(exc) is ValueError else type(exc).__name__,

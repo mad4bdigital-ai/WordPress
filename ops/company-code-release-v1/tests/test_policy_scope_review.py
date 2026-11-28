@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from policy_scope_review import review_scope, sha
+from policy_scope_review import review_scope, verify_scope_change, sha
 
 class ScopeReview(unittest.TestCase):
     def setUp(self):
@@ -37,6 +37,31 @@ class ScopeReview(unittest.TestCase):
     def test_already_in_scope(self):
         self.request["requested_addition"] = "existing.php"
         self.assertEqual(self.run_review()["state"], "ALREADY_IN_SCOPE")
+    def verify(self, after):
+        return verify_scope_change(self.request, self.raw, json.dumps(after).encode(), b"new", b"old")
+    def changed_policy(self):
+        after = json.loads(self.raw)
+        after["targets"]["site:staging"]["allowed_targets"].append(self.request["requested_addition"])
+        return after
+    def test_verify_exact_delta(self):
+        result = self.verify(self.changed_policy())
+        self.assertEqual(result["state"], "EXACT_SCOPE_CHANGE_OBSERVED")
+        for key in ("authorizing", "approval_verified", "release_authorized", "mutation_performed"):
+            self.assertFalse(result[key])
+    def test_verify_rejects_extra_changes(self):
+        for field, value in (("broker_public_key_b64", "other"), ("receipt_dir", "/other")):
+            after = self.changed_policy()
+            after[field] = value
+            with self.assertRaisesRegex(ValueError, "UNEXPECTED_POLICY_DELTA"):
+                self.verify(after)
+    def test_verify_rejects_other_scope_changes(self):
+        after = self.changed_policy()
+        after["targets"]["other:production"] = {}
+        with self.assertRaisesRegex(ValueError, "UNEXPECTED_POLICY_DELTA"):
+            self.verify(after)
+    def test_verify_rejects_missing_change(self):
+        with self.assertRaisesRegex(ValueError, "UNEXPECTED_POLICY_DELTA"):
+            self.verify(json.loads(self.raw))
     def test_cli_review_and_reject(self):
         with tempfile.TemporaryDirectory() as tmp:
             paths = {n: Path(tmp)/n for n in ("request", "policy", "candidate", "live")}
