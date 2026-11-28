@@ -73,4 +73,29 @@ class Tests(unittest.TestCase):
         self.reg['scope']='other:production'
         with self.assertRaises(ValueError):self.result()
 
+    def test_original_handoff_projection(self):
+        options=self.result()
+        handoff={'contract':'mad4b.original-v3.bootstrap-handoff-readback.v1',
+          'scope':options['scope'],'site_uuid':options['site_uuid'],'binding_fingerprint':'a'*64,
+          'state':'LOCAL_REQUEST_OBSERVED_ISSUER_RESPONSE_REQUIRED','request_id':'b'*64,
+          'local_request_observed':True,'local_request_is_owner_signature':False,
+          'issuer_receipt_verified':False,'issuer_delivery_performed':False,'registration_written':False,
+          'authorization_conferred':False,'job_dispatched':False,'wordpress_changed':False,
+          'signed_genesis_verified':False,'signed_intake_present':False,'registration_active':False,
+          'repeat_local_request_required':False}
+        preflight={'state':'SIGNED_FOUNDATIONAL_REGISTRATION_REQUIRED'}
+        m.project_bootstrap_handoff(options,handoff,preflight)
+        self.assertEqual(options['guidance']['next_action'],'QUALIFY_ORIGINAL_ISSUER_DELIVERY_CHANNEL')
+        self.assertFalse(options['guidance']['repeat_local_request_required'])
+        self.assertFalse(options['guidance']['request_user_approval_now'])
+        for change in ({'issuer_receipt_verified':True},{'site_uuid':'other'},{'registration_active':True},{'repeat_local_request_required':True}):
+            with self.assertRaises(ValueError):
+                m.project_bootstrap_handoff(self.result(),dict(handoff,**change),preflight)
+    def test_older_registrar_unavailable_does_not_claim_delivery(self):
+        options=self.result()
+        m.project_bootstrap_handoff(options,None,{'state':'SIGNED_FOUNDATIONAL_REGISTRATION_REQUIRED'})
+        self.assertEqual(options['bootstrap_handoff']['state'],'ORIGINAL_HANDOFF_READBACK_UNAVAILABLE')
+        self.assertFalse(options['bootstrap_handoff']['issuer_receipt_verified'])
+        self.assertFalse(options['authorization_conferred'])
+
 if __name__=='__main__':unittest.main()

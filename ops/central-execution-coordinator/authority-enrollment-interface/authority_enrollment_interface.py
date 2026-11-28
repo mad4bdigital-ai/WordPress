@@ -125,6 +125,54 @@ def original_bootstrap_preflight():
         raise ValueError('ORIGINAL_BOOTSTRAP_SIGNATURE_EVIDENCE_INVALID')
     return result
 
+def original_bootstrap_handoff():
+    # Fixed original read surface; older installed registrar may not support it.
+    st=REGISTRAR_STATUS.lstat()
+    if REGISTRAR_STATUS.resolve()!=REGISTRAR_STATUS or not stat.S_ISREG(st.st_mode) or st.st_uid!=0 or st.st_mode&0o022:
+        raise ValueError('ORIGINAL_REGISTRAR_STATUS_UNTRUSTED')
+    try:
+        run=subprocess.run([sys.executable,'-B',str(REGISTRAR_STATUS),'bootstrap-handoff'],
+                           capture_output=True,text=True,timeout=90,check=True)
+        return json.loads(run.stdout)
+    except (subprocess.SubprocessError,ValueError):
+        return None
+
+def project_bootstrap_handoff(options, handoff, preflight):
+    # Advisory only. The original registrar and issuer remain authoritative.
+    if handoff is None:
+        options['bootstrap_handoff']={'state':'ORIGINAL_HANDOFF_READBACK_UNAVAILABLE',
+            'issuer_receipt_verified':False,'authorization_conferred':False}
+        return
+    if (type(handoff) is not dict or handoff.get('contract')!='mad4b.original-v3.bootstrap-handoff-readback.v1'
+        or handoff.get('scope')!=options['scope'] or handoff.get('site_uuid')!=options['site_uuid']
+        or not re.fullmatch('[a-f0-9]{64}',str(handoff.get('binding_fingerprint','')))
+        or any(handoff.get(k) is not False for k in ('local_request_is_owner_signature','issuer_receipt_verified',
+            'issuer_delivery_performed','registration_written','authorization_conferred','job_dispatched','wordpress_changed'))
+        or any(type(handoff.get(k)) is not bool for k in ('local_request_observed','signed_genesis_verified',
+            'signed_intake_present','registration_active','repeat_local_request_required'))):
+        raise ValueError('ORIGINAL_BOOTSTRAP_HANDOFF_INVALID')
+    local=handoff['local_request_observed']
+    if (local and not re.fullmatch('[a-f0-9]{64}',str(handoff.get('request_id','')))) or (not local and handoff.get('request_id') is not None):
+        raise ValueError('ORIGINAL_BOOTSTRAP_REQUEST_ID_INVALID')
+    active=handoff['registration_active'];signed=handoff['signed_genesis_verified']
+    state=('EXISTING_REGISTRATION_REUSE_REQUIRED' if active else
+           'SIGNED_GENESIS_VERIFIED_NOT_REGISTERED' if signed else
+           'LOCAL_REQUEST_OBSERVED_ISSUER_RESPONSE_REQUIRED' if local else 'LOCAL_REQUEST_NOT_RECORDED')
+    if (handoff.get('state')!=state or active!=(options['owner_state']=='OWNER_IDENTITY_VERIFIED')
+        or signed!=(preflight['state']=='SIGNED_GENESIS_VERIFIED_NOT_REGISTERED')
+        or (signed and not handoff['signed_intake_present'])
+        or handoff['repeat_local_request_required']!=(not local and not active and not signed)):
+        raise ValueError('ORIGINAL_BOOTSTRAP_OBSERVATION_DRIFT')
+    options['bootstrap_handoff']=handoff
+    for option in options['options']:
+        if option['id']=='central_independent_bootstrap':
+            option.update(handoff_state=state,local_request_observed=local,issuer_receipt_verified=False)
+    if options['observation_fresh'] and local and not active and not signed:
+        options['guidance'].update(next_action='QUALIFY_ORIGINAL_ISSUER_DELIVERY_CHANNEL',
+            user_action_state='LOCAL_REQUEST_ALREADY_RECORDED',repeat_local_request_required=False)
+    if options['observation_fresh'] and signed:
+        options['guidance']['next_action']='REVIEW_VERIFIED_GENESIS_FOR_ORIGINAL_REGISTRATION'
+
 def authority_mode_review():
     """Architecture review only; no mode selection or authorization side effects."""
     return {
@@ -200,6 +248,7 @@ def main():
                         option['registrar_state']=bootstrap['state']
                 if bootstrap['state']=='SIGNED_GENESIS_VERIFIED_NOT_REGISTERED':
                     result['identity_options']['guidance']['next_action']='REVIEW_VERIFIED_GENESIS_FOR_ORIGINAL_REGISTRATION'
+                project_bootstrap_handoff(result['identity_options'],original_bootstrap_handoff(),bootstrap)
         print(json.dumps(result,sort_keys=True))
     except (ValueError,KeyError,OSError,TypeError) as e:p.exit(2,'ENROLLMENT_ADVISORY_HOLD: '+str(e)+'\n')
 if __name__=='__main__':main()
