@@ -125,6 +125,14 @@ def main() -> int:
         print("COMPETITIVE_DELIVERY_FINGERPRINTS: FAIL: " + str(error))
         return 1
     print(json.dumps(report, sort_keys=True))
+    if report["drift_count"] and not args.write:
+        # Surface every unreviewed successor in CI while retaining fail-closed behavior.
+        for result in report["results"]:
+            for path in result["drift_paths"]:
+                print("::error title=Unreviewed historical source drift::"
+                      + path + " is not an exact archived source or explicitly "
+                      + "reviewed successor; verify Git blob, source-review "
+                      + "registry, and regression evidence.")
     return 0 if args.write or report["drift_count"] == 0 else 1
 
 
