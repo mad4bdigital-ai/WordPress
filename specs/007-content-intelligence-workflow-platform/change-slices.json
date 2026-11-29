@@ -4,8 +4,8 @@
   "reviewed_base_sha": "4a12b1dd8f172cac8b40bbf77e8aae7f5d6f18ad",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 5435,
-  "changed_paths_sha256": "a68e32a98f041b1693b1daf71c9645554a22b66ac2db1e4d598029ac0de8c84e",
+  "changed_file_count": 5436,
+  "changed_paths_sha256": "de0548be864cd7affcad9bc3e3ad5f6066622e9ca7cf259a84690f003013d65c",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -67,7 +67,8 @@
         "tools/readiness_test_execution.py",
         "specs/007-content-intelligence-workflow-platform/implementation-closure.md",
         "specs/007-content-intelligence-workflow-platform/post-merge-capability-fabric-closure.json",
-        "tests/test_feature007_capfab_parent_reconciliation.py"
+        "tests/test_feature007_capfab_parent_reconciliation.py",
+        "governance/production-readiness/integration-review-deltas-pr1097.json"
       ]
     },
     {
