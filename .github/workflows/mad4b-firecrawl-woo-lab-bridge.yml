@@ -9,6 +9,8 @@ on:
       - 'tests/firecrawl-control-plane-bridge-test.php'
       - 'tests/firecrawl-research-workflow-test.php'
       - 'tests/firecrawl-provider-routing-test.php'
+      - 'tests/central-provider-endpoint-routing-test.php'
+      - 'wp-content/plugins/mad4b-platform/modules/integrations/mad4b-research-firecrawl.php'
       - 'ops/integrations/firecrawl/skills/**'
       - 'scripts/ci/verify-firecrawl-skill-paths.py'
       - 'ops/integrations/firecrawl/**'
@@ -22,6 +24,8 @@ on:
       - 'tests/firecrawl-control-plane-bridge-test.php'
       - 'tests/firecrawl-research-workflow-test.php'
       - 'tests/firecrawl-provider-routing-test.php'
+      - 'tests/central-provider-endpoint-routing-test.php'
+      - 'wp-content/plugins/mad4b-platform/modules/integrations/mad4b-research-firecrawl.php'
       - 'ops/integrations/firecrawl/skills/**'
       - 'scripts/ci/verify-firecrawl-skill-paths.py'
       - 'ops/integrations/firecrawl/**'
@@ -48,6 +52,8 @@ jobs:
           php -d zend.assertions=1 -d assert.exception=1 tests/firecrawl-control-plane-bridge-test.php
           php -d zend.assertions=1 -d assert.exception=1 tests/firecrawl-research-workflow-test.php
           php -d zend.assertions=1 -d assert.exception=1 tests/firecrawl-provider-routing-test.php
+          php -l wp-content/plugins/mad4b-platform/modules/integrations/mad4b-research-firecrawl.php
+          php tests/central-provider-endpoint-routing-test.php
           python3 scripts/ci/verify-firecrawl-skill-paths.py
       - name: Check no hardcoded credentials or public upstream
         run: |
