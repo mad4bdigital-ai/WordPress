@@ -143,8 +143,8 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "sha256": "08b706dc15256d56bc33ec94082e2744fec84deee2f2dcaaabf4b2569a317212",
-      "bytes": 55074
+      "sha256": "112451f6580d6b9fcfec20b14c8a51b35008caa355863894f0ebff1a66fed91b",
+      "bytes": 69699
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/g9-ability-collision-runtime.php",
@@ -173,8 +173,8 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-gates-runtime.php",
-      "sha256": "5393b9ab68b372c7a9cfd45147b182cc2b6e07f3ffee2c74358eaf97c8b1b4bd",
-      "bytes": 17987
+      "sha256": "2971c0fb2b3b629fee433341152cedaaccee72c12372408c2d45aec747aa615e",
+      "bytes": 18804
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-state-runtime.php",
