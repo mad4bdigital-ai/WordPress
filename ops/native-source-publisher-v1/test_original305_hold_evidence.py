@@ -3,6 +3,17 @@ from pathlib import Path
 from unittest.mock import patch
 import original305_hold_evidence as e
 
+
+class RootOwnedFixture:
+    """Exercise root-only hold checks on an unprivileged CI runner."""
+    def __init__(self, path): self.path=path
+    def __fspath__(self): return str(self.path)
+    def __getattr__(self, name): return getattr(self.path,name)
+    def stat(self):
+        from types import SimpleNamespace
+        value=self.path.stat()
+        return SimpleNamespace(st_uid=0,st_mode=value.st_mode)
+
 class HoldEvidence(unittest.TestCase):
     def setUp(self):
         self.doc={'contract':e.PREFIX+'7','state':'AMBIGUOUS_SIGNED_WRITE_HOLD',
@@ -50,7 +61,8 @@ class HoldEvidence(unittest.TestCase):
         s=importlib.util.module_from_spec(spec);spec.loader.exec_module(s)
         with tempfile.TemporaryDirectory() as tmp:
             base=Path(tmp);base.chmod(0o700);hold=base/'hold.json'
-            with patch.object(s,'BASE',base),patch.object(s,'HOLD',hold),patch.object(s.time,'time',return_value=90):
+            with patch.object(s,'BASE',base),patch.object(s,'HOLD',hold),\
+                 patch.object(s,'BASE',RootOwnedFixture(base)),patch.object(s.os,'fchown'):,patch.object(s.time,'time',return_value=90):
                 s.sticky_hold('ISSUER_RESULT_INVALID',started=100,issuer_sha256='b'*64,registry_sha256='a'*64)
                 self.assertFalse(e.describe(hold.read_bytes(),'a'*64)['attempt_evidence']['clock_order_consistent'])
     def test_readback_drift_fails_closed(self):
