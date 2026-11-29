@@ -39,7 +39,7 @@ class Issuer:
         now = int(self.clock())
         with self.db:
             row = self.db.execute('SELECT id,state FROM enrollments WHERE fingerprint=?', (fingerprint,)).fetchone()
-            if row and row[1] in ('VERIFIED_PENDING_APPROVAL', 'APPROVED'):
+            if row and row[1] in ('VERIFIED_PENDING_APPROVAL', 'APPROVED', 'REVOKED'):
                 return {'id': row[0], 'state': row[1], 'challenge': None}
             if row:
                 existing = self.db.execute('SELECT expires_at FROM enrollments WHERE id=?', (row[0],)).fetchone()
@@ -79,4 +79,13 @@ class Issuer:
         with self.db:
             cursor = self.db.execute('UPDATE enrollments SET state=?,approved_at=? WHERE id=? AND state=?',
                 ('APPROVED', int(self.clock()), enrollment_id, 'VERIFIED_PENDING_APPROVAL'))
+            return cursor.rowcount == 1
+
+    def revoke(self, enrollment_id):
+        """Revoke the installation and all issued credentials in one transaction."""
+        with self.db:
+            cursor = self.db.execute("UPDATE enrollments SET state='REVOKED' WHERE id=? AND state='APPROVED'", (enrollment_id,))
+            if cursor.rowcount:
+                self.db.execute('UPDATE scoped_credentials SET revoked_at=? WHERE enrollment_id=? AND revoked_at IS NULL',
+                                (int(self.clock()), enrollment_id))
             return cursor.rowcount == 1

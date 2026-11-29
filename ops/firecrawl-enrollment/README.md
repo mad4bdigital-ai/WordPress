@@ -35,3 +35,7 @@ The local adapter now enforces a process-wide sliding-window bound (30 POST requ
 ## Signed administrative reviewer evidence
 
 `reviewer_authority.py` verifies single-use, short-lived Ed25519 reviewer assertions against operator-pinned public keys, bound to enrollment ID and approved origin. `ApprovalWorkflow.approve_signed()` composes the signed assertion with the installation challenge and independent HTTPS site proof. Public clients cannot enroll reviewer keys, and no public approval endpoint is exposed. The earlier `approve()` primitive remains internal/test-only; deployment adapters must exclusively use `approve_signed()` with a separately authenticated signing authority. These are local simulated tests, not production administrator login integration.
+
+## Revocation and approval atomicity
+
+`Issuer.revoke()` invalidates an approved installation and its active credential rows in a single SQLite transaction. A revoked installation key cannot restart enrollment by requesting a new challenge. Signed approval now uses one site evidence fetch and a transaction that combines single-use reviewer assertion consumption with the approval record; it no longer fetches site proof twice. The legacy boolean `Issuer.approve()` and `ApprovalWorkflow.approve()` remain internal test helpers and must not be exposed as public routes.

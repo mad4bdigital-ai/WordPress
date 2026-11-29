@@ -25,6 +25,9 @@ class ApprovalWorkflow:
             return False
         if not self.verifier(origin, enrollment_id, row[0]):
             return False
+        return self._commit_approval(enrollment_id, origin, reviewer_identity)
+
+    def _commit_approval(self, enrollment_id, origin, reviewer_identity):
         now = int(self.clock())
         reviewer_fingerprint = hashlib.sha256(reviewer_identity.encode()).hexdigest()
         with self.db:
@@ -49,11 +52,12 @@ class ApprovalWorkflow:
         # Do not consume a reviewer assertion before the independent site check succeeds.
         if not self.verifier(origin, enrollment_id, row[0]):
             return False
-        reviewer = self.reviewer_authority.verify_and_consume(assertion, signature, enrollment_id, origin)
-        if reviewer is None:
-            return False
-        return self.approve(enrollment_id, origin, reviewer_identity=reviewer,
-                            reviewer_authenticated=True)
+        # Consume the reviewer assertion and persist approval in the same DB transaction.
+        with self.db:
+            reviewer = self.reviewer_authority.verify_and_consume(assertion, signature, enrollment_id, origin)
+            if reviewer is None:
+                return False
+            return self._commit_approval(enrollment_id, origin, reviewer)
 
     def approved_origin(self, enrollment_id):
         row = self.db.execute('''SELECT a.origin FROM enrollment_approvals a
