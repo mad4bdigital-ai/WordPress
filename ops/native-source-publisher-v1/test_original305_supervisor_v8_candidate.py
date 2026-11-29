@@ -18,7 +18,7 @@ class EvidenceCandidate(unittest.TestCase):
     def test_marker_records_exact_safe_detail_without_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             base=Path(tmp);base.chmod(0o700);hold=base/'hold.json'
-            with patch.object(s,'BASE',RootOwnedFixture(base)),patch.object(s,'HOLD',hold),patch.object(s.os,'fchown')::
+            with patch.object(s,'BASE',RootOwnedFixture(base)),patch.object(s,'HOLD',hold),patch.object(s.os,'fchown'):
                 kwargs=dict(started=int(time.time()),issuer_sha256='a'*64,registry_sha256='b'*64)
                 s.sticky_hold('ISSUER_SIGNED_RESULT_UNCONFIRMED',detail_code='ORIGINAL305_SIGNED_POSTWRITE_ROOT_READBACK_UNCONFIRMED',**kwargs)
                 raw=hold.read_bytes();v=json.loads(raw)
