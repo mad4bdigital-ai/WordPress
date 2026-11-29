@@ -333,5 +333,182 @@
         "coverage_reuse_rationale": "Existing MCP, provider and execution controls cover this unmounted read-only source candidate; no new runtime grant, policy admission or certified release is claimed."
       }
     }
+  ],
+  "proposed_domain_rules": [
+    {
+      "id": "authority",
+      "pattern": "authorization|approval|oauth|grant|security|policy|fence|identity|ticket|authenticat(?:ion|e|ing)",
+      "risk": "P0",
+      "controls": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ]
+    },
+    {
+      "id": "update",
+      "pattern": "cross[-_]?plugin|plugin[-_](?:update|rollback|install)|package|updat(?:e|ing)|rollback|deploy|release|recovery|restore",
+      "risk": "P0",
+      "controls": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ]
+    },
+    {
+      "id": "mcp",
+      "pattern": "mcp|provider|adapter|ability|tool|capability|transport",
+      "risk": "P0",
+      "controls": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ]
+    },
+    {
+      "id": "tenant_identity",
+      "pattern": "(?:^|[\\s/_-])(?:users?|staff|teams?|roles?|privileges?|permissions?|credentials?|capabilities?)(?:$|[\\s/_-])",
+      "risk": "P0",
+      "controls": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "SECURITY-01",
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ]
+    },
+    {
+      "id": "admin",
+      "pattern": "admin|popup|ui|workspace|page|browser",
+      "risk": "P1",
+      "controls": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ]
+    },
+    {
+      "id": "data",
+      "pattern": "database|schema|migration|query|cache|search",
+      "risk": "P0",
+      "controls": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ]
+    },
+    {
+      "id": "automation",
+      "pattern": "cron|schedule|queue|job|workflow|skill|flow",
+      "risk": "P1",
+      "controls": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ]
+    },
+    {
+      "id": "content",
+      "pattern": "content|research|brand|seo|wpml|translation|form",
+      "risk": "P1",
+      "controls": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ]
+    },
+    {
+      "id": "platform",
+      "pattern": ".*",
+      "risk": "P0",
+      "controls": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ]
+    }
+  ],
+  "historical_domain_rules": [
+    {
+      "id": "authority",
+      "pattern": "authorization|approval|oauth|grant|security|policy|fence|identity|ticket|authenticat(?:ion|e|ing)",
+      "risk": "P0",
+      "controls": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ]
+    },
+    {
+      "id": "update",
+      "pattern": "cross[-_]?plugin|plugin[-_](?:update|rollback|install)|package|updat(?:e|ing)|rollback|deploy|release|recovery|restore",
+      "risk": "P0",
+      "controls": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ]
+    },
+    {
+      "id": "mcp",
+      "pattern": "mcp|provider|adapter|ability|tool|capability|transport",
+      "risk": "P0",
+      "controls": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ]
+    },
+    {
+      "id": "admin",
+      "pattern": "admin|popup|ui|workspace|page|browser",
+      "risk": "P1",
+      "controls": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ]
+    },
+    {
+      "id": "data",
+      "pattern": "database|schema|migration|query|cache|search",
+      "risk": "P0",
+      "controls": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ]
+    },
+    {
+      "id": "automation",
+      "pattern": "cron|schedule|queue|job|workflow|skill|flow",
+      "risk": "P1",
+      "controls": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ]
+    },
+    {
+      "id": "content",
+      "pattern": "content|research|brand|seo|wpml|translation|form",
+      "risk": "P1",
+      "controls": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ]
+    },
+    {
+      "id": "platform",
+      "pattern": ".*",
+      "risk": "P0",
+      "controls": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ]
+    }
   ]
 }
