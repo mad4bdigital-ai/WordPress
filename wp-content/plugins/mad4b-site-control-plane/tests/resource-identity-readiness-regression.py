@@ -7,6 +7,7 @@ import subprocess
 root = Path(__file__).resolve().parent
 source = root.parent / "includes"
 names = (
+    "class-mad4b-scp-resource-portable-identity.php",
     "class-mad4b-scp-resource-semantic-identity.php",
     "class-mad4b-scp-resource-dependency-identity.php",
     "class-mad4b-scp-resource-definition-normalization.php",
