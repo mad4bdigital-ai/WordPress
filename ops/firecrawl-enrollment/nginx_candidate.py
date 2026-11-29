@@ -15,7 +15,7 @@ location = /v1/scrape {
     auth_basic_user_file /etc/nginx/auth/.htpasswd;
     auth_request /_mad4b_bearer_auth;
     # Non-POST methods must not reach upstream through this auth alternative.
-    limit_except POST { deny all; }
+    if ($request_method != POST) { return 405; }
     # Authorization is consumed at gateway; never forward either secret upstream.
     proxy_set_header Authorization "";
     proxy_set_header X-Original-Method "";

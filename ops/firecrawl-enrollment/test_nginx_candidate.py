@@ -10,7 +10,7 @@ class CandidateTests(unittest.TestCase):
         self.assertIn('internal;',config)
         self.assertIn('proxy_set_header X-Original-URI /v1/scrape;',config)
         self.assertIn('proxy_set_header X-Original-Method POST;',config)
-        self.assertIn('limit_except POST { deny all; }',config)
+        self.assertIn('if ($request_method != POST) { return 405; }',config)
         self.assertIn('proxy_pass_request_body off;',config)
         self.assertIn('location = /v1/scrape',config)
         self.assertIn('proxy_set_header Authorization "";',config)

@@ -67,3 +67,7 @@ On 2026-11-30, the running gateway container reported Nginx 1.28.3 built with `-
 ## Subrequest method correction
 
 Nginx `auth_request` performs an internal subrequest; `$request_method` within its location must not be assumed to be the original client method. The candidate therefore restricts the exact scrape location to POST and passes literal trusted `POST` and `/v1/scrape` values to the Unix socket authorization service. The revised candidate passed `nginx -t` inside the deployed gateway container using a temporary standalone config. No active Nginx reload occurred. A live isolated traffic test remains necessary to validate `satisfy any`, Basic Auth compatibility, and failure behavior.
+
+## Isolated Docker runtime finding
+
+An opt-in Docker test (`MAD4B_TEST_NGINX_RUNTIME=1`) uses a disposable Nginx container, fixture-only credential database, Unix socket, and mock upstream. It found a real authorization bug: `limit_except POST { deny all; }` combined with `satisfy any` allowed a valid Bearer token to authorize GET. The candidate now uses an explicit `if ($request_method != POST) { return 405; }` return in the exact scrape location. After the fix the isolated runtime test passed, including valid Bearer, malformed Bearer, revoked Bearer, no credentials, disallowed GET, and sidecar outage. The test does not use the production Firecrawl API and does not deploy or reload production Nginx. Basic-auth positive-path runtime testing remains to be added.

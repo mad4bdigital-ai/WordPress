@@ -1,0 +1,73 @@
+"""Optional Docker integration test, explicitly invoked; never touches live gateway."""
+import base64
+import http.client
+import os
+import socket
+import sqlite3
+import subprocess
+import tempfile
+import threading
+import unittest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
+from issuer import Issuer
+from credentials import CredentialStore
+from gateway_unix import make_unix_server
+from nginx_candidate import render_candidate
+
+@unittest.skipUnless(os.environ.get('MAD4B_TEST_NGINX_RUNTIME')=='1','explicit opt-in Docker integration')
+class NginxRuntimeTest(unittest.TestCase):
+    def test_auth_paths(self):
+        with tempfile.TemporaryDirectory(prefix='mad4b-nginx-test-',dir='/tmp') as work:
+            os.chmod(work,0o755)
+            dbpath=os.path.join(work,'issuer.db')
+            db=sqlite3.connect(dbpath)
+            issuer=Issuer(db)
+            store=CredentialStore(db)
+            key=Ed25519PrivateKey.generate()
+            pub=base64.b64encode(key.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw)).decode()
+            req=issuer.begin(pub)
+            signature=base64.b64encode(key.sign(('mad4b-enroll-v1:'+req['id']+':'+req['challenge']).encode())).decode()
+            self.assertTrue(issuer.prove(req['id'],signature))
+            self.assertTrue(issuer.approve(req['id'],verified_site_control=True,authorized_reviewer=True))
+            token=store.issue(req['id'])
+            sock=os.path.join(work,'authorize.sock')
+            sidecar,sidecar_db=make_unix_server(dbpath,sock,socket_gid=101)
+            thread=threading.Thread(target=sidecar.serve_forever,daemon=True)
+            thread.start()
+            name='mad4b-auth-integration-'+str(os.getpid())
+            # Dedicated mock upstream, never connected to production Firecrawl.
+            conf='''events {}\nhttp {\n server { listen 8081; location / { return 200 "mock-upstream"; } }\n server { listen 8080;\n'''+render_candidate('/shared/authorize.sock').replace('proxy_pass http://api:3002;','proxy_pass http://127.0.0.1:8081;')+'''\n location / { return 404; }\n }\n}\n'''
+            with open(os.path.join(work,'nginx.conf'),'w') as out:out.write(conf)
+            # Fixture-only Basic credentials, no production secret material.
+            with open(os.path.join(work,'htpasswd'),'w') as out:out.write('fixture:$apr1$kTzYxv11$67ZSW2lHcbueO2A/2q5qT.\n')
+            try:
+                subprocess.run(['docker','run','--rm','-d','--name',name,'-p','127.0.0.1::8080',
+                    '-v',work+':/shared:ro','-v',os.path.join(work,'nginx.conf')+':/etc/nginx/nginx.conf:ro',
+                    '-v',os.path.join(work,'htpasswd')+':/etc/nginx/auth/.htpasswd:ro',
+                    'nginx:1.28-alpine'],check=True,capture_output=True,text=True)
+                port=subprocess.check_output(['docker','port',name,'8080/tcp'],text=True).strip().rsplit(':',1)[-1]
+                import time
+                for _ in range(30):
+                    try:
+                        conn=http.client.HTTPConnection('127.0.0.1',int(port),timeout=2)
+                        conn.request('POST','/v1/scrape',headers={'Authorization':'Bearer '+token})
+                        resp=conn.getresponse();status=resp.status;resp.read();conn.close()
+                        break
+                    except OSError:time.sleep(.1)
+                self.assertEqual(status,200)
+                def request(method,authorization=None):
+                    conn=http.client.HTTPConnection('127.0.0.1',int(port),timeout=2)
+                    conn.request(method,'/v1/scrape',headers={'Authorization':authorization} if authorization else {})
+                    resp=conn.getresponse();code=resp.status;resp.read();conn.close();return code
+                self.assertIn(request('POST'),(401,403))
+                self.assertNotEqual(request('GET','Bearer '+token),200)
+                self.assertNotEqual(request('POST','Bearer invalid'),200)
+                self.assertTrue(issuer.revoke(req['id']))
+                self.assertNotEqual(request('POST','Bearer '+token),200)
+                sidecar.shutdown();thread.join();sidecar.server_close()
+                self.assertNotEqual(request('POST','Bearer '+token),200)
+            finally:
+                subprocess.run(['docker','rm','-f',name],capture_output=True)
+                if thread.is_alive():sidecar.shutdown();thread.join()
+                sidecar.server_close();sidecar_db.close();db.close()
