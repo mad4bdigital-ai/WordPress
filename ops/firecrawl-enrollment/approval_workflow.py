@@ -5,8 +5,9 @@ from https_verifier import fetch_site_evidence
 from site_control import canonical_origin
 
 class ApprovalWorkflow:
-    def __init__(self, issuer, *, verifier=fetch_site_evidence, clock=time.time):
+    def __init__(self, issuer, *, verifier=fetch_site_evidence, reviewer_authority=None, clock=time.time):
         self.issuer, self.verifier, self.clock = issuer, verifier, clock
+        self.reviewer_authority = reviewer_authority
         self.db = issuer.db
         self.db.execute('''CREATE TABLE IF NOT EXISTS enrollment_approvals (
             enrollment_id TEXT PRIMARY KEY, origin TEXT NOT NULL,
@@ -36,6 +37,23 @@ class ApprovalWorkflow:
             self.db.execute('UPDATE enrollments SET state=?,approved_at=? WHERE id=? AND state=?',
                             ('APPROVED',now,enrollment_id,'VERIFIED_PENDING_APPROVAL'))
         return True
+
+    def approve_signed(self, enrollment_id, origin, assertion, signature):
+        """Require a pinned reviewer key and a single-use signed assertion."""
+        if self.reviewer_authority is None:
+            raise PermissionError('reviewer authority not configured')
+        origin = canonical_origin(origin)
+        row = self.db.execute('SELECT public_key,state FROM enrollments WHERE id=?', (enrollment_id,)).fetchone()
+        if not row or row[1] != 'VERIFIED_PENDING_APPROVAL':
+            return False
+        # Do not consume a reviewer assertion before the independent site check succeeds.
+        if not self.verifier(origin, enrollment_id, row[0]):
+            return False
+        reviewer = self.reviewer_authority.verify_and_consume(assertion, signature, enrollment_id, origin)
+        if reviewer is None:
+            return False
+        return self.approve(enrollment_id, origin, reviewer_identity=reviewer,
+                            reviewer_authenticated=True)
 
     def approved_origin(self, enrollment_id):
         row = self.db.execute('''SELECT a.origin FROM enrollment_approvals a
