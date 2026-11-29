@@ -15,6 +15,10 @@ if (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
 if (defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && !MAD4B_PRESENTATION_RUNTIME_ENABLED) return;
 if (!defined('MAD4B_PRESENTATION_RUNTIME_ENABLED')) define('MAD4B_PRESENTATION_RUNTIME_ENABLED', true);
 
+// The resolver is provided by the modular MU router, not by this plugin.
+// If the router is absent, do not invoke an undefined class or invent a fallback path.
+if (!class_exists('MAD4B_MU_File_Resolver_V1', false)) return;
+
 // Use the original core presentation policy wherever its source module is installed.
 $originalPolicy = MAD4B_MU_File_Resolver_V1::path('098-presentation-policy-context.php');
 if (is_readable($originalPolicy) && !class_exists('Presentation_Policy_Context_v1', false)) {
