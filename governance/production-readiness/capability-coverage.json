@@ -27661,6 +27661,66 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped governance/security/provider/execution controls apply to the scoped source behavior; this review does not authorize production operations.",
       "review_rationale": "Read-only WordPress MCP build handoff refuses executing build tools in WordPress; offline PHP fixture checks idempotent Ability registration and owner-gated request refusals. This is source-level and hermetic regression evidence only; live site authority and independent release evidence remain unverified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-wp-native-build.php",
+      "source_blob_sha": "017c28b148fed8199478ac5447959675f1a47467",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-dispatch-admission-runtime.php"
+      ],
+      "owner_role": "Repository source reviewer — exact source CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Mapped existing controls cover this component's source-level governance, permission and execution boundaries; no new production authority is issued.",
+      "review_rationale": "Staging-only PHP-native builder fetches immutable Git objects and checks blob identity; built ZIP remains unverified and cannot be installed by this class. Hermetic runtime and dispatch-admission fixtures exercise bounded source handling and refusals. This exact source review is limited to repository regression evidence; independent live readback and release authorization remain pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unified-agent-connection.php",
+      "source_blob_sha": "a6187b5aa1bb2c4a43b6ed75d430381a22da75fa",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "MCP-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-runtime.php"
+      ],
+      "owner_role": "Repository source reviewer — exact source CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Mapped existing controls cover this component's source-level governance, permission and execution boundaries; no new production authority is issued.",
+      "review_rationale": "Assisted connection uses existing Agent Registry and WordPress credential flows, explicit consent, nonce checks, credential revocation and rollback. Static contract and hermetic runtime exercise connection invariants; no autonomous delegation is granted. This exact source review is limited to repository regression evidence; independent live readback and release authorization remain pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-experience-runtime.php",
+      "source_blob_sha": "91390122158dd08e8ff1b372c00e167aa6d8b8a1",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-content-experience-smoke.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-experience-media-validation-runtime.php"
+      ],
+      "owner_role": "Repository source reviewer — exact source CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Mapped existing controls cover this component's source-level governance, permission and execution boundaries; no new production authority is issued.",
+      "review_rationale": "Configuration-driven content experience execution uses source-bound validation and guarded writes; existing runtime smoke and media-validation fixtures cover source behavior, not live publishing authority. This exact source review is limited to repository regression evidence; independent live readback and release authorization remain pending."
     }
   ],
   "code_change_rules": {
