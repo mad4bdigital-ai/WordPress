@@ -1,14 +1,35 @@
 """Loopback-only enrollment API prototype; no approval or credential issuance routes."""
 import json
+import time
+from collections import deque
 import sqlite3
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlsplit
 from issuer import Issuer
 
 MAX_BODY = 1024
+MAX_REQUESTS_PER_WINDOW = 30
+WINDOW_SECONDS = 60
+
+class BoundedRequestGate:
+    """Process-local admission bound; deployment still requires edge rate limits."""
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.events = deque()
+
+    def allow(self):
+        now = self.clock()
+        while self.events and now - self.events[0] >= WINDOW_SECONDS:
+            self.events.popleft()
+        if len(self.events) >= MAX_REQUESTS_PER_WINDOW:
+            return False
+        self.events.append(now)
+        return True
+
 
 class EnrollmentHandler(BaseHTTPRequestHandler):
     issuer = None
+    request_gate = None
 
     def log_message(self, format, *args):
         pass  # Never log enrollment payloads or signatures.
@@ -23,9 +44,14 @@ class EnrollmentHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        path = urlsplit(self.path).path
+        parsed = urlsplit(self.path)
+        path = parsed.path
+        if parsed.query or parsed.fragment:
+            return self.reply(400, {'error':'invalid_path'})
         if path != '/v1/consumer-enrollments' and not (path.startswith('/v1/consumer-enrollments/') and path.endswith('/prove')):
             return self.reply(404, {'error':'not_found'})
+        if not self.request_gate.allow():
+            return self.reply(429, {'error':'rate_limited'})
         try:
             size = int(self.headers.get('Content-Length', '-1'))
             if not 0 < size <= MAX_BODY:
@@ -53,7 +79,7 @@ class EnrollmentHandler(BaseHTTPRequestHandler):
 def make_server(db_path, port=0):
     # Prototype server handles one request at a time; connection may be used by its serving thread.
     db = sqlite3.connect(db_path, check_same_thread=False)
-    handler = type('BoundEnrollmentHandler', (EnrollmentHandler,), {'issuer': Issuer(db)})
+    handler = type('BoundEnrollmentHandler', (EnrollmentHandler,), {'issuer': Issuer(db), 'request_gate': BoundedRequestGate()})
     return HTTPServer(('127.0.0.1', port), handler), db
 
 if __name__ == '__main__':

@@ -11,3 +11,7 @@ Run: `python3 -m unittest discover -s ops/firecrawl-enrollment -p test_issuer.py
 `http_api.py` provides a loopback-only, single-request-at-a-time HTTP adapter for challenge initiation and signature proof. It does not expose an approval endpoint, a credential issuer, or a public service. Its SQLite database is local; the API has no public rate-limiting or abuse prevention yet and MUST NOT be routed through the public Gateway. The public discovery document must continue to advertise `enrollment_available=false`.
 
 Tests: `python3 -m unittest discover -s ops/firecrawl-enrollment -p 'test_*.py' -v`.
+
+## Abuse resistance in prototype
+
+The local adapter now enforces a process-wide sliding-window bound (30 POST requests per 60 seconds), rejects query strings, limits request bodies to 1024 bytes, and avoids reissuing a challenge to the same public key within 30 seconds. These limits are only defense-in-depth for local tests: a real public deployment still requires reverse-proxy limits, durable per-identity throttling, authenticated site-control verification, and audited issuance. Do not publish this prototype.

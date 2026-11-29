@@ -11,6 +11,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 CHALLENGE_TTL = 300
+CHALLENGE_RETRY_SECONDS = 30
 
 def decode64(value):
     if not isinstance(value, str) or len(value) > 128:
@@ -40,6 +41,10 @@ class Issuer:
             row = self.db.execute('SELECT id,state FROM enrollments WHERE fingerprint=?', (fingerprint,)).fetchone()
             if row and row[1] in ('VERIFIED_PENDING_APPROVAL', 'APPROVED'):
                 return {'id': row[0], 'state': row[1], 'challenge': None}
+            if row:
+                existing = self.db.execute('SELECT expires_at FROM enrollments WHERE id=?', (row[0],)).fetchone()
+                if existing and existing[0] - now > CHALLENGE_TTL - CHALLENGE_RETRY_SECONDS:
+                    return {'id': row[0], 'state': 'CHALLENGED', 'challenge': None}
             enrollment_id = row[0] if row else secrets.token_urlsafe(24)
             self.db.execute('''INSERT INTO enrollments (id,fingerprint,public_key,challenge,expires_at,state)
                 VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET

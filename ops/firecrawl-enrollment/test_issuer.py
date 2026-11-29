@@ -47,6 +47,15 @@ class EnrollmentTests(unittest.TestCase):
         self.assertEqual(duplicate['id'], self.request['id'])
         self.assertIsNone(duplicate['challenge'])
 
+    def test_duplicate_challenge_is_not_reissued_immediately(self):
+        duplicate = self.issuer.begin(self.pub)
+        self.assertEqual(duplicate['id'], self.request['id'])
+        self.assertIsNone(duplicate['challenge'])
+        self.now += 31
+        refreshed = self.issuer.begin(self.pub)
+        self.assertIsNotNone(refreshed['challenge'])
+        self.assertNotEqual(refreshed['challenge'], self.request['challenge'])
+
     def test_cross_installation_signature_denied(self):
         other = Ed25519PrivateKey.generate()
         req = self.issuer.begin(b64(other.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)))

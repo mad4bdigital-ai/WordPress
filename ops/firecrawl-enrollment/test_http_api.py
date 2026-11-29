@@ -7,7 +7,7 @@ import threading
 import unittest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from http_api import make_server
+from http_api import make_server, BoundedRequestGate, MAX_REQUESTS_PER_WINDOW
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
@@ -50,6 +50,18 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.request('POST','/v1/consumer-enrollments/abc/approve',{})[0],404)
         self.assertEqual(self.request('POST','/v1/credentials',{})[0],404)
         self.assertEqual(self.request('GET','/v1/consumer-enrollments/abc')[0],404)
+
+    def test_rate_gate_bounded(self):
+        now = [100.0]
+        gate = BoundedRequestGate(lambda: now[0])
+        for _ in range(MAX_REQUESTS_PER_WINDOW):
+            self.assertTrue(gate.allow())
+        self.assertFalse(gate.allow())
+        now[0] += 60
+        self.assertTrue(gate.allow())
+
+    def test_query_string_rejected(self):
+        self.assertEqual(self.request('POST','/v1/consumer-enrollments?debug=true', {'public_key':'bad'})[0],400)
 
     def test_reject_bad_payload(self):
         self.assertEqual(self.request('POST','/v1/consumer-enrollments', {'public_key':'bad'})[0],400)
