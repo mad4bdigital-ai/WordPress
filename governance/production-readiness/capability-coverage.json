@@ -27566,6 +27566,25 @@
       "review_rationale": "The exact scheduled WP-CLI readiness source is checked for site-bound execution context, explicit plan hash and confirmation, append-only intent audit and reuse of the existing scheduled scanner. The changed Python regression executes the pre-existing WP-CLI ownership fixture, which confirms the only bounded mutation command. This is isolated test evidence and does not attest a live operator, grant new write capabilities or authorize Production deployment.",
       "coverage_reuse_rationale": "Existing governance, platform and security controls cover the bounded local CLI scheduled scan. No generic shell or SQL authority is added.",
       "execution_note": "WP-CLI hermetic command ownership contract PASS under isolated PHP CLI; live host authorization not evaluated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-catalog-table-backend.php",
+      "source_blob_sha": "876ceb01e7a627a9f6a0526dfa19386160ee00ba",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/catalog-table-backend-contract.py"
+      ],
+      "owner_role": "Repository source reviewer — CI-only catalog storage contract",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing governance, platform and security controls govern immutable object storage, scoped generation heads, integrity verification and non-authorizing storage operations. No production write grant is inferred from storage behavior.",
+      "review_rationale": "Exact catalog backend source reviewed for content-addressed payload SHA verification, generation directory fencing, scoped head CAS and expiry checks. Existing catalog-table-backend-contract.py reads this source and schema/controller dependencies to assert the storage contract. This static regression does not establish database concurrency or live deployment safety."
     }
   ],
   "code_change_rules": {
