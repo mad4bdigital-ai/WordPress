@@ -801,7 +801,8 @@ jobs:
               '.github/workflows/mad4b-context-authority.yml',
               '.github/workflows/feature-007-critical-kernel.yml',
               '.github/workflows/mad4b-feature-boundary-root.yml',
-              'tools/test_verify_feature_boundary.py',
+              # Feature Boundary regression tests are governance checks, not
+              # release artifacts; do not wait for unrelated package/live jobs.
           }
           runtime_patterns = set(full_runtime_trigger_paths)
 
