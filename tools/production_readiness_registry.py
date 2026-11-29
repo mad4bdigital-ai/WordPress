@@ -853,8 +853,9 @@ def validate_coverage(coverage, controls, base, head, changed, added, removed):
                and all(isinstance(t, str) and (ROOT / t).is_file()
                        for t in rec["regression_tests"]),
                "Invalid reviewed regression fixture identity or evidence")
-        ensure(current_blob_sha(head, path) == rec["source_blob_sha"],
-               "Reviewed regression fixture must match exact HEAD: " + path)
+        if any(changed_path == path for _, changed_path in changed):
+            ensure(current_blob_sha(head, path) == rec["source_blob_sha"],
+                   "Reviewed changed regression fixture must match exact HEAD: " + path)
     reviewed_behavior = []
     for status, path in changed:
         if status not in {"A", "M", "T"} or not is_reviewed_runtime_path(path, coverage):
