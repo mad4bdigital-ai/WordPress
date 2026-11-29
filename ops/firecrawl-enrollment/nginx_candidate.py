@@ -14,6 +14,10 @@ location = /v1/scrape {
     auth_basic "Firecrawl private production API";
     auth_basic_user_file /etc/nginx/auth/.htpasswd;
     auth_request /_mad4b_bearer_auth;
+    # Authorization is consumed at gateway; never forward either secret upstream.
+    proxy_set_header Authorization "";
+    proxy_set_header X-Original-Method "";
+    proxy_set_header X-Original-URI "";
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-Proto http;

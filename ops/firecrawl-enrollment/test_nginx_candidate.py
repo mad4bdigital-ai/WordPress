@@ -11,6 +11,8 @@ class CandidateTests(unittest.TestCase):
         self.assertIn('proxy_set_header X-Original-URI $uri;',config)
         self.assertIn('proxy_pass_request_body off;',config)
         self.assertIn('location = /v1/scrape',config)
+        self.assertIn('proxy_set_header Authorization "";',config)
+        self.assertIn('proxy_set_header X-Original-Method "";',config)
 
     def test_rejects_socket_injection(self):
         for path in ('/tmp/a.sock; return 200','/tmp/../a.sock','http://bad/a.sock'):
