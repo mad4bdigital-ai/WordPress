@@ -27812,6 +27812,26 @@
       "regression_tests": [
         "tests/test_ci_whitespace_only_media_source_20261116.py"
       ]
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php",
+      "source_blob_sha": "024d5285ce0a2e1e37439a7c2dcfc73651140591",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php"
+      ],
+      "owner_role": "CI-only exact source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact G8 regression fixture reviewed against Git blob and PHP runtime PASS; historical manifest preserved; no live or production authority.",
+      "coverage_reuse_rationale": "Existing controls; CI-only.",
+      "execution_note": "PHP adaptive runtime convergence runtime PASS locally."
     }
   ],
   "code_change_rules": {

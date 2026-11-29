@@ -7,7 +7,7 @@
   "reviewed_sources": [
     {
       "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/validate.py",
-      "source_blob_sha": "d5d40002fdf8c0cc24afd16258cefae99e062c0a",
+      "source_blob_sha": "d27e4be86ea96c36633ef3a240267c74bf2b2438",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -19,7 +19,7 @@
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
-      "review_rationale": "G1-G9 and UI immutable source fingerprints can only match a historical Git ancestor and CI-reviewed, exact current Git source."
+      "review_rationale": "Exact reviewed Feature 007 validator source after G6 Git-history and G8 reviewed runtime reconciliation; historical delivery manifests unchanged; regression and negative-path contract remain required; CI-only."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/historical_source_successor.py",
@@ -39,7 +39,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
-      "source_blob_sha": "19e8fa2af69a8a43710b13e7fb008cd98ad54297",
+      "source_blob_sha": "fc04204a35d3025354930ed0f27a659dd4b7e302",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -49,13 +49,14 @@
         "PLATFORM-01"
       ],
       "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-search-provider-enrollment-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
-      "review_rationale": "Immutable historical Feature 007 delivery source: exact original Git ancestry and current Git blob for wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt; CI-only archival evidence, no production, host, or original owner authority. Positive/negative source contract checks SHA, bytes, tampered content and foreign path."
+      "review_rationale": "Exact current Git source checked against immutable UI archive; adaptive search enrollment regression 8 fixtures/114 assertions PASS; CI-only, not a live release."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
-      "source_blob_sha": "1389f41fe4c1230241e7dee4b449e7f6111b0dbf",
+      "source_blob_sha": "4fcd37f6bda2e417344de1a77f13acc592a99a95",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -65,9 +66,10 @@
         "PLATFORM-01"
       ],
       "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-search-provider-enrollment-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
-      "review_rationale": "Immutable historical Feature 007 delivery source: exact original Git ancestry and current Git blob for wp-content/plugins/mad4b-site-control-plane/README.md; CI-only archival evidence, no production, host, or original owner authority. Positive/negative source contract checks SHA, bytes, tampered content and foreign path."
+      "review_rationale": "Exact current Git source checked against immutable UI archive; adaptive search enrollment regression 8 fixtures/114 assertions PASS; CI-only, not a live release."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-search-provider-enrollment-runtime.php",
