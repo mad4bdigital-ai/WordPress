@@ -69,7 +69,8 @@
         "specs/007-content-intelligence-workflow-platform/post-merge-capability-fabric-closure.json",
         "tests/test_feature007_capfab_parent_reconciliation.py",
         "governance/production-readiness/integration-review-deltas-pr1097.json",
-        "tools/fixtures/jetengine/Dockerfile.php"
+        "tools/fixtures/jetengine/Dockerfile.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/architecture-maintainability-contract.py"
       ]
     },
     {
