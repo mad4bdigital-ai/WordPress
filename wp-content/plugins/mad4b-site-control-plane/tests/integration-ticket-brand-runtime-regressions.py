@@ -25,6 +25,11 @@ TESTS = (
     "local-client-credential-lifecycle-runtime.php",
 )
 ROOT = Path(__file__).resolve().parent
+# Bind the runtime fixture lane to the actual registered read and job abilities.
+registration = (ROOT.parent / 'includes/trait-mad4b-scp-abilities-registration.php').read_text()
+grants = (ROOT.parent / 'includes/class-mad4b-scp-staging-write-grant-reconciliation.php').read_text()
+if "'mad4b/content-get-post'" not in registration or "'mad4b/content-job-create'" not in grants:
+    raise SystemExit('FAIL: registered content read/job ability missing from source')
 php = shutil.which("php")
 if not php:
     raise SystemExit("FAIL: trusted PHP executable unavailable")
