@@ -906,8 +906,7 @@ jobs:
               '.github/workflows/mad4b-content-hub-package.yml',
           )
           content_hub_required = any(
-              path.startswith(content_hub_source_paths[0]) or
-              path.startswith(content_hub_source_paths[1]) or
+              path.startswith(content_hub_source_paths[:2]) or
               path in content_hub_source_paths[2:]
               for path in changed
           )
