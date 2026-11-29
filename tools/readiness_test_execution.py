@@ -648,14 +648,38 @@ def command_for(test):
     raise ValueError("No supported behavioral test executor for " + test)
 
 
-def has_assertion_pass(stdout):
-    # The allowlisted *executable* fixture must exit zero and report at least
-    # one assertion. Accept either positive PASS lines or a bounded terminal
-    # counter; reject zero-count, failure and PHP lint-only output.
+def has_assertion_pass(stdout, test=None):
+    # A small set of original fixtures use non-standard terminal receipts.
+    # Bind each receipt to its exact test path and validate its full envelope.
     if not isinstance(stdout, str) or not stdout:
         return False
     if re.search(r"(?m)^(?:FAIL(?::|\s)|[^\n]{3,130}: FAIL(?:\s|$))", stdout):
         return False
+    lines = [line.strip() for line in stdout.splitlines() if line.strip()]
+    if test == "tests/company-executor-time-cas-offline.php":
+        try:
+            result = json.loads(lines[-1]) if lines else {}
+        except (ValueError, TypeError):
+            return False
+        return (
+            result.get("pass") is True
+            and isinstance(result.get("assertions"), int)
+            and result["assertions"] >= 1
+            and result.get("failed") == []
+            and result.get("test_broker_key_is_ephemeral") is True
+            and result.get("real_broker_private_key_used") is False
+            and result.get("real_site_modified") is False
+            and result.get("original_313_signed") is False
+        )
+    if test == "wp-content/plugins/mad4b-site-control-plane/tests/browser-acceptance-core-contract.php":
+        return bool(lines and lines[-1] == "MAD4B Browser Acceptance Core contract smoke passed.")
+    if test == "wp-content/plugins/mad4b-site-control-plane/tests/cross-provider-remediation-runtime.php":
+        return "CROSS_PROVIDER_REMEDIATION_RUNTIME_PASS" in lines
+    if test == "wp-content/plugins/mad4b-site-control-plane/tests/staging-selected-head-execution-runtime.php":
+        return bool(lines and lines[-1] in (
+            "SELECTED_HEAD_GOVERNED_EXECUTION: PASS (local)",
+            "SELECTED_HEAD_GOVERNED_EXECUTION: PASS (github)",
+        ))
     if re.search(r"(?m)^PASS(?::|\s)", stdout):
         return True
     if re.search(r"(?m)^[A-Za-z][A-Za-z0-9 _./:-]{2,110}: PASS(?: [1-9][0-9]*(?: [A-Za-z][A-Za-z ]{0,30})?)?[ \t]*$", stdout):
@@ -663,6 +687,7 @@ def has_assertion_pass(stdout):
     return bool(re.search(
         r"(?m)^SUMMARY (?:pass=[1-9][0-9]* fail=0|"
         r"checks=[1-9][0-9]* failures=0)[ \t]*$", stdout))
+
 
 
 def run_tests(impact, head, timeout):
@@ -710,7 +735,7 @@ def run_tests(impact, head, timeout):
                 # Require positive assertions, never accept exit(0) or lint-only
                 # output. Existing original contracts also print N test cases
                 # in an anchored success-only terminal summary.
-                ok = ok and has_assertion_pass(result.stdout)
+                ok = ok and has_assertion_pass(result.stdout, name)
             tail = (result.stdout + "\n" + result.stderr)[-5000:]
             outcome = "PASS" if ok else "FAIL"
             code = result.returncode
@@ -795,6 +820,23 @@ def self_test():
     assert not has_assertion_pass("SUMMARY pass=0 fail=0\n")
     assert not has_assertion_pass("SUMMARY pass=8 fail=1\n")
     assert not has_assertion_pass("No syntax errors detected\n")
+    assert has_assertion_pass(
+        '{"pass":true,"assertions":34,"failed":[],"test_broker_key_is_ephemeral":true,'
+        '"real_broker_private_key_used":false,"real_site_modified":false,"original_313_signed":false}\n',
+        "tests/company-executor-time-cas-offline.php")
+    assert not has_assertion_pass(
+        '{"pass":true,"assertions":0,"failed":[],"test_broker_key_is_ephemeral":true,'
+        '"real_broker_private_key_used":false,"real_site_modified":false,"original_313_signed":false}\n',
+        "tests/company-executor-time-cas-offline.php")
+    assert has_assertion_pass(
+        "MAD4B Browser Acceptance Core contract smoke passed.\n",
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-acceptance-core-contract.php")
+    assert has_assertion_pass(
+        "CROSS_PROVIDER_REMEDIATION_RUNTIME_PASS\n",
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-provider-remediation-runtime.php")
+    assert has_assertion_pass(
+        "SELECTED_HEAD_GOVERNED_EXECUTION: PASS (local)\n",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-selected-head-execution-runtime.php")
 
     for path in (
         "wp-content/plugins/mad4b-site-control-plane/tests/private-operations-behavioral-runtime.php",
