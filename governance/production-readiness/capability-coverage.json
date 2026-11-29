@@ -26087,6 +26087,49 @@
       "review_rationale": "Exact current lifecycle source blob is loaded by the named hermetic PHP fixture. The test exercises exact governed media read-only evidence, original source revision and content-hash binding, invalid/unowned/foreign-provider asset denial, uploads-root and symlink denial, hash drift, incomplete normalization, registry revision drift and manifest drift. It proves no publication or mutation authority. The test passed in the current-head local regression batch; this record is limited to the test's local synthetic fixture and does not certify live WordPress media or Production publication.",
       "coverage_reuse_rationale": "Existing Governance, Platform, Security and OAuth controls remain authoritative. Lifecycle output is a non-authorizing review projection and cannot publish or approve content.",
       "execution_note": "Exact-source PHP hermetic regression completed PASS in the isolated test batch; no live Production state was changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile.php",
+      "source_blob_sha": "5748699e38e4579e04be8f6bdde6e2764385db8a",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "OAUTH-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-profile-feature-reenrollment-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only enrollment lifecycle",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The named regression explicitly loads the original Site Profile and Site Profile Enrollment classes. It checks first-time feature reenrollment, current revision/profile digest/source commit/build fingerprint, App ID mapping, exact environment and enrolled subject, rejection of invalid or replacement App IDs, production/staging feature policy, write-enable inputs, audit failure, stale revision/digest and foreign origin/subject. It verifies rollback/preservation after failed writes. All state is synthetic/in-memory; it does not change an installed site's profile or grant.",
+      "coverage_reuse_rationale": "Existing Governance, Platform, Security and OAuth controls remain authoritative. The regression exercises the existing Site Profile state machine only; it does not enroll or authorize a live remote site.",
+      "execution_note": "Exact-source regression passed on PHP 8.3 and PHP 8.5 in a network-isolated container."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php",
+      "source_blob_sha": "fb60f5308a76cba140f3ee140783b51ab97a34e3",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/server-descriptor-canonical-multilane-hermetic.php"
+      ],
+      "owner_role": "MAD4B capability descriptor boundary source reviewer; hermetic CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The regression requires the exact Capability Descriptor Registry source and the original Server Registration Evidence implementation. It exercises descriptor projection for multiple read/write/owner lanes, checks the native consumer-binding and descriptor/generation contracts, denies missing provider and invalid execution-lane bindings, and requires authority revalidation for mutation-capable descriptors. The test supplies synthetic ability/provider stubs only; it does not create a live registered capability or invoke a provider.",
+      "coverage_reuse_rationale": "Existing Governance, Platform, Security, MCP and Execution controls remain authoritative. Descriptor output is metadata/evidence and does not issue an execution grant or authorize provider writes.",
+      "execution_note": "Mapped hermetic test passed in the current-head local regression batch; no network, WordPress database or site mutation."
     }
   ],
   "code_change_rules": {
