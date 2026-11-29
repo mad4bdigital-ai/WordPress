@@ -25585,6 +25585,527 @@
       "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. The Smart Filter Intelligence discover/read/plan path is exercised against JetSmartFilters and JetEngine native provider data. The fixture tests supported filter types, repeater field paths, exact source digests, executor handoff, sibling preservation, rollback and unrelated-filter integrity.",
       "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
       "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-core-content-modeling-adapter.php",
+      "source_blob_sha": "041e5fd6efba45530428bcd8d0b3941573a98aa7",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-content-orchestration-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/dynamic-content-orchestration-contract.py. The regression directly invokes MAD4B_SCP_Core_Content_Modeling_Adapter::CREATE_POST_ABILITY,CREATE_TERM_ABILITY,SET_TERMS_ABILITY x3. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-full-content-operations-adapter.php",
+      "source_blob_sha": "5855df4914bed35a1f08c86cddc0af4ce1369b52",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adapter-discovery-reversibility-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/adapter-discovery-reversibility-contract.py. The regression directly invokes MAD4B_SCP_Full_Content_Operations_Adapter::boot x1. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-provider-behavioral-recertification-adapter.php",
+      "source_blob_sha": "265665dbc3870f305ecdb47f668b330804808215",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-behavioral-recertification-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/provider-behavioral-recertification-runtime.php. The regression directly invokes MAD4B_SCP_Provider_Behavioral_Recertification_Adapter::register_with_registry x1. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-addon-registry.php",
+      "source_blob_sha": "c0ee6733037f6d0d88160538ce9cd8e63ab48d46",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/wordpress-addon-execution-guard-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/wordpress-addon-execution-guard-contract.php. The regression directly invokes MAD4B_SCP_Addon_Registry::execution_binding,mutation_guard,status x18. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-decision-admin.php",
+      "source_blob_sha": "84e9650d077fe071a74eee47148f3f2aa61e4947",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-contract.py. The regression directly invokes MAD4B_SCP_Approval_Decision_Admin::PAGE_SLUG,boot,current_candidate x3. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-descriptor-registry.php",
+      "source_blob_sha": "fb60f5308a76cba140f3ee140783b51ab97a34e3",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/server-registration-descriptor-boundary-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression tests/server-registration-descriptor-boundary-hermetic.php. The regression directly invokes MAD4B_SCP_Capability_Descriptor_Registry::CONSUMER_BINDING_CONTRACT,CONTRACT,GENERATION_CONTRACT x3. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-authority.php",
+      "source_blob_sha": "08aabb5bf45787965b8fff6764869f1dce63b230",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/context-ai-agent-review-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/context-ai-agent-review-runtime.php. The regression directly invokes MAD4B_SCP_Context_Authority::AI_REVIEW_ABILITY,AI_REVIEW_CONTRACT,ASSETS_OPTION,HUMAN_REVIEW_CONTRACT,PROFILE_CONTRACT,PROFILE_OPTION,SOURCES_OPTION,SOURCE_CONTRACT,ai_review_catalog_eligible,ai_review_policy_status,asset,authority_manifest_fingerprint,brand_core_coverage,context_fingerprint,register_ability,registry_revision,replace_source_assets,review_asset,review_asset_by_agent,review_policy,review_queue,set_review_policy,status,upsert_asset_from_provider x139. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dependency-impact-graph.php",
+      "source_blob_sha": "00fcc2d93cf0c723d4fb0600f4594f0ac2c55fa0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/wordpress-addon-execution-guard-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/wordpress-addon-execution-guard-contract.php. The regression directly invokes MAD4B_SCP_Dependency_Impact_Graph::inspect x4. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-drive-scan-continuation.php",
+      "source_blob_sha": "c2601c11967eb1580423b3072b30aa4a3c8884ff",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/drive-scan-continuation-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/drive-scan-continuation-runtime.php. The regression directly invokes MAD4B_SCP_Drive_Scan_Continuation::run x1. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-durable-execution.php",
+      "source_blob_sha": "269e0a605a4225f472cc8cb2e3536d743359e30f",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/brand-context-builder-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/brand-context-builder-contract.py. The regression directly invokes MAD4B_SCP_Durable_Execution::begin_idempotency,complete_idempotency,complete_idempotency_from_reconciliation,record_idempotency_reconciliation_observation,release_idempotency_after_verified_no_effect,scope_key x15. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-local-oauth-server.php",
+      "source_blob_sha": "bb89b1336060850040c73f6db05dbd73cae44209",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-release-set-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/runtime-release-set-contract.py. The regression directly invokes MAD4B_SCP_Local_OAuth_Server::CHATGPT_CIMD_CLIENT_ID x1. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operation-journal.php",
+      "source_blob_sha": "6f9b365c323b3e0b5482651821902950d4d47386",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-runtime-hardening-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/dynamic-runtime-hardening-contract.py. The regression directly invokes MAD4B_SCP_Operation_Journal::begin x1. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php",
+      "source_blob_sha": "88ac59bef710bb57215d08927877ef79ac51c259",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php. The regression directly invokes MAD4B_SCP_Operational_Remediation::GUIDANCE_ABILITY,MAX_ACTIONS,MAX_GATES,prepare,prepare_from_plan,reduce,register_abilities,status x26. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operator-journeys.php",
+      "source_blob_sha": "aa106f0b6e507ea354450bb0824f03e3cb5b0d94",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/brand-core-remote-recovery-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/brand-core-remote-recovery-contract.py. The regression directly invokes MAD4B_SCP_Operator_Journeys::boot x1. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php",
+      "source_blob_sha": "5be6db237484ec47ec26290d299dc3955948dc67",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-host-review-denial-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/original305-host-review-denial-runtime.php. The regression directly invokes MAD4B_SCP_Original305_Incident_Review::ABILITY,can_create,can_decide,deny_direct_execution,exact_review_request x6. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-plugin-package.php",
+      "source_blob_sha": "93ac43d2cc9a3e800be5080319f464b96e698726",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/plugin-package-mcp-governance-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/plugin-package-mcp-governance-contract.py. The regression directly invokes MAD4B_SCP_Plugin_Package::boot x1. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-behavioral-recertification.php",
+      "source_blob_sha": "e40e4415b0568293fe9ce12c4d3afa48eabe8352",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-behavioral-recertification-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/provider-behavioral-recertification-runtime.php. The regression directly invokes MAD4B_SCP_Provider_Behavioral_Recertification::ABILITY,RECEIPT_OPTION,can_run,probe_context_allows,provide_receipts,run,verify_receipt x17. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-compatibility-certification.php",
+      "source_blob_sha": "27ffe5749e1b6c2a86485d9a1e227ecc98679a6a",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-compatibility-engine-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/provider-compatibility-engine-contract.php. The regression directly invokes MAD4B_SCP_Provider_Compatibility_Certification::adapter_mount_projection,assess_provider,clear_request_cache,inventory,mcp_mount_plan,mutation_guard,observation_scope,recertification_plan,runtime_candidate_graph,semantic_review_projection x54. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-installed-artifact.php",
+      "source_blob_sha": "97fb71b4ad1dbb5d017b8e73cf2bb1b6e362b128",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-compatibility-engine-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/provider-compatibility-engine-contract.php. The regression directly invokes MAD4B_SCP_Provider_Installed_Artifact::content_identity x2. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-query-monitor-evidence-bridge.php",
+      "source_blob_sha": "c06e9951a58f71510c119a61fe250e80be29558f",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/staging-certification-contract.py. The regression directly invokes MAD4B_SCP_Query_Monitor_Evidence_Bridge::db_attribution_status x1. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema-lifecycle.php",
+      "source_blob_sha": "ef82fd0b43f5f7a2b16100a3e4ccab3f3fcac831",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-same-version-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-same-version-contract.py. The regression directly invokes MAD4B_SCP_Schema_Lifecycle::boot,mark_current_package_applied x2. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-schema.php",
+      "source_blob_sha": "ee808a8801d8e27d0cae7d84553f1f496d684265",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py. The regression directly invokes MAD4B_SCP_Schema::critical_ready,install_or_upgrade,is_ready x9. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-selected-head-update.php",
+      "source_blob_sha": "bb86dd7fad628cbed711b8e2f78a69e7088dee79",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/brand-core-remote-recovery-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/brand-core-remote-recovery-contract.py. The regression directly invokes MAD4B_SCP_Selected_Head_Update::apply,plan x2. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile.php",
+      "source_blob_sha": "5748699e38e4579e04be8f6bdde6e2764385db8a",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/deployment-binding-native-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/deployment-binding-native-runtime.php. The regression directly invokes MAD4B_SCP_Site_Profile::OPTION x8. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority-convergence.php",
+      "source_blob_sha": "c8c539af47c40a3609dc5165129c73dff6af6cdb",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-authority-convergence-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/staging-write-authority-convergence-contract.py. The regression directly invokes MAD4B_SCP_Staging_Write_Authority_Convergence::boot,chatgpt_catalog_read_tools,chatgpt_read_tools,chatgpt_step_up_tools,enrollment_tools x6. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-wordpress-native-opt-in.php",
+      "source_blob_sha": "44c9461255d9ebb9196a6e050d8641188889cdb5",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-selected-head-release-trust-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/self-update-selected-head-release-trust-runtime.php. The regression directly invokes MAD4B_SCP_WordPress_Native_Opt_In::enabled x1. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run."
     }
   ],
   "code_change_rules": {
