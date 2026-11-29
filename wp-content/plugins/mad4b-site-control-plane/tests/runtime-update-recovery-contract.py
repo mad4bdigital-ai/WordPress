@@ -8,10 +8,10 @@ for fixture in ('runtime-update-recovery-runtime.php', 'dynamic-first-party-enro
                 'post-manual-update-guidance-runtime.php', 'plugin-operation-readiness-runtime.php',
                 'read-callback-boundary-runtime.php', 'gateway-regression-runtime.php',
                 'context-scan-completeness-runtime.php', 'drive-scan-continuation-runtime.php'):
-    # Drive scan already passes the original Readiness PHP execution lane.
+    # Unicode-dependent context scan and drive scan require the configured PHP CLI extensions.
     # Use the same configured CLI environment for that exact hermetic case.
     # Keep php -n for every other source-only fixture.
-    args = ['php', str(root / 'tests' / fixture)] if fixture == 'drive-scan-continuation-runtime.php' else [
+    args = ['php', str(root / 'tests' / fixture)] if fixture in ('drive-scan-continuation-runtime.php', 'context-scan-completeness-runtime.php') else [
         'php', '-n', str(root / 'tests' / fixture)]
     result = subprocess.run(args, capture_output=True, text=True, check=False)
     if result.returncode:
