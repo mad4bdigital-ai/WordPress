@@ -17,11 +17,12 @@ final class MAD4B_SCP_Firecrawl_Enrollment_Client {
   if (!current_user_can('manage_options')) return new WP_Error('firecrawl_admin_required');
   if (!function_exists('sodium_crypto_sign_keypair')) return new WP_Error('firecrawl_sodium_unavailable');
   $existing=get_option(self::OPTION,[]);
-  if (is_array($existing) && !empty($existing['public_key']) && !empty($existing['secret_key'])) return $existing['public_key'];
+  if (is_array($existing) && !empty($existing['public_key']) && (!empty($existing['secret_cipher']) || !empty($existing['secret_key']))) return $existing['public_key'];
   $pair=sodium_crypto_sign_keypair();
   $public=base64_encode(sodium_crypto_sign_publickey($pair));
-  $secret=base64_encode(sodium_crypto_sign_secretkey($pair));
-  update_option(self::OPTION,['public_key'=>$public,'secret_key'=>$secret,'enrollment_id'=>''],false);
+  $sealed=self::seal_secret(sodium_crypto_sign_secretkey($pair));
+  if (is_wp_error($sealed)) return $sealed;
+  update_option(self::OPTION,['public_key'=>$public,'secret_cipher'=>$sealed,'enrollment_id'=>''],false);
   return $public;
  }
  public static function set_pending_proof($enrollment_id) {
@@ -165,15 +166,42 @@ final class MAD4B_SCP_Firecrawl_Enrollment_Client {
    return new WP_Error('firecrawl_provider_request_failed','', ['http_status'=>$code]);
   return $json;
  }
+ private static function secret_encryption_key() {
+  return hash('sha256',wp_salt('auth').'|mad4b-firecrawl-installation-signing-v1',true);
+ }
+ private static function seal_secret($secret) {
+  if (!function_exists('openssl_encrypt')) return new WP_Error('firecrawl_crypto_unavailable');
+  $iv=random_bytes(12);$tag='';
+  $cipher=openssl_encrypt($secret,'aes-256-gcm',self::secret_encryption_key(),OPENSSL_RAW_DATA,$iv,$tag);
+  return $cipher===false ? new WP_Error('firecrawl_encryption_failed') : base64_encode($iv.$tag.$cipher);
+ }
+ private static function load_secret($identity) {
+  if (!empty($identity['secret_cipher'])) {
+   $raw=base64_decode((string)$identity['secret_cipher'],true);
+   if ($raw===false || strlen($raw)<29 || !function_exists('openssl_decrypt')) return new WP_Error('firecrawl_invalid_key');
+   $secret=openssl_decrypt(substr($raw,28),'aes-256-gcm',self::secret_encryption_key(),OPENSSL_RAW_DATA,substr($raw,0,12),substr($raw,12,16));
+   if (!is_string($secret) || strlen($secret)!==SODIUM_CRYPTO_SIGN_SECRETKEYBYTES) return new WP_Error('firecrawl_invalid_key');
+   return $secret;
+  }
+  // Migrate legacy plaintext key only when an administrator initiates signing.
+  $secret=base64_decode((string)($identity['secret_key']??''),true);
+  if ($secret===false || strlen($secret)!==SODIUM_CRYPTO_SIGN_SECRETKEYBYTES) return new WP_Error('firecrawl_invalid_key');
+  $sealed=self::seal_secret($secret);
+  if (is_wp_error($sealed)) return $sealed;
+  $identity['secret_cipher']=$sealed;
+  unset($identity['secret_key']);
+  update_option(self::OPTION,$identity,false);
+  return $secret;
+ }
  public static function sign_challenge($purpose,$enrollment_id,$challenge) {
   if (!current_user_can('manage_options')) return new WP_Error('firecrawl_admin_required');
   $prefix=['enroll'=>'mad4b-enroll-v1:','claim'=>'mad4b-credential-claim-v1:'][$purpose]??null;
   if (!$prefix || !is_string($enrollment_id) || !preg_match('/^[A-Za-z0-9_-]{16,64}$/D',$enrollment_id)
    || !is_string($challenge) || !preg_match('/^[A-Za-z0-9_-]{16,128}$/D',$challenge)) return new WP_Error('firecrawl_invalid_challenge');
   $identity=get_option(self::OPTION,[]);
-  if (!is_array($identity) || empty($identity['secret_key'])) return new WP_Error('firecrawl_not_provisioned');
-  $secret=base64_decode($identity['secret_key'],true);
-  if ($secret===false || strlen($secret)!==SODIUM_CRYPTO_SIGN_SECRETKEYBYTES) return new WP_Error('firecrawl_invalid_key');
+  if (!is_array($identity) || (empty($identity['secret_cipher']) && empty($identity['secret_key']))) return new WP_Error('firecrawl_not_provisioned');
+  $secret=self::load_secret($identity);
+  if (is_wp_error($secret)) return $secret;
   return base64_encode(sodium_crypto_sign_detached($prefix.$enrollment_id.':'.$challenge,$secret));
  }
 }

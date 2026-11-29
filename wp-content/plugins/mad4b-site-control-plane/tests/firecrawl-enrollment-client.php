@@ -28,6 +28,10 @@ function check($condition,$message){if(!$condition){fwrite(STDERR,"FAIL: $messag
 $c='MAD4B_SCP_Firecrawl_Enrollment_Client';
 $pub=$c::provision();check(is_string($pub) && strlen(base64_decode($pub))===32,'public key');
 check($pub===$c::provision(),'stable identity');
+$identity=get_option($c::OPTION);
+check(!isset($identity['secret_key']) && !empty($identity['secret_cipher']),'signing secret encrypted at rest');
+check(!str_contains(json_encode($identity),'secret_key'),'no plaintext signing key');
+
 $id='installation_test_12345';
 check($c::set_pending_proof($id)===true,'pending proof');
 $expected='mad4b-site-control-v1:'.$id.':'.hash('sha256',base64_decode($pub));
@@ -36,6 +40,15 @@ check($c::proof_value('other_installation_123')===null,'no unrelated proof');
 $challenge='validChallenge_123456789';
 $sig=$c::sign_challenge('claim',$id,$challenge);
 check(sodium_crypto_sign_verify_detached(base64_decode($sig),'mad4b-credential-claim-v1:'.$id.':'.$challenge,base64_decode($pub)),'claim signature');
+$legacy=$GLOBALS['opts'][$c::OPTION];
+$legacySecret=openssl_decrypt(substr(base64_decode($legacy['secret_cipher']),28),'aes-256-gcm',hash('sha256',wp_salt('auth').'|mad4b-firecrawl-installation-signing-v1',true),OPENSSL_RAW_DATA,substr(base64_decode($legacy['secret_cipher']),0,12),substr(base64_decode($legacy['secret_cipher']),12,16));
+$legacy['secret_key']=base64_encode($legacySecret);
+unset($legacy['secret_cipher']);
+$GLOBALS['opts'][$c::OPTION]=$legacy;
+$legacySig=$c::sign_challenge('claim',$id,$challenge);
+check($legacySig===$sig,'legacy key still signs');
+check(!isset($GLOBALS['opts'][$c::OPTION]['secret_key']) && !empty($GLOBALS['opts'][$c::OPTION]['secret_cipher']),'legacy key migrated');
+
 check($c::set_pending_proof('../wrong') instanceof WP_Error,'invalid id');
 $GLOBALS['admin']=false;
 check($c::provision() instanceof WP_Error,'admin provision');
