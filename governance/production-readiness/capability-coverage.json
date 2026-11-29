@@ -26066,6 +26066,27 @@
       "review_rationale": "Exact current source blob is linked to passing current-PR regression wp-content/plugins/mad4b-site-control-plane/tests/self-update-selected-head-release-trust-runtime.php. The regression directly invokes MAD4B_SCP_WordPress_Native_Opt_In::enabled x1. Evidence is confined to that test environment; it does not certify live Production or remote execution.",
       "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
       "execution_note": "Mapped current-head regression passed in the isolated test run."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-review-lifecycle.php",
+      "source_blob_sha": "74d2f2628c04565777aad537f600fac126f42d3c",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "OAUTH-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/ai-review-lifecycle-media-evidence-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only media trust and provenance",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current lifecycle source blob is loaded by the named hermetic PHP fixture. The test exercises exact governed media read-only evidence, original source revision and content-hash binding, invalid/unowned/foreign-provider asset denial, uploads-root and symlink denial, hash drift, incomplete normalization, registry revision drift and manifest drift. It proves no publication or mutation authority. The test passed in the current-head local regression batch; this record is limited to the test's local synthetic fixture and does not certify live WordPress media or Production publication.",
+      "coverage_reuse_rationale": "Existing Governance, Platform, Security and OAuth controls remain authoritative. Lifecycle output is a non-authorizing review projection and cannot publish or approve content.",
+      "execution_note": "Exact-source PHP hermetic regression completed PASS in the isolated test batch; no live Production state was changed."
     }
   ],
   "code_change_rules": {
