@@ -139,6 +139,30 @@ jobs:
             cat artifacts/production-readiness/capability-impact.md >> "$GITHUB_STEP_SUMMARY"
           fi
           exit "$COVERAGE_RESULT"
+      - name: Provision isolated JetEngine fixture source from reviewed archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Only the checkout's packaged source is materialized. The original
+          # fixture launchers copy this tree to disposable tmpfs-backed Docker
+          # mounts; they never read a live WordPress wp-config or database.
+          JE_ROOT=/tmp/mad4b-readiness-jetengine-source
+          mkdir -p "$JE_ROOT/wp-content/plugins"
+          cp -R wp-admin wp-includes "$JE_ROOT/"
+          cp wp-settings.php "$JE_ROOT/"
+          for slug in jet-engine jet-smart-filters jet-engine-items-number-filter; do
+            python3 wp-content/plugins/mad4b-site-control-plane/tests/materialize-packaged-plugin.py \
+              --archive "wp-content/plugins/${slug}.zip" \
+              --plugins-dir "$JE_ROOT/wp-content/plugins" --slug "$slug"
+          done
+          test -f "$JE_ROOT/wp-content/plugins/jet-engine/jet-engine.php"
+          test -f "$JE_ROOT/wp-content/plugins/jet-smart-filters/jet-smart-filters.php"
+          test -f "$JE_ROOT/wp-content/plugins/jet-engine-items-number-filter/jet-engine-items-number-filter.php"
+          echo "MAD4B_JETENGINE_FIXTURE_WORDPRESS_ROOT=$JE_ROOT" >> "$GITHUB_ENV"
+          # Fail closed if the two reviewed images are not present. Do not
+          # silently replace the real-engine fixture with a mock PHP runner.
+          docker image inspect sha256:f16d7a344413e519dff518f27bdb221388f84b0d274c97c4fb5f2cb0dc1b34fa >/dev/null
+          docker image inspect sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 >/dev/null
       - name: Setup PHP for mapped WordPress runtime regressions
         uses: shivammathur/setup-php@v2
         with:
