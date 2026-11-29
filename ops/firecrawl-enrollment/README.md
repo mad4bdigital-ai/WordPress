@@ -23,3 +23,7 @@ The local adapter now enforces a process-wide sliding-window bound (30 POST requ
 ## Site-control evidence contract (offline)
 
 `site_control.py` defines a deterministic HTTPS `/.well-known/mad4b-enrollment/{id}` proof bound to the enrollment ID and installation public key, with strict origin validation and constant-time evidence comparison. This module does **not** perform DNS resolution, HTTPS retrieval, domain control verification, or admin approval. A production verifier must pin validated public DNS answers for the entire connection, prevent DNS rebinding, reject redirects and private networks, and independently authenticate the administrator before approval. Do not pass client-supplied `verified_site_control` flags into the issuer.
+
+## DNS-pinned HTTPS proof retrieval
+
+`https_verifier.py` resolves the submitted HTTPS hostname, rejects DNS answer sets containing any non-global IP, connects directly to a validated IP while preserving the original hostname for TLS SNI and certificate verification, refuses redirects and compressed responses, and caps the evidence body at 256 bytes. Unit tests use an injected resolver and transport; no external site was contacted. The verifier is not yet connected to issuer approval. Public rollout additionally requires authenticated administrative ownership checks, per-installation origin binding, edge rate limiting, audited approval, and actual remote-host testing.
