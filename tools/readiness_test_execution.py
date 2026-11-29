@@ -33,6 +33,9 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # Original staff-skill authority fixture: in-memory roles and negative
+    # capability assertions, no real WP bootstrap or external provider.
+    "wp-content/plugins/mad4b-site-control-plane/tests/staff-skill-source-parity-runtime.php",
     # Original Site Profile tested with hermetic WPML/WordPress functions.
     # 12 positive/negative canonical-origin checks, PHP 7.4-compatible and
     # source-only: no network, cookies, database, grants or Production change.
@@ -547,6 +550,9 @@ STANDALONE_JS_REGRESSIONS = frozenset((
 # Genuine disposable WordPress tests, not bare PHP or forged PHPUnit results.
 # These exact fixtures read source-registered Abilities and fail if assertions fail.
 WORDPRESS_RUNTIME_REGRESSIONS = frozenset((
+    # Full admin-page rendering requires the disposable WP installation and
+    # an authenticated CI administrator; it must never run as standalone PHP.
+    "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
     "tests/test_brand_integrity_lifecycle_runtime.php",
     "tests/test_brand_integrity_runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/runtime-firecrawl-unready-write-mount.php",
