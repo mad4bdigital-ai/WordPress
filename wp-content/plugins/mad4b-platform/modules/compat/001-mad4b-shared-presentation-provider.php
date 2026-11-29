@@ -13,11 +13,10 @@ if (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
 // A host may explicitly suspend this presentation-only runtime. No condition
 // on staging, production, brand, environment name, or tenant domain.
 if (defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && !MAD4B_PRESENTATION_RUNTIME_ENABLED) return;
-if (!defined('MAD4B_PRESENTATION_RUNTIME_ENABLED')) define('MAD4B_PRESENTATION_RUNTIME_ENABLED', true);
-
 // The resolver is provided by the modular MU router, not by this plugin.
-// If the router is absent, do not invoke an undefined class or invent a fallback path.
+// A missing resolver must not mark a presentation runtime as enabled.
 if (!class_exists('MAD4B_MU_File_Resolver_V1', false)) return;
+if (!defined('MAD4B_PRESENTATION_RUNTIME_ENABLED')) define('MAD4B_PRESENTATION_RUNTIME_ENABLED', true);
 
 // Use the original core presentation policy wherever its source module is installed.
 $originalPolicy = MAD4B_MU_File_Resolver_V1::path('098-presentation-policy-context.php');
