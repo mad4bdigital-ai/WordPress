@@ -55,3 +55,7 @@ The local adapter now enforces a process-wide sliding-window bound (30 POST requ
 ## Production integration preflight
 
 `nginx_integration.py` checks that the currently observed gateway still protects its root API with Basic Auth and advertises `enrollment_available=false`. This is an offline preflight, not a complete Nginx parser or a live `nginx -t`. The rollout checklist requires private Unix-socket mounting, internal header overwrites, Basic Auth compatibility, outage fail-closed tests, and external-site E2E before any activation. `gateway_unix.py` now closes its server and removes only its own newly created socket on post-bind setup failures. No production gateway configuration was changed.
+
+## Nginx candidate (not deployed)
+
+`nginx_candidate.py` renders a narrowly scoped exact `/v1/scrape` candidate that uses `satisfy any` to preserve Basic Auth while optionally accepting an approved Bearer token through an internal Unix-socket `auth_request`. All other paths remain under existing Basic Auth. It sets internal method/path headers from Nginx variables rather than client-supplied values. This is a *candidate snippet only*, not a validated complete Nginx configuration; verify the auth_request module, Unix socket path inside the gateway container, upstream behavior, Nginx syntax, and both credential modes in an isolated test before rollout. Production remains unchanged.
