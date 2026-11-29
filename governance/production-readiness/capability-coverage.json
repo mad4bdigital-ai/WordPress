@@ -27342,19 +27342,22 @@
         "GOVERNANCE-02",
         "OAUTH-01",
         "TICKETS-01",
-        "SECURITY-01"
+        "SECURITY-01",
+        "GOVERNANCE-01",
+        "PLATFORM-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-readiness-regression.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
       "needs_new_control": false,
-      "review_rationale": "Exact current source blob is explicitly loaded by wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php. The test imports the original Portable Identity source and invokes project()/comparison projections through a fixed class-string reference. It verifies normalized identity, ambiguity, unresolved references and no automatic semantic equivalence using synthetic snapshots. The test passed on the exact PR head through readiness_test_execution.py. This evidence is limited to the local fixture and does not certify live Production, remote hosts, external providers or deployment.",
-      "coverage_reuse_rationale": "Existing mapped controls remain authoritative. This record grants no owner approval, site enrollment, provider mutation or Production release authority.",
-      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; test state is synthetic/in-memory and no live site was mutated."
+      "review_rationale": "Exact current source blob is explicitly loaded by wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php. The test imports the original Portable Identity source and invokes project()/comparison projections through a fixed class-string reference. It verifies normalized identity, ambiguity, unresolved references and no automatic semantic equivalence using synthetic snapshots. The test passed on the exact PR head through readiness_test_execution.py. This evidence is limited to the local fixture and does not certify live Production, remote hosts, external providers or deployment. Additional independent review: Exact current portable identity source is loaded by the hermetic PHP projection fixture and the updated Python readiness runner. The fixture verifies local IDs and raw definition hashes cannot independently establish portable identity, while preserving fail-closed ambiguity handling. Synthetic source regression only; no remote identity attestation or Production authorization.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative. This record grants no owner approval, site enrollment, provider mutation or Production release authority. Existing platform, governance and security controls cover portable resource identity; this CI review does not change grants or deployment permissions.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; test state is synthetic/in-memory and no live site was mutated. Hermetic PHP resource identity regression PASS with portable identity source included. No live WordPress bootstrap or remote write."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-owner-intent.php",
@@ -27495,26 +27498,6 @@
       "review_rationale": "Exact current JavaScript client source is checked by the updated integrated regression entrypoint for serialized report requests, same-origin POST and nonce binding, abort handling, and removal of embedded script elements from administrator-rendered HTML. Existing PHP fixtures execute in isolation. This does not constitute browser end-to-end evidence, live user authorization, or Production deployment certification.",
       "coverage_reuse_rationale": "Existing admin, browser and security controls cover the deferred report client. This review cannot grant authority or promote a release.",
       "execution_note": "CI-only source assertions and isolated PHP fixtures passed; browser integration and live site remain unverified."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-portable-identity.php",
-      "source_blob_sha": "0f3c3155c35f3dc57cd6552a006a009fcb55df3f",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-readiness-regression.py"
-      ],
-      "owner_role": "MAD4B native-resource portable identity source reviewer — CI-only",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "review_rationale": "Exact current portable identity source is loaded by the hermetic PHP projection fixture and the updated Python readiness runner. The fixture verifies local IDs and raw definition hashes cannot independently establish portable identity, while preserving fail-closed ambiguity handling. Synthetic source regression only; no remote identity attestation or Production authorization.",
-      "coverage_reuse_rationale": "Existing platform, governance and security controls cover portable resource identity; this CI review does not change grants or deployment permissions.",
-      "execution_note": "Hermetic PHP resource identity regression PASS with portable identity source included. No live WordPress bootstrap or remote write."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-acceptance-core.php",
