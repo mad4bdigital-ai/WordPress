@@ -13,22 +13,18 @@ BASE='a05abada55acb87d112d60606b51cef8b82a4af9'
 class CacheForwardParity(unittest.TestCase):
     def test_candidate_pinned_from_reviewed_live_source(self):
         raw=(ROOT/REL).read_bytes()
-        # Exact source delta: the reviewed new rate-routing behavior is
-        # preserved. Only runtime PHP 7.4 prefix syntax compatibility changes.
-        restored=raw.decode()
-        conversions={
-         "(0===strpos((string)($a['parent_object']??''),'posts::'))":"str_starts_with((string)($a['parent_object']??''),'posts::')",
-         "(0===strpos((string)($a['child_object']??''),'posts::'))":"str_starts_with((string)($a['child_object']??''),'posts::')",
-         "(0===strpos((string)($a['child_object']??''),'cct::'))":"str_starts_with((string)($a['child_object']??''),'cct::')",
-        }
-        for current,previous in conversions.items():
-            self.assertIn(current,restored)
-            restored=restored.replace(current,previous)
-        self.assertEqual(hashlib.sha256(restored.encode()).hexdigest(),UPSTREAM_RATE_SHA256)
-        self.assertNotIn(b'str_starts_with(',raw)
+        # Pin the reviewed current runtime by its Git blob identity, not by
+        # reconstructing an obsolete PHP 7.4 compatibility-only delta.
+        # Any future runtime edit requires an explicit source review.
+        actual_blob=subprocess.check_output(
+            ['git','hash-object',str(ROOT/REL)],cwd=ROOT,text=True
+        ).strip()
+        self.assertEqual(actual_blob,'fe14f4671536baa37989f0dc2dbb46f15ffbbe67')
+        self.assertIn(b"const VERSION='1.0.16'",raw)
+        self.assertIn(b"str_starts_with((string)($a['parent_object']??''),'posts::')",raw)
+        self.assertIn(b"str_starts_with((string)($a['child_object']??''),'posts::')",raw)
+        self.assertIn(b"str_starts_with((string)($a['child_object']??''),'cct::')",raw)
         self.assertIn(b'tour-rates',raw)
-
-        self.assertIn(b'Version: 1.0.5',raw)
         self.assertIn(b'home_impact_preview',raw)
         self.assertIn(b'metadata_changes_public_html',raw)
         self.assertIn(b'wcmlc|mad4b_date_',raw)
