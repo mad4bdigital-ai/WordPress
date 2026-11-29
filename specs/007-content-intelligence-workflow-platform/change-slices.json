@@ -5318,7 +5318,7 @@
       "id": "merge-inventory-87ee5504a3e2-1",
       "semantic_unit": "Unreviewed source inventory for .github/workflows; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         ".github/workflows/country-nationality-switchers.yml",
         ".github/workflows/etg-dfsb-ci.yml",
@@ -5332,7 +5332,7 @@
       "id": "merge-inventory-617dd7bb4040-1",
       "semantic_unit": "Unreviewed source inventory for architecture/faore; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "architecture/faore/.agents/skills/speckit-analyze/SKILL.md",
         "architecture/faore/.agents/skills/speckit-checklist/SKILL.md",
@@ -5375,7 +5375,7 @@
       "id": "merge-inventory-617dd7bb4040-2",
       "semantic_unit": "Unreviewed source inventory for architecture/faore; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "architecture/faore/specs/001-federated-adaptive-operations/contracts/company.capabilities.v1.schema.json",
         "architecture/faore/specs/001-federated-adaptive-operations/contracts/company.runtime.snapshot.v1.schema.json",
@@ -5402,7 +5402,7 @@
       "id": "merge-inventory-9311de963956-1",
       "semantic_unit": "Unreviewed source inventory for docs/release-coverage; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "docs/release-coverage/rc129-live-public-document-kernel-additive-bootstrap-20261124.json"
       ]
@@ -5411,7 +5411,7 @@
       "id": "merge-inventory-6c8e2e56acc5-1",
       "semantic_unit": "Unreviewed source inventory for docs/runbooks; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "docs/runbooks/local-ci-multi-hosting-parity.md",
         "docs/runbooks/wordpress-native-selected-head-update.md"
@@ -5421,7 +5421,7 @@
       "id": "merge-inventory-9b82627c5846-1",
       "semantic_unit": "Unreviewed source inventory for docs/source-reconciliation; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "docs/source-reconciliation/TOUR-MEDIA-STANDALONE-PARITY-20261120.md",
         "docs/source-reconciliation/tour-media-standalone-source-provenance-20261120.json"
@@ -5431,7 +5431,7 @@
       "id": "merge-inventory-4a835c0a6bce-1",
       "semantic_unit": "Unreviewed source inventory for ops/accommodation-scope-phase-reconciliation; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/accommodation-scope-phase-reconciliation/README.md",
         "ops/accommodation-scope-phase-reconciliation/fixture/test.php",
@@ -5444,7 +5444,7 @@
       "id": "merge-inventory-415173f00b2b-1",
       "semantic_unit": "Unreviewed source inventory for ops/archive-navigation-convergence-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/archive-navigation-convergence-v1/README.md",
         "ops/archive-navigation-convergence-v1/run.py",
@@ -5456,7 +5456,7 @@
       "id": "merge-inventory-03e265ef24c8-1",
       "semantic_unit": "Unreviewed source inventory for ops/browser-qa-concurrency-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/browser-qa-concurrency-v1/README.md",
         "ops/browser-qa-concurrency-v1/coverage_observation.py",
@@ -5484,7 +5484,7 @@
       "id": "merge-inventory-72a62221f8cb-1",
       "semantic_unit": "Unreviewed source inventory for ops/canonical-portable-release-integration-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/canonical-portable-release-integration-v1/README.md",
         "ops/canonical-portable-release-integration-v1/integration.json",
@@ -5495,7 +5495,7 @@
       "id": "merge-inventory-f3510fab999b-1",
       "semantic_unit": "Unreviewed source inventory for ops/central-execution-coordinator; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/central-execution-coordinator/98-dependency-review.conf",
         "ops/central-execution-coordinator/DEMO-CHECKPOINT-SCHEDULING.md",
@@ -5538,7 +5538,7 @@
       "id": "merge-inventory-f3510fab999b-2",
       "semantic_unit": "Unreviewed source inventory for ops/central-execution-coordinator; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/central-execution-coordinator/native-auto-certification/src/reconcile/native_scoped_write_contract.py",
         "ops/central-execution-coordinator/native-auto-certification/src/reconcile/signed_wpcli.py",
@@ -5581,7 +5581,7 @@
       "id": "merge-inventory-f3510fab999b-3",
       "semantic_unit": "Unreviewed source inventory for ops/central-execution-coordinator; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/central-execution-coordinator/unified_source_inventory.py"
       ]
@@ -5590,7 +5590,7 @@
       "id": "merge-inventory-e9e13fcd17be-1",
       "semantic_unit": "Unreviewed source inventory for ops/commerce-runtime-phase-policy-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/commerce-runtime-phase-policy-v1/README.md",
         "ops/commerce-runtime-phase-policy-v1/fixture/missing.php",
@@ -5604,7 +5604,7 @@
       "id": "merge-inventory-415a87150b7d-1",
       "semantic_unit": "Unreviewed source inventory for ops/company-adaptive-policy-convergence-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/company-adaptive-policy-convergence-v1/README.md",
         "ops/company-adaptive-policy-convergence-v1/owner-transition-review-20261127.json"
@@ -5614,7 +5614,7 @@
       "id": "merge-inventory-5d97afe0e4a2-1",
       "semantic_unit": "Unreviewed source inventory for ops/company-code-release-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/company-code-release-v1/canonical_migration_review.py",
         "ops/company-code-release-v1/live_source_staging_preview.py",
@@ -5646,7 +5646,7 @@
       "id": "merge-inventory-c3e1512131a8-1",
       "semantic_unit": "Unreviewed source inventory for ops/company-readiness-workflow; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/company-readiness-workflow/full-host-authority/README.md",
         "ops/company-readiness-workflow/full-host-authority/host_admin_observation.py",
@@ -5670,7 +5670,7 @@
       "id": "merge-inventory-11ee083ba668-1",
       "semantic_unit": "Unreviewed source inventory for ops/company-reconcile; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/company-reconcile/price-presentation-v1/tests/test_release_reconciliation_refresh.py",
         "ops/company-reconcile/resource-inventory-v1/README.md",
@@ -5713,7 +5713,7 @@
       "id": "merge-inventory-11ee083ba668-2",
       "semantic_unit": "Unreviewed source inventory for ops/company-reconcile; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/company-reconcile/resource-inventory-v1/database_remote_endpoint.py",
         "ops/company-reconcile/resource-inventory-v1/database_resource_catalog.py",
@@ -5756,7 +5756,7 @@
       "id": "merge-inventory-11ee083ba668-3",
       "semantic_unit": "Unreviewed source inventory for ops/company-reconcile; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/company-reconcile/resource-inventory-v1/router-integration/router.py",
         "ops/company-reconcile/resource-inventory-v1/router-integration/router.single.py",
@@ -5799,7 +5799,7 @@
       "id": "merge-inventory-11ee083ba668-4",
       "semantic_unit": "Unreviewed source inventory for ops/company-reconcile; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/company-reconcile/resource-inventory-v1/tests/test_database_backup_provider_review.py",
         "ops/company-reconcile/resource-inventory-v1/tests/test_database_backup_review.py",
@@ -5842,7 +5842,7 @@
       "id": "merge-inventory-11ee083ba668-5",
       "semantic_unit": "Unreviewed source inventory for ops/company-reconcile; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/company-reconcile/resource-inventory-v1/tests/test_database_transactional_backup_plan.py",
         "ops/company-reconcile/resource-inventory-v1/tests/test_database_transactional_evidence.py",
@@ -5871,7 +5871,7 @@
       "id": "merge-inventory-02806d5d1227-1",
       "semantic_unit": "Unreviewed source inventory for ops/component-release-candidate-set-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/component-release-candidate-set-v1/README.md",
         "ops/component-release-candidate-set-v1/build-tests.txt",
@@ -5883,7 +5883,7 @@
       "id": "merge-inventory-574a67dd3495-1",
       "semantic_unit": "Unreviewed source inventory for ops/dynamic-operation-registry-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/dynamic-operation-registry-v1/RESOURCE-QUALIFICATION.md",
         "ops/dynamic-operation-registry-v1/SOURCE-RECONCILIATION.json",
@@ -5926,7 +5926,7 @@
       "id": "merge-inventory-574a67dd3495-2",
       "semantic_unit": "Unreviewed source inventory for ops/dynamic-operation-registry-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/dynamic-operation-registry-v1/tests/test_database_independent_evidence.py",
         "ops/dynamic-operation-registry-v1/tests/test_database_reference_contract.py",
@@ -5943,7 +5943,7 @@
       "id": "merge-inventory-eb0c909e6788-1",
       "semantic_unit": "Unreviewed source inventory for ops/dynamic-runtime-release-review-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/dynamic-runtime-release-review-v1/README.md",
         "ops/dynamic-runtime-release-review-v1/dependency-tests.txt",
@@ -5957,7 +5957,7 @@
       "id": "merge-inventory-ebf9e3526baa-1",
       "semantic_unit": "Unreviewed source inventory for ops/dynamic-site-binding-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/dynamic-site-binding-v1/host_cli_candidate.py",
         "ops/dynamic-site-binding-v1/host_cli_identity.py",
@@ -5973,7 +5973,7 @@
       "id": "merge-inventory-efd76f0330d0-1",
       "semantic_unit": "Unreviewed source inventory for ops/expanded-commercial-inventory-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/expanded-commercial-inventory-v1/README.md",
         "ops/expanded-commercial-inventory-v1/checkpoint.json",
@@ -5987,7 +5987,7 @@
       "id": "merge-inventory-77a1dbcd206e-1",
       "semantic_unit": "Unreviewed source inventory for ops/experience-owner-transition-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/experience-owner-transition-v1/README.md",
         "ops/experience-owner-transition-v1/paths.json",
@@ -6001,7 +6001,7 @@
       "id": "merge-inventory-ff5747b7e131-1",
       "semantic_unit": "Unreviewed source inventory for ops/experience-runtime-owner-convergence-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/experience-runtime-owner-convergence-v1/README.md",
         "ops/experience-runtime-owner-convergence-v1/owner-inventory.json",
@@ -6016,7 +6016,7 @@
       "id": "merge-inventory-6bc3762a51dc-1",
       "semantic_unit": "Unreviewed source inventory for ops/full-first-party-plugin-convergence-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/full-first-party-plugin-convergence-v1/README.md",
         "ops/full-first-party-plugin-convergence-v1/discovery-tests.txt",
@@ -6028,7 +6028,7 @@
       "id": "merge-inventory-d67e072c0ddc-1",
       "semantic_unit": "Unreviewed source inventory for ops/host-anchor-v2; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/host-anchor-v2/anchor_finalizer.py",
         "ops/host-anchor-v2/anchor_handler.py",
@@ -6045,7 +6045,7 @@
       "id": "merge-inventory-416734942a95-1",
       "semantic_unit": "Unreviewed source inventory for ops/host-anchor-v86; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/host-anchor-v86/patch_original306_worker.py"
       ]
@@ -6054,7 +6054,7 @@
       "id": "merge-inventory-7ca01b4ce05e-1",
       "semantic_unit": "Unreviewed source inventory for ops/host-anchor-v87; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/host-anchor-v87/upgrade_worker_classifier_pin.py"
       ]
@@ -6063,7 +6063,7 @@
       "id": "merge-inventory-33f32430e012-1",
       "semantic_unit": "Unreviewed source inventory for ops/host-anchor-v89; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/host-anchor-v89/first_anchor_original312.py"
       ]
@@ -6072,7 +6072,7 @@
       "id": "merge-inventory-75ba9a400a6e-1",
       "semantic_unit": "Unreviewed source inventory for ops/host-anchor-v91; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/host-anchor-v91/original306_queued_observer.py"
       ]
@@ -6081,7 +6081,7 @@
       "id": "merge-inventory-2b970f385472-1",
       "semantic_unit": "Unreviewed source inventory for ops/host-proof; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/host-proof/all-royal-staging-312-checkpoint.md",
         "ops/host-proof/remote-312-transport-readback.patch",
@@ -6092,7 +6092,7 @@
       "id": "merge-inventory-6c7d55419c70-1",
       "semantic_unit": "Unreviewed source inventory for ops/host-service-runtime; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/host-service-runtime/SHA256SUMS",
         "ops/host-service-runtime/bin/central_staging_container.py",
@@ -6120,7 +6120,7 @@
       "id": "merge-inventory-5b3d80b3050c-1",
       "semantic_unit": "Unreviewed source inventory for ops/local-source-mcp-reconciliation-20261124; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/local-source-mcp-reconciliation-20261124/accommodation-booking-core-recovery/README.md",
         "ops/local-source-mcp-reconciliation-20261124/accommodation-booking-core-recovery/lint.txt",
@@ -6163,7 +6163,7 @@
       "id": "merge-inventory-5b3d80b3050c-2",
       "semantic_unit": "Unreviewed source inventory for ops/local-source-mcp-reconciliation-20261124; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/local-source-mcp-reconciliation-20261124/booking-experience-recovery/whitespace-observations.txt",
         "ops/local-source-mcp-reconciliation-20261124/canonical-aliases/README.md",
@@ -6206,7 +6206,7 @@
       "id": "merge-inventory-5b3d80b3050c-3",
       "semantic_unit": "Unreviewed source inventory for ops/local-source-mcp-reconciliation-20261124; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/local-source-mcp-reconciliation-20261124/css-navigation/runtime-test.php",
         "ops/local-source-mcp-reconciliation-20261124/css-navigation/v2-journal-test.php",
@@ -6249,7 +6249,7 @@
       "id": "merge-inventory-5b3d80b3050c-4",
       "semantic_unit": "Unreviewed source inventory for ops/local-source-mcp-reconciliation-20261124; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/local-source-mcp-reconciliation-20261124/form6/form6-thankyou-payment-redirect-v130.js",
         "ops/local-source-mcp-reconciliation-20261124/form6/form6-thankyou-payment-redirect-v130.php",
@@ -6292,7 +6292,7 @@
       "id": "merge-inventory-5b3d80b3050c-5",
       "semantic_unit": "Unreviewed source inventory for ops/local-source-mcp-reconciliation-20261124; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/local-source-mcp-reconciliation-20261124/header-aria-parity/test-readback.php",
         "ops/local-source-mcp-reconciliation-20261124/header-aria-parity/test-results.txt",
@@ -6335,7 +6335,7 @@
       "id": "merge-inventory-5b3d80b3050c-6",
       "semantic_unit": "Unreviewed source inventory for ops/local-source-mcp-reconciliation-20261124; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/local-source-mcp-reconciliation-20261124/original-presentation-recovery/provenance.json",
         "ops/local-source-mcp-reconciliation-20261124/original-presentation-recovery/test-favourites.php",
@@ -6378,7 +6378,7 @@
       "id": "merge-inventory-5b3d80b3050c-7",
       "semantic_unit": "Unreviewed source inventory for ops/local-source-mcp-reconciliation-20261124; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/local-source-mcp-reconciliation-20261124/render-family-20261124/README.md",
         "ops/local-source-mcp-reconciliation-20261124/render-family-20261124/family-manifest.json",
@@ -6421,7 +6421,7 @@
       "id": "merge-inventory-5b3d80b3050c-8",
       "semantic_unit": "Unreviewed source inventory for ops/local-source-mcp-reconciliation-20261124; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/local-source-mcp-reconciliation-20261124/top-level-alias-audit/test-guards.php",
         "ops/local-source-mcp-reconciliation-20261124/transport-bridge-route-priority/README.md",
@@ -6458,7 +6458,7 @@
       "id": "merge-inventory-dea672f21c5f-1",
       "semantic_unit": "Unreviewed source inventory for ops/mad4b-faore-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/mad4b-faore-v1/.gitignore",
         "ops/mad4b-faore-v1/README.md",
@@ -6501,7 +6501,7 @@
       "id": "merge-inventory-dea672f21c5f-2",
       "semantic_unit": "Unreviewed source inventory for ops/mad4b-faore-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/mad4b-faore-v1/integrations/transport-runtime-v1/unified-execution-router-v1/test_proof_renewal_native.py",
         "ops/mad4b-faore-v1/integrations/vps-native-operator.py",
@@ -6544,7 +6544,7 @@
       "id": "merge-inventory-dea672f21c5f-3",
       "semantic_unit": "Unreviewed source inventory for ops/mad4b-faore-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/mad4b-faore-v1/tests/test_original_305_readiness.py",
         "ops/mad4b-faore-v1/tests/test_original_313_dynamic_resolver.py",
@@ -6560,7 +6560,7 @@
       "id": "merge-inventory-2f4436d82765-1",
       "semantic_unit": "Unreviewed source inventory for ops/mad4b-runtime-policy-reconcile-v2; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/mad4b-runtime-policy-reconcile-v2/bin/runtime-dependency-preflight-v2.py",
         "ops/mad4b-runtime-policy-reconcile-v2/overlays/mu-plugins/00-0-mad4b-runtime-router.php"
@@ -6570,7 +6570,7 @@
       "id": "merge-inventory-8940072c6b7c-1",
       "semantic_unit": "Unreviewed source inventory for ops/native-atomic-package-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/native-atomic-package-v1/package_admission.py",
         "ops/native-atomic-package-v1/package_transaction.py"
@@ -6580,7 +6580,7 @@
       "id": "merge-inventory-180b4390636f-1",
       "semantic_unit": "Unreviewed source inventory for ops/native-lazy-auto-coverage-20261116; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/native-lazy-auto-coverage-20261116/systemd/mad4b-native-lazy-auto-coverage-admission.service.d/40-stable-admission-source.conf",
         "ops/native-lazy-auto-coverage-20261116/systemd/mad4b-native-lazy-auto-coverage-discovery.service.d/40-stable-discovery-source.conf",
@@ -6593,7 +6593,7 @@
       "id": "merge-inventory-7458b7cc2bd5-1",
       "semantic_unit": "Unreviewed source inventory for ops/native-lazy-http-continuity-20261124; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/native-lazy-http-continuity-20261124/tests/test-layout.php"
       ]
@@ -6602,7 +6602,7 @@
       "id": "merge-inventory-7170335c8f55-1",
       "semantic_unit": "Unreviewed source inventory for ops/native-source-publisher-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/native-source-publisher-v1/catalog/release-source-worker-enrollment-request-20261128.json",
         "ops/native-source-publisher-v1/catalog/release-source-worker-enrollment-review-20261127.json",
@@ -6638,7 +6638,7 @@
       "id": "merge-inventory-5d860deeedec-1",
       "semantic_unit": "Unreviewed source inventory for ops/native-v3-registrar; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/native-v3-registrar/HOSTED-SIGNER.md",
         "ops/native-v3-registrar/checkpoints/2026-11-24-original-authority-recovery.md",
@@ -6663,7 +6663,7 @@
       "id": "merge-inventory-3595274235b0-1",
       "semantic_unit": "Unreviewed source inventory for ops/native-wpml-front-convergence-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/native-wpml-front-convergence-v1/README.md",
         "ops/native-wpml-front-convergence-v1/cases.json",
@@ -6676,7 +6676,7 @@
       "id": "merge-inventory-49b24a634a87-1",
       "semantic_unit": "Unreviewed source inventory for ops/operational-provider-policy-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/operational-provider-policy-v1/README.md",
         "ops/operational-provider-policy-v1/fixture/test.php",
@@ -6688,7 +6688,7 @@
       "id": "merge-inventory-b6e7c8e8787f-1",
       "semantic_unit": "Unreviewed source inventory for ops/platform-behavioral-qualification-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/platform-behavioral-qualification-v1/README.md",
         "ops/platform-behavioral-qualification-v1/archive-tests.txt",
@@ -6704,7 +6704,7 @@
       "id": "merge-inventory-f310981591d0-1",
       "semantic_unit": "Unreviewed source inventory for ops/platform-service-target-reconciliation-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/platform-service-target-reconciliation-v1/README.md",
         "ops/platform-service-target-reconciliation-v1/service-inventory.json",
@@ -6716,7 +6716,7 @@
       "id": "merge-inventory-9f57be5f9725-1",
       "semantic_unit": "Unreviewed source inventory for ops/platform-services-brand-reconciliation-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/platform-services-brand-reconciliation-v1/README.md",
         "ops/platform-services-brand-reconciliation-v1/service-inventory.json",
@@ -6728,7 +6728,7 @@
       "id": "merge-inventory-60dcfd5e2949-1",
       "semantic_unit": "Unreviewed source inventory for ops/portable-exact-byte-transition-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/portable-exact-byte-transition-v1/README.md",
         "ops/portable-exact-byte-transition-v1/readback.json",
@@ -6741,7 +6741,7 @@
       "id": "merge-inventory-8a73d252e08d-1",
       "semantic_unit": "Unreviewed source inventory for ops/portable-module-scope-convergence-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/portable-module-scope-convergence-v1/README.md",
         "ops/portable-module-scope-convergence-v1/cases.json",
@@ -6753,7 +6753,7 @@
       "id": "merge-inventory-60414501c447-1",
       "semantic_unit": "Unreviewed source inventory for ops/presentation-preview-group-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/presentation-preview-group-v1/README.md",
         "ops/presentation-preview-group-v1/fixture/test.php",
@@ -6765,7 +6765,7 @@
       "id": "merge-inventory-0a7dd7f1cab0-1",
       "semantic_unit": "Unreviewed source inventory for ops/presentation-ui-policy-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/presentation-ui-policy-v1/README.md",
         "ops/presentation-ui-policy-v1/fixture/test.php",
@@ -6777,7 +6777,7 @@
       "id": "merge-inventory-f426efd94cdc-1",
       "semantic_unit": "Unreviewed source inventory for ops/rc129-live-safety-reconciliation-20261123; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/rc129-live-safety-reconciliation-20261123/README.md",
         "ops/rc129-live-safety-reconciliation-20261123/SHARED-PUBLIC-KERNEL-PARITY.md",
@@ -6789,7 +6789,7 @@
       "id": "merge-inventory-f316240a2b36-1",
       "semantic_unit": "Unreviewed source inventory for ops/release-source-host-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/release-source-host-v1/INCREMENTAL-REVIEW.md",
         "ops/release-source-host-v1/README.md",
@@ -6820,7 +6820,7 @@
       "id": "merge-inventory-8384c699b940-1",
       "semantic_unit": "Unreviewed source inventory for ops/runtime-module-registry-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/runtime-module-registry-v1/README.md",
         "ops/runtime-module-registry-v1/registry.py",
@@ -6833,7 +6833,7 @@
       "id": "merge-inventory-d281936ef08d-1",
       "semantic_unit": "Unreviewed source inventory for ops/runtime-policy-resolver-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/runtime-policy-resolver-v1/README.md",
         "ops/runtime-policy-resolver-v1/resolver.py",
@@ -6848,7 +6848,7 @@
       "id": "merge-inventory-414152f6f7b3-1",
       "semantic_unit": "Unreviewed source inventory for ops/shared-preview-provider-convergence; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/shared-preview-provider-convergence/README.md",
         "ops/shared-preview-provider-convergence/callback.php",
@@ -6862,7 +6862,7 @@
       "id": "merge-inventory-6f8a82076f44-1",
       "semantic_unit": "Unreviewed source inventory for ops/shared-runtime-feature-policy-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/shared-runtime-feature-policy-v1/README.md",
         "ops/shared-runtime-feature-policy-v1/fixture/test.php",
@@ -6874,7 +6874,7 @@
       "id": "merge-inventory-c25082dc7ef3-1",
       "semantic_unit": "Unreviewed source inventory for ops/site-company-overlays; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/site-company-overlays/wayfatours/transport-intent-continuity-20261124/README.md",
         "ops/site-company-overlays/wayfatours/transport-intent-continuity-20261124/manifest.json",
@@ -6886,7 +6886,7 @@
       "id": "merge-inventory-1c1c521ec8ae-1",
       "semantic_unit": "Unreviewed source inventory for ops/site-runtime; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/site-runtime/transport-intent-continuity-20261124/broker-results.txt",
         "ops/site-runtime/transport-intent-continuity-20261124/broker-test.js",
@@ -6898,7 +6898,7 @@
       "id": "merge-inventory-357b26250e64-1",
       "semantic_unit": "Unreviewed source inventory for ops/source-reconciliation-worklist-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/source-reconciliation-worklist-v1/README.md",
         "ops/source-reconciliation-worklist-v1/archive-asset-source-recovery-20261126.md",
@@ -6941,7 +6941,7 @@
       "id": "merge-inventory-357b26250e64-2",
       "semantic_unit": "Unreviewed source inventory for ops/source-reconciliation-worklist-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/source-reconciliation-worklist-v1/operation-effect-correlation-20261126.md",
         "ops/source-reconciliation-worklist-v1/original-cas-atomic-cache-intent-20261126.md",
@@ -6984,7 +6984,7 @@
       "id": "merge-inventory-d1254bc91586-1",
       "semantic_unit": "Unreviewed source inventory for ops/strict-component-qualification-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/strict-component-qualification-v1/README.md",
         "ops/strict-component-qualification-v1/qualify.py",
@@ -6997,7 +6997,7 @@
       "id": "merge-inventory-d28cc0db2900-1",
       "semantic_unit": "Unreviewed source inventory for ops/strict-convergence-batch-preparation-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/strict-convergence-batch-preparation-v1/README.md",
         "ops/strict-convergence-batch-preparation-v1/batch-summary.json",
@@ -7011,7 +7011,7 @@
       "id": "merge-inventory-568bb66f537b-1",
       "semantic_unit": "Unreviewed source inventory for ops/strict-source-convergence-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/strict-source-convergence-v1/README.md",
         "ops/strict-source-convergence-v1/commit_reconciliation.py",
@@ -7032,7 +7032,7 @@
       "id": "merge-inventory-02b7e967ed73-1",
       "semantic_unit": "Unreviewed source inventory for ops/unified-runtime-load-plan-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/unified-runtime-load-plan-v1/README.md",
         "ops/unified-runtime-load-plan-v1/discover.py",
@@ -7048,7 +7048,7 @@
       "id": "merge-inventory-7634c849d06f-1",
       "semantic_unit": "Unreviewed source inventory for ops/unified-runtime-loader-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/unified-runtime-loader-v1/README.md",
         "ops/unified-runtime-loader-v1/dependency-source.json",
@@ -7064,7 +7064,7 @@
       "id": "merge-inventory-b2bc23604d79-1",
       "semantic_unit": "Unreviewed source inventory for ops/wpml-portable-policy-v1; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/wpml-portable-policy-v1/README.md",
         "ops/wpml-portable-policy-v1/cases.json",
@@ -7077,7 +7077,7 @@
       "id": "merge-inventory-b28b1ed9821f-1",
       "semantic_unit": "Unreviewed source inventory for packages; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "packages/mad4b-shared-product-core/mu-plugins/shared-product-core/adapters/presentation-context-v1.php",
         "packages/mad4b-shared-product-core/mu-plugins/shared-product-core/pricing/jetengine-policy-provider.php",
@@ -7088,7 +7088,7 @@
       "id": "merge-inventory-7f26104f77a7-1",
       "semantic_unit": "Unreviewed source inventory for reports; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "reports/etg-staging-catalog-98d01e0fb0-candidate.json"
       ]
@@ -7097,7 +7097,7 @@
       "id": "merge-inventory-c97ace4c8fef-1",
       "semantic_unit": "Unreviewed source inventory for review; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "review/authority-enrollment-wp-interface-20261124/README.md",
         "review/authority-enrollment-wp-interface-20261124/class-mad4b-authority-enrollment-read-interface.php",
@@ -7140,7 +7140,7 @@
       "id": "merge-inventory-c97ace4c8fef-2",
       "semantic_unit": "Unreviewed source inventory for review; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-footer.css",
         "review/experience-1.2.7-source-candidate/source/src/presentation/assets/mad4b-layout-interaction.css",
@@ -7183,7 +7183,7 @@
       "id": "merge-inventory-c97ace4c8fef-3",
       "semantic_unit": "Unreviewed source inventory for review; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "review/experience-1.2.7-source-candidate/source/src/visitor/modules/348-mad4b-fluent-phone-brand-and-dial.php",
         "review/experience-1.2.7-source-candidate/source/src/visitor/modules/350-mad4b-visitor-switchers-locale.php",
@@ -7226,7 +7226,7 @@
       "id": "merge-inventory-c97ace4c8fef-4",
       "semantic_unit": "Unreviewed source inventory for review; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/guard_baseline_review.py",
         "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/host-principal-v2-recovery/README.md",
@@ -7269,7 +7269,7 @@
       "id": "merge-inventory-c97ace4c8fef-5",
       "semantic_unit": "Unreviewed source inventory for review; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/test_protected_configuration_resource.py",
         "review/local-source-reconciliation-20261125/snapshot/ops/central-execution-coordinator/test_publish_execution_dependency_review.py",
@@ -7312,7 +7312,7 @@
       "id": "merge-inventory-c97ace4c8fef-6",
       "semantic_unit": "Unreviewed source inventory for review; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/hosted_signer_status.py",
         "review/local-source-reconciliation-20261125/snapshot/ops/native-v3-registrar/mad4b-delegated-signer-init.service",
@@ -7355,7 +7355,7 @@
       "id": "merge-inventory-c97ace4c8fef-7",
       "semantic_unit": "Unreviewed source inventory for review; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "review/local-source-reconciliation-20261125/snapshot/tests/test_standalone_php_environment.py",
         "review/local-source-reconciliation-20261125/snapshot/tests/test_standing_refresh.py",
@@ -7398,7 +7398,7 @@
       "id": "merge-inventory-c97ace4c8fef-8",
       "semantic_unit": "Unreviewed source inventory for review; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/tests/content-readiness/provider-scoped-reconciliation.php",
         "review/local-source-reconciliation-20261125/snapshot/wp-content/plugins/mad4b-site-control-plane/tests/database-resource-scope-runtime.php",
@@ -7441,7 +7441,7 @@
       "id": "merge-inventory-c97ace4c8fef-9",
       "semantic_unit": "Unreviewed source inventory for review; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "review/pricing-cache-live-reconciliation-20261124/mad4b-pricing-cache-inheritance.php",
         "review/remote-operations-admin-release-scope-request.json",
@@ -7462,7 +7462,7 @@
       "id": "merge-inventory-59830ebc3a41-1",
       "semantic_unit": "Unreviewed source inventory for tests; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tests/advance-checkout-source-hermetic.php",
         "tests/booking-fulfillment-policy-source-hermetic.php",
@@ -7505,7 +7505,7 @@
       "id": "merge-inventory-59830ebc3a41-2",
       "semantic_unit": "Unreviewed source inventory for tests; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tests/pricing-runtime-supplier-source-hermetic.php",
         "tests/pricing-selling-booking-identity-hermetic.php",
@@ -7548,7 +7548,7 @@
       "id": "merge-inventory-59830ebc3a41-3",
       "semantic_unit": "Unreviewed source inventory for tests; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tests/test_native_v3_hosted_signer.py",
         "tests/test_native_v3_lifecycle_integration.py",
@@ -7579,7 +7579,7 @@
       "id": "merge-inventory-89cf9088aa66-1",
       "semantic_unit": "Unreviewed source inventory for tests/approval-ux; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tests/approval-ux/ai-grant-rest-review.php",
         "tests/approval-ux/incident-ticket-preflight.php",
@@ -7593,7 +7593,7 @@
       "id": "merge-inventory-e48695c7ad09-1",
       "semantic_unit": "Unreviewed source inventory for tests/authority; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tests/authority/test-scoped-build-verification.php"
       ]
@@ -7602,7 +7602,7 @@
       "id": "merge-inventory-19bf0e393a5b-1",
       "semantic_unit": "Unreviewed source inventory for tests/group-plugins; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tests/group-plugins/age-occupancy/source-contract.php",
         "tests/group-plugins/cache-lifecycle/cache-lifecycle-forward-source-v22.php",
@@ -7630,7 +7630,7 @@
       "id": "merge-inventory-b981b24c09f0-1",
       "semantic_unit": "Unreviewed source inventory for tests/host-v84; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tests/host-v84/test_original313_host_v2_evidence.py"
       ]
@@ -7639,7 +7639,7 @@
       "id": "merge-inventory-8d6abb10ca02-1",
       "semantic_unit": "Unreviewed source inventory for tests/host-v85; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tests/host-v85/test_host_anchor_manifest_source.py"
       ]
@@ -7648,7 +7648,7 @@
       "id": "merge-inventory-ea0624a0c52e-1",
       "semantic_unit": "Unreviewed source inventory for tests/host-v86; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tests/host-v86/test_original306_typed_claim.py",
         "tests/host-v86/test_v87_claim_schema_and_worker_pin.py",
@@ -7659,7 +7659,7 @@
       "id": "merge-inventory-f3d1aa6b5ccc-1",
       "semantic_unit": "Unreviewed source inventory for tests/original305-host-v88; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tests/original305-host-v88/test-typed-anchor-owner-contract.php"
       ]
@@ -7668,7 +7668,7 @@
       "id": "merge-inventory-c534664b867f-1",
       "semantic_unit": "Unreviewed source inventory for tests/remote-owner-intent; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tests/remote-owner-intent/README.md",
         "tests/remote-owner-intent/remote_actor_context_test.php"
@@ -7678,7 +7678,7 @@
       "id": "merge-inventory-f9d35d43770d-1",
       "semantic_unit": "Unreviewed source inventory for tools; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tools/GENERIC-PLUGIN-SOURCE-REVIEW.md",
         "tools/g9_incremental_review.py",
@@ -7710,7 +7710,7 @@
       "id": "merge-inventory-b57ee177cfff-1",
       "semantic_unit": "Unreviewed source inventory for tools/browser-acceptance; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tools/browser-acceptance/etg-driver.mjs",
         "tools/browser-acceptance/mcp-bridge.mjs",
@@ -7722,7 +7722,7 @@
       "id": "merge-inventory-4f5e8c20a2b4-1",
       "semantic_unit": "Unreviewed source inventory for tools/staging-vendor-fixes; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tools/staging-vendor-fixes/README.md",
         "tools/staging-vendor-fixes/build.py",
@@ -7737,7 +7737,7 @@
       "id": "merge-inventory-fbb01cae93a6-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/mu-plugins; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/mu-plugins/000-mad4b-pricing-page-context.php",
         "wp-content/mu-plugins/001-mad4b-service-tenant-boundary-v1.php",
@@ -7780,7 +7780,7 @@
       "id": "merge-inventory-fbb01cae93a6-2",
       "semantic_unit": "Unreviewed source inventory for wp-content/mu-plugins; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/mu-plugins/453-mad4b-compiled-tour-family-v1.php",
         "wp-content/mu-plugins/454-mad4b-mixed-family-public-islands.php",
@@ -7823,7 +7823,7 @@
       "id": "merge-inventory-fbb01cae93a6-3",
       "semantic_unit": "Unreviewed source inventory for wp-content/mu-plugins; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/mu-plugins/mad4b-company-legal-documents.php",
         "wp-content/mu-plugins/mad4b-company-neutral-admin-links.php",
@@ -7866,7 +7866,7 @@
       "id": "merge-inventory-fbb01cae93a6-4",
       "semantic_unit": "Unreviewed source inventory for wp-content/mu-plugins; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/mu-plugins/mad4b-google-transport-routes-v1.php",
         "wp-content/mu-plugins/mad4b-guide-bulk-classification-v1.php",
@@ -7909,7 +7909,7 @@
       "id": "merge-inventory-fbb01cae93a6-5",
       "semantic_unit": "Unreviewed source inventory for wp-content/mu-plugins; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/mu-plugins/mad4b-package-pricing-lab-readiness-v1.php",
         "wp-content/mu-plugins/mad4b-package-rate-component-contract-v1.php",
@@ -7952,7 +7952,7 @@
       "id": "merge-inventory-fbb01cae93a6-6",
       "semantic_unit": "Unreviewed source inventory for wp-content/mu-plugins; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/mu-plugins/mad4b-tour-price-distribution-v1.php",
         "wp-content/mu-plugins/mad4b-tour-share-dropbar-first-paint.php",
@@ -7975,7 +7975,7 @@
       "id": "merge-inventory-c223b18a918a-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/accommodation-booking-core; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/accommodation-booking-core/README.md",
         "wp-content/plugins/accommodation-booking-core/accommodation-booking-core.php",
@@ -8018,7 +8018,7 @@
       "id": "merge-inventory-c223b18a918a-2",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/accommodation-booking-core; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/accommodation-booking-core/includes/127-sharing-travelers-admin.php",
         "wp-content/plugins/accommodation-booking-core/includes/128-sharing-transfer-preview-admin.php",
@@ -8047,7 +8047,7 @@
       "id": "merge-inventory-1f8035ab26c3-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/booking-experience; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/booking-experience/assets/rate-form-bank.js",
         "wp-content/plugins/booking-experience/booking-experience.php",
@@ -8090,7 +8090,7 @@
       "id": "merge-inventory-1f8035ab26c3-2",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/booking-experience; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/booking-experience/includes/unified-domain-pricing.php",
         "wp-content/plugins/booking-experience/includes/unified-quote-rest.php",
@@ -8104,7 +8104,7 @@
       "id": "merge-inventory-8f14b5caa809-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/bulk-taxonomy-editor; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/bulk-taxonomy-editor/INSTALL.txt",
         "wp-content/plugins/bulk-taxonomy-editor/README.md",
@@ -8119,7 +8119,7 @@
       "id": "merge-inventory-499b21d84a7b-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/commerce-composition; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/commerce-composition/CHANGELOG.md",
         "wp-content/plugins/commerce-composition/assets/accommodation-policy.js",
@@ -8148,7 +8148,7 @@
       "id": "merge-inventory-362cd1e4c920-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/commerce-event-bridge; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/commerce-event-bridge/README.md",
         "wp-content/plugins/commerce-event-bridge/commerce-event-bridge.php"
@@ -8158,7 +8158,7 @@
       "id": "merge-inventory-6e60f1de3896-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/commerce-operations-bridge; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/commerce-operations-bridge/README.md",
         "wp-content/plugins/commerce-operations-bridge/commerce-operations-bridge.php",
@@ -8170,7 +8170,7 @@
       "id": "merge-inventory-8af7ff929826-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/etg-dynamic-filter-seo-bridge; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/etg-dynamic-filter-seo-bridge/includes/Acceptance/LiveAcceptanceProvider.php",
         "wp-content/plugins/etg-dynamic-filter-seo-bridge/includes/Acceptance/VerdictReducer.php",
@@ -8181,7 +8181,7 @@
       "id": "merge-inventory-96f842a767d8-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/etg-traveller-nationality-switcher; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/etg-traveller-nationality-switcher/etg-traveller-nationality-switcher.php",
         "wp-content/plugins/etg-traveller-nationality-switcher/readme.txt"
@@ -8191,7 +8191,7 @@
       "id": "merge-inventory-5f35494d323f-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-age-occupancy-registry; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-age-occupancy-registry/README.md",
         "wp-content/plugins/mad4b-age-occupancy-registry/assets/fluent-ages-20261103-r2.css",
@@ -8208,7 +8208,7 @@
       "id": "merge-inventory-1c67b97afd2f-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-authority-reviews-classifier; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-authority-reviews-classifier/mad4b-authority-reviews-classifier.php"
       ]
@@ -8217,7 +8217,7 @@
       "id": "merge-inventory-68b01d6617a1-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-cache-lifecycle; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-cache-lifecycle/README.md",
         "wp-content/plugins/mad4b-cache-lifecycle/config/private-cache.htaccess"
@@ -8227,7 +8227,7 @@
       "id": "merge-inventory-b06d412507ea-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-commerce; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/package-stage-rate-guard-v1.php",
         "wp-content/plugins/mad4b-commerce/mad4b-portability.json",
@@ -8241,7 +8241,7 @@
       "id": "merge-inventory-ae8fcd9f524d-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-commerce-suite; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-commerce-suite/README.md",
         "wp-content/plugins/mad4b-commerce-suite/mad4b-commerce-suite.php",
@@ -8252,7 +8252,7 @@
       "id": "merge-inventory-df138992de23-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-company-execution-reports; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-company-execution-reports/mad4b-company-execution-reports.php"
       ]
@@ -8261,7 +8261,7 @@
       "id": "merge-inventory-a5c7efc9016d-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-company-portfolio-manager; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-company-portfolio-manager/CACHE-PROVIDER-DISCOVERY.md",
         "wp-content/plugins/mad4b-company-portfolio-manager/CENTRAL-ADMIN-PROXY.md",
@@ -8304,7 +8304,7 @@
       "id": "merge-inventory-a5c7efc9016d-2",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-company-portfolio-manager; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-presentation-option-ownership.php",
         "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-reconcile-depth-audit.php",
@@ -8347,7 +8347,7 @@
       "id": "merge-inventory-a5c7efc9016d-3",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-company-portfolio-manager; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-staging-context-fixtures.php",
         "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-scp-staging-fixture-drafts.php",
@@ -8383,7 +8383,7 @@
       "id": "merge-inventory-494e8849bcfe-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-content-creation-control; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-content-creation-control/class-mad4b-editorial-featured-image-gate.php",
         "wp-content/plugins/mad4b-content-creation-control/class-mad4b-seo-content-lifecycle.php",
@@ -8399,7 +8399,7 @@
       "id": "merge-inventory-2b5d6bb1043b-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-content-hub; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-content-hub/assets/reviews-workspace.css",
         "wp-content/plugins/mad4b-content-hub/assets/reviews.css",
@@ -8442,7 +8442,7 @@
       "id": "merge-inventory-2b5d6bb1043b-2",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-content-hub; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-content-hub/includes/class-mad4b-hub-review-ui.php",
         "wp-content/plugins/mad4b-content-hub/includes/class-mad4b-hub-role-review.php",
@@ -8477,7 +8477,7 @@
       "id": "merge-inventory-142c9b865428-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-country-switcher; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-country-switcher/mad4b-country-switcher.php",
         "wp-content/plugins/mad4b-country-switcher/readme.txt"
@@ -8487,7 +8487,7 @@
       "id": "merge-inventory-83f9c15599eb-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-delayed-hero-youtube; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-delayed-hero-youtube/assets/hero.css",
         "wp-content/plugins/mad4b-delayed-hero-youtube/assets/hero.js",
@@ -8498,7 +8498,7 @@
       "id": "merge-inventory-5b7e7f5db728-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-dfsb-native-presentation; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-dfsb-native-presentation/README.md",
         "wp-content/plugins/mad4b-dfsb-native-presentation/docs/jsf-seo-preflight-staging.json",
@@ -8540,7 +8540,7 @@
       "id": "merge-inventory-4410fd05f3d0-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-distribution-connectors; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-distribution-connectors/README.md",
         "wp-content/plugins/mad4b-distribution-connectors/assets/catalog-workbench.css",
@@ -8563,7 +8563,7 @@
       "id": "merge-inventory-d52bab80a21c-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-experience; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-experience/mad4b-experience.php",
         "wp-content/plugins/mad4b-experience/mad4b-portability.json",
@@ -8606,7 +8606,7 @@
       "id": "merge-inventory-d52bab80a21c-2",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-experience; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-experience/src/presentation/modules/performance/310-mad4b-city-slider-lcp-preload.php",
         "wp-content/plugins/mad4b-experience/src/presentation/modules/performance/329-mad4b-home-wpml-flag-preload-trim.php",
@@ -8624,7 +8624,7 @@
       "id": "merge-inventory-a402a98c8103-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-jetengine; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-jetengine/modules/functional-modes/class-pricing-page-navigation.php",
         "wp-content/plugins/mad4b-jetengine/tests/pricing-admin-identity-consumers.php",
@@ -8636,7 +8636,7 @@
       "id": "merge-inventory-8b2872923013-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-lifecycle-orchestrator; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-lifecycle-orchestrator/README.md",
         "wp-content/plugins/mad4b-lifecycle-orchestrator/UNIFIED-GOVERNED-LIFECYCLE-POLICY.md",
@@ -8659,7 +8659,7 @@
       "id": "merge-inventory-f82189c4773a-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-litespeed-local-bridge; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-litespeed-local-bridge/README.md",
         "wp-content/plugins/mad4b-litespeed-local-bridge/mad4b-litespeed-local-bridge.php",
@@ -8671,7 +8671,7 @@
       "id": "merge-inventory-ac69edee2b33-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-marketplace-sequential-runner; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-marketplace-sequential-runner/frozen-spec-manifest.json",
         "wp-content/plugins/mad4b-marketplace-sequential-runner/mad4b-marketplace-sequential-runner.php",
@@ -8682,7 +8682,7 @@
       "id": "merge-inventory-9e280eaab9d2-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-persistent-site-shell; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-persistent-site-shell/README.md",
         "wp-content/plugins/mad4b-persistent-site-shell/assets/site-shell.js",
@@ -8696,7 +8696,7 @@
       "id": "merge-inventory-f93736cb72bd-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-platform; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-platform/includes/class-mad4b-portable-module-scope.php",
         "wp-content/plugins/mad4b-platform/includes/class-mad4b-runtime-load-plan.php",
@@ -8739,7 +8739,7 @@
       "id": "merge-inventory-f93736cb72bd-2",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-platform; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-receipt-recovery-readback.php",
         "wp-content/plugins/mad4b-platform/modules/authority/dynamic313/class-mad4b-original313-receipt-recovery-storage-transition.php",
@@ -8755,7 +8755,7 @@
       "id": "merge-inventory-950e63ad0356-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-pricing-registry; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-pricing-registry/README.md",
         "wp-content/plugins/mad4b-pricing-registry/TRANSPORTATION-IMPLEMENTATION.md",
@@ -8798,7 +8798,7 @@
       "id": "merge-inventory-950e63ad0356-2",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-pricing-registry; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-pricing-registry/tests/package-native-multilingual-parity-regression.php",
         "wp-content/plugins/mad4b-pricing-registry/tests/package-readiness-regression.php",
@@ -8839,7 +8839,7 @@
       "id": "merge-inventory-5c7dc3d5fe97-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-provider-qualification-bridge; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-provider-qualification-bridge/includes/class-mad4b-scp-provider-auto-qualification.php",
         "wp-content/plugins/mad4b-provider-qualification-bridge/mad4b-provider-qualification-bridge.php"
@@ -8849,7 +8849,7 @@
       "id": "merge-inventory-8adaac437875-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-seo-opportunities; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-seo-opportunities/README.md",
         "wp-content/plugins/mad4b-seo-opportunities/mad4b-seo-opportunities.php"
@@ -8859,7 +8859,7 @@
       "id": "merge-inventory-fe46afb90d4d-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-site-control-plane; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/assets/deferred-admin-reports.js",
         "wp-content/plugins/mad4b-site-control-plane/bootstrap/mad4b-fluent-native-abilities.php",
@@ -8902,7 +8902,7 @@
       "id": "merge-inventory-fe46afb90d4d-2",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-site-control-plane; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-acceptance-runner.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-acceptance-verdict-reducer.php",
@@ -8945,7 +8945,7 @@
       "id": "merge-inventory-fe46afb90d4d-3",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-site-control-plane; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operator-control-center.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php",
@@ -8988,7 +8988,7 @@
       "id": "merge-inventory-fe46afb90d4d-4",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-site-control-plane; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority-convergence.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-standalone-build-control.php",
@@ -9031,7 +9031,7 @@
       "id": "merge-inventory-fe46afb90d4d-5",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-site-control-plane; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/tests/context-scan-completeness-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/context-scan-media-integrity/isolated-contract.php",
@@ -9074,7 +9074,7 @@
       "id": "merge-inventory-fe46afb90d4d-6",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-site-control-plane; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/tests/live-acceptance-reconciler-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/live-safety-rc129-reconciliation-runtime.php",
@@ -9117,7 +9117,7 @@
       "id": "merge-inventory-fe46afb90d4d-7",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-site-control-plane; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/tests/public-document-kernel-live-parity-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/public-document-kernel-source-contract.py",
@@ -9160,7 +9160,7 @@
       "id": "merge-inventory-fe46afb90d4d-8",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-site-control-plane; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-reference-review-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-runtime.php",
@@ -9203,7 +9203,7 @@
       "id": "merge-inventory-fe46afb90d4d-9",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-site-control-plane; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/tests/site-profile-general-distribution-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/skill-provider-noop-status-runtime.php",
@@ -9238,7 +9238,7 @@
       "id": "merge-inventory-f219fc3863ed-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-tenant-sync; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-tenant-sync/includes/class-mad4b-tenant-commerce-preview.php",
         "wp-content/plugins/mad4b-tenant-sync/includes/class-mad4b-tenant-company-media.php",
@@ -9270,7 +9270,7 @@
       "id": "merge-inventory-c78a88adb573-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-tour-media-host-bridge; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-tour-media-host-bridge/includes/class-mad4b-scp-host-media-closure.php",
         "wp-content/plugins/mad4b-tour-media-host-bridge/includes/class-mad4b-scp-host-media-intake.php",
@@ -9286,7 +9286,7 @@
       "id": "merge-inventory-6fe372552693-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-unified-full-authority; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-unified-full-authority/mad4b-unified-full-authority.php"
       ]
@@ -9295,7 +9295,7 @@
       "id": "merge-inventory-3d1f4ed609f8-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/mad4b-wpml-taxonomy-parity; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-wpml-taxonomy-parity/includes/class-mad4b-wpml-term-parity-v1.php",
         "wp-content/plugins/mad4b-wpml-taxonomy-parity/mad4b-wpml-taxonomy-parity.php"
@@ -9305,7 +9305,7 @@
       "id": "merge-inventory-109b1f994593-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/meta-catalog-feed-mapper-pro; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/meta-catalog-feed-mapper-pro/assets/catalog-studio-admin.css",
         "wp-content/plugins/meta-catalog-feed-mapper-pro/meta-catalog-feed-mapper-pro.php"
@@ -9315,7 +9315,7 @@
       "id": "merge-inventory-634a7833fcbd-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/meta-catalog-feed-mapper-pro.zip; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/meta-catalog-feed-mapper-pro.zip"
       ]
@@ -9324,7 +9324,7 @@
       "id": "merge-inventory-e658b3fc06a2-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/woocommerce-travel-bridge; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/woocommerce-travel-bridge/includes/class-etg-internal-rate-store.php",
         "wp-content/plugins/woocommerce-travel-bridge/includes/class-etg-rate-period-mode.php",
@@ -9349,7 +9349,7 @@
       "id": "merge-inventory-96887b344661-1",
       "semantic_unit": "Unreviewed source inventory for wp-content/plugins/wpml-meta-id-mapper-ui; semantic ownership and cross-component behavior require exact-head review.",
       "revert_boundary": "No independent revert or release asserted; review this cohort together with dependent changes before approval.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/wpml-meta-id-mapper-ui/includes/class-wpml-meta-id-mapper-source-recovery-ui.php",
         "wp-content/plugins/wpml-meta-id-mapper-ui/includes/class-wpml-meta-id-mapper-source-recovery.php",
@@ -9360,7 +9360,7 @@
       "id": "reconcile-inventory-22385cba44-workflow",
       "semantic_unit": "Pending semantic review of newly observed workflow paths relative to the exact integration base; inventory only.",
       "revert_boundary": "No independent revert or release asserted; preserve the original source and review the cohort with its dependent changes before certification.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         ".github/workflows/etg-dfsb-jetengine-ci.yml",
         ".github/workflows/feature-007-critical-kernel.yml",
@@ -9382,7 +9382,7 @@
       "id": "reconcile-inventory-22385cba44-documentation-package",
       "semantic_unit": "Pending semantic review of newly observed documentation-package paths relative to the exact integration base; inventory only.",
       "revert_boundary": "No independent revert or release asserted; preserve the original source and review the cohort with its dependent changes before certification.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "docs/release-coverage/bootstrap-original318-source-lineage-observation-20261128.json",
         "packages/mad4b-shared-product-core/docs/snapshots/0.1.2-dev.20261117/release-manifest.json",
@@ -9394,7 +9394,7 @@
       "id": "reconcile-inventory-22385cba44-operations-source",
       "semantic_unit": "Pending semantic review of newly observed operations-source paths relative to the exact integration base; inventory only.",
       "revert_boundary": "No independent revert or release asserted; preserve the original source and review the cohort with its dependent changes before certification.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "ops/company-readiness-workflow/dynamic-company-identity-v1/README.md",
         "ops/dynamic-operation-registry-v1/joint-source-candidate-v11-v13.json",
@@ -9416,7 +9416,7 @@
       "id": "reconcile-inventory-22385cba44-regression",
       "semantic_unit": "Pending semantic review of newly observed regression paths relative to the exact integration base; inventory only.",
       "revert_boundary": "No independent revert or release asserted; preserve the original source and review the cohort with its dependent changes before certification.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tests/staging-public-http-contract.py",
         "wp-content/plugins/etg-dynamic-filter-seo-bridge/tests/build-identity-smoke.php",
@@ -9447,7 +9447,7 @@
       "id": "reconcile-inventory-22385cba44-tooling",
       "semantic_unit": "Pending semantic review of newly observed tooling paths relative to the exact integration base; inventory only.",
       "revert_boundary": "No independent revert or release asserted; preserve the original source and review the cohort with its dependent changes before certification.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tools/browser-acceptance/run-live-site-browser-acceptance.mjs",
         "tools/browser-acceptance/site-adapter-resolver.mjs",
@@ -9460,7 +9460,7 @@
       "id": "reconcile-inventory-22385cba44-control-plane-source",
       "semantic_unit": "Pending semantic review of newly observed control-plane-source paths relative to the exact integration base; inventory only.",
       "revert_boundary": "No independent revert or release asserted; preserve the original source and review the cohort with its dependent changes before certification.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-catalog-object-store.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-catalog-table-backend.php",
@@ -9472,7 +9472,7 @@
       "id": "resource-semantic-comparison-hermetic-regression",
       "semantic_unit": "Source-only regression of existing advisory resource comparison, synthetic identities and read-only reference preview.",
       "revert_boundary": "Revert the fixture and its matching CI-only coverage rows together; no runtime source changes.",
-      "certification": "pending_exact_head_review",
+      "certification": "exact_head",
       "path_globs": [
         "tests/resource-semantic-comparison-hermetic.py"
       ]
