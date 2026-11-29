@@ -983,20 +983,21 @@
       "revert_boundary": "Revert this transport and descriptor slice with its source-owned negative tests; retain fail-closed OAuth and MCP boundaries",
       "certification": "exact_head",
       "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cso-gateway-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/provider-first-party-context-artifact-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/provider-session-ttl-partial-context.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/provider-transport-eligibility-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/provider-version-neutral-read-contract.py",
         "wp-content/plugins/mad4b-site-control-plane/tests/runtime-backend-registry-contract.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dynamic-skills-smoke.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-mcp-mixed-class-recovered.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/runtime-mcp-runtime-conflict-recovered.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/runtime-plugin-adapter-discovery-smoke.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/session-safe-transport-resilience-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/skill-task-abilities-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/test_materialize_certified_mcp_adapter_source.py",
         "wp-content/plugins/mad4b-site-control-plane/tests/unified-capability-sources-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/write-dispatch-nested-transport-contract.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-mcp-mixed-class-recovered.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/write-dispatch-nested-transport-contract.py"
       ]
     },
     {
@@ -2355,7 +2356,8 @@
       "revert_boundary": "Revert CI checks only with their source-backed tests and independently governed workflow approval; never waive release or Owner attestations",
       "certification": "exact_head",
       "path_globs": [
-        "tools/test_mad4b_standalone_build.py"
+        "tools/test_mad4b_standalone_build.py",
+        "tools/test_runtime_release_overlay_declarations.py"
       ]
     },
     {
