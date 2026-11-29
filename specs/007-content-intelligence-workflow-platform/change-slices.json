@@ -4,8 +4,8 @@
   "reviewed_base_sha": "4a12b1dd8f172cac8b40bbf77e8aae7f5d6f18ad",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 5436,
-  "changed_paths_sha256": "de0548be864cd7affcad9bc3e3ad5f6066622e9ca7cf259a84690f003013d65c",
+  "changed_file_count": 5439,
+  "changed_paths_sha256": "87770c40b982198fda5be96d34a57f0aa0808f521b04d87a1938344b922e404e",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -9500,6 +9500,17 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-provider-observation-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php"
+      ]
+    },
+    {
+      "id": "feature007-reviewed-baseline-and-g9-evidence",
+      "semantic_unit": "Reconcile exact PR base metadata and reviewed G9 source evidence after integration changes.",
+      "revert_boundary": "Revert Feature 007 baseline metadata and G9 evidence together; retain independent CI and owner approval requirements.",
+      "certification": "exact_head",
+      "path_globs": [
+        "specs/007-content-intelligence-workflow-platform/feature.json",
+        "specs/007-content-intelligence-workflow-platform/implementation-closure.json",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g9-delivery.json"
       ]
     }
   ],
