@@ -19,3 +19,7 @@ The local adapter now enforces a process-wide sliding-window bound (30 POST requ
 ## Offline credential lifecycle
 
 `credentials.py` implements independently scoped `firecrawl.scrape` credentials per approved installation, stores SHA-256 token digests rather than raw tokens, rejects expired/revoked/cross-installation tokens, and supports fail-closed rotation. Tokens are currently opaque local test values, **not** accepted by the deployed Nginx Basic-auth gateway. Issuance and approval are deliberately not exposed through the HTTP prototype. The present `approve()` boolean parameters are internal test-only preconditions, not independently verified evidence; an audited site-control and administrator-authorization workflow must replace them before any public rollout. Rotation currently revokes old credentials immediately and must be adapted to a controlled handoff before deployment.
+
+## Site-control evidence contract (offline)
+
+`site_control.py` defines a deterministic HTTPS `/.well-known/mad4b-enrollment/{id}` proof bound to the enrollment ID and installation public key, with strict origin validation and constant-time evidence comparison. This module does **not** perform DNS resolution, HTTPS retrieval, domain control verification, or admin approval. A production verifier must pin validated public DNS answers for the entire connection, prevent DNS rebinding, reject redirects and private networks, and independently authenticate the administrator before approval. Do not pass client-supplied `verified_site_control` flags into the issuer.
