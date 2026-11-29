@@ -7,6 +7,35 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 final class MAD4B_Research_Firecrawl_Bridge {
+    const DISCOVERY = 'mad4b/research-firecrawl-discovery';
+    const DISCOVERY_PATH = '/.well-known/mad4b-provider-capabilities';
+
+    /** Discovery is advisory only; never grants credentials or access. */
+    public static function discovery( $input = array() ) {
+        if ( ! self::permitted() ) { return self::error( 'denied', 403 ); }
+        $endpoint = self::target();
+        if ( '' === $endpoint || 0 !== strpos( $endpoint, 'https://' ) ) {
+            return array( 'available' => false, 'enrollment_available' => false, 'reason' => 'https_provider_required' );
+        }
+        self::$transport_scope = 'discovery';
+        try {
+            $response = wp_remote_get( $endpoint . self::DISCOVERY_PATH, array(
+                'timeout' => 5, 'redirection' => 0, 'reject_unsafe_urls' => true,
+                'limit_response_size' => 4096,
+            ) );
+        } finally { self::$transport_scope = ''; }
+        if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+            return array( 'available' => false, 'enrollment_available' => false, 'reason' => 'discovery_unavailable' );
+        }
+        $document = json_decode( wp_remote_retrieve_body( $response ), true );
+        if ( ! is_array( $document ) || 'mad4b.provider.capabilities.v1' !== ( $document['contract'] ?? '' )
+            || true !== ( $document['enrollment_available'] ?? false ) ) {
+            return array( 'available' => false, 'enrollment_available' => false, 'reason' => 'issuer_not_verified' );
+        }
+        // A valid discovery document is not proof of site ownership or permission to enroll.
+        return array( 'available' => true, 'enrollment_available' => true,
+            'registration_required' => false, 'credential_issued' => false );
+    }
     const STATUS = 'mad4b/research-firecrawl-status';
     const PREVIEW = 'mad4b/research-firecrawl-preview';
     const CONTRACT = 'mad4b.research.firecrawl.preview.v1';
@@ -46,6 +75,18 @@ final class MAD4B_Research_Firecrawl_Bridge {
             'mcp' => array( 'public' => false, 'type' => 'tool', 'surface' => 'admin' ),
             'annotations' => array( 'readonly' => true, 'destructive' => false, 'idempotent' => true ),
         );
+        if ( ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( self::DISCOVERY ) ) {
+            wp_register_ability( self::DISCOVERY, array(
+                'label' => 'Research Provider Discovery',
+                'description' => 'Read public provider enrollment availability without issuing credentials.',
+                'category' => 'mad4b-admin',
+                'execute_callback' => array( __CLASS__, 'discovery' ),
+                'permission_callback' => array( __CLASS__, 'permitted' ),
+                'input_schema' => array( 'type' => 'object', 'properties' => array(), 'additionalProperties' => false ),
+                'output_schema' => array( 'type' => 'object', 'additionalProperties' => true ),
+                'meta' => $meta,
+            ) );
+        }
         if ( ! function_exists( 'wp_has_ability' ) || ! wp_has_ability( self::STATUS ) ) {
             wp_register_ability( self::STATUS, array(
                 'label' => 'Private Research Provider Status',
@@ -86,6 +127,10 @@ final class MAD4B_Research_Firecrawl_Bridge {
         if ( '' === self::target() || '' === self::$transport_scope || ! self::permitted() || ! is_array( $args ) ) { return false; }
         $method = strtoupper( (string) ( $args['method'] ?? 'GET' ) );
         if ( isset( $args['redirection'] ) && (int) $args['redirection'] !== 0 ) { return false; }
+        if ( 'discovery' === self::$transport_scope ) {
+            return 'GET' === $method && self::target() . self::DISCOVERY_PATH === $url
+                && ! isset( $args['headers']['Authorization'] );
+        }
         if ( 'health' === self::$transport_scope ) {
             return 'GET' === $method && self::target() . '/__healthcheck' === $url;
         }
