@@ -162,6 +162,10 @@ final class MAD4B_Research_Firecrawl_Bridge {
             'provider' => 'firecrawl',
             'configured' => $ready,
             'healthy' => $connected,
+            // Unregistered installations may use the plugin; credential issuance is a separate step.
+            'company_registration_required' => false,
+            'enrollment_state' => $ready ? 'credential_present' : 'enrollment_required',
+            'enrollment_issuer_available' => false,
             'consumer_scope' => 'site_control_plane',
             'allowed_host_count' => count( self::allowed_hosts() ),
             'public_ingress' => false,
