@@ -286,12 +286,12 @@ def matches_reviewed_g8_runtime_successor(repo: Path, path: str, raw: bytes,
         PLUGIN_PREFIX + "includes/class-mad4b-scp-dynamic-content-pipeline-admin.php",
     }
     subject = path
-    if path not in allowed or repo.resolve() != REPO.resolve() or type(historic_bytes) is not int:
+    if path not in allowed or repo.resolve() != REPO.resolve() or (historic_bytes is not None and type(historic_bytes) is not int):
         return False
     try:
         archive = load(ROOT, "g8-delivery.json" if "adaptive-runtime-convergence" in subject else "ui-delivery.json")
         row = next(r for group in ("code_paths", "test_paths") for r in archive[group] if r["path"] == subject)
-        if row["sha256"] != historic_sha or row["bytes"] != historic_bytes:
+        if row["sha256"] != historic_sha or row.get("bytes") != historic_bytes:
             return False
         current_blob = subprocess.check_output(
             ["git", "rev-parse", "HEAD:" + subject], cwd=repo,
@@ -316,7 +316,7 @@ def matches_reviewed_g8_runtime_successor(repo: Path, path: str, raw: bytes,
             original = subprocess.check_output(
                 ["git", "show", revision + ":" + subject], cwd=repo,
                 stderr=subprocess.DEVNULL, timeout=8)
-            if len(original) == historic_bytes and hashlib.sha256(original).hexdigest() == historic_sha:
+            if (historic_bytes is None or len(original) == historic_bytes) and hashlib.sha256(original).hexdigest() == historic_sha:
                 return original != raw
     except (OSError, ValueError, KeyError, TypeError, StopIteration,
             subprocess.CalledProcessError, subprocess.TimeoutExpired):
