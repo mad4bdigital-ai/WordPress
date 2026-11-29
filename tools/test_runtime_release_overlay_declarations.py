@@ -44,6 +44,7 @@ class OverlayDeclarationTests(unittest.TestCase):
             ref=next(r for r in mu['references'] if r['symbol']=='MAD4B_Test_Overlay_Provider')
             self.assertEqual(ref['state'],'DECLARATION_OBSERVED')
             self.assertEqual(ref['declaration_paths'],['ops/release/overlays/mu-plugins/router.php'])
+            self.assertTrue(ref['overlay_only'])
             self.assertFalse(mu['overlay_declarations_are_installed'])
             self.assertFalse(mu['release_authorized'])
 

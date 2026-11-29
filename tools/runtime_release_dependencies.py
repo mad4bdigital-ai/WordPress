@@ -49,7 +49,8 @@ def class_observations(repo,commit,active_plugins=()):
     for (path,key),row in sorted(refs.items()):
         providers=sorted(declarations.get(key,set()))
         observed.append({**row,'lines':sorted(row['lines']),'declaration_paths':providers,
-                         'state':'DECLARATION_OBSERVED' if providers else 'DECLARATION_NOT_OBSERVED'})
+                         'state':'DECLARATION_OBSERVED' if providers else 'DECLARATION_NOT_OBSERVED',
+                         'overlay_only':bool(providers) and all('/overlays/' in p for p in providers)})
     mu_result={'contract':'mad4b.mu-static-class-dependency-observation.v1',
             'references':observed,
             'unresolved':[r for r in observed if not r['declaration_paths']],
@@ -61,7 +62,8 @@ def class_observations(repo,commit,active_plugins=()):
         providers=sorted(declarations.get(key,set()))
         plugin_rows.append({**row,'source_paths':sorted(row['source_paths']),
                             'declaration_paths':providers,
-                            'state':'DECLARATION_OBSERVED' if providers else 'DECLARATION_NOT_OBSERVED'})
+                            'state':'DECLARATION_OBSERVED' if providers else 'DECLARATION_NOT_OBSERVED',
+                            'overlay_only':bool(providers) and all('/overlays/' in p for p in providers)})
     plugin_result={'contract':'mad4b.plugin-cross-component-class-observation.v1',
                    'references':plugin_rows,
                    'unresolved':[r for r in plugin_rows if not r['declaration_paths']],
