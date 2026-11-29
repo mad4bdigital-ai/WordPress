@@ -333,7 +333,17 @@ $test('genuine_ephemeral_test_signature_atomic_apply_success',
  &&$ok['atomic_mutation_applied']===true
  &&$GLOBALS['ROW_META']===$new);
 $test('owned_reader_used_for_both_images',($GLOBALS['OWNED_READS']??0)>=2);
-$test('success_reports_durable_intent_not_delivery',$ok['cache_intent_persisted']===true&&$ok['cache_delivery_verified']===false&&$GLOBALS['CACHE_INTENTS']===['fixture-intent']);
+$test('success_reports_durable_intent_not_delivery',($ok['cache_intent_persisted']??null)===true&&($ok['cache_delivery_verified']??null)===false&&($GLOBALS['CACHE_INTENTS']??null)===['fixture-intent']);
+if(!$tests['success_reports_durable_intent_not_delivery']){
+ fwrite(STDERR,'CAS_CACHE_INTENT_DIAGNOSTIC: '.json_encode([
+  'state'=>$ok['state']??null,
+  'result_keys'=>array_keys($ok),
+  'persisted'=>$ok['cache_intent_persisted']??null,
+  'delivery'=>$ok['cache_delivery_verified']??null,
+  'fixture_intents'=>$GLOBALS['CACHE_INTENTS']??null,
+  'php_version'=>PHP_VERSION,
+ ],JSON_UNESCAPED_SLASHES).PHP_EOL);
+}
 $test('success_has_no_original313_claim',
  $ok['original_313_signed']===false
  &&$ok['automatic_retry_authorized']===false);

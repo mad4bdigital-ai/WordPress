@@ -13,7 +13,15 @@ for fixture in ('runtime-update-recovery-runtime.php', 'dynamic-first-party-enro
     # Keep php -n for every other source-only fixture.
     args = ['php', str(root / 'tests' / fixture)] if fixture == 'drive-scan-continuation-runtime.php' else [
         'php', '-n', str(root / 'tests' / fixture)]
-    subprocess.run(args, check=True)
+    result = subprocess.run(args, capture_output=True, text=True, check=False)
+    if result.returncode:
+        raise RuntimeError(
+            "Hermetic PHP fixture failed: " + fixture
+            + " exit=" + str(result.returncode)
+            + " stdout_tail=" + repr(result.stdout[-3500:])
+            + " stderr_tail=" + repr(result.stderr[-3500:])
+        )
+    print(result.stdout, end="")
 parity = (root / 'includes/class-mad4b-scp-remote-operation-parity.php').read_text()
 enrollment_mount = parity.split('public static function enrollment_abilities()', 1)[1].split('public static function register_abilities()', 1)[0]
 assert 'array_keys( MAD4B_SCP_Governed_Ability_Census::eligible() )' in enrollment_mount
