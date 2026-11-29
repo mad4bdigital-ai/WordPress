@@ -14,6 +14,8 @@ location = /v1/scrape {
     auth_basic "Firecrawl private production API";
     auth_basic_user_file /etc/nginx/auth/.htpasswd;
     auth_request /_mad4b_bearer_auth;
+    # Non-POST methods must not reach upstream through this auth alternative.
+    limit_except POST { deny all; }
     # Authorization is consumed at gateway; never forward either secret upstream.
     proxy_set_header Authorization "";
     proxy_set_header X-Original-Method "";
@@ -31,8 +33,9 @@ location = /_mad4b_bearer_auth {
     auth_basic off;
     proxy_pass_request_body off;
     proxy_set_header Content-Length "";
-    proxy_set_header X-Original-Method $request_method;
-    proxy_set_header X-Original-URI $uri;
+    # Exact /v1/scrape location supplies trusted constants, not subrequest variables.
+    proxy_set_header X-Original-Method POST;
+    proxy_set_header X-Original-URI /v1/scrape;
     proxy_set_header Authorization $http_authorization;
     proxy_set_header Host localhost;
     proxy_pass http://unix:''' + socket_path + ''':/internal/authorize;
