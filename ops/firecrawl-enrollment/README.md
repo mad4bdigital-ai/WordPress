@@ -51,3 +51,7 @@ The local adapter now enforces a process-wide sliding-window bound (30 POST requ
 ## Unix socket auth_request transport (offline)
 
 `gateway_unix.py` offers an HTTP auth_request listener on an AF_UNIX socket, with default socket mode 0600 or 0660 for an explicitly configured group. It rejects existing socket paths rather than unlinking them and rejects world-writable parent directories. Nginx must be configured to reach the socket via a private shared mount and must override internal request headers; never forward client-provided `X-Original-*` headers. Socket access controls do not themselves prove the calling process is trusted if it runs under an allowed UID/GID. This module is not started as a service and has not been connected to the production gateway. No change to Basic Auth or public discovery has been made.
+
+## Production integration preflight
+
+`nginx_integration.py` checks that the currently observed gateway still protects its root API with Basic Auth and advertises `enrollment_available=false`. This is an offline preflight, not a complete Nginx parser or a live `nginx -t`. The rollout checklist requires private Unix-socket mounting, internal header overwrites, Basic Auth compatibility, outage fail-closed tests, and external-site E2E before any activation. `gateway_unix.py` now closes its server and removes only its own newly created socket on post-bind setup failures. No production gateway configuration was changed.

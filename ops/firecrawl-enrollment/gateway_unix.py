@@ -31,12 +31,18 @@ def make_unix_server(db_path, socket_path, *, socket_gid=None):
     handler = type('UnixGatewayHandler',(GatewayAuthHandler,),{
         'authorizer':GatewayAuthorizer(db)})
     old_umask = os.umask(0o177)
+    server = None
     try:
         server = UnixHTTPServer(socket_path, handler)
         if socket_gid is not None:
             os.chown(socket_path,-1,socket_gid)
         os.chmod(socket_path,0o660 if socket_gid is not None else 0o600)
     except BaseException:
+        if server is not None:
+            server.server_close()
+            # Only unlink the socket we created; never remove a preexisting path.
+            if os.path.exists(socket_path) and stat.S_ISSOCK(os.lstat(socket_path).st_mode):
+                os.unlink(socket_path)
         db.close()
         raise
     finally:
