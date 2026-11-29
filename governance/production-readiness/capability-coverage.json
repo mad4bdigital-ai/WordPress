@@ -27518,6 +27518,26 @@
       "review_rationale": "Exact current portable identity source is loaded by the hermetic PHP projection fixture and the updated Python readiness runner. The fixture verifies local IDs and raw definition hashes cannot independently establish portable identity, while preserving fail-closed ambiguity handling. Synthetic source regression only; no remote identity attestation or Production authorization.",
       "coverage_reuse_rationale": "Existing platform, governance and security controls cover portable resource identity; this CI review does not change grants or deployment permissions.",
       "execution_note": "Hermetic PHP resource identity regression PASS with portable identity source included. No live WordPress bootstrap or remote write."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-acceptance-core.php",
+      "source_blob_sha": "a272c6b8da128674c904f5eea9379c86ea15b615",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/acceptance-core-readiness-regression.py"
+      ],
+      "owner_role": "MAD4B CI-only acceptance core source reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current acceptance core PHP source is inspected and its pre-existing hermetic acceptance contract executed through the newly modified regression entrypoint. This tests no-provider denial, explicit lack of operational certification, bounded selectors, and non-authorizing observation evidence; it does not certify live provider readiness or grant production execution.",
+      "coverage_reuse_rationale": "Existing governance, platform and security controls cover acceptance core; no new authority is inferred.",
+      "execution_note": "Hermetic acceptance-core PHP fixture PASS via isolated PHP 8.5 CLI; no WordPress live provider or production deployment was tested."
     }
   ],
   "code_change_rules": {
