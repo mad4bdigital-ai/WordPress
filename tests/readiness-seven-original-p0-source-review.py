@@ -36,7 +36,7 @@ CASES = (
     ('includes/class-mad4b-scp-operational-remediation.php',
      '4277e0a5af4e26818858b3e6a8c0bb14b221774e',
      'wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php',
-     'OPERATIONAL_REMEDIATION_RUNTIME: PASS 35'),
+     'OPERATIONAL_REMEDIATION_RUNTIME: PASS 45'),
     ('includes/class-mad4b-scp-reconnect-hardening.php',
      '72b51cf7a2d6246026fa0e835fd699989457d930',
      'wp-content/plugins/mad4b-site-control-plane/tests/reconnect-hardening-runtime.php',
@@ -114,11 +114,19 @@ CASES = (
 # backed by a separate non-authorizing source review and the original runtime
 # regression, may supersede the previous Addon Registry source bytes.
 REVIEWED_SUCCESSORS = {
-    "includes/class-mad4b-scp-addon-registry.php": (
-        "69e220a8c11a494da3216a1f98ce2cff770142ce",
-        "4db830176dc8da77c29e954a0783b7e4a0bab2d2",
-    ),
+    'includes/class-mad4b-scp-live-truth.php': ('0b9725cb5e55e910475e763ea190bb80eb5f3055', 'f4e8e572bb84348e3c8b3f51fc9784725331bae8', 'wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py'),
+    'includes/class-mad4b-scp-operational-remediation.php': ('4277e0a5af4e26818858b3e6a8c0bb14b221774e', '88ac59bef710bb57215d08927877ef79ac51c259', 'wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php'),
+    'includes/class-mad4b-scp-reconnect-hardening.php': ('72b51cf7a2d6246026fa0e835fd699989457d930', '2c231fad4f263b279966bd3e665d24775dd3b923', 'wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py'),
+    'includes/class-mad4b-scp-unified-agent-connection.php': ('071b9bcb7f306c42477fc1aa04a324d318facd24', 'a6187b5aa1bb2c4a43b6ed75d430381a22da75fa', 'tests/pr1097_readiness_source_regressions.py'),
+    'includes/class-mad4b-scp-reversible-adapter-mutations.php': ('4e9914592d8ccf224fccbb35ede4d96b0fb96d14', '12b87c82b92b6479e291c139846fe53e52a7282f', 'wp-content/plugins/mad4b-site-control-plane/tests/undo-intent-fault-injection.php'),
+    'config/remote-operation-catalog.php': ('0e1bd3f67f5eac3bbb369eff5d45782fc882f9ae', '50efde0b089a8ea2b4fb03b9d64983bd15765e2e', 'wp-content/plugins/mad4b-site-control-plane/tests/remote-operation-parity-contract.py'),
+    'includes/class-mad4b-scp-artifacts.php': ('7dcbcff762053e27ab858bd2554c277fb6f39d44', '6189e4b2b98fedaa929f07f2059d84363a703ba6', 'tests/artifacts-original-hermetic.php'),
+    'includes/class-mad4b-scp-plugin.php': ('35f46789233a39d303b719e510f71689d6643e82', '09cd72ca2da8089489fe56776b876671db4b65bf', 'wp-content/plugins/mad4b-site-control-plane/tests/agent-governance-contract.py'),
+    'includes/class-mad4b-scp-skill-provider-discovery.php': ('42bc4e68d42c93b03cccfb9b669242db246ad2ab', 'ed80c7ace75dacc257a1a4240d85ce778c62dbbb', 'wp-content/plugins/mad4b-site-control-plane/tests/dynamic-skills-contract.py'),
+    'includes/class-mad4b-scp-addon-registry.php': ('69e220a8c11a494da3216a1f98ce2cff770142ce', 'c0ee6733037f6d0d88160538ce9cd8e63ab48d46', 'wp-content/plugins/mad4b-site-control-plane/tests/wordpress-addon-execution-guard-contract.php'),
+    'includes/class-mad4b-scp-cli.php': ('5fbf1f17377975d71e59e51b7b81cd036fb023ae', '4e08182bd9832423ad6bb145b0b89c7f82a8f852', 'wp-content/plugins/mad4b-site-control-plane/tests/schema-diagnostic-binding-runtime.php'),
 }
+
 review_ledger = json.loads((ROOT / "governance/production-readiness/capability-coverage.json").read_text(encoding="utf-8"))
 
 assert len(CASES) == 24
@@ -131,15 +139,21 @@ for source, git_blob, fixture, marker in CASES:
     ).strip()
     if actual_blob != git_blob:
         pair = REVIEWED_SUCCESSORS.get(source)
-        assert pair == (git_blob, actual_blob), (source, "unknown successor; exact original SHA remains protected")
+        assert pair is not None and pair[:2] == (git_blob, actual_blob), (source, "unknown successor; exact original SHA remains protected")
         full_path = PLUGIN + source
         rows = [r for r in review_ledger["reviewed_changes"]
                 if r.get("path") == full_path and r.get("source_blob_sha") == actual_blob
                 and r.get("status") == "reviewed_for_ci_only"
                 and r.get("production_authorized") is False
                 and r.get("live_evidence_required") is True
-                and fixture in r.get("regression_tests", [])]
+                and pair[2] in r.get("regression_tests", [])]
         assert len(rows) == 1, (source, "independent exact Git blob review missing")
+        reviewed_test = ROOT / pair[2]
+        assert reviewed_test.is_file() and reviewed_test.resolve().is_relative_to(ROOT), (source, "missing reviewed regression")
+        command = (["python3"] if reviewed_test.suffix == ".py" else ["php"]) + [str(reviewed_test)]
+        reviewed_result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=120, check=False)
+        assert reviewed_result.returncode == 0 and re.search(r"(?m)(?:PASS|passed)", reviewed_result.stdout), (
+            source, "independent reviewed successor regression failed", reviewed_result.stdout[-500:], reviewed_result.stderr[-500:])
     fixture_text = fixture_path.read_text(encoding="utf-8")
     assert Path(source).name in fixture_text, (
         source, "original fixture no longer loads this first-party source")

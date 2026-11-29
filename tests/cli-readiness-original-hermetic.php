@@ -38,10 +38,11 @@ function cli_assert($ok,$reason){
 }
 require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli.php';
 $c='MAD4B_SCP_CLI';
-cli_assert(count(WP_CLI::$registered)===6
- &&!in_array('mad4b shell',WP_CLI::$registered,true)
- &&!in_array('mad4b eval',WP_CLI::$registered,true),
- 'Original WP CLI registers only six review and status commands, never arbitrary shell');
+cli_assert(WP_CLI::$registered === [
+ 'mad4b status', 'mad4b diagnostics schema', 'mad4b diagnostics runtime',
+ 'mad4b diagnostics write', 'mad4b package verify',
+ 'mad4b provider reconcile-plan', 'mad4b operations'
+ ], 'WP CLI registers only seven reviewed commands, never arbitrary shell');
 $c::diagnostics_write();
 $diagnostic=end(WP_CLI::$output);
 cli_assert($diagnostic['checkpoint_ready']===true
