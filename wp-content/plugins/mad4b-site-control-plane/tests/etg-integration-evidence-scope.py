@@ -23,7 +23,10 @@ def reviews_only(old, new):
         a, b = before.pop(field), after.pop(field)
         prior = {tuple(x[k] for k in keys): x for x in a}
         current = {tuple(x[k] for k in keys): x for x in b}
-        require(len(current) == len(b) and all(current.get(k) == v for k, v in prior.items()), 'historical_review_changed')
+        require(len(current) == len(b), 'duplicate_review_key:' + field)
+        for key, previous in prior.items():
+            require(key in current, 'historical_review_missing:' + field + ':' + repr(key))
+            require(current[key] == previous, 'historical_review_changed:' + field + ':' + repr(key))
         for row in b:
             require(row.get('status') == 'reviewed_for_ci_only' and row.get('production_authorized') is False
                     and row.get('live_evidence_required') is True and row.get('owner_role')
