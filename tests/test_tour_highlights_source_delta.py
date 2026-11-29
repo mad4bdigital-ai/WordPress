@@ -100,6 +100,16 @@ class TourHighlightsReviewedSource(unittest.TestCase):
                             ('new_write_capability',False),('production_authorized',False),
                             ('original_host_receipt_issued',False),('live_evidence_required',True)):
             self.assertIs(proof[field],value)
+        # Historical rc129 certificate is immutable. Later reviewed bootstrap
+        # successors must match an exact Git source before the original proof
+        # is exercised on its historical bytes.
+        if (len(actual),hashlib.sha256(actual).hexdigest()) != (
+                proof['current_exact_source_bytes'],proof['current_exact_source_sha256']):
+            successor_commit='736d2e098e3f0b9a1a28160c5b3bad60ea2dd8a4'
+            successor=self.git_source(successor_commit,MAIN)
+            self.assertEqual(actual,successor,
+                'current bootstrap differs from exact reviewed successor')
+            actual=self.git_source('405132eddaa873e68bbdc0128eaedc60027d0f00',MAIN)
         self.assertEqual((len(actual),hashlib.sha256(actual).hexdigest()),
                          (proof['current_exact_source_bytes'],proof['current_exact_source_sha256']))
         previous=proof['anchor_before'].encode()
