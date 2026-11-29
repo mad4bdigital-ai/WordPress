@@ -27555,6 +27555,26 @@
       "review_rationale": "The exact local vendor compatibility recipe JSON is parsed and tested against the current read-only runtime inventory limits, non-authorizing deployment flag, solution/patch ownership and matching provider, relative patch entry paths, and archive SHA256 formats. Seven solutions and twelve patch records were observed. This validates catalog structure only; no patch is installed, no vendor archive content is certified and no Production write is authorized.",
       "coverage_reuse_rationale": "Existing platform, governance and security controls cover local compatibility recipe inventory; no new authority is created.",
       "execution_note": "Isolated Python catalog contract PASS; vendor patch execution, installed plugin hashes and live acceptance are not verified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli-readiness.php",
+      "source_blob_sha": "a22b918896cc33b8ee3eeef1929dd6879197a4a7",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cli-readiness-source-regression.py"
+      ],
+      "owner_role": "MAD4B CI-only local scheduled CLI readiness source reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact scheduled WP-CLI readiness source is checked for site-bound execution context, explicit plan hash and confirmation, append-only intent audit and reuse of the existing scheduled scanner. The changed Python regression executes the pre-existing WP-CLI ownership fixture, which confirms the only bounded mutation command. This is isolated test evidence and does not attest a live operator, grant new write capabilities or authorize Production deployment.",
+      "coverage_reuse_rationale": "Existing governance, platform and security controls cover the bounded local CLI scheduled scan. No generic shell or SQL authority is added.",
+      "execution_note": "WP-CLI hermetic command ownership contract PASS under isolated PHP CLI; live host authorization not evaluated."
     }
   ],
   "code_change_rules": {
