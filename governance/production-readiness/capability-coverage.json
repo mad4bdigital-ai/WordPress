@@ -27585,6 +27585,82 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing governance, platform and security controls govern immutable object storage, scoped generation heads, integrity verification and non-authorizing storage operations. No production write grant is inferred from storage behavior.",
       "review_rationale": "Exact catalog backend source reviewed for content-addressed payload SHA verification, generation directory fencing, scoped head CAS and expiry checks. Existing catalog-table-backend-contract.py reads this source and schema/controller dependencies to assert the storage contract. This static regression does not establish database concurrency or live deployment safety."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-closure-matrix.php",
+      "source_blob_sha": "64fe956a4c70fb9bbf1219efc0b54864925db370",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-closure-matrix-contract.py"
+      ],
+      "owner_role": "Repository source reviewer — CI-only exact source inspection",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped governance/security/provider/execution controls apply to the scoped source behavior; this review does not authorize production operations.",
+      "review_rationale": "Read-only provider closure inventory correlates blocked write tools, staging authority readiness and provider compatibility without activating providers or mutating live sites. This is source-level and hermetic regression evidence only; live site authority and independent release evidence remain unverified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-evidence-collectors.php",
+      "source_blob_sha": "3278de564244ab2602add62c1f5021daa401f0b0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g1-runtime-evidence-contract.py"
+      ],
+      "owner_role": "Repository source reviewer — CI-only exact source inspection",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped governance/security/provider/execution controls apply to the scoped source behavior; this review does not authorize production operations.",
+      "review_rationale": "Bounded evidence collectors inspect registered runtime structures without invoking callbacks or granting runtime authority; graph contract checks exact collector source markers. This is source-level and hermetic regression evidence only; live site authority and independent release evidence remain unverified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-policy-conformance.php",
+      "source_blob_sha": "abc2e1d393f5c3ae73009ded4e8e9a2011a380c8",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PROVIDERS-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g1-runtime-evidence-contract.py"
+      ],
+      "owner_role": "Repository source reviewer — CI-only exact source inspection",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped governance/security/provider/execution controls apply to the scoped source behavior; this review does not authorize production operations.",
+      "review_rationale": "Non-authorizing runtime policy receipt verification binds graph, provider descriptor and current capability; G1 contract exercises conformance source invariants. This is source-level and hermetic regression evidence only; live site authority and independent release evidence remain unverified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-standalone-build-control.php",
+      "source_blob_sha": "3e2421d8783c282c4eaf1ca00567e6c27d0c64c9",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/standalone-build-control-runtime.php"
+      ],
+      "owner_role": "Repository source reviewer — CI-only exact source inspection",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped governance/security/provider/execution controls apply to the scoped source behavior; this review does not authorize production operations.",
+      "review_rationale": "Read-only WordPress MCP build handoff refuses executing build tools in WordPress; offline PHP fixture checks idempotent Ability registration and owner-gated request refusals. This is source-level and hermetic regression evidence only; live site authority and independent release evidence remain unverified."
     }
   ],
   "code_change_rules": {
