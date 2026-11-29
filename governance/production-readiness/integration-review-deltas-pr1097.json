@@ -1,0 +1,514 @@
+{
+  "status": "pending_independent_review",
+  "production_authorized": false,
+  "review_deltas": [
+    {
+      "id": "ability:mad4b/mutation-undo",
+      "proposed_review": {
+        "id": "ability:mad4b/mutation-undo",
+        "control_ids": [
+          "MCP-01",
+          "EXECUTION-01",
+          "PROVIDERS-01",
+          "SECURITY-01"
+        ],
+        "regression_tests": [
+          "wp-content/plugins/mad4b-site-control-plane/tests/etg-dfsb-write-contract.py",
+          "wp-content/plugins/mad4b-site-control-plane/tests/etg-native-regressions.py",
+          "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-company-environment-provider-parity-runtime.php"
+        ],
+        "owner_role": "Repository security and release reviewer",
+        "review_rationale": "Static scanner observes an existing central undo ability referenced by the new adapter; it is not a newly registered undo endpoint or an authority grant.",
+        "status": "reviewed_for_ci_only",
+        "production_authorized": false,
+        "live_evidence_required": true,
+        "needs_new_control": false,
+        "coverage_reuse_rationale": "Existing audited mutation, provider, security and release controls adequately cover the new source candidate pending independent runtime approval.",
+        "source_regression_references": [
+          "wp-content/plugins/mad4b-site-control-plane/tests/runtime-etg-dfsb-write-smoke.php"
+        ],
+        "execution_note": "The owned Python wrapper executes the original standalone PHP harnesses and propagates failure; these files are not PHPUnit suites."
+      },
+      "historical_review": {
+        "id": "ability:mad4b/mutation-undo",
+        "control_ids": [
+          "MCP-01",
+          "EXECUTION-01",
+          "PROVIDERS-01",
+          "SECURITY-01"
+        ],
+        "regression_tests": [
+          "wp-content/plugins/mad4b-site-control-plane/tests/etg-dfsb-write-contract.py",
+          "wp-content/plugins/mad4b-site-control-plane/tests/etg-native-regressions.py"
+        ],
+        "owner_role": "Repository security and release reviewer",
+        "review_rationale": "Static scanner observes an existing central undo ability referenced by the new adapter; it is not a newly registered undo endpoint or an authority grant.",
+        "status": "reviewed_for_ci_only",
+        "production_authorized": false,
+        "live_evidence_required": true,
+        "needs_new_control": false,
+        "coverage_reuse_rationale": "Existing audited mutation, provider, security and release controls adequately cover the new source candidate pending independent runtime approval.",
+        "source_regression_references": [
+          "wp-content/plugins/mad4b-site-control-plane/tests/runtime-etg-dfsb-write-smoke.php"
+        ],
+        "execution_note": "The owned Python wrapper executes the original standalone PHP harnesses and propagates failure; these files are not PHPUnit suites."
+      }
+    },
+    {
+      "id": "ability:mad4b/approval-ai-decide",
+      "proposed_review": {
+        "id": "ability:mad4b/approval-ai-decide",
+        "control_ids": [
+          "MCP-01",
+          "GOVERNANCE-02",
+          "SECURITY-01",
+          "EXECUTION-01",
+          "RECOVERY-01"
+        ],
+        "regression_tests": [
+          "wp-content/plugins/mad4b-site-control-plane/tests/plugin-operation-cycle-contract.py",
+          "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php",
+          "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php"
+        ],
+        "owner_role": "Automated source reviewer; CI coverage only, not site-owner approval",
+        "status": "reviewed_for_ci_only",
+        "production_authorized": false,
+        "live_evidence_required": true,
+        "needs_new_control": false,
+        "coverage_reuse_rationale": "Existing exact-ticket, fail-closed execution and recovery controls cover error-only routing to an already registered read; no new ability or authority.",
+        "review_rationale": "The existing AI decision ability is referenced by Approval Handoff only as the original decision surface; the Handoff adapter does not mount it as a write, does not expose a decision or execution channel, and allows only exact-ticket readback plus an enrolled-administrator preflight. Exact current-head negative regressions verify the absence of a write lane and stale/legacy binding denial. The actual human decision surface remains the original Admin path; no decision replay, ticket reset or target execution is performed by this handoff.",
+        "execution_note": "Same-PR exact-head approval handoff and decision lifecycle regressions passed on PHP 8.3 and PHP 8.5; the decision reference remains non-authorizing."
+      },
+      "historical_review": {
+        "id": "ability:mad4b/approval-ai-decide",
+        "control_ids": [
+          "MCP-01",
+          "GOVERNANCE-02",
+          "SECURITY-01",
+          "EXECUTION-01",
+          "RECOVERY-01"
+        ],
+        "regression_tests": [
+          "wp-content/plugins/mad4b-site-control-plane/tests/plugin-operation-cycle-contract.py"
+        ],
+        "owner_role": "Automated source reviewer; CI coverage only, not site-owner approval",
+        "status": "reviewed_for_ci_only",
+        "production_authorized": false,
+        "live_evidence_required": true,
+        "needs_new_control": false,
+        "coverage_reuse_rationale": "Existing exact-ticket, fail-closed execution and recovery controls cover error-only routing to an already registered read; no new ability or authority.",
+        "review_rationale": "Existing ability referenced by unconfirmed decision recovery; read before retry, no decision replay or ticket reset. Simulated runtime exercises error and pre-target denials; live acceptance remains separate."
+      }
+    },
+    {
+      "id": "ability:mad4b/approval-plan",
+      "proposed_review": {
+        "id": "ability:mad4b/approval-plan",
+        "control_ids": [
+          "GOVERNANCE-01",
+          "GOVERNANCE-02",
+          "OAUTH-01",
+          "SECURITY-01",
+          "TICKETS-01",
+          "MCP-01"
+        ],
+        "regression_tests": [
+          "wp-content/plugins/mad4b-site-control-plane/tests/integration-ticket-brand-runtime-regressions.py",
+          "wp-content/plugins/mad4b-site-control-plane/tests/approval-plan-route-preflight-contract.py",
+          "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-company-environment-provider-parity-runtime.php"
+        ],
+        "owner_role": "Repository source reviewer — combined CI-only; no Site Owner, Staging installation or Production authorization",
+        "review_rationale": "Persisted exact ticket input still requires governed risk classification and approved decision. Also retains the master-side live approval-route fail-closed review: Record the static ability:mad4b/approval-plan source candidate introduced by the router's read-only live-authority check. The underlying ability already exists and remains governed by the existing write grant, OAuth, and one-time ticket rules. The same-PR PHP regression verifies denied routing, wrong target server and no ticket creation; production authorization stays false.",
+        "status": "reviewed_for_ci_only",
+        "production_authorized": false,
+        "live_evidence_required": true,
+        "needs_new_control": false,
+        "coverage_reuse_rationale": "Existing MCP, OAuth, ticket, execution and source-review controls apply; the operation does not grant authority or change Production settings. Master-side coverage: The existing authorization, OAuth, approval-ticket, security, and MCP controls already govern the pre-existing approval-plan ability. The static source scanner sees a new literal reference in route-preflight code; this is not a new ability registration.",
+        "execution_note": "Verified unit and contract tests are source-level evidence only; authenticated live acceptance for this GitHub HEAD remains outstanding and no Production promotion is granted."
+      },
+      "historical_review": {
+        "id": "ability:mad4b/approval-plan",
+        "control_ids": [
+          "GOVERNANCE-01",
+          "GOVERNANCE-02",
+          "OAUTH-01",
+          "SECURITY-01",
+          "TICKETS-01",
+          "MCP-01"
+        ],
+        "regression_tests": [
+          "wp-content/plugins/mad4b-site-control-plane/tests/integration-ticket-brand-runtime-regressions.py",
+          "wp-content/plugins/mad4b-site-control-plane/tests/approval-plan-route-preflight-contract.py"
+        ],
+        "owner_role": "Repository source reviewer — combined CI-only; no Site Owner, Staging installation or Production authorization",
+        "review_rationale": "Persisted exact ticket input still requires governed risk classification and approved decision. Also retains the master-side live approval-route fail-closed review: Record the static ability:mad4b/approval-plan source candidate introduced by the router's read-only live-authority check. The underlying ability already exists and remains governed by the existing write grant, OAuth, and one-time ticket rules. The same-PR PHP regression verifies denied routing, wrong target server and no ticket creation; production authorization stays false.",
+        "status": "reviewed_for_ci_only",
+        "production_authorized": false,
+        "live_evidence_required": true,
+        "needs_new_control": false,
+        "coverage_reuse_rationale": "Existing MCP, OAuth, ticket, execution and source-review controls apply; the operation does not grant authority or change Production settings. Master-side coverage: The existing authorization, OAuth, approval-ticket, security, and MCP controls already govern the pre-existing approval-plan ability. The static source scanner sees a new literal reference in route-preflight code; this is not a new ability registration.",
+        "execution_note": "Verified unit and contract tests are source-level evidence only; authenticated live acceptance for this GitHub HEAD remains outstanding and no Production promotion is granted."
+      }
+    },
+    {
+      "id": "ability:mad4b/content-get-post",
+      "proposed_review": {
+        "id": "ability:mad4b/content-get-post",
+        "control_ids": [
+          "EXECUTION-01",
+          "GOVERNANCE-01",
+          "MCP-01",
+          "PROVIDERS-01",
+          "SECURITY-01"
+        ],
+        "regression_tests": [
+          "wp-content/plugins/mad4b-site-control-plane/tests/integration-ticket-brand-runtime-regressions.py",
+          "tests/test_dynamic_readiness_rest_ability_owner.py",
+          "tests/test_abilities_registration_trait_parity.py"
+        ],
+        "owner_role": "Repository source reviewer — CI-only mapping; neither Staging Write Owner nor Production approval",
+        "review_rationale": "Existing content read operation remains a read-scoped dependency and does not grant publication.",
+        "status": "reviewed_for_ci_only",
+        "production_authorized": false,
+        "live_evidence_required": true,
+        "needs_new_control": false,
+        "coverage_reuse_rationale": "Existing MCP, OAuth, ticket, execution and source-review controls apply; the operation does not grant authority or change Production settings.",
+        "execution_note": "Verified unit and contract tests are source-level evidence only; authenticated live acceptance for this GitHub HEAD remains outstanding and no Production promotion is granted."
+      },
+      "historical_review": {
+        "id": "ability:mad4b/content-get-post",
+        "control_ids": [
+          "EXECUTION-01",
+          "GOVERNANCE-01",
+          "MCP-01",
+          "PROVIDERS-01",
+          "SECURITY-01"
+        ],
+        "regression_tests": [
+          "wp-content/plugins/mad4b-site-control-plane/tests/integration-ticket-brand-runtime-regressions.py"
+        ],
+        "owner_role": "Repository source reviewer — CI-only mapping; neither Staging Write Owner nor Production approval",
+        "review_rationale": "Existing content read operation remains a read-scoped dependency and does not grant publication.",
+        "status": "reviewed_for_ci_only",
+        "production_authorized": false,
+        "live_evidence_required": true,
+        "needs_new_control": false,
+        "coverage_reuse_rationale": "Existing MCP, OAuth, ticket, execution and source-review controls apply; the operation does not grant authority or change Production settings.",
+        "execution_note": "Verified unit and contract tests are source-level evidence only; authenticated live acceptance for this GitHub HEAD remains outstanding and no Production promotion is granted."
+      }
+    },
+    {
+      "id": "ability:mad4b/content-job-create",
+      "proposed_review": {
+        "id": "ability:mad4b/content-job-create",
+        "control_ids": [
+          "EXECUTION-01",
+          "GOVERNANCE-01",
+          "MCP-01",
+          "PROVIDERS-01",
+          "SECURITY-01"
+        ],
+        "regression_tests": [
+          "wp-content/plugins/mad4b-site-control-plane/tests/integration-ticket-brand-runtime-regressions.py",
+          "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-company-environment-provider-parity-runtime.php"
+        ],
+        "owner_role": "Repository source reviewer — CI-only mapping; neither Staging Write Owner nor Production approval",
+        "review_rationale": "An internal nonpublished ContentJob can record the pending tour task while Brand Core is incomplete.",
+        "status": "reviewed_for_ci_only",
+        "production_authorized": false,
+        "live_evidence_required": true,
+        "needs_new_control": false,
+        "coverage_reuse_rationale": "Existing MCP, OAuth, ticket, execution and source-review controls apply; the operation does not grant authority or change Production settings.",
+        "execution_note": "Verified unit and contract tests are source-level evidence only; authenticated live acceptance for this GitHub HEAD remains outstanding and no Production promotion is granted."
+      },
+      "historical_review": {
+        "id": "ability:mad4b/content-job-create",
+        "control_ids": [
+          "EXECUTION-01",
+          "GOVERNANCE-01",
+          "MCP-01",
+          "PROVIDERS-01",
+          "SECURITY-01"
+        ],
+        "regression_tests": [
+          "wp-content/plugins/mad4b-site-control-plane/tests/integration-ticket-brand-runtime-regressions.py"
+        ],
+        "owner_role": "Repository source reviewer — CI-only mapping; neither Staging Write Owner nor Production approval",
+        "review_rationale": "An internal nonpublished ContentJob can record the pending tour task while Brand Core is incomplete.",
+        "status": "reviewed_for_ci_only",
+        "production_authorized": false,
+        "live_evidence_required": true,
+        "needs_new_control": false,
+        "coverage_reuse_rationale": "Existing MCP, OAuth, ticket, execution and source-review controls apply; the operation does not grant authority or change Production settings.",
+        "execution_note": "Verified unit and contract tests are source-level evidence only; authenticated live acceptance for this GitHub HEAD remains outstanding and no Production promotion is granted."
+      }
+    },
+    {
+      "id": "ability:mad4b/control-plane-selected-head-plan",
+      "proposed_review": {
+        "id": "ability:mad4b/control-plane-selected-head-plan",
+        "control_ids": [
+          "UPDATES-01",
+          "CROSSPLUGIN-01",
+          "RECOVERY-01",
+          "ROLLOUT-01",
+          "GOVERNANCE-01",
+          "SECURITY-01",
+          "MCP-01",
+          "PROVIDERS-01",
+          "EXECUTION-01"
+        ],
+        "regression_tests": [
+          "wp-content/plugins/mad4b-site-control-plane/tests/plugin-package-mcp-governance-contract.py"
+        ],
+        "owner_role": "Repository source-review maintainer — CI-only static candidate audit, not remote authorization or WordPress Site Owner",
+        "status": "reviewed_for_ci_only",
+        "production_authorized": false,
+        "live_evidence_required": true,
+        "needs_new_control": false,
+        "coverage_reuse_rationale": "Existing update-coordinator, cross-plugin isolation, recovery, rollout, governance and security controls apply. The introduced source only mentions the established Ability as non-authorizing routing guidance; this review does not register, grant, invoke, install or certify it.",
+        "review_rationale": "Static source scanner identifies the literal mad4b/control-plane-selected-head-plan in the new package route guidance. It is a pointer to an independent already-governed Control Plane planning surface, NOT a newly registered Ability or an executable provider-package action. Same-PR hermetic PHP test validates fail-closed MAD4B provider rejection, read-only guidance and no auto-apply/Production permission. Runtime discovery remains unverified. The same-PR Python regression contract executes both fixed PHP CLI fixtures with bounded timeout, checks nonzero exit codes and requires positive PASS markers; neither fixture is counted as a trusted standalone PHPUnit test. 2026-11-15 additive source review: the Control Plane Test Router merely publishes a read-only Selected HEAD plan pointer and does not register the Selected HEAD Ability or provide installer authority. The original Selected_Head_Update class owns the separate plan/apply registration. A same-PR hermetic PHP 7.4/8.5 reducer regression verifies unpublished release denial, source mismatch, explicit Staging-only route selection, independent Owner approval, and never auto-apply or promote. The original governance and release controls remain linked; mapped MCP/Provider/Execution review controls are added without replacing them.",
+        "execution_note": "Non-authorizing CI-only source review of a routing reference. Neither a live registered Ability check, Owner consent, Original313 receipt nor signed Production release has occurred."
+      },
+      "historical_review": {
+        "id": "ability:mad4b/control-plane-selected-head-plan",
+        "control_ids": [
+          "UPDATES-01",
+          "CROSSPLUGIN-01",
+          "RECOVERY-01",
+          "ROLLOUT-01",
+          "GOVERNANCE-01",
+          "SECURITY-01"
+        ],
+        "regression_tests": [
+          "wp-content/plugins/mad4b-site-control-plane/tests/plugin-package-mcp-governance-contract.py"
+        ],
+        "owner_role": "Repository source-review maintainer — CI-only static candidate audit, not remote authorization or WordPress Site Owner",
+        "status": "reviewed_for_ci_only",
+        "production_authorized": false,
+        "live_evidence_required": true,
+        "needs_new_control": false,
+        "coverage_reuse_rationale": "Existing update-coordinator, cross-plugin isolation, recovery, rollout, governance and security controls apply. The introduced source only mentions the established Ability as non-authorizing routing guidance; this review does not register, grant, invoke, install or certify it.",
+        "review_rationale": "Static source scanner identifies the literal mad4b/control-plane-selected-head-plan in the new package route guidance. It is a pointer to an independent already-governed Control Plane planning surface, NOT a newly registered Ability or an executable provider-package action. Same-PR hermetic PHP test validates fail-closed MAD4B provider rejection, read-only guidance and no auto-apply/Production permission. Runtime discovery remains unverified. The same-PR Python regression contract executes both fixed PHP CLI fixtures with bounded timeout, checks nonzero exit codes and requires positive PASS markers; neither fixture is counted as a trusted standalone PHPUnit test."
+      }
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-adapter.php",
+      "proposed_review": {
+        "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-adapter.php",
+        "control_ids": [
+          "MCP-01",
+          "PROVIDERS-01",
+          "EXECUTION-01",
+          "SECURITY-01"
+        ],
+        "regression_tests": [
+          "tests/dfsb-source-transition-readiness-regression.py",
+          "tests/dfsb-read-adapter-original-hermetic.php"
+        ],
+        "owner_role": "MAD4B original first-party Adapter capability reviewer — CI only",
+        "review_rationale": "Original provider-neutral DFSB read-only compatibility class, not approved in current native Adapter Registration Policy, consumes only already-mounted first-party DFSB services. 35 PHP7.4/8.5 original source acceptance/negative checks verify read-only service identity, native EvidenceProvider annotations exact readonly=true destructive=false, error-shaped or throwing metadata denial, explicit structural safe_to_apply boolean, bounded profile and slot planning, and no SEO/Elementor side-channel writes. The original ETG Adapter remains the approved class; the neutral compatibility class has no separate runtime approval or implicit grant.",
+        "coverage_reuse_rationale": "Original MCP-01, PROVIDERS-01, EXECUTION-01, SECURITY-01 bind source-owned Adapter implementation, signed candidate and site profile, immutable evidence and independent provider output readback. The original test proves no new grants, no administrative bypass and no route to live publication, not an environment/Production certificate.",
+        "needs_new_control": false,
+        "status": "reviewed_for_ci_only",
+        "production_authorized": false,
+        "live_evidence_required": true
+      },
+      "historical_review": {
+        "owner_role": "Repository source review (CI-only technical coverage; independent release approval remains required)",
+        "status": "reviewed_for_ci_only",
+        "production_authorized": false,
+        "live_evidence_required": true,
+        "regression_tests": [
+          "tests/dfsb-source-transition-readiness-regression.py"
+        ],
+        "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-adapter.php",
+        "control_ids": [
+          "MCP-01",
+          "PROVIDERS-01",
+          "EXECUTION-01"
+        ],
+        "review_rationale": "Unmounted neutral read-adapter declaration reuses eleven original descriptor pairs without granting runtime admission. Isolated fixture checks 24 observed names, unchanged original callbacks and schemas, no writes, fail-closed evidence and no native policy activation.",
+        "needs_new_control": false,
+        "coverage_reuse_rationale": "Existing MCP, provider and execution controls cover this unmounted read-only source candidate; no new runtime grant, policy admission or certified release is claimed."
+      }
+    }
+  ],
+  "proposed_domain_rules": [
+    {
+      "id": "authority",
+      "pattern": "authorization|approval|oauth|grant|security|policy|fence|identity|ticket|authenticat(?:ion|e|ing)",
+      "risk": "P0",
+      "controls": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ]
+    },
+    {
+      "id": "update",
+      "pattern": "cross[-_]?plugin|plugin[-_](?:update|rollback|install)|package|updat(?:e|ing)|rollback|deploy|release|recovery|restore",
+      "risk": "P0",
+      "controls": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ]
+    },
+    {
+      "id": "mcp",
+      "pattern": "mcp|provider|adapter|ability|tool|capability|transport",
+      "risk": "P0",
+      "controls": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ]
+    },
+    {
+      "id": "tenant_identity",
+      "pattern": "(?:^|[\\s/_-])(?:users?|staff|teams?|roles?|privileges?|permissions?|credentials?|capabilities?)(?:$|[\\s/_-])",
+      "risk": "P0",
+      "controls": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "SECURITY-01",
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ]
+    },
+    {
+      "id": "admin",
+      "pattern": "admin|popup|ui|workspace|page|browser",
+      "risk": "P1",
+      "controls": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ]
+    },
+    {
+      "id": "data",
+      "pattern": "database|schema|migration|query|cache|search",
+      "risk": "P0",
+      "controls": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ]
+    },
+    {
+      "id": "automation",
+      "pattern": "cron|schedule|queue|job|workflow|skill|flow",
+      "risk": "P1",
+      "controls": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ]
+    },
+    {
+      "id": "content",
+      "pattern": "content|research|brand|seo|wpml|translation|form",
+      "risk": "P1",
+      "controls": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ]
+    },
+    {
+      "id": "platform",
+      "pattern": ".*",
+      "risk": "P0",
+      "controls": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ]
+    }
+  ],
+  "historical_domain_rules": [
+    {
+      "id": "authority",
+      "pattern": "authorization|approval|oauth|grant|security|policy|fence|identity|ticket|authenticat(?:ion|e|ing)",
+      "risk": "P0",
+      "controls": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ]
+    },
+    {
+      "id": "update",
+      "pattern": "cross[-_]?plugin|plugin[-_](?:update|rollback|install)|package|updat(?:e|ing)|rollback|deploy|release|recovery|restore",
+      "risk": "P0",
+      "controls": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ]
+    },
+    {
+      "id": "mcp",
+      "pattern": "mcp|provider|adapter|ability|tool|capability|transport",
+      "risk": "P0",
+      "controls": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ]
+    },
+    {
+      "id": "admin",
+      "pattern": "admin|popup|ui|workspace|page|browser",
+      "risk": "P1",
+      "controls": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ]
+    },
+    {
+      "id": "data",
+      "pattern": "database|schema|migration|query|cache|search",
+      "risk": "P0",
+      "controls": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ]
+    },
+    {
+      "id": "automation",
+      "pattern": "cron|schedule|queue|job|workflow|skill|flow",
+      "risk": "P1",
+      "controls": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ]
+    },
+    {
+      "id": "content",
+      "pattern": "content|research|brand|seo|wpml|translation|form",
+      "risk": "P1",
+      "controls": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ]
+    },
+    {
+      "id": "platform",
+      "pattern": ".*",
+      "risk": "P0",
+      "controls": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ]
+    }
+  ]
+}
