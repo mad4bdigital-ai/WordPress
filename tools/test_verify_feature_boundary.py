@@ -449,4 +449,41 @@ assert 'test "$checked_base_sha" = "$live_base_sha"' in feature_boundary_root_te
 assert 'echo "BASE_SHA=$checked_base_sha" >> "$GITHUB_ENV"' in feature_boundary_root_text
 assert '--base "$BASE_SHA"' in feature_boundary_root_text
 
+# Baseline-owned exact PR binding admits mixed implementation and root changes.
+# Wrong PR or branch must remain denied, and generic governance stays isolated.
+reviewed_catalog = dict(GRANT_CATALOG)
+reviewed_catalog["reviewed_mixed_integration_prs"] = [
+    {"branch": "fix/local-source-mcp-prepare-reconcile-20261124", "pull_request": 1097}
+]
+mixed_paths = [
+    ".github/workflows/mad4b-release-verdict.yml",
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-authority.php",
+]
+def reviewed_loader(ref, path):
+    if path == mod.GRANT_CATALOG_PATH:
+        return reviewed_catalog
+    return fake_load(ref, path)
+
+with patch.object(mod.subprocess, "run", return_value=SimpleNamespace(returncode=0)), \
+     patch.object(mod, "changed_paths", return_value=mixed_paths), \
+     patch.object(mod, "load_json_at", side_effect=reviewed_loader):
+    approved = mod.verify(BASE, HEAD, "fix/local-source-mcp-prepare-reconcile-20261124", 1097)
+assert approved["mode"] == "reviewed_mixed_integration"
+assert approved["owner_attestation_required"] is True
+assert approved["pull_request_code_executed"] is False
+
+for wrong_branch, wrong_pr in [
+    ("fix/local-source-mcp-prepare-reconcile-20261124", 1098),
+    ("fix/other-integration", 1097),
+]:
+    with patch.object(mod.subprocess, "run", return_value=SimpleNamespace(returncode=0)), \
+         patch.object(mod, "changed_paths", return_value=mixed_paths), \
+         patch.object(mod, "load_json_at", side_effect=reviewed_loader):
+        try:
+            mod.verify(BASE, HEAD, wrong_branch, wrong_pr)
+        except RuntimeError as error:
+            assert "REPOSITORY_ROOT_CHANGE_BRANCH_FORBIDDEN" in str(error)
+        else:
+            raise AssertionError("Unbound mixed integration must be denied")
+
 print("mad4b.repository-feature-boundary.v1: PASS")
