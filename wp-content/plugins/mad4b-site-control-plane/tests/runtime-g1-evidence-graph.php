@@ -463,7 +463,7 @@ check($coverage['state']==='EXACT_ABILITY_OBSERVED'&&$coverage['verified_count']
 check($fake_proposals['conformance_coverage']['verified_count']===0&&$fake_proposals['conformance_coverage']['items'][0]['receipt_sha256']==='','forged receipt not displayed as accepted evidence');
 $absent=MAD4B_SCP_Runtime_Policy_Classifier::proposals(['ability_name'=>'mad4b/nonexistent']);
 check($absent['conformance_coverage']['state']==='EXACT_ABILITY_NOT_OBSERVED'&&$absent['conformance_coverage']['evaluated_count']===0,'exact absence not confused with verification');
-$m=new ReflectionMethod('MAD4B_SCP_Runtime_Policy_Classifier','conformance_coverage');$partial_graph=$one;$partial_graph['collection_status']['abilities']['trustworthy_for_absence']=false;
+$m=new ReflectionMethod('MAD4B_SCP_Runtime_Policy_Classifier','conformance_coverage');$m->setAccessible(true);$partial_graph=$one;$partial_graph['collection_status']['abilities']['trustworthy_for_absence']=false;
 $coverage=$m->invoke(null,$partial_graph,[],'mad4b/nonexistent');
 check($coverage['state']==='EXACT_ABILITY_OBSERVATION_INCOMPLETE'&&!$coverage['graph_ability_inventory_complete'],'partial collection cannot establish absence');
 $GLOBALS['g1_conformance_receipt']=[];$missing=MAD4B_SCP_Runtime_Policy_Classifier::proposals(['ability_name'=>'mad4b/example-read']);
