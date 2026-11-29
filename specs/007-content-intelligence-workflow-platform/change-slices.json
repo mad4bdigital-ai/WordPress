@@ -4,8 +4,8 @@
   "reviewed_base_sha": "4a12b1dd8f172cac8b40bbf77e8aae7f5d6f18ad",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 5427,
-  "changed_paths_sha256": "3d12251e760087426368f15bedbedf32b85f7e2fad24d5fcaf6b32cdb331a9fb",
+  "changed_file_count": 5428,
+  "changed_paths_sha256": "c756ac598ab896db7097920cfd4e9f288dd62710a7b10aa5745349443b95c226",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -9467,9 +9467,18 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-authorization-callback-observation.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-resource-provider-observation.php"
       ]
+    },
+    {
+      "id": "resource-semantic-comparison-hermetic-regression",
+      "semantic_unit": "Source-only regression of existing advisory resource comparison, synthetic identities and read-only reference preview.",
+      "revert_boundary": "Revert the fixture and its matching CI-only coverage rows together; no runtime source changes.",
+      "certification": "pending_exact_head_review",
+      "path_globs": [
+        "tests/resource-semantic-comparison-hermetic.py"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
-  "source_cohort_added_path_count": 2770,
-  "source_cohort_added_slice_count": 173
+  "source_cohort_added_path_count": 2771,
+  "source_cohort_added_slice_count": 174
 }

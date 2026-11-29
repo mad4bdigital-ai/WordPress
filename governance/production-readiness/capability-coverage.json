@@ -8659,6 +8659,25 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing security, governance and platform controls already govern the exact deployed read-only public singular bootstrap, whose reduced mode can only be enabled by current per-company site configuration and preexisting credential fences. No additional write Ability, external provider, payment or cache authorization introduced.",
       "execution_note": "Source-level restoration only; actual per-site browsers, DOM, signed release provenance and Original owner acceptance remain required."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-semantic-comparison.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/resource-semantic-comparison-hermetic.py"
+      ],
+      "owner_role": "CI-only technical source review; independent site and release owner acceptance required",
+      "review_rationale": "Inspected the exact original advisory comparison class and executed 19 functional assertions plus completion guard on Git blob 8b5717af3a700a6d02a9f531b3461d035653dfc8 with synthetic profiles on PHP 8.4. Candidate mapping, unresolved preservation, duplicate and scope rejection, snapshot tampering and non-authorizing reference preview were exercised. No provider dispatch, live WordPress, mutation or release tested.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing platform, governance and security controls cover advisory resource comparison; no new authority or mutation operation is introduced.",
+      "execution_note": "Local exact-blob hermetic fixture passed; independent exact-head CI and live evidence remain required."
     }
   ],
   "lifecycle": [],
@@ -23247,6 +23266,26 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing governance, security, and platform controls cover the already-deployed read-only canonical public singular route classification, not a new privileged capability.",
       "execution_note": "Original Host proof, per-site source selection, browser acceptance and release rollback are required; this source-only review cannot authorize publication."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-semantic-comparison.php",
+      "source_blob_sha": "8b5717af3a700a6d02a9f531b3461d035653dfc8",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/resource-semantic-comparison-hermetic.py"
+      ],
+      "owner_role": "CI-only technical source review; independent site and release owner acceptance required",
+      "review_rationale": "Inspected the exact original advisory comparison class and executed 19 functional assertions plus completion guard on Git blob 8b5717af3a700a6d02a9f531b3461d035653dfc8 with synthetic profiles on PHP 8.4. Candidate mapping, unresolved preservation, duplicate and scope rejection, snapshot tampering and non-authorizing reference preview were exercised. No provider dispatch, live WordPress, mutation or release tested.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing platform, governance and security controls cover advisory resource comparison; no new authority or mutation operation is introduced.",
+      "execution_note": "Local exact-blob hermetic fixture passed; independent exact-head CI and live evidence remain required."
     }
   ],
   "code_change_rules": {
