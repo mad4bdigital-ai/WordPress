@@ -1,0 +1,7 @@
+# Firecrawl enrollment issuer core (not deployed)
+
+This offline state machine accepts arbitrary unregistered installation public keys, verifies a short-lived Ed25519 challenge, and holds the installation in `VERIFIED_PENDING_APPROVAL`. No HTTP listener, credential minting, gateway policy update, or production enrollment is included.
+
+`approve()` is an internal primitive, not a public endpoint. Its two boolean preconditions MUST be supplied only by a separately authenticated and audited authorization workflow; never map caller-supplied request fields to these arguments. Domain control verification, authenticated administrator approval, key storage, token issuance, rotation, revocation, rate limits, and deployment remain open.
+
+Run: `python3 -m unittest discover -s ops/firecrawl-enrollment -p test_issuer.py -v` (requires `cryptography`).
