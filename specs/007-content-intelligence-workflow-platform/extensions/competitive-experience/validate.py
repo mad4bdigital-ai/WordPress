@@ -279,12 +279,16 @@ def matches_reviewed_g6_workflow_successor(repo: Path, path: str, raw: bytes,
 def matches_reviewed_g8_runtime_successor(repo: Path, path: str, raw: bytes,
                                          historic_sha: str, historic_bytes: object) -> bool:
     """G8 archive remains immutable; only an exact reviewed current Git blob qualifies."""
-    subject = PLUGIN_PREFIX + "includes/class-mad4b-scp-adaptive-runtime-convergence.php"
-    if path != subject or repo.resolve() != REPO.resolve() or type(historic_bytes) is not int:
+    allowed = {
+        PLUGIN_PREFIX + "includes/class-mad4b-scp-adaptive-runtime-convergence.php",
+        PLUGIN_PREFIX + "tests/adaptive-runtime-convergence-runtime.php",
+    }
+    subject = path
+    if path not in allowed or repo.resolve() != REPO.resolve() or type(historic_bytes) is not int:
         return False
     try:
         archive = load(ROOT, "g8-delivery.json")
-        row = next(r for r in archive["code_paths"] if r["path"] == subject)
+        row = next(r for group in ("code_paths", "test_paths") for r in archive[group] if r["path"] == subject)
         if row["sha256"] != historic_sha or row["bytes"] != historic_bytes:
             return False
         current_blob = subprocess.check_output(
