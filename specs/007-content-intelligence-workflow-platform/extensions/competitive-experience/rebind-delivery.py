@@ -81,7 +81,7 @@ def reviewed_ci_successor(repo: Path, path: str, historic_sha: object,
             ["git", "rev-parse", "HEAD:" + path], cwd=repo,
             stderr=subprocess.DEVNULL, timeout=8).decode().strip()
         identity = hashlib.sha1(
-            b"blob " + str(len(current)).encode() + b"\\0" + current
+            b"blob " + str(len(current)).encode() + bytes([0]) + current
         ).hexdigest()
         if blob != identity:
             return False
