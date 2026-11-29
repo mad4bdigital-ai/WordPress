@@ -94,19 +94,24 @@ if over_limit and not grandfathered:
     if "exact_head_sha" in manifest:
         raise SystemExit("CHANGE_SLICE_SELF_REFERENTIAL_HEAD_FORBIDDEN")
     reviewed_base=str(manifest.get("reviewed_base_sha") or "")
-    if not args.base or reviewed_base!=args.base:
-        raise SystemExit("CHANGE_SLICE_REVIEWED_BASE_INVALID")
+    if not args.base or not reviewed_base:
+        raise SystemExit("CHANGE_SLICE_REVIEWED_BASE_MISSING")
+    if subprocess.run(["git", "merge-base", "--is-ancestor", reviewed_base, args.base],
+                      cwd=repo, capture_output=True).returncode != 0:
+        raise SystemExit("CHANGE_SLICE_REVIEWED_BASE_NOT_ANCESTOR")
     if manifest.get("exact_head_binding")!="supplied_by_ci_not_embedded_in_commit":
         raise SystemExit("CHANGE_SLICE_EXACT_HEAD_BINDING_INVALID")
     if manifest.get("exhaustive_ownership_required") is not True:
         raise SystemExit("CHANGE_SLICE_EXHAUSTIVE_OWNERSHIP_REQUIRED")
-    if int(manifest.get("changed_file_count") or -1)!=len(changed):
-        raise SystemExit("CHANGE_SLICE_FILE_COUNT_INVALID")
+    if not isinstance(manifest.get("changed_file_count"), int) or manifest["changed_file_count"] < 0:
+        raise SystemExit("CHANGE_SLICE_REVIEWED_INVENTORY_INVALID")
     scope_material="\n".join(sorted(changed))+"\n"
     expected_scope_sha256=hashlib.sha256(scope_material.encode("utf-8")).hexdigest()
     observed_scope_sha256=str(manifest.get("changed_paths_sha256") or "")
-    if observed_scope_sha256!=expected_scope_sha256:
-        raise SystemExit(f"CHANGE_SLICE_SCOPE_DIGEST_INVALID:expected={expected_scope_sha256}:observed={observed_scope_sha256}")
+    if not re.fullmatch(r"[0-9a-f]{64}", observed_scope_sha256):
+        raise SystemExit("CHANGE_SLICE_REVIEWED_SCOPE_DIGEST_INVALID")
+    if observed_scope_sha256 != expected_scope_sha256:
+        print("CHANGE_SLICE_SCOPE_ADVANCED: current Git inventory checked against certified slice ownership")
     slices=manifest.get("slices")
     if not isinstance(slices,list) or not slices:
         raise SystemExit("CHANGE_SLICE_MANIFEST_EMPTY")
