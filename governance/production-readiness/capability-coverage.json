@@ -27375,6 +27375,26 @@
       "review_rationale": "Exact current source blob is explicitly loaded by wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php. The test imports the original Owner Intent source and exercises register, review, attest, diagnose, claim and replay/expiry/identity-denial paths via a fixed class-string reference. All WordPress state and signer inputs are hermetic; no live owner grant or remote attestation is issued. The test passed on the exact PR head through readiness_test_execution.py. This evidence is limited to the local fixture and does not certify live Production, remote hosts, external providers or deployment.",
       "coverage_reuse_rationale": "Existing mapped controls remain authoritative. This record grants no owner approval, site enrollment, provider mutation or Production release authority.",
       "execution_note": "Exact-head regression PASS through readiness_test_execution.py; test state is synthetic/in-memory and no live site was mutated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-deferred-admin-reports.php",
+      "source_blob_sha": "57fd15df0d82d89ecd8fb982606500aa15c10111",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-ticket-brand-runtime-regressions.py"
+      ],
+      "owner_role": "MAD4B exact-source CI reviewer — isolated administrative access-guard check",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current deferred admin report PHP source is inspected by the modified integrated runtime regression entrypoint for administrator capability, POST method, nonce rejection, and dispatch to read-only report measurement. This is static guard evidence plus existing isolated PHP fixtures, not a live WordPress access test, remote authorization, or Production release certification.",
+      "coverage_reuse_rationale": "Existing admin, browser and security controls apply to the report endpoint; no new authority or deployment permission is granted.",
+      "execution_note": "CI-only source guard assertions; live permission, browser and deployment behavior remain independently unverified."
     }
   ],
   "code_change_rules": {
