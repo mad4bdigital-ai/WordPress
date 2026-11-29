@@ -899,6 +899,7 @@ jobs:
           )
           content_hub_source_paths = (
               'ops/mad4b-governed-task-context-v1/',
+              'wp-content/plugins/mad4b-content-hub/',
               'tools/mad4b_content_hub_package.py',
               'tools/test_mad4b_content_hub_package.py',
               'tools/test_mad4b_content_hub_release_gate.py',
@@ -906,7 +907,8 @@ jobs:
           )
           content_hub_required = any(
               path.startswith(content_hub_source_paths[0]) or
-              path in content_hub_source_paths[1:]
+              path.startswith(content_hub_source_paths[1]) or
+              path in content_hub_source_paths[2:]
               for path in changed
           )
           critical_workflow_changes = sorted(
