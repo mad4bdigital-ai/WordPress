@@ -9,9 +9,12 @@ class WP_Error {public $code;function __construct($code){$this->code=$code;}}
 function is_wp_error($value){return $value instanceof WP_Error;}
 function wp_parse_url($url){return parse_url($url);}
 function wp_json_encode($value){return json_encode($value);}
+function wp_salt($scheme){return 'fixture-wordpress-auth-salt-not-production';}
 function wp_safe_remote_post($url,$args){
  $GLOBALS['posts'][]=['url'=>$url,'args'=>$args];
  $body=json_decode($args['body'],true);
+ if (str_ends_with($url,'/credential-challenge')) return ['status'=>202,'body'=>json_encode(['challenge'=>'claimChallenge_123456789'])];
+ if (str_ends_with($url,'/credential-claim')) return ['status'=>200,'body'=>json_encode(['access_token'=>str_repeat('a',43),'token_type'=>'Bearer','expires_in'=>86400])];
  if (str_ends_with($url,'/prove')) return ['status'=>202,'body'=>json_encode(['state'=>'VERIFIED_PENDING_APPROVAL'])];
  return ['status'=>202,'body'=>json_encode(['id'=>'installation_test_12345','challenge'=>'validChallenge_123456789'])];
 }
@@ -45,4 +48,12 @@ check(($result['state']??'')==='VERIFIED_PENDING_APPROVAL','enrollment flow');
 check(count($GLOBALS['posts'])===2,'two HTTPS calls');
 check($GLOBALS['posts'][0]['args']['sslverify']===true && $GLOBALS['posts'][0]['args']['redirection']===0,'safe transport');
 check($c::proof_value('installation_test_12345')===$expected,'proof available after enrollment');
-echo "PASS Firecrawl WordPress enrollment identity/proof/signing/HTTPS flow\n";
+$claim=$c::claim_approved_credential();
+check(($claim['state']??'')==='CREDENTIAL_STORED','claim stored');
+$stored=get_option($c::TOKEN_OPTION);
+check(!str_contains(json_encode($stored),str_repeat('a',43)),'token not stored plaintext');
+check(!isset($GLOBALS['opts'][$c::OPTION]['access_token']),'no plaintext identity token');
+check(count($GLOBALS['posts'])===4,'claim request pair');
+$GLOBALS['admin']=false;
+check($c::claim_approved_credential() instanceof WP_Error,'admin-only claim');
+echo "PASS Firecrawl WordPress enrollment identity/proof/signing/HTTPS claim and encryption\n";

@@ -4,6 +4,7 @@ if (!defined('ABSPATH')) exit;
 final class MAD4B_SCP_Firecrawl_Enrollment_Client {
  const OPTION='mad4b_firecrawl_installation_identity_v1';
  const PROOF='mad4b_firecrawl_proof_id';
+ const TOKEN_OPTION='mad4b_firecrawl_installation_token_v1';
  public static function boot() {
   add_action('init',[__CLASS__,'rewrite']);
   add_filter('query_vars',static function($vars){$vars[]=self::PROOF;return $vars;});
@@ -20,7 +21,7 @@ final class MAD4B_SCP_Firecrawl_Enrollment_Client {
   $pair=sodium_crypto_sign_keypair();
   $public=base64_encode(sodium_crypto_sign_publickey($pair));
   $secret=base64_encode(sodium_crypto_sign_secretkey($pair));
-  update_option(self::OPTION,['public_key'=>$public,'secret_key'=>$secret,'enrollment_id'=>'','access_token'=>''],false);
+  update_option(self::OPTION,['public_key'=>$public,'secret_key'=>$secret,'enrollment_id'=>''],false);
   return $public;
  }
  public static function set_pending_proof($enrollment_id) {
@@ -70,7 +71,42 @@ final class MAD4B_SCP_Firecrawl_Enrollment_Client {
   if (($proved['state']??'')!=='VERIFIED_PENDING_APPROVAL') return new WP_Error('firecrawl_proof_rejected');
   $pending=self::set_pending_proof($id);
   if (is_wp_error($pending)) return $pending;
+  $identity=get_option(self::OPTION,[]);
+  $identity['provider_origin']=rtrim($provider_origin,'/');
+  update_option(self::OPTION,$identity,false);
   return ['enrollment_id'=>$id,'state'=>'VERIFIED_PENDING_APPROVAL','approval_required'=>true];
+ }
+ /** Claim is admin-initiated after independent reviewer approval; no token in return. */
+ public static function claim_approved_credential() {
+  if (!current_user_can('manage_options')) return new WP_Error('firecrawl_admin_required');
+  $identity=get_option(self::OPTION,[]);
+  $origin=$identity['provider_origin']??null;
+  $id=$identity['enrollment_id']??null;
+  if (!self::valid_provider_origin($origin) || !is_string($id) ||
+      !preg_match('/^[A-Za-z0-9_-]{16,64}$/D',$id)) return new WP_Error('firecrawl_not_enrolled');
+  $path='/v1/consumer-enrollments/'.$id;
+  $response=self::post_provider($origin,$path.'/credential-challenge',[]);
+  if (is_wp_error($response)) return $response;
+  $challenge=$response['challenge']??null;
+  if (!is_string($challenge) || !preg_match('/^[A-Za-z0-9_-]{16,128}$/D',$challenge)) return new WP_Error('firecrawl_invalid_claim_challenge');
+  $signature=self::sign_challenge('claim',$id,$challenge);
+  if (is_wp_error($signature)) return $signature;
+  $result=self::post_provider($origin,$path.'/credential-claim',['signature'=>$signature]);
+  if (is_wp_error($result)) return $result;
+  $token=$result['access_token']??null;
+  if (($result['token_type']??'')!=='Bearer' || !is_string($token) ||
+      !preg_match('/^[A-Za-z0-9_-]{43}$/D',$token) ||
+      ($result['expires_in']??null)!==86400) return new WP_Error('firecrawl_invalid_credential_response');
+  if (!function_exists('openssl_encrypt')) return new WP_Error('firecrawl_crypto_unavailable');
+  $key=hash('sha256',wp_salt('auth').'|mad4b-firecrawl-installation-token-v1',true);
+  $iv=random_bytes(12);$tag='';
+  $cipher=openssl_encrypt($token,'aes-256-gcm',$key,OPENSSL_RAW_DATA,$iv,$tag);
+  if ($cipher===false) return new WP_Error('firecrawl_encryption_failed');
+  $stored=update_option(self::TOKEN_OPTION,[
+   'ciphertext'=>base64_encode($iv.$tag.$cipher),'enrollment_id'=>$id,
+   'provider_origin'=>$origin,'expires_at'=>time()+86400],false);
+  if (!$stored) return new WP_Error('firecrawl_credential_storage_failed');
+  return ['state'=>'CREDENTIAL_STORED','enrollment_id'=>$id,'expires_at'=>time()+86400];
  }
  public static function valid_provider_origin($origin) {
   if (!is_string($origin) || strlen($origin)>253 || $origin!==trim($origin)) return false;
