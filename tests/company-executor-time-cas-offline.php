@@ -337,6 +337,7 @@ $test('success_reports_durable_intent_not_delivery',($ok['cache_intent_persisted
 if(!$tests['success_reports_durable_intent_not_delivery']){
  fwrite(STDERR,'CAS_CACHE_INTENT_DIAGNOSTIC: '.json_encode([
   'state'=>$ok['state']??null,
+  'reason'=>$ok['reason']??null,
   'result_keys'=>array_keys($ok),
   'persisted'=>$ok['cache_intent_persisted']??null,
   'delivery'=>$ok['cache_delivery_verified']??null,
