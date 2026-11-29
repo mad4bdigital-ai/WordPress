@@ -113,7 +113,7 @@ final class MAD4B_Research_Firecrawl_Bridge {
         $path = self::secret_file();
         if ( false === $path ) { return false; }
         $raw = @file_get_contents( $path, false, null, 0, 512 );
-        if ( ! is_string( $raw ) || ! preg_match( '/\\Ausername=(mad4b-[a-z0-9-]{3,48})\\npassword=([A-Za-z0-9_-]{40,128})\\n\\z/D', $raw, $matches ) ) {
+        if ( ! is_string( $raw ) || ! preg_match( '/\Ausername=(mad4b-[a-z0-9-]{3,48})\npassword=([A-Za-z0-9_-]{40,128})\n\z/D', $raw, $matches ) ) {
             return false;
         }
         return array( $matches[1], $matches[2] );
@@ -124,7 +124,7 @@ final class MAD4B_Research_Firecrawl_Bridge {
         if ( ! is_array( $hosts ) || count( $hosts ) > 20 ) { return array(); }
         $allowed = array();
         foreach ( $hosts as $host ) {
-            if ( is_string( $host ) && preg_match( '/\\A[a-z0-9][a-z0-9.-]{2,250}\\z/D', $host ) && strpos( $host, '..' ) === false ) {
+            if ( is_string( $host ) && preg_match( '/\A[a-z0-9][a-z0-9.-]{2,250}\z/D', $host ) && strpos( $host, '..' ) === false ) {
                 $allowed[] = strtolower( $host );
             }
         }
@@ -170,8 +170,8 @@ final class MAD4B_Research_Firecrawl_Bridge {
     /** Validate a user-entered service credential at the fixed gateway; never persist or echo it. */
     public static function verify_candidate_credentials( $username, $password ) {
         if ( ! self::permitted() || ! is_string( $username ) || ! is_string( $password )
-            || ! preg_match( '/\\Amad4b-[a-z0-9-]{3,48}\\z/D', $username )
-            || ! preg_match( '/\\A[A-Za-z0-9_-]{40,128}\\z/D', $password ) ) {
+            || ! preg_match( '/\Amad4b-[a-z0-9-]{3,48}\z/D', $username )
+            || ! preg_match( '/\A[A-Za-z0-9_-]{40,128}\z/D', $password ) ) {
             return false;
         }
         self::$transport_scope = 'scrape';
