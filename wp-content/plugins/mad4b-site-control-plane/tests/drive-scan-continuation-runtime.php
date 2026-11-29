@@ -65,8 +65,8 @@ assert_scan($prior['complete']&&25===count($prior['assets'])&&25===$normalizatio
 $final=$c::run($scope,$root,true,$prior['scan_cursor'],true,$provider);
 assert_scan($final===$prior,'final verified inventory changed');
 $raw=$GLOBALS['store'][$c::option_name($scope)];
-$inspect=new ReflectionMethod($c,'open');$inspect->setAccessible(true);
-$hashScope=new ReflectionMethod($c,'digest');$hashScope->setAccessible(true);
+$inspect=new ReflectionMethod($c,'open');$inspect;
+$hashScope=new ReflectionMethod($c,'digest');$hashScope;
 $sealedState=$inspect->invoke(null,$raw,$hashScope->invoke(null,$scope));
 assert_scan(($sealedState['folder_parents']??null)===['subfolder'=>'folder-root']&&$sealedState['recursive']===true,'sealed checkpoint retains only observed recursive folder relationships');
 assert_scan(!isset($prior['folder_parents'])&&!isset($prior['seen']),'internal folder graph leaked into result');
@@ -113,7 +113,7 @@ MAD4B_SCP_Distributed_Lock::$lost=true;
 assert_scan(is_wp_error($c::run($scope,$root,true,$result['scan_cursor'],false,$provider))&&$baseline===$GLOBALS['store'],'lost lock advanced checkpoint');MAD4B_SCP_Distributed_Lock::$lost=false;
 MAD4B_SCP_Distributed_Lock::$held=true;assert_scan(is_wp_error($c::run($scope,$root,true,$result['scan_cursor'],false,$provider)),'concurrent request entered held checkpoint');MAD4B_SCP_Distributed_Lock::$held=false;
 // Re-seal a simulated expired generation with the same real crypto envelope.
-$open=new ReflectionMethod($c,'open');$open->setAccessible(true);$seal=new ReflectionMethod($c,'seal');$seal->setAccessible(true);$digest=new ReflectionMethod($c,'digest');$digest->setAccessible(true);
+$open=new ReflectionMethod($c,'open');$open;$seal=new ReflectionMethod($c,'seal');$seal;$digest=new ReflectionMethod($c,'digest');$digest;
 $sha=$digest->invoke(null,$scope);$state=$open->invoke(null,$GLOBALS['store'][$c::option_name($scope)],$sha);$state['expires_at']=time()-1;
 $GLOBALS['store'][$c::option_name($scope)]=$seal->invoke(null,$state,$sha);
 assert_scan(is_wp_error($c::run($scope,$root,true,$result['scan_cursor'],false,$provider)),'expired checkpoint admitted continuation');
@@ -202,7 +202,7 @@ echo "DRIVE_LEGACY_VISUAL_CHECKPOINT: PASS 8 readback and normalization checks\n
 // Actual provider classifier plus encrypted checkpoint, original plan and Apply.
 // Synthetic pages only: no network, live database or credentials.
 require dirname(__DIR__).'/includes/class-mad4b-scp-google-drive-context.php';
-$method=new ReflectionMethod('MAD4B_SCP_Google_Drive_Context','observe_scan_change_pages');$method->setAccessible(true);
+$method=new ReflectionMethod('MAD4B_SCP_Google_Drive_Context','observe_scan_change_pages');$method;
 $pages=[];for($i=0;$i<18;$i++){
  $items=[];for($j=0;$j<25;$j++)$items[]=['fileId'=>'fixture-change-'.$i.'-'.$j];
  $pages['private-batch-'.$i]=['kind'=>'drive#changeList','changes'=>$items]+

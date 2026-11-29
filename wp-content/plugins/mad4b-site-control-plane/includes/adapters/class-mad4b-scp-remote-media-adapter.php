@@ -28,7 +28,6 @@ final class MAD4B_SCP_Remote_Media_Adapter extends MAD4B_SCP_Adapter_Base {
 	const MAX_REMOTE_IMAGE_BYTES = 15728640;
 	const MAX_REMOTE_IMAGE_PIXELS = 40000000;
 	const MAX_REMOTE_CANDIDATES = 50;
-
 	public function id() { return 'remote-media'; }
 	public function label() { return 'Remote Media'; }
 	public function is_available() { return function_exists( 'wp_safe_remote_get' ) && class_exists( 'DOMDocument' ); }
@@ -690,7 +689,6 @@ final class MAD4B_SCP_Remote_Media_Adapter extends MAD4B_SCP_Adapter_Base {
 		$role = $score >= 65 ? 'primary_candidate' : ( $score >= 35 ? 'gallery_candidate' : 'deprioritized' );
 		return array( 'score' => $score, 'signals' => array_values( array_unique( $signals ) ), 'role' => $role );
 	}
-
 
 	private function collect_jsonld_image_urls( $value, array &$urls, $depth, &$nodes ) {
 		if ( $depth > 8 || $nodes > 2000 || count( $urls ) >= self::MAX_REMOTE_CANDIDATES * 4 ) return;
