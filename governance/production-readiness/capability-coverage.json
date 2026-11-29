@@ -24658,7 +24658,8 @@
         "GOVERNANCE-01",
         "PLATFORM-01",
         "SECURITY-01",
-        "MCP-01"
+        "MCP-01",
+        "EXECUTION-01"
       ],
       "regression_tests": [
         "tests/remote-execution/operator-grants-convergence-smoke.php",
@@ -24672,7 +24673,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/remote-execution/operator-grants-convergence-smoke.php, tests/server-descriptor-canonical-multilane-hermetic.php, tests/test_abilities_registration_trait_parity.py, wp-content/plugins/mad4b-site-control-plane/tests/agent-governance-contract.py passed in the bounded local test run. Historical source-review basis: Developer ability info emits a signed exact-lane preparation receipt rather than leaving OAuth clients unable to dispatch discovered Operator abilities.",
-      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority. Existing exact-head operator-grants-convergence and canonical multilane descriptor tests cover the MCP-01/EXECUTION-01 read-only discovery and governed execution boundary; this review does not authorize execution.",
       "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
     },
     {
