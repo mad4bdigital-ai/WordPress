@@ -10,9 +10,11 @@ function is_wp_error($value){return $value instanceof WP_Error;}
 function wp_parse_url($url){return parse_url($url);}
 function wp_json_encode($value){return json_encode($value);}
 function wp_salt($scheme){return 'fixture-wordpress-auth-salt-not-production';}
+function wp_http_validate_url($url){return str_starts_with($url,'https://') && !str_contains($url,'localhost');}
 function wp_safe_remote_post($url,$args){
  $GLOBALS['posts'][]=['url'=>$url,'args'=>$args];
  $body=json_decode($args['body'],true);
+ if (str_ends_with($url,'/v1/scrape')) return ['status'=>200,'body'=>json_encode(['success'=>true,'data'=>['markdown'=>'fixture']])];
  if (str_ends_with($url,'/credential-challenge')) return ['status'=>202,'body'=>json_encode(['challenge'=>'claimChallenge_123456789'])];
  if (str_ends_with($url,'/credential-claim')) return ['status'=>200,'body'=>json_encode(['access_token'=>str_repeat('a',43),'token_type'=>'Bearer','expires_in'=>86400])];
  if (str_ends_with($url,'/prove')) return ['status'=>202,'body'=>json_encode(['state'=>'VERIFIED_PENDING_APPROVAL'])];
@@ -54,6 +56,15 @@ $stored=get_option($c::TOKEN_OPTION);
 check(!str_contains(json_encode($stored),str_repeat('a',43)),'token not stored plaintext');
 check(!isset($GLOBALS['opts'][$c::OPTION]['access_token']),'no plaintext identity token');
 check(count($GLOBALS['posts'])===4,'claim request pair');
+$scraped=$c::scrape('https://public.example.org/article');
+check(($scraped['success']??false)===true,'bearer scrape');
+$last=end($GLOBALS['posts']);
+check(str_starts_with($last['args']['headers']['Authorization'],'Bearer '),'bearer header');
+check($last['args']['redirection']===0 && $last['args']['sslverify']===true,'safe scrape');
+check($c::scrape('http://public.example.org/article') instanceof WP_Error,'reject http target');
+$GLOBALS['opts'][$c::TOKEN_OPTION]['expires_at']=time()-1;
+check($c::scrape('https://public.example.org/article') instanceof WP_Error,'reject expired token');
 $GLOBALS['admin']=false;
 check($c::claim_approved_credential() instanceof WP_Error,'admin-only claim');
+check($c::scrape('https://public.example.org/article') instanceof WP_Error,'admin-only scrape');
 echo "PASS Firecrawl WordPress enrollment identity/proof/signing/HTTPS claim and encryption\n";

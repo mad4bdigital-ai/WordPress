@@ -108,6 +108,38 @@ final class MAD4B_SCP_Firecrawl_Enrollment_Client {
   if (!$stored) return new WP_Error('firecrawl_credential_storage_failed');
   return ['state'=>'CREDENTIAL_STORED','enrollment_id'=>$id,'expires_at'=>time()+86400];
  }
+ /** Restricted bearer use; never expose decrypted credentials to callers. */
+ public static function scrape($url) {
+  if (!current_user_can('manage_options')) return new WP_Error('firecrawl_admin_required');
+  if (!is_string($url) || strlen($url)>2048 || strpos($url,'https://')!==0 ||
+      !wp_http_validate_url($url)) return new WP_Error('firecrawl_invalid_scrape_url');
+  $record=get_option(self::TOKEN_OPTION,[]);
+  $identity=get_option(self::OPTION,[]);
+  if (!is_array($record) || !is_array($identity) ||
+      ($record['enrollment_id']??'')!==($identity['enrollment_id']??null) ||
+      ($record['provider_origin']??'')!==($identity['provider_origin']??null) ||
+      !self::valid_provider_origin($record['provider_origin']??null) ||
+      !is_int($record['expires_at']??null) || $record['expires_at']<=time()+60)
+   return new WP_Error('firecrawl_credential_expired_or_missing');
+  $raw=base64_decode((string)($record['ciphertext']??''),true);
+  if ($raw===false || strlen($raw)<29 || !function_exists('openssl_decrypt'))
+   return new WP_Error('firecrawl_credential_invalid');
+  $key=hash('sha256',wp_salt('auth').'|mad4b-firecrawl-installation-token-v1',true);
+  $token=openssl_decrypt(substr($raw,28),'aes-256-gcm',$key,OPENSSL_RAW_DATA,substr($raw,0,12),substr($raw,12,16));
+  if (!is_string($token) || !preg_match('/^[A-Za-z0-9_-]{43}$/D',$token))
+   return new WP_Error('firecrawl_credential_invalid');
+  $response=wp_safe_remote_post($record['provider_origin'].'/v1/scrape',[
+   'headers'=>['Authorization'=>'Bearer '.$token,'Content-Type'=>'application/json','Accept'=>'application/json'],
+   'body'=>wp_json_encode(['url'=>$url,'formats'=>['markdown'],'onlyMainContent'=>true]),
+   'timeout'=>25,'redirection'=>0,'sslverify'=>true,'reject_unsafe_urls'=>true,
+   'limit_response_size'=>1048576]);
+  if (is_wp_error($response)) return $response;
+  $code=(int)wp_remote_retrieve_response_code($response);
+  if ($code<200 || $code>=300) return new WP_Error('firecrawl_scrape_failed','',['http_status'=>$code]);
+  $body=json_decode((string)wp_remote_retrieve_body($response),true);
+  if (!is_array($body)) return new WP_Error('firecrawl_invalid_scrape_response');
+  return $body;
+ }
  public static function valid_provider_origin($origin) {
   if (!is_string($origin) || strlen($origin)>253 || $origin!==trim($origin)) return false;
   $parts=wp_parse_url($origin);
