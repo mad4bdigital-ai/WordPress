@@ -7,7 +7,7 @@
   "reviewed_sources": [
     {
       "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/validate.py",
-      "source_blob_sha": "0e52dd1322924c7140351d11a616fbed8cb31114",
+      "source_blob_sha": "ec924c2a1361551a7eeaa1ae707d441c872e6947",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -86,6 +86,70 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
       "review_rationale": "Immutable historical Feature 007 delivery source: exact original Git ancestry and current Git blob for wp-content/plugins/mad4b-site-control-plane/tests/adaptive-search-provider-enrollment-runtime.php; CI-only archival evidence, no production, host, or original owner authority. Positive/negative source contract checks SHA, bytes, tampered content and foreign path."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php",
+      "source_blob_sha": "024d5285ce0a2e1e37439a7c2dcfc73651140591",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php"
+      ],
+      "review_rationale": "Exact historical delivery regression fixture reviewed against Git source; archived SHA remains immutable and runtime production authority is not granted."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/runtime-g1-evidence-graph.php",
+      "source_blob_sha": "843250a207081c4ce8e7db18e20b4cc11e85655a",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-g1-evidence-graph.php"
+      ],
+      "review_rationale": "Exact historical delivery regression fixture reviewed against Git source; archived SHA remains immutable and runtime production authority is not granted."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/g7-native-receipt-baseline-runtime.php",
+      "source_blob_sha": "e3401961287896cdf9ceb1f8bb5005f3b43de396",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g7-native-receipt-baseline-runtime.php"
+      ],
+      "review_rationale": "Exact historical delivery regression fixture reviewed against Git source; archived SHA remains immutable and runtime production authority is not granted."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/g7-ownership-reconciliation-runtime.php",
+      "source_blob_sha": "9c646925520b447a68718a1695657c739d38cea2",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g7-ownership-reconciliation-runtime.php"
+      ],
+      "review_rationale": "Exact historical delivery regression fixture reviewed against Git source; archived SHA remains immutable and runtime production authority is not granted."
     }
   ]
 }
