@@ -1,7 +1,7 @@
 {
   "contract": "mad4b.capability-fabric-post-merge-closure.v1",
   "phase": 37,
-  "baseline_merge_commit": "5b4f38895bf03ead4525e542d553d7e9ff5e39dd",
+  "baseline_merge_commit": "a20ddb28fe4bf8b454cd0fe43c59bb839f8e1da3",
   "production_authorized": false,
   "breakglass_widened": false,
   "generic_shell_authorized": false,

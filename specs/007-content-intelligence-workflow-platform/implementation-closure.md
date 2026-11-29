@@ -313,3 +313,7 @@ The next release handoff must read this matrix together with the exact-head CI s
 ## Optional CE01 closure boundary
 
 [Competitive Experience](extensions/competitive-experience/README.md) has a separate 145-task OPEN ledger and 53 OPEN capability requirements. Archive/static evidence and Spec validation do not close runtime tasks. Existing 837-task/34-workstream release closure, Phase 38 evidence, live readiness and Production boundaries remain unchanged.
+
+## Derived reviewed repository parent
+
+Git-reviewed PR base (not runtime deployment authorization): `a20ddb28fe4bf8b454cd0fe43c59bb839f8e1da3`
