@@ -39,3 +39,7 @@ The local adapter now enforces a process-wide sliding-window bound (30 POST requ
 ## Revocation and approval atomicity
 
 `Issuer.revoke()` invalidates an approved installation and its active credential rows in a single SQLite transaction. A revoked installation key cannot restart enrollment by requesting a new challenge. Signed approval now uses one site evidence fetch and a transaction that combines single-use reviewer assertion consumption with the approval record; it no longer fetches site proof twice. The legacy boolean `Issuer.approve()` and `ApprovalWorkflow.approve()` remain internal test helpers and must not be exposed as public routes.
+
+## Gateway authorization policy (offline)
+
+`gateway_auth.py` verifies opaque Bearer credentials against the shared enrollment database, allowing only `POST /v1/scrape` with `firecrawl.scrape` scope and an approved, non-revoked installation. It rejects other methods, paths, malformed headers, expired credentials, and credentials invalidated by rotation/revocation. The authorizer is **not** an HTTP service, is **not** wired into Nginx `auth_request`, and has no deployed token transport or client handoff. The existing Basic-auth gateway remains unchanged. Before rollout, a loopback-only authorization sidecar, reverse-proxy request method/path binding, credential delivery to the approved installation, and coexistence with existing Basic credentials require integration and end-to-end verification.
