@@ -109,7 +109,7 @@ CASES=(
   "PASS: grant reconciliation planning stays on original read lane"),
  ("approval-plan-route-preflight-runtime.php",
   ("class-mad4b-scp-staging-write-planning-guard.php",),
-  "APPROVAL_PLAN_ROUTE_PREFLIGHT_RUNTIME=PASS"),
+  "APPROVAL_PLAN_ROUTE_PREFLIGHT_RUNTIME: PASS"),
  ("transport-permission-containment-runtime.php",
   ("class-mad4b-scp-transport-context.php",),
   "TRANSPORT_PERMISSION_CONTAINMENT_PASS"),

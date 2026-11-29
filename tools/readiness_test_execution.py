@@ -610,6 +610,22 @@ def trusted_wordpress_readback(test, stdout):
         return False
     if not isinstance(payload, dict):
         return False
+    if test == "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php":
+        # A disposable WP administrator must render actual pages and assert
+        # denial paths; never treat a bare status or empty census as success.
+        return (payload.get("contract") == "mad4b.admin-pages-disposable-evidence.v1"
+                and payload.get("status") == "PASS"
+                and isinstance(payload.get("page_count"), int) and payload["page_count"] > 0
+                and isinstance(payload.get("renders"), int) and payload["renders"] > 0
+                and isinstance(payload.get("assertions"), int) and payload["assertions"] > 0
+                and payload.get("outbound_requests") == 0
+                and payload.get("evidence_class") == "disposable_wordpress"
+                and payload.get("live_browser_acceptance") is False
+                and isinstance(payload.get("control_census"), dict)
+                and len(payload["control_census"]) > 0
+                and payload.get("control_census_coverage") == "rendered_disposable_html_only"
+                and payload.get("per_control_js_interaction_verified") is False
+                and payload.get("authorizing") is False)
     if test == "tests/test_brand_integrity_lifecycle_runtime.php":
         return (payload.get("contract") == "mad4b.brand-integrity.lifecycle-qa.v1"
                 and isinstance(payload.get("tests"), int) and payload["tests"] >= 20
