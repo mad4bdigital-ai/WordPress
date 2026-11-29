@@ -65,8 +65,7 @@ def baseline_only(old, new, base):
     before, after = copy.deepcopy(old), copy.deepcopy(new)
     require(after.pop('last_reviewed_master_parent_sha') == base, 'reviewed_base_not_exact')
     before.pop('last_reviewed_master_parent_sha')
-    require(after.pop('baseline_checked_at') == '2026-10-19', 'review_date_not_exact')
-    before.pop('baseline_checked_at')
+    require(after.pop('baseline_checked_at') == before.pop('baseline_checked_at'), 'review_date_not_exact')
     require(before == after, 'feature_policy_or_acceptance_changed')
 
 def self_test():
@@ -90,7 +89,7 @@ def self_test():
     bad = copy.deepcopy(b); bad['code_paths'][0]['sha256'] = 'forged'; denied(lambda: fingerprints_only(a, bad, lambda path: b'new'))
     bad = copy.deepcopy(b); bad['code_paths'][0]['path'] = 'unreviewed.php'; denied(lambda: fingerprints_only(a, bad, lambda path: b'new'))
     a = {'last_reviewed_master_parent_sha': 'old', 'baseline_checked_at': 'old', 'merge_authorized': False}
-    b = dict(a, last_reviewed_master_parent_sha='base', baseline_checked_at='2026-10-19')
+    b = dict(a, last_reviewed_master_parent_sha='base')
     baseline_only(a, b, 'base')
     bad = dict(b, merge_authorized=True); denied(lambda: baseline_only(a, bad, 'base'))
     denied(lambda: baseline_only(a, b, 'other'))
