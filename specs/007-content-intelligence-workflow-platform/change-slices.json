@@ -4,8 +4,8 @@
   "reviewed_base_sha": "4a12b1dd8f172cac8b40bbf77e8aae7f5d6f18ad",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 5428,
-  "changed_paths_sha256": "c756ac598ab896db7097920cfd4e9f288dd62710a7b10aa5745349443b95c226",
+  "changed_file_count": 5435,
+  "changed_paths_sha256": "c3004174e5327f4e8e93d5b02a663eb70ce57e897d931e968b5c3082cc88e13d",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -9475,6 +9475,30 @@
       "certification": "pending_exact_head_review",
       "path_globs": [
         "tests/resource-semantic-comparison-hermetic.py"
+      ]
+    },
+    {
+      "id": "source-review-authority-regression-fixtures",
+      "semantic_unit": "Hermetic regressions for approval planning, request-local authorization observation and Original305 review-denial boundaries.",
+      "revert_boundary": "Revert these source-review and authority-observation fixtures together with their exact source-review records; do not grant or broaden any WordPress, owner or remote execution authority.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-plan-route-preflight-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/authorization-callback-observation-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-host-review-denial-runtime.php"
+      ]
+    },
+    {
+      "id": "source-review-resource-provider-projection-fixtures",
+      "semantic_unit": "Hermetic cache/query, dependency ordering, resource identity, passive provider observation and registry projection regressions.",
+      "revert_boundary": "Revert the resource/provider projection fixture group as one isolated test unit; preserve the synthetic-only boundary and never mutate a live JetEngine provider or remote resource.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-provider-observation-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php"
       ]
     }
   ],
