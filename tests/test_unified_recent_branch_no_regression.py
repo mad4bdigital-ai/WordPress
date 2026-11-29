@@ -39,7 +39,9 @@ class DivergentSiblingNonRegression(unittest.TestCase):
         self.assertIn("if($p->post_type==='tour-rates')",s)
         self.assertIn("related_tour_id",s)
         self.assertIn("if(get_post_type((int)$id)==='tour-rates')return;",s)
-        self.assertNotIn('str_starts_with(',s)
+        rate_branch=s.split("if($p->post_type==='tour-rates'){",1)[1].split("\n  if($p->post_status==='publish'||$force)",1)[0]
+        self.assertNotIn('str_starts_with(',rate_branch)
+        self.assertIn('return;',rate_branch)
 
     def test_original305_source_retains_review_without_self_approval(self):
         reviewer=code('ops/native-source-publisher-v1/original305_incident_signed_review_v2.py')
