@@ -27538,6 +27538,26 @@
       "review_rationale": "Exact current acceptance core PHP source is inspected and its pre-existing hermetic acceptance contract executed through the newly modified regression entrypoint. This tests no-provider denial, explicit lack of operational certification, bounded selectors, and non-authorizing observation evidence; it does not certify live provider readiness or grant production execution.",
       "coverage_reuse_rationale": "Existing governance, platform and security controls cover acceptance core; no new authority is inferred.",
       "execution_note": "Hermetic acceptance-core PHP fixture PASS via isolated PHP 8.5 CLI; no WordPress live provider or production deployment was tested."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/managed-compatibility-solutions.json",
+      "source_blob_sha": "b424c40b2799fff8f605dbc90715def9a3952f6f",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/managed-compatibility-catalog-readiness.py"
+      ],
+      "owner_role": "MAD4B managed compatibility catalog CI-only reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact local vendor compatibility recipe JSON is parsed and tested against the current read-only runtime inventory limits, non-authorizing deployment flag, solution/patch ownership and matching provider, relative patch entry paths, and archive SHA256 formats. Seven solutions and twelve patch records were observed. This validates catalog structure only; no patch is installed, no vendor archive content is certified and no Production write is authorized.",
+      "coverage_reuse_rationale": "Existing platform, governance and security controls cover local compatibility recipe inventory; no new authority is created.",
+      "execution_note": "Isolated Python catalog contract PASS; vendor patch execution, installed plugin hashes and live acceptance are not verified."
     }
   ],
   "code_change_rules": {
