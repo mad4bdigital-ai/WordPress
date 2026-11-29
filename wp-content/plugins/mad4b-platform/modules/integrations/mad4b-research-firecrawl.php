@@ -28,12 +28,12 @@ final class MAD4B_Research_Firecrawl_Bridge {
             return array( 'available' => false, 'enrollment_available' => false, 'reason' => 'discovery_unavailable' );
         }
         $document = json_decode( wp_remote_retrieve_body( $response ), true );
-        if ( ! is_array( $document ) || 'mad4b.provider.capabilities.v1' !== ( $document['contract'] ?? '' )
-            || true !== ( $document['enrollment_available'] ?? false ) ) {
-            return array( 'available' => false, 'enrollment_available' => false, 'reason' => 'issuer_not_verified' );
+        if ( ! is_array( $document ) || 'mad4b.provider.capabilities.v1' !== ( $document['contract'] ?? '' ) ) {
+            return array( 'available' => false, 'enrollment_available' => false, 'reason' => 'invalid_discovery_contract' );
         }
-        // A valid discovery document is not proof of site ownership or permission to enroll.
-        return array( 'available' => true, 'enrollment_available' => true,
+        // Provider discovery and credential issuance are independent capabilities.
+        $issuer = true === ( $document['enrollment_available'] ?? false );
+        return array( 'available' => true, 'enrollment_available' => $issuer,
             'registration_required' => false, 'credential_issued' => false );
     }
     const STATUS = 'mad4b/research-firecrawl-status';
