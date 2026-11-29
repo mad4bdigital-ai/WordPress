@@ -39,9 +39,9 @@ def fingerprints_only(old, new, source):
         for left, right in zip(a, b):
             if left == right:
                 continue
-            require(isinstance(left, dict) and isinstance(right, dict) and left.get('path') == BOOT and right.get('path') == BOOT,
+            require(isinstance(left, dict) and isinstance(right, dict) and left.get('path') == right.get('path') and isinstance(left.get('path'), str) and left['path'] in (BOOT, '.github/workflows/feature-007-spec-ci.yml', 'wp-content/plugins/mad4b-site-control-plane/tests/g9-resilience-gates-runtime.php'),
                     'unexpected_delivery_binding_change')
-            raw = source(BOOT)
+            raw = source(left['path'])
             require(right.get('sha256') == hashlib.sha256(raw).hexdigest(), 'delivery_hash_not_source_derived')
             if 'bytes' in right:
                 require(right['bytes'] == len(raw), 'delivery_size_not_source_derived')
@@ -77,6 +77,7 @@ def self_test():
     fingerprints_only(a, b, lambda path: b'new')
     bad = copy.deepcopy(b); bad['accepted'] = True; denied(lambda: fingerprints_only(a, bad, lambda path: b'new'))
     bad = copy.deepcopy(b); bad['code_paths'][0]['sha256'] = 'forged'; denied(lambda: fingerprints_only(a, bad, lambda path: b'new'))
+    bad = copy.deepcopy(b); bad['code_paths'][0]['path'] = 'unreviewed.php'; denied(lambda: fingerprints_only(a, bad, lambda path: b'new'))
     a = {'last_reviewed_master_parent_sha': 'old', 'baseline_checked_at': 'old', 'merge_authorized': False}
     b = dict(a, last_reviewed_master_parent_sha='base', baseline_checked_at='2026-10-19')
     baseline_only(a, b, 'base')
