@@ -26719,6 +26719,689 @@
       "review_rationale": "Exact current operator control-center source blob is reviewed against the disposable WordPress admin-page regression, which loads the Control Plane plugin, discovers the real registered route, invokes MAD4B_SCP_Operator_Control_Center::render_page, verifies title and canonical admin URL, tests malformed GET inputs, checks nonce-bearing write forms, and asserts zero outbound HTTP. The fixed Feature 007 integration contract separately binds this exact watched source to the immutable manifest verification. This is test-environment evidence only; it does not certify a live site's admin UI or authorize operator actions.",
       "coverage_reuse_rationale": "Existing Platform, Governance, Security and Execution controls remain authoritative. The regression exercises only the registered WordPress admin presentation path; no write permission, owner attestation or remote execution grant is created.",
       "execution_note": "Exact current source blob linked to the Feature 007 fixed contract and disposable WordPress admin smoke. CI is required to pass for this exact head; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-catalog-transport.php",
+      "source_blob_sha": "b0929c7e6b04c6392c5e98df5cf6c89b5b5f272d",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/catalog-transport-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/catalog-transport-runtime.php. The fixture makes direct calls to the original source-defined method(s): current_authority_scope, handle, prepare_ability. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adaptive-runtime-convergence.php",
+      "source_blob_sha": "66363f452157b7642a879d445114758671686f5c",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php. The fixture makes direct calls to the original source-defined method(s): enqueue, maybe_schedule, observe, qualification_delta, reduce_capability, remediation_lane, status. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-atlas.php",
+      "source_blob_sha": "09883222a17ea3241c6bbc3ec091952348bb8e91",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/capability-atlas-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/capability-atlas-contract.php. The fixture makes direct calls to the original source-defined method(s): compose. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-search-index.php",
+      "source_blob_sha": "5df8e4d44ff7d4c73aa2e9e04d2f30fe0ce9d11b",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/unified-capability-pagination-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/unified-capability-pagination-runtime.php. The fixture makes direct calls to the original source-defined method(s): reset_request_cache. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-source-inventory.php",
+      "source_blob_sha": "3d5bd7896f30eba4a42292b2d5cf2554fb8d5323",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/unified-capability-sources-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/unified-capability-sources-runtime.php. The fixture makes direct calls to the original source-defined method(s): inspect. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-catalog-object-store.php",
+      "source_blob_sha": "2ce16c2b39556f79f969d72f6646dd44412a739a",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/catalog-transport-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/catalog-transport-runtime.php. The fixture makes direct calls to the original source-defined method(s): collect_expired. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli.php",
+      "source_blob_sha": "4e08182bd9832423ad6bb145b0b89c7f82a8f852",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-diagnostic-binding-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/schema-diagnostic-binding-runtime.php. The fixture makes direct calls to the original source-defined method(s): diagnostics_schema. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-database-transaction-guard.php",
+      "source_blob_sha": "cac1c130cf7d043e4542c110d9215b59b3645028",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "tests/company-executor-time-cas-offline.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to tests/company-executor-time-cas-offline.php. The fixture makes direct calls to the original source-defined method(s): observe_owned_transaction. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dynamic-content-pipeline-admin.php",
+      "source_blob_sha": "fb7c442292bc06bf2b85ebac750456922cc45623",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-content-pipeline-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/dynamic-content-pipeline-runtime.php. The fixture makes direct calls to the original source-defined method(s): menu, render, save, settings_input. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-external-snapshot-finalizer.php",
+      "source_blob_sha": "40a983d0fb59aa420d8895eb20a6a19739eb3733",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/external-snapshot-finalizer-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/external-snapshot-finalizer-runtime.php. The fixture makes direct calls to the original source-defined method(s): external_snapshot_status, snapshot_verify. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-live-acceptance-reconciler.php",
+      "source_blob_sha": "9c9c8a47a58baa33d9016a79e0a4c6d4f2a4dd3e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/live-acceptance-reconciler-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/live-acceptance-reconciler-runtime.php. The fixture makes direct calls to the original source-defined method(s): external_snapshot_status, mutation_acceptance_status, snapshot_verify. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ownership-reconciliation.php",
+      "source_blob_sha": "3d7ae115b96f249fcdf0c656996bed1adb72e6dd",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g7-native-receipt-baseline-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/g7-native-receipt-baseline-runtime.php. The fixture makes direct calls to the original source-defined method(s): baseline_readback_material, inspect_native_scalar_receipt, managed_baseline, native_scalar_baseline_readback_material, review_native_managed_scalar, review_native_receipt_audit_match. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-package-route-resolver.php",
+      "source_blob_sha": "fe3fa2eaf9a805f81670c06730605bcf60bc5946",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-package-route-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/local-git-package-route-runtime.php. The fixture makes direct calls to the original source-defined method(s): inventory, release_dimensions, resolve. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-production-promotion-attestation.php",
+      "source_blob_sha": "4e766da6ec16e475a3695a6cdc2d0eac88ff5fb4",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/production-promotion-attestation-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/production-promotion-attestation-runtime.php. The fixture makes direct calls to the original source-defined method(s): attestation_digest, evaluate, validate_for_activation, verdict_digest. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-progressive-operation-discovery.php",
+      "source_blob_sha": "e14d6790e5e54a3345c4b1e81ec0d35c9283fa82",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/progressive-rest-resource-facets-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/progressive-rest-resource-facets-runtime.php. The fixture makes direct calls to the original source-defined method(s): catalog. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-progressive-requirements.php",
+      "source_blob_sha": "ece4aebbdcea2bc3013e91f5623d4eb9783f9177",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/progressive-requirements-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/progressive-requirements-runtime.php. The fixture makes direct calls to the original source-defined method(s): boot, company_qualification_order, compare_context_observation, decide, discover, link, plan, register_abilities, site_receipt_summary. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remediation-coverage.php",
+      "source_blob_sha": "77597cd913bbf363b650e241ee3c4461deb1a409",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-provider-remediation-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/cross-provider-remediation-runtime.php. The fixture makes direct calls to the original source-defined method(s): inventory_snapshot. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-replay-policy.php",
+      "source_blob_sha": "a3ab653b73c5f9ddd779dee5046683a2761a9beb",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g7-native-receipt-baseline-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/g7-native-receipt-baseline-runtime.php. The fixture makes direct calls to the original source-defined method(s): observe_completed_execution_receipt. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-constraint-set.php",
+      "source_blob_sha": "67aa82c62f02715e23866a6909c85dee411f7971",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/database-resource-scope-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/database-resource-scope-runtime.php. The fixture makes direct calls to the original source-defined method(s): compile. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-evidence-graph.php",
+      "source_blob_sha": "218d5fac7e42992e9e68d843eceaba049cafaf3e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-g1-evidence-graph.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/runtime-g1-evidence-graph.php. The fixture makes direct calls to the original source-defined method(s): clear_request_cache, diff, snapshot. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-policy-classifier.php",
+      "source_blob_sha": "b9102004cd1d8b2ecbe3f9aa70aff6ceb106da85",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-g1-evidence-graph.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/runtime-g1-evidence-graph.php. The fixture makes direct calls to the original source-defined method(s): classify_features, proposals, record_review, review_status. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-selected-head-admin.php",
+      "source_blob_sha": "bec0cdd5898bd4ce0c00ea1d88613324703c955c",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-selected-head-execution-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to wp-content/plugins/mad4b-site-control-plane/tests/staging-selected-head-execution-runtime.php. The fixture makes direct calls to the original source-defined method(s): execute_approved_candidate. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unified-capability-gateway.php",
+      "source_blob_sha": "5552a467c823fed85fb06f9f1073caffabc7a442",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/gateway-singular-preparation-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is linked to tests/gateway-singular-preparation-runtime.php. The fixture makes direct calls to the original source-defined method(s): prepare. The regression passed on the exact PR head through readiness_test_execution.py. Evidence is limited to its synthetic/in-memory test boundary and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped governance, platform, security and execution controls remain authoritative. This record links an exact source blob to an existing passing regression only; it adds no execution grant, owner attestation, Production release permission or remote execution authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; no live Production mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetsmartfilters-adapter.php",
+      "source_blob_sha": "34676dcf7b2d7d59ffd816a92f3e6279b1bffe17",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-shared-meta-read-parity-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is explicitly loaded by wp-content/plugins/mad4b-site-control-plane/tests/provider-shared-meta-read-parity-runtime.php. The test imports and instantiates the original JetSmartFilters Adapter and exercises the provider shared-meta read/write parity path against fake provider state. The test passed on the exact PR head through readiness_test_execution.py. This evidence is limited to the local fixture and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative. This record grants no owner approval, site enrollment, provider mutation or Production release authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; test state is synthetic/in-memory and no live site was mutated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-acceptance-provider-registry.php",
+      "source_blob_sha": "a3b0edc1b28c5e0a3beee6a3b11b83286e64c2d2",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/acceptance-core-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is explicitly loaded by wp-content/plugins/mad4b-site-control-plane/tests/acceptance-core-contract.php. The test requires the original provider registry, constructs the real registry and validates provider discovery, descriptor denial and invalid provider isolation. The test passed on the exact PR head through readiness_test_execution.py. This evidence is limited to the local fixture and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative. This record grants no owner approval, site enrollment, provider mutation or Production release authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; test state is synthetic/in-memory and no live site was mutated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-acceptance-runner.php",
+      "source_blob_sha": "50b0c127b34882c55cbc5def6bc9af350fc98c19",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/acceptance-core-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is explicitly loaded by wp-content/plugins/mad4b-site-control-plane/tests/acceptance-core-contract.php. The test requires the original Acceptance Runner, constructs it with the original registry/planner/reducer and invokes semantic-only acceptance execution with explicit non-authorizing evidence. The test passed on the exact PR head through readiness_test_execution.py. This evidence is limited to the local fixture and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative. This record grants no owner approval, site enrollment, provider mutation or Production release authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; test state is synthetic/in-memory and no live site was mutated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-acceptance-verdict-reducer.php",
+      "source_blob_sha": "9a3138e9d4761ee7932ef77d2a9275fef43e23ac",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/acceptance-core-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is explicitly loaded by wp-content/plugins/mad4b-site-control-plane/tests/acceptance-core-contract.php. The test requires the original verdict reducer and invokes it across missing semantic evidence and forged PASS cases; the result must remain non-authorizing and incomplete. The test passed on the exact PR head through readiness_test_execution.py. This evidence is limited to the local fixture and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative. This record grants no owner approval, site enrollment, provider mutation or Production release authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; test state is synthetic/in-memory and no live site was mutated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-acceptance-provider-registry.php",
+      "source_blob_sha": "d9b40254ec373dd777509112386e1ebb248ac149",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-acceptance-core-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is explicitly loaded by wp-content/plugins/mad4b-site-control-plane/tests/browser-acceptance-core-contract.php. The test imports and instantiates the original Browser Acceptance Provider Registry and verifies provider descriptor admission, malformed/duplicate providers and inventory overflow denial. The test passed on the exact PR head through readiness_test_execution.py. This evidence is limited to the local fixture and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative. This record grants no owner approval, site enrollment, provider mutation or Production release authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; test state is synthetic/in-memory and no live site was mutated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-experience-media-binding.php",
+      "source_blob_sha": "7cc647cc5fc8304186524c3d33c30390f73956f0",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "tests/content-media-target-binding-original-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is explicitly loaded by tests/content-media-target-binding-original-hermetic.php. The test imports the original Media Binding and Planning sources, references the exact classes through fixed class-string variables, then invokes the media plan path against synthetic WordPress target/authorization state. The test passed on the exact PR head through readiness_test_execution.py. This evidence is limited to the local fixture and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative. This record grants no owner approval, site enrollment, provider mutation or Production release authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; test state is synthetic/in-memory and no live site was mutated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-experience-media-planning.php",
+      "source_blob_sha": "86d551318cd55d8480829ca46de3aa71d45ae921",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "tests/content-media-publication-effect-original-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is explicitly loaded by tests/content-media-publication-effect-original-hermetic.php. The test imports the original Media Planning source, invokes guard() through the exact class-string reference and verifies publication-effect and authorization denial boundaries with synthetic state. The test passed on the exact PR head through readiness_test_execution.py. This evidence is limited to the local fixture and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative. This record grants no owner approval, site enrollment, provider mutation or Production release authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; test state is synthetic/in-memory and no live site was mutated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-chatgpt-auto-binding.php",
+      "source_blob_sha": "bb9c0e2493635a32f02cce4ae38aa1f1ce359ab8",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-auto-binding-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is explicitly loaded by wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-auto-binding-runtime.php. The test imports the original Auto Binding source and invokes status, token-observation and current-bearer binding methods through a fixed class-string variable; synthetic OAuth/WordPress bridges are used, with no live token or grant. The test passed on the exact PR head through readiness_test_execution.py. This evidence is limited to the local fixture and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative. This record grants no owner approval, site enrollment, provider mutation or Production release authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; test state is synthetic/in-memory and no live site was mutated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-registry.php",
+      "source_blob_sha": "1092d7ceeb96b083252d43e6b27eb5d295c27303",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-custom-meta-owner-binding-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is explicitly loaded by wp-content/plugins/mad4b-site-control-plane/tests/resource-custom-meta-owner-binding-runtime.php. The test imports the original Resource Registry and uses ReflectionMethod against its exact instance_targets method to verify resource owner binding boundaries using a synthetic registry. The test passed on the exact PR head through readiness_test_execution.py. This evidence is limited to the local fixture and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative. This record grants no owner approval, site enrollment, provider mutation or Production release authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; test state is synthetic/in-memory and no live site was mutated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-portable-identity.php",
+      "source_blob_sha": "0f3c3155c35f3dc57cd6552a006a009fcb55df3f",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is explicitly loaded by wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php. The test imports the original Portable Identity source and invokes project()/comparison projections through a fixed class-string reference. It verifies normalized identity, ambiguity, unresolved references and no automatic semantic equivalence using synthetic snapshots. The test passed on the exact PR head through readiness_test_execution.py. This evidence is limited to the local fixture and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative. This record grants no owner approval, site enrollment, provider mutation or Production release authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; test state is synthetic/in-memory and no live site was mutated."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-owner-intent.php",
+      "source_blob_sha": "29339706ce3edb878d8904b8de32f7054794596f",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only hermetic behavior",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob is explicitly loaded by wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php. The test imports the original Owner Intent source and exercises register, review, attest, diagnose, claim and replay/expiry/identity-denial paths via a fixed class-string reference. All WordPress state and signer inputs are hermetic; no live owner grant or remote attestation is issued. The test passed on the exact PR head through readiness_test_execution.py. This evidence is limited to the local fixture and does not certify live Production, remote hosts, external providers or deployment.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative. This record grants no owner approval, site enrollment, provider mutation or Production release authority.",
+      "execution_note": "Exact-head regression PASS through readiness_test_execution.py; test state is synthetic/in-memory and no live site was mutated."
     }
   ],
   "code_change_rules": {
