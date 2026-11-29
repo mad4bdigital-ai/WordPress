@@ -10,6 +10,9 @@ REVIEW = ROOT / "docs/release-coverage/pr814-pr813-destination-preview-additive-
 
 
 class DestinationAdditiveReview(unittest.TestCase):
+    def git_source(self, commit, path):
+        return subprocess.check_output(['git', 'show', commit+':'+path], cwd=ROOT)
+
     @classmethod
     def setUpClass(cls):
         cls.review = json.loads(REVIEW.read_text())
@@ -97,7 +100,9 @@ class DestinationAdditiveReview(unittest.TestCase):
 
     def test_latest_pr813_private_cpt_and_readonly_reconciliation_are_additive(self):
         item = self.review["original_plugin_entry"]
-        actual = (ROOT / item["path"]).read_bytes()
+        deployed = (ROOT / item["path"]).read_bytes()
+        self.assertEqual(deployed, self.git_source('736d2e098e3f0b9a1a28160c5b3bad60ea2dd8a4', item["path"]))
+        actual = self.git_source('405132eddaa873e68bbdc0128eaedc60027d0f00^', item["path"])
         self.assertEqual((len(actual), hashlib.sha256(actual).hexdigest()),
                          (item["current_bytes"], item["current_sha256"]))
         lines = actual.splitlines(True)
@@ -123,7 +128,9 @@ class DestinationAdditiveReview(unittest.TestCase):
         import tempfile
         from unittest.mock import patch
         import tour_highlights_bootstrap_overlay as historical
-        current=(ROOT / historical.MAIN).read_bytes()
+        deployed=(ROOT / historical.MAIN).read_bytes()
+        self.assertEqual(deployed,self.git_source('736d2e098e3f0b9a1a28160c5b3bad60ea2dd8a4',historical.MAIN))
+        current=self.git_source('405132eddaa873e68bbdc0128eaedc60027d0f00^',historical.MAIN)
         old=historical.original_bootstrap_bytes(current)
         self.assertEqual(hashlib.sha256(old).hexdigest(),historical.BASE_SHA256)
         self.assertEqual(hashlib.sha256(current).hexdigest(),
