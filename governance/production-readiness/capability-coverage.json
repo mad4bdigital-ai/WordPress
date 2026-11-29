@@ -9350,6 +9350,45 @@
       "review_rationale": "The original Resource Dependencies order() and group_plan() algorithms are exercised with synthetic graphs. Tests verify deterministic dependency-first layers, exact strongly connected components, downstream consumers blocked by cycles, self-cycles, ignoring out-of-inventory edges, stable SCC grouping, preserved original edges, unresolved expression review, and deferred bindings remaining unqualified. Complete graph, execution readiness and authorization remain false; no provider data or site graph is read.",
       "coverage_reuse_rationale": "Existing Governance, Platform and Security controls remain authoritative. Inventory/projection and graph-ordering logic are advisory; no database mutation, cross-site identity, native writer or production execution authority is conferred.",
       "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5 with synthetic providers only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-authorization-callback-observation.php",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/authorization-callback-observation-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact trait behavior reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The request-local authorization callback observation trait is exercised directly with an isolated transport-context stub. Tests cover begin/mark/clear lifecycle, exact ability scoping, dispatch-bound receipt capture, result digest matching, single-consumption tombstones, duplicate evidence rejection, wrong-ability receipts, errors, oversized results, and reset denial while callbacks remain active. No authorization decision, replay admission, provider dispatch, ticket/OAuth mutation or live write is performed.",
+      "coverage_reuse_rationale": "Existing mapped Governance/OAuth/Ticket/Security or MCP/Provider/Execution controls remain authoritative; these traits observe request-local state and bounded provider candidates and do not authorize writes or execution.",
+      "execution_note": "Exact-head hermetic regression passed on PHP 8.3 and PHP 8.5 using synthetic stubs only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-resource-provider-observation.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-provider-observation-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact trait behavior reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The passive Resource Provider Observation trait is exercised through its pure effect-summary reducer and missing-provider instance-discovery branch. Tests cover table/hook/external/deferred attempt classification, malformed and unknown event rejection, payload non-retention, 4096-event bound/truncation, non-authorizing outcome flags, and no JetEngine discovery/lazy creation when the provider is absent. No live JetEngine instance, physical DB read, hook dispatch, external delivery or mutation is claimed.",
+      "coverage_reuse_rationale": "Existing mapped Governance/OAuth/Ticket/Security or MCP/Provider/Execution controls remain authoritative; these traits observe request-local state and bounded provider candidates and do not authorize writes or execution.",
+      "execution_note": "Exact-head hermetic regression passed on PHP 8.3 and PHP 8.5 using synthetic stubs only."
     }
   ],
   "lifecycle": [],
@@ -24931,6 +24970,47 @@
       "review_rationale": "Current exact source blob reviewed with the focused hermetic regression. The original Resource Dependencies order() and group_plan() algorithms are exercised with synthetic graphs. Tests verify deterministic dependency-first layers, exact strongly connected components, downstream consumers blocked by cycles, self-cycles, ignoring out-of-inventory edges, stable SCC grouping, preserved original edges, unresolved expression review, and deferred bindings remaining unqualified. Complete graph, execution readiness and authorization remain false; no provider data or site graph is read.",
       "coverage_reuse_rationale": "Existing Governance, Platform and Security controls remain authoritative; review is not evidence of a live provider, database or write route.",
       "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-authorization-callback-observation.php",
+      "source_blob_sha": "4095e252cdfd9f35c969416dd0fb4edd089b9f24",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/authorization-callback-observation-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact source reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed with the focused hermetic regression. The request-local authorization callback observation trait is exercised directly with an isolated transport-context stub. Tests cover begin/mark/clear lifecycle, exact ability scoping, dispatch-bound receipt capture, result digest matching, single-consumption tombstones, duplicate evidence rejection, wrong-ability receipts, errors, oversized results, and reset denial while callbacks remain active. No authorization decision, replay admission, provider dispatch, ticket/OAuth mutation or live write is performed.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative; review does not prove a live provider, signer decision or write capability.",
+      "execution_note": "Exact-head hermetic regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-resource-provider-observation.php",
+      "source_blob_sha": "9dc2ce85606000c5fbed28ac05bc13d576997cc3",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-provider-observation-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact source reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed with the focused hermetic regression. The passive Resource Provider Observation trait is exercised through its pure effect-summary reducer and missing-provider instance-discovery branch. Tests cover table/hook/external/deferred attempt classification, malformed and unknown event rejection, payload non-retention, 4096-event bound/truncation, non-authorizing outcome flags, and no JetEngine discovery/lazy creation when the provider is absent. No live JetEngine instance, physical DB read, hook dispatch, external delivery or mutation is claimed.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative; review does not prove a live provider, signer decision or write capability.",
+      "execution_note": "Exact-head hermetic regression passed on PHP 8.3 and PHP 8.5."
     }
   ],
   "code_change_rules": {

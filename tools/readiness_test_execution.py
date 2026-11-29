@@ -473,6 +473,10 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # No JetEngine provider, WordPress bootstrap, DB connection or write calls.
     "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php",
+    # Request-local authorization evidence and passive JetEngine provider
+    # observation traits. Synthetic context only; no real provider or DB access.
+    "wp-content/plugins/mad4b-site-control-plane/tests/authorization-callback-observation-hermetic.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/resource-provider-observation-hermetic.php",
 ))
 
 
@@ -784,6 +788,8 @@ def self_test():
         "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/authorization-callback-observation-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-provider-observation-hermetic.php",
     ):
         assert command_for(reviewed) == ["php", str((ROOT / reviewed).resolve())]
     assert ("wp-content/plugins/mad4b-site-control-plane/tests/runtime-dynamic-skills-wpml-readonly-fixture.php"
