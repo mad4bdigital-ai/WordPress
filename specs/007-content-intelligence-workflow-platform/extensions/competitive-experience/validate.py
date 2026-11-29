@@ -302,7 +302,11 @@ def matches_reviewed_g8_runtime_successor(repo: Path, path: str, raw: bytes,
         if current_blob != actual_blob:
             return False
         reviews = json.loads((repo / "governance/production-readiness/capability-coverage.json").read_text())
-        match = next((r for r in reviews["reviewed_changes"]
+        archival_reviews = load(ROOT, "historical-delivery-source-reviews.json")
+        # Runtime capability reviews and immutable-delivery fixture reviews have
+        # distinct scopes. Neither ledger can authorize a production release.
+        candidates = reviews["reviewed_changes"] + archival_reviews["reviewed_sources"]
+        match = next((r for r in candidates
                       if r.get("path") == subject and r.get("source_blob_sha") == actual_blob
                       and r.get("status") == "reviewed_for_ci_only"
                       and r.get("production_authorized") is False
