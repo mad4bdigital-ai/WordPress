@@ -18400,7 +18400,10 @@
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
-        "SECURITY-01"
+        "SECURITY-01",
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
       ],
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/control-plane-test-router-source-hermetic.php"
@@ -18410,7 +18413,7 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "needs_new_control": false,
-      "coverage_reuse_rationale": "Existing governance/platform/security controls protect source behavior with original Ability registration and native permission checks.",
+      "coverage_reuse_rationale": "Existing governance/platform/security controls protect source behavior with original Ability registration and native permission checks. Selected-head plan routing also exercises the existing MCP-01, PROVIDERS-01 and EXECUTION-01 controls; these are impact mappings for CI review, not authorization or an extension of execution authority.",
       "review_rationale": "Exact new first-party router source was inspected. Its reducer emits read-only plan advice and explicitly retains unsigned/foreign SHA rejection, separate exact plan, separate enrolled Owner step-up, no automatic mutations or Production permission. Original PHP fixture directly calls register_ability and exercises read admission and all plan/readback referenced identities under PHP 7.4 and 8.5. Does not certify underlying native/selected-head apply implementations."
     },
     {
