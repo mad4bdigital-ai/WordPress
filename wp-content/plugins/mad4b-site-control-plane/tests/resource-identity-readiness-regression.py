@@ -21,7 +21,7 @@ if not php:
     raise SystemExit("FAIL: PHP CLI required for resource identity assertions")
 result = subprocess.run(
     [php, str(root / "resource-identity-projection-hermetic.php")],
-    cwd=root, capture_output=True, text=True, timeout=40, check=False,
+    cwd=root.parent, capture_output=True, text=True, timeout=40, check=False,
 )
 if result.returncode or "RESOURCE_IDENTITY_PROJECTION_HERMETIC: PASS" not in result.stdout:
     raise SystemExit("FAIL: resource identity behavior\n" + (result.stdout + result.stderr)[-2500:])
