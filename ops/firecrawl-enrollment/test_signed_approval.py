@@ -20,12 +20,18 @@ class SignedApprovalTests(unittest.TestCase):
         reviewer=Ed25519PrivateKey.generate()
         reviewer_pub=reviewer.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw)
         authority=ReviewerAuthority(db,{'ops':reviewer_pub})
-        workflow=ApprovalWorkflow(issuer,verifier=lambda origin,eid,key: origin=='https://travel.example.com',reviewer_authority=authority)
+        fetches=[]
+        def verifier(origin,eid,key):
+            fetches.append(origin)
+            return origin=='https://travel.example.com'
+        workflow=ApprovalWorkflow(issuer,verifier=verifier,reviewer_authority=authority)
         import time
         assertion={'key_id':'ops','enrollment_id':req['id'],'origin':'https://travel.example.com','expires_at':int(time.time())+100,'nonce':'single-use-123456789'}
         payload=b'mad4b-reviewer-approval-v1:'+json.dumps(assertion,sort_keys=True,separators=(',',':')).encode()
         signed=base64.b64encode(reviewer.sign(payload)).decode()
         self.assertFalse(workflow.approve_signed(req['id'],'https://other.example.com',assertion,signed))
+        self.assertFalse(workflow.approve_signed(req['id'],'https://travel.example.com',assertion,'bad-signature'))
+        self.assertEqual(fetches,[])
         self.assertTrue(workflow.approve_signed(req['id'],'https://travel.example.com',assertion,signed))
         self.assertEqual(workflow.approved_origin(req['id']),'https://travel.example.com')
         self.assertFalse(workflow.approve_signed(req['id'],'https://travel.example.com',assertion,signed))

@@ -75,3 +75,7 @@ An opt-in Docker test (`MAD4B_TEST_NGINX_RUNTIME=1`) uses a disposable Nginx con
 ## Basic-auth compatibility runtime check
 
 The isolated Docker runtime test now generates a disposable htpasswd fixture with OpenSSL and verifies a successful Basic-auth scrape request before and after shutting down the Bearer authorization sidecar. It also verifies valid Bearer access, revoked/invalid Bearer rejection, unauthorized requests, and disallowed GET. The mock upstream is local to the disposable Nginx container; production secrets, gateway config, and Firecrawl API are untouched. This does not validate remote WordPress enrollment or production deployment.
+
+## Preflight signed approval before network verification
+
+`ApprovalWorkflow.approve_signed()` now verifies the pinned reviewer Ed25519 assertion before attempting outbound HTTPS site-control verification. Invalid or expired assertions cannot trigger site proof fetches. The reviewer nonce is still consumed only after site verification succeeds. An offline regression test confirms a forged signature causes zero verifier calls. The deployment remains blocked on trusted administrative signing integration and remote enrollment E2E.

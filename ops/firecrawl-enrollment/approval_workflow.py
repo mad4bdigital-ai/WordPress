@@ -49,6 +49,9 @@ class ApprovalWorkflow:
         row = self.db.execute('SELECT public_key,state FROM enrollments WHERE id=?', (enrollment_id,)).fetchone()
         if not row or row[1] != 'VERIFIED_PENDING_APPROVAL':
             return False
+        # Reject forged or expired reviewer assertions before outbound HTTPS access.
+        if self.reviewer_authority.verify(assertion, signature, enrollment_id, origin) is None:
+            return False
         # Do not consume a reviewer assertion before the independent site check succeeds.
         if not self.verifier(origin, enrollment_id, row[0]):
             return False
