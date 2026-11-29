@@ -26130,6 +26130,573 @@
       "review_rationale": "The regression requires the exact Capability Descriptor Registry source and the original Server Registration Evidence implementation. It exercises descriptor projection for multiple read/write/owner lanes, checks the native consumer-binding and descriptor/generation contracts, denies missing provider and invalid execution-lane bindings, and requires authority revalidation for mutation-capable descriptors. The test supplies synthetic ability/provider stubs only; it does not create a live registered capability or invoke a provider.",
       "coverage_reuse_rationale": "Existing Governance, Platform, Security, MCP and Execution controls remain authoritative. Descriptor output is metadata/evidence and does not issue an execution grant or authorize provider writes.",
       "execution_note": "Mapped hermetic test passed in the current-head local regression batch; no network, WordPress database or site mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/remote-operation-catalog.php",
+      "source_blob_sha": "50efde0b089a8ea2b4fb03b9d64983bd15765e2e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/remote-operation-parity-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/remote-operation-parity-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract remote-operation-parity-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-adapter-base.php",
+      "source_blob_sha": "f6cff18db420812e46254d94344bff5b07edf630",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adapter-discovery-reversibility-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/adapter-discovery-reversibility-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract adapter-discovery-reversibility-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-approval-handoff-adapter.php",
+      "source_blob_sha": "c36135e8c912566039d8891aa49e6584e38a779b",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract approval-decision-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-adapter.php",
+      "source_blob_sha": "7661d9652341637192515edbe3bf7f24f4e98baa",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adapter-discovery-reversibility-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/adapter-discovery-reversibility-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract adapter-discovery-reversibility-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-seo-adapter.php",
+      "source_blob_sha": "4983285850119d32bd8f763abf32981908501d15",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adapter-discovery-reversibility-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/adapter-discovery-reversibility-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract adapter-discovery-reversibility-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activity-sync-runtime.php",
+      "source_blob_sha": "4b36f1a66ad7dc85e1213e3ac8dc9ea22ca95585",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/business-activity-sync-runtime-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/business-activity-sync-runtime-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract business-activity-sync-runtime-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-approval.php",
+      "source_blob_sha": "5390d4c7b36a4dffd85f0eaf7b507b284b1a9c09",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract approval-decision-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-approval-tickets.php",
+      "source_blob_sha": "652718f11b7628039caa7b8bb6d441d1e814689e",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-console-v2-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/approval-console-v2-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract approval-console-v2-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-audit.php",
+      "source_blob_sha": "7a1ad5fdeef5260d8264ada5741f0587f9b2dad4",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/agent-governance-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/agent-governance-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract agent-governance-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization.php",
+      "source_blob_sha": "1dc588ae49565e2e804e3dc0b2037c88b23c64d0",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/agent-governance-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/agent-governance-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract agent-governance-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-brand-context-builder.php",
+      "source_blob_sha": "f82d9fece170d62d998288ee35bf147849ec5720",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/drive-scan-continuation-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is loaded by the matching hermetic PHP regression wp-content/plugins/mad4b-site-control-plane/tests/drive-scan-continuation-runtime.php. The fixture executes the original source entry points against controlled test doubles/in-memory WordPress state, and the run completed PASS on the current PR head using isolated PHP 8.5. This is local CI evidence only; it does not certify live Production or remote-site behavior.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source fixture drive-scan-continuation-runtime.php passed in the current-head regression batch on isolated PHP 8.5."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-admin-ui.php",
+      "source_blob_sha": "b3e27335e0376f16f914c7c6411101d916ff781b",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/context-authority-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/context-authority-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract context-authority-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-crypto-profile.php",
+      "source_blob_sha": "68174e80778815203611fcb5bea9a1c40798c36a",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/context-preflight-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is loaded by the matching hermetic PHP regression wp-content/plugins/mad4b-site-control-plane/tests/context-preflight-runtime.php. The fixture executes the original source entry points against controlled test doubles/in-memory WordPress state, and the run completed PASS on the current PR head using isolated PHP 8.5. This is local CI evidence only; it does not certify live Production or remote-site behavior.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source fixture context-preflight-runtime.php passed in the current-head regression batch on isolated PHP 8.5."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-external-handshake-evidence.php",
+      "source_blob_sha": "ccfa2915f08d04dccbd2350bfe68ceea115eee1b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract chatgpt-refresh-hotpath-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-drive-context.php",
+      "source_blob_sha": "744491d2df7f8beb901ee15d4f80b21f762b8d80",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/context-managed-google-signin-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/context-managed-google-signin-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract context-managed-google-signin-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-impact-policy.php",
+      "source_blob_sha": "455f601461c30e67e4cf3384a1443ab84f8ba212",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/agent-governance-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/agent-governance-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract agent-governance-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-live-acceptance-finalizer.php",
+      "source_blob_sha": "2ab786087fb4a10853f3aa1f4b39155b6905d5b3",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract chatgpt-refresh-hotpath-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-live-acceptance-observer.php",
+      "source_blob_sha": "8bc8a96a0575e10bb6218d98b6ef4b74ce27d23d",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract chatgpt-refresh-hotpath-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-live-truth.php",
+      "source_blob_sha": "f4e8e572bb84348e3c8b3f51fc9784725331bae8",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract chatgpt-refresh-hotpath-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-mcp-catalog-diagnostics.php",
+      "source_blob_sha": "8890d34b83f0d22b15678fb736d0e47aa76d8436",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-adaptive-budget.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is loaded by the matching hermetic PHP regression wp-content/plugins/mad4b-site-control-plane/tests/mcp-catalog-adaptive-budget.php. The fixture executes the original source entry points against controlled test doubles/in-memory WordPress state, and the run completed PASS on the current PR head using isolated PHP 8.5. This is local CI evidence only; it does not certify live Production or remote-site behavior.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source fixture mcp-catalog-adaptive-budget.php passed in the current-head regression batch on isolated PHP 8.5."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-oauth-resource-bridge.php",
+      "source_blob_sha": "8ade78f1d8275a702ea5d807336b7a904cf7a66e",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/connection-readiness-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/connection-readiness-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract connection-readiness-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-plugin.php",
+      "source_blob_sha": "09cd72ca2da8089489fe56776b876671db4b65bf",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/agent-governance-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/agent-governance-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract agent-governance-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-reconnect-hardening.php",
+      "source_blob_sha": "2c231fad4f263b279966bd3e665d24775dd3b923",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract chatgpt-refresh-hotpath-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-reversible-adapter-mutations.php",
+      "source_blob_sha": "12b87c82b92b6479e291c139846fe53e52a7282f",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/undo-intent-fault-injection.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is loaded by the matching hermetic PHP regression wp-content/plugins/mad4b-site-control-plane/tests/undo-intent-fault-injection.php. The fixture executes the original source entry points against controlled test doubles/in-memory WordPress state, and the run completed PASS on the current PR head using isolated PHP 8.5. This is local CI evidence only; it does not certify live Production or remote-site behavior.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source fixture undo-intent-fault-injection.php passed in the current-head regression batch on isolated PHP 8.5."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-components-admin-ui.php",
+      "source_blob_sha": "39648bd6cfd001a56dee4e43f8bd366b7320115f",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-dual-channel-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/self-update-dual-channel-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract self-update-dual-channel-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php",
+      "source_blob_sha": "983313ae0f70bbb538a1744b3ff7982a832efe77",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract chatgpt-refresh-hotpath-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-skill-provider-discovery.php",
+      "source_blob_sha": "ed80c7ace75dacc257a1a4240d85ce778c62dbbb",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-skills-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/dynamic-skills-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract dynamic-skills-contract.py passed in the current-head regression batch."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-experience-ability-definitions.php",
+      "source_blob_sha": "ee71fc3f57f0dfae00ab4cffd3bfa7bb865dc8c5",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/business-activity-sync-runtime-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact source blob is read by the matching source-contract regression wp-content/plugins/mad4b-site-control-plane/tests/business-activity-sync-runtime-contract.py. The test checks this file's declared source-level contract and cross-component invariants, and completed PASS on the current PR head. This is source inspection/contract evidence, not a claim of live runtime or Production acceptance.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative. This exact-blob source review grants no production, remote-site, provider or execution authority.",
+      "execution_note": "Exact source contract business-activity-sync-runtime-contract.py passed in the current-head regression batch."
     }
   ],
   "code_change_rules": {
