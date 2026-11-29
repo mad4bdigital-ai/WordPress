@@ -102,7 +102,10 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/remote-operation-parity-contract.py",
         "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/ci-successor-source-reviews.json",
         "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py",
-        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py"
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py",
+        "specs/007-content-intelligence-workflow-platform/dynamic_source_reconciler.py",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/validate.py",
+        "specs/007-content-intelligence-workflow-platform/test_dynamic_source_reconciler.py"
       ]
     },
     {
