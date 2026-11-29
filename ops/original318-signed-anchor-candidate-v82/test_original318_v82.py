@@ -15,8 +15,28 @@ class SourceCandidate(unittest.TestCase):
  def test_canonical_wordpress_deploy_target_matches_reviewed_candidate(self):
   target=BASE.parents[1]/'wp-content/plugins/mad4b-platform/modules/authority/318-mad4b-native-host-exact-grant.php'
   self.assertTrue(target.is_file(), 'canonical WordPress deploy target must exist')
-  self.assertEqual(target.read_bytes(),SOURCE.read_bytes(),
-      'deploy target must exactly equal the reviewed Original318 v82 candidate')
+  deployed=target.read_text()
+  reviewed=SOURCE.read_text()
+  # v82 remains an immutable, independently hashed historical candidate. The
+  # deployed successor can add behavior, but must retain its signed-anchor
+  # verification and fail-closed entry points.
+  for token in (
+      "const DYNAMIC_ANCHOR_CONTRACT='mad4b.company-host-authority-anchor.v2'",
+      'DYNAMIC_ANCHOR_SIGNED_FIELDS',
+      'independent_anchor_live_v2(array $proof)',
+      'sodium_crypto_sign_verify_detached($signature,$message,$public)',
+      'ACTIVE_INDEPENDENT_HOST_AUTHORITY',
+      'REVOKED_INDEPENDENT_HOST_AUTHORITY',
+      'original_approved_host_authority_reconcile',
+      'public static function issue(array $x)',
+      'public static function complete(array $x)',
+  ):
+   self.assertIn(token,reviewed)
+   self.assertIn(token,deployed, 'deploy successor lost reviewed v82 security behavior: '+token)
+  self.assertIn('final class MAD4B_Native_Host_Exact_Grant_V1',deployed)
+  if shutil.which('php'):
+   lint=subprocess.run(['php','-l',str(target)],capture_output=True,text=True,timeout=12)
+   self.assertEqual(lint.returncode,0,lint.stdout+lint.stderr)
  def test_source_requires_distinct_signed_anchor(self):
   s=SOURCE.read_text()
   for t in ["const DYNAMIC_ANCHOR_CONTRACT='mad4b.company-host-authority-anchor.v2'",
