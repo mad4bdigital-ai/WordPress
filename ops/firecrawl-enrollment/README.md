@@ -83,3 +83,7 @@ The isolated Docker runtime test now generates a disposable htpasswd fixture wit
 ## Atomic credential rotation and early revocation
 
 Credential rotation now checks installation approval and revokes previous tokens and inserts the replacement within one SQLite transaction, avoiding nested transaction context managers. A simulated insertion failure rolls back revocation, preserving the previous credential. Installation revocation also succeeds before the optional `scoped_credentials` table is initialized. Both paths have regression tests. These are local lifecycle improvements and do not enable production enrollment.
+
+## Signed approval through isolated Nginx integration
+
+The opt-in Docker runtime fixture now uses a real Ed25519 installation challenge signature, a separately generated pinned reviewer key, a signed single-use reviewer assertion, the `ApprovalWorkflow.approve_signed()` state transition, scoped credential issuance, and Bearer authorization through Nginx/Unix socket. The HTTPS site-control verifier is a local fixture predicate, **not** an external site proof. This exercises signed approval to Gateway access without exposing an approval endpoint or touching production. External WordPress site ownership and credential delivery still require E2E testing.

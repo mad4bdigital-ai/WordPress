@@ -1,6 +1,8 @@
 """Optional Docker integration test, explicitly invoked; never touches live gateway."""
 import base64
 import http.client
+import json
+import time
 import os
 import socket
 import sqlite3
@@ -12,6 +14,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
 from issuer import Issuer
 from credentials import CredentialStore
+from reviewer_authority import ReviewerAuthority
+from approval_workflow import ApprovalWorkflow
 from gateway_unix import make_unix_server
 from nginx_candidate import render_candidate
 
@@ -29,7 +33,15 @@ class NginxRuntimeTest(unittest.TestCase):
             req=issuer.begin(pub)
             signature=base64.b64encode(key.sign(('mad4b-enroll-v1:'+req['id']+':'+req['challenge']).encode())).decode()
             self.assertTrue(issuer.prove(req['id'],signature))
-            self.assertTrue(issuer.approve(req['id'],verified_site_control=True,authorized_reviewer=True))
+            reviewer=Ed25519PrivateKey.generate()
+            authority=ReviewerAuthority(db,{'ops':reviewer.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw)})
+            origin='https://wordpress-fixture.example.com'
+            workflow=ApprovalWorkflow(issuer,verifier=lambda site,eid,pubkey: site==origin and eid==req['id'] and pubkey==key.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw),reviewer_authority=authority)
+            assertion={'key_id':'ops','enrollment_id':req['id'],'origin':origin,'expires_at':int(time.time())+120,'nonce':'nginx-fixture-approval-001'}
+            payload=b'mad4b-reviewer-approval-v1:'+json.dumps(assertion,sort_keys=True,separators=(',',':')).encode()
+            signed=base64.b64encode(reviewer.sign(payload)).decode()
+            self.assertTrue(workflow.approve_signed(req['id'],origin,assertion,signed))
+            self.assertEqual(workflow.approved_origin(req['id']),origin)
             token=store.issue(req['id'])
             sock=os.path.join(work,'authorize.sock')
             sidecar,sidecar_db=make_unix_server(dbpath,sock,socket_gid=101)
@@ -47,7 +59,6 @@ class NginxRuntimeTest(unittest.TestCase):
                     '-v',os.path.join(work,'htpasswd')+':/etc/nginx/auth/.htpasswd:ro',
                     'nginx:1.28-alpine'],check=True,capture_output=True,text=True)
                 port=subprocess.check_output(['docker','port',name,'8080/tcp'],text=True).strip().rsplit(':',1)[-1]
-                import time
                 for _ in range(30):
                     try:
                         conn=http.client.HTTPConnection('127.0.0.1',int(port),timeout=2)
