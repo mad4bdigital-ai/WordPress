@@ -479,6 +479,9 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     "wp-content/plugins/mad4b-site-control-plane/tests/resource-provider-observation-hermetic.php",
     # Real original Site Profile/enrollment source, using isolated in-memory options.
     "wp-content/plugins/mad4b-site-control-plane/tests/site-profile-feature-reenrollment-runtime.php",
+    # Original Owner Intent lifecycle with fake WP state and synthetic signer;
+    # no live Owner grant, signature, remote call or Production attestation.
+    "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php",
     # Exact-source service regressions; PHP 8.3/8.5 PASS in network-disabled containers.
     # These use bounded stubs/in-memory state only; no shell, network or live DB.
     "tests/company-executor-time-cas-offline.php",
@@ -874,6 +877,9 @@ def self_test():
         "wp-content/plugins/mad4b-site-control-plane/tests/authorization-callback-observation-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-provider-observation-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/site-profile-feature-reenrollment-runtime.php",
+    # Original Owner Intent lifecycle with fake WP state and synthetic signer;
+    # no live Owner grant, signature, remote call or Production attestation.
+    "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php",
         "tests/company-executor-time-cas-offline.php",
         "tests/content-media-publication-effect-original-hermetic.php",
         "tests/content-media-target-binding-original-hermetic.php",
