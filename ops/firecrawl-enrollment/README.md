@@ -27,3 +27,7 @@ The local adapter now enforces a process-wide sliding-window bound (30 POST requ
 ## DNS-pinned HTTPS proof retrieval
 
 `https_verifier.py` resolves the submitted HTTPS hostname, rejects DNS answer sets containing any non-global IP, connects directly to a validated IP while preserving the original hostname for TLS SNI and certificate verification, refuses redirects and compressed responses, and caps the evidence body at 256 bytes. Unit tests use an injected resolver and transport; no external site was contacted. The verifier is not yet connected to issuer approval. Public rollout additionally requires authenticated administrative ownership checks, per-installation origin binding, edge rate limiting, audited approval, and actual remote-host testing.
+
+## Approval orchestration (local only)
+
+`approval_workflow.py` binds a successful installation-key challenge to a DNS-pinned HTTPS site proof and an internal authenticated reviewer identity. It records the approved origin and a reviewer-identity fingerprint, then moves the installation to `APPROVED`; credential issuance succeeds only afterward. Tests inject the verifier, so they do not prove real remote site control. The `reviewer_authenticated` argument is an internal trust boundary, **not** proof of authentication by itself: only a trusted, independently authenticated administrative adapter may call it. There is no public approval endpoint, no production gateway credential integration, and no live deployment.
