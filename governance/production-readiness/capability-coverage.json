@@ -2153,7 +2153,10 @@
         "RECOVERY-01",
         "ROLLOUT-01",
         "GOVERNANCE-01",
-        "SECURITY-01"
+        "SECURITY-01",
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
       ],
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/plugin-package-mcp-governance-contract.py"
@@ -2163,7 +2166,7 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "needs_new_control": false,
-      "coverage_reuse_rationale": "Existing update-coordinator, cross-plugin isolation, recovery, rollout, governance and security controls apply. The introduced source only mentions the established Ability as non-authorizing routing guidance; this review does not register, grant, invoke, install or certify it.",
+      "coverage_reuse_rationale": "Existing provider and execution controls apply to the selected-head plan ability; the operation remains read-only and requires source-bound regression and independent live verification.",
       "review_rationale": "Static source scanner identifies the literal mad4b/control-plane-selected-head-plan in the new package route guidance. It is a pointer to an independent already-governed Control Plane planning surface, NOT a newly registered Ability or an executable provider-package action. Same-PR hermetic PHP test validates fail-closed MAD4B provider rejection, read-only guidance and no auto-apply/Production permission. Runtime discovery remains unverified. The same-PR Python regression contract executes both fixed PHP CLI fixtures with bounded timeout, checks nonzero exit codes and requires positive PASS markers; neither fixture is counted as a trusted standalone PHPUnit test."
     },
     {
@@ -27572,7 +27575,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/catalog-table-backend-contract.py"
+        "tests/pr1097_readiness_source_regressions.py"
       ],
       "owner_role": "Repository source reviewer — CI-only catalog storage contract",
       "status": "reviewed_for_ci_only",
@@ -27588,10 +27591,12 @@
       "control_ids": [
         "GOVERNANCE-01",
         "PROVIDERS-01",
-        "SECURITY-01"
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/provider-closure-matrix-contract.py"
+        "tests/pr1097_readiness_source_regressions.py"
       ],
       "owner_role": "Repository source reviewer — CI-only exact source inspection",
       "status": "reviewed_for_ci_only",
@@ -27610,7 +27615,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/g1-runtime-evidence-contract.py"
+        "tests/pr1097_readiness_source_regressions.py"
       ],
       "owner_role": "Repository source reviewer — CI-only exact source inspection",
       "status": "reviewed_for_ci_only",
@@ -27626,10 +27631,13 @@
       "control_ids": [
         "GOVERNANCE-01",
         "SECURITY-01",
-        "PROVIDERS-01"
+        "PROVIDERS-01",
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/g1-runtime-evidence-contract.py"
+        "tests/pr1097_readiness_source_regressions.py"
       ],
       "owner_role": "Repository source reviewer — CI-only exact source inspection",
       "status": "reviewed_for_ci_only",
@@ -27645,10 +27653,13 @@
       "control_ids": [
         "GOVERNANCE-01",
         "SECURITY-01",
-        "EXECUTION-01"
+        "EXECUTION-01",
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/standalone-build-control-runtime.php"
+        "tests/pr1097_readiness_source_regressions.py"
       ],
       "owner_role": "Repository source reviewer — CI-only exact source inspection",
       "status": "reviewed_for_ci_only",
@@ -27656,7 +27667,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped governance/security/provider/execution controls apply to the scoped source behavior; this review does not authorize production operations.",
-      "review_rationale": "Read-only WordPress MCP build handoff refuses executing build tools in WordPress; offline PHP fixture checks idempotent Ability registration and owner-gated request refusals. This is source-level and hermetic regression evidence only; live site authority and independent release evidence remain unverified."
+      "review_rationale": "Read-only WordPress MCP build handoff refuses executing build tools in WordPress; offline PHP fixture checks idempotent Ability registration and owner-gated request refusals. This is source-level and hermetic regression evidence only; live site authority and independent release evidence remain unverified. Exact source regression covers native builder denial and owner-bound staging dispatch; UI and browser control overlap is verified, not granted."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-wp-native-build.php",
@@ -27664,11 +27675,13 @@
       "control_ids": [
         "GOVERNANCE-01",
         "SECURITY-01",
-        "EXECUTION-01"
+        "EXECUTION-01",
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-dispatch-admission-runtime.php"
+        "tests/pr1097_readiness_source_regressions.py"
       ],
       "owner_role": "Repository source reviewer — exact source CI review only",
       "status": "reviewed_for_ci_only",
@@ -27676,7 +27689,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Mapped existing controls cover this component's source-level governance, permission and execution boundaries; no new production authority is issued.",
-      "review_rationale": "Staging-only PHP-native builder fetches immutable Git objects and checks blob identity; built ZIP remains unverified and cannot be installed by this class. Hermetic runtime and dispatch-admission fixtures exercise bounded source handling and refusals. This exact source review is limited to repository regression evidence; independent live readback and release authorization remain pending."
+      "review_rationale": "Staging-only PHP-native builder fetches immutable Git objects and checks blob identity; built ZIP remains unverified and cannot be installed by this class. Hermetic runtime and dispatch-admission fixtures exercise bounded source handling and refusals. This exact source review is limited to repository regression evidence; independent live readback and release authorization remain pending. Exact source regression covers native builder denial and owner-bound staging dispatch; UI and browser control overlap is verified, not granted."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unified-agent-connection.php",
@@ -27684,11 +27697,11 @@
       "control_ids": [
         "GOVERNANCE-01",
         "SECURITY-01",
-        "MCP-01"
+        "MCP-01",
+        "PLATFORM-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-contract.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-runtime.php"
+        "tests/pr1097_readiness_source_regressions.py"
       ],
       "owner_role": "Repository source reviewer — exact source CI review only",
       "status": "reviewed_for_ci_only",
@@ -27707,8 +27720,7 @@
         "PROVIDERS-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-content-experience-smoke.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/content-experience-media-validation-runtime.php"
+        "tests/pr1097_readiness_source_regressions.py"
       ],
       "owner_role": "Repository source reviewer — exact source CI review only",
       "status": "reviewed_for_ci_only",
@@ -27717,6 +27729,75 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Mapped existing controls cover this component's source-level governance, permission and execution boundaries; no new production authority is issued.",
       "review_rationale": "Configuration-driven content experience execution uses source-bound validation and guarded writes; existing runtime smoke and media-validation fixtures cover source behavior, not live publishing authority. This exact source review is limited to repository regression evidence; independent live readback and release authorization remain pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dynamic-recovery.php",
+      "source_blob_sha": "a9ca3f6a1170c043848c44b7cd07bd2b467e6340",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "tests/pr1097_readiness_source_regressions.py"
+      ],
+      "owner_role": "Repository source and CI regression reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "review_rationale": "Review current source of bounded dynamic recovery: inspect/compare/plan remain separated from applying changes; exact-resource identity, SHA comparison and rollback observation remain required. Source-only CI evidence."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-production-unchanged-attestation.php",
+      "source_blob_sha": "2721328256c86e861e50f69c49291ce75dc524e5",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/pr1097_readiness_source_regressions.py"
+      ],
+      "owner_role": "Repository source and CI regression reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "review_rationale": "Review current source of production unchanged attestation: trusted producer, receipt validation, canonical runtime and plugin digests, and explicit gate remain separate from live approval. Source-only CI evidence."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-reconciliation.php",
+      "source_blob_sha": "23f4d0b27726d2afadb0c294ebd759a60dc00cd6",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "tests/pr1097_readiness_source_regressions.py"
+      ],
+      "owner_role": "Repository source and CI regression reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "review_rationale": "Review source-owned scheduled readiness window and reconciliation: due-time checks, scoped retry, audit and hash comparisons preserve scheduled-only write lane. Source-only CI evidence."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php",
+      "source_blob_sha": "d6305fb675f7962c38763790063be25fbab4352e",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "tests/pr1097_readiness_source_regressions.py"
+      ],
+      "owner_role": "Repository source and CI regression reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "review_rationale": "Review content readiness discovery and independent external-scope validation: scoped scan and canonical issue handling remain distinct from reconciliation and scheduled writes. Source-only CI evidence."
     }
   ],
   "code_change_rules": {
