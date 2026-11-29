@@ -18,6 +18,7 @@ from reviewer_authority import ReviewerAuthority
 from approval_workflow import ApprovalWorkflow
 from gateway_unix import make_unix_server
 from nginx_candidate import render_candidate
+from http_api import make_server as make_enrollment_server
 
 @unittest.skipUnless(os.environ.get('MAD4B_TEST_NGINX_RUNTIME')=='1','explicit opt-in Docker integration')
 class NginxRuntimeTest(unittest.TestCase):
@@ -28,11 +29,24 @@ class NginxRuntimeTest(unittest.TestCase):
             db=sqlite3.connect(dbpath)
             issuer=Issuer(db)
             store=CredentialStore(db)
+            enrollment_server,enrollment_db=make_enrollment_server(dbpath)
+            enrollment_thread=threading.Thread(target=enrollment_server.serve_forever,daemon=True)
+            enrollment_thread.start()
             key=Ed25519PrivateKey.generate()
             pub=base64.b64encode(key.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw)).decode()
-            req=issuer.begin(pub)
+            def enrollment_post(path, payload):
+                conn=http.client.HTTPConnection('127.0.0.1',enrollment_server.server_port,timeout=3)
+                conn.request('POST',path,body=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
+                resp=conn.getresponse()
+                status=resp.status
+                result=json.loads(resp.read())
+                conn.close()
+                return status,result
+            status,req=enrollment_post('/v1/consumer-enrollments',{'public_key':pub})
+            self.assertEqual(status,202)
             signature=base64.b64encode(key.sign(('mad4b-enroll-v1:'+req['id']+':'+req['challenge']).encode())).decode()
-            self.assertTrue(issuer.prove(req['id'],signature))
+            status,proof=enrollment_post('/v1/consumer-enrollments/'+req['id']+'/prove',{'signature':signature})
+            self.assertEqual((status,proof['state']),(202,'VERIFIED_PENDING_APPROVAL'))
             reviewer=Ed25519PrivateKey.generate()
             authority=ReviewerAuthority(db,{'ops':reviewer.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw)})
             origin='https://wordpress-fixture.example.com'
@@ -84,4 +98,6 @@ class NginxRuntimeTest(unittest.TestCase):
             finally:
                 subprocess.run(['docker','rm','-f',name],capture_output=True)
                 if thread.is_alive():sidecar.shutdown();thread.join()
-                sidecar.server_close();sidecar_db.close();db.close()
+                sidecar.server_close();sidecar_db.close()
+                enrollment_server.shutdown();enrollment_thread.join();enrollment_server.server_close();enrollment_db.close()
+                db.close()

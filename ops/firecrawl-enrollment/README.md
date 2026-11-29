@@ -87,3 +87,7 @@ Credential rotation now checks installation approval and revokes previous tokens
 ## Signed approval through isolated Nginx integration
 
 The opt-in Docker runtime fixture now uses a real Ed25519 installation challenge signature, a separately generated pinned reviewer key, a signed single-use reviewer assertion, the `ApprovalWorkflow.approve_signed()` state transition, scoped credential issuance, and Bearer authorization through Nginx/Unix socket. The HTTPS site-control verifier is a local fixture predicate, **not** an external site proof. This exercises signed approval to Gateway access without exposing an approval endpoint or touching production. External WordPress site ownership and credential delivery still require E2E testing.
+
+## HTTP enrollment through isolated gateway test
+
+The opt-in Docker integration fixture now starts the actual loopback `http_api.make_server()` against the same test SQLite database. The installation obtains its challenge through `POST /v1/consumer-enrollments`, proves its Ed25519 installation key via `POST /v1/consumer-enrollments/{id}/prove`, then receives fixture-only signed administrative approval and a scoped credential, and exercises the token through disposable Nginx and a Unix socket. The reviewer signing and HTTPS origin verification remain controlled local fixtures, and credential delivery to a real external WordPress installation is not implemented. This is **not** production or external-site E2E.
