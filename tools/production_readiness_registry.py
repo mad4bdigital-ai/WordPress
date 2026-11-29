@@ -522,6 +522,13 @@ def classify(path, cap, coverage):
     )
     text = (relative + " " + cap_name).lower()
     rules = coverage["domain_rules"]
+    # Identity administration remains P0 even when the generic admin route
+    # would otherwise be assigned P1. Retain both control families.
+    if re.search(r"(?:^|[\\s/_-])(?:users?|staff|teams?|roles?|privileges?|permissions?|credentials?)(?:$|[\\s/_-])", text):
+        authority = next(r for r in rules if r["id"] == "authority")
+        admin = next(r for r in rules if r["id"] == "admin")
+        return {"id": "tenant_identity", "risk": "P0",
+                "controls": sorted(set(authority["controls"]) | set(admin["controls"]))}
     for rule in rules:
         if rule["id"] != "platform" and re.search(rule["pattern"], text):
             return rule
