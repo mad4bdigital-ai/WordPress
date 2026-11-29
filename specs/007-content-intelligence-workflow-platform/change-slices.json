@@ -4,8 +4,8 @@
   "reviewed_base_sha": "a20ddb28fe4bf8b454cd0fe43c59bb839f8e1da3",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 5448,
-  "changed_paths_sha256": "23fee27afb99a8d0a7bf4f85df799241a0c8c36fa2eb03f47a62c157099733fe",
+  "changed_file_count": 5452,
+  "changed_paths_sha256": "24328827ffa1c2d3606b9535fc4191bdba195ef4bd3cebe764739181b15ca82d",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -99,7 +99,10 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
         "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/historical-delivery-source-reviews.json",
         "wp-content/plugins/mad4b-site-control-plane/tests/are-staging-operations-http-contract.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/remote-operation-parity-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/remote-operation-parity-contract.py",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/ci-successor-source-reviews.json",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py"
       ]
     },
     {
