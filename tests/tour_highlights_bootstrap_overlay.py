@@ -105,8 +105,10 @@ def current_source_verified(root:Path=ROOT)->bytes:
       or reviews[0].get('status')!='reviewed_for_ci_only'
       or reviews[0].get('production_authorized') is not False):
    raise SourceOverlayDenied('CURRENT_BOOTSTRAP_EXACT_SOURCE_NOT_REVIEWED')
+  # PR814's reviewed original base is the exact 67,371-byte PR813 candidate;
+  # the earlier ancestry checkpoint predates that approved additive overlay.
   historical=subprocess.run(
-   ['git','-C',str(root),'show','865538aaaf6819a863d32a80406dbe56a17b42da:'+MAIN],
+   ['git','-C',str(root),'show','fc0d6c49d43c6818f3da3e6de465d36e4a55050c:'+MAIN],
    capture_output=True,check=True,timeout=20).stdout
  except (OSError,ValueError,KeyError,TypeError,subprocess.CalledProcessError) as exc:
   raise SourceOverlayDenied('BOOTSTRAP_SOURCE_PROVENANCE_UNAVAILABLE') from exc
