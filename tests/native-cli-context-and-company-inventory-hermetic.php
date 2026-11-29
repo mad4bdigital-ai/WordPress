@@ -90,6 +90,12 @@ class MAD4B_SCP_Content_Readiness_Alerts {
   return array('scheduled_scan_enabled'=>$GLOBALS['cli_schedule_enabled'],
    'scheduled_scan_interval_minutes'=>60);
  }
+ // Match the source-owned scheduler API in this hermetic fixture.
+ public static function scheduled_window($rules=null,$now=null):array {
+  return array('mode'=>'full','scopes'=>array(),'last_full_timestamp'=>0,
+   'full_due_timestamp'=>0,'next_due_timestamp'=>0,'due'=>true,
+   'basis_sha256'=>'');
+ }
  public static function run_scheduled(){
   ++$GLOBALS['cli_scans'];
   return array('status'=>'completed','count'=>0);
