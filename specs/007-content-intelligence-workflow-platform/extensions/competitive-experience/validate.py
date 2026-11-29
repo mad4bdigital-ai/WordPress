@@ -276,6 +276,48 @@ def matches_reviewed_g6_workflow_successor(repo: Path, path: str, raw: bytes,
     return False
 
 
+def matches_reviewed_g8_runtime_successor(repo: Path, path: str, raw: bytes,
+                                         historic_sha: str, historic_bytes: object) -> bool:
+    """G8 archive remains immutable; only an exact reviewed current Git blob qualifies."""
+    subject = PLUGIN_PREFIX + "includes/class-mad4b-scp-adaptive-runtime-convergence.php"
+    if path != subject or repo.resolve() != REPO.resolve() or type(historic_bytes) is not int:
+        return False
+    try:
+        archive = load(ROOT, "g8-delivery.json")
+        row = next(r for r in archive["code_paths"] if r["path"] == subject)
+        if row["sha256"] != historic_sha or row["bytes"] != historic_bytes:
+            return False
+        current_blob = subprocess.check_output(
+            ["git", "rev-parse", "HEAD:" + subject], cwd=repo,
+            text=True, stderr=subprocess.DEVNULL, timeout=8).strip()
+        actual_blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+        if current_blob != actual_blob:
+            return False
+        reviews = json.loads((repo / "governance/production-readiness/capability-coverage.json").read_text())
+        match = next((r for r in reviews["reviewed_changes"]
+                      if r.get("path") == subject and r.get("source_blob_sha") == actual_blob
+                      and r.get("status") == "reviewed_for_ci_only"
+                      and r.get("production_authorized") is False
+                      and r.get("live_evidence_required") is True
+                      and len(r.get("control_ids", [])) >= 2
+                      and r.get("regression_tests")
+                      and all((repo / t).is_file() for t in r["regression_tests"])), None)
+        if not match:
+            return False
+        for revision in subprocess.check_output(
+            ["git", "log", "--format=%H", "--all", "--", subject],
+            cwd=repo, text=True, stderr=subprocess.DEVNULL, timeout=12).splitlines():
+            original = subprocess.check_output(
+                ["git", "show", revision + ":" + subject], cwd=repo,
+                stderr=subprocess.DEVNULL, timeout=8)
+            if len(original) == historic_bytes and hashlib.sha256(original).hexdigest() == historic_sha:
+                return original != raw
+    except (OSError, ValueError, KeyError, TypeError, StopIteration,
+            subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return False
+    return False
+
+
 def matches_immutable_delivery_source(repo: Path, path: str, digest_sha: object,
                                       recorded_bytes: object = None) -> bool:
     """Accept exact bytes or a *closed-path*, historical+reviewed successor.
@@ -301,6 +343,8 @@ def matches_immutable_delivery_source(repo: Path, path: str, digest_sha: object,
         return True
     if repo.resolve() != REPO.resolve():
         return False
+    if matches_reviewed_g8_runtime_successor(repo, path, raw, digest_sha, recorded_bytes):
+        return True
     if matches_reviewed_g6_workflow_successor(repo, path, raw, digest_sha, recorded_bytes):
         return True
     if is_exact_historical_delivery_successor(repo, path, raw, digest_sha, recorded_bytes):
