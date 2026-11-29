@@ -1,5 +1,6 @@
 """Fail-closed local approval orchestration; no public HTTP endpoint."""
 import hashlib
+import sqlite3
 import time
 from https_verifier import fetch_site_evidence
 from site_control import canonical_origin
@@ -55,12 +56,24 @@ class ApprovalWorkflow:
         # Do not consume a reviewer assertion before the independent site check succeeds.
         if not self.verifier(origin, enrollment_id, row[0]):
             return False
-        # Consume the reviewer assertion and persist approval in the same DB transaction.
-        with self.db:
-            reviewer = self.reviewer_authority.verify_and_consume(assertion, signature, enrollment_id, origin)
-            if reviewer is None:
-                return False
-            return self._commit_approval(enrollment_id, origin, reviewer)
+        # One outer transaction; nested contexts must not commit the nonce early.
+        try:
+            with self.db:
+                current = self.db.execute('SELECT state FROM enrollments WHERE id=?', (enrollment_id,)).fetchone()
+                if not current or current[0] != 'VERIFIED_PENDING_APPROVAL':
+                    return False
+                reviewer = self.reviewer_authority.verify_and_consume(assertion, signature, enrollment_id, origin)
+                if reviewer is None:
+                    return False
+                now = int(self.clock())
+                fingerprint = hashlib.sha256(reviewer.encode()).hexdigest()
+                self.db.execute('INSERT INTO enrollment_approvals (enrollment_id,origin,reviewer_fingerprint,evidence_verified_at,approved_at) VALUES (?,?,?,?,?)', (enrollment_id,origin,fingerprint,now,now))
+                cursor = self.db.execute('UPDATE enrollments SET state=?,approved_at=? WHERE id=? AND state=?', ('APPROVED',now,enrollment_id,'VERIFIED_PENDING_APPROVAL'))
+                if cursor.rowcount != 1:
+                    raise sqlite3.IntegrityError('enrollment state changed')
+                return True
+        except sqlite3.IntegrityError:
+            return False
 
     def approved_origin(self, enrollment_id):
         row = self.db.execute('''SELECT a.origin FROM enrollment_approvals a

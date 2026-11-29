@@ -38,39 +38,10 @@ class ReviewerAuthority:
         return key_id
 
     def verify_and_consume(self, assertion, signature_b64, enrollment_id, origin):
+        """Consume within caller transaction; never commit or swallow DB failures."""
         key_id = self.verify(assertion, signature_b64, enrollment_id, origin)
         if key_id is None:
             return None
-        nonce = assertion['nonce']
-        with self.db:
-
-            try:
-                self.db.execute('INSERT INTO reviewer_assertions VALUES (?,?,?)',
-                                (nonce,enrollment_id,int(self.clock())))
-            except __import__('sqlite3').IntegrityError:
-                return None
-        return key_id
-        if not isinstance(assertion, dict) or set(assertion) != {'key_id','enrollment_id','origin','expires_at','nonce'}:
-            return None
-        key_id = assertion['key_id']
-        nonce = assertion['nonce']
-        expires = assertion['expires_at']
-        if (not isinstance(key_id,str) or key_id not in self.keys or
-                not isinstance(nonce,str) or not 16 <= len(nonce) <= 96 or
-                not isinstance(expires,int) or isinstance(expires,bool) or
-                not int(self.clock()) < expires <= int(self.clock())+300 or
-                assertion['enrollment_id'] != enrollment_id or assertion['origin'] != origin):
-            return None
-        try:
-            signature = base64.b64decode(signature_b64,validate=True)
-            payload = b'mad4b-reviewer-approval-v1:' + json.dumps(assertion,sort_keys=True,separators=(',',':')).encode()
-            self.keys[key_id].verify(signature,payload)
-        except (ValueError,TypeError,InvalidSignature):
-            return None
-        with self.db:
-            try:
-                self.db.execute('INSERT INTO reviewer_assertions VALUES (?,?,?)',
-                                (nonce,enrollment_id,int(self.clock())))
-            except __import__('sqlite3').IntegrityError:
-                return None
-        return key_id
+        cursor = self.db.execute('INSERT OR IGNORE INTO reviewer_assertions VALUES (?,?,?)',
+                                 (assertion['nonce'], enrollment_id, int(self.clock())))
+        return key_id if cursor.rowcount == 1 else None
