@@ -522,6 +522,23 @@ def classify(path, cap, coverage):
     )
     text = (relative + " " + cap_name).lower()
     rules = coverage["domain_rules"]
+    # A pre-existing read-only Selected HEAD planning pointer appears in the
+    # provider test router. It does not register a new provider execution
+    # ability. Retain BOTH its historical recovery/rollout controls and the
+    # newly mapped provider/execute controls; never downgrade P0 or grant.
+    if (cap == "ability:mad4b/control-plane-selected-head-plan"
+            and relative.endswith("class-mad4b-scp-control-plane-test-router.php")):
+        mapped = next((r for r in rules if r["id"] != "platform"
+                       and re.search(r["pattern"], text)), None)
+        if mapped is None:
+            mapped = next(r for r in rules if r["id"] == "platform")
+        historical = {"UPDATES-01", "CROSSPLUGIN-01", "RECOVERY-01", "ROLLOUT-01",
+                      "GOVERNANCE-01", "SECURITY-01"}
+        # Classification is conservative: add mapped provider controls without
+        # discarding the original reviewed source's control family.
+        controls = historical | set(mapped["controls"])
+        return {"id": "selected_head_readonly_provider_boundary", "risk": "P0",
+                "controls": sorted(controls)}
     # Identity administration remains P0 even when the generic admin route
     # would otherwise be assigned P1. Retain both control families.
     if re.search(r"(?:^|[\\s/_-])(?:users?|staff|teams?|roles?|privileges?|permissions?|credentials?)(?:$|[\\s/_-])", text):

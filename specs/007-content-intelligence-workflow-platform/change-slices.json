@@ -4,8 +4,8 @@
   "reviewed_base_sha": "4a12b1dd8f172cac8b40bbf77e8aae7f5d6f18ad",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 5446,
-  "changed_paths_sha256": "8636df97a8bc15e68b99d2470626b7bcd43425f387a4db72a63903201ab94755",
+  "changed_file_count": 5447,
+  "changed_paths_sha256": "fd43b893394c740677776698c351efb8fd18c6ed208d3cbe95d2d05beb0a8fdf",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -2367,7 +2367,8 @@
       "certification": "exact_head",
       "path_globs": [
         "tools/production_readiness_registry.py",
-        "tools/resolve-certified-mcp-adapter-profile.py"
+        "tools/resolve-certified-mcp-adapter-profile.py",
+        "tests/pr1097_readiness_source_regressions.py"
       ]
     },
     {
