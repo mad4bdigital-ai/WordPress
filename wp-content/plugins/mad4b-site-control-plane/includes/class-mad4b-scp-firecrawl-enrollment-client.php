@@ -86,6 +86,7 @@ final class MAD4B_SCP_Firecrawl_Enrollment_Client {
   if (!self::valid_provider_origin($origin) || !is_string($id) ||
       !preg_match('/^[A-Za-z0-9_-]{16,64}$/D',$id)) return new WP_Error('firecrawl_not_enrolled');
   $path='/v1/consumer-enrollments/'.$id;
+  // A new claim supersedes the local credential only after successful encrypted storage.
   $response=self::post_provider($origin,$path.'/credential-challenge',[]);
   if (is_wp_error($response)) return $response;
   $challenge=$response['challenge']??null;
@@ -108,6 +109,11 @@ final class MAD4B_SCP_Firecrawl_Enrollment_Client {
    'provider_origin'=>$origin,'expires_at'=>time()+86400],false);
   if (!$stored) return new WP_Error('firecrawl_credential_storage_failed');
   return ['state'=>'CREDENTIAL_STORED','enrollment_id'=>$id,'expires_at'=>time()+86400];
+ }
+ /** Explicit administrator refresh; provider still enforces APPROVED enrollment. */
+ public static function refresh_credential() {
+  if (!current_user_can('manage_options')) return new WP_Error('firecrawl_admin_required');
+  return self::claim_approved_credential();
  }
  /** Restricted bearer use; never expose decrypted credentials to callers. */
  public static function scrape($url) {
