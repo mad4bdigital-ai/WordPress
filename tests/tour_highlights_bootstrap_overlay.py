@@ -6,6 +6,7 @@ be stripped for testing the earlier source. Any extra edit fails closed.
 from pathlib import Path
 import hashlib
 import json
+import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
 MAIN='wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php'
@@ -81,7 +82,32 @@ def original_bootstrap_bytes(candidate:bytes)->bytes:
  return previous
 
 def current_source_verified(root:Path=ROOT)->bytes:
- p=Path(root)/MAIN
+ """Verify the immutable PR813 source and the separately reviewed exact current source.
+
+ Never reverse-apply a historical overlay to an unrelated current bootstrap.
+ """
+ root=Path(root)
+ p=root/MAIN
  if not p.is_file() or p.is_symlink():
   raise SourceOverlayDenied('TOUR_HIGHLIGHTS_BOOTSTRAP_NOT_REGULAR')
- return original_bootstrap_bytes(p.read_bytes())
+ current=p.read_bytes()
+ try:
+  coverage=json.loads((root/'governance/production-readiness/capability-coverage.json').read_text(encoding='utf-8'))
+  committed=subprocess.run(['git','-C',str(root),'rev-parse','HEAD:'+MAIN],
+                           capture_output=True,check=True,timeout=20).stdout.decode().strip()
+  worktree=subprocess.run(['git','-C',str(root),'hash-object',MAIN],
+                          capture_output=True,check=True,timeout=20).stdout.decode().strip()
+  reviews=[x for x in coverage['reviewed_changes']
+           if x.get('path')==MAIN and x.get('source_blob_sha')==committed]
+  if (coverage.get('authorizing') is not False
+      or coverage.get('production_promotion_from_ci') is not False
+      or committed!=worktree or len(reviews)!=1
+      or reviews[0].get('status')!='reviewed_for_ci_only'
+      or reviews[0].get('production_authorized') is not False):
+   raise SourceOverlayDenied('CURRENT_BOOTSTRAP_EXACT_SOURCE_NOT_REVIEWED')
+  historical=subprocess.run(
+   ['git','-C',str(root),'show','865538aaaf6819a863d32a80406dbe56a17b42da:'+MAIN],
+   capture_output=True,check=True,timeout=20).stdout
+ except (OSError,ValueError,KeyError,TypeError,subprocess.CalledProcessError) as exc:
+  raise SourceOverlayDenied('BOOTSTRAP_SOURCE_PROVENANCE_UNAVAILABLE') from exc
+ return original_bootstrap_bytes(historical)
