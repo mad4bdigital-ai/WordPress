@@ -482,6 +482,12 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # Original Owner Intent lifecycle with fake WP state and synthetic signer;
     # no live Owner grant, signature, remote call or Production attestation.
     "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/live-acceptance-observer-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/standalone-build-control-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-dispatch-admission-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-adapter-bootstrap-runtime.php",
     # Exact-source service regressions; PHP 8.3/8.5 PASS in network-disabled containers.
     # These use bounded stubs/in-memory state only; no shell, network or live DB.
     "tests/company-executor-time-cas-offline.php",
@@ -888,6 +894,12 @@ def self_test():
     # Original Owner Intent lifecycle with fake WP state and synthetic signer;
     # no live Owner grant, signature, remote call or Production attestation.
     "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/live-acceptance-observer-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/standalone-build-control-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-dispatch-admission-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/wp-native-build-adapter-bootstrap-runtime.php",
         "tests/company-executor-time-cas-offline.php",
         "tests/content-media-publication-effect-original-hermetic.php",
         "tests/content-media-target-binding-original-hermetic.php",
