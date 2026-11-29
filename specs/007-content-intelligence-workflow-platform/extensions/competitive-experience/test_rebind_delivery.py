@@ -106,6 +106,22 @@ class FingerprintTests(unittest.TestCase):
         self.assertFalse(module.reviewed_archival_successor(
             repo, path + ".unreviewed", row["sha256"], row["bytes"], content))
 
+    def test_ci_successor_review_is_exact_and_non_authorizing(self):
+        repo = module.REPO
+        path = "wp-content/plugins/mad4b-site-control-plane/tests/runtime-g1-evidence-graph.php"
+        manifest = json.loads((module.HERE / "g1-delivery.json").read_text(encoding="utf-8"))
+        record = next(row for row in manifest["test_paths"]
+                      if isinstance(row, dict) and row["path"] == path)
+        raw = (repo / path).read_bytes()
+        self.assertTrue(module.reviewed_ci_successor(
+            repo, path, record["sha256"], record.get("bytes"), raw))
+        self.assertFalse(module.reviewed_ci_successor(
+            repo, path, "0" * 64, record.get("bytes"), raw))
+        self.assertFalse(module.reviewed_ci_successor(
+            repo, path, record["sha256"], record.get("bytes"), raw + b"tampered"))
+        self.assertFalse(module.reviewed_ci_successor(
+            self.repo, path, record["sha256"], record.get("bytes"), raw))
+
     def test_real_archival_manifests_cannot_be_resigned(self):
         with self.assertRaisesRegex(ValueError, "immutable_repository_delivery_rebind_forbidden"):
             module.refresh(write=True)
