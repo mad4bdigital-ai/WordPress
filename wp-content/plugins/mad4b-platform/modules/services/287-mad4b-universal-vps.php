@@ -36,6 +36,8 @@ final class MAD4B_Hub_Universal_VPS_V1 {
   */
  public static function contracts(){
   if(self::$contracts!==null)return self::$contracts;
+  // The Hub queue is optional; do not dereference it before its plugin loads.
+  if(!class_exists('MAD4B_Hub_Bulk_Jobs_Queue'))return self::$contracts=[];
   $registry=get_option('mad4b_hub_vps_capability_contracts_v2',[]);
   if(!is_array($registry))$registry=[];
   $disabled=array_fill_keys(array_filter((array)($registry['disabled_abilities']??[]),'is_string'),true);
