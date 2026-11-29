@@ -73,7 +73,8 @@ def reviewed_ci_successor(repo: Path, path: str, historic_sha: object,
     """
     if repo.resolve() != REPO.resolve() or not isinstance(historic_sha, str):
         return False
-    if not isinstance(historic_bytes, int) or type(historic_bytes) is not int:
+    if historic_bytes is not None and (
+            type(historic_bytes) is not int or historic_bytes < 0):
         return False
     import subprocess
     try:
@@ -94,7 +95,8 @@ def reviewed_ci_successor(repo: Path, path: str, historic_sha: object,
                 ["git", "show", ancestor + ":" + path], cwd=repo,
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 timeout=8, check=False)
-            if (old.returncode == 0 and len(old.stdout) == historic_bytes
+            if (old.returncode == 0
+                    and (historic_bytes is None or len(old.stdout) == historic_bytes)
                     and hashlib.sha256(old.stdout).hexdigest() == historic_sha):
                 archive_verified = True
                 break
