@@ -282,12 +282,14 @@ def matches_reviewed_g8_runtime_successor(repo: Path, path: str, raw: bytes,
     allowed = {
         PLUGIN_PREFIX + "includes/class-mad4b-scp-adaptive-runtime-convergence.php",
         PLUGIN_PREFIX + "tests/adaptive-runtime-convergence-runtime.php",
+        PLUGIN_PREFIX + "includes/class-mad4b-scp-operator-control-center.php",
+        PLUGIN_PREFIX + "includes/class-mad4b-scp-dynamic-content-pipeline-admin.php",
     }
     subject = path
     if path not in allowed or repo.resolve() != REPO.resolve() or type(historic_bytes) is not int:
         return False
     try:
-        archive = load(ROOT, "g8-delivery.json")
+        archive = load(ROOT, "g8-delivery.json" if "adaptive-runtime-convergence" in subject else "ui-delivery.json")
         row = next(r for group in ("code_paths", "test_paths") for r in archive[group] if r["path"] == subject)
         if row["sha256"] != historic_sha or row["bytes"] != historic_bytes:
             return False
