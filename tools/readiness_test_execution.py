@@ -477,6 +477,8 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # observation traits. Synthetic context only; no real provider or DB access.
     "wp-content/plugins/mad4b-site-control-plane/tests/authorization-callback-observation-hermetic.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/resource-provider-observation-hermetic.php",
+    # Real original Site Profile/enrollment source, using isolated in-memory options.
+    "wp-content/plugins/mad4b-site-control-plane/tests/site-profile-feature-reenrollment-runtime.php",
 ))
 
 
@@ -790,6 +792,7 @@ def self_test():
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/authorization-callback-observation-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-provider-observation-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-profile-feature-reenrollment-runtime.php",
     ):
         assert command_for(reviewed) == ["php", str((ROOT / reviewed).resolve())]
     assert ("wp-content/plugins/mad4b-site-control-plane/tests/runtime-dynamic-skills-wpml-readonly-fixture.php"
