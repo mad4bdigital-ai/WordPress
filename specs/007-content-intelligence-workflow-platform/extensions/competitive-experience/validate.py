@@ -279,19 +279,21 @@ def matches_reviewed_g6_workflow_successor(repo: Path, path: str, raw: bytes,
 def matches_reviewed_g8_runtime_successor(repo: Path, path: str, raw: bytes,
                                          historic_sha: str, historic_bytes: object) -> bool:
     """G8 archive remains immutable; only an exact reviewed current Git blob qualifies."""
-    allowed = {
-        PLUGIN_PREFIX + "includes/class-mad4b-scp-adaptive-runtime-convergence.php",
-        PLUGIN_PREFIX + "tests/adaptive-runtime-convergence-runtime.php",
-        PLUGIN_PREFIX + "includes/class-mad4b-scp-operator-control-center.php",
-        PLUGIN_PREFIX + "includes/class-mad4b-scp-dynamic-content-pipeline-admin.php",
-    }
-    subject = path
-    if path not in allowed or repo.resolve() != REPO.resolve() or (historic_bytes is not None and type(historic_bytes) is not int):
+    # Membership comes from immutable delivery inventories, not a growing
+    # per-source allowlist. A matching exact Git review is still mandatory.
+    if repo.resolve() != REPO.resolve() or (historic_bytes is not None and type(historic_bytes) is not int):
         return False
+    subject = path
     try:
-        archive = load(ROOT, "g8-delivery.json" if "adaptive-runtime-convergence" in subject else "ui-delivery.json")
-        row = next(r for group in ("code_paths", "test_paths") for r in archive[group] if r["path"] == subject)
-        if row["sha256"] != historic_sha or row.get("bytes") != historic_bytes:
+        manifests = sorted(ROOT.glob("*-delivery.json"))
+        matching = [
+            r for manifest in manifests
+            for group in ("code_paths", "test_paths", "spec_paths", "workflow_paths", "evidence_integrity")
+            for r in load(ROOT, manifest.name).get(group, [])
+            if isinstance(r, dict) and r.get("path") == subject
+            and r.get("sha256") == historic_sha and r.get("bytes") == historic_bytes
+        ]
+        if not matching:
             return False
         current_blob = subprocess.check_output(
             ["git", "rev-parse", "HEAD:" + subject], cwd=repo,
