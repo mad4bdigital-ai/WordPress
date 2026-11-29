@@ -3,11 +3,22 @@ from pathlib import Path
 from unittest.mock import patch,Mock
 spec=importlib.util.spec_from_file_location('candidate',Path(__file__).with_name('original305_readiness_supervisor_v8.CANDIDATE.py'))
 s=importlib.util.module_from_spec(spec);spec.loader.exec_module(s)
+
+class RootOwnedFixture:
+    """Exercise root-only hold checks on an unprivileged CI runner."""
+    def __init__(self, path): self.path=path
+    def __fspath__(self): return str(self.path)
+    def __getattr__(self, name): return getattr(self.path,name)
+    def stat(self):
+        from types import SimpleNamespace
+        value=self.path.stat()
+        return SimpleNamespace(st_uid=0,st_mode=value.st_mode)
+
 class EvidenceCandidate(unittest.TestCase):
     def test_marker_records_exact_safe_detail_without_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             base=Path(tmp);base.chmod(0o700);hold=base/'hold.json'
-            with patch.object(s,'BASE',base),patch.object(s,'HOLD',hold):
+            with patch.object(s,'BASE',RootOwnedFixture(base)),patch.object(s,'HOLD',hold),patch.object(s.os,'fchown')::
                 kwargs=dict(started=int(time.time()),issuer_sha256='a'*64,registry_sha256='b'*64)
                 s.sticky_hold('ISSUER_SIGNED_RESULT_UNCONFIRMED',detail_code='ORIGINAL305_SIGNED_POSTWRITE_ROOT_READBACK_UNCONFIRMED',**kwargs)
                 raw=hold.read_bytes();v=json.loads(raw)
