@@ -36,6 +36,11 @@ class ClaimTests(unittest.TestCase):
         self.assertTrue(self.store.check(token,self.eid))
         self.assertIsNone(self.claims.claim(self.eid,self.sign(challenge)))
 
+    def test_malformed_base64_is_rejected(self):
+        self.issuer.approve(self.eid,verified_site_control=True,authorized_reviewer=True)
+        self.assertTrue(self.claims.begin(self.eid))
+        self.assertIsNone(self.claims.claim(self.eid,"!!!!"))
+
     def test_expired_claim_and_revocation(self):
         self.issuer.approve(self.eid,verified_site_control=True,authorized_reviewer=True)
         challenge=self.claims.begin(self.eid)

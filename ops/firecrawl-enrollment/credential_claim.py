@@ -1,5 +1,6 @@
 """Offline installation-key-bound, one-time credential claim. No public routes."""
 import base64
+import binascii
 import hashlib
 import secrets
 import time
@@ -37,7 +38,7 @@ class CredentialClaim:
             return None
         try:
             signature = base64.b64decode(signature_b64, validate=True)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, binascii.Error):
             return None
         if len(signature) != 64:
             return None
