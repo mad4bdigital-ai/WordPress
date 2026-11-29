@@ -467,7 +467,8 @@ class IsolatedHostTransactionTests(unittest.TestCase):
         with mock.patch.object(t.publisher,'checked_policy',return_value={'receipt_dir':str(self.receipts)}), \
              mock.patch.object(t.publisher,'verify_original_host312_proof',
                                side_effect=RuntimeError('fixture authority denied')) as authority, \
-             mock.patch.object(finalizer,'original313_signer') as signer:
+             mock.patch.object(finalizer,'original313_signer') as signer, \
+             mock.patch.object(finalizer.os,'geteuid',return_value=0):
             with self.assertRaisesRegex(RuntimeError,'fixture authority denied'):
                 finalizer.finalize_signed_host_postimage(self.plan,original_job=self.original306,
                     original_pending=self.pending306,original312_signed_proof=self.signed312,
@@ -495,7 +496,8 @@ class IsolatedHostTransactionTests(unittest.TestCase):
             with self.subTest(change=change), \
                  mock.patch.object(t.publisher,'checked_policy',return_value={'receipt_dir':str(self.receipts)}), \
                  mock.patch.object(t.publisher,'verify_original_host312_proof',return_value=dict(self.signed_fixture_receipt,**change)), \
-                 mock.patch.object(finalizer,'original313_signer') as signer:
+                 mock.patch.object(finalizer,'original313_signer') as signer, \
+             mock.patch.object(finalizer.os,'geteuid',return_value=0):
                 with self.assertRaisesRegex(finalizer.Host313FinalizeDenied,'HOST313_GENUINE_ORIGINAL312_AND_NONCE_REQUIRED'):
                     self.finalizer_fixture_call(finalizer)
                 signer.assert_not_called()
@@ -509,7 +511,8 @@ class IsolatedHostTransactionTests(unittest.TestCase):
             with self.subTest(field=field), \
                  mock.patch.object(t.publisher,'checked_policy',return_value={'receipt_dir':str(self.receipts)}), \
                  mock.patch.object(t.publisher,'verify_original_host_master_and_broker',return_value=approval), \
-                 mock.patch.object(finalizer,'original313_signer') as signer:
+                 mock.patch.object(finalizer,'original313_signer') as signer, \
+             mock.patch.object(finalizer.os,'geteuid',return_value=0):
                 with self.assertRaisesRegex(finalizer.Host313FinalizeDenied,'HOST313_MASTER_ADMIN_AND_BROKER_SIGNATURES_REQUIRED'):
                     self.finalizer_fixture_call(finalizer)
                 signer.assert_not_called()
@@ -519,7 +522,8 @@ class IsolatedHostTransactionTests(unittest.TestCase):
         self.execute()
         (self.targetroot/'first.py').write_text('print("changed after apply")')
         with mock.patch.object(t.publisher,'checked_policy',return_value={'receipt_dir':str(self.receipts)}), \
-             mock.patch.object(finalizer,'original313_signer') as signer:
+             mock.patch.object(finalizer,'original313_signer') as signer, \
+             mock.patch.object(finalizer.os,'geteuid',return_value=0):
             with self.assertRaises(rb.HostReadbackDenied):
                 self.finalizer_fixture_call(finalizer)
             signer.assert_not_called()
@@ -530,7 +534,8 @@ class IsolatedHostTransactionTests(unittest.TestCase):
         self.execute()
         self.plan['git_commit']='f'*40
         with mock.patch.object(t.publisher,'checked_policy',return_value={'receipt_dir':str(self.receipts)}), \
-             mock.patch.object(finalizer,'original313_signer') as signer:
+             mock.patch.object(finalizer,'original313_signer') as signer, \
+             mock.patch.object(finalizer.os,'geteuid',return_value=0):
             with self.assertRaises(h.HostSourceDenied):
                 self.finalizer_fixture_call(finalizer)
             signer.assert_not_called()
