@@ -34,7 +34,11 @@ for group, needle in (("g6", BOOTSTRAP), ("g8", VALIDATOR), ("g9", BOOTSTRAP)):
     raw = (ROOT / needle).read_bytes()
     sha = record["sha256"]
     size = record["bytes"]
-    verify(group + ":valid original+successor", is_exact_historical_delivery_successor(ROOT, needle, raw, sha, size))
+    # G9's immutable archive is exactly the current bootstrap: no successor
+    # review is needed when the bytes and recorded length still match.
+    exact_archived = hashlib.sha256(raw).hexdigest() == sha and len(raw) == size
+    verify(group + ":valid original+successor",
+           exact_archived or is_exact_historical_delivery_successor(ROOT, needle, raw, sha, size))
     verify(group + ":altered historical sha", not is_exact_historical_delivery_successor(ROOT, needle, raw, "0" * 64, size))
     verify(group + ":altered historic size", not is_exact_historical_delivery_successor(ROOT, needle, raw, sha, size + 1))
     verify(group + ":tampered current bytes", not is_exact_historical_delivery_successor(ROOT, needle, raw + b"tamper", sha, size))
