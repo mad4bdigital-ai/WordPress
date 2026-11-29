@@ -27812,7 +27812,47 @@
       "regression_tests": [
         "tests/test_ci_whitespace_only_media_source_20261116.py"
       ]
-    },
+    }
+  ],
+  "code_change_rules": {
+    "contract": "mad4b.readiness-reviewed-changes.v1",
+    "authorizing": false,
+    "runtime_root": "wp-content/plugins/mad4b-site-control-plane/",
+    "covered_extensions": [
+      ".php",
+      ".js",
+      ".css",
+      ".json"
+    ],
+    "included_subtrees": [
+      "includes/",
+      "assets/",
+      "config/"
+    ],
+    "root_php": true,
+    "excluded_subtrees": [
+      "tests/",
+      "docs/",
+      "languages/"
+    ],
+    "require_current_git_blob": true,
+    "require_same_pr_regression_test": true,
+    "require_existing_control_mapping": true,
+    "live_evidence_required": true,
+    "production_authorized": false,
+    "require_executed_regression_test": true
+  },
+  "capability_growth_policy": {
+    "contract": "mad4b.readiness-control-growth.v1",
+    "require_explicit_new_control_decision": true,
+    "require_review_rationale_for_reuse": true,
+    "require_new_control_ids_for_expansion": true,
+    "preserve_existing_control_ids": true,
+    "automated_approval": false
+  },
+  "policy_migrations": [],
+  "migration_contract": "mad4b.readiness-impact-rule-migration.v1",
+  "reviewed_test_sources": [
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php",
       "source_blob_sha": "024d5285ce0a2e1e37439a7c2dcfc73651140591",
@@ -27893,43 +27933,5 @@
       "coverage_reuse_rationale": "Existing governance and runtime controls; no live authority granted.",
       "execution_note": "PHP g7-ownership-reconciliation-runtime.php PASS."
     }
-  ],
-  "code_change_rules": {
-    "contract": "mad4b.readiness-reviewed-changes.v1",
-    "authorizing": false,
-    "runtime_root": "wp-content/plugins/mad4b-site-control-plane/",
-    "covered_extensions": [
-      ".php",
-      ".js",
-      ".css",
-      ".json"
-    ],
-    "included_subtrees": [
-      "includes/",
-      "assets/",
-      "config/"
-    ],
-    "root_php": true,
-    "excluded_subtrees": [
-      "tests/",
-      "docs/",
-      "languages/"
-    ],
-    "require_current_git_blob": true,
-    "require_same_pr_regression_test": true,
-    "require_existing_control_mapping": true,
-    "live_evidence_required": true,
-    "production_authorized": false,
-    "require_executed_regression_test": true
-  },
-  "capability_growth_policy": {
-    "contract": "mad4b.readiness-control-growth.v1",
-    "require_explicit_new_control_decision": true,
-    "require_review_rationale_for_reuse": true,
-    "require_new_control_ids_for_expansion": true,
-    "preserve_existing_control_ids": true,
-    "automated_approval": false
-  },
-  "policy_migrations": [],
-  "migration_contract": "mad4b.readiness-impact-rule-migration.v1"
+  ]
 }

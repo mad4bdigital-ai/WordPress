@@ -302,7 +302,7 @@ def matches_reviewed_g8_runtime_successor(repo: Path, path: str, raw: bytes,
         if current_blob != actual_blob:
             return False
         reviews = json.loads((repo / "governance/production-readiness/capability-coverage.json").read_text())
-        match = next((r for r in reviews["reviewed_changes"]
+        match = next((r for r in reviews["reviewed_changes"] + reviews.get("reviewed_test_sources", [])
                       if r.get("path") == subject and r.get("source_blob_sha") == actual_blob
                       and r.get("status") == "reviewed_for_ci_only"
                       and r.get("production_authorized") is False
