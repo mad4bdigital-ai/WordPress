@@ -40,7 +40,7 @@ class NginxRuntimeTest(unittest.TestCase):
             conf='''events {}\nhttp {\n server { listen 8081; location / { return 200 "mock-upstream"; } }\n server { listen 8080;\n'''+render_candidate('/shared/authorize.sock').replace('proxy_pass http://api:3002;','proxy_pass http://127.0.0.1:8081;')+'''\n location / { return 404; }\n }\n}\n'''
             with open(os.path.join(work,'nginx.conf'),'w') as out:out.write(conf)
             # Fixture-only Basic credentials, no production secret material.
-            with open(os.path.join(work,'htpasswd'),'w') as out:out.write('fixture:$apr1$kTzYxv11$67ZSW2lHcbueO2A/2q5qT.\n')
+            with open(os.path.join(work,'htpasswd'),'w') as out:out.write('fixture:'+subprocess.check_output(['openssl','passwd','-apr1','-stdin'],input=b'fixturepass',text=False).decode().strip()+'\n')
             try:
                 subprocess.run(['docker','run','--rm','-d','--name',name,'-p','127.0.0.1::8080',
                     '-v',work+':/shared:ro','-v',os.path.join(work,'nginx.conf')+':/etc/nginx/nginx.conf:ro',
@@ -61,12 +61,15 @@ class NginxRuntimeTest(unittest.TestCase):
                     conn.request(method,'/v1/scrape',headers={'Authorization':authorization} if authorization else {})
                     resp=conn.getresponse();code=resp.status;resp.read();conn.close();return code
                 self.assertIn(request('POST'),(401,403))
+                basic='Basic '+base64.b64encode(b'fixture:fixturepass').decode()
+                self.assertEqual(request('POST',basic),200)
                 self.assertNotEqual(request('GET','Bearer '+token),200)
                 self.assertNotEqual(request('POST','Bearer invalid'),200)
                 self.assertTrue(issuer.revoke(req['id']))
                 self.assertNotEqual(request('POST','Bearer '+token),200)
                 sidecar.shutdown();thread.join();sidecar.server_close()
                 self.assertNotEqual(request('POST','Bearer '+token),200)
+                self.assertEqual(request('POST',basic),200)
             finally:
                 subprocess.run(['docker','rm','-f',name],capture_output=True)
                 if thread.is_alive():sidecar.shutdown();thread.join()
