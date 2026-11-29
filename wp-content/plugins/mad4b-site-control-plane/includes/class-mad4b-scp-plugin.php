@@ -7,6 +7,10 @@ final class MAD4B_SCP_Plugin {
 	private static $schema_error = null;
 
 	public static function activate() {
+		if (class_exists('MAD4B_SCP_Firecrawl_Enrollment_Client', false)) {
+			MAD4B_SCP_Firecrawl_Enrollment_Client::rewrite();
+			flush_rewrite_rules(false);
+		}
 		MAD4B_SCP_Staging_OAuth_Autoconfig::bootstrap();
 		MAD4B_SCP_Skill_Autoconfig::bootstrap();
 		MAD4B_SCP_Staging_Write_Authority::bootstrap();
