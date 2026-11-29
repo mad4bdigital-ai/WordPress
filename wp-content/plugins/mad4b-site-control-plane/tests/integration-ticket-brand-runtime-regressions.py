@@ -35,6 +35,10 @@ deferred = (ROOT.parent / 'includes/class-mad4b-scp-deferred-admin-reports.php')
 for required in ("current_user_can( 'manage_options' )", "check_ajax_referer( 'mad4b_admin_report', 'nonce', false )", "'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' )", "wp_send_json_success( self::measure( $key ) )"):
     if required not in deferred:
         raise SystemExit('FAIL: deferred admin report access or dispatch guard missing: ' + required)
+client = (ROOT.parent / 'assets/deferred-admin-reports.js').read_text()
+for required in ("if (busy) return;", "credentials: 'same-origin'", "method: 'POST'", "nonce: root.dataset.nonce", "controller.abort()", "parsed.querySelectorAll('script')"):
+    if required not in client:
+        raise SystemExit('FAIL: deferred admin report client serialization or response guard missing: ' + required)
 php = shutil.which("php")
 if not php:
     raise SystemExit("FAIL: trusted PHP executable unavailable")
