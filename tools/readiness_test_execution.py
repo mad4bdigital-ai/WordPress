@@ -678,6 +678,8 @@ def has_assertion_pass(stdout, test=None):
         return bool(lines and lines[-1] == "MAD4B Browser Acceptance Core contract smoke passed.")
     if test == "wp-content/plugins/mad4b-site-control-plane/tests/cross-provider-remediation-runtime.php":
         return "CROSS_PROVIDER_REMEDIATION_RUNTIME_PASS" in lines
+    if test == "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php":
+        return bool(lines and lines[-1] == "STAGING_WRITE_OWNER_INTENT: PASS (hermetic fixture)")
     if test == "wp-content/plugins/mad4b-site-control-plane/tests/staging-selected-head-execution-runtime.php":
         return bool(lines and lines[-1] in (
             "SELECTED_HEAD_GOVERNED_EXECUTION: PASS (local)",
@@ -837,6 +839,12 @@ def self_test():
     assert has_assertion_pass(
         "CROSS_PROVIDER_REMEDIATION_RUNTIME_PASS\n",
         "wp-content/plugins/mad4b-site-control-plane/tests/cross-provider-remediation-runtime.php")
+    assert has_assertion_pass(
+        "STAGING_WRITE_OWNER_INTENT: PASS (hermetic fixture)\n",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php")
+    assert not has_assertion_pass(
+        "STAGING_WRITE_OWNER_INTENT: FAIL (hermetic fixture)\n",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php")
     assert has_assertion_pass(
         "SELECTED_HEAD_GOVERNED_EXECUTION: PASS (local)\n",
         "wp-content/plugins/mad4b-site-control-plane/tests/staging-selected-head-execution-runtime.php")
