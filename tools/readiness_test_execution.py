@@ -445,6 +445,34 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # Executed with real PASS assertions; not generic PHP admission.
     "wp-content/plugins/mad4b-site-control-plane/tests/live-safety-rc129-reconciliation-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/public-document-kernel-live-parity-runtime.php",
+    # Exact source-owned Approval / Host / Readiness / Provider fixtures.
+    # They define their own bounded WP stubs and perform no real DB, site,
+    # provider or Host mutations. Every test asserts denial and a PASS marker.
+    "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/approval-plan-route-preflight-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/approval-ticket-replay-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/original305-host-review-denial-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/readiness-event-observation-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/provider-behavioral-recertification-runtime.php",
+    # Exact original Authority/Enrollment/Remediation read and request fixtures.
+    # These are bounded native PHP stubs; the only simulated local state write
+    # is an idempotent, exact Staging request option; no host call is executed.
+    "wp-content/plugins/mad4b-site-control-plane/tests/authority-mode-review.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/enrollment-request-permission-runtime.php",
+    # Pure original Resource identity/normalization projections. Synthetic
+    # snapshots only; no WordPress bootstrap, JetEngine provider, DB or writes.
+    "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php",
+    # Pure cache/query event, source-resolution, dependency and qualification
+    # contracts. Uses synthetic native definitions only; no hooks, DB or cache writes.
+    "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php",
+    # Pure Resource Registry/Dependencies projections and graph algorithms.
+    # No JetEngine provider, WordPress bootstrap, DB connection or write calls.
+    "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php",
 ))
 
 
@@ -737,6 +765,25 @@ def self_test():
         "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-company-environment-provider-parity-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/optional-governance-runtime.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-grant-reviewed-inventory-runtime.php",
+    ):
+        assert command_for(reviewed) == ["php", str((ROOT / reviewed).resolve())]
+    for reviewed in (
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-plan-route-preflight-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-admin-post-lifecycle-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-ticket-replay-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-host-review-denial-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/readiness-event-observation-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-behavioral-recertification-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/authority-mode-review.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/enrollment-request-permission-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php",
     ):
         assert command_for(reviewed) == ["php", str((ROOT / reviewed).resolve())]
     assert ("wp-content/plugins/mad4b-site-control-plane/tests/runtime-dynamic-skills-wpml-readonly-fixture.php"

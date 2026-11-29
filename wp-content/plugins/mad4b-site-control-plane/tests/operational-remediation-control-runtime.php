@@ -19,6 +19,8 @@ $ok = static function ( $passed, $message ) use ( &$tests ) {
 	if ( ! $passed ) { fwrite( STDERR, 'FAIL ' . $tests . ': ' . $message . PHP_EOL ); exit( 1 ); }
 };
 MAD4B_SCP_Operational_Remediation::register_abilities();
+$ok( MAD4B_SCP_Operational_Remediation::GUIDANCE_ABILITY === 'mad4b/operational-remediation-guidance', 'exact guidance ability identity' );
+$ok( isset( $registered['mad4b/operational-remediation-guidance'] ), 'guidance ability exists' );
 $ok( isset( $registered['mad4b/operational-remediation-status'] ), 'status ability exists' );
 $ok( isset( $registered['mad4b/operational-remediation-prepare'] ), 'preparation ability exists' );
 foreach ( $registered as $definition ) {

@@ -44,4 +44,4 @@ verify($non_boolean['ready']===false && in_array('write_mutation_policy_not_read
 MAD4B_SCP_Policy::$can_mutate=false;
 $policy=$router::approval_plan_execution_preflight('mad4b/approval-plan','execute');
 verify($policy['ready']===false && in_array('write_mutation_policy_not_ready',$policy['blockers'],true), 'policy remains hard blocker');
-echo "APPROVAL_PLAN_ROUTE_PREFLIGHT_RUNTIME=PASS\n";
+echo "APPROVAL_PLAN_ROUTE_PREFLIGHT_RUNTIME: PASS\n";

@@ -59,6 +59,10 @@ ck($redirected&&$GLOBALS['nonce_checked']&&$GLOBALS['writes']===1,'successful re
 ($GLOBALS['hooks']['rest_api_init'])();($GLOBALS['hooks']['wp_abilities_api_init'])();
 $route=$GLOBALS['routes']['mad4b-host-v3/v1/owner-enrollment-request'];
 $ability=$GLOBALS['abilities']['mad4b/owner-enrollment-request'];
+ck($c::OPTION==='mad4b_central_owner_enrollment_request_v1','exact owner request storage identity');
+ck(isset($GLOBALS['routes']['mad4b-host-v3/v1/owner-enrollment-request']),'exact owner enrollment REST route registered');
+ck(isset($GLOBALS['abilities']['mad4b/owner-enrollment-request']),'exact owner enrollment ability registered');
+ck($route['methods']==='POST'&&$route['permission_callback']===[$c,'permission'],'REST route remains exact POST under original central permission');
 $cli=WP_CLI::$commands['mad4b authority request-enrollment'];
 ck($route['methods']==='POST'&&$route['permission_callback']===$ability['permission_callback'],'REST and ability share original permission');
 ck($ability['execute_callback']===[$c,'submit']&&$ability['input_schema']['additionalProperties']===false&&$ability['meta']['annotations']['idempotent']===true&&$ability['meta']['public']===false,'exact private idempotent local write descriptor');

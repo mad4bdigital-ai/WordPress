@@ -20,6 +20,8 @@ $GLOBALS['wpdb']=$db=new FixtureDB;
 $GLOBALS['admin']=true;$GLOBALS['read']=true;$GLOBALS['capture']=false;
 require dirname(__DIR__).'/includes/class-mad4b-scp-readiness-event-automation.php';
 $c=MAD4B_SCP_Readiness_Event_Automation::class;
+ck($c::OBSERVATION_ABILITY==='mad4b/readiness-event-observation','exact readiness observation ability identity');
+ck($c::EVENT_HOOK==='mad4b/readiness/events_recorded','exact readiness events hook identity');
 $r=$c::outbox_observation();
 ck($r['schema_installed']===false&&$r['event_outbox']===null,'absent table is not an empty outbox');
 ck(!$r['event_capture_hook_registered']&&$r['external_mail_locked']&&!$r['mutation_performed'],'passive read never activates capture or delivery');

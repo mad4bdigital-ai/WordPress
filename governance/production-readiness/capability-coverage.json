@@ -588,7 +588,9 @@
         "RECOVERY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/plugin-operation-cycle-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/plugin-operation-cycle-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-decision-runtime.php"
       ],
       "owner_role": "Automated source reviewer; CI coverage only, not site-owner approval",
       "status": "reviewed_for_ci_only",
@@ -596,7 +598,8 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing exact-ticket, fail-closed execution and recovery controls cover error-only routing to an already registered read; no new ability or authority.",
-      "review_rationale": "Existing ability referenced by unconfirmed decision recovery; read before retry, no decision replay or ticket reset. Simulated runtime exercises error and pre-target denials; live acceptance remains separate."
+      "review_rationale": "The existing AI decision ability is referenced by Approval Handoff only as the original decision surface; the Handoff adapter does not mount it as a write, does not expose a decision or execution channel, and allows only exact-ticket readback plus an enrolled-administrator preflight. Exact current-head negative regressions verify the absence of a write lane and stale/legacy binding denial. The actual human decision surface remains the original Admin path; no decision replay, ticket reset or target execution is performed by this handoff.",
+      "execution_note": "Same-PR exact-head approval handoff and decision lifecycle regressions passed on PHP 8.3 and PHP 8.5; the decision reference remains non-authorizing."
     },
     {
       "id": "ability:mad4b/approval-decision-handoff",
@@ -8678,6 +8681,675 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing platform, governance and security controls cover advisory resource comparison; no new authority or mutation operation is introduced.",
       "execution_note": "Local exact-blob hermetic fixture passed; independent exact-head CI and live evidence remain required."
+    },
+    {
+      "id": "ability:mad4b/host-source-release",
+      "owner_role": "MAD4B source security reviewer; CI source-only; independent original Host issuer required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "PLATFORM-01",
+        "ADMIN-01",
+        "BROWSER-01",
+        "UPDATES-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-host-review-denial-runtime.php"
+      ],
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Existing original Site Profile, authenticated browser/WordPress nonce, exact Approval Ticket, independent Host312/313 issuer, release root trust and fail-closed denial controls cover this bounded review-only surface; no new Host issuer or Production grant is introduced.",
+      "review_rationale": "Original Host source validator has permanently denying runtime execution. Registering this Ability is read-only metadata; it can never issue a Host312/313 signature or bypass an independently verified root Host release."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-host-source-release-review.php",
+      "owner_role": "MAD4B source security reviewer; CI source-only; independent original Host issuer required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "PLATFORM-01",
+        "ADMIN-01",
+        "BROWSER-01",
+        "UPDATES-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-host-review-denial-runtime.php"
+      ],
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Existing original Site Profile, authenticated browser/WordPress nonce, exact Approval Ticket, independent Host312/313 issuer, release root trust and fail-closed denial controls cover this bounded review-only surface; no new Host issuer or Production grant is introduced.",
+      "review_rationale": "The original Host Source Release validator is a bounded existing live component. There is no direct execution; it only describes exact source release requests that independent trusted Host authorities must handle."
+    },
+    {
+      "id": "ability:mad4b/original305-incident-review",
+      "owner_role": "MAD4B source security reviewer; CI source-only; independent original Host issuer required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "PLATFORM-01",
+        "ADMIN-01",
+        "BROWSER-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-host-review-denial-runtime.php"
+      ],
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Existing original Site Profile, authenticated browser/WordPress nonce, exact Approval Ticket, independent Host312/313 issuer, release root trust and fail-closed denial controls cover this bounded review-only surface; no new Host issuer or Production grant is introduced.",
+      "review_rationale": "Original305 ticket review surface is admin-browser nonce and session bound. An approved WordPress ticket is never a Master envelope, a Host grant, or acceptance of a previously ambiguous signed operation."
+    },
+    {
+      "id": "ajax:wp_ajax_mad4b_original305_readiness_status",
+      "owner_role": "MAD4B source security reviewer; CI source-only; independent original Host issuer required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "PLATFORM-01",
+        "ADMIN-01",
+        "BROWSER-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-host-review-denial-runtime.php"
+      ],
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Existing original Site Profile, authenticated browser/WordPress nonce, exact Approval Ticket, independent Host312/313 issuer, release root trust and fail-closed denial controls cover this bounded review-only surface; no new Host issuer or Production grant is introduced.",
+      "review_rationale": "Private admin-only readiness status transport, not an anonymous or public publishing route. Read-only status cannot create a pending ticket, emit host signatures, or suppress historical incident HOLD."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-original305-incident-review.php",
+      "owner_role": "MAD4B source security reviewer; CI source-only; independent original Host issuer required",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "PLATFORM-01",
+        "ADMIN-01",
+        "BROWSER-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-host-review-denial-runtime.php"
+      ],
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Existing original Site Profile, authenticated browser/WordPress nonce, exact Approval Ticket, independent Host312/313 issuer, release root trust and fail-closed denial controls cover this bounded review-only surface; no new Host issuer or Production grant is introduced.",
+      "review_rationale": "The incident adapter preserves the on-site WordPress administration review surface, exact ticket digest and separate approval permissions. It cannot independently close an incident or issue Master/Host authority."
+    },
+    {
+      "id": "ability:mad4b/approval-ai-preflight",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php"
+      ],
+      "owner_role": "Approval handoff source reviewer; CI-only, no human decision or remote execution authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact original Approval Handoff adapter registers AI preflight only on the read lane and exposes the exact central REST route. The hermetic regression asserts the exact ability name, route registration, shared enrolled-administrator permission callback, and denial for an unenrolled administrator or foreign user. Handoff output remains read-only and never exposes a decision or target execution. This does not prove real OAuth or live Site Profile deployment.",
+      "coverage_reuse_rationale": "Existing governance, OAuth, ticket and security controls remain authoritative; the read route cannot create a decision, ticket or write grant.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "ability:mad4b/approval-remote-status",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php"
+      ],
+      "owner_role": "Approval handoff source reviewer; CI-only, no human decision or remote execution authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact original Approval Handoff adapter exposes remote status as a read-only ability and registers the status REST route behind the same enrolled-administrator permission callback as AI preflight. The hermetic test verifies the route/ability identities, denies unenrolled and foreign users, and confirms that the handoff projection cannot expose a decision or target execution. This is source/CI evidence only, not live OAuth or endpoint acceptance.",
+      "coverage_reuse_rationale": "Existing governance, OAuth, ticket and security controls remain authoritative; status is read-only and does not grant remote authority.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "rest:mad4b-central/v1/approval-handoff/ai/preflight",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php"
+      ],
+      "owner_role": "Approval handoff REST source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact route path and POST method are declared by the original adapter, protected by can_remote_read and exercised by the hermetic route-registration test. The same test verifies that the gate requires an enrolled administrator and that the route does not expose decision or target execution. No live OAuth call or site mutation is performed.",
+      "coverage_reuse_rationale": "Existing OAuth, approval-ticket, governance and security controls cover this route; the route is read/preflight only and authorizes no execution.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "rest:mad4b-central/v1/approval-handoff/status",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/approval-handoff-runtime.php"
+      ],
+      "owner_role": "Approval handoff REST source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact status route path and GET method are declared by the original adapter and protected by the same enrolled-administrator permission callback. The hermetic test asserts route registration, shared permission binding, unenrolled/foreign-user denial, and the non-authorizing read-only projection. No live provider or site access is exercised.",
+      "coverage_reuse_rationale": "Existing OAuth, approval-ticket, governance and security controls cover the status surface without creating a write or decision channel.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "ability:mad4b/original305-readiness-status",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-host-review-denial-runtime.php"
+      ],
+      "owner_role": "Original305 Host boundary source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The hermetic Original305/Host review denial test pins the exact original305-readiness-status ability identity, rejects direct Host release execution, rejects unauthenticated incident ticket creation/decision, and rejects any request that attempts to escalate to Host release authority. It does not read or mutate a live incident or confer Host authority.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative; the readiness ability is a bounded read surface and direct Host execution remains denied.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "ability:mad4b/readiness-event-observation",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/readiness-event-observation-runtime.php"
+      ],
+      "owner_role": "Readiness event observation source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The native observation fixture asserts the exact readiness observation ability identity, owned private/read-only registration, original read and readiness permission checks, no execution input, scoped outbox read behavior, and no capture activation or external delivery side effects. The evidence is synthetic/local and does not claim a live event delivery.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls cover this private observation ability; observation cannot dispatch jobs or grant write authority.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "ability:mad4b/readiness/events_recorded",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/readiness-event-observation-runtime.php"
+      ],
+      "owner_role": "Readiness event hook source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The fixture pins the exact readiness events recorded hook identity and proves observation of the outbox/capture-hook state is passive: no capture activation, mutation or external mail delivery is performed. Permission and ability registration are tested separately in the same fixture. It does not claim a live scheduled event was delivered.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls already govern event observation; the hook identity is not a write authorization.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "ability:mad4b/authority-enrollment-status",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/authority-mode-review.php"
+      ],
+      "owner_role": "Authority enrollment read-interface reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The original read interface exposes the exact authority-enrollment-status identity and its read() projection verifies the original Owner Console and Remote Handoff contracts, exact central/Staging site UUID, a verified original review state, and no owner enrollment or write authority. The regression rejects target overrides and preserves the original permission check. This does not claim a live Host response was verified.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative; the projection is a private read-only observation and does not enroll an owner.",
+      "execution_note": "Exact current-head test passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "ability:mad4b/authority-delegation-preview",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/authority-mode-review.php"
+      ],
+      "owner_role": "Authority delegation preview reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The original delegation preview reads the exact Owner Console and Remote Handoff sources, verifies the source plan contract, plan hash, company, environment, site UUID and original318 state, and returns review_only=true, not_valid_as_owner_intent=true, authorization_conferred=false, approval_issued=false and enrollment_issued=false. The regression also verifies denial when the original permission is absent. It creates no delegation receipt or grant.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative; preview is not a valid owner intent and cannot activate delegation.",
+      "execution_note": "Exact current-head test passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "ability:mad4b/operational-remediation-guidance",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php"
+      ],
+      "owner_role": "Operational remediation source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The original remediation reducer registers the exact guidance ability under mad4b-read, with a private non-public MCP surface and readonly/non-destructive/idempotent annotations. The 40-case hermetic runtime verifies accountable work items, missing executor diagnosis, stale plan denial, no autonomous repair, no ticket issuance, no mutation, site-binding checks, and fail-closed release/production behavior.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls cover this read-only guidance ability; prepare remains a separate non-authorizing planning path.",
+      "execution_note": "Exact current-head test passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "ability:mad4b/owner-enrollment-request",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php"
+      ],
+      "owner_role": "Central owner-enrollment request source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The original central bootstrap ability is registered under the exact owner-enrollment-request identity and delegates to the original permission() and submit() methods. The hermetic fixture verifies exact local request scope, original central Staging site identity, one idempotent local option insert, zero duplicate writes, no authorization_conferred flag, and denial for non-admin, unenrolled or unverified site identity. It does not issue a signature or grant.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative; this ability records only a local pending request for the independent host registrar.",
+      "execution_note": "Exact current-head test passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "rest:mad4b-host-v3/v1/owner-enrollment-request",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php"
+      ],
+      "owner_role": "Central bootstrap REST source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The original owner-enrollment REST endpoint is verified at the exact namespace/path and POST method, with permission_callback bound to the original central bootstrap permission method. The same regression verifies the exact ability registration, local request idempotency, no target overrides or extra payload, and no owner authority or signature issuance. This test does not invoke a real REST server or registrar.",
+      "coverage_reuse_rationale": "Existing Governance, Platform and Security controls cover the local request endpoint; route permission remains bound to the original central admin and enrollment checks.",
+      "execution_note": "Exact current-head test passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-authority-enrollment-read-interface.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/authority-mode-review.php"
+      ],
+      "owner_role": "Authority enrollment read interface reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact original Authority Enrollment read service is exercised through read() and delegation_preview() against synthetic Owner Console and Remote Handoff responses. The regression validates exact plan/source identity, scope and digest binding, target-override rejection, preserved original permission, no owner enrollment, no approval, and no activation or write authority.",
+      "coverage_reuse_rationale": "Existing Governance, Platform and Security controls govern this local review-only service.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-central-bootstrap-request.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php"
+      ],
+      "owner_role": "Central bootstrap request source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact original Central Bootstrap Request service is exercised through its local status, submit and registered endpoint/Ability projections. The regression checks exact owner-enrollment request identity, fixed Central Staging tenant, original permission callback, idempotent local insert, post/redirect/readback, no extra writes and denial for unverified or unenrolled actors. It does not call the Host registrar or issue owner authority.",
+      "coverage_reuse_rationale": "Existing Governance, Platform and Security controls remain authoritative; the service records only an exact pending request for the independent Host registrar.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-provider-behavioral-recertification-adapter.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-behavioral-recertification-runtime.php"
+      ],
+      "owner_role": "Provider behavioral recertification adapter source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact recertification Adapter is loaded by its original service fixture and is now exercised directly: exact adapter id, available state, the sole original write ability, empty read/content/admin lanes, and registration through the original Adapter Registry. The surrounding runtime fixture proves the governed probe context, reversible state capture/restore, receipt validation/replay denial and failure cleanup. This is no live third-party provider call or Production grant.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls govern the existing bounded recertification adapter and ability; the adapter does not create a new provider or bypass the original approval/probe context.",
+      "execution_note": "Exact current-head adapter+service runtime regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-portable-identity.php",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php"
+      ],
+      "owner_role": "Native Resource identity/read-only projection reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Portable Identity pure projection is exercised using synthetic rows: local ID and raw hash changes do not become identity authority, family and WPML language remain separated, missing locale is unresolved and query labels remain candidates only. The test does not call live inventory or establish cross-site identity.",
+      "coverage_reuse_rationale": "Existing Governance/OAuth/Ticket/Security controls remain authoritative. Identity and normalization projections are advisory and cannot authorize reference rebinding, mutation or execution.",
+      "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5; synthetic inputs only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-semantic-identity.php",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php"
+      ],
+      "owner_role": "Native Resource identity/read-only projection reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Semantic Identity pure projection is exercised for Query, Glossary, Relation and Meta Box families. The regression verifies rename/local-ID invariance only where the functional projection permits it, functional changes alter candidate keys, glossary label translations preserve values, duplicate glossary values fail closed, and no projection verifies mapping authority. No JetEngine provider inventory is read.",
+      "coverage_reuse_rationale": "Existing Governance/OAuth/Ticket/Security controls remain authoritative. Identity and normalization projections are advisory and cannot authorize reference rebinding, mutation or execution.",
+      "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5; synthetic inputs only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-dependency-identity.php",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php"
+      ],
+      "owner_role": "Native Resource identity/read-only projection reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Dependency Identity pure recursive projection is exercised with synthetic query and relation rows. The test verifies typed dependency capture, propagation from changed child configuration, cycle fail-closed behavior and duplicate native identity rejection. It does not claim complete live provider inventory.",
+      "coverage_reuse_rationale": "Existing Governance/OAuth/Ticket/Security controls remain authoritative. Identity and normalization projections are advisory and cannot authorize reference rebinding, mutation or execution.",
+      "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5; synthetic inputs only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-definition-normalization.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php"
+      ],
+      "owner_role": "Native Resource identity/read-only projection reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Definition Normalization compares exact synthetic complete snapshots and native preimages. The test confirms projection-only equality is not semantic equivalence or authority, unknown extension values remain in the diff, and changed source preimages are rejected. No DDL, database or provider write is attempted.",
+      "coverage_reuse_rationale": "Existing Governance/OAuth/Ticket/Security controls remain authoritative. Identity and normalization projections are advisory and cannot authorize reference rebinding, mutation or execution.",
+      "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5; synthetic inputs only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-reference-review.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-projection-hermetic.php"
+      ],
+      "owner_role": "Native Resource identity/read-only projection reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The pure visibility_activity classifier is tested for explicit enable, explicit disable, dynamic enable and missing toggle cases; unknown activity remains not_proven and unrelated fields are not interpreted as visibility. This closes only the pure classification subroutine, not the live graph inventory/inspect operation, which remains dependent on the native WordPress/JetEngine runtime.",
+      "coverage_reuse_rationale": "Existing Governance/OAuth/Ticket/Security controls remain authoritative. Identity and normalization projections are advisory and cannot authorize reference rebinding, mutation or execution.",
+      "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5; synthetic inputs only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cache-event-contract.php",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "Cache/query source reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact cache-event observer and preview methods are exercised using synthetic native hook arguments and provider rows. Tests cover post-meta identity/value redaction, required owner scope, relation endpoints, CCT uncertainty, exact repeater owner/field matching, query dependency propagation and non-authorizing preview semantics. No WordPress hook registration, actual cache invalidation or persistence occurs.",
+      "coverage_reuse_rationale": "Existing Database/Performance or Governance/Platform/Security controls remain authoritative; projections are read-only candidates and do not purge caches, install hooks, change query policy or authorize query execution.",
+      "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5 with synthetic inputs only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cache-event-batch.php",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "Cache/query source reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The event-batch identity and review reducers are exercised with normalized synthetic events. Tests verify stable identity, duplicate observation coalescing, changed candidate vs rollback classification, explicit unknown outcomes, and invalid outcome rejection. No transaction or cache mutation is performed; commit_verified and authorizing remain false.",
+      "coverage_reuse_rationale": "Existing Database/Performance or Governance/Platform/Security controls remain authoritative; projections are read-only candidates and do not purge caches, install hooks, change query policy or authorize query execution.",
+      "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5 with synthetic inputs only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dynamic-expression-intelligence.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "Cache/query source reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The original scan() parser is exercised with synthetic registered/unregistered tags, macros, conditions and typed references. It reports literal references and opaque unknown macros without invoking Elementor tags, JetEngine macro callbacks, renderers or condition evaluators. Registry discovery and live census remain untested without their providers.",
+      "coverage_reuse_rationale": "Existing Database/Performance or Governance/Platform/Security controls remain authoritative; projections are read-only candidates and do not purge caches, install hooks, change query policy or authorize query execution.",
+      "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5 with synthetic inputs only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-query-cache-dependencies.php",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "Cache/query source reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact pure project() and affected() methods are exercised with synthetic query rows and dynamic-expression references. Tests verify post type, taxonomy, nested meta, dynamic and merged-query dependencies, transitive consumer closure, configured-cache selection, duplicate identity denial, and false authorizing/coverage-complete claims. No cache activation or mutation occurs.",
+      "coverage_reuse_rationale": "Existing Database/Performance or Governance/Platform/Security controls remain authoritative; projections are read-only candidates and do not purge caches, install hooks, change query policy or authorize query execution.",
+      "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5 with synthetic inputs only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-query-cache-source-resolution.php",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "Cache/query source reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The exact index() and resolve() methods are exercised against synthetic resource-provider rows. Tests verify unique repeater owner/field/type matching, missing field denial, and exact relation endpoint matching. No JetEngine provider inventory, event hook or invalidation is executed.",
+      "coverage_reuse_rationale": "Existing Database/Performance or Governance/Platform/Security controls remain authoritative; projections are read-only candidates and do not purge caches, install hooks, change query policy or authorize query execution.",
+      "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5 with synthetic inputs only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-query-context-qualification.php",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "Cache/query source reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The pure project() method is exercised with synthetic positive and negative Terms selectors. Tests assert positive selectors remain only candidates without a runtime query instance, blockers remain explicit, negative selectors cannot qualify, and no write/activation authority is granted. The provider-dependent inventory and live runtime strategy are not exercised.",
+      "coverage_reuse_rationale": "Existing Database/Performance or Governance/Platform/Security controls remain authoritative; projections are read-only candidates and do not purge caches, install hooks, change query policy or authorize query execution.",
+      "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5 with synthetic inputs only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-query-context-candidate.php",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "Cache/query source reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The positive_ids() and fingerprint() helpers are exercised with valid, duplicate, malformed and definition-drift inputs. apply() is explicitly tested against an untrusted non-JetEngine object and must deny without mutating its final query. A successful JetEngine Terms_Query apply path is deliberately not claimed by this no-provider fixture.",
+      "coverage_reuse_rationale": "Existing Database/Performance or Governance/Platform/Security controls remain authoritative; projections are read-only candidates and do not purge caches, install hooks, change query policy or authorize query execution.",
+      "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5 with synthetic inputs only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-registry.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php"
+      ],
+      "owner_role": "Native Resource source reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The original Resource Registry projections are exercised through native_rows(), setting_rows(), posts() and mutation_observation() using controlled synthetic providers and fake WP post/meta reads. The regression verifies exact native IDs/slugs/names/subtypes and definition digests; filters credentials, tokens, nonces and private-key settings; preserves native post status and entry subtype; excludes raw meta values and editor-lock fields; and reports only source hashes/parameter shape for mutation symbols. It explicitly verifies physical storage and transactional writer qualification remain false. This does not prove live JetEngine registration, physical tables or native write routing.",
+      "coverage_reuse_rationale": "Existing Governance, Platform and Security controls remain authoritative. Inventory/projection and graph-ordering logic are advisory; no database mutation, cross-site identity, native writer or production execution authority is conferred.",
+      "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5 with synthetic providers only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-dependencies.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php"
+      ],
+      "owner_role": "Native Resource source reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The original Resource Dependencies order() and group_plan() algorithms are exercised with synthetic graphs. Tests verify deterministic dependency-first layers, exact strongly connected components, downstream consumers blocked by cycles, self-cycles, ignoring out-of-inventory edges, stable SCC grouping, preserved original edges, unresolved expression review, and deferred bindings remaining unqualified. Complete graph, execution readiness and authorization remain false; no provider data or site graph is read.",
+      "coverage_reuse_rationale": "Existing Governance, Platform and Security controls remain authoritative. Inventory/projection and graph-ordering logic are advisory; no database mutation, cross-site identity, native writer or production execution authority is conferred.",
+      "execution_note": "Exact current-head hermetic regression passed on PHP 8.3 and PHP 8.5 with synthetic providers only."
     }
   ],
   "lifecycle": [],
@@ -21415,15 +22087,19 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php",
       "source_blob_sha": "4277e0a5af4e26818858b3e6a8c0bb14b221774e",
       "control_ids": [
+        "EXECUTION-01",
         "GOVERNANCE-01",
+        "MCP-01",
         "PLATFORM-01",
+        "PROVIDERS-01",
         "SECURITY-01"
       ],
       "regression_tests": [
-        "tests/readiness-seven-original-p0-source-review.py"
+        "tests/readiness-seven-original-p0-source-review.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php"
       ],
       "owner_role": "MAD4B nonauthorizing first-party source CI assessment",
-      "review_rationale": "Original Operational Remediation fixture passes 35 mocked WordPress ability and safe reducer assertions: read-only registration, bounded plan, no autonomous repair, no ticket issuance and independently governed executor handoff. Source and original fixture bound by exact Git blob, reproduced under PHP 7.4 and PHP 8.5. Human/independent live evidence and Production authorization are still required.",
+      "review_rationale": "Original Operational Remediation fixture passes 35 mocked WordPress ability and safe reducer assertions: read-only registration, bounded plan, no autonomous repair, no ticket issuance and independently governed executor handoff. Source and original fixture bound by exact Git blob, reproduced under PHP 7.4 and PHP 8.5. Human/independent live evidence and Production authorization are still required. The review also maps the exact original Governance, Platform and Security behavior controls for the remediation UI/read model; the runtime regression validates these boundaries alongside the non-authorizing MCP read capabilities.",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
@@ -23286,6 +23962,975 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing platform, governance and security controls cover advisory resource comparison; no new authority or mutation operation is introduced.",
       "execution_note": "Local exact-blob hermetic fixture passed; independent exact-head CI and live evidence remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-host-source-release-review.php",
+      "source_blob_sha": "8300200ae8693f727460531db72756084d9435fe",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "PLATFORM-01",
+        "ADMIN-01",
+        "BROWSER-01",
+        "UPDATES-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/original305-host-review-denial-runtime.php"
+      ],
+      "owner_role": "Repository security reviewer / exact SHA CI-only; independent site owner approval for runtime writes",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Original host-root trust, Site Profile, independent grant issuer, WordPress admin browser authentication and immutable pending approval audit remain mandatory; this port does not issue a root approval.",
+      "review_rationale": "Exact Tours.dev live-source Host release request validator is imported byte-identically. Its execution permission always returns a denial; the original independent Host authority remains required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-master-admin.php",
+      "source_blob_sha": "f5f3dc802c4f1931b258257920b908a4f3b6bb59",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staff-skill-source-parity-runtime.php"
+      ],
+      "owner_role": "Hermetic source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Hermetic test checks company staff role containment, rejects roles above caller capability and denies unauthorized staff creation. No account or site mutation occurs.",
+      "coverage_reuse_rationale": "Existing controls remain authoritative; this source review grants no site, account, execution or Production authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-skill-runtime-certification.php",
+      "source_blob_sha": "9d483a66dc0e4012ec942b05d5e9c844e64ff730",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staff-skill-source-parity-runtime.php"
+      ],
+      "owner_role": "Hermetic source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Hermetic test checks current Skill readiness prerequisites, blocks missing prerequisites, and proves readiness does not grant execution or mutation authority.",
+      "coverage_reuse_rationale": "Existing controls remain authoritative; this source review grants no site, account, execution or Production authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/adapter-registration-policy.json",
+      "source_blob_sha": "45be3e41f66240ba1a7b6be2e55f5ac17ec8e790",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "SECURITY-01",
+        "TICKETS-01"
+      ],
+      "regression_tests": [
+        "tests/critical-runtime-policy-catalog-contracts.py"
+      ],
+      "owner_role": "Repository security and release reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) tests/critical-runtime-policy-catalog-contracts.py were executed against this exact worktree and passed. Historical review basis: Exact bundled-class whitelist is updated under existing authority and security controls; registration allows observation but cannot bypass policy, certification or NHI.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review does not grant live-site or Production authority.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "4943c30476980db41dd85e7d9e3ab3dcd42ee711",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "tests/critical-runtime-policy-catalog-contracts.py"
+      ],
+      "owner_role": "Repository security/release source reviewer for CI-only source registry changes; exact-head owner attestation remains independent",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) tests/critical-runtime-policy-catalog-contracts.py were executed against this exact worktree and passed. Historical review basis: Review-only second tenant-neutral DFSB source is pinned to merged Git SHA and remains package_certification=pending, without signed provenance, final archive digest, release authority, staging install or Production promotion. Legacy ETG provider remains independent. The changed same-PR PHP runtime test verifies both discovered sources by stable ID, per-provider uniqueness and isolation, exact-SHA selection, fail-closed uncertified artifact and source-review gates, absence of native executor, environment denial and non-mutation. No deployed behavior is authorized. Independent exact-head owner attestation, approved artifact authority and live staging certification remain required.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review does not grant live-site or Production authority.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/wordpress-addon-catalog.json",
+      "source_blob_sha": "d70a6299e4a05ee14fbffbf6473ee79fdffbec00",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/critical-runtime-policy-catalog-contracts.py"
+      ],
+      "owner_role": "MAD4B policy source reviewer — nonauthorizing CI",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) tests/critical-runtime-policy-catalog-contracts.py were executed against this exact worktree and passed. Historical review basis: Reviewed fail-closed unknown versions, missing extension denial, update invalidation, exact pair certification and non-authorizing defaults.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review does not grant live-site or Production authority.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-elementor-adapter.php",
+      "source_blob_sha": "ac7d3a23be4a0d93e59d4158393724512ee23180",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-template-parity-source-contract.py"
+      ],
+      "owner_role": "Repository source reviewer / automated CI review only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-template-parity-source-contract.py were executed against this exact worktree and passed. Historical review basis: Replace site-name matching with exact registered source-tag parsing, canonical roundtrip and site policy denial. Keep source/target SHA, provider certification, exact approval and rollback guards. Runtime-gate the optional named builder. Site-neutrality source checks and hermetic multi-business fixtures are nonauthorizing. Independent live acceptance is still required.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review does not grant live-site or Production authority.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-central-company-rollout.php",
+      "source_blob_sha": "239f6176e1c5d956040a5bfbdab1a9684e60ec8e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/central-company-release-signed-readonly-hermetic.php"
+      ],
+      "owner_role": "MAD4B first-party Release source/auth boundary reviewer — CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) tests/central-company-release-signed-readonly-hermetic.php were executed against this exact worktree and passed. Historical review basis: Original Central Company Rollout plan only reads signed Release Registry evidence and locally enrolled Company Production compatibility. Source PHP 7.4/8.5 proves read-only schema, absence of user supplied release data, no signed-readback fallback, held Staging-only promotion, exact Production Site UUID, plugin dependency/version and downgrade protection, schema rollback gate. Even a compatible simulated signed release requires independent Owner authorization; production_mutation_authorized=false, mutation_performed=false and executor remains empty. Tests use an ephemeral RSA key inside disposable PHP process; they neither certify a real Host signer nor replace immutable Original313 Production approval.",
+      "coverage_reuse_rationale": "Existing Production governance and signed-source constraints enforce all risky Host and owner promotion. Exact original class is tested, not replaced by separate deployment engine.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-communication.php",
+      "source_blob_sha": "1bf9121f781a1e7ecd18fb05778a949a7f57e17c",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/company-communication-policy-rest-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact company tenant communication/settings source reviewer — CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) tests/company-communication-policy-rest-hermetic.php were executed against this exact worktree and passed. Historical review basis: Source read and hermetic original-class registration inspected: each company policy, sender, team or communication endpoint requires the company-specific WordPress capability, not global administrator privilege; outbound email is not requested by registration, sender provider and external transport remain separately certified, and hard deletion is off unless explicitly enabled. PHP fixture verifies role-specific denial, methods and nonmutation; does not claim runtime SMTP or staff data correctness.",
+      "coverage_reuse_rationale": "Existing source-change controls protect the exact original Company Options/Email/Team source and its new native REST authorization fixture.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-email-routing.php",
+      "source_blob_sha": "1acaf15221ed172400cf8c6046b554a2c08713e6",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/company-email-routing-original-hermetic.php"
+      ],
+      "owner_role": "MAD4B original first-party source/code reviewer — non-authorizing CI evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) tests/company-email-routing-original-hermetic.php were executed against this exact worktree and passed. Historical review basis: The original company email source is a site/receipt/feed-bound route planner, not an SMTP dispatcher. Native PHP7.4/8.5 tests reproduce pre-fix acceptance of WP_Error canSend and SMTP proof; 12 cases now check exact boolean policy, company Site UUID, original notification binding and current Fluent Forms feed SHA, wrong event, foreign recipient and no SMTP messages. Original verified sender ownership and live provider behavior remain unproven here. Source blob pinned exactly to current Git; CI review is not a Production certificate.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review does not grant live-site or Production authority.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-job-structural-qa.php",
+      "source_blob_sha": "025d1c93b92a1956923e8732b3fe0bb6622f22a1",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "tests/content-job-structural-qa-admission-original-hermetic.php"
+      ],
+      "owner_role": "MAD4B nonauthorizing original-source CI reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) tests/content-job-structural-qa-admission-original-hermetic.php were executed against this exact worktree and passed. Historical review basis: Original ContentJob Structural QA 10-case fixture rejects unverified Site Profile authority and Central Write Acceptance before inspecting Elementor documents or issuing even a source-bound attestation. Original edit_post capabilities require exact true, preserving WordPress user authority. This cannot certify browser rendering or skip human translation review. Reproduced against exact Git source on PHP 7.4 and 8.5; this is CI-only, never an independent signed Production certificate or live evidence.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review does not grant live-site or Production authority.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-jobs.php",
+      "source_blob_sha": "464a5c350d6d57a3548a5cb9ef633d8479c9e159",
+      "control_ids": [
+        "MCP-01",
+        "GOVERNANCE-02",
+        "SECURITY-01",
+        "EXECUTION-01",
+        "RECOVERY-01",
+        "AUTOMATION-01",
+        "PERFORMANCE-01",
+        "DATABASE-01",
+        "AI-01"
+      ],
+      "regression_tests": [
+        "tests/content-job-register-native-hermetic.php"
+      ],
+      "owner_role": "Automated source reviewer; CI-only scope review, not site-owner authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) tests/content-job-register-native-hermetic.php were executed against this exact worktree and passed. Historical review basis: Make the exact site/brand/tenant read fence explicit on ContentJob list results; zero current-scope rows cannot close a site-wide Operator Doctor incident. Do not loosen load_job predicates or allow cross-tenant recovery; bounded PHP lint and source contract run via plugin-operation-cycle-contract.py and disposable WordPress ContentJob integration fixture remains required. Scope and zero-row behavior impact the automation/job lifecycle and database read contracts, so the review explicitly maps their existing controls.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review does not grant live-site or Production authority.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-drive-scan-cron.php",
+      "source_blob_sha": "1bf5962222ff9e211770a38a5249b842cd87be34",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "tests/drive-scan-cron-original-hermetic.php"
+      ],
+      "owner_role": "MAD4B first-party nonauthorizing P1 source reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) tests/drive-scan-cron-original-hermetic.php were executed against this exact worktree and passed. Historical review basis: Original 31-case Drive Scan cron source test verifies pre-scan Site Profile and enrolled operator admission, strict typed Google read and revocation/reconnect transport source conditions, exact source identity and disabled scheduler status without any external Drive call, durable API write or scheduled scan. The actual native Drive connection_status() contract declares the exact boolean fields. No real cron run or site mutation is authorized. Exact Git blob and original-source tests pass PHP 7.4/8.5; signed live evidence, owner approval and deployment certification remain absent.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review does not grant live-site or Production authority.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dynamic-provider-contract.php",
+      "source_blob_sha": "a4f7c50a0404c95dca9e81667694ce5ec2a6b16b",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/dynamic-provider-manifest-original-hermetic.php"
+      ],
+      "owner_role": "MAD4B first-party PHP source behavioral reviewer — non-authorizing CI",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) tests/dynamic-provider-manifest-original-hermetic.php were executed against this exact worktree and passed. Historical review basis: Original first-party dynamic Provider manifest remains capability-discovered from existing provider registry and never creates a new executor. Twenty original PHP7.4/8.5 hermetic cases reproduce pre-fix fatal error when a provider contributed WP_Error/malformed capability or implementation data. The patch validates exact existing identity strings and bounded side-effect metadata, rejects non-scalar/unknown registry references and only accepts literal true for enforceable native deadlines. The original Elementor CSS provider preview/readback uses existing owner, remains non-authorizing and does not call update or rebuild; current dynamic-hardening original fixture passes. No external provider/production certification is asserted. Exact current Git source blob is pinned. Independent operational acceptance, signed Host identity and live release remain unverified.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review does not grant live-site or Production authority.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-execution-authority.php",
+      "source_blob_sha": "bcaa4776c8faafa8cff9af68b9e799be180d55f9",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/authority-servers-original-review-suite.py",
+        "tests/execution-authority-identity-native-hermetic.php"
+      ],
+      "owner_role": "MAD4B canonical Execution Authority transport and identity source reviewer — CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) tests/authority-servers-original-review-suite.py, tests/execution-authority-identity-native-hermetic.php were executed against this exact worktree and passed. Historical review basis: Verified real Execution Authority service under PHP 7.4 and PHP 8.5 with 15 host/OAuth positive and negative cases: enrolled Site Profile, no WP-CLI impersonation, verified read versus apply, no implicit NHI binding or write authorization, multiple-owner binding pin, exact origin/site scope, Breakglass rejection and proper WP_Error object handling before array access.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review does not grant live-site or Production authority.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-mcp-provider-readiness-matrix.php",
+      "source_blob_sha": "6b8029c99573e134465c0c39edd8bc5231423f0a",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/mcp-provider-matrix-readonly-inheritance-hermetic.php"
+      ],
+      "owner_role": "MAD4B original MCP provider-scoping security source reviewer, nonauthorizing",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) tests/mcp-provider-matrix-readonly-inheritance-hermetic.php were executed against this exact worktree and passed. Historical review basis: Reviewed complete original MCP provider catalog read and optional inheritance policy. Changed matrix/preflight to reject malformed provider_id raw input instead of sanitizing to a different registered identity. Hermetic PHP on 7.4 and 8.5 exercises source registration, local versus actual handshake distinction, missing providers, 7 malformed identities, production default, hostile JSON disabling OAuth and unattended mutations. This is an actual source behavior fix, but production deployment and third-party protocol tests remain separate.",
+      "coverage_reuse_rationale": "Existing governance/platform/security controls remain authoritative; exact changed PHP source hash is bound to newly executed original-class identity/handshake and policy-downscoping test.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-object-cache-diagnostics.php",
+      "source_blob_sha": "7485cf46480e854e27c31c578595fbf6056ee39f",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/brand-core-remote-recovery-contract.py"
+      ],
+      "owner_role": "Repository security and release reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) wp-content/plugins/mad4b-site-control-plane/tests/brand-core-remote-recovery-contract.py were executed against this exact worktree and passed. Historical review basis: Memcached/LSMCD passive diagnostics and temporary Staging-only probe reuse database safety, performance and security controls while leaving cache provider uncertified.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review does not grant live-site or Production authority.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-core-catalog.php",
+      "source_blob_sha": "8bfab9fbbd6072bdb7ec8234f85bf3c83a8679c9",
+      "control_ids": [
+        "MCP-01",
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "tests/test_servers_single_owner_convergence.py"
+      ],
+      "owner_role": "Repository source reviewer — CI-only; no Production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) tests/test_servers_single_owner_convergence.py were executed against this exact worktree and passed. Historical review basis: Review of the exact Git blob for non-authorizing method extraction from the legacy facade to a required core catalog trait. Preserve source-level catalog and no expanded remote authority; downstream runtime and staging acceptance are separate.",
+      "coverage_reuse_rationale": "The original private tool-declaration method is preserved verbatim in a required trait, and the public server facade is unchanged; existing MCP authorization, discovery and catalog controls remain applicable.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-write-catalog.php",
+      "source_blob_sha": "b0baf61d42b4409f357801e4013109e2df6b99f1",
+      "control_ids": [
+        "MCP-01",
+        "GOVERNANCE-01",
+        "EXECUTION-01",
+        "SECURITY-01",
+        "OAUTH-01"
+      ],
+      "regression_tests": [
+        "tests/test_servers_single_owner_convergence.py"
+      ],
+      "owner_role": "MAD4B repository source reviewer, nonauthorizing CI coverage",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to the current integration source blob at a6c5cf40c597b99a8070361af942cce2fbf5b95e. The mapped regression test(s) tests/test_servers_single_owner_convergence.py were executed against this exact worktree and passed. Historical review basis: Explicitly register new scoped Staging attachment Ability on the pre-existing governed Write catalog and nested dispatch only. Retain exact OAuth, user capability, tickets, NHI authority, global kill switch and site identity at execution; do not mount as a direct ChatGPT tool or another MCP server.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review does not grant live-site or Production authority.",
+      "execution_note": "Exact-head local regression result: PASS; no live site, external provider or Production mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-abilities.php",
+      "source_blob_sha": "301e528ca69157578bc5ab5f02457b52620f0842",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01"
+      ],
+      "regression_tests": [
+        "tests/remote-execution/operator-grants-convergence-smoke.php",
+        "tests/server-descriptor-canonical-multilane-hermetic.php",
+        "tests/test_abilities_registration_trait_parity.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/agent-governance-contract.py"
+      ],
+      "owner_role": "Repository code/security review — CI-only evidence, no Staging deployment or Production approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/remote-execution/operator-grants-convergence-smoke.php, tests/server-descriptor-canonical-multilane-hermetic.php, tests/test_abilities_registration_trait_parity.py, wp-content/plugins/mad4b-site-control-plane/tests/agent-governance-contract.py passed in the bounded local test run. Historical source-review basis: Developer ability info emits a signed exact-lane preparation receipt rather than leaving OAuth clients unable to dispatch discovered Operator abilities.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adaptive-operation-router.php",
+      "source_blob_sha": "dd99f662f4b6e64fb66682fe9dda809c4cf92981",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/readiness-existing-original-providers-matrix.py"
+      ],
+      "owner_role": "MAD4B original runtime recovery/dispatch lifecycle reviewer — CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/readiness-existing-original-providers-matrix.py passed in the bounded local test run. Historical source-review basis: The real first-party Adaptive Operation Router fixture now includes the original Global Runtime Lifecycle and asserts that a prepared canonical mutation route remains WAITING_PREFLIGHT (no dispatch, no alternate mutation grant), while a transport write of unknown outcome maps to NEEDS_RECONCILIATION without blind retry. Runtime tests also cover exact ability registration, owner approval, semantic routing, host safety refusal and bounded candidates. Original network-free PHP7.4/8.5 tests passed. Source review is CI only; original owner approval, live evidence and Production release remain separate.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-artifacts.php",
+      "source_blob_sha": "6189e4b2b98fedaa929f07f2059d84363a703ba6",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "tests/artifacts-original-hermetic.php"
+      ],
+      "owner_role": "MAD4B unified-source Host integration security owner; exact source CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/artifacts-original-hermetic.php passed in the bounded local test run. Historical source-review basis: Host Artifacts receive site-bound Host agent reference only after exact append grant and active authenticated signed Host operation; retains historical revision, append-only audit and source fields unchanged.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization.php",
+      "source_blob_sha": "12db6c0f261e34d8f6130eb9a94358d3c0df46d7",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/authorization-preflight-original-hermetic.php"
+      ],
+      "owner_role": "MAD4B first-party original source reviewer — CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/authorization-preflight-original-hermetic.php passed in the bounded local test run. Historical source-review basis: Original preflight Schema, MCP Peer, Policy, Developer and managed-Agent current write checks were tested with 45 native assertions on PHP 7.4 and 8.5. Unverified evidence cannot reach grants or bypass current-write readiness; no grant, approval ticket or mutation was executed. Exact Git blob review only; independent live evidence and authorized production decision remain required.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-code-release-readiness.php",
+      "source_blob_sha": "c91d19ab74dc3449d5e05c3388133f9f35b3ce89",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "tests/native-release-and-staging-canary-denial-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact PHP source deny-before-Host and no-option-mutation reviewer — CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/native-release-and-staging-canary-denial-hermetic.php passed in the bounded local test run. Historical source-review basis: Inspected original file and executed its public source methods on PHP 7.4/8.5, ensuring read-only registrations, no automatic Host release, original receipt, signature, grant or mutation, and fail-closed environment/site/source checks. The direct dispatcher is not implemented or authorized by read-only Readiness; real production worker, browser Owner and Host proof still have separate reviews.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "371126c829322a6bd36898a2223ed94e546456f7",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "tests/brand-quality-readiness-coverage-hermetic.php"
+      ],
+      "owner_role": "MAD4B Brand source-scope and Readiness immutable evidence reviewer — CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/brand-quality-readiness-coverage-hermetic.php passed in the bounded local test run. Historical source-review basis: Original PHP source inspected for brand strategy/tone/editorial source hashes, unreviewed media advisories, URL-linked source mismatch and Readiness issue closure. Hermetic PHP tests approved vs stale three-category Brand Context, source SHA changes and the exact Content Readiness rule predicate for two Brand Integrity issue classes including incomplete, foreign site and absent post-type evidence. Tests do not invoke a live scanner, patch content, create ContentJobs or certify independent image authenticity.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-origin-evidence-workflow.php",
+      "source_blob_sha": "b2b431c42ac92fecca4c73f392e4f37d18bfe5d9",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "tests/origin-evidence-workflow-original-hermetic.php"
+      ],
+      "owner_role": "MAD4B nonauthorizing source CI reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/origin-evidence-workflow-original-hermetic.php passed in the bounded local test run. Historical source-review basis: Original 21-case Origin Evidence Intake preflight checks require an exact admitted source-native actor and 36-character source-bound Site/ContentJob UUID, original 64-hex deduplication/source SHA, and refuses error-shaped input before reading tour or destination terms. A WordPress taxonomy provider WP_Error is returned as HOLD, not silently bypassed. Source evidence never creates a publication approval or automatic tour origin. Original PHP7.4/8.5 source tests confirm CI-only behavior. Signed independent live evidence and release approval remain required.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-installed-artifact.php",
+      "source_blob_sha": "96720b8338030cfe77b2255251c9a3f600d0052d",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/original-native-service-trust-hermetic.php"
+      ],
+      "owner_role": "MAD4B first-party local transport and native provider source reviewer — CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/original-native-service-trust-hermetic.php passed in the bounded local test run. Historical source-review basis: Original installed plugin artifact observer requires one active, exact version and SHA-bound WordPress plugin header. Hermetic test denies inactive, ambiguous, traversal, symlink escaping plugin root, version drift, and candidate overflow prior to plugin enumeration; discovery never grants write. Verified on original PHP7.4 and PHP8.5 in no-network, readonly mounts with temporary fixture files only. No Production authorization.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-event-automation.php",
+      "source_blob_sha": "ac41f3846f1e293811a0ce849063d479388855b3",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/readiness-draft-only-original-hermetic.php"
+      ],
+      "owner_role": "MAD4B first-party original Content Readiness reviewer — CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/readiness-draft-only-original-hermetic.php passed in the bounded local test run. Historical source-review basis: Original readiness Outbox schema_prepare failed pre-patch when Site Profile::status returned WP_Error, resulting in fatal PHP instead of denial. Source now requires exact typed Site Profile authority and company admin. The 30-case PHP7.4/8.5 shared native regression confirms no schema mutation on unverified site, installed-table read-only detection, draft-only email revisions, no real sender, locked REST dispatch and no external event/flow activation. Hermetic WordPress stub functions never touch live site data; no Production release is granted.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-integrations.php",
+      "source_blob_sha": "b4e5bcb9bd0efa7bc9960002f55b697a6f2cb2a0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/readiness-scopes-events-original-hermetic.php"
+      ],
+      "owner_role": "MAD4B first-party work scope and event-journal source reviewer — CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/readiness-scopes-events-original-hermetic.php passed in the bounded local test run. Historical source-review basis: Native original Readiness Integrations PHP7.4/8.5 regression exercises registered WordPress REST route scopes and original source change journal. On first install, it creates only local baseline without replay or outbound. One discovered event is appended once and signaled to the first-party local outbox hook; duplicate same issue/revision event is not repeated. The old per-issue dispatch remains explicitly unavailable and requires a separately governed work-batch digest. No emails or external flows run. Independent company live behavior and Production release still require separate evidence.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-scopes.php",
+      "source_blob_sha": "6c705cbc2bb2806ab08c5b34062bea32b43dfc4e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/readiness-scopes-events-original-hermetic.php"
+      ],
+      "owner_role": "MAD4B first-party work scope and event-journal source reviewer — CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/readiness-scopes-events-original-hermetic.php passed in the bounded local test run. Historical source-review basis: Native original Readiness Work Scopes PHP7.4/8.5 regression proves a correlated 120-issue four-hex-prefix collision previously produced an oversized >50 issue packet. The original partition now recurses through the complete unique SHA-256 issue ID, keeping each task packet <=50 and preserving exact parent batch, language and severity. Tests also verify stable scope keys, no automatic sync/email, a locked PreActivation digest preview and blocked task synchronization despite configured BitFlows. The fake WordPress fixture has no actual provider/tenant writes. Independent company live behavior and Production release still require separate evidence.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-readiness-workflow-options.php",
+      "source_blob_sha": "27cd65412e45cb8e76fcced056bf50557a72309c",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "tests/readiness-workflow-options-original-hermetic.php"
+      ],
+      "owner_role": "MAD4B nonauthorizing original-source CI reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/readiness-workflow-options-original-hermetic.php passed in the bounded local test run. Historical source-review basis: Original Readiness Workflow Options 18-case fixture verifies only an exact WordPress owner capability can be assigned and a unique eligible role is resolved; error-shaped get_users and user_can responses return unassigned. Admin configuration save/render deny WP_Error or nonboolean manage_options before nonce or mutation, and display does not infer write authority from error-shaped native gate. No Board, Email, app or tenant write occurred. Reproduced against exact Git source on PHP 7.4 and 8.5; this is CI-only, never an independent signed Production certificate or live evidence.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-registration-evidence.php",
+      "source_blob_sha": "22ba68498341b117ae555dbcf09cd94a549619dc",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/authority-servers-original-review-suite.py",
+        "tests/server-descriptor-canonical-multilane-hermetic.php"
+      ],
+      "owner_role": "MAD4B Original first-party source owner and independent CI-only evidence reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/authority-servers-original-review-suite.py, tests/server-descriptor-canonical-multilane-hermetic.php passed in the bounded local test run. Historical source-review basis: The first-party Server Registration Evidence now rejects null, false, strings and incomplete or cross-ability descriptor-binding results, not only WP_Error; validates canonical contract, exact consumer, requested Ability name, three SHA256 digests, two root digests, execution lane and explicit non-authorizing revalidation. Native source tests cover eighteen good/bad results and existing canonical-generation consumer integration. An invalid descriptor is excluded from tools, not interpreted as permission. No execution authority is introduced.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-skills-admin-ui.php",
+      "source_blob_sha": "d217ad9c087305a60661d9487606f36bd818e8b1",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "tests/admin-surfaces-authorization-original-hermetic.php"
+      ],
+      "owner_role": "MAD4B nonauthorizing native source CI-only reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/admin-surfaces-authorization-original-hermetic.php passed in the bounded local test run. Historical source-review basis: Native admin surface regression validates the first-party Skills Management export and reconciliation are unreachable for WP_Error or uncertain manage_options. Skill Registry enrollment test independently blocks unknown Site Profiles. No Skill scripts run or zip export occurs. Source is reviewed at exact Git blob on this branch, not as a signed operational certificate. Production approval and independent browser/site acceptance remain separate.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-grant-reconciliation.php",
+      "source_blob_sha": "d831702f123e45e4f1e3ab811dccfcf493af7d91",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/converged-grant-eligibility-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/content-hub-site-health-write-catalog-contract.py"
+      ],
+      "owner_role": "MAD4B original native grant reconciliation source reviewer — CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/converged-grant-eligibility-hermetic.php, wp-content/plugins/mad4b-site-control-plane/tests/content-hub-site-health-write-catalog-contract.py passed in the bounded local test run. Historical source-review basis: Inspected the exact source diff: 24 new Staging-only allowlist entries, comprising 23 first-party mappings and one conditionally bound central VPS enqueue. Original gate still enforces existing Agent identity, authenticated OAuth, current environment, current enrolled user and exact delegate admission. Hermetic original PHP checks Staging, Production, local, development and missing scope. This source review does not certify or execute the per-Ability handlers or owner releases.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "28395025ebca1cbf121aba60ac716023c06b786b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01"
+      ],
+      "regression_tests": [
+        "tests/remote-execution/operator-grants-convergence-smoke.php",
+        "tests/test_native_source_central_review_source.py",
+        "tests/test_native_source_readback_provenance.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-file-transfer-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-source-release-review-contract.py"
+      ],
+      "owner_role": "Repository code/security review — CI-only evidence, no Staging deployment or Production approval",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Rebound to current integration source blob at 41260d2b12527a96c5c84d5d02e11dd33f5efd27. Current exact-head regression test(s) tests/remote-execution/operator-grants-convergence-smoke.php, tests/test_native_source_central_review_source.py, tests/test_native_source_readback_provenance.py, wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-file-transfer-contract.py, wp-content/plugins/mad4b-site-control-plane/tests/native-source-release-review-contract.py passed in the bounded local test run. Historical source-review basis: WordPress entrypoint now loads Operator classes including the governed exact-grant convergence broker but execution and rollout still default off.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this review does not grant live-site, external-provider or Production authority.",
+      "execution_note": "Exact-head regression test(s) passed; no Production deployment or live-site mutation was performed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-authority-enrollment-read-interface.php",
+      "source_blob_sha": "46a68f2af2171d05780f96f91fe522fad1924220",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/authority-mode-review.php"
+      ],
+      "owner_role": "MAD4B exact source reviewer; CI-only, no live-site authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact original authority enrollment read interface: local Owner Console and Remote Handoff contracts, site UUID/company/environment binding, source-plan and preview hash verification, and no enrollment/approval/write authority. PHP 8.3 and 8.5 isolated runtime regression covers read(), delegation_preview(), target-override rejection and original permission denial.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative; source review does not grant site, Host, provider or Production authority.",
+      "execution_note": "Exact current-head source and runtime regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-central-bootstrap-request.php",
+      "source_blob_sha": "cf2026f64d37d5159c41c4769fdeb70a15d55bf1",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/central-bootstrap-request-local-state.php"
+      ],
+      "owner_role": "MAD4B exact source reviewer; CI-only, no live-site authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact central bootstrap request source: fixed central Staging identity, empty request input only, local request option insert-once semantics, REST POST and Ability registration bound to the original permission method, no signature or authority issuance. PHP 8.3 and 8.5 isolated runtime regression verifies exact route and ability identities and rejects duplicate writes, payload override, unenrolled user and unverified identity.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative; source review does not grant site, Host, provider or Production authority.",
+      "execution_note": "Exact current-head source and runtime regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-operational-remediation.php",
+      "source_blob_sha": "0bfa8242d5f973ce247152a0dc6de637cacf0533",
+      "control_ids": [
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php"
+      ],
+      "owner_role": "MAD4B exact source reviewer; CI-only, no live-site authority",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current-head source review of the original Operational Remediation reducer and guidance read ability. The hermetic runtime validates accountable work items, missing executor/provider, stale plan denial, no autonomous repair, no approval issuance, no mutation, and no production or execution authority. Existing Governance/Platform/Security behavior controls and MCP/Provider/Execution capability controls are all mapped; no new write or Host authority is created.",
+      "coverage_reuse_rationale": "Existing mapped control families remain authoritative; source review does not grant site, Host, provider or Production authority.",
+      "execution_note": "Exact current-head source and runtime regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cache-event-contract.php",
+      "source_blob_sha": "74bf2e6762a610e0216805701f26e51511ce0c73",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "MAD4B source reviewer; exact-head automated CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed with the focused hermetic regression. The exact cache-event observer and preview methods are exercised using synthetic native hook arguments and provider rows. Tests cover post-meta identity/value redaction, required owner scope, relation endpoints, CCT uncertainty, exact repeater owner/field matching, query dependency propagation and non-authorizing preview semantics. No WordPress hook registration, actual cache invalidation or persistence occurs.",
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable. This review does not create live provider evidence, enable cache/query mutation or authorize production behavior.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5; no DB, JetEngine or live provider operations."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cache-event-batch.php",
+      "source_blob_sha": "50b322f3d1911c0d09c3f34845bd92696c6dd4ce",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "MAD4B source reviewer; exact-head automated CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed with the focused hermetic regression. The event-batch identity and review reducers are exercised with normalized synthetic events. Tests verify stable identity, duplicate observation coalescing, changed candidate vs rollback classification, explicit unknown outcomes, and invalid outcome rejection. No transaction or cache mutation is performed; commit_verified and authorizing remain false.",
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable. This review does not create live provider evidence, enable cache/query mutation or authorize production behavior.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5; no DB, JetEngine or live provider operations."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dynamic-expression-intelligence.php",
+      "source_blob_sha": "e6875a5b817bf398447829850b5b5eeb3909cbd8",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "MAD4B source reviewer; exact-head automated CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed with the focused hermetic regression. The original scan() parser is exercised with synthetic registered/unregistered tags, macros, conditions and typed references. It reports literal references and opaque unknown macros without invoking Elementor tags, JetEngine macro callbacks, renderers or condition evaluators. Registry discovery and live census remain untested without their providers.",
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable. This review does not create live provider evidence, enable cache/query mutation or authorize production behavior.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5; no DB, JetEngine or live provider operations."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-query-cache-dependencies.php",
+      "source_blob_sha": "4d4c652d580d2fdb395ab77e1b781698d59ffe73",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "MAD4B source reviewer; exact-head automated CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed with the focused hermetic regression. The exact pure project() and affected() methods are exercised with synthetic query rows and dynamic-expression references. Tests verify post type, taxonomy, nested meta, dynamic and merged-query dependencies, transitive consumer closure, configured-cache selection, duplicate identity denial, and false authorizing/coverage-complete claims. No cache activation or mutation occurs.",
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable. This review does not create live provider evidence, enable cache/query mutation or authorize production behavior.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5; no DB, JetEngine or live provider operations."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-query-cache-source-resolution.php",
+      "source_blob_sha": "12726f20ff6cef730933fcc829a5c689d361902d",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "MAD4B source reviewer; exact-head automated CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed with the focused hermetic regression. The exact index() and resolve() methods are exercised against synthetic resource-provider rows. Tests verify unique repeater owner/field/type matching, missing field denial, and exact relation endpoint matching. No JetEngine provider inventory, event hook or invalidation is executed.",
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable. This review does not create live provider evidence, enable cache/query mutation or authorize production behavior.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5; no DB, JetEngine or live provider operations."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-query-context-qualification.php",
+      "source_blob_sha": "26e111989b64a03180cf9ac8ffb73abd28275051",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "MAD4B source reviewer; exact-head automated CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed with the focused hermetic regression. The pure project() method is exercised with synthetic positive and negative Terms selectors. Tests assert positive selectors remain only candidates without a runtime query instance, blockers remain explicit, negative selectors cannot qualify, and no write/activation authority is granted. The provider-dependent inventory and live runtime strategy are not exercised.",
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable. This review does not create live provider evidence, enable cache/query mutation or authorize production behavior.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5; no DB, JetEngine or live provider operations."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-query-context-candidate.php",
+      "source_blob_sha": "7b92e21d87c620c1b57312481643fdfc863b6da1",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cache-query-contracts-hermetic.php"
+      ],
+      "owner_role": "MAD4B source reviewer; exact-head automated CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed with the focused hermetic regression. The positive_ids() and fingerprint() helpers are exercised with valid, duplicate, malformed and definition-drift inputs. apply() is explicitly tested against an untrusted non-JetEngine object and must deny without mutating its final query. A successful JetEngine Terms_Query apply path is deliberately not claimed by this no-provider fixture.",
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable. This review does not create live provider evidence, enable cache/query mutation or authorize production behavior.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5; no DB, JetEngine or live provider operations."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-registry.php",
+      "source_blob_sha": "e960217373534fe9cec815a5480ccfdf2212b8b2",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-registry-projection-hermetic.php"
+      ],
+      "owner_role": "MAD4B current-source reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Current exact source blob reviewed with the focused hermetic regression. The original Resource Registry projections are exercised through native_rows(), setting_rows(), posts() and mutation_observation() using controlled synthetic providers and fake WP post/meta reads. The regression verifies exact native IDs/slugs/names/subtypes and definition digests; filters credentials, tokens, nonces and private-key settings; preserves native post status and entry subtype; excludes raw meta values and editor-lock fields; and reports only source hashes/parameter shape for mutation symbols. It explicitly verifies physical storage and transactional writer qualification remain false. This does not prove live JetEngine registration, physical tables or native write routing.",
+      "coverage_reuse_rationale": "Existing Governance, Platform and Security controls remain authoritative; review is not evidence of a live provider, database or write route.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-dependencies.php",
+      "source_blob_sha": "47646450858a56d561e2d2c672db41e53104755c",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-dependency-order-hermetic.php"
+      ],
+      "owner_role": "MAD4B current-source reviewer; hermetic CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Current exact source blob reviewed with the focused hermetic regression. The original Resource Dependencies order() and group_plan() algorithms are exercised with synthetic graphs. Tests verify deterministic dependency-first layers, exact strongly connected components, downstream consumers blocked by cycles, self-cycles, ignoring out-of-inventory edges, stable SCC grouping, preserved original edges, unresolved expression review, and deferred bindings remaining unqualified. Complete graph, execution readiness and authorization remain false; no provider data or site graph is read.",
+      "coverage_reuse_rationale": "Existing Governance, Platform and Security controls remain authoritative; review is not evidence of a live provider, database or write route.",
+      "execution_note": "Exact current-head source regression passed on PHP 8.3 and PHP 8.5."
     }
   ],
   "code_change_rules": {
