@@ -27795,6 +27795,23 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "review_rationale": "Review content readiness discovery and independent external-scope validation: scoped scan and canonical issue handling remain distinct from reconciliation and scheduled writes. Source-only CI evidence."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-remote-media-adapter.php",
+      "source_blob_sha": "694a91f81bd4b9628735790ec428048b2a38cea6",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B source-diff CI reviewer (not authenticated owner approval)",
+      "review_rationale": "Exact Git-object non-authorizing review of the second separator-only normalization. The original source budget test checks unchanged nonblank PHP source and a maximum of 900 lines against pinned historical baseline. No executable statements, media rights, permissions or runtime behavior changed; live acceptance remains required.",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/test_ci_whitespace_only_media_source_20261116.py"
+      ]
     }
   ],
   "code_change_rules": {
