@@ -5,3 +5,9 @@ This offline state machine accepts arbitrary unregistered installation public ke
 `approve()` is an internal primitive, not a public endpoint. Its two boolean preconditions MUST be supplied only by a separately authenticated and audited authorization workflow; never map caller-supplied request fields to these arguments. Domain control verification, authenticated administrator approval, key storage, token issuance, rotation, revocation, rate limits, and deployment remain open.
 
 Run: `python3 -m unittest discover -s ops/firecrawl-enrollment -p test_issuer.py -v` (requires `cryptography`).
+
+## Local HTTP prototype
+
+`http_api.py` provides a loopback-only, single-request-at-a-time HTTP adapter for challenge initiation and signature proof. It does not expose an approval endpoint, a credential issuer, or a public service. Its SQLite database is local; the API has no public rate-limiting or abuse prevention yet and MUST NOT be routed through the public Gateway. The public discovery document must continue to advertise `enrollment_available=false`.
+
+Tests: `python3 -m unittest discover -s ops/firecrawl-enrollment -p 'test_*.py' -v`.
