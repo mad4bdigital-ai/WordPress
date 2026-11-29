@@ -15,3 +15,7 @@ Tests: `python3 -m unittest discover -s ops/firecrawl-enrollment -p 'test_*.py' 
 ## Abuse resistance in prototype
 
 The local adapter now enforces a process-wide sliding-window bound (30 POST requests per 60 seconds), rejects query strings, limits request bodies to 1024 bytes, and avoids reissuing a challenge to the same public key within 30 seconds. These limits are only defense-in-depth for local tests: a real public deployment still requires reverse-proxy limits, durable per-identity throttling, authenticated site-control verification, and audited issuance. Do not publish this prototype.
+
+## Offline credential lifecycle
+
+`credentials.py` implements independently scoped `firecrawl.scrape` credentials per approved installation, stores SHA-256 token digests rather than raw tokens, rejects expired/revoked/cross-installation tokens, and supports fail-closed rotation. Tokens are currently opaque local test values, **not** accepted by the deployed Nginx Basic-auth gateway. Issuance and approval are deliberately not exposed through the HTTP prototype. The present `approve()` boolean parameters are internal test-only preconditions, not independently verified evidence; an audited site-control and administrator-authorization workflow must replace them before any public rollout. Rotation currently revokes old credentials immediately and must be adapted to a controlled handoff before deployment.
