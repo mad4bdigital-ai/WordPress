@@ -14,8 +14,9 @@ final class MAD4B_Research_Firecrawl_Bridge {
 
     /** Explicitly configured remote provider endpoint; never infer it from a request. */
     private static function target() {
-        if ( ! defined( 'MAD4B_FIRECRAWL_PROVIDER_ENDPOINT' ) ) { return self::TARGET; }
-        $raw = constant( 'MAD4B_FIRECRAWL_PROVIDER_ENDPOINT' );
+        $raw = defined( 'MAD4B_FIRECRAWL_PROVIDER_ENDPOINT' )
+            ? constant( 'MAD4B_FIRECRAWL_PROVIDER_ENDPOINT' ) : getenv( 'MAD4B_FIRECRAWL_PROVIDER_ENDPOINT' );
+        if ( false === $raw ) { return self::TARGET; }
         if ( ! is_string( $raw ) || '' === $raw || $raw !== trim( $raw ) ) { return ''; }
         $parts = wp_parse_url( $raw );
         if ( ! is_array( $parts ) || 'https' !== ( $parts['scheme'] ?? '' )
@@ -99,7 +100,8 @@ final class MAD4B_Research_Firecrawl_Bridge {
     }
 
     private static function secret_file() {
-        $path = defined( 'MAD4B_FIRECRAWL_SECRET_FILE' ) ? constant( 'MAD4B_FIRECRAWL_SECRET_FILE' ) : self::DEFAULT_SECRET;
+        $path = defined( 'MAD4B_FIRECRAWL_SECRET_FILE' ) ? constant( 'MAD4B_FIRECRAWL_SECRET_FILE' ) : getenv( 'MAD4B_FIRECRAWL_SECRET_FILE' );
+        if ( false === $path ) { $path = self::DEFAULT_SECRET; }
         if ( ! is_string( $path ) || '' === $path || ! is_file( $path ) || is_link( $path ) || ! is_readable( $path ) ) {
             return false;
         }

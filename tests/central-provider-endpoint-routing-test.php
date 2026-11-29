@@ -17,10 +17,8 @@ $cases = [
 ];
 foreach ($cases as $name=>[$value,$expected]) {
  $code=$source;
- if ($value!==null) {
-  $code=str_replace("if ( ! defined( 'MAD4B_FIRECRAWL_PROVIDER_ENDPOINT' ) ) { return self::TARGET; }", "if ( false ) { return self::TARGET; }",$code);
-  $code=str_replace("constant( 'MAD4B_FIRECRAWL_PROVIDER_ENDPOINT' )",var_export($value,true),$code);
- }
+ if ($value===null) { putenv('MAD4B_FIRECRAWL_PROVIDER_ENDPOINT'); }
+ else { putenv('MAD4B_FIRECRAWL_PROVIDER_ENDPOINT='.$value); }
  $code=preg_replace('/^<\?php\s*/','',$code);
  $code=str_replace('MAD4B_Research_Firecrawl_Bridge::boot();','',$code);
  $code=str_replace('final class MAD4B_Research_Firecrawl_Bridge','final class MAD4B_Research_Firecrawl_Bridge_'.$name,$code);
