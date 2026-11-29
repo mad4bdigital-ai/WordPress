@@ -79,3 +79,7 @@ The isolated Docker runtime test now generates a disposable htpasswd fixture wit
 ## Preflight signed approval before network verification
 
 `ApprovalWorkflow.approve_signed()` now verifies the pinned reviewer Ed25519 assertion before attempting outbound HTTPS site-control verification. Invalid or expired assertions cannot trigger site proof fetches. The reviewer nonce is still consumed only after site verification succeeds. An offline regression test confirms a forged signature causes zero verifier calls. The deployment remains blocked on trusted administrative signing integration and remote enrollment E2E.
+
+## Atomic credential rotation and early revocation
+
+Credential rotation now checks installation approval and revokes previous tokens and inserts the replacement within one SQLite transaction, avoiding nested transaction context managers. A simulated insertion failure rolls back revocation, preserving the previous credential. Installation revocation also succeeds before the optional `scoped_credentials` table is initialized. Both paths have regression tests. These are local lifecycle improvements and do not enable production enrollment.

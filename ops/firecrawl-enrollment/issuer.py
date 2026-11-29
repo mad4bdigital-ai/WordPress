@@ -86,6 +86,8 @@ class Issuer:
         with self.db:
             cursor = self.db.execute("UPDATE enrollments SET state='REVOKED' WHERE id=? AND state='APPROVED'", (enrollment_id,))
             if cursor.rowcount:
-                self.db.execute('UPDATE scoped_credentials SET revoked_at=? WHERE enrollment_id=? AND revoked_at IS NULL',
-                                (int(self.clock()), enrollment_id))
+                exists = self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='scoped_credentials'").fetchone()
+                if exists:
+                    self.db.execute('UPDATE scoped_credentials SET revoked_at=? WHERE enrollment_id=? AND revoked_at IS NULL',
+                                    (int(self.clock()), enrollment_id))
             return cursor.rowcount == 1

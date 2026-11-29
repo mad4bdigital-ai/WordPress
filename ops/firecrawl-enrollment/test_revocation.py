@@ -25,4 +25,16 @@ class RevocationTests(unittest.TestCase):
         with self.assertRaises(PermissionError): store.issue(req['id'])
         self.assertEqual(issuer.begin(public)['state'],'REVOKED')
 
+    def test_revoke_without_credential_store(self):
+        db=sqlite3.connect(':memory:')
+        issuer=Issuer(db)
+        key=Ed25519PrivateKey.generate()
+        public=base64.b64encode(key.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw)).decode()
+        req=issuer.begin(public)
+        signature=base64.b64encode(key.sign(('mad4b-enroll-v1:'+req['id']+':'+req['challenge']).encode())).decode()
+        self.assertTrue(issuer.prove(req['id'],signature))
+        self.assertTrue(issuer.approve(req['id'],verified_site_control=True,authorized_reviewer=True))
+        self.assertTrue(issuer.revoke(req['id']))
+        self.assertEqual(issuer.status(req['id']),'REVOKED')
+
 if __name__=='__main__': unittest.main()

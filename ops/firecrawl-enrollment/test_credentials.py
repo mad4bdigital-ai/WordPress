@@ -48,4 +48,12 @@ class CredentialTests(unittest.TestCase):
         self.assertEqual(self.store.revoke(self.ids[0]),1)
         self.assertFalse(self.store.check(second,self.ids[0]))
 
+    def test_failed_rotation_keeps_existing_credential(self):
+        self.issuer.approve(self.ids[0],verified_site_control=True,authorized_reviewer=True)
+        first=self.store.issue(self.ids[0])
+        self.db.execute("CREATE TRIGGER reject_rotation BEFORE INSERT ON scoped_credentials BEGIN SELECT RAISE(ABORT, 'simulated failure'); END")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.rotate(self.ids[0])
+        self.assertTrue(self.store.check(first,self.ids[0]))
+
 if __name__=='__main__': unittest.main()

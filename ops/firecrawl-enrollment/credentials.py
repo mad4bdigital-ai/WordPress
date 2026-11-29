@@ -49,7 +49,14 @@ class CredentialStore:
         return cursor.rowcount
 
     def rotate(self, enrollment_id):
-        # Fail-closed rotation: old credentials invalidated before a replacement is returned.
+        """Replace credentials atomically; rollback revocation on insertion failure."""
+        now = int(self.clock())
+        token = secrets.token_urlsafe(TOKEN_BYTES)
+        digest = hashlib.sha256(token.encode()).hexdigest()
         with self.db:
-            self.revoke(enrollment_id)
-            return self.issue(enrollment_id)
+            row = self.db.execute('SELECT state FROM enrollments WHERE id=?', (enrollment_id,)).fetchone()
+            if not row or row[0] != 'APPROVED':
+                raise PermissionError('installation not approved')
+            self.db.execute('UPDATE scoped_credentials SET revoked_at=? WHERE enrollment_id=? AND revoked_at IS NULL', (now, enrollment_id))
+            self.db.execute('INSERT INTO scoped_credentials (token_hash,enrollment_id,scope,issued_at,expires_at,revoked_at) VALUES (?,?,?,?,?,NULL)', (digest,enrollment_id,'firecrawl.scrape',now,now+TOKEN_LIFETIME))
+        return token
