@@ -7,7 +7,7 @@
   "reviewed_sources": [
     {
       "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/validate.py",
-      "source_blob_sha": "d27e4be86ea96c36633ef3a240267c74bf2b2438",
+      "source_blob_sha": "0e52dd1322924c7140351d11a616fbed8cb31114",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
