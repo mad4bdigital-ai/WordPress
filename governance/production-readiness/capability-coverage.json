@@ -9389,6 +9389,286 @@
       "review_rationale": "The passive Resource Provider Observation trait is exercised through its pure effect-summary reducer and missing-provider instance-discovery branch. Tests cover table/hook/external/deferred attempt classification, malformed and unknown event rejection, payload non-retention, 4096-event bound/truncation, non-authorizing outcome flags, and no JetEngine discovery/lazy creation when the provider is absent. No live JetEngine instance, physical DB read, hook dispatch, external delivery or mutation is claimed.",
       "coverage_reuse_rationale": "Existing mapped Governance/OAuth/Ticket/Security or MCP/Provider/Execution controls remain authoritative; these traits observe request-local state and bounded provider candidates and do not authorize writes or execution.",
       "execution_note": "Exact-head hermetic regression passed on PHP 8.3 and PHP 8.5 using synthetic stubs only."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-glossary-store-executor.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/glossary-store-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-glossary-store-executor-fixture.sh"
+      ],
+      "owner_role": "JetEngine native provider service reviewer; isolated Staging-mirror integration only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The real JetEngine Glossary Store executor is exercised against temporary WordPress 7.1.3 / JetEngine 3.8.15.2 and an isolated MariaDB. The fixture performs native create/update failure injection, exact post-failure readback, exact rollback, and verifies other definitions and sentinel user metadata remain unchanged. External HTTP is not used. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
+      "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-glossary-store-intelligence.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/glossary-store-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-glossary-store-executor-fixture.sh"
+      ],
+      "owner_role": "JetEngine native provider service reviewer; isolated Staging-mirror integration only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The real Glossary Store Intelligence discovery/read/plan path is exercised with JetEngine present. The fixture reads native store types, resolves the exact native preimage, creates a plan, executes it through the original executor, and proves exact rollback after injected failure. No third-party API or Production database is used. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
+      "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-definition-executor.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jetengine-definition-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-definition-executor-fixture.sh"
+      ],
+      "owner_role": "JetEngine native provider service reviewer; isolated Staging-mirror integration only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The real Definition executor is exercised on native JetEngine definitions across supported resource kinds. The fixture verifies native write, idempotent no-op, stale definition rejection, injected post-dispatch failure, exact native preimage rollback, and preservation of the shared JetEngine options container and unrelated option values. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
+      "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-definition-plan.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jetengine-definition-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-definition-executor-fixture.sh"
+      ],
+      "owner_role": "JetEngine native provider service reviewer; isolated Staging-mirror integration only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The real Definition Plan read/plan path is exercised with exact source and schema digests. The fixture covers typed nested field paths, native schema discovery, deterministic plans, stale-plan rejection, idempotent no-op and rollback after a simulated post-write failure. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
+      "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-definition-preflight.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jetengine-definition-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-definition-executor-fixture.sh"
+      ],
+      "owner_role": "JetEngine native provider service reviewer; isolated Staging-mirror integration only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Definition Plan is invoked with include_preflight=true throughout the fixture; the plan calls the original Definition Preflight inspect path and returns native preflight metadata before execution. The fixture verifies that preflight-bearing plans remain bound to the current resource/schema digest and that a failed post-dispatch operation rolls back exactly. This is native preflight integration evidence, not a public REST acceptance claim. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
+      "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-definition-schema.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jetengine-definition-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-definition-executor-fixture.sh"
+      ],
+      "owner_role": "JetEngine native provider service reviewer; isolated Staging-mirror integration only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The real Definition Schema discover() method runs against the installed JetEngine provider and its native DB schema. The fixture passes the exact schema digest into each plan, covers supported definition families, and verifies stale schema/resource hashes are rejected before mutation. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
+      "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-settings-executor.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jetengine-settings-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-settings-executor-fixture.sh"
+      ],
+      "owner_role": "JetEngine native provider service reviewer; isolated Staging-mirror integration only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The original Settings executor is exercised with temporary native JetEngine settings. The fixture proves exact rollback after an injected failure, preservation of extension settings, and denial of protected settings enable_mcp_server and enable_features_api. No settings are changed on the supplied staging copy. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
+      "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-settings-intelligence.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jetengine-settings-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-settings-executor-fixture.sh"
+      ],
+      "owner_role": "JetEngine native provider service reviewer; isolated Staging-mirror integration only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The original Settings Intelligence discover/plan path is exercised against live JetEngine provider code inside an isolated copy. The fixture validates native settings/schema digests, exact planning, executor handoff, exact rollback and denial of protected MCP/Features API settings. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
+      "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-listing-executor.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/listing-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-listing-executor-fixture.sh"
+      ],
+      "owner_role": "JetEngine native provider service reviewer; isolated Staging-mirror integration only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The native Listing executor is exercised against temporary JetEngine listing definitions. The fixture proves exact rollback after an injected native write failure, preservation of an unrelated listing, coverage of discovered listing sources, and zero external HTTP attempts. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
+      "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-listing-intelligence.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/listing-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-listing-executor-fixture.sh"
+      ],
+      "owner_role": "JetEngine native provider service reviewer; isolated Staging-mirror integration only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The real Listing Intelligence discover/read/plan behavior is exercised against the installed JetEngine provider. The fixture validates exact listing source IDs and definition hashes, creates update plans, checks the executor result, and confirms exact rollback and unrelated-resource preservation. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
+      "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-executor.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/query-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-query-executor-fixture.sh"
+      ],
+      "owner_role": "JetEngine native provider service reviewer; isolated Staging-mirror integration only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The Query executor is exercised against native JetEngine Query Builder definitions plus the WooCommerce, JetFormBuilder and Sub Query providers loaded in the temporary site. The fixture covers each expected native query type, exact readback and rollback after post-dispatch failure, preservation of unrelated queries and zero outbound HTTP attempts. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
+      "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-intelligence.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/query-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-query-executor-fixture.sh"
+      ],
+      "owner_role": "JetEngine native provider service reviewer; isolated Staging-mirror integration only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The real Query Intelligence discover/read/plan path is exercised against the installed provider set. The fixture enumerates expected query types, binds plans to exact definition digests, validates executor handoff and confirms exact rollback after a simulated failure without external requests. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
+      "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-smart-filter-executor.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-smart-filter-executor-fixture.sh",
+        "wp-content/plugins/mad4b-site-control-plane/tests/smart-filter-executor-fixture.php"
+      ],
+      "owner_role": "JetEngine native provider service reviewer; isolated Staging-mirror integration only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The real Smart Filter executor is exercised with JetSmartFilters 3.8.5.1 and JetEngine installed in the isolated copy. Tests cover native repeater save, preservation of sibling repeater values, fault injection and exact rollback, preservation of an unrelated filter, and zero external HTTP attempts. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
+      "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-smart-filter-intelligence.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-smart-filter-executor-fixture.sh",
+        "wp-content/plugins/mad4b-site-control-plane/tests/smart-filter-executor-fixture.php"
+      ],
+      "owner_role": "JetEngine native provider service reviewer; isolated Staging-mirror integration only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "The Smart Filter Intelligence discover/read/plan path is exercised against JetSmartFilters and JetEngine native provider data. The fixture tests supported filter types, repeater field paths, exact source digests, executor handoff, sibling preservation, rollback and unrelated-filter integrity. The fixture used temporary WordPress/MariaDB state and removed it on completion; this does not certify the live Production site, remote-site provider availability, or an external service.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. All operations are scoped to a disposable fixture database and verify rollback; this evidence grants no Production or remote-site write authority.",
+      "execution_note": "Exact fixture completed PASS locally on WordPress 7.1.3, JetEngine 3.8.15.2 and JetSmartFilters 3.8.5.1; MariaDB ran as an isolated temporary instance."
     }
   ],
   "lifecycle": [],
@@ -25011,6 +25291,300 @@
       "review_rationale": "Exact current source blob reviewed with the focused hermetic regression. The passive Resource Provider Observation trait is exercised through its pure effect-summary reducer and missing-provider instance-discovery branch. Tests cover table/hook/external/deferred attempt classification, malformed and unknown event rejection, payload non-retention, 4096-event bound/truncation, non-authorizing outcome flags, and no JetEngine discovery/lazy creation when the provider is absent. No live JetEngine instance, physical DB read, hook dispatch, external delivery or mutation is claimed.",
       "coverage_reuse_rationale": "Existing mapped control families remain authoritative; review does not prove a live provider, signer decision or write capability.",
       "execution_note": "Exact-head hermetic regression passed on PHP 8.3 and PHP 8.5."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-glossary-store-executor.php",
+      "source_blob_sha": "4c7cf33b179278765a9f9bdff726959a19774895",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/glossary-store-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-glossary-store-executor-fixture.sh"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; bounded native provider integration test",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. The real JetEngine Glossary Store executor is exercised against temporary WordPress 7.1.3 / JetEngine 3.8.15.2 and an isolated MariaDB. The fixture performs native create/update failure injection, exact post-failure readback, exact rollback, and verifies other definitions and sentinel user metadata remain unchanged. External HTTP is not used.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
+      "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-glossary-store-intelligence.php",
+      "source_blob_sha": "7fc71e3eb88526e291b9889ee7725887d7fe446e",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/glossary-store-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-glossary-store-executor-fixture.sh"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; bounded native provider integration test",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. The real Glossary Store Intelligence discovery/read/plan path is exercised with JetEngine present. The fixture reads native store types, resolves the exact native preimage, creates a plan, executes it through the original executor, and proves exact rollback after injected failure. No third-party API or Production database is used.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
+      "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-definition-executor.php",
+      "source_blob_sha": "1aafb3dca540d522ed8ba895d7373fcc1e2fc91c",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jetengine-definition-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-definition-executor-fixture.sh"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; bounded native provider integration test",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. The real Definition executor is exercised on native JetEngine definitions across supported resource kinds. The fixture verifies native write, idempotent no-op, stale definition rejection, injected post-dispatch failure, exact native preimage rollback, and preservation of the shared JetEngine options container and unrelated option values.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
+      "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-definition-plan.php",
+      "source_blob_sha": "418f4d120fdb7e5f96f671f6ae58e5677c308af2",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jetengine-definition-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-definition-executor-fixture.sh"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; bounded native provider integration test",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. The real Definition Plan read/plan path is exercised with exact source and schema digests. The fixture covers typed nested field paths, native schema discovery, deterministic plans, stale-plan rejection, idempotent no-op and rollback after a simulated post-write failure.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
+      "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-definition-preflight.php",
+      "source_blob_sha": "9523e28b18b3a2aecd3b2fac2f8e9967f82966d1",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jetengine-definition-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-definition-executor-fixture.sh"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; bounded native provider integration test",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. Definition Plan is invoked with include_preflight=true throughout the fixture; the plan calls the original Definition Preflight inspect path and returns native preflight metadata before execution. The fixture verifies that preflight-bearing plans remain bound to the current resource/schema digest and that a failed post-dispatch operation rolls back exactly. This is native preflight integration evidence, not a public REST acceptance claim.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
+      "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-definition-schema.php",
+      "source_blob_sha": "4c935c63122f2406bcab74bb6325e2d261ef9477",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jetengine-definition-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-definition-executor-fixture.sh"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; bounded native provider integration test",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. The real Definition Schema discover() method runs against the installed JetEngine provider and its native DB schema. The fixture passes the exact schema digest into each plan, covers supported definition families, and verifies stale schema/resource hashes are rejected before mutation.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
+      "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-settings-executor.php",
+      "source_blob_sha": "9c03e036456b2ee912c73e95b229eec32dae9192",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jetengine-settings-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-settings-executor-fixture.sh"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; bounded native provider integration test",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. The original Settings executor is exercised with temporary native JetEngine settings. The fixture proves exact rollback after an injected failure, preservation of extension settings, and denial of protected settings enable_mcp_server and enable_features_api. No settings are changed on the supplied staging copy.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
+      "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-settings-intelligence.php",
+      "source_blob_sha": "699fa3d7c9d892fb6e06641dfd1fcca2d7d630db",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jetengine-settings-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-settings-executor-fixture.sh"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; bounded native provider integration test",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. The original Settings Intelligence discover/plan path is exercised against live JetEngine provider code inside an isolated copy. The fixture validates native settings/schema digests, exact planning, executor handoff, exact rollback and denial of protected MCP/Features API settings.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
+      "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-listing-executor.php",
+      "source_blob_sha": "87c906b2b7dcf341e815d339b974fe08f395181c",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/listing-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-listing-executor-fixture.sh"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; bounded native provider integration test",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. The native Listing executor is exercised against temporary JetEngine listing definitions. The fixture proves exact rollback after an injected native write failure, preservation of an unrelated listing, coverage of discovered listing sources, and zero external HTTP attempts.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
+      "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-listing-intelligence.php",
+      "source_blob_sha": "27065f9710ca40a5c7ecb167be3ed39e0bd7930f",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/listing-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-listing-executor-fixture.sh"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; bounded native provider integration test",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. The real Listing Intelligence discover/read/plan behavior is exercised against the installed JetEngine provider. The fixture validates exact listing source IDs and definition hashes, creates update plans, checks the executor result, and confirms exact rollback and unrelated-resource preservation.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
+      "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-executor.php",
+      "source_blob_sha": "e72ef2234f5082f2bf5d89616a9b6b173b1021c0",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/query-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-query-executor-fixture.sh"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; bounded native provider integration test",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. The Query executor is exercised against native JetEngine Query Builder definitions plus the WooCommerce, JetFormBuilder and Sub Query providers loaded in the temporary site. The fixture covers each expected native query type, exact readback and rollback after post-dispatch failure, preservation of unrelated queries and zero outbound HTTP attempts.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
+      "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-intelligence.php",
+      "source_blob_sha": "1968bef1d6c2617d9e3a68ee5fa870abce639416",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/query-executor-fixture.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-query-executor-fixture.sh"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; bounded native provider integration test",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. The real Query Intelligence discover/read/plan path is exercised against the installed provider set. The fixture enumerates expected query types, binds plans to exact definition digests, validates executor handoff and confirms exact rollback after a simulated failure without external requests.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
+      "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-smart-filter-executor.php",
+      "source_blob_sha": "88595c90ddde32c430b70befb7d19d2821b5234b",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-smart-filter-executor-fixture.sh",
+        "wp-content/plugins/mad4b-site-control-plane/tests/smart-filter-executor-fixture.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; bounded native provider integration test",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. The real Smart Filter executor is exercised with JetSmartFilters 3.8.5.1 and JetEngine installed in the isolated copy. Tests cover native repeater save, preservation of sibling repeater values, fault injection and exact rollback, preservation of an unrelated filter, and zero external HTTP attempts.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
+      "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-smart-filter-intelligence.php",
+      "source_blob_sha": "514dd19cccfbb337a0b2437e9881e12ea8bbd511",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/run-smart-filter-executor-fixture.sh",
+        "wp-content/plugins/mad4b-site-control-plane/tests/smart-filter-executor-fixture.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; bounded native provider integration test",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current source blob reviewed against the matching native provider fixture. The Smart Filter Intelligence discover/read/plan path is exercised against JetSmartFilters and JetEngine native provider data. The fixture tests supported filter types, repeater field paths, exact source digests, executor handoff, sibling preservation, rollback and unrelated-filter integrity.",
+      "coverage_reuse_rationale": "Existing MCP, Provider and Execution controls remain authoritative. The fixture demonstrates bounded native-provider behavior and rollback only; it does not authorize remote or Production execution.",
+      "execution_note": "Matching native provider fixture PASS on the isolated WordPress/JetEngine copy; no Production mutation or external HTTP call."
     }
   ],
   "code_change_rules": {
