@@ -1,4 +1,4 @@
-from tour_highlights_bootstrap_overlay import original_bootstrap_bytes
+from tour_highlights_bootstrap_overlay import current_source_verified
 from control_plane_pr808_historical_successor import assert_source_successor
 """Second overlay is a verified source delta, never a signed Owner release."""
 import hashlib
@@ -38,7 +38,7 @@ class RegisteredGovernanceSourceReview(unittest.TestCase):
                     self.assertEqual(sidecar['prior_source_sha256'][name],expected)
                     current=path.read_bytes()
                     if name=='wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php':
-                        current=original_bootstrap_bytes(current)
+                        current=current_source_verified()
                     self.assertEqual(SHA(current),sidecar['source_after_sha256'][name])
                 elif name in (
                     'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-registered-write-admission.php',
