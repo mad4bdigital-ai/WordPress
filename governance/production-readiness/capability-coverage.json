@@ -27478,6 +27478,26 @@
       "review_rationale": "Exact current native-resource source is loaded by the resource identity hermetic PHP regression, executed through the changed Python readiness entrypoint. It checks semantic and dependency identity, normalization, reference review, and denial of unsafe or ambiguous mappings. This is local synthetic evidence only, not an authorization to map live identifiers, write remote resources, or promote Production.",
       "coverage_reuse_rationale": "Existing platform, governance and security controls apply to native resource identity projections. No new authority or Production permission is granted.",
       "execution_note": "Hermetic resource identity regression PASS on isolated PHP 8.5 fixture; no WordPress bootstrap, database write, or live remote site was involved."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/assets/deferred-admin-reports.js",
+      "source_blob_sha": "35ed6019b2c275b0a08c2298d13f294d60a355df",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-ticket-brand-runtime-regressions.py"
+      ],
+      "owner_role": "MAD4B CI-only deferred admin report client source reviewer",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current JavaScript client source is checked by the updated integrated regression entrypoint for serialized report requests, same-origin POST and nonce binding, abort handling, and removal of embedded script elements from administrator-rendered HTML. Existing PHP fixtures execute in isolation. This does not constitute browser end-to-end evidence, live user authorization, or Production deployment certification.",
+      "coverage_reuse_rationale": "Existing admin, browser and security controls cover the deferred report client. This review cannot grant authority or promote a release.",
+      "execution_note": "CI-only source assertions and isolated PHP fixtures passed; browser integration and live site remain unverified."
     }
   ],
   "code_change_rules": {
