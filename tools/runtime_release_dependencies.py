@@ -18,9 +18,12 @@ def class_observations(repo,commit,active_plugins=()):
             yield path,number,code
     mu=[':(glob)wp-content/mu-plugins/*.php',':(glob)wp-content/mu-plugins/**/*.php']
     plugins=[':(glob)wp-content/plugins/**/*.php']
+    # Release overlays are executable PHP sources installed outside the checked-in
+    # wp-content tree. Count their declarations, but never infer deployment.
+    overlays=[':(glob)ops/**/overlays/**/*.php']
     declarations={}
     declaration=r'\b(?:class|interface|trait|enum)\s+(MAD4B_[A-Za-z0-9_]+)\b'
-    for path,number,code in scan('(class|interface|trait|enum)[[:space:]]+MAD4B_',mu+plugins):
+    for path,number,code in scan('(class|interface|trait|enum)[[:space:]]+MAD4B_',mu+plugins+overlays):
         for symbol in re.findall(declaration,code,re.I):
             declarations.setdefault(symbol.lower(),set()).add(path)
     refs={};plugin_refs={}
@@ -51,7 +54,8 @@ def class_observations(repo,commit,active_plugins=()):
             'references':observed,
             'unresolved':[r for r in observed if not r['declaration_paths']],
             'coverage':'Lexical MU static references and literal class_exists; declarations may be conditional or inactive; external providers may exist.',
-            'complete_dependency_graph':False,'release_authorized':False}
+            'complete_dependency_graph':False,'release_authorized':False,
+               'overlay_declarations_are_installed':False}
     plugin_rows=[]
     for (plugin,key),row in sorted(plugin_refs.items()):
         providers=sorted(declarations.get(key,set()))
