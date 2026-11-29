@@ -23,7 +23,15 @@ def reviews_only(old, new):
         a, b = before.pop(field), after.pop(field)
         prior = {tuple(x[k] for k in keys): x for x in a}
         current = {tuple(x[k] for k in keys): x for x in b}
-        require(len(current) == len(b), 'duplicate_review_key:' + field)
+        if len(current) != len(b):
+            seen = set()
+            duplicates = []
+            for row in b:
+                key = tuple(row[k] for k in keys)
+                if key in seen and key not in duplicates:
+                    duplicates.append(key)
+                seen.add(key)
+            raise ValueError('duplicate_review_key:' + field + ':' + repr(duplicates[:8]))
         for key, previous in prior.items():
             require(key in current, 'historical_review_missing:' + field + ':' + repr(key))
             require(current[key] == previous, 'historical_review_changed:' + field + ':' + repr(key))
