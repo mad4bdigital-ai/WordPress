@@ -17,6 +17,19 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
       ],
       "review_rationale": "Exact reviewed extension of the disposable WordPress admin-page smoke to five newly registered company pages; preserves authenticated and unauthenticated checks, malformed input checks, nonce checks and zero outbound requests. Non-authorizing source evidence only; neither historical delivery hashes nor runtime/write/Owner release policies changed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
+      "prior_source_blob_sha": "ae5fb3221fe82ac7629c300e2194e31465912af7",
+      "source_blob_sha": "ec931c8bad1254a210a8642886232b66a76f5613",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/integration-pr415-pr416-pr420-pr421-contract.py"
+      ],
+      "review_rationale": "Exact successor review of the disposable WordPress admin-page smoke. The update extends the page census to Skills Operations and Readiness Scopes, verifies route/workspace inventory parity, and grants the company-operations capability only to the disposable administrator when absent, restoring the prior capability state at shutdown. The suite also checks malformed input, nonce protection, unauthorized direct-render denial and zero outbound HTTP. This remains CI-only and provides no live-site or Production acceptance."
     }
   ]
 }
