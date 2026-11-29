@@ -43,7 +43,7 @@ def main() -> int:
     except (OSError, subprocess.TimeoutExpired) as exc:
         print("APPROVAL_PLAN_ROUTE_EXECUTOR: " + str(exc), file=sys.stderr)
         return 2
-    if result.returncode != 0 or "APPROVAL_PLAN_ROUTE_PREFLIGHT_RUNTIME=PASS" not in result.stdout:
+    if result.returncode != 0 or "APPROVAL_PLAN_ROUTE_PREFLIGHT_RUNTIME: PASS" not in result.stdout:
         print(result.stdout[-2000:] + result.stderr[-2000:], file=sys.stderr)
         return 1
     print("APPROVAL_PLAN_ROUTE_WRAPPED_BEHAVIOR=PASS")

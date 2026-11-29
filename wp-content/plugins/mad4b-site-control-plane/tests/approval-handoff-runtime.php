@@ -243,3 +243,6 @@ foreach ($names as $surface => $inventory) {
     mad4b_handoff_assert(!in_array($decision_ability,$inventory,true),'Decision unexpectedly advertised by handoff on '.$surface);
 }
 mad4b_handoff_assert(!array_key_exists($decision_ability,$adapter->registered),'Handoff must not register a decision alias.');
+
+// Success receipt is emitted only after every fail-closed assertion above.
+echo "mad4b.approval-handoff.runtime.v1: PASS\n";
