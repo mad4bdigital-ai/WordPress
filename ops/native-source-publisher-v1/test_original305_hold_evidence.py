@@ -62,7 +62,7 @@ class HoldEvidence(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             base=Path(tmp);base.chmod(0o700);hold=base/'hold.json'
             with patch.object(s,'BASE',base),patch.object(s,'HOLD',hold),\
-                 patch.object(s,'BASE',RootOwnedFixture(base)),patch.object(s.os,'fchown'):,patch.object(s.time,'time',return_value=90):
+                 patch.object(s,'BASE',RootOwnedFixture(base)),patch.object(s.os,'fchown'),patch.object(s.time,'time',return_value=90):
                 s.sticky_hold('ISSUER_RESULT_INVALID',started=100,issuer_sha256='b'*64,registry_sha256='a'*64)
                 self.assertFalse(e.describe(hold.read_bytes(),'a'*64)['attempt_evidence']['clock_order_consistent'])
     def test_readback_drift_fails_closed(self):
