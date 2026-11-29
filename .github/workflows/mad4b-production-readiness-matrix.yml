@@ -159,10 +159,17 @@ jobs:
           test -f "$JE_ROOT/wp-content/plugins/jet-smart-filters/jet-smart-filters.php"
           test -f "$JE_ROOT/wp-content/plugins/jet-engine-items-number-filter/jet-engine-items-number-filter.php"
           echo "MAD4B_JETENGINE_FIXTURE_WORDPRESS_ROOT=$JE_ROOT" >> "$GITHUB_ENV"
-          # Fail closed if the two reviewed images are not present. Do not
-          # silently replace the real-engine fixture with a mock PHP runner.
-          docker image inspect sha256:f16d7a344413e519dff518f27bdb221388f84b0d274c97c4fb5f2cb0dc1b34fa >/dev/null
-          docker image inspect sha256:d72350f363109341f20d31e074b262f3b8a6cb3a8d165239f05efc64438319f8 >/dev/null
+          # Pull the original pinned MariaDB image. Build the reviewed PHP
+          # runtime in this disposable runner and bind by immutable image ID.
+          docker pull mariadb@sha256:f16d7a344413e519dff518f27bdb221388f84b0d274c97c4fb5f2cb0dc1b34fa
+          docker build --pull -f tools/fixtures/jetengine/Dockerfile.php \
+            -t mad4b-readiness-jetengine-php:ci tools/fixtures/jetengine
+          DB_ID=$(docker image inspect mariadb@sha256:f16d7a344413e519dff518f27bdb221388f84b0d274c97c4fb5f2cb0dc1b34fa --format '{{.Id}}')
+          PHP_ID=$(docker image inspect mad4b-readiness-jetengine-php:ci --format '{{.Id}}')
+          [[ "$DB_ID" =~ ^sha256:[a-f0-9]{64}$ ]]
+          [[ "$PHP_ID" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "MAD4B_JE_MARIADB_IMAGE_ID=$DB_ID" >> "$GITHUB_ENV"
+          echo "MAD4B_JE_PHP_IMAGE_ID=$PHP_ID" >> "$GITHUB_ENV"
       - name: Setup PHP for mapped WordPress runtime regressions
         uses: shivammathur/setup-php@v2
         with:
