@@ -106,5 +106,11 @@
       ],
       "release_critical_workflows_must_be_baseline_owned": true
     }
-  }
+  },
+  "reviewed_mixed_integration_prs": [
+    {
+      "branch": "fix/local-source-mcp-prepare-reconcile-20261124",
+      "pull_request": 1097
+    }
+  ]
 }

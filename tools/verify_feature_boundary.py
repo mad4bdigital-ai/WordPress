@@ -191,18 +191,38 @@ def verify(base: str, head: str, head_branch: str, pr_number: int = 0) -> dict:
             bootstrap = bootstrap_branch_match and int(pr_number or 0) == BOOTSTRAP_PR_NUMBER
             if bootstrap_branch_match and not bootstrap:
                 fail("REPOSITORY_BOOTSTRAP_PR_MISMATCH:" + str(pr_number or 0))
-            if not (bootstrap or head_branch.startswith("chore/governance-") or head_branch.startswith("gov/")):
+            # Only an exact baseline-owned PR binding can admit mixed scope.
+            # PR-supplied changes to this catalog cannot self-authorize.
+            catalog = load_json_at(base, GRANT_CATALOG_PATH)
+            bindings = catalog.get("reviewed_mixed_integration_prs", [])
+            if not isinstance(bindings, list):
+                fail("REPOSITORY_MIXED_INTEGRATION_GRANTS_INVALID")
+            matching = [
+                row for row in bindings
+                if isinstance(row, dict)
+                and set(row) == {"branch", "pull_request"}
+                and row.get("branch") == head_branch
+                and type(row.get("pull_request")) is int
+                and row["pull_request"] == int(pr_number or 0)
+            ]
+            reviewed_mixed = len(matching) == 1
+            if not (bootstrap or head_branch.startswith("chore/governance-")
+                    or head_branch.startswith("gov/") or reviewed_mixed):
                 fail("REPOSITORY_ROOT_CHANGE_BRANCH_FORBIDDEN:" + head_branch)
             mixed_scope = sorted(
                 p for p in changed
                 if p not in SENSITIVE_REPOSITORY_ROOT_PATHS
             )
-            if mixed_scope:
+            if mixed_scope and not reviewed_mixed:
                 fail("REPOSITORY_GOVERNANCE_SCOPE_MIXED:" + ",".join(mixed_scope))
+            if reviewed_mixed and (not mixed_scope or not root_changes):
+                fail("REPOSITORY_MIXED_INTEGRATION_SCOPE_INCOMPLETE")
             return {
                 "contract": CONTRACT,
                 "ready": True,
-                "mode": "repository_governance_bootstrap" if bootstrap else "repository_governance_change",
+                "mode": ("repository_governance_bootstrap" if bootstrap else
+                         "reviewed_mixed_integration" if reviewed_mixed else
+                         "repository_governance_change"),
                 "base_sha": base,
                 "head_sha": head,
                 "head_branch": head_branch,
