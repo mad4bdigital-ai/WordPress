@@ -558,6 +558,25 @@ WORDPRESS_RUNTIME_REGRESSIONS = frozenset((
     "wp-content/plugins/mad4b-site-control-plane/tests/runtime-firecrawl-unready-write-mount.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/runtime-local-oauth-chatgpt-http-smoke.php",
 ))
+# JetEngine real-engine fixtures are paired PHP payloads and reviewed shell
+# launchers. Never run a PHP payload directly: it requires a disposable WP
+# tree, a network-disabled Docker PHP image and a fresh MariaDB socket.
+JETENGINE_EXECUTOR_PAIRS = {
+    "glossary-store": "glossary-store",
+    "jetengine-definition": "jetengine-definition",
+    "jetengine-settings": "jetengine-settings",
+    "listing": "listing",
+    "query": "query",
+    "smart-filter": "smart-filter",
+}
+JE_TEST_ROOT = "wp-content/plugins/mad4b-site-control-plane/tests/"
+JE_PAIRED_TESTS = {
+    name: (JE_TEST_ROOT + "run-" + stem + "-executor-fixture.sh")
+    for stem in JETENGINE_EXECUTOR_PAIRS
+    for name in (JE_TEST_ROOT + stem + "-executor-fixture.php",
+                 JE_TEST_ROOT + "run-" + stem + "-executor-fixture.sh")
+}
+
 WP_CLI_PHAR = "/tmp/wp-cli.phar"
 WP_SANDBOX = "/tmp/mad4b-readiness-wordpress"
 
@@ -624,6 +643,24 @@ def command_for(test):
             test.startswith("wp-content/plugins/mad4b-site-control-plane/tests/")) and
            ".." not in Path(test).parts and path.is_file(),
            "Untrusted or absent regression-test path " + test)
+    if test in JE_PAIRED_TESTS:
+        launcher = ROOT / JE_PAIRED_TESTS[test]
+        ensure(not path.is_symlink() and launcher.is_file() and not launcher.is_symlink(),
+               "Untrusted JetEngine fixture or launcher")
+        source = os.environ.get("MAD4B_JETENGINE_FIXTURE_WORDPRESS_ROOT", "")
+        ensure(source and Path(source).is_absolute(), "JetEngine isolated source root not configured")
+        core = Path(source).resolve()
+        ensure(core.is_dir() and (core / "wp-settings.php").is_file()
+               and (core / "wp-admin").is_dir() and (core / "wp-includes").is_dir(),
+               "JetEngine fixture WordPress core missing")
+        for plugin in ("jet-engine",):
+            ensure((core / "wp-content/plugins" / plugin).is_dir(),
+                   "JetEngine isolated fixture plugin missing")
+        if "smart-filter" in test:
+            for plugin in ("jet-smart-filters", "jet-engine-items-number-filter"):
+                ensure((core / "wp-content/plugins" / plugin).is_dir(),
+                       "Smart Filter isolated fixture plugin missing")
+        return ["bash", str(launcher), str(core)]
     if test in HOST_ROOT_HERMETIC_REGRESSIONS:
         ensure(not path.is_symlink(), "Privileged hermetic test symlink denied")
         if path.suffix == ".php":
@@ -748,6 +785,13 @@ def run_tests(impact, head, timeout):
             ok = result.returncode == 0
             if name in WORDPRESS_RUNTIME_REGRESSIONS:
                 ok = ok and trusted_wordpress_readback(name, result.stdout)
+            if name in JE_PAIRED_TESTS:
+                # Require the terminal receipt emitted only after original
+                # Docker fixture assertions and isolation cleanup.
+                ok = ok and ("FIXTURE_ONLY_NO_LIVE_DATA" in result.stdout
+                             or (name.endswith("jetengine-settings-executor-fixture.php")
+                                 or "run-jetengine-settings-executor-fixture.sh" in name)
+                             and "INTERNAL=13 CASES=19" in result.stdout)
             if name in STANDALONE_PHP_REGRESSIONS or name in STANDALONE_JS_REGRESSIONS:
                 # Require positive assertions, never accept exit(0) or lint-only
                 # output. Existing original contracts also print N test cases
