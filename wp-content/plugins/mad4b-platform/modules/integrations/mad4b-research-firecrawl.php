@@ -10,7 +10,20 @@ final class MAD4B_Research_Firecrawl_Bridge {
     const STATUS = 'mad4b/research-firecrawl-status';
     const PREVIEW = 'mad4b/research-firecrawl-preview';
     const CONTRACT = 'mad4b.research.firecrawl.preview.v1';
-    const TARGET = 'http://gateway:8080';
+    const TARGET = 'http://gateway:8080'; // Existing Docker-only fallback.
+
+    /** Explicitly configured remote provider endpoint; never infer it from a request. */
+    private static function target() {
+        if ( ! defined( 'MAD4B_FIRECRAWL_PROVIDER_ENDPOINT' ) ) { return self::TARGET; }
+        $raw = constant( 'MAD4B_FIRECRAWL_PROVIDER_ENDPOINT' );
+        if ( ! is_string( $raw ) || '' === $raw || $raw !== trim( $raw ) ) { return ''; }
+        $parts = wp_parse_url( $raw );
+        if ( ! is_array( $parts ) || 'https' !== ( $parts['scheme'] ?? '' )
+            || empty( $parts['host'] ) || isset( $parts['user'] ) || isset( $parts['pass'] )
+            || isset( $parts['query'] ) || isset( $parts['fragment'] )
+            || ( isset( $parts['path'] ) && '/' !== $parts['path'] && '' !== $parts['path'] ) || isset( $parts['port'] ) ) { return ''; }
+        return rtrim( $raw, '/' );
+    }
     const DEFAULT_SECRET = '/run/mad4b-local-vault/firecrawl-control-plane/consumer.credential';
     private static $transport_scope = '';
 
@@ -69,13 +82,13 @@ final class MAD4B_Research_Firecrawl_Bridge {
 
     /** Allow only the request currently being emitted by this verified Ability. */
     public static function transport_permitted( $url, $args ) {
-        if ( '' === self::$transport_scope || ! self::permitted() || ! is_array( $args ) ) { return false; }
+        if ( '' === self::target() || '' === self::$transport_scope || ! self::permitted() || ! is_array( $args ) ) { return false; }
         $method = strtoupper( (string) ( $args['method'] ?? 'GET' ) );
         if ( isset( $args['redirection'] ) && (int) $args['redirection'] !== 0 ) { return false; }
         if ( 'health' === self::$transport_scope ) {
-            return 'GET' === $method && self::TARGET . '/__healthcheck' === $url;
+            return 'GET' === $method && self::target() . '/__healthcheck' === $url;
         }
-        if ( 'scrape' !== self::$transport_scope || 'POST' !== $method || self::TARGET . '/v1/scrape' !== $url ) { return false; }
+        if ( 'scrape' !== self::$transport_scope || 'POST' !== $method || self::target() . '/v1/scrape' !== $url ) { return false; }
         $headers = isset( $args['headers'] ) && is_array( $args['headers'] ) ? $args['headers'] : array();
         $type = isset( $headers['Content-Type'] ) ? strtolower( trim( (string) $headers['Content-Type'] ) ) : '';
         $auth = isset( $headers['Authorization'] ) ? (string) $headers['Authorization'] : '';
@@ -136,7 +149,7 @@ final class MAD4B_Research_Firecrawl_Bridge {
         if ( $ready ) {
             self::$transport_scope = 'health';
             try {
-                $response = wp_remote_get( self::TARGET . '/__healthcheck', array(
+                $response = wp_remote_get( self::target() . '/__healthcheck', array(
                     'timeout' => 4, 'redirection' => 0, 'reject_unsafe_urls' => false,
                 ) );
             } finally { self::$transport_scope = ''; }
@@ -163,7 +176,7 @@ final class MAD4B_Research_Firecrawl_Bridge {
         }
         self::$transport_scope = 'scrape';
         try {
-            $response = wp_remote_post( self::TARGET . '/v1/scrape', array(
+            $response = wp_remote_post( self::target() . '/v1/scrape', array(
                 'timeout' => 18,
                 'redirection' => 0,
                 'reject_unsafe_urls' => false,
@@ -194,7 +207,7 @@ final class MAD4B_Research_Firecrawl_Bridge {
         if ( false === $credentials ) { return self::error( 'not_configured' ); }
         self::$transport_scope = 'scrape';
         try {
-            $response = wp_remote_post( self::TARGET . '/v1/scrape', array(
+            $response = wp_remote_post( self::target() . '/v1/scrape', array(
             'timeout' => 25,
             'redirection' => 0,
             // The outbound destination is a fixed, internal service URL; caller cannot change it.
