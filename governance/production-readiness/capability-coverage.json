@@ -27398,6 +27398,86 @@
       "review_rationale": "Exact current deferred admin report PHP source is inspected by the modified integrated runtime regression entrypoint for administrator capability, POST method, nonce rejection, and dispatch to read-only report measurement. This is static guard evidence plus existing isolated PHP fixtures, not a live WordPress access test, remote authorization, or Production release certification.",
       "coverage_reuse_rationale": "Existing admin, browser and security controls apply to the report endpoint; no new authority or deployment permission is granted.",
       "execution_note": "CI-only source guard assertions; live permission, browser and deployment behavior remain independently unverified."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-semantic-identity.php",
+      "source_blob_sha": "c68fc804a9717432a4a4abc1232ba44fa7c9d4ea",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-readiness-regression.py"
+      ],
+      "owner_role": "MAD4B native-resource source reviewer — hermetic projection evidence only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current native-resource source is loaded by the resource identity hermetic PHP regression, executed through the changed Python readiness entrypoint. It checks semantic and dependency identity, normalization, reference review, and denial of unsafe or ambiguous mappings. This is local synthetic evidence only, not an authorization to map live identifiers, write remote resources, or promote Production.",
+      "coverage_reuse_rationale": "Existing platform, governance and security controls apply to native resource identity projections. No new authority or Production permission is granted.",
+      "execution_note": "Hermetic resource identity regression PASS on isolated PHP 8.5 fixture; no WordPress bootstrap, database write, or live remote site was involved."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-dependency-identity.php",
+      "source_blob_sha": "9112722c4ca13ec6125027fc77431f7534f6e822",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-readiness-regression.py"
+      ],
+      "owner_role": "MAD4B native-resource source reviewer — hermetic projection evidence only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current native-resource source is loaded by the resource identity hermetic PHP regression, executed through the changed Python readiness entrypoint. It checks semantic and dependency identity, normalization, reference review, and denial of unsafe or ambiguous mappings. This is local synthetic evidence only, not an authorization to map live identifiers, write remote resources, or promote Production.",
+      "coverage_reuse_rationale": "Existing platform, governance and security controls apply to native resource identity projections. No new authority or Production permission is granted.",
+      "execution_note": "Hermetic resource identity regression PASS on isolated PHP 8.5 fixture; no WordPress bootstrap, database write, or live remote site was involved."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-definition-normalization.php",
+      "source_blob_sha": "ce21c6cec7f622268768536b18518d1111f7895e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-readiness-regression.py"
+      ],
+      "owner_role": "MAD4B native-resource source reviewer — hermetic projection evidence only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current native-resource source is loaded by the resource identity hermetic PHP regression, executed through the changed Python readiness entrypoint. It checks semantic and dependency identity, normalization, reference review, and denial of unsafe or ambiguous mappings. This is local synthetic evidence only, not an authorization to map live identifiers, write remote resources, or promote Production.",
+      "coverage_reuse_rationale": "Existing platform, governance and security controls apply to native resource identity projections. No new authority or Production permission is granted.",
+      "execution_note": "Hermetic resource identity regression PASS on isolated PHP 8.5 fixture; no WordPress bootstrap, database write, or live remote site was involved."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-resource-reference-review.php",
+      "source_blob_sha": "2a26ffc00658f26e3fc895c43f9a4f8dfd8d515e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-readiness-regression.py"
+      ],
+      "owner_role": "MAD4B native-resource source reviewer — hermetic projection evidence only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact current native-resource source is loaded by the resource identity hermetic PHP regression, executed through the changed Python readiness entrypoint. It checks semantic and dependency identity, normalization, reference review, and denial of unsafe or ambiguous mappings. This is local synthetic evidence only, not an authorization to map live identifiers, write remote resources, or promote Production.",
+      "coverage_reuse_rationale": "Existing platform, governance and security controls apply to native resource identity projections. No new authority or Production permission is granted.",
+      "execution_note": "Hermetic resource identity regression PASS on isolated PHP 8.5 fixture; no WordPress bootstrap, database write, or live remote site was involved."
     }
   ],
   "code_change_rules": {
