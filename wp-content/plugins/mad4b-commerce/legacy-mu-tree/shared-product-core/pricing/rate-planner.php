@@ -303,6 +303,21 @@ final class MAD4B_Rate_Planner {
              'cost'=>$valid?get_post_meta($rate,'base_amount',true):null,
              'currency'=>$valid?get_post_meta($rate,'currency',true):null];
        }
+       // Rechecks must observe changes in source cost amounts and status,
+       // even when the stage assignment itself has not changed.
+       $sourceEvidence=[];
+       foreach((array)($stageReview['stages']??[]) as $stage){
+          $rate=(int)($stage['cost_rate_id']??0);
+          $sourceEvidence[]=['stage_key'=>$stage['key']??'',
+             'rate_id'=>$rate,
+             'status'=>$rate?get_post_status($rate):null,
+             'kind'=>$rate?get_post_meta($rate,'mad4b_rate_price_kind_v1',true):null,
+             'unit'=>$rate?get_post_meta($rate,'prop_price_unit',true):null,
+             'amount'=>$rate?get_post_meta($rate,'base_amount',true):null,
+             'currency'=>$rate?get_post_meta($rate,'currency',true):null,
+             'stop_sale'=>$rate?get_post_meta($rate,'stop_sale',true):null];
+       }
+       $c['package_stage_review']['cost_source_digest']=hash('sha256',wp_json_encode($sourceEvidence));
        $c['package_stage_review']['cost_coverage']=self::componentCostCoverage($coverageRows);
        $c['package_stage_review']['cost_coverage']['basis']='verified_per_stay_cost_reference_only';
        $c['package_stage_review']['partial_cost_price_preview']=self::partialCostPricePreview($c['package_stage_review']['cost_coverage']);
