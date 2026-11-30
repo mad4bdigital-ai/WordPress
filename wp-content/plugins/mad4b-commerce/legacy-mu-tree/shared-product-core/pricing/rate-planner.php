@@ -311,7 +311,7 @@ final class MAD4B_Rate_Planner {
           // Only an explicitly typed, verified cost may enter a subtotal.
           // Supported hotel units are normalized to stage nights and two adults.
           // Other component types remain missing until composed by their provider.
-          $valid=$rate>0&&get_post_type($rate)==='property-rates'&&
+          $valid=(string)($stage['kind']??'')==='hotel'&&$rate>0&&get_post_type($rate)==='property-rates'&&
              get_post_status($rate)==='publish'&&
              (string)get_post_meta($rate,'mad4b_rate_price_kind_v1',true)==='cost'&&
              in_array((string)get_post_meta($rate,'prop_price_unit',true),['per_stay','per_room_night','per_person_night','per_person'],true)&&
