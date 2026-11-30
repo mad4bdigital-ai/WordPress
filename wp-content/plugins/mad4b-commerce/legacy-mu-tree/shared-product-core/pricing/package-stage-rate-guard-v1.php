@@ -167,7 +167,7 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
         $value=sanitize_text_field(wp_unslash((string)$_POST['mad4b_is_accommodation_v1']));
         if(in_array($value,['true','false'],true))update_term_meta($termId,'mad4b_is_accommodation_v1',$value);
     }
-    /** Explicit property-type accommodation flag; legacy hotel/resort terms remain compatible. */
+    /** Only an explicitly enabled property type qualifies for accommodation. */
     public static function accommodationTypeEnabled(int $termId,string $slug):bool {
         $flag=get_term_meta($termId,'mad4b_is_accommodation_v1',true);
         return $flag==='true'||$flag==='1'||$flag===1||$flag===true;

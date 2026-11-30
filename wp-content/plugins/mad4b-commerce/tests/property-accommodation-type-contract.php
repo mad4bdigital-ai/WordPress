@@ -3,6 +3,7 @@
 define('ABSPATH',__DIR__);
 class WP_Term {public function __construct(public int $term_id,public string $slug){}}
 $GLOBALS['term_flags']=[];
+$GLOBALS['jet_test']=null;
 function get_term_meta($id,$key,$single){return $GLOBALS['term_flags'][$id]??'';}
 function wp_get_object_terms($id,$taxonomy,$args){return $GLOBALS['property_terms'][$id]??[];}
 function is_wp_error($value){return false;}
@@ -17,6 +18,10 @@ check($c::accommodationTypeEnabled(3,'restaurant'),true,'explicit opt in');
 $GLOBALS['term_flags'][1]='false';
 check($c::accommodationTypeEnabled(1,'hotel'),false,'explicit opt out');
 check($c::accommodationBooleanOptions(),['true'=>'True','false'=>'False'],'boolean fallback options');
+$GLOBALS['term_flags'][4]='1';
+check($c::accommodationTypeEnabled(4,'eco-lodge'),true,'legacy numeric true');
+$GLOBALS['term_flags'][5]='0';
+check($c::accommodationTypeEnabled(5,'houseboat'),false,'legacy numeric false');
 class TestGlossaryData {public array $items=[];public function get_items(){return $this->items;}}
 function jet_engine(){return $GLOBALS['jet_test'];}
 function maybe_unserialize($value){return $value;}
