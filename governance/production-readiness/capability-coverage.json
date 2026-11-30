@@ -27812,6 +27812,25 @@
       "regression_tests": [
         "tests/test_ci_whitespace_only_media_source_20261116.py"
       ]
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "71e66bd88f6fc951ac64497e62fe41193a819d2d",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "Repository source-diff technical review only; no owner approval or deployment authorization",
+      "review_rationale": "Exact Git blob compared against integration base: only adds require of installation-scoped Firecrawl enrollment client and plugins_loaded boot. Ed25519 installation proof, admin-only enrollment/claim/scrape, encrypted secrets, HTTPS-only provider and scoped Bearer are covered by executable WordPress client tests; external site proof, reviewer approval, Production deployment and external HTTPS E2E remain independently gated.",
+      "control_ids": [
+        "SECURITY-01",
+        "PLATFORM-01",
+        "PROVIDERS-02",
+        "GOVERNANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/firecrawl-enrollment-client.php",
+        "tests/firecrawl-unregistered-site-status-test.php"
+      ]
     }
   ],
   "code_change_rules": {
