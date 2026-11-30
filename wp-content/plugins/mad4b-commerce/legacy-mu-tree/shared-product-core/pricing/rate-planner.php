@@ -53,11 +53,16 @@ final class MAD4B_Rate_Planner {
      !is_callable(['MAD4B_Company_Global_Profit_V1','preview'])){
    $result['status']='profit_provider_missing';return $result;
   }
-  $minor=(int)round((float)$subtotal*100);
+  $parts=explode('.',$subtotal,2);
+  if(strlen($parts[0])>7){$result['status']='cost_out_of_range';return $result;}
+  $minor=(int)$parts[0]*100+(int)$parts[1];
   if($minor<1||$minor>1000000000){$result['status']='cost_out_of_range';return $result;}
   $quote=MAD4B_Company_Global_Profit_V1::preview($minor,$currency);
   if(is_wp_error($quote)){$result['status']=$quote->get_error_code();return $result;}
+  $selling=$quote['indicative_selling_price_minor']??null;
+  if(!is_int($selling)||$selling<1){$result['status']='profit_preview_amount_missing';return $result;}
   $result['status']='estimated_from_known_costs';
+  $result['amount']=number_format($selling/100,2,'.','');
   $result['currency']=$currency;
   $result['company_profit_preview']=$quote;
   $result['partial']=empty($coverage['complete']);
