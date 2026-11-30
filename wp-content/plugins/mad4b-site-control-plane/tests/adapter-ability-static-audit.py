@@ -4,6 +4,7 @@ Does not grant authorization or claim runtime registration completeness.
 """
 import json
 import re
+import sys
 from pathlib import Path
 root = Path(__file__).resolve().parents[1] / 'includes' / 'adapters'
 rows = []
@@ -26,4 +27,8 @@ for path in sorted(root.glob('*.php')):
         inventory = re.split(r'\b(?:public|protected|private)\s+(?:static\s+)?function\s+', remainder, maxsplit=1)[0]
         missing = sorted(name for name in literal if not re.search(r"['\"]" + re.escape(name) + r"['\"]", inventory))
         rows.append({'file':path.name,'class':match.group(1),'parent':match.group(2),'literal_registered':len(literal),'not_visible_in_local_inventory':missing,'status':'REVIEW_DYNAMIC_OR_MISSING' if missing else 'LITERAL_PARITY_CANDIDATE'})
+strict = '--strict' in sys.argv
 print(json.dumps({'contract':'mad4b.adapter-ability-source-audit.v2','scope':'per-class static advisory, not runtime proof','adapters':len(rows),'review_candidates':sum(r['status']!='LITERAL_PARITY_CANDIDATE' for r in rows),'results':rows},indent=2))
+
+if strict and any(row['status'] != 'LITERAL_PARITY_CANDIDATE' for row in rows):
+    sys.exit('FAIL: literal ability declarations require inventory review')

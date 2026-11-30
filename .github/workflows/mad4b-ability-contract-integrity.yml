@@ -25,7 +25,7 @@ jobs:
         run: php wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php
       - name: Audit literal ability inventory across adapter classes (advisory)
         run: |
-          python3 wp-content/plugins/mad4b-site-control-plane/tests/adapter-ability-static-audit.py > adapter-ability-audit.json
+          python3 wp-content/plugins/mad4b-site-control-plane/tests/adapter-ability-static-audit.py --strict > adapter-ability-audit.json
           python3 - <<'PYCODE'
           import json
           report = json.load(open('adapter-ability-audit.json'))
