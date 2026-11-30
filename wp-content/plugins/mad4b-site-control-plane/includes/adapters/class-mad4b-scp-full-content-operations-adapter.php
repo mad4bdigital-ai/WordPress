@@ -121,6 +121,24 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		), array( 'post_id', 'expected_modified_gmt' ) ), 'content', false, true, false );
 		$this->add_ability( 'mad4b/content-set-meta', 'Set Post Meta', 'content_set_meta', array( $this, 'can_edit_post' ), $this->meta_write_schema( true ), 'content', false, true, true, 'single_key', array('id_parameter'=>'post_id','key_parameter'=>'key'), array('effect'=>'set','value_parameter'=>'value','expected_value_sha256_parameter'=>'expected_sha256','existence_parameter'=>'expected_exists','create_parameter'=>null,'hash_contract'=>'sha256_wp_json_encode_value') );
 		$this->add_ability( 'mad4b/content-delete-meta', 'Delete Post Meta', 'content_delete_meta', array( $this, 'can_edit_post' ), $this->meta_write_schema( false ), 'content', false, true, true, 'single_key', array('id_parameter'=>'post_id','key_parameter'=>'key'), array('effect'=>'delete','value_parameter'=>null,'expected_value_sha256_parameter'=>'expected_sha256','existence_parameter'=>'expected_exists','create_parameter'=>null,'hash_contract'=>'sha256_wp_json_encode_value') );
+		foreach ( array( 'get' => 'Read', 'list' => 'List', 'set' => 'Set', 'delete' => 'Delete' ) as $operation => $label ) {
+			$properties = array( 'taxonomy' => $this->slug_schema(), 'term_id' => array( 'type' => 'integer', 'minimum' => 1 ) );
+			$required = array( 'taxonomy', 'term_id' );
+			if ( 'list' === $operation ) {
+				$properties['limit'] = array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 300, 'default' => 100 );
+			} else {
+				$properties['key'] = $this->meta_key_schema();
+				$required[] = 'key';
+			}
+			if ( in_array( $operation, array( 'set', 'delete' ), true ) ) {
+				$properties['expected_sha256'] = $this->sha_schema();
+				$properties['expected_exists'] = array( 'type' => 'boolean' );
+				$required = array_merge( $required, array( 'expected_sha256', 'expected_exists' ) );
+				if ( 'set' === $operation ) { $properties['value'] = $this->json_value_schema(); $required[] = 'value'; }
+			}
+			$write = in_array( $operation, array( 'set', 'delete' ), true );
+			$this->add_ability( 'mad4b/taxonomy-' . $operation . '-term-meta', $label . ' Term Meta', 'taxonomy_' . $operation . '_term_meta', array( $this, 'can_manage_term' ), $this->schema( $properties, $required ), 'content', ! $write, $write, true );
+		}
 		$this->add_ability( 'mad4b/taxonomy-update-term', 'Update Taxonomy Term', 'taxonomy_update_term', array( $this, 'can_manage_term' ), $this->schema( array(
 			'taxonomy' => $this->slug_schema(),
 			'term_id' => array( 'type' => 'integer', 'minimum' => 1 ),
@@ -267,6 +285,61 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			if ( count( $items ) >= $limit ) break;
 		}
 		return array( 'post_id' => $id, 'meta' => $items, 'count' => count( $items ), 'omitted_protected_or_sensitive' => $omitted );
+	}
+
+	private function term_meta_state( $input, $write = false ) {
+		$taxonomy = sanitize_key( (string) $input['taxonomy'] );
+		$id = absint( $input['term_id'] );
+		$term = taxonomy_exists( $taxonomy ) ? get_term( $id, $taxonomy ) : null;
+		if ( ! $term || is_wp_error( $term ) ) return new WP_Error( 'mad4b_term_missing', 'Term is missing from the requested taxonomy.' );
+		$key = $this->validate_meta_key( $input['key'], $id, $write );
+		if ( is_wp_error( $key ) ) return $key;
+		$values = get_term_meta( $id, $key, false );
+		$exists = metadata_exists( 'term', $id, $key );
+		if ( count( $values ) > 1 ) return new WP_Error( 'mad4b_term_meta_multivalue', 'Multiple metadata rows require a dedicated row-aware operation.' );
+		$value = $exists ? get_term_meta( $id, $key, true ) : null;
+		return array( 'taxonomy' => $taxonomy, 'term_id' => $id, 'key' => $key, 'exists' => $exists, 'value' => $value, 'sha256' => hash( 'sha256', wp_json_encode( $value ) ) );
+	}
+	public function taxonomy_get_term_meta( $input ) { return $this->term_meta_state( $input ); }
+	public function taxonomy_list_term_meta( $input ) {
+		$taxonomy = sanitize_key( (string) $input['taxonomy'] );
+		$id = absint( $input['term_id'] );
+		$term = taxonomy_exists( $taxonomy ) ? get_term( $id, $taxonomy ) : null;
+		if ( ! $term || is_wp_error( $term ) ) return new WP_Error( 'mad4b_term_missing', 'Term is missing from the requested taxonomy.' );
+		$limit = isset( $input['limit'] ) ? max( 1, min( 300, absint( $input['limit'] ) ) ) : 100;
+		$items = array();
+		foreach ( array_keys( (array) get_term_meta( $id ) ) as $key ) {
+			if ( count( $items ) >= $limit ) break;
+			$state = $this->term_meta_state( array( 'taxonomy' => $taxonomy, 'term_id' => $id, 'key' => $key ) );
+			if ( ! is_wp_error( $state ) ) $items[] = $state;
+		}
+		return array( 'taxonomy' => $taxonomy, 'term_id' => $id, 'meta' => $items, 'count' => count( $items ) );
+	}
+	private function check_term_meta_expected( $input ) {
+		$state = $this->term_meta_state( $input, true );
+		if ( is_wp_error( $state ) ) return $state;
+		if ( $state['exists'] !== (bool) $input['expected_exists'] || ! hash_equals( $state['sha256'], strtolower( (string) $input['expected_sha256'] ) ) ) return new WP_Error( 'mad4b_term_meta_state_drift', 'Term metadata changed since it was read.', array( 'current_sha256' => $state['sha256'], 'current_exists' => $state['exists'] ) );
+		return $state;
+	}
+	public function taxonomy_set_term_meta( $input ) {
+		$before = $this->check_term_meta_expected( $input );
+		if ( is_wp_error( $before ) ) return $before;
+		$result = update_term_meta( $before['term_id'], $before['key'], $input['value'] );
+		if ( is_wp_error( $result ) ) return $result;
+		if ( false === $result && ( ! $before['exists'] || $before['value'] !== $input['value'] ) ) return new WP_Error( 'mad4b_term_meta_update_failed', 'Unable to update term metadata.' );
+		$after = $this->term_meta_state( $input );
+		if ( is_wp_error( $after ) ) return $after;
+		if ( ! $after['exists'] ) return new WP_Error( 'mad4b_term_meta_update_failed', 'Term metadata missing after update.' );
+		return $after;
+	}
+	public function taxonomy_delete_term_meta( $input ) {
+		$before = $this->check_term_meta_expected( $input );
+		if ( is_wp_error( $before ) ) return $before;
+		if ( $before['exists'] && ! delete_term_meta( $before['term_id'], $before['key'] ) ) return new WP_Error( 'mad4b_term_meta_delete_failed', 'Unable to delete term metadata.' );
+		$after = $this->term_meta_state( $input );
+		if ( is_wp_error( $after ) ) return $after;
+		if ( $after['exists'] ) return new WP_Error( 'mad4b_term_meta_delete_failed', 'Term metadata still exists after deletion.' );
+		return $after;
 	}
 
 	public function taxonomy_get_term( $input ) {
