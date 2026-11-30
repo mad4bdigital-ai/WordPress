@@ -1,0 +1,37 @@
+<?php
+/** Standalone regression checks for nonbinding supplier cost estimates. */
+define('ABSPATH', __DIR__);
+function add_action(...$args): void {}
+function add_filter(...$args): void {}
+require dirname(__DIR__).'/legacy-mu-tree/shared-product-core/pricing/rate-planner.php';
+function verify($condition, string $message): void {
+    if (!$condition) {fwrite(STDERR, "FAIL: $message\n");exit(1);}
+}
+$cases = [
+    ['10.50','per_stay',3,'10.50'],
+    ['10.50','per_room_night',3,'31.50'],
+    ['10.50','per_person_night',3,'63.00'],
+    ['10.50','per_person',3,'21.00'],
+    ['10.50','per_cabin_night',3,null],
+    ['10.50','unknown',3,null],
+    ['10.50','per_room_night',0,null],
+    ['10000000','per_stay',3,null],
+];
+foreach ($cases as [$amount,$unit,$nights,$expected])
+    verify(MAD4B_Rate_Planner::stageStayCost($amount,$unit,$nights)===$expected,"stay cost $unit/$nights");
+$partial=MAD4B_Rate_Planner::componentCostCoverage([
+    ['key'=>'hotel','cost'=>'63.00','currency'=>'USD'],
+    ['key'=>'transport','cost'=>null,'currency'=>null],
+]);
+verify($partial['status']==='partial_costs' && $partial['known_cost_subtotal']==='63.00' && !$partial['checkout_ready'],'partial costs');
+$mixed=MAD4B_Rate_Planner::componentCostCoverage([
+    ['cost'=>'10.00','currency'=>'USD'],['cost'=>'20.00','currency'=>'EUR'],
+]);
+verify($mixed['status']==='mixed_currencies' && $mixed['known_cost_subtotal']===null,'mixed currencies');
+$overflow=MAD4B_Rate_Planner::componentCostCoverage([
+    ['cost'=>'9999999.99','currency'=>'USD'],['cost'=>'0.02','currency'=>'USD'],
+]);
+verify($overflow['status']==='cost_out_of_range' && !$overflow['complete'],'overflow');
+$complete=MAD4B_Rate_Planner::componentCostCoverage([['cost'=>'10.00','currency'=>'USD']]);
+verify($complete['complete'] && $complete['display_estimate_only'] && !$complete['checkout_ready'],'no implied approval');
+echo "rate planner cost coverage contract PASS\n";
