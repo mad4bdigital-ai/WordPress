@@ -24,6 +24,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - name: Compile Python modules
         run: python3 -m compileall -q ops/vps-wpcli-site-scheduler
       - name: Run hermetic regression suite
