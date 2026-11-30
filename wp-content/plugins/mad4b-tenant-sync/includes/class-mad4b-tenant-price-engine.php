@@ -20,6 +20,33 @@ final class MAD4B_Tenant_Price_Engine {
     private static function ceildiv($a,$b) {
         return intdiv($a,$b)+(($a%$b)>0?1:0);
     }
+    /** Non-binding source-cost estimate; deliberately does not grant sharing or checkout. */
+    public static function estimate($offer,$policy,$tenant_site_uuid,$fx=null) {
+        if(!is_array($offer)||!is_array($policy)) return self::error('invalid_contract');
+        if(!preg_match('/^[a-f0-9-]{36}$/D',(string)$tenant_site_uuid)) return self::error('invalid_tenant_identity');
+        if(($offer['price_basis']??'')!=='supplier_cost') return self::error('supplier_cost_required');
+        if(($offer['source_backed']??false)!==true) return self::error('source_evidence_required');
+        if(($offer['stop_sale']??true)!==false) return self::error('source_stop_sale');
+        // Only a local, temporary calculation adapter: the existing preview
+        // contract remains strict for actual cross-tenant shared offers.
+        $hypothetical=$offer;
+        $hypothetical['share_state']='approved';
+        $hypothetical['allowed_tenants']=[$tenant_site_uuid];
+        $r=self::preview($hypothetical,$policy,$tenant_site_uuid,$fx);
+        if(($r['status']??'')!=='preview_only') return $r;
+        $r['contract']='mad4b.tenant-price-estimate.v1';
+        $r['status']='estimated_unconfirmed';
+        $r['source_approval_status']='unapproved';
+        $r['share_authorized']=false;
+        $r['customer_estimate_allowed']=true;
+        $r['confirmed_quote_authorized']=false;
+        $r['checkout_authorized']=false;
+        $r['source_cost_verified']=false;
+        $r['estimated_gross_profit_minor']=null;
+        $r['effective_gross_margin_basis_points']=null;
+        $r['simulation_approval_ephemeral']=true;
+        return $r;
+    }
     public static function preview($offer,$policy,$tenant_site_uuid,$fx=null) {
         if (!is_array($offer)||!is_array($policy)) return self::error('invalid_contract');
         if (!preg_match('/^[a-f0-9-]{36}$/D',(string)$tenant_site_uuid)) return self::error('invalid_tenant_identity');
