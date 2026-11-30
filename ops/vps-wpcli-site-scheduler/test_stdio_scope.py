@@ -45,6 +45,17 @@ class ScopeTests(unittest.TestCase):
                 with patch.dict(os.environ, {"MAD4B_HOST_ID": "other-host"}):
                     with self.assertRaisesRegex(RuntimeError, "CENTRAL_BINDING_NOT_UNIQUE"):
                         scope.enrolled_central_binding(path=registry, environment="production")
+                # A second enrolled site must never be selected arbitrarily.
+                second = dict(BINDING, site_id="site-b", provider_locator="php-" + "b" * 20)
+                registry.write_text(json.dumps({
+                    "contract": "mad4b.dynamic-infrastructure-site-binding.registry.v1",
+                    "site_bindings": [BINDING, second],
+                }))
+                with patch.dict(os.environ, {"MAD4B_COMPANY_ID": "",
+                                             "MAD4B_SITE_ID": "",
+                                             "MAD4B_HOST_ID": ""}):
+                    with self.assertRaisesRegex(RuntimeError, "CENTRAL_BINDING_NOT_UNIQUE"):
+                        scope.enrolled_central_binding(path=registry, environment="production")
 
     def test_live_target_uses_bound_wp_root(self):
         calls = []
