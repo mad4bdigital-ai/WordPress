@@ -16,7 +16,7 @@ mkdir "$t/wp/wp-content" "$t/wp/wp-content/themes" "$t/wp/wp-content/plugins"
 cp -r "$s/wp-admin" "$s/wp-includes" "$t/wp/"
 cp "$s/wp-settings.php" "$t/wp/"
 cp "$p/wordpress-runtime-fixture.php" "$t/wp/test.php"
-cp -r "$2/wp-content/plugins/mad4b-content-creation-control" "$t/wp/wp-content/plugins/"
+git -C "$2" archive HEAD wp-content/plugins/mad4b-site-control-plane wp-content/plugins/mad4b-company-portfolio-manager wp-content/plugins/mad4b-content-creation-control | tar -x -C "$t/wp"
 
 chmod -R a+rX "$t/wp"
 docker run -d --name "$name" --rm --pull=never --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user mysql --pids-limit=80 --memory=512m --cpus=.5 --tmpfs /tmp:rw,nosuid,nodev,size=350m,mode=1777 --mount type=bind,source="$t/socket",target=/fixture-socket --entrypoint /bin/bash sha256:f16d7a344413e519dff518f27bdb221388f84b0d274c97c4fb5f2cb0dc1b34fa -euc 'mkdir /tmp/fixture; mariadb-install-db --datadir=/tmp/fixture --auth-root-authentication-method=normal --skip-test-db >/tmp/install.log 2>&1; exec mariadbd --datadir=/tmp/fixture --skip-networking --socket=/fixture-socket/db.sock --pid-file=/tmp/fixture.pid --innodb-buffer-pool-size=64M --innodb-log-file-size=32M --max-connections=4 --log-error=/tmp/server.log' >/dev/null

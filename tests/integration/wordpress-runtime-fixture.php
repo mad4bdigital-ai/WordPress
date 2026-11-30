@@ -33,6 +33,10 @@ update_option('siteurl','http://fixture.invalid');
 update_option('home','http://fixture.invalid');
 
 
+require ABSPATH.'wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php';
+check(defined('MAD4B_SCP_VERSION'),'Core bootstrap reached');
+require ABSPATH.'wp-content/plugins/mad4b-company-portfolio-manager/mad4b-company-portfolio-manager.php';
+check(class_exists('MAD4B_Company_Portfolio_Manager_V1',false),'Company Manager bootstrap reached');
 require ABSPATH.'wp-content/plugins/mad4b-content-creation-control/mad4b-content-creation-control.php';
 check(wp_get_environment_type()==='production','actual WordPress production environment');
 check(class_exists('MAD4B_Editorial_Featured_Image_Gate',false),'editorial module loaded');
@@ -41,3 +45,20 @@ check(class_exists('MAD4B_Content_Creation_Control_Bridge',false),'content bridg
 check(has_action('plugins_loaded',array('MAD4B_Content_Creation_Control_Bridge','boot'))!==false,'bridge boot hook registered');
 check(class_exists('MAD4B_SEO_Cycle_Admin',false),'SEO cycle module loaded');
 check(class_exists('MAD4B_SEO_Render_Audit',false),'SEO render audit module loaded');
+
+// Trigger the real WordPress lifecycle after the three plugin entrypoints.
+do_action('plugins_loaded');
+check(did_action('plugins_loaded')>0,'plugins_loaded lifecycle dispatched');
+do_action('rest_api_init',rest_get_server());
+check(did_action('rest_api_init')>0,'REST lifecycle dispatched');
+
+$routes=rest_get_server()->get_routes();
+check(is_array($routes)&&count($routes)>0,'real WordPress REST registry available');
+$native=0;
+foreach(array_keys($routes) as $path){if(str_contains($path,'mad4b'))$native++;}
+echo 'INFO mad4b routes registered: '.$native.PHP_EOL;
+
+// This fixture has no enrolled central-host identity: company mutations must not register.
+$protected=[];
+foreach(array_keys($routes) as $path){if(str_contains($path,'company-managers')||str_contains($path,'company-activation/commit'))$protected[]=$path;}
+check(count($protected)===0,'unenrolled fixture does not expose company mutation routes');
