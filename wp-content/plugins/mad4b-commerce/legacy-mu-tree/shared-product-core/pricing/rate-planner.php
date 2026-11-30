@@ -321,6 +321,21 @@ final class MAD4B_Rate_Planner {
              'cost'=>$stageCost,
              'currency'=>$stageCost!==null?get_post_meta($rate,'currency',true):null];
        }
+       // Keep non-hotel source readiness visible without treating an uncomposed
+       // cabin/rail reference as a complete package-stage cost.
+       $nonHotelGaps=[];
+       foreach((array)($stageReview['stages']??[]) as $stageIndex=>$stage){
+          $kind=(string)($stage['kind']??'');
+          if(!in_array($kind,['cruise','sleeper_train'],true))continue;
+          $review=(array)($stage['native_component_review']??[]);
+          $double=(array)($review['cohorts']['double']??[]);
+          $nonHotelGaps[]=['stage_key'=>(string)($stage['key']??$stageIndex),
+             'kind'=>$kind,
+             'reference_cost_available'=>($double['reference_cost_available']??false)===true,
+             'receipt_qualified'=>($double['receipt_qualified']??false)===true,
+             'blockers'=>array_values((array)($review['blockers']??[])),
+             'status'=>'requires_native_stage_cost_composition'];
+       }
        // Rechecks must observe changes in source cost amounts and status,
        // even when the stage assignment itself has not changed.
        $sourceEvidence=[];
@@ -342,6 +357,7 @@ final class MAD4B_Rate_Planner {
        $c['package_stage_review']['cost_source_digest']=hash('sha256',wp_json_encode($sourceEvidence));
        $c['package_stage_review']['cost_coverage']=self::componentCostCoverage($coverageRows);
        $c['package_stage_review']['cost_coverage']['basis']='verified_double_occupancy_stage_cost_reference_only';
+       $c['package_stage_review']['cost_coverage']['non_hotel_stage_gaps']=$nonHotelGaps;
        $c['package_stage_review']['partial_cost_price_preview']=self::partialCostPricePreview($c['package_stage_review']['cost_coverage']);
        if(!$stageReview['ready']){
           $c['reasons'][]='package_stage_source_incomplete';
