@@ -6,6 +6,28 @@ final class MAD4B_Rate_Planner {
  const TYPE='mad4b_rate_plan';
  private static bool $writing=false;
  private static array $registeredAbilities=[];
+ /** Read-only component coverage; unknown costs are never counted as zero. */
+ public static function componentCostCoverage(array $components):array {
+  $known=[];$missing=[];$currencies=[];
+  foreach($components as $index=>$component){
+   $component=is_array($component)?$component:[];
+   $key=(string)($component['key']??$index);
+   $amount=$component['cost']??null;
+   $currency=$component['currency']??null;
+   if(!is_scalar($amount)||is_bool($amount)||!preg_match('/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/D',(string)$amount)||
+      !is_string($currency)||!preg_match('/^[A-Z]{3}$/D',$currency)){
+    $missing[]=$key;continue;
+   }
+   $known[$key]=['cost'=>(string)$amount,'currency'=>$currency];
+   $currencies[$currency]=true;
+  }
+  return ['contract'=>'mad4b.component-cost-coverage.v1',
+   'known'=>$known,'missing'=>$missing,'known_count'=>count($known),
+   'total_count'=>count($components),'complete'=>count($components)>0&&count($missing)===0,
+   'single_currency'=>count($currencies)===1?array_key_first($currencies):null,
+   'display_estimate_only'=>count($missing)>0||!count($components),
+   'checkout_ready'=>false];
+ }
  public static function allowed():bool {if(get_current_user_id()&&get_user_meta(get_current_user_id(),'mad4b_company_suspension_v1',true))return false;return class_exists('MAD4B_Lifecycle_Access')&&MAD4B_Lifecycle_Access::can('commerce_manage_pricing');}
  private static function date($v):bool {if(!is_string($v)||!preg_match('/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/D',$v))return false;$d=is_string($v)?DateTimeImmutable::createFromFormat('!Y-m-d',$v,new DateTimeZone('UTC')):false;return $d&&$d->format('Y-m-d')===$v;}
  public static function canonical(int $id,string $type):int {return (int)apply_filters('wpml_object_id',$id,$type,true,apply_filters('wpml_default_language',null));}
