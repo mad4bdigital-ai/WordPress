@@ -357,6 +357,8 @@ final class MAD4B_Rate_Planner {
        $c['package_stage_review']['cost_source_digest']=hash('sha256',wp_json_encode($sourceEvidence));
        $c['package_stage_review']['cost_coverage']=self::componentCostCoverage($coverageRows);
        $c['package_stage_review']['cost_coverage']['basis']='verified_double_occupancy_stage_cost_reference_only';
+       $c['package_stage_review']['cost_coverage']['package_cost_complete']=false;
+       $c['package_stage_review']['cost_coverage']['package_cost_scope']='lodging_stages_only_excludes_transport_guides_activities_and_extras';
        $c['package_stage_review']['cost_coverage']['non_hotel_stage_gaps']=$nonHotelGaps;
        $c['package_stage_review']['partial_cost_price_preview']=self::partialCostPricePreview($c['package_stage_review']['cost_coverage']);
        if(!$stageReview['ready']){
