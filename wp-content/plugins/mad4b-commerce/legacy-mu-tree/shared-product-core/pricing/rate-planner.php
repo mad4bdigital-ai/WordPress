@@ -288,13 +288,23 @@ final class MAD4B_Rate_Planner {
        $coverageRows=[];
        foreach((array)($stageReview['stages']??[]) as $stageIndex=>$stage){
           $rate=(int)($stage['cost_rate_id']??0);
-          $valid=$rate>0&&get_post_type($rate)==='property-rates'&&get_post_status($rate)==='publish';
+          // Only an explicitly typed, verified cost may enter a subtotal.
+          // Nightly/occupancy units require quantity composition, so their
+          // face amount is not a package total and must remain unpriced here.
+          $valid=$rate>0&&get_post_type($rate)==='property-rates'&&
+             get_post_status($rate)==='publish'&&
+             (string)get_post_meta($rate,'mad4b_rate_price_kind_v1',true)==='cost'&&
+             (string)get_post_meta($rate,'prop_price_unit',true)==='per_stay'&&
+             (string)get_post_meta($rate,'stop_sale',true)==='0'&&
+             !get_post_meta($rate,'_mad4b_supplier_sheet_quote_unapproved_v1',true)&&
+             !get_post_meta($rate,'_shared_generation_supplier_proposal',true)&&
+             (($stage['hotel_cost_receipt_review']['cohorts']['double']['qualified']??false)===true);
           $coverageRows[]=['key'=>(string)($stage['key']??$stageIndex),
              'cost'=>$valid?get_post_meta($rate,'base_amount',true):null,
              'currency'=>$valid?get_post_meta($rate,'currency',true):null];
        }
        $c['package_stage_review']['cost_coverage']=self::componentCostCoverage($coverageRows);
-       $c['package_stage_review']['cost_coverage']['basis']='source_rate_reference_only';
+       $c['package_stage_review']['cost_coverage']['basis']='verified_per_stay_cost_reference_only';
        $c['package_stage_review']['partial_cost_price_preview']=self::partialCostPricePreview($c['package_stage_review']['cost_coverage']);
        if(!$stageReview['ready']){
           $c['reasons'][]='package_stage_source_incomplete';
