@@ -157,6 +157,22 @@ cli_assert($read['read_context_verified']===true
  && $unlisted['local_operation_authorized']===false
  && $unlisted['production_mutation_authorized']===false,
  'Only exact tenant-authorized Content Readiness maintenance may use local CLI Production lane');
+// Legacy host assertions must work consistently in explicitly allowed environments.
+putenv('MAD4B_CLI_TARGET_SITE_UUID='.$GLOBALS['cli_uuid']);
+putenv('MAD4B_CLI_TARGET_ORIGIN='.$GLOBALS['cli_origin']);
+putenv('MAD4B_CLI_TARGET_DATABASE='.DB_NAME);
+putenv('MAD4B_CLI_ALLOWED_WRITE_ENVIRONMENTS=production');
+$production_host=$ctx::resolve('operator.shell',true);
+cli_assert($production_host['local_operation_authorized']===true,
+ 'Exact host-bound production write is allowed when explicitly configured');
+putenv('MAD4B_CLI_ALLOWED_WRITE_ENVIRONMENTS=staging');
+cli_assert($ctx::resolve('operator.shell',true)['local_operation_authorized']===false,
+ 'Production write remains denied when environment is not in allowlist');
+putenv('MAD4B_CLI_TARGET_DATABASE=wrong_database');
+putenv('MAD4B_CLI_ALLOWED_WRITE_ENVIRONMENTS=production');
+cli_assert($ctx::resolve('operator.shell',true)['local_operation_authorized']===false,
+ 'Database mismatch must deny write even for allowed production environment');
+foreach (['MAD4B_CLI_TARGET_SITE_UUID','MAD4B_CLI_TARGET_ORIGIN','MAD4B_CLI_TARGET_DATABASE','MAD4B_CLI_ALLOWED_WRITE_ENVIRONMENTS'] as $key) putenv($key);
 $GLOBALS['cli_schedule_enabled']=false;
 $disabled=$ctx::resolve('content_readiness.scheduled_scan',true);
 cli_assert($disabled['local_operation_authorized']===false,
