@@ -15,3 +15,4 @@ foreach (['configured'=>false,'healthy'=>false,'company_registration_required'=>
  if (!array_key_exists($key,$result) || $result[$key] !== $value) { fwrite(STDERR,"$key FAIL\n"); exit(1); }
  echo "$key PASS\n";
 }
+echo "FIRECRAWL_UNREGISTERED_STATUS: PASS\n";
