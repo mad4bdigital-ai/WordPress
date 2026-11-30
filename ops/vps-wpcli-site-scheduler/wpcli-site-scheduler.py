@@ -77,7 +77,7 @@ CENTRAL_PHP_UNITS=set(SPECS)-{
 }
 # Scope the serial lock by the registered service's actual destination.
 # No site scope is inferred from a service name beyond this explicit mapping.
-SCOPE_CONFIG=pathlib.Path('/opt/mad4b-company-provisioning/bin/wpcli-service-scopes.json')
+SCOPE_CONFIG=pathlib.Path(os.environ.get('MAD4B_WPCLI_SERVICE_SCOPES', '/opt/mad4b-company-provisioning/bin/wpcli-service-scopes.json'))
 def read_unit_scopes():
     st=SCOPE_CONFIG.lstat()
     if not SCOPE_CONFIG.is_file() or SCOPE_CONFIG.is_symlink() or st.st_uid!=0 or st.st_mode & 0o077 or st.st_size>65536:
