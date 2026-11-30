@@ -27,6 +27,14 @@ class EnvironmentIdentityPolicyTest(unittest.TestCase):
             self.assertNotIn("wp_get_environment_type()!=='staging'", path.read_text())
             self.assertNotIn("https://tours.dev.mad4b.com/", path.read_text())
 
+    def test_company_owner_launchers_use_enrolled_host(self):
+        for name in ("class-mad4b-company-experience-install-owner-launch.php", "class-mad4b-company-mu-deploy-owner-launch.php"):
+            text = (ROOT / "mad4b-company-portfolio-manager/includes" / name).read_text()
+            self.assertIn("MAD4B_Company_Portfolio_Manager_V1::staging()", text)
+            self.assertNotIn("https://tours.dev.mad4b.com", text)
+            self.assertNotIn("wp_get_environment_type()==='staging'", text)
+            self.assertIn("MAD4B_Central_SSH_Command_Intake_V1::permitted", text)
+
     def test_native_scoped_write_uses_enrolled_host_not_staging_hostname(self):
         text = (ROOT / "mad4b-company-portfolio-manager/includes/class-mad4b-company-native-scoped-write-handler.php").read_text()
         self.assertIn("MAD4B_Company_Portfolio_Manager_V1::staging()", text)

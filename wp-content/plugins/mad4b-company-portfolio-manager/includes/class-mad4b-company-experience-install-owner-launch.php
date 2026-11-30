@@ -17,8 +17,7 @@ final class MAD4B_Company_Experience_Install_Owner_V1 {
  const LOCK='mad4b_company_exact_experience_install_owner_lock_v1';
 
  public static function allowed(WP_REST_Request $r):bool {
-  return wp_get_environment_type()==='staging'
-   &&untrailingslashit(home_url('/'))==='https://tours.dev.mad4b.com'
+  return MAD4B_Company_Portfolio_Manager_V1::staging()
    &&current_user_can('manage_options')&&current_user_can('activate_plugins')
    &&class_exists('MAD4B_Central_SSH_Command_Intake_V1',false)
    &&MAD4B_Central_SSH_Command_Intake_V1::permitted($r);
