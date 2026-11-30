@@ -6,7 +6,7 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
         if (!is_array($vars) || !isset($vars['destination']) || !is_string($vars['destination']) || $vars['destination'] === '') return $vars;
         if (isset($vars['tax_query']) || isset($vars['error']) || !function_exists('get_term_by') || !taxonomy_exists('destinations')) return $vars;
         $path = trim($vars['destination'], '/');
-        if ($path === '' || str_contains($path, '..')) return $vars;
+        if ($path === '' || strpos($path, '..') !== false) return $vars;
         $slug = basename($path);
         $term = get_term_by('slug', $slug, 'destinations');
         if (!$term || is_wp_error($term)) return $vars;
@@ -43,7 +43,7 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
                 }
                 $candidate_parts[] = $candidate->slug;
                 $candidate_path = implode('/', $candidate_parts);
-                if ($candidate_path === $path || str_ends_with($candidate_path, '/' . $path)) $matches[] = $candidate;
+                if ($candidate_path === $path || substr($candidate_path, -strlen('/' . $path)) === '/' . $path) $matches[] = $candidate;
             }
             if (count($matches) !== 1) {
                 unset($vars['destination']);
@@ -53,7 +53,7 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
             $term = $matches[0];
         }
         // Preserve hierarchical destination URLs; do not map a mismatched parent path.
-        if (str_contains($path, '/') && function_exists('get_term_parents_list')) {
+        if (strpos($path, '/') !== false && function_exists('get_term_parents_list')) {
             $ancestors = get_ancestors((int)$term->term_id, 'destinations', 'taxonomy');
             $expected = [];
             foreach (array_reverse($ancestors) as $ancestor_id) {
@@ -64,7 +64,7 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
             $expected[] = $term->slug;
             $canonical_path = implode('/', $expected);
             // Accept only a valid trailing ancestor chain; preserve unrelated-path rejection.
-            if ($canonical_path !== $path && !str_ends_with($canonical_path, '/' . $path)) {
+            if ($canonical_path !== $path && !substr($canonical_path, -strlen('/' . $path)) === '/' . $path) {
                 unset($vars['destination']);
                 $vars['error'] = '404';
                 return $vars;
