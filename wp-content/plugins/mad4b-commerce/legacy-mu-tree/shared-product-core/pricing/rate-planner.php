@@ -45,6 +45,16 @@ final class MAD4B_Rate_Planner {
    'display_estimate_only'=>true,
    'checkout_ready'=>false];
  }
+ /** Normalize one verified hotel rate for a double-occupancy stay. */
+ public static function stageStayCost($amount,string $unit,int $nights):?string {
+  if(!is_scalar($amount)||is_bool($amount)||!preg_match('/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/D',(string)$amount)||$nights<1||$nights>90)return null;
+  $factor=match($unit){'per_stay'=>1,'per_room_night'=>$nights,'per_person_night'=>$nights*2,'per_person'=>2,default=>0};
+  if(!$factor)return null;
+  $parts=explode('.',(string)$amount,2);
+  if(strlen($parts[0])>7)return null;
+  $minor=((int)$parts[0]*100+(int)str_pad($parts[1]??'',2,'0'))*$factor;
+  return $minor>0&&$minor<=1000000000?number_format($minor/100,2,'.',''):null;
+ }
  /** Apply the existing company profit preview to known costs only. */
  public static function partialCostPricePreview(array $coverage):array {
   $result=['status'=>'unavailable','amount'=>null,'currency'=>null,
@@ -301,13 +311,13 @@ final class MAD4B_Rate_Planner {
           $valid=$rate>0&&get_post_type($rate)==='property-rates'&&
              get_post_status($rate)==='publish'&&
              (string)get_post_meta($rate,'mad4b_rate_price_kind_v1',true)==='cost'&&
-             (string)get_post_meta($rate,'prop_price_unit',true)==='per_stay'&&
+             in_array((string)get_post_meta($rate,'prop_price_unit',true),['per_stay','per_room_night','per_person_night','per_person'],true)&&
              (string)get_post_meta($rate,'stop_sale',true)==='0'&&
              !get_post_meta($rate,'_mad4b_supplier_sheet_quote_unapproved_v1',true)&&
              !get_post_meta($rate,'_shared_generation_supplier_proposal',true)&&
              (($stage['hotel_cost_receipt_review']['cohorts']['double']['qualified']??false)===true);
           $coverageRows[]=['key'=>(string)($stage['key']??$stageIndex),
-             'cost'=>$valid?get_post_meta($rate,'base_amount',true):null,
+             'cost'=>$valid?self::stageStayCost(get_post_meta($rate,'base_amount',true),(string)get_post_meta($rate,'prop_price_unit',true),(int)($stage['nights']??0)):null,
              'currency'=>$valid?get_post_meta($rate,'currency',true):null];
        }
        // Rechecks must observe changes in source cost amounts and status,
@@ -326,7 +336,7 @@ final class MAD4B_Rate_Planner {
        }
        $c['package_stage_review']['cost_source_digest']=hash('sha256',wp_json_encode($sourceEvidence));
        $c['package_stage_review']['cost_coverage']=self::componentCostCoverage($coverageRows);
-       $c['package_stage_review']['cost_coverage']['basis']='verified_per_stay_cost_reference_only';
+       $c['package_stage_review']['cost_coverage']['basis']='verified_double_occupancy_stage_cost_reference_only';
        $c['package_stage_review']['partial_cost_price_preview']=self::partialCostPricePreview($c['package_stage_review']['cost_coverage']);
        if(!$stageReview['ready']){
           $c['reasons'][]='package_stage_source_incomplete';
