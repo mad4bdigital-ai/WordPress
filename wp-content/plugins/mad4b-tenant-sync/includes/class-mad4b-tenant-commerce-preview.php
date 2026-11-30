@@ -45,12 +45,20 @@ final class MAD4B_Tenant_Commerce_Preview {
                         'amount_minor'=>$candidate['source']['amount_minor'],
                         'currency'=>$candidate['source']['currency'],
                         'stop_sale'=>$candidate['source']['stop_sale'],
-                        'share_state'=>'approved',
-                        'allowed_tenants'=>[$site['site_uuid']]
+                        'source_backed'=>true,
                     ];
-                    $result['price_preview']=MAD4B_Tenant_Price_Engine::preview(
-                        $demo,$policy,$site['site_uuid']);
-                    $result['simulation_approval_ephemeral']=true;
+                    // The reader supplies the source evidence; no simulated sharing approval.
+                    if($demo['price_basis']==='supplier_cost') {
+                        $result['price_preview']=MAD4B_Tenant_Price_Engine::estimate(
+                            $demo,$policy,$site['site_uuid']);
+                    } else {
+                        // Preserve the existing reference/wholesale scenario behavior.
+                        $demo['share_state']='approved';
+                        $demo['allowed_tenants']=[$site['site_uuid']];
+                        $result['price_preview']=MAD4B_Tenant_Price_Engine::preview(
+                            $demo,$policy,$site['site_uuid']);
+                        $result['simulation_approval_ephemeral']=true;
+                    }
                 }
             }
         }
