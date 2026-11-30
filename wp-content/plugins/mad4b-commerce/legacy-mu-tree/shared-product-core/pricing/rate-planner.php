@@ -320,9 +320,17 @@ final class MAD4B_Rate_Planner {
              !get_post_meta($rate,'_shared_generation_supplier_proposal',true)&&
              (($stage['hotel_cost_receipt_review']['cohorts']['double']['qualified']??false)===true);
           $stageCost=$valid?self::stageStayCost(get_post_meta($rate,'base_amount',true),(string)get_post_meta($rate,'prop_price_unit',true),(int)($stage['nights']??0)):null;
+          $native=(array)($stage['native_component_review']??[]);
+          $double=(array)($native['cohorts']['double']??[]);
+          if(in_array((string)($stage['kind']??''),['cruise','sleeper_train'],true)&&
+             ($native['native_assignment_verified']??false)===true&&
+             ($double['receipt_qualified']??false)===true&&
+             empty($native['blockers'])&&isset($double['composed_reference_cost'],$double['composed_reference_currency'])){
+             $stageCost=$double['composed_reference_cost'];
+          }
           $coverageRows[]=['key'=>(string)($stage['key']??$stageIndex),
              'cost'=>$stageCost,
-             'currency'=>$stageCost!==null?get_post_meta($rate,'currency',true):null];
+             'currency'=>$stageCost!==null?(isset($double['composed_reference_cost'])&&$stageCost===$double['composed_reference_cost']?($double['composed_reference_currency']??null):get_post_meta($rate,'currency',true)):null];
        }
        // Keep non-hotel source readiness visible without treating an uncomposed
        // cabin/rail reference as a complete package-stage cost.

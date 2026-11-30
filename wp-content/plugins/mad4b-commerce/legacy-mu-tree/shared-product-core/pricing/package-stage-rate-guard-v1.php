@@ -282,6 +282,13 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
                     if($includeApprovalContext)$row['approval_context']=$ctx;
                 }
                 $row['receipt_qualified']=($verification['qualified']??false)===true&&!$row['receipt_blockers'];
+                if($cohort==='double'&&$row['receipt_qualified']&&is_numeric($ref['reference_cost']??null)&&is_string($ref['currency']??null)&&($ref['currency']??null)===($receipt['currency']??null)){
+                    $amount=(float)$ref['reference_cost'];
+                    if(is_finite($amount)&&$amount>0&&$amount<=10000000){
+                        $row['composed_reference_cost']=number_format($amount,2,'.','');
+                        $row['composed_reference_currency']=$ref['currency'];
+                    }
+                }
                 $row['evidence_sha256']=hash('sha256',wp_json_encode([$receipt,$ctx,$row['receipt_blockers']]));
             }
             foreach($row['receipt_blockers'] as $reason)$block($cohort.':'.$reason);
