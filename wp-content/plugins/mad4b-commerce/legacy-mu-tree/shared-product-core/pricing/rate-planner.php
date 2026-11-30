@@ -82,7 +82,7 @@ final class MAD4B_Rate_Planner {
   $result['amount']=number_format($selling/100,2,'.','');
   $result['currency']=$currency;
   $result['company_profit_preview']=$quote;
-  $result['partial']=empty($coverage['complete']);
+  $result['partial']=empty($coverage['complete'])||empty($coverage['package_cost_complete']);
   return $result;
  }
  public static function allowed():bool {if(get_current_user_id()&&get_user_meta(get_current_user_id(),'mad4b_company_suspension_v1',true))return false;return class_exists('MAD4B_Lifecycle_Access')&&MAD4B_Lifecycle_Access::can('commerce_manage_pricing');}
