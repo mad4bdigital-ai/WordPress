@@ -9,6 +9,9 @@ foreach (['continent','country','state_governorate','city','zone_area','place_at
     $found = false;
     foreach ($terms as $term) {
         if (get_term_meta($term->term_id, 'destination_type', true) !== $type) { continue; }
+        global $wpdb;
+        $duplicates = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} tt ON tt.term_id=t.term_id WHERE t.slug=%s AND tt.taxonomy=%s", $term->slug, 'destinations'));
+        if ($duplicates > 1) continue;
         $ancestors = array_reverse(get_ancestors($term->term_id, 'destinations', 'taxonomy'));
         $slugs = [];
         foreach ($ancestors as $id) { $parent = get_term($id, 'destinations'); if (!$parent || is_wp_error($parent)) { continue 2; } $slugs[] = $parent->slug; }
@@ -52,6 +55,19 @@ if (has_filter('wpml_object_id')) {
             throw new RuntimeException("WPML destination query failed: $language");
         }
         echo "WPML_PASS $language:$id\n";
+    }
+    do_action('wpml_switch_language', 'en');
+}
+
+// Shared slugs must resolve to the current WPML language, not the first term.
+if (has_filter('wpml_object_id')) {
+    foreach (['en' => 123, 'it' => 1317] as $language => $expected) {
+        do_action('wpml_switch_language', $language);
+        $result = mad4b_destination_taxonomy_query_fix(['destination' => 'cairo']);
+        if ((int)($result['tax_query'][0]['terms'][0] ?? 0) !== $expected) {
+            throw new RuntimeException("Shared slug locale mismatch: $language");
+        }
+        echo "SHARED_SLUG_PASS $language:$expected\n";
     }
     do_action('wpml_switch_language', 'en');
 }

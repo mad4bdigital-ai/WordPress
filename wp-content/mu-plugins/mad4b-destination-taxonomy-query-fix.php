@@ -17,7 +17,41 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
             "SELECT COUNT(*) FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} tt ON tt.term_id=t.term_id WHERE t.slug=%s AND tt.taxonomy=%s",
             $slug, 'destinations'
         ));
-        if ($slug_count > 1) return $vars;
+        if ($slug_count > 1) {
+            $language = apply_filters('wpml_current_language', null);
+            $ids = $wpdb->get_col($wpdb->prepare(
+                "SELECT t.term_id FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} tt ON tt.term_id=t.term_id WHERE t.slug=%s AND tt.taxonomy=%s",
+                $slug, 'destinations'
+            ));
+            $matches = [];
+            foreach ($ids as $candidate_id) {
+                $candidate = get_term((int)$candidate_id, 'destinations');
+                if (!$candidate || is_wp_error($candidate)) continue;
+                if ($language && has_filter('wpml_element_language_code')) {
+                    $candidate_language = apply_filters('wpml_element_language_code', null, [
+                        'element_id' => $candidate->term_taxonomy_id,
+                        'element_type' => 'tax_destinations',
+                    ]);
+                    if ($candidate_language !== $language) continue;
+                }
+                $candidate_ancestors = array_reverse(get_ancestors($candidate->term_id, 'destinations', 'taxonomy'));
+                $candidate_parts = [];
+                foreach ($candidate_ancestors as $candidate_ancestor_id) {
+                    $candidate_parent = get_term($candidate_ancestor_id, 'destinations');
+                    if (!$candidate_parent || is_wp_error($candidate_parent)) continue 2;
+                    $candidate_parts[] = $candidate_parent->slug;
+                }
+                $candidate_parts[] = $candidate->slug;
+                $candidate_path = implode('/', $candidate_parts);
+                if ($candidate_path === $path || str_ends_with($candidate_path, '/' . $path)) $matches[] = $candidate;
+            }
+            if (count($matches) !== 1) {
+                unset($vars['destination']);
+                $vars['error'] = '404';
+                return $vars;
+            }
+            $term = $matches[0];
+        }
         // Preserve hierarchical destination URLs; do not map a mismatched parent path.
         if (str_contains($path, '/') && function_exists('get_term_parents_list')) {
             $ancestors = get_ancestors((int)$term->term_id, 'destinations', 'taxonomy');
