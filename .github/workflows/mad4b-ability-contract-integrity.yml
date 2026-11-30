@@ -1,0 +1,24 @@
+name: MAD4B Ability Contract Integrity
+on:
+  pull_request:
+    paths:
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/adapters/**'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php'
+      - '.github/workflows/mad4b-ability-contract-integrity.yml'
+  workflow_dispatch:
+jobs:
+  ability-contract-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: none
+      - name: Validate PHP syntax
+        run: |
+          php -l wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-full-content-operations-adapter.php
+          php -l wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php
+      - name: Validate registered ability inventory, surfaces and rollback declarations
+        run: php wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php
