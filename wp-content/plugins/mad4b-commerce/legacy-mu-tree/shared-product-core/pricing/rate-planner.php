@@ -12,6 +12,7 @@ final class MAD4B_Rate_Planner {
   foreach($components as $index=>$component){
    $component=is_array($component)?$component:[];
    $key=(string)($component['key']??$index);
+   if(array_key_exists($key,$known)||in_array($key,$missing,true))$key.='#'.$index;
    $amount=$component['cost']??null;
    $currency=$component['currency']??null;
    if(!is_scalar($amount)||is_bool($amount)||!preg_match('/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/D',(string)$amount)||
@@ -21,7 +22,18 @@ final class MAD4B_Rate_Planner {
    $known[$key]=['cost'=>(string)$amount,'currency'=>$currency];
    $currencies[$currency]=true;
   }
+  $subtotal=null;
+  if(count($currencies)===1&&$known){
+   $minor=0;
+   foreach($known as $row){
+    $parts=explode('.',$row['cost'],2);
+    if(strlen($parts[0])>12){$minor=null;break;}
+    $minor+=(int)$parts[0]*100+(int)str_pad($parts[1]??'',2,'0');
+   }
+   if($minor!==null)$subtotal=number_format($minor/100,2,'.','');
+  }
   return ['contract'=>'mad4b.component-cost-coverage.v1',
+   'known_cost_subtotal'=>$subtotal,
    'known'=>$known,'missing'=>$missing,'known_count'=>count($known),
    'total_count'=>count($components),'complete'=>count($components)>0&&count($missing)===0,
    'single_currency'=>count($currencies)===1?array_key_first($currencies):null,
