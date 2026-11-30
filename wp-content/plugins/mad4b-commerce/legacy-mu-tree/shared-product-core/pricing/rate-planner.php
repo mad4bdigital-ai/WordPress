@@ -316,9 +316,10 @@ final class MAD4B_Rate_Planner {
              !get_post_meta($rate,'_mad4b_supplier_sheet_quote_unapproved_v1',true)&&
              !get_post_meta($rate,'_shared_generation_supplier_proposal',true)&&
              (($stage['hotel_cost_receipt_review']['cohorts']['double']['qualified']??false)===true);
+          $stageCost=$valid?self::stageStayCost(get_post_meta($rate,'base_amount',true),(string)get_post_meta($rate,'prop_price_unit',true),(int)($stage['nights']??0)):null;
           $coverageRows[]=['key'=>(string)($stage['key']??$stageIndex),
-             'cost'=>$valid?self::stageStayCost(get_post_meta($rate,'base_amount',true),(string)get_post_meta($rate,'prop_price_unit',true),(int)($stage['nights']??0)):null,
-             'currency'=>$valid?get_post_meta($rate,'currency',true):null];
+             'cost'=>$stageCost,
+             'currency'=>$stageCost!==null?get_post_meta($rate,'currency',true):null];
        }
        // Rechecks must observe changes in source cost amounts and status,
        // even when the stage assignment itself has not changed.
