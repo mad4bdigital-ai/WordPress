@@ -125,14 +125,33 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
             'status'=>$termIds ? 'mapped' : 'unmapped'
         ];
     }
-    /** Taxonomy editor control; blank means backward-compatible defaults. */
+    /** Use an existing JetEngine boolean glossary when its values are true/false. */
+    public static function accommodationBooleanOptions():array {
+        $fallback=['true'=>'True','false'=>'False'];
+        if(!function_exists('jet_engine'))return $fallback;
+        $jet=jet_engine();
+        if(!isset($jet->glossaries->data)||!is_callable([$jet->glossaries->data,'get_items']))return $fallback;
+        foreach((array)$jet->glossaries->data->get_items() as $glossary){
+            if(!is_array($glossary))continue;
+            $options=[];
+            foreach((array)maybe_unserialize($glossary['meta_fields']??[]) as $item){
+                if(!is_array($item))continue;
+                $key=strtolower((string)($item['value']??''));
+                if(in_array($key,['true','false'],true))$options[$key]=(string)($item['label']??ucfirst($key));
+            }
+            if(count($options)===2)return ['true'=>$options['true'],'false'=>$options['false']];
+        }
+        return $fallback;
+    }
+    /** Taxonomy editor control; unset values default to true. */
     public static function accommodationTypeField($term=null):void {
         $id=$term instanceof WP_Term?(int)$term->term_id:0;
         $value=$id?get_term_meta($id,'mad4b_is_accommodation_v1',true):'';
-        $value=in_array((string)$value,['0','1'],true)?(string)$value:'';
+        $value=in_array((string)$value,['0','1','true','false'],true)?(string)$value:'true';
+        if($value==='1')$value='true';elseif($value==='0')$value='false';
         wp_nonce_field('mad4b_accommodation_type','mad4b_accommodation_type_nonce');
         $select='<select name="mad4b_is_accommodation_v1" id="mad4b_is_accommodation_v1">';
-        foreach([''=>'Default (legacy hotel/resort)','1'=>'Accommodation enabled','0'=>'Accommodation disabled'] as $key=>$label)
+        foreach(self::accommodationBooleanOptions() as $key=>$label)
             $select.='<option value="'.esc_attr($key).'"'.selected($value,$key,false).'>'.esc_html($label).'</option>';
         $select.='</select>';
         if($id){echo '<tr class="form-field"><th scope="row"><label for="mad4b_is_accommodation_v1">Accommodation type</label></th><td>'.$select.'</td></tr>';}
@@ -143,15 +162,13 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
             !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mad4b_accommodation_type_nonce'])),'mad4b_accommodation_type'))return;
         if(!isset($_POST['mad4b_is_accommodation_v1'])||!is_scalar($_POST['mad4b_is_accommodation_v1']))return;
         $value=sanitize_text_field(wp_unslash((string)$_POST['mad4b_is_accommodation_v1']));
-        if($value==='')delete_term_meta($termId,'mad4b_is_accommodation_v1');
-        elseif(in_array($value,['0','1'],true))update_term_meta($termId,'mad4b_is_accommodation_v1',$value);
+        if(in_array($value,['true','false'],true))update_term_meta($termId,'mad4b_is_accommodation_v1',$value);
     }
     /** Explicit property-type accommodation flag; legacy hotel/resort terms remain compatible. */
     public static function accommodationTypeEnabled(int $termId,string $slug):bool {
         $flag=get_term_meta($termId,'mad4b_is_accommodation_v1',true);
-        if($flag==='1'||$flag===1||$flag===true)return true;
-        if($flag==='0'||$flag===0)return false;
-        return in_array($slug,['hotel','resort'],true);
+        if($flag==='false'||$flag==='0'||$flag===0||$flag===false)return false;
+        return true;
     }
     public static function propertyAccommodationEnabled(int $property):bool {
         $terms=wp_get_object_terms($property,'property-types',['fields'=>'all']);

@@ -11,13 +11,14 @@ function check($actual,$expected,$label){if($actual!==$expected){fwrite(STDERR,"
 $c='MAD4B_Package_Stage_Rate_Guard_V1';
 check($c::accommodationTypeEnabled(1,'hotel'),true,'legacy hotel');
 check($c::accommodationTypeEnabled(2,'resort'),true,'legacy resort');
-check($c::accommodationTypeEnabled(3,'restaurant'),false,'restaurant');
-$GLOBALS['term_flags'][3]='1';
+check($c::accommodationTypeEnabled(3,'restaurant'),true,'unassigned defaults true');
+$GLOBALS['term_flags'][3]='true';
 check($c::accommodationTypeEnabled(3,'restaurant'),true,'explicit opt in');
-$GLOBALS['term_flags'][1]='0';
+$GLOBALS['term_flags'][1]='false';
 check($c::accommodationTypeEnabled(1,'hotel'),false,'explicit opt out');
+check($c::accommodationBooleanOptions(),['true'=>'True','false'=>'False'],'boolean fallback options');
 $GLOBALS['property_terms'][100]=[new WP_Term(1,'hotel'),new WP_Term(3,'restaurant')];
 check($c::propertyAccommodationEnabled(100),true,'enabled term qualifies property');
-$GLOBALS['term_flags'][3]='0';
+$GLOBALS['term_flags'][3]='false';
 check($c::propertyAccommodationEnabled(100),false,'disabled types do not qualify');
 echo "property accommodation type contract PASS\n";
