@@ -1,0 +1,17 @@
+{
+  "contract": "mad4b.wpcli-service-scopes.v1",
+  "services": {
+    "mad4b-company-child-evidence-refresh": "tours-central:staging",
+    "mad4b-company-crossssh-wpcli-readiness": "cross-site:readiness",
+    "mad4b-company-native-contract-reconcile": "tours-central:staging",
+    "mad4b-company-native-handler-staging": "tours-central:staging",
+    "mad4b-company-reconcile-inventory-refresh": "tours-central:staging",
+    "mad4b-company-staging-readonly-onboard": "tours-central:staging",
+    "mad4b-geo-content-intake-staging": "tours-central:staging",
+    "mad4b-media-reference-audit@commerce-staging": "egypt-tour-gates:staging",
+    "mad4b-native-origin-contentjobs": "tours-central:staging",
+    "mad4b-rail-fare-intake-staging": "tours-central:staging",
+    "mad4b-wayfa-full-wpcli-readiness": "wayfatours:production",
+    "mad4b-wpml-content-intake-staging": "tours-central:staging"
+  }
+}
