@@ -334,7 +334,11 @@ final class MAD4B_Rate_Planner {
              'reference_cost_available'=>($double['reference_cost_available']??false)===true,
              'receipt_qualified'=>($double['receipt_qualified']??false)===true,
              'blockers'=>array_values((array)($review['blockers']??[])),
-             'status'=>'requires_native_stage_cost_composition'];
+             'status'=>($double['reference_cost_available']??false)!==true
+                ?'supplier_cost_reference_missing'
+                :(($double['receipt_qualified']??false)!==true
+                   ?'supplier_cost_receipt_unqualified'
+                   :'requires_native_stage_cost_composition')];
        }
        // Rechecks must observe changes in source cost amounts and status,
        // even when the stage assignment itself has not changed.
