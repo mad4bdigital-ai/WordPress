@@ -4,6 +4,7 @@ on:
     paths:
       - 'wp-content/plugins/mad4b-site-control-plane/includes/adapters/**'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php'
+      - 'wp-content/plugins/mad4b-site-control-plane/tests/adapter-ability-static-audit.py'
       - '.github/workflows/mad4b-ability-contract-integrity.yml'
   workflow_dispatch:
 jobs:
@@ -22,3 +23,14 @@ jobs:
           php -l wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php
       - name: Validate registered ability inventory, surfaces and rollback declarations
         run: php wp-content/plugins/mad4b-site-control-plane/tests/full-content-ability-inventory-parity.php
+      - name: Audit literal ability inventory across adapter classes (advisory)
+        run: |
+          python3 wp-content/plugins/mad4b-site-control-plane/tests/adapter-ability-static-audit.py > adapter-ability-audit.json
+          python3 - <<'PYCODE'
+          import json
+          report = json.load(open('adapter-ability-audit.json'))
+          print(f"Audited {report['adapters']} adapter classes; {report['review_candidates']} advisory review candidates")
+          for row in report['results']:
+              if row['status'] != 'LITERAL_PARITY_CANDIDATE':
+                  print(f"REVIEW {row['class']}: {row['status']} {row.get('not_visible_in_local_inventory', [])}")
+          PYCODE
