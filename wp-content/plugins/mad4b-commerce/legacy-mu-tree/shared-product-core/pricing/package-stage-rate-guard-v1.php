@@ -125,6 +125,27 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
             'status'=>$termIds ? 'mapped' : 'unmapped'
         ];
     }
+    /** Taxonomy editor control; blank means backward-compatible defaults. */
+    public static function accommodationTypeField($term=null):void {
+        $id=$term instanceof WP_Term?(int)$term->term_id:0;
+        $value=$id?get_term_meta($id,'mad4b_is_accommodation_v1',true):'';
+        $value=in_array((string)$value,['0','1'],true)?(string)$value:'';
+        wp_nonce_field('mad4b_accommodation_type','mad4b_accommodation_type_nonce');
+        $select='<select name="mad4b_is_accommodation_v1" id="mad4b_is_accommodation_v1">';
+        foreach([''=>'Default (legacy hotel/resort)','1'=>'Accommodation enabled','0'=>'Accommodation disabled'] as $key=>$label)
+            $select.='<option value="'.esc_attr($key).'"'.selected($value,$key,false).'>'.esc_html($label).'</option>';
+        $select.='</select>';
+        if($id){echo '<tr class="form-field"><th scope="row"><label for="mad4b_is_accommodation_v1">Accommodation type</label></th><td>'.$select.'</td></tr>';}
+        else{echo '<div class="form-field"><label for="mad4b_is_accommodation_v1">Accommodation type</label>'.$select.'</div>';}
+    }
+    public static function saveAccommodationType(int $termId):void {
+        if(!current_user_can('manage_categories')||!isset($_POST['mad4b_accommodation_type_nonce'])||
+            !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mad4b_accommodation_type_nonce'])),'mad4b_accommodation_type'))return;
+        if(!isset($_POST['mad4b_is_accommodation_v1'])||!is_scalar($_POST['mad4b_is_accommodation_v1']))return;
+        $value=sanitize_text_field(wp_unslash((string)$_POST['mad4b_is_accommodation_v1']));
+        if($value==='')delete_term_meta($termId,'mad4b_is_accommodation_v1');
+        elseif(in_array($value,['0','1'],true))update_term_meta($termId,'mad4b_is_accommodation_v1',$value);
+    }
     /** Explicit property-type accommodation flag; legacy hotel/resort terms remain compatible. */
     public static function accommodationTypeEnabled(int $termId,string $slug):bool {
         $flag=get_term_meta($termId,'mad4b_is_accommodation_v1',true);
@@ -736,4 +757,11 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
              'blockers'=>$review['blockers'],'source_digest'=>$review['source_digest']]);
     }
 }
+}
+
+if(function_exists('add_action')){
+    add_action('property-types_add_form_fields',['MAD4B_Package_Stage_Rate_Guard_V1','accommodationTypeField']);
+    add_action('property-types_edit_form_fields',['MAD4B_Package_Stage_Rate_Guard_V1','accommodationTypeField']);
+    add_action('created_property-types',['MAD4B_Package_Stage_Rate_Guard_V1','saveAccommodationType']);
+    add_action('edited_property-types',['MAD4B_Package_Stage_Rate_Guard_V1','saveAccommodationType']);
 }
