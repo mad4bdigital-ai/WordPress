@@ -30,3 +30,28 @@ foreach (['continent','country','state_governorate','city','zone_area','place_at
     if (!$found) { echo "NO_SAMPLE $type\n"; }
 }
 echo 'PASS '.implode(' ', $checked)."\n";
+
+// WPML regression: all translated Cairo terms must resolve without slug expansion.
+if (has_filter('wpml_object_id')) {
+    foreach (['en','ar','fr','de','es','it'] as $language) {
+        do_action('wpml_switch_language', $language);
+        $id = apply_filters('wpml_object_id', 123, 'destinations', false, $language);
+        if (!$id) { throw new RuntimeException("Missing Cairo translation: $language"); }
+        $term = get_term($id, 'destinations');
+        if (!$term || is_wp_error($term)) { throw new RuntimeException("Invalid Cairo translation: $language"); }
+        $ancestors = array_reverse(get_ancestors($id, 'destinations', 'taxonomy'));
+        $parts = [];
+        foreach ($ancestors as $ancestor_id) {
+            $ancestor = get_term($ancestor_id, 'destinations');
+            if (!$ancestor || is_wp_error($ancestor)) { throw new RuntimeException("Missing parent: $language"); }
+            $parts[] = $ancestor->slug;
+        }
+        $parts[] = $term->slug;
+        $result = mad4b_destination_taxonomy_query_fix(['destination'=>implode('/', $parts)]);
+        if (isset($result['destination']) || (int)($result['tax_query'][0]['terms'][0] ?? 0) !== (int)$id) {
+            throw new RuntimeException("WPML destination query failed: $language");
+        }
+        echo "WPML_PASS $language:$id\n";
+    }
+    do_action('wpml_switch_language', 'en');
+}
