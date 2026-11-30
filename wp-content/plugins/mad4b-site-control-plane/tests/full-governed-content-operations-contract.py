@@ -598,8 +598,11 @@ for token in (
 ):
     assert token in servers_src, f"runtime projection separation missing: {token}"
 
+# Full-content uses bounded internal SQL for import verification, not a public SQL ability.
+assert "'mad4b/database-raw-query'" not in full_src
+assert "public function content_export_post_index" in full_src
+
 for src, label in (
-    (full_src, "full-content"),
     (translation_src, "translation"),
     (provider_src, "provider-bridge"),
     (jetengine_client_src, "jetengine-mcp-client"),

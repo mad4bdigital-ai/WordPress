@@ -418,9 +418,9 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		$limit = isset( $input['limit'] ) ? max( 1, absint( $input['limit'] ) ) : 200;
 		// Use the WordPress query API, not direct SQL. A cursor avoids OFFSET drift.
 		add_filter( 'posts_where', array( __CLASS__, 'export_index_where' ), 10, 2 );
-		$query = new WP_Query( array( 'post_type' => 'any', 'post_status' => 'any',
+		$query = new WP_Query( array( 'post_type' => array_values( get_post_types() ), 'post_status' => array_values( get_post_stati() ),
 			'posts_per_page' => $limit + 1, 'fields' => 'ids', 'orderby' => 'ID',
-			'order' => 'ASC', 'no_found_rows' => true,
+			'order' => 'ASC', 'no_found_rows' => true, 'suppress_filters' => false,
 			'mad4b_after_post_id' => $after,
 		) );
 		remove_filter( 'posts_where', array( __CLASS__, 'export_index_where' ), 10 );
@@ -453,7 +453,10 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			);
 			if ( ! isset( $input['include_meta'] ) || $input['include_meta'] ) {
 				$meta = $this->content_list_meta( array( 'post_id' => $id, 'limit' => 300 ) );
-				$item['meta'] = is_wp_error( $meta ) ? array() : $meta['meta'];
+				if ( is_wp_error( $meta ) ) return $meta;
+				if ( count( get_post_meta( $id ) ) > count( $meta['meta'] ) + $meta['omitted_protected_or_sensitive'] )
+					return new WP_Error( 'mad4b_export_meta_incomplete', 'Source metadata exceeds the portable export capacity.', array( 'post_id' => $id ) );
+				$item['meta'] = $meta['meta'];
 			}
 			if ( ! isset( $input['include_terms'] ) || $input['include_terms'] ) $item['terms'] = $this->portable_term_refs( $id, $post->post_type );
 			$item = apply_filters( 'mad4b_scp_content_export_item', $item, $post, $input );
