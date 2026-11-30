@@ -289,6 +289,7 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		$limit = isset( $input['limit'] ) ? max( 1, absint( $input['limit'] ) ) : 100;
 		$items = array();
 		$omitted = 0;
+		$omitted_keys = array();
 		$keys = array_keys( get_post_meta( $id ) );
 		sort( $keys, SORT_STRING );
 		$scanned = 0;
@@ -301,13 +302,13 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			++$scanned;
 			$next = (string) $key;
 			$valid = $this->validate_meta_key( $key, $id, false );
-			if ( is_wp_error( $valid ) ) { ++$omitted; continue; }
+			if ( is_wp_error( $valid ) ) { ++$omitted; $omitted_keys[] = (string) $key; continue; }
 			$values = get_post_meta( $id, $key, false );
 			$value = 1 === count( $values ) ? $values[0] : $values;
 			$items[] = array( 'key' => $key, 'value' => $value, 'sha256' => hash( 'sha256', wp_json_encode( $value ) ) );
 		}
 		return array( 'post_id' => $id, 'meta' => $items, 'count' => count( $items ),
-			'omitted_protected_or_sensitive' => $omitted, 'scanned' => $scanned,
+			'omitted_protected_or_sensitive' => $omitted, 'omitted_keys' => $omitted_keys, 'scanned' => $scanned,
 			'next_after_key' => $next, 'has_more' => $has_more );
 	}
 
@@ -408,7 +409,8 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 		$result = array();
 		foreach ( get_object_taxonomies( $post_type ) as $taxonomy ) {
 			$payload = $this->object_terms_payload( $post_id, $taxonomy );
-			if ( is_wp_error( $payload ) || empty( $payload['terms'] ) ) continue;
+			if ( is_wp_error( $payload ) ) return $payload;
+			if ( empty( $payload['terms'] ) ) continue;
 			$refs = array();
 			foreach ( $payload['terms'] as $term ) {
 				$refs[] = array( 'slug' => (string) $term['slug'], 'name' => (string) $term['name'] );
@@ -466,19 +468,27 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			);
 			if ( ! isset( $input['include_meta'] ) || $input['include_meta'] ) {
 				$all_meta = array();
+				$omitted_meta_keys = array();
 				$after_key = '';
 				do {
 					$meta = $this->content_list_meta( array( 'post_id' => $id, 'limit' => 300, 'after_key' => $after_key ) );
 					if ( is_wp_error( $meta ) ) return $meta;
 					$all_meta = array_merge( $all_meta, $meta['meta'] );
+					$omitted_meta_keys = array_merge( $omitted_meta_keys, $meta['omitted_keys'] );
 					if ( $meta['has_more'] && $meta['next_after_key'] === $after_key )
 						return new WP_Error( 'mad4b_export_meta_cursor_stalled', 'Metadata cursor did not advance.' );
 					$after_key = $meta['next_after_key'];
 				} while ( $meta['has_more'] );
 				$item['meta'] = $all_meta;
+				$item['meta_omitted_keys'] = $omitted_meta_keys;
+				$item['meta_complete'] = empty( $omitted_meta_keys );
 			}
 
-			if ( ! isset( $input['include_terms'] ) || $input['include_terms'] ) $item['terms'] = $this->portable_term_refs( $id, $post->post_type );
+			if ( ! isset( $input['include_terms'] ) || $input['include_terms'] ) {
+				$terms = $this->portable_term_refs( $id, $post->post_type );
+				if ( is_wp_error( $terms ) ) return $terms;
+				$item['terms'] = $terms;
+			}
 			$item = apply_filters( 'mad4b_scp_content_export_item', $item, $post, $input );
 			$posts[] = $item;
 		}
