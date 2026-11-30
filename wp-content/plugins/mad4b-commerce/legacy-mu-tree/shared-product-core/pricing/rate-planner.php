@@ -48,6 +48,11 @@ final class MAD4B_Rate_Planner {
    'display_estimate_only'=>true,
    'checkout_ready'=>false];
  }
+ /** Only hotel lodging stages may consume the hotel-night cost normalization. */
+ public static function hotelStayStageEligible(string $kind,string $postType,string $priceUnit,bool $receiptQualified):bool {
+  return $kind==='hotel'&&$postType==='property-rates'&&$receiptQualified&&
+   in_array($priceUnit,['per_stay','per_room_night','per_person_night','per_person'],true);
+ }
  /** Normalize one verified hotel rate for a double-occupancy stay. */
  public static function stageStayCost($amount,string $unit,int $nights):?string {
   if(!is_scalar($amount)||is_bool($amount)||!preg_match('/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/D',(string)$amount)||$nights<1||$nights>90)return null;
@@ -314,15 +319,16 @@ final class MAD4B_Rate_Planner {
           // Stay-stage normalization is hotel-specific. Property-rates remain
           // available to other property/service types through their own pricing
           // components; meals and venues must not inherit a nightly multiplier.
-          $valid=(string)($stage['kind']??'')==='hotel'&&
-             $rate>0&&get_post_type($rate)==='property-rates'&&
+          $valid=$rate>0&&self::hotelStayStageEligible(
+             (string)($stage['kind']??''),
+             (string)get_post_type($rate),
+             (string)get_post_meta($rate,'prop_price_unit',true),
+             (($stage['hotel_cost_receipt_review']['cohorts']['double']['qualified']??false)===true))&&
              get_post_status($rate)==='publish'&&
              (string)get_post_meta($rate,'mad4b_rate_price_kind_v1',true)==='cost'&&
-             in_array((string)get_post_meta($rate,'prop_price_unit',true),['per_stay','per_room_night','per_person_night','per_person'],true)&&
              (string)get_post_meta($rate,'stop_sale',true)==='0'&&
              !get_post_meta($rate,'_mad4b_supplier_sheet_quote_unapproved_v1',true)&&
-             !get_post_meta($rate,'_shared_generation_supplier_proposal',true)&&
-             (($stage['hotel_cost_receipt_review']['cohorts']['double']['qualified']??false)===true);
+             !get_post_meta($rate,'_shared_generation_supplier_proposal',true);
           $stageCost=$valid?self::stageStayCost(get_post_meta($rate,'base_amount',true),(string)get_post_meta($rate,'prop_price_unit',true),(int)($stage['nights']??0)):null;
           $native=(array)($stage['native_component_review']??[]);
           $double=(array)($native['cohorts']['double']??[]);
