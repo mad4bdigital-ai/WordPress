@@ -4,7 +4,6 @@ defined('ABSPATH') || exit;
 if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
     function mad4b_destination_taxonomy_query_fix($vars) {
         if (!is_array($vars) || !isset($vars['destination']) || !is_string($vars['destination']) || $vars['destination'] === '') return $vars;
-        if (!function_exists('wp_get_environment_type') || wp_get_environment_type() !== 'staging') return $vars;
         if (!function_exists('get_term_by') || !taxonomy_exists('destinations')) return $vars;
         $path = trim($vars['destination'], '/');
         if ($path === '' || str_contains($path, '..')) return $vars;

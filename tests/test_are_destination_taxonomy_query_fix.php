@@ -20,4 +20,4 @@ assert_same(['destination'=>'unknown'], mad4b_destination_taxonomy_query_fix(['d
 assert_same(['destination'=>'other/cairo'], mad4b_destination_taxonomy_query_fix(['destination'=>'other/cairo']), 'incorrect hierarchy preserved');
 assert_same(['tax_query'=>[['taxonomy'=>'destinations','field'=>'term_id','terms'=>[2384]]]], mad4b_destination_taxonomy_query_fix(['tax_query'=>[['taxonomy'=>'destinations','field'=>'term_id','terms'=>[2384]]]]), 'term id query unchanged');
 $GLOBALS['env']='production';
-assert_same(['destination'=>'cairo'], mad4b_destination_taxonomy_query_fix(['destination'=>'cairo']), 'production unchanged');
+assert_same(['tax_query'=>[['taxonomy'=>'destinations','field'=>'term_id','terms'=>[2384],'include_children'=>true]]], mad4b_destination_taxonomy_query_fix(['destination'=>'cairo']), 'production uses same rewrite');
