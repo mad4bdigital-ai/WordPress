@@ -217,13 +217,22 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 	}
 
 	private function is_sensitive_meta_key( $key ) { return MAD4B_SCP_Policy::is_sensitive_database_column( (string) $key ); }
+	/** Portable layout metadata, not credentials or site-global configuration. */
+	private function is_portable_layout_meta_key( $key ) {
+		return in_array( (string) $key, array(
+			'_elementor_data', '_elementor_edit_mode', '_elementor_template_type',
+			'_elementor_page_settings', '_elementor_version', '_elementor_conditions',
+			'_thumbnail_id', '_wp_page_template',
+		), true );
+	}
 	private function validate_meta_key( $key, $post_id, $write ) {
 		$key = (string) $key;
 		if ( '' === $key || strlen( $key ) > 191 || 1 !== preg_match( '/^[A-Za-z0-9_-]+$/', $key ) ) return new WP_Error( 'mad4b_content_meta_key_invalid', 'Meta key is invalid.' );
 		if ( $this->is_sensitive_meta_key( $key ) ) return new WP_Error( 'mad4b_content_sensitive_meta_denied', 'Secret/authentication-like metadata is outside the normal content authority.' );
 		if ( 0 === strpos( $key, '_' ) ) {
 			$filter = $write ? 'mad4b_scp_allow_protected_content_meta_write' : 'mad4b_scp_allow_protected_content_meta_read';
-			if ( ! current_user_can( 'manage_options' ) || ! apply_filters( $filter, false, $key, absint( $post_id ), get_current_user_id() ) ) return new WP_Error( 'mad4b_content_protected_meta_denied', 'Protected metadata requires administrator permission and an explicit site policy allowlist.' );
+			$portable = $this->is_portable_layout_meta_key( $key );
+			if ( ! current_user_can( 'manage_options' ) || ( ! $portable && ! apply_filters( $filter, false, $key, absint( $post_id ), get_current_user_id() ) ) ) return new WP_Error( 'mad4b_content_protected_meta_denied', 'Protected metadata requires administrator permission and a portable content key or explicit site policy allowlist.' );
 		}
 		return $key;
 	}
