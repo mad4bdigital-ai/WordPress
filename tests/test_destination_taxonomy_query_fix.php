@@ -21,7 +21,7 @@ foreach (['continent','country','state_governorate','city','zone_area','place_at
             $result = mad4b_destination_taxonomy_query_fix(['destination'=>$short]);
             if (isset($result['destination'])) { throw new RuntimeException("Short path failed: $short"); }
             $bad = mad4b_destination_taxonomy_query_fix(['destination'=>'invalid-parent/'.$term->slug]);
-            if (!isset($bad['destination'])) { throw new RuntimeException("Invalid parent accepted: $type"); }
+            if (($bad['error'] ?? '') !== '404' || isset($bad['destination'])) { throw new RuntimeException("Invalid parent not rejected: $type"); }
         }
         $checked[] = "$type:$term->term_id";
         $found = true;
