@@ -35,10 +35,12 @@ final class MAD4B_Rate_Planner {
    }
    if($minor!==null)$subtotal=number_format($minor/100,2,'.','');
   }
+  $status=!$known?'no_known_costs':(count($currencies)>1?'mixed_currencies':($subtotal===null?'cost_out_of_range':($missing?'partial_costs':'all_referenced_costs_known')));
   return ['contract'=>'mad4b.component-cost-coverage.v1',
+   'status'=>$status,
    'known_cost_subtotal'=>$subtotal,
    'known'=>$known,'missing'=>$missing,'known_count'=>count($known),
-   'total_count'=>count($components),'complete'=>count($components)>0&&count($missing)===0,
+   'total_count'=>count($components),'complete'=>count($components)>0&&count($missing)===0&&$subtotal!==null,
    'single_currency'=>count($currencies)===1?array_key_first($currencies):null,
    'display_estimate_only'=>true,
    'checkout_ready'=>false];
@@ -48,6 +50,8 @@ final class MAD4B_Rate_Planner {
   $result=['status'=>'unavailable','amount'=>null,'currency'=>null,
    'partial'=>true,'checkout_ready'=>false,'commercial_approved'=>false];
   $subtotal=$coverage['known_cost_subtotal']??null;
+  if(($coverage['status']??'')==='mixed_currencies'){$result['status']='mixed_currencies';return $result;}
+  if(($coverage['status']??'')==='cost_out_of_range'){$result['status']='cost_out_of_range';return $result;}
   $currency=$coverage['single_currency']??null;
   if(!is_string($subtotal)||!is_string($currency)||
      !preg_match('/^[0-9]+\.[0-9]{2}$/D',$subtotal)||
