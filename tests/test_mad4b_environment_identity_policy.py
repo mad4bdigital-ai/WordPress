@@ -50,6 +50,11 @@ class EnvironmentIdentityPolicyTest(unittest.TestCase):
         self.assertEqual(text.count("require_once __DIR__ . '/class-mad4b-serp-policy.php';"), 1)
         self.assertLess(text.index("require_once __DIR__ . '/class-mad4b-serp-policy.php';"), text.index("require_once __DIR__ . '/class-mad4b-serp-policy-admin.php';"))
 
+    def test_staging_only_seo_boot_callbacks_are_not_registered_on_production(self):
+        text = (ROOT / "mad4b-content-creation-control/mad4b-content-creation-control.php").read_text()
+        for name in ("MAD4B_SEO_Content_Lifecycle", "MAD4B_SEO_Cycle_Admin", "MAD4B_SEO_Image_Lifecycle", "MAD4B_SEO_Render_Audit"):
+            self.assertIn(f"if (class_exists('{name}', false)) add_action('plugins_loaded', ['{name}','boot']", text)
+
     def test_content_hub_uses_capability_and_feature_flag(self):
         text = (ROOT / "mad4b-content-creation-control/mad4b-content-creation-control.php").read_text()
         self.assertIn("getenv('MAD4B_CENTRAL_HUB_ENABLED') !== '1'", text)

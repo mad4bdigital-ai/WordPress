@@ -605,7 +605,7 @@ final class MAD4B_Content_Creation_Control_Bridge {
 add_action('plugins_loaded', ['MAD4B_Content_Creation_Control_Bridge','boot'], 105);
 add_action('plugins_loaded', ['MAD4B_SERP_Presentation_Policy','boot'], 108);
 if (class_exists('MAD4B_SERP_Policy_Admin', false)) add_action('plugins_loaded', ['MAD4B_SERP_Policy_Admin','boot'], 109);
-add_action('plugins_loaded', ['MAD4B_SEO_Content_Lifecycle','boot'], 110);
-add_action('plugins_loaded', ['MAD4B_SEO_Cycle_Admin','boot'], 111);
-add_action('plugins_loaded', ['MAD4B_SEO_Image_Lifecycle','boot'], 112);
-add_action('plugins_loaded', ['MAD4B_SEO_Render_Audit','boot'], 113);
+if (class_exists('MAD4B_SEO_Content_Lifecycle', false)) add_action('plugins_loaded', ['MAD4B_SEO_Content_Lifecycle','boot'], 110);
+if (class_exists('MAD4B_SEO_Cycle_Admin', false)) add_action('plugins_loaded', ['MAD4B_SEO_Cycle_Admin','boot'], 111);
+if (class_exists('MAD4B_SEO_Image_Lifecycle', false)) add_action('plugins_loaded', ['MAD4B_SEO_Image_Lifecycle','boot'], 112);
+if (class_exists('MAD4B_SEO_Render_Audit', false)) add_action('plugins_loaded', ['MAD4B_SEO_Render_Audit','boot'], 113);
