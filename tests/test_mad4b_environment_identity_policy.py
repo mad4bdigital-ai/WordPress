@@ -27,6 +27,13 @@ class EnvironmentIdentityPolicyTest(unittest.TestCase):
             self.assertNotIn("wp_get_environment_type()!=='staging'", path.read_text())
             self.assertNotIn("https://tours.dev.mad4b.com/", path.read_text())
 
+    def test_company_mail_bootstrap_is_not_staging_only(self):
+        text = (ROOT / "mad4b-company-portfolio-manager/mad4b-company-portfolio-manager.php").read_text()
+        prelude = text.split("final class MAD4B_Company_Portfolio_Manager_V1", 1)[0]
+        self.assertNotIn("wp_get_environment_type() === 'staging'", prelude)
+        for name in ("class-mad4b-scp-company-communication.php", "class-mad4b-scp-company-email-routing.php", "class-mad4b-scp-company-sender-policy.php"):
+            self.assertIn("require_once __DIR__ . '/includes/" + name + "';", prelude)
+
     def test_company_modules_require_enrolled_identity(self):
         text = (ROOT / "mad4b-company-portfolio-manager/mad4b-company-portfolio-manager.php").read_text()
         modules = text.split("// Company domain features are mounted at the original Core bootstrap boundary.", 1)[1]

@@ -7,13 +7,11 @@
  * Requires Plugins: mad4b-site-control-plane
  */
 if (!defined('ABSPATH')) { exit; }
-if (function_exists('wp_get_environment_type') && wp_get_environment_type() === 'staging') {
-    // Register original company mail hooks as early as the Core did, even in
-    // foreign REST/cron/AJAX contexts where Control Plane is lightweight.
-    require_once __DIR__ . '/includes/class-mad4b-scp-company-communication.php';
-    require_once __DIR__ . '/includes/class-mad4b-scp-company-email-routing.php';
-    require_once __DIR__ . '/includes/class-mad4b-scp-company-sender-policy.php';
-}
+// Register company mail hooks in all environments, including lightweight
+// foreign REST/cron/AJAX requests. Each policy resolves the actual site identity.
+require_once __DIR__ . '/includes/class-mad4b-scp-company-communication.php';
+require_once __DIR__ . '/includes/class-mad4b-scp-company-email-routing.php';
+require_once __DIR__ . '/includes/class-mad4b-scp-company-sender-policy.php';
 
 
 final class MAD4B_Company_Portfolio_Manager_V1 {
