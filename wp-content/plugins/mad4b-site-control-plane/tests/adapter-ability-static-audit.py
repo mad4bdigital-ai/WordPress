@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
-"""Non-authorizing inventory audit of literal add_ability calls across adapter sources.
-Dynamic registrations are explicitly reported as unverified, not assumed complete.
+"""Advisory source audit, scoped per adapter class (not per PHP file).
+Does not grant authorization or claim runtime registration completeness.
 """
 import json
 import re
 from pathlib import Path
 root = Path(__file__).resolve().parents[1] / 'includes' / 'adapters'
-rows=[]
+rows = []
+class_start = re.compile(r'\b(?:final\s+)?class\s+(\w+)\s+extends\s+MAD4B_SCP_Adapter_Base\b')
+literal_call = re.compile(r"\$this->add_ability\(\s*['\"]([a-z][a-z0-9_-]*/[a-z0-9_-]+)['\"]\s*,")
 for path in sorted(root.glob('*.php')):
-    src=path.read_text(errors='replace')
-    declared=set(re.findall(r"(?:['\"])([a-z][a-z0-9_-]*/[a-z0-9_-]+)(?:['\"])", src))
-    literal=set(re.findall(r"\$this->add_ability\(\s*['\"]([a-z][a-z0-9_-]*/[a-z0-9_-]+)['\"]", src))
-    if not literal: continue
-    # Only report: ability_names may be generated via helper classes or runtime filters.
-    inventory=src.split('public function ability_names()',1)
-    if len(inventory)<2:
-        rows.append({'file':path.name,'literal_registered':len(literal),'status':'NO_LOCAL_INVENTORY_METHOD'})
-        continue
-    block=inventory[1].split('public function ',1)[0]
-    missing=sorted(n for n in literal if n not in block)
-    rows.append({'file':path.name,'literal_registered':len(literal),'not_visible_in_local_inventory':missing,'status':'REVIEW_DYNAMIC_OR_MISSING' if missing else 'LITERAL_PARITY_CANDIDATE'})
-print(json.dumps({'contract':'mad4b.adapter-ability-source-audit.v1','scope':'static advisory; not runtime registration proof','adapters':len(rows),'review_candidates':sum(x['status']!='LITERAL_PARITY_CANDIDATE' for x in rows),'results':rows},indent=2))
+    src = path.read_text(errors='replace')
+    matches = list(class_start.finditer(src))
+    for i, match in enumerate(matches):
+        block = src[match.end():matches[i+1].start() if i+1 < len(matches) else len(src)]
+        literal = set(literal_call.findall(block))
+        if not literal: continue
+        inventory_match = re.search(r'public\s+function\s+ability_names\s*\([^)]*\)\s*\{', block)
+        if not inventory_match:
+            rows.append({'file':path.name,'class':match.group(1),'literal_registered':len(literal),'status':'NO_LOCAL_INVENTORY_METHOD'})
+            continue
+        # Bound the inventory to the next method; dynamic helpers are advisory only.
+        remainder = block[inventory_match.end():]
+        inventory = re.split(r'\b(?:public|protected|private)\s+(?:static\s+)?function\s+', remainder, maxsplit=1)[0]
+        missing = sorted(name for name in literal if not re.search(r"['\"]" + re.escape(name) + r"['\"]", inventory))
+        rows.append({'file':path.name,'class':match.group(1),'literal_registered':len(literal),'not_visible_in_local_inventory':missing,'status':'REVIEW_DYNAMIC_OR_MISSING' if missing else 'LITERAL_PARITY_CANDIDATE'})
+print(json.dumps({'contract':'mad4b.adapter-ability-source-audit.v2','scope':'per-class static advisory, not runtime proof','adapters':len(rows),'review_candidates':sum(r['status']!='LITERAL_PARITY_CANDIDATE' for r in rows),'results':rows},indent=2))
