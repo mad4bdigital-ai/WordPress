@@ -17,7 +17,7 @@ scheduler = importlib.util.module_from_spec(spec)
 _original_lstat = Path.lstat
 def _fixture_lstat(path):
     st = _original_lstat(path)
-    if path == SCOPES:
+    if path == SCOPES or path == getattr(scheduler, 'SCOPE_CONFIG', None):
         return SimpleNamespace(st_uid=0, st_mode=(st.st_mode & ~0o777) | 0o600,
                                st_size=st.st_size)
     return st
@@ -41,12 +41,15 @@ class ScopeDriftTests(unittest.TestCase):
             try:
                 scheduler.SCOPE_CONFIG = config
                 write(scheduler.UNIT_SCOPE)
-                self.assertEqual(scheduler.validated_scope(unit), 'cross-site:readiness')
-                changed = dict(scheduler.UNIT_SCOPE)
-                changed[unit] = 'tours-central:staging'
-                write(changed)
-                with self.assertRaisesRegex(RuntimeError, 'SERVICE_SCOPE_CONFIG_CHANGED_DURING_RUN'):
-                    scheduler.validated_scope(unit)
+                with patch.object(Path, 'lstat', _fixture_lstat):
+                    # Temporary fixture is not root-owned in CI; simulate only
+                    # its metadata without relaxing the runtime validator.
+                    self.assertEqual(scheduler.validated_scope(unit), 'cross-site:readiness')
+                    changed = dict(scheduler.UNIT_SCOPE)
+                    changed[unit] = 'tours-central:staging'
+                    write(changed)
+                    with self.assertRaisesRegex(RuntimeError, 'SERVICE_SCOPE_CONFIG_CHANGED_DURING_RUN'):
+                        scheduler.validated_scope(unit)
             finally:
                 scheduler.SCOPE_CONFIG = original
 
