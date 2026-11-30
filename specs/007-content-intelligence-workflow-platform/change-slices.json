@@ -9539,6 +9539,96 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/managed-compatibility-catalog-readiness.py",
         "wp-content/plugins/mad4b-site-control-plane/tests/resource-identity-readiness-regression.py"
       ]
+    },
+    {
+      "id": "integration-site-presentation-mu-reviewed-cohort",
+      "semantic_unit": "Review distinct MU presentation compatibility additions.",
+      "revert_boundary": "Revert only these exact named source paths; preserve independent release approval, historical evidence and production authority checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/mu-plugins/391-jetengine-carousel-unique-slides.php",
+        "wp-content/mu-plugins/mad4b-home-destination-activation.php",
+        "wp-content/mu-plugins/mad4b-homepage-featured-policy.php"
+      ]
+    },
+    {
+      "id": "integration-provider-regression-reviewed-cohort",
+      "semantic_unit": "Review provider reversible-query regression contract.",
+      "revert_boundary": "Revert only these exact named source paths; preserve independent release approval, historical evidence and production authority checks.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-bounded-reversible-contract.py"
+      ]
+    },
+    {
+      "id": "integration-firecrawl-source-cohort-01",
+      "semantic_unit": "Review bounded Firecrawl enrollment source cohort and its hermetic tests.",
+      "revert_boundary": "Revert only the explicitly named paths in this cohort; no runtime deployment authorization.",
+      "certification": "exact_head",
+      "path_globs": [
+        ".github/workflows/mad4b-firecrawl-woo-lab-bridge.yml",
+        "docs/integrations/firecrawl-dynamic-external-site-enrollment.md",
+        "ops/firecrawl-enrollment/README.md",
+        "ops/firecrawl-enrollment/approval_workflow.py",
+        "ops/firecrawl-enrollment/credential_claim.py",
+        "ops/firecrawl-enrollment/credentials.py",
+        "ops/firecrawl-enrollment/gateway_auth.py",
+        "ops/firecrawl-enrollment/gateway_sidecar.py",
+        "ops/firecrawl-enrollment/gateway_unix.py",
+        "ops/firecrawl-enrollment/http_api.py",
+        "ops/firecrawl-enrollment/https_verifier.py",
+        "ops/firecrawl-enrollment/issuer.py"
+      ]
+    },
+    {
+      "id": "integration-firecrawl-source-cohort-02",
+      "semantic_unit": "Review bounded Firecrawl enrollment source cohort and its hermetic tests.",
+      "revert_boundary": "Revert only the explicitly named paths in this cohort; no runtime deployment authorization.",
+      "certification": "exact_head",
+      "path_globs": [
+        "ops/firecrawl-enrollment/nginx_candidate.py",
+        "ops/firecrawl-enrollment/nginx_integration.py",
+        "ops/firecrawl-enrollment/reviewer_authority.py",
+        "ops/firecrawl-enrollment/site_control.py",
+        "ops/firecrawl-enrollment/test_approval_workflow.py",
+        "ops/firecrawl-enrollment/test_credential_claim.py",
+        "ops/firecrawl-enrollment/test_credentials.py",
+        "ops/firecrawl-enrollment/test_gateway_auth.py",
+        "ops/firecrawl-enrollment/test_gateway_sidecar.py",
+        "ops/firecrawl-enrollment/test_gateway_unix.py",
+        "ops/firecrawl-enrollment/test_http_api.py",
+        "ops/firecrawl-enrollment/test_http_claim.py"
+      ]
+    },
+    {
+      "id": "integration-firecrawl-source-cohort-03",
+      "semantic_unit": "Review bounded Firecrawl enrollment source cohort and its hermetic tests.",
+      "revert_boundary": "Revert only the explicitly named paths in this cohort; no runtime deployment authorization.",
+      "certification": "exact_head",
+      "path_globs": [
+        "ops/firecrawl-enrollment/test_https_verifier.py",
+        "ops/firecrawl-enrollment/test_issuer.py",
+        "ops/firecrawl-enrollment/test_nginx_candidate.py",
+        "ops/firecrawl-enrollment/test_nginx_integration.py",
+        "ops/firecrawl-enrollment/test_nginx_runtime.py",
+        "ops/firecrawl-enrollment/test_reviewer_authority.py",
+        "ops/firecrawl-enrollment/test_revocation.py",
+        "ops/firecrawl-enrollment/test_signed_approval.py",
+        "ops/firecrawl-enrollment/test_site_control.py",
+        "tests/central-provider-endpoint-routing-test.php",
+        "tests/firecrawl-external-discovery-test.php",
+        "tests/firecrawl-unregistered-site-status-test.php"
+      ]
+    },
+    {
+      "id": "integration-firecrawl-source-cohort-04",
+      "semantic_unit": "Review bounded Firecrawl enrollment source cohort and its hermetic tests.",
+      "revert_boundary": "Revert only the explicitly named paths in this cohort; no runtime deployment authorization.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-firecrawl-enrollment-client.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/firecrawl-enrollment-client.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
