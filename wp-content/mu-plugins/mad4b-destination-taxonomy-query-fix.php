@@ -4,13 +4,20 @@ defined('ABSPATH') || exit;
 if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
     function mad4b_destination_taxonomy_query_fix($vars) {
         if (!is_array($vars) || !isset($vars['destination']) || !is_string($vars['destination']) || $vars['destination'] === '') return $vars;
-        if (!function_exists('wp_get_environment_type') || wp_get_environment_type() !== 'staging') return $vars;
-        if (!function_exists('get_term_by') || !taxonomy_exists('destinations')) return $vars;
+        if (isset($vars['tax_query']) || isset($vars['error']) || !function_exists('get_term_by') || !taxonomy_exists('destinations')) return $vars;
         $path = trim($vars['destination'], '/');
         if ($path === '' || str_contains($path, '..')) return $vars;
         $slug = basename($path);
         $term = get_term_by('slug', $slug, 'destinations');
         if (!$term || is_wp_error($term)) return $vars;
+        // A shared slug may belong to multiple WPML translations. Never
+        // select an arbitrary term when the earlier locale resolver did not.
+        global $wpdb;
+        $slug_count = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} tt ON tt.term_id=t.term_id WHERE t.slug=%s AND tt.taxonomy=%s",
+            $slug, 'destinations'
+        ));
+        if ($slug_count > 1) return $vars;
         // Preserve hierarchical destination URLs; do not map a mismatched parent path.
         if (str_contains($path, '/') && function_exists('get_term_parents_list')) {
             $ancestors = get_ancestors((int)$term->term_id, 'destinations', 'taxonomy');
