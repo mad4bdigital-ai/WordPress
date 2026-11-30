@@ -342,19 +342,25 @@ final class MAD4B_Rate_Planner {
           if(!in_array($kind,['cruise','sleeper_train'],true))continue;
           $review=(array)($stage['native_component_review']??[]);
           $double=(array)($review['cohorts']['double']??[]);
+          $nativeReady=($double['reference_cost_available']??false)===true&&
+             ($double['receipt_qualified']??false)===true&&
+             ($review['native_assignment_verified']??false)===true&&
+             empty($review['blockers'])&&
+             isset($double['composed_reference_cost'],$double['composed_reference_currency']);
           $nonHotelGaps[]=['stage_key'=>(string)($stage['key']??$stageIndex),
              'kind'=>$kind,
              'reference_cost_available'=>($double['reference_cost_available']??false)===true,
              'receipt_qualified'=>($double['receipt_qualified']??false)===true,
              'native_assignment_verified'=>($review['native_assignment_verified']??false)===true,
              'blockers'=>array_values((array)($review['blockers']??[])),
-             'status'=>($double['reference_cost_available']??false)!==true
+             'cost_included_in_subtotal'=>$nativeReady,
+             'status'=>$nativeReady?'verified_cost_included':((($double['reference_cost_available']??false)!==true
                 ?'supplier_cost_reference_missing'
                 :(($double['receipt_qualified']??false)!==true
                    ?'supplier_cost_receipt_unqualified'
                    :(($review['native_assignment_verified']??false)!==true
                       ?'native_stage_assignment_unverified'
-                      :'requires_native_stage_cost_composition'))];
+                      :'requires_native_stage_cost_composition'))))];
        }
        // Rechecks must observe changes in source cost amounts and status,
        // even when the stage assignment itself has not changed.
