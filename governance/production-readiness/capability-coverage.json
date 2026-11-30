@@ -27886,6 +27886,23 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-plugin.php",
       "source_blob_sha": "6cf1a6042537c1d687575474a065e811032a277f",
       "review_rationale": "Activation registers the installation proof rewrite rule and flushes rewrite rules only when Firecrawl client class exists; existing OAuth and plugin bootstrap remain unchanged. WordPress Firecrawl regression exercises proof and identity; this is CI-only review."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/developer-runtime-contract.py",
+      "source_blob_sha": "620bb372ec33c21d5d1462e904f6480f8fdb1893",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "Repository source-diff technical review only; not owner authorization",
+      "review_rationale": "Exact source change relative to immutable PR808 version changes only the developer runtime release-marker regex, accepting numeric semantic versions and optional rc suffix while retaining the existing plugin-version equality assertion. Historical file hash remains verified from its original Git commit; no release grant or deployment is authorized.",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_developer_policy_v2_contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/developer-runtime-contract.py"
+      ]
     }
   ],
   "code_change_rules": {
