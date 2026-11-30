@@ -34,7 +34,6 @@ $overflow=MAD4B_Rate_Planner::componentCostCoverage([
 verify($overflow['status']==='cost_out_of_range' && !$overflow['complete'],'overflow');
 $complete=MAD4B_Rate_Planner::componentCostCoverage([['cost'=>'10.00','currency'=>'USD']]);
 verify($complete['complete'] && $complete['display_estimate_only'] && !$complete['checkout_ready'],'no implied approval');
-echo "rate planner cost coverage contract PASS\n";
 // A lodging-only subtotal must never be represented as a full package quote.
 class MAD4B_Company_Global_Profit_V1 {
  public static function preview(int $minor,string $currency):array {
@@ -45,3 +44,8 @@ function is_wp_error($value):bool {return false;}
 $complete['package_cost_complete']=false;
 $preview=MAD4B_Rate_Planner::partialCostPricePreview($complete);
 verify($preview['partial']===true && !$preview['checkout_ready'] && !$preview['commercial_approved'],'lodging-only quote remains partial');
+$previewWithoutScope=MAD4B_Rate_Planner::partialCostPricePreview(MAD4B_Rate_Planner::componentCostCoverage([['cost'=>'12.00','currency'=>'USD']]));
+verify($previewWithoutScope['partial']===true,'missing package scope must remain partial');
+$previewWithScope=MAD4B_Rate_Planner::partialCostPricePreview(array_merge($complete,['package_cost_complete'=>true]));
+verify($previewWithScope['partial']===false && !$previewWithScope['checkout_ready'],'explicitly complete scope still nonbinding');
+echo "rate planner cost coverage contract PASS\n";
