@@ -351,14 +351,14 @@ $GLOBALS['fixture_admin']=false;
 $GLOBALS['fixture_company_read']=false;
 MAD4B_SCP_Dynamic_Content_Pipeline_Admin::menu();
 check(!isset($GLOBALS['fixture_menu']),'Unauthorized company has no pipeline menu');
-try{MAD4B_SCP_Dynamic_Content_Pipeline_Admin::render();check(false,'Unauthorized render denied');}catch(RuntimeException $e){check(str_contains($e->getMessage(),'read access required'),'Original read denial preserved');}
+try{MAD4B_SCP_Dynamic_Content_Pipeline_Admin::render();check(false,'Unauthorized render denied');}catch(RuntimeException $e){check(strpos($e->getMessage(),'read access required')!==false,'Original read denial preserved');}
 $GLOBALS['fixture_company_read']=true;
 MAD4B_SCP_Dynamic_Content_Pipeline_Admin::menu();
 check($GLOBALS['fixture_menu'][0]==='company-workspace'&&$GLOBALS['fixture_menu'][3]==='mad4b_manage_company_operations','Delegated menu uses existing company capability');
 ob_start();MAD4B_SCP_Dynamic_Content_Pipeline_Admin::render();$html=ob_get_clean();
-check(str_contains($html,'read-only')&&!str_contains($html,'<form'),'Delegated render does not expose settings form');
+check(strpos($html,'read-only')!==false&&strpos($html,'<form')===false,'Delegated render does not expose settings form');
 $_SERVER['REQUEST_METHOD']='POST';$before=$GLOBALS['mad4b_test_options'];
-try{MAD4B_SCP_Dynamic_Content_Pipeline_Admin::save();check(false,'Delegated save denied');}catch(RuntimeException $e){check(str_contains($e->getMessage(),'Administrator capability'),'Original administrator mutation boundary preserved');}
+try{MAD4B_SCP_Dynamic_Content_Pipeline_Admin::save();check(false,'Delegated save denied');}catch(RuntimeException $e){check(strpos($e->getMessage(),'Administrator capability')!==false,'Original administrator mutation boundary preserved');}
 check($before===$GLOBALS['mad4b_test_options'],'Denied delegated save does not modify settings');
 $GLOBALS['fixture_admin']=true;
 MAD4B_SCP_Dynamic_Content_Pipeline_Admin::menu();
