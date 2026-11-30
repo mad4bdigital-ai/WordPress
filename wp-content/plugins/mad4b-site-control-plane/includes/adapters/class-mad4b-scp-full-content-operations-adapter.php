@@ -81,6 +81,8 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 			'mad4b/content-trash-post' => 'mad4b.rollback.trashed-post.v1',
 			'mad4b/content-set-meta' => 'mad4b.rollback.post-meta.v1',
 			'mad4b/content-delete-meta' => 'mad4b.rollback.post-meta.v1',
+			'mad4b/taxonomy-set-term-meta' => 'mad4b.rollback.term-meta.v1',
+			'mad4b/taxonomy-delete-term-meta' => 'mad4b.rollback.term-meta.v1',
 			'mad4b/taxonomy-update-term' => 'mad4b.rollback.updated-term.v1',
 			'mad4b/content-import-bundle' => 'mad4b.rollback.created-content-bundle.v2',
 		);
@@ -141,7 +143,7 @@ final class MAD4B_SCP_Full_Content_Operations_Adapter extends MAD4B_SCP_Adapter_
 				if ( 'set' === $operation ) { $properties['value'] = $this->json_value_schema(); $required[] = 'value'; }
 			}
 			$write = in_array( $operation, array( 'set', 'delete' ), true );
-			$this->add_ability( 'mad4b/taxonomy-' . $operation . '-term-meta', $label . ' Term Meta', 'taxonomy_' . $operation . '_term_meta', array( $this, 'can_manage_term' ), $this->schema( $properties, $required ), 'content', ! $write, $write, true );
+			$this->add_ability( 'mad4b/taxonomy-' . $operation . '-term-meta', $label . ' Term Meta', 'taxonomy_' . $operation . '_term_meta', array( $this, 'can_manage_term' ), $this->schema( $properties, $required ), $write ? 'content' : 'read', ! $write, $write, true );
 		}
 		$this->add_ability( 'mad4b/taxonomy-update-term', 'Update Taxonomy Term', 'taxonomy_update_term', array( $this, 'can_manage_term' ), $this->schema( array(
 			'taxonomy' => $this->slug_schema(),
