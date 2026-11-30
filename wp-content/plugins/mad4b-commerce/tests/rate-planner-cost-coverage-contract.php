@@ -7,6 +7,10 @@ require dirname(__DIR__).'/legacy-mu-tree/shared-product-core/pricing/rate-plann
 function verify($condition, string $message): void {
     if (!$condition) {fwrite(STDERR, "FAIL: $message\n");exit(1);}
 }
+foreach (['hotel'=>true,'cruise'=>true,'sleeper_train'=>false,'restaurant'=>false,'conference_hall'=>false] as $kind=>$expected)
+    verify(MAD4B_Rate_Planner::accommodationStageKind($kind)===$expected,"accommodation stage classification $kind");
+// Cruise is accommodation but must not consume hotel room-night pricing.
+verify(!MAD4B_Rate_Planner::hotelStayStageEligible('cruise','property-rates','per_room_night',true),'cruise retains native cabin pricing');
 foreach (['hotel'=>true,'restaurant'=>false,'conference_hall'=>false,'cafe'=>false,'cruise'=>false,'sleeper_train'=>false] as $kind=>$expected)
     verify(MAD4B_Rate_Planner::hotelStayStageEligible($kind,'property-rates','per_room_night',true)===$expected,"hotel stage eligibility $kind");
 verify(!MAD4B_Rate_Planner::hotelStayStageEligible('hotel','property-rates','per_room_night',false),'receipt required');

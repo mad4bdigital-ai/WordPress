@@ -48,9 +48,13 @@ final class MAD4B_Rate_Planner {
    'display_estimate_only'=>true,
    'checkout_ready'=>false];
  }
+ /** Both hotels and Nile cruises are accommodation; their cost engines differ. */
+ public static function accommodationStageKind(string $kind):bool {
+  return in_array($kind,['hotel','cruise'],true);
+ }
  /** Only hotel lodging stages may consume the hotel-night cost normalization. */
  public static function hotelStayStageEligible(string $kind,string $postType,string $priceUnit,bool $receiptQualified):bool {
-  return $kind==='hotel'&&$postType==='property-rates'&&$receiptQualified&&
+  return self::accommodationStageKind($kind)&&$kind==='hotel'&&$postType==='property-rates'&&$receiptQualified&&
    in_array($priceUnit,['per_stay','per_room_night','per_person_night','per_person'],true);
  }
  /** Normalize one verified hotel rate for a double-occupancy stay. */
