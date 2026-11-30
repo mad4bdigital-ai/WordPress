@@ -9,9 +9,9 @@ function is_wp_error($value){return false;}
 require dirname(__DIR__).'/legacy-mu-tree/shared-product-core/pricing/package-stage-rate-guard-v1.php';
 function check($actual,$expected,$label){if($actual!==$expected){fwrite(STDERR,"FAIL $label\n");exit(1);}}
 $c='MAD4B_Package_Stage_Rate_Guard_V1';
-check($c::accommodationTypeEnabled(1,'hotel'),true,'legacy hotel');
-check($c::accommodationTypeEnabled(2,'resort'),true,'legacy resort');
-check($c::accommodationTypeEnabled(3,'restaurant'),true,'unassigned defaults true');
+check($c::accommodationTypeEnabled(1,'hotel'),false,'unassigned hotel defaults false');
+check($c::accommodationTypeEnabled(2,'resort'),false,'unassigned resort defaults false');
+check($c::accommodationTypeEnabled(3,'restaurant'),false,'unassigned defaults false');
 $GLOBALS['term_flags'][3]='true';
 check($c::accommodationTypeEnabled(3,'restaurant'),true,'explicit opt in');
 $GLOBALS['term_flags'][1]='false';

@@ -145,11 +145,11 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
         }
         return $fallback;
     }
-    /** Taxonomy editor control; unset values default to true. */
+    /** Taxonomy editor control; unset values default to false. */
     public static function accommodationTypeField($term=null):void {
         $id=$term instanceof WP_Term?(int)$term->term_id:0;
         $value=$id?get_term_meta($id,'mad4b_is_accommodation_v1',true):'';
-        $value=in_array((string)$value,['0','1','true','false'],true)?(string)$value:'true';
+        $value=in_array((string)$value,['0','1','true','false'],true)?(string)$value:'false';
         if($value==='1')$value='true';elseif($value==='0')$value='false';
         wp_nonce_field('mad4b_accommodation_type','mad4b_accommodation_type_nonce');
         $select='<select name="mad4b_is_accommodation_v1" id="mad4b_is_accommodation_v1">';
@@ -170,8 +170,7 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
     /** Explicit property-type accommodation flag; legacy hotel/resort terms remain compatible. */
     public static function accommodationTypeEnabled(int $termId,string $slug):bool {
         $flag=get_term_meta($termId,'mad4b_is_accommodation_v1',true);
-        if($flag==='false'||$flag==='0'||$flag===0||$flag===false)return false;
-        return true;
+        return $flag==='true'||$flag==='1'||$flag===1||$flag===true;
     }
     public static function propertyAccommodationEnabled(int $property):bool {
         $terms=wp_get_object_terms($property,'property-types',['fields'=>'all']);
