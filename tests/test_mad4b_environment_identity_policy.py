@@ -27,6 +27,22 @@ class EnvironmentIdentityPolicyTest(unittest.TestCase):
             self.assertNotIn("wp_get_environment_type()!=='staging'", path.read_text())
             self.assertNotIn("https://tours.dev.mad4b.com/", path.read_text())
 
+    def test_company_owner_activation_is_site_scoped_not_staging_only(self):
+        text = (ROOT / "mad4b-company-portfolio-manager/includes/class-mad4b-scp-company-owner-activation.php").read_text()
+        self.assertIn("MAD4B_Company_Portfolio_Manager_V1::staging()", text)
+        self.assertIn("site_profile_environment_mismatch", text)
+        self.assertIn("core_release_unavailable", text)
+        self.assertNotIn("environment_not_staging", text)
+        self.assertNotIn("0.4.0-rc.128", text)
+        self.assertIn("wp_verify_nonce($nonce,'wp_rest')", text)
+
+    def test_company_role_migration_requires_enrolled_site_and_owner_session(self):
+        text = (ROOT / "mad4b-company-portfolio-manager/includes/class-mad4b-scp-company-master-admin.php").read_text()
+        self.assertIn("'production','development'", text)
+        self.assertIn("MAD4B_Company_Portfolio_Manager_V1::staging()", text)
+        self.assertIn("MAD4B_SCP_Company_Owner_Activation::browserOwnerAuthorized()", text)
+        self.assertNotIn("Company setup only allowed on Local or Staging", text)
+
     def test_company_owner_launchers_use_enrolled_host(self):
         for name in ("class-mad4b-company-experience-install-owner-launch.php", "class-mad4b-company-mu-deploy-owner-launch.php"):
             text = (ROOT / "mad4b-company-portfolio-manager/includes" / name).read_text()
