@@ -95,7 +95,9 @@ def read_unit_scopes():
 UNIT_SCOPE=read_unit_scopes()
 REGISTRY=pathlib.Path('/opt/mad4b-company-transport/dynamic-site-binding-v1/registry.json')
 def validated_scope(unit):
-    scope=read_unit_scopes()[unit]
+    scope=UNIT_SCOPE[unit]
+    if read_unit_scopes()!=UNIT_SCOPE:
+        raise RuntimeError('SERVICE_SCOPE_CONFIG_CHANGED_DURING_RUN')
     if scope=='cross-site:readiness':
         return scope
     st=REGISTRY.stat()
@@ -157,7 +159,6 @@ def main():
  command=SPECS[args.unit]
  try:
   validated_scope(args.unit)
-  read_unit_scopes()
  except (OSError,ValueError,KeyError,TypeError,RuntimeError) as err:
   record(state='DEFERRED_SITE_SCOPE_UNVERIFIED',unit=args.unit,
          reason=str(err),jobs_executed=0);return 0
@@ -186,6 +187,8 @@ def main():
      return 0
     time.sleep(0.3)
   try:
+   # Reject scope changes while waiting: never dispatch under an outdated lock.
+   validated_scope(args.unit)
    # Recheck AFTER acquiring the scheduler lock: another original owner Job
    # may have arrived while this background service was waiting.
    if args.unit in CENTRAL_PHP_UNITS and defer_if_signed_priority(args.unit):return 0
